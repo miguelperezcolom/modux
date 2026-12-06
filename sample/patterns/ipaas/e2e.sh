@@ -13,6 +13,8 @@
 #   OUT             dónde se genera (por defecto, un directorio temporal)
 #   PUERTO_RESERVAS, PUERTO_INTEGRACIONES   puertos del host (8081 y 8082 por defecto)
 #   KEEP=1          deja el sistema levantado al terminar
+#   AGENTE          usuario con el rol AGENTE (por defecto, el de demo que crea el sistema generado en
+#                   local: usuario = contraseña = nombre del rol en minúsculas)
 set -e
 
 AQUI=$(cd "$(dirname "$0")" && pwd)
@@ -22,6 +24,7 @@ OUT=${OUT:-$(mktemp -d)}
 PUERTO_RESERVAS=${PUERTO_RESERVAS:-8081}
 PUERTO_INTEGRACIONES=${PUERTO_INTEGRACIONES:-8082}
 STUBS=http://localhost:9090
+AGENTE=${AGENTE:-agente}
 
 [ -f "$MODUX_JAR" ] || { echo "No encuentro el jar de modux: mvn -f model-driven-generator/pom.xml package -DskipTests"; exit 1; }
 
@@ -80,7 +83,7 @@ esperar_peticion() {  # esperar_peticion <url> <cuerpo> <descripción>
   echo "   ok: $3"
 }
 confirmar() {  # confirmar <localizador> <email>
-  curl -s -f -u agente:agente -X POST "http://localhost:$PUERTO_RESERVAS/v1/confirmarreserva" \
+  curl -s -f -u "$AGENTE:$AGENTE" -X POST "http://localhost:$PUERTO_RESERVAS/v1/confirmarreserva" \
     -H 'Content-Type: application/json' \
     -d "{\"localizador\":\"$1\",\"hotelCodigo\":\"HTL-PMI-07\",\"fechaEntrada\":\"2027-03-10\",\"fechaSalida\":\"2027-03-14\",\"nombreCliente\":\"Ana Ruiz\",\"emailCliente\":\"$2\",\"importe\":540.50}"
 }
