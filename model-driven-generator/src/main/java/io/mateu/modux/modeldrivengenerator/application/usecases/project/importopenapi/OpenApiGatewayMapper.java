@@ -72,6 +72,14 @@ public final class OpenApiGatewayMapper {
     private static ModelFieldEntity field(String modelName, String fieldName, Schema<?> schema,
                                           Map<String, String> nameToId) {
         var refName = refName(schema.get$ref());
+        // a list of another model: typed, so the DTO is a List of its record (not JSON text)
+        if (refName == null && "array".equals(schema.getType()) && schema.getItems() != null) {
+            var itemRef = refName(schema.getItems().get$ref());
+            if (itemRef != null && nameToId.containsKey(itemRef)) {
+                return new ModelFieldEntity(modelName + "-" + fieldName, fieldName, false,
+                        FieldDataType.array, nameToId.get(itemRef), false, null, List.of());
+            }
+        }
         if (refName != null && nameToId.containsKey(refName)) {
             // reference to another model
             return new ModelFieldEntity(modelName + "-" + fieldName, fieldName, false,

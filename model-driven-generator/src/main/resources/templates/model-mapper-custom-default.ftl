@@ -2,8 +2,8 @@
 package ${project.packageName}.custom;
 
 import ${project.packageName}.${module.slug}.application.mappers.${mapperClass}CustomMapping;
-import ${project.packageName}.${module.slug}.application.mappers.dto.${sourceTypeName};
-import ${project.packageName}.${module.slug}.application.mappers.dto.${targetTypeName};
+import ${sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + sourceTypeName)};
+import ${targetTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + targetTypeName)};
 import org.springframework.stereotype.Component;
 
 /**

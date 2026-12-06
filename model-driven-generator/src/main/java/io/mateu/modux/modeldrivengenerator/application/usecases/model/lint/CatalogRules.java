@@ -312,16 +312,41 @@ public final class CatalogRules {
             var targetFields = target == null || target.fields() == null
                     ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>of() : target.fields();
             for (var rule : mapping.rules()) {
-                if (rule.expressions() == null) continue;
                 var sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
                 var tf = targetFields.stream().filter(f -> f.id() != null && f.id().equals(rule.targetFieldId())).findFirst().orElse(null);
                 var where = "Rule '" + rule.id() + "'" + (tf != null ? " (→ " + tf.name() + ")" : "") + ": ";
+                // paths through nested models: every step must exist, and only models can be entered
+                if (rule.sourcePath() != null && !rule.sourcePath().isBlank() && source != null) {
+                    var resolved = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingPaths
+                            .resolve(source, rule.sourcePath(), models);
+                    if (resolved.error() != null) {
+                        findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR, "ModelMapping", mapping.id(),
+                                mapping.name(), where + "sourcePath '" + rule.sourcePath() + "': " + resolved.error()));
+                    } else {
+                        sf = resolved.resolved().get().leaf();
+                    }
+                }
+                if (rule.targetPath() != null && !rule.targetPath().isBlank() && target != null) {
+                    var resolved = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingPaths
+                            .resolve(target, rule.targetPath(), models);
+                    if (resolved.error() != null) {
+                        findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR, "ModelMapping", mapping.id(),
+                                mapping.name(), where + "targetPath '" + rule.targetPath() + "': " + resolved.error()));
+                    } else {
+                        tf = resolved.resolved().get().leaf();
+                        where = "Rule '" + rule.id() + "' (→ " + rule.targetPath() + "): ";
+                    }
+                }
+                if (rule.expressions() == null) continue;
+                final var sfFinal = sf;
+                final var tfFinal = tf;
+                final var whereFinal = where;
                 for (var e : rule.expressions()) {
                     if (e.transform() != null) {
                         io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingTransforms
-                                .problem(e.transform(), e.argument(), sf, tf == null ? null : tf.type(), sourceFields)
+                                .problem(e.transform(), e.argument(), sfFinal, tfFinal == null ? null : tfFinal.type(), sourceFields)
                                 .ifPresent(problem -> findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR,
-                                        "ModelMapping", mapping.id(), mapping.name(), where + problem)));
+                                        "ModelMapping", mapping.id(), mapping.name(), whereFinal + problem)));
                     }
                     var code = new ArrayList<String>();
                     if (e.inputExpression() != null && !e.inputExpression().isBlank()) code.add("inputExpression");

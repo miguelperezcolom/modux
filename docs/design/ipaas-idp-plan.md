@@ -125,12 +125,12 @@ cargos, folios, interlocutores— queda para después):
   como lo usaría un cliente; en modux, como mucho, un enlace desde la documentación.
 
 **Huecos del generador que el ciclo destapa** (antes de modelar; en este orden):
-- [ ] **A. Estructuras anidadas en los gateways.** El importador convierte un array de `$ref` en un
+- [x] **A. Estructuras anidadas en los gateways.** El importador convierte un array de `$ref` en un
       `String` sin tipo de elemento, y la firma del gateway pasa los campos anidados como `String xId`.
       OHIP envía y recibe cuerpos anidados (`reservations.reservation[].roomStay…`). Arreglo: arrays de
       `$ref` → lista tipada (`basicType: false`, `type: array`, `modelId`); DTOs y firmas con
       `List<Item>` / el record anidado.
-- [ ] **B. Mapeos con rutas.** Una regla une campos de primer nivel. Arreglo: `sourcePath` /
+- [x] **B. Mapeos con rutas.** Una regla une campos de primer nivel. Arreglo: `sourcePath` /
       `targetPath` (`reservations[].roomStay.arrivalDate`): el mapper construye el árbol de records
       anidados y lee rutas sin romperse con nulos. Si el modelo es de un gateway, el mapper usa los DTOs
       del gateway (no unos suyos), para que lo que produce se pueda pasar tal cual a la llamada.

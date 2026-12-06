@@ -189,7 +189,7 @@ public class ${usecase.className}UseCase {
 <#elseif step.type == "CallUseCase" && step.useCase??>
         ${step.useCase.className?uncap_first}UseCase.handle(/* TODO: build ${step.useCase.className}Command */);
 <#elseif step.type == "ApplyModelMapping" && step.mapper??>
-        var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(new ${project.packageName}.${module.slug}.application.mappers.dto.${step.mapper.sourceType}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>));
+        var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(<#if step.mapper.sourceVar??>${step.mapper.sourceVar}<#else>new ${step.mapper.sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + step.mapper.sourceType)}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>)</#if>);
 <#elseif step.type == "ApplyModelMapping">
 <#if step.modelMapping??>
         // TODO: apply model mapping "${step.modelMapping.name}"

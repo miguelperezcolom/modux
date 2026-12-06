@@ -1182,7 +1182,19 @@ public class GenerateCodeUseCase {
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug);
 
         Map<String, Object> model = buildBaseModel(project, service, boundedContext);
-        model.put("usecase", enrichUseCaseMap(useCase));
+        var usecaseMap = enrichUseCaseMap(useCase);
+        // the record a mapper call builds its source with: the gateway's, when the model is one of its
+        var gatewayTypes = gatewayDtoTypes(project, boundedContext);
+        if (usecaseMap.get("steps") instanceof List<?> ucSteps) {
+            for (var st : ucSteps) {
+                if (st instanceof Map<?, ?> stMap && stMap.get("mapper") instanceof Map<?, ?> mapperMap) {
+                    @SuppressWarnings("unchecked") var call = (Map<String, Object>) mapperMap;
+                    call.put("sourceTypeFqn", gatewayTypes.getOrDefault((String) call.get("sourceModelId"),
+                            project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.mappers.dto." + call.get("sourceType")));
+                }
+            }
+        }
+        model.put("usecase", usecaseMap);
         if (useCase.inputModelId() != null && !useCase.inputModelId().isBlank()) {
             var inputModel = repository.findById(useCase.inputModelId(), ModelEntity.class).orElse(null);
             model.put("inputModel", inputModel != null ? fromJson(toJson(inputModel)) : null);
@@ -2449,16 +2461,26 @@ public class GenerateCodeUseCase {
         var source = repository.findById(mapping.sourceModelId(), ModelEntity.class).orElse(null);
         var target = repository.findById(mapping.targetModelId(), ModelEntity.class).orElse(null);
         if (source == null || target == null || source.fields() == null || source.fields().isEmpty()) return java.util.Optional.empty();
+        // a value at hand that already is the source (what a gateway answered) goes in as is
+        String sourceVar = null;
+        for (int i = values.size() - 1; i >= 0 && sourceVar == null; i--) {
+            var v = values.get(i);
+            if (source.id().equals(v.modelId()) && v.exprs().isEmpty() && !"command".equals(v.var())) sourceVar = v.var();
+        }
         var args = new java.util.ArrayList<String>();
-        for (var f : source.fields()) {
-            var expr = exprFor(values, source.id(), f.name());
-            if (expr == null) return java.util.Optional.empty();
-            args.add(expr);
+        if (sourceVar == null) {
+            for (var f : source.fields()) {
+                var expr = exprFor(values, source.id(), f.name());
+                if (expr == null) return java.util.Optional.empty();
+                args.add(expr);
+            }
         }
         var mapperClass = capitalize(mapping.name()).replaceAll("[^a-zA-Z0-9]", "");
         Map<String, Object> call = new HashMap<>();
         call.put("mapperClass", mapperClass);
         call.put("sourceType", typeName(source.name()));
+        call.put("sourceModelId", source.id());
+        if (sourceVar != null) call.put("sourceVar", sourceVar);
         call.put("targetType", typeName(target.name()));
         call.put("args", args);
         call.put("var", uncapitalize(mapperClass));
@@ -2559,7 +2581,23 @@ public class GenerateCodeUseCase {
                 opMap.putAll(fromJson(toJson(op)));
                 if (op.inputModelId() != null && !op.inputModelId().isBlank()) {
                     var im = allModels.get(op.inputModelId());
-                    if (im != null) opMap.put("inputModel", fromJson(toJson(im)));
+                    if (im != null) {
+                        var imMap = fromJson(toJson(im));
+                        // each body field as the method takes it: its Java type (a nested record, a
+                        // List of one) and its parameter name
+                        if (imMap.get("fields") instanceof List<?> imFields && im.fields() != null) {
+                            for (int i = 0; i < imFields.size() && i < im.fields().size(); i++) {
+                                @SuppressWarnings("unchecked") var fm = (Map<String, Object>) imFields.get(i);
+                                var f = im.fields().get(i);
+                                var nested = !f.basicType() && f.modelId() != null && allModels.containsKey(f.modelId());
+                                var dtoType = nested ? dtoPackage + "." + toTypeName(allModels.get(f.modelId()).name()) : null;
+                                fm.put("javaType", !nested ? gatewayJavaType(f, allModels)
+                                        : f.type() == FieldDataType.array ? "java.util.List<" + dtoType + ">" : dtoType);
+                                fm.put("param", nested || f.basicType() || f.type() == FieldDataType.array ? f.name() : f.name() + "Id");
+                            }
+                        }
+                        opMap.put("inputModel", imMap);
+                    }
                 }
                 if (op.outputModelId() != null && !op.outputModelId().isBlank()) {
                     var om = allModels.get(op.outputModelId());
@@ -2620,6 +2658,10 @@ public class GenerateCodeUseCase {
                 && (f.type() == null || !"array".equals(f.type().name()))) {
             var ref = all.get(f.modelId());
             return ref != null ? toTypeName(ref.name()) : "String";
+        }
+        // a list of another model travels as a JSON array of its records
+        if (!f.basicType() && f.modelId() != null && all.containsKey(f.modelId())) {
+            return "java.util.List<" + toTypeName(all.get(f.modelId()).name()) + ">";
         }
         if (f.type() == null) return "String";
         return switch (f.type()) {
@@ -3202,10 +3244,19 @@ public class GenerateCodeUseCase {
                 model.put("targetModel", targetModel != null ? fromJson(toJson(targetModel)) : null);
             }
 
+            // A model one of this context's gateways speaks is mapped with the gateway's own records:
+            // what the mapper produces goes into the call as is, what the call answers maps as is.
+            var gatewayTypes = gatewayDtoTypes(project, boundedContext);
+            var mapperDtoPackage = project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.mappers.dto";
+            if (sourceModel != null) model.put("sourceTypeFqn", gatewayTypes.getOrDefault(sourceModel.id(), mapperDtoPackage + "." + typeName(sourceModel.name())));
+            if (targetModel != null) model.put("targetTypeFqn", gatewayTypes.getOrDefault(targetModel.id(), mapperDtoPackage + "." + typeName(targetModel.name())));
+            if (sourceModel != null) model.put("sourceTypeName", gatewayTypes.containsKey(sourceModel.id())
+                    ? toTypeName(sourceModel.name()) : typeName(sourceModel.name()));
+            if (targetModel != null) model.put("targetTypeName", gatewayTypes.containsKey(targetModel.id())
+                    ? toTypeName(targetModel.name()) : typeName(targetModel.name()));
             // Self-contained mapping DTOs (colocated) so the mapper compiles regardless of how the
             // model is represented elsewhere; the type name is derived from the model name.
-            if (sourceModel != null) {
-                model.put("sourceTypeName", typeName(sourceModel.name()));
+            if (sourceModel != null && !gatewayTypes.containsKey(sourceModel.id())) {
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto");
                 Map<String, Object> dto = buildBaseModel(project, service, boundedContext);
                 dto.put("model", fromJson(toJson(sourceModel)));
@@ -3214,8 +3265,7 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto/"
                                 + typeName(sourceModel.name()) + ".java");
             }
-            if (targetModel != null) {
-                model.put("targetTypeName", typeName(targetModel.name()));
+            if (targetModel != null && !gatewayTypes.containsKey(targetModel.id())) {
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto");
                 Map<String, Object> dto = buildBaseModel(project, service, boundedContext);
                 dto.put("model", fromJson(toJson(targetModel)));
@@ -3226,7 +3276,9 @@ public class GenerateCodeUseCase {
             }
 
             if (sourceModel != null && targetModel != null) {
-                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel));
+                var allModels = new java.util.HashMap<String, ModelEntity>();
+                repository.findAllOfType(ModelEntity.class).forEach(m -> allModels.put(m.id(), m));
+                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel, allModels, gatewayTypes));
             }
             createFile(boundedContextDir, model, "model-mapper.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/mappers/"
@@ -3253,33 +3305,112 @@ public class GenerateCodeUseCase {
      * custom part, if any, does). Expressions are Java over {@code source}, the source DTO.
      */
     static List<String> mapperAssignments(ModelMappingEntity mapping, ModelEntity source, ModelEntity target) {
+        return mapperAssignments(mapping, source, target, Map.of(), Map.of());
+    }
+
+    /**
+     * The same, with rules that read or write through nested models ({@code sourcePath},
+     * {@code targetPath}): a nested target field becomes {@code new Child(...)} — a list one, a list
+     * of one — built from the rules whose path goes through it. {@code types} names the record class
+     * of each nested model (the gateway's DTOs); a nested field without one stays null.
+     */
+    static List<String> mapperAssignments(ModelMappingEntity mapping, ModelEntity source, ModelEntity target,
+                                          Map<String, ModelEntity> models, Map<String, String> types) {
         var sourceFields = source.fields() == null ? List.<ModelFieldEntity>of() : source.fields();
         var rules = mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules();
+        var targeted = new java.util.ArrayList<TargetedRule>();
+        for (var rule : rules) {
+            List<String> path;
+            if (rule.targetPath() != null && !rule.targetPath().isBlank()) {
+                path = MappingPaths.parse(rule.targetPath()).stream().map(MappingPaths.Segment::name).toList();
+            } else {
+                var tf = (target.fields() == null ? List.<ModelFieldEntity>of() : target.fields()).stream()
+                        .filter(f -> f.id() != null && f.id().equals(rule.targetFieldId())).findFirst().orElse(null);
+                if (tf == null) continue;
+                path = List.of(tf.name());
+            }
+            targeted.add(new TargetedRule(path, rule));
+        }
+        return construct(target, targeted, source, sourceFields, models, types);
+    }
+
+    /**
+     * The records the gateways this context calls generate, by model id: every model their
+     * operations reach, nested ones included, as the class in the context's gateway dto package.
+     */
+    private Map<String, String> gatewayDtoTypes(ProjectEntity project, BoundedContextEntity boundedContext) {
+        var allModels = new java.util.HashMap<String, ModelEntity>();
+        repository.findAllOfType(ModelEntity.class).forEach(m -> allModels.put(m.id(), m));
+        var reachable = new java.util.LinkedHashMap<String, ModelEntity>();
+        for (var gateway : repository.findAllOfType(GatewayEntity.class)) {
+            if (gateway.operations() == null || !callsGateway(boundedContext, gateway.id())) continue;
+            for (var op : gateway.operations()) {
+                collectGatewayModel(op.inputModelId(), allModels, reachable);
+                collectGatewayModel(op.outputModelId(), allModels, reachable);
+            }
+        }
+        var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.out.gateway.dto";
+        var types = new HashMap<String, String>();
+        reachable.values().forEach(m -> types.put(m.id(), pkg + "." + toTypeName(m.name())));
+        return types;
+    }
+
+    /** A rule and the part of its target path still to walk. */
+    private record TargetedRule(List<String> path, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule) {}
+
+    private static List<String> construct(ModelEntity model, List<TargetedRule> rules, ModelEntity source,
+                                          List<ModelFieldEntity> sourceFields, Map<String, ModelEntity> models,
+                                          Map<String, String> types) {
         var out = new java.util.ArrayList<String>();
-        for (var tf : target.fields() == null ? List.<ModelFieldEntity>of() : target.fields()) {
-            var rule = rules.stream()
-                    .filter(r -> tf.id() != null && tf.id().equals(r.targetFieldId()))
-                    .findFirst().orElse(null);
-            if (rule == null) { out.add("null"); continue; }
-            var sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
-            var direct = sf == null ? "null" : "source." + sf.name() + "()";
-            if (sf != null && tf.type() == FieldDataType.string && sf.type() != null && sf.type() != FieldDataType.string) {
-                direct = "(source." + sf.name() + "() == null ? null : String.valueOf(source." + sf.name() + "()))";
+        for (var tf : model.fields() == null ? List.<ModelFieldEntity>of() : model.fields()) {
+            var leaf = rules.stream().filter(r -> r.path().size() == 1 && r.path().get(0).equals(tf.name())).findFirst();
+            if (leaf.isPresent()) {
+                out.add(valueOf(leaf.get().rule(), tf, source, sourceFields, models));
+                continue;
             }
-            var expr = direct;
-            var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
-            for (int i = expressions.size() - 1; i >= 0; i--) {
-                var e = expressions.get(i);
-                var output = e.transform() != null
-                        ? MappingTransforms.java(e.transform(), e.argument(), sf, tf.type())
-                        : e.outputExpression() == null || e.outputExpression().isBlank() ? direct : "(" + e.outputExpression() + ")";
-                expr = e.inputExpression() == null || e.inputExpression().isBlank()
-                        ? output
-                        : "(" + e.inputExpression() + ") ? " + output + " : " + expr;
+            var deeper = rules.stream().filter(r -> r.path().size() > 1 && r.path().get(0).equals(tf.name()))
+                    .map(r -> new TargetedRule(r.path().subList(1, r.path().size()), r.rule())).toList();
+            var child = tf.modelId() == null ? null : models.get(tf.modelId());
+            if (deeper.isEmpty() || child == null || !types.containsKey(child.id())) {
+                out.add("null");
+                continue;
             }
-            out.add(expr);
+            var built = "new " + types.get(child.id()) + "(" + String.join(", ",
+                    construct(child, deeper, source, sourceFields, models, types)) + ")";
+            out.add(tf.type() == FieldDataType.array ? "java.util.List.of(" + built + ")" : built);
         }
         return out;
+    }
+
+    /** What one rule writes into {@code tf}: its source read (through a path, if it has one), transformed. */
+    private static String valueOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule,
+                                  ModelFieldEntity tf, ModelEntity source, List<ModelFieldEntity> sourceFields,
+                                  Map<String, ModelEntity> models) {
+        ModelFieldEntity sf;
+        String read;
+        if (rule.sourcePath() != null && !rule.sourcePath().isBlank()) {
+            sf = MappingPaths.resolve(source, rule.sourcePath(), models).resolved().map(MappingPaths.Resolved::leaf).orElse(null);
+            read = sf == null ? "null" : MappingPaths.read("source", rule.sourcePath());
+        } else {
+            sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
+            read = sf == null ? "null" : "source." + sf.name() + "()";
+        }
+        var direct = read;
+        if (sf != null && tf.type() == FieldDataType.string && sf.basicType() && sf.type() != null && sf.type() != FieldDataType.string) {
+            direct = "(" + read + " == null ? null : String.valueOf(" + read + "))";
+        }
+        var expr = direct;
+        var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
+        for (int i = expressions.size() - 1; i >= 0; i--) {
+            var e = expressions.get(i);
+            var output = e.transform() != null
+                    ? MappingTransforms.java(e.transform(), e.argument(), sf, read, tf.type())
+                    : e.outputExpression() == null || e.outputExpression().isBlank() ? direct : "(" + e.outputExpression() + ")";
+            expr = e.inputExpression() == null || e.inputExpression().isBlank()
+                    ? output
+                    : "(" + e.inputExpression() + ") ? " + output + " : " + expr;
+        }
+        return expr;
     }
 
     // ─── Business rules (fact = the aggregate whose modelId matches the rule) ───

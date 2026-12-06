@@ -89,8 +89,14 @@ public final class MappingTransforms {
     /** The Java expression that fills the target, assuming {@link #problem} found nothing. */
     public static String java(MappingTransform transform, String argument, ModelFieldEntity sourceField,
                               FieldDataType targetType) {
+        return java(transform, argument, sourceField,
+                sourceField == null ? "null" : "source." + sourceField.name() + "()", targetType);
+    }
+
+    /** The same, reading the source field through {@code read} (a nested path, see {@link MappingPaths}). */
+    public static String java(MappingTransform transform, String argument, ModelFieldEntity sourceField,
+                              String read, FieldDataType targetType) {
         var arg = argument == null ? "" : argument;
-        var read = sourceField == null ? "null" : "source." + sourceField.name() + "()";
         return switch (transform) {
             case FORMAT_DATE -> nullSafe(read, read + ".format(java.time.format.DateTimeFormatter.ofPattern(" + literal(arg) + "))");
             case PARSE_DATE -> nullSafe(read, (targetType == FieldDataType.dateTime ? "java.time.LocalDateTime" : "java.time.LocalDate")
