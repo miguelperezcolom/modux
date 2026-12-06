@@ -33,13 +33,54 @@ public final class OpenApiGatewayMapper {
     private OpenApiGatewayMapper() {}
 
     public static Result map(OpenAPI openApi) {
+        return map(openApi, null);
+    }
+
+    /**
+     * Only the operations named in {@code only} — by operationId or as {@code METHOD /path} — and the
+     * models they reach (their bodies, and what those nest, transitively). Big specs (Oracle
+     * Hospitality's reservation API is ~2 MB) carry hundreds of operations an integration does not use.
+     * Null or empty: everything. A name that matches no operation is an error, never skipped silently.
+     */
+    public static Result map(OpenAPI openApi, java.util.Collection<String> only) {
         var models = buildModels(openApi);
         Map<String, String> nameToModelId = new LinkedHashMap<>();
         for (var m : models) {
             nameToModelId.put(m.name(), m.id());
         }
         var operations = buildOperations(openApi.getPaths(), nameToModelId);
-        return new Result(models, operations, inferAuth(openApi));
+        if (only == null || only.isEmpty()) {
+            return new Result(models, operations, inferAuth(openApi));
+        }
+        var wanted = only.stream().map(String::strip).filter(w -> !w.isEmpty()).toList();
+        var selected = operations.stream().filter(op -> wanted.stream().anyMatch(w -> matches(op, w))).toList();
+        var unmatched = wanted.stream().filter(w -> operations.stream().noneMatch(op -> matches(op, w))).toList();
+        if (!unmatched.isEmpty()) {
+            throw new IllegalArgumentException("No operation in the spec is " + String.join(", ", unmatched)
+                    + " (name one by operationId or as 'METHOD /path')");
+        }
+        var byId = new LinkedHashMap<String, ModelEntity>();
+        models.forEach(m -> byId.put(m.id(), m));
+        var reached = new java.util.LinkedHashSet<String>();
+        for (var op : selected) {
+            reach(op.inputModelId(), byId, reached);
+            reach(op.outputModelId(), byId, reached);
+        }
+        return new Result(models.stream().filter(m -> reached.contains(m.id())).toList(), selected, inferAuth(openApi));
+    }
+
+    private static boolean matches(GatewayOperationEntity op, String wanted) {
+        if (wanted.equals(op.name())) return true;
+        var space = wanted.indexOf(' ');
+        return space > 0 && wanted.substring(0, space).equalsIgnoreCase(op.httpMethod())
+                && wanted.substring(space + 1).strip().equals(op.path());
+    }
+
+    private static void reach(String modelId, Map<String, ModelEntity> byId, java.util.Set<String> reached) {
+        if (modelId == null || !reached.add(modelId)) return;
+        var model = byId.get(modelId);
+        if (model == null || model.fields() == null) return;
+        model.fields().forEach(f -> reach(f.modelId(), byId, reached));
     }
 
     // ─── Models from components.schemas ─────────────────────────────────────────

@@ -23,6 +23,13 @@ public class ImportOpenApiMojo extends AbstractMojo {
     @Parameter(property = "modux.filePath", required = true)
     private String filePath;
 
+    /**
+     * Only these operations, by operationId or as {@code METHOD /path}, separated by commas, and the
+     * models they reach. Empty: the whole spec.
+     */
+    @Parameter(property = "modux.operations")
+    private String operations;
+
     @Override
     public void execute() throws MojoExecutionException {
         getLog().info("Modux import-openapi: " + filePath);
@@ -35,7 +42,8 @@ public class ImportOpenApiMojo extends AbstractMojo {
 
         try (var ctx = ModuxContext.create()) {
             ctx.getBean(ImportOpenApiUseCase.class)
-               .handle(new ImportOpenApiCommand(serviceId, filePath));
+               .handle(new ImportOpenApiCommand(serviceId, filePath, operations == null || operations.isBlank() ? null
+                       : java.util.Arrays.stream(operations.split(",")).map(String::strip).filter(o -> !o.isEmpty()).toList()));
         } catch (Exception e) {
             throw new MojoExecutionException("OpenAPI import failed: " + e.getMessage(), e);
         }

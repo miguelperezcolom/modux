@@ -41,6 +41,25 @@ Each rule maps one field from the source model to one field in the target model:
 
 When no expressions are defined for a rule, Modux generates a direct assignment (`target.field = source.field`).
 
+### Paths into nested models
+
+Real APIs nest: Oracle Hospitality wants `{reservations: [{roomStay: {arrivalDate…}}]}`. A rule then
+names its field by path instead of id — `sourcePath`, `targetPath` — each segment a field of the model
+the previous one leads to, and `[]` a list:
+
+```yaml
+rules:
+  - {id: r-in,  sourceFieldId: f-entrada, targetPath: "reservations[].roomStay.arrivalDate"}
+  - {id: r-loc, sourceFieldId: f-loc,     targetPath: "reservations[].externalReference"}
+  - {id: r-id,  sourcePath: "reservationIdList[].id", targetFieldId: f-opera-id}
+```
+
+Written, the mapper builds the tree of records the paths go through (a list of one where there is
+`[]`); read, a path takes the first element of a list and gives an empty value when any step is
+missing, never an error. Transformations apply as usual. The lint checks that every step exists and
+that only models are entered. A mapping over a model one of the context's gateways speaks uses the
+gateway's own records, so what it builds goes into the call as is.
+
 ### Transformations
 
 A rule that does more than copy its field names a **transformation** from a closed catalog. The model

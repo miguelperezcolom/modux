@@ -138,7 +138,7 @@ cargos, folios, interlocutores— queda para después):
       `""` con un TODO, y OAuth2 client credentials no existe. Arreglo: todo por propiedades/entorno
       (`MODUX_GATEWAY_{NOMBRE}_…`), OAuth2 con token cacheado y renovado, cabeceras fijas extra
       (`x-app-key`) por configuración.
-- [ ] **D. Importar solo las operaciones elegidas.** `rsv.json` de OHIP pesa 1,9 MB. Arreglo: lista de
+- [x] **D. Importar solo las operaciones elegidas.** `rsv.json` de OHIP pesa 1,9 MB. Arreglo: lista de
       operaciones (`operationId` o `MÉTODO /ruta`) en `import-openapi`, y solo los modelos que alcanzan.
 
 Pasos:

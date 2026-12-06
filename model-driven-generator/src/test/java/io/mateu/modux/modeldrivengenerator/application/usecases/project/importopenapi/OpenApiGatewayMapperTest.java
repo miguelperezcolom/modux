@@ -222,4 +222,73 @@ class OpenApiGatewayMapperTest {
         assertTrue(o != null, "operation " + name + " missing");
         return o;
     }
+
+    private static final String NESTED = """
+            openapi: 3.0.0
+            info: { title: Rsv, version: "1" }
+            paths:
+              /hotels/{hotelId}/reservations:
+                post:
+                  operationId: postReservation
+                  requestBody:
+                    content:
+                      application/json:
+                        schema: { $ref: '#/components/schemas/CreateReservation' }
+                  responses:
+                    '201': { description: created }
+              /hotels/{hotelId}/reservations/{id}:
+                delete:
+                  operationId: cancelReservation
+                  responses:
+                    '200': { description: ok }
+              /hotels/{hotelId}/blocks:
+                get:
+                  operationId: getBlocks
+                  responses:
+                    '200':
+                      content:
+                        application/json:
+                          schema: { $ref: '#/components/schemas/Blocks' }
+            components:
+              schemas:
+                CreateReservation:
+                  type: object
+                  properties:
+                    reservations:
+                      type: array
+                      items: { $ref: '#/components/schemas/Reservation' }
+                Reservation:
+                  type: object
+                  properties:
+                    roomStay: { $ref: '#/components/schemas/RoomStay' }
+                RoomStay:
+                  type: object
+                  properties:
+                    arrivalDate: { type: string, format: date }
+                Blocks:
+                  type: object
+                  properties:
+                    count: { type: integer }
+            """;
+
+    @Test
+    void a_list_of_another_model_is_typed() {
+        var result = OpenApiGatewayMapper.map(new OpenAPIParser().readContents(NESTED, null, null).getOpenAPI());
+        var reservations = model(result.models(), "CreateReservation").fields().get(0);
+        assertFalse(reservations.basicType());
+        assertEquals(FieldDataType.array, reservations.type());
+        assertEquals(model(result.models(), "Reservation").id(), reservations.modelId());
+    }
+
+    @Test
+    void only_the_chosen_operations_and_the_models_they_reach() {
+        var api = new OpenAPIParser().readContents(NESTED, null, null).getOpenAPI();
+        var result = OpenApiGatewayMapper.map(api, List.of("postReservation", "DELETE /hotels/{hotelId}/reservations/{id}"));
+        assertEquals(List.of("postReservation", "cancelReservation"), result.operations().stream().map(GatewayOperationEntity::name).toList());
+        assertEquals(List.of("CreateReservation", "Reservation", "RoomStay"), result.models().stream().map(ModelEntity::name).toList());
+
+        var error = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                () -> OpenApiGatewayMapper.map(api, List.of("postReservation", "putReservation")));
+        assertTrue(error.getMessage().contains("putReservation"));
+    }
 }

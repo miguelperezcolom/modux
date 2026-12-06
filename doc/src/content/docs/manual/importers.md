@@ -54,6 +54,16 @@ They write into the project's model: `modux/` (or `.modux/` when there is no `mo
 `-Dmodux.modelPath=…` points them elsewhere.
 
 `serviceId` is optional. When provided, the gateway is automatically added to the service's `gatewayIds` list.
+
+`operations` imports only the operations an integration uses — by `operationId` or as `METHOD /path`,
+separated by commas — and only the models they reach, nested ones included. Big specs need it: Oracle
+Hospitality's reservation API alone has hundreds of operations. A name that matches no operation fails
+the import.
+
+```bash
+mvn modux:import-openapi -Dmodux.filePath=apis/opera-rsv.json \
+  -Dmodux.operations="postReservation,DELETE /hotels/{hotelId}/reservations/{reservationId}"
+```
 The gateway is written to the repository's model (`modux/`, or `.modux/` when there is no
 `modux/`), like every other goal; `-Dmodux.modelPath` points it elsewhere.
 
@@ -85,7 +95,9 @@ Modux creates:
 
 ### Typed request/response models
 
-Each operation's `inputModelId` and `outputModelId` are wired to the models derived from its request body and `2xx` response schema (a `$ref`, or an array of `$ref` for list responses). The generated gateway adapter then exposes **typed methods** instead of untyped stubs.
+Each operation's `inputModelId` and `outputModelId` are wired to the models derived from its request body and `2xx` response schema (a `$ref`, or an array of `$ref` for list responses). The generated gateway adapter then exposes **typed methods** instead of untyped stubs. A field that is another schema becomes that model's record, and an array of one a typed list
+(`List<Reservation>`), so nested bodies travel as they are; [model mappings](/manual/model-mappings/)
+reach into them with paths.
 
 ### Path and query parameters
 
