@@ -53,6 +53,10 @@ public class ModelLintService {
             }
         });
 
+        // 1c. catalog-wide rules: typed references, context membership, Java type names, legacy
+        // orchestration — they need every element type, not only those the snapshot carries
+        findings.addAll(CatalogRules.check(repository.allElements()));
+
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);
         for (var rule : LintRules.all()) {

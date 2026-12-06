@@ -130,9 +130,32 @@ services:
     depends_on:
       postgres-databases:
         condition: service_completed_successfully
+<#if (procesos.destinations![])?has_content>
+      procesos-topics:
+        condition: service_completed_successfully
+<#else>
       kafka:
         condition: service_started
+</#if>
 
+<#if (procesos.destinations![])?has_content>
+  # The topics the workflows start on or wait for, created before the engine subscribes: a topic
+  # that does not exist yet is joined only after its first event, and the engine starts a new group
+  # at the end of a topic (it does not replay history), so that first event would be lost.
+  procesos-topics:
+    image: confluentinc/cp-kafka:7.6.1
+    depends_on:
+      kafka:
+        condition: service_started
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until kafka-topics --bootstrap-server kafka:9092 --list > /dev/null 2>&1; do sleep 1; done
+<#list procesos.destinations as d>
+        kafka-topics --bootstrap-server kafka:9092 --create --if-not-exists --topic ${d.topic} --partitions 1 --replication-factor 1
+</#list>
+
+</#if>
 <#if procesos.formsImage??>
   # The people's tasks: EventConductor's forms app, with the forms of the human steps generated
   # into ./procesos/forms. Only behind the gateway (/_forms, the shell's «Tareas»), which tells it

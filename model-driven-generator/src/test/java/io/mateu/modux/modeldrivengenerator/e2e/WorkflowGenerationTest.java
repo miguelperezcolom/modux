@@ -148,7 +148,9 @@ class WorkflowGenerationTest {
         var config = Files.readString(output.resolve("procesos/config/application.yaml"));
         assertThat(config).contains("base-url: ${RESERVAS_URL:http://reservas:8080}", "auth: sistema",
                 // an English model: the system identity is «system»
-                "username: system", "password: ${MODUX_SYSTEM_PASSWORD}");
+                "username: system", "password: ${MODUX_SYSTEM_PASSWORD}",
+                // the engine boots after the services: a new group must not skip what they published
+                "auto-offset-reset: earliest");
         var compose = Files.readString(output.resolve("docker-compose.yml"));
         assertThat(compose).contains("image: ${EC_ORCHESTRATOR_IMAGE:-miguelperezcolom/orchestrator-standalone-app:2.38.1}",
                 "WORKFLOW_DEFINITIONS_DIRS: /workflows", "./procesos/config:/config:ro",

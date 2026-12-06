@@ -18,7 +18,7 @@ import org.springframework.web.client.RestTemplate;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
 </#if>
 
-@Component
+@Component<#if beanName??>("${beanName}")</#if>
 @RequiredArgsConstructor
 public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_first}Gateway {
 

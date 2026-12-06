@@ -1652,6 +1652,12 @@ public class GenerateCodeUseCase {
         var loadedAggregates = new java.util.HashSet<String>();
         // calls to a use case another service deploys: what each returned, for the hooks after it
         var remoteResponses = new java.util.ArrayList<Map<String, Object>>();
+        // What the pipeline has at hand, newest last: the command, then what each mapping, gateway
+        // call or remote call produced. A later step takes its inputs from here, by model and name.
+        var values = new java.util.ArrayList<PipelineValue>();
+        values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames)));
+        // events are resolved once every step's final shape is known (which ones became hooks)
+        var publishSteps = new java.util.ArrayList<PendingPublish>();
 
         if (useCase.steps() != null) {
             var stepIndex = -1;
@@ -1728,6 +1734,8 @@ public class GenerateCodeUseCase {
                         stepMap.put("remote", remote);
                         stepType = "CallRemoteUseCase";
                         remoteResponses.add(remote);
+                        var callee = repository.findById(step.useCaseId(), UseCaseEntity.class).orElse(null);
+                        addRemoteValue(values, remote, callee == null ? null : callee.outputModelId());
                     }
                 }
                 // A use case of an EXTERNAL system (one line in the editor: use case → the partner's
@@ -1740,10 +1748,20 @@ public class GenerateCodeUseCase {
                         stepMap.put("remote", remote);
                         stepType = "CallRemoteUseCase";
                         remoteResponses.add(remote);
+                        addRemoteValue(values, remote, null);
                     }
                 }
                 if ("Custom".equals(stepType) && !remoteResponses.isEmpty()) {
                     stepMap.put("remoteParams", new java.util.ArrayList<>(remoteResponses));
+                }
+                // A mapping whose source the pipeline can build is a call to its generated mapper;
+                // what it produces is at hand for the steps after it (a gateway call, the result).
+                if ("ApplyModelMapping".equals(stepType) && step.modelMappingId() != null) {
+                    mappingCall(step.modelMappingId(), values).ifPresent(call -> {
+                        stepMap.put("mapper", call);
+                        values.add(new PipelineValue((String) call.get("var"), (String) call.get("targetModelId"),
+                                fieldsOf((String) call.get("targetModelId")).stream().map(ModelFieldEntity::name).toList()));
+                    });
                 }
                 // A step this template cannot write for real becomes a hook (two-zone rule: no TODO
                 // business logic in the generated zone). Its intent says what it has to do.
@@ -1759,47 +1777,26 @@ public class GenerateCodeUseCase {
                     if (inModelId != null) {
                         var inModel = repository.findById(inModelId, ModelEntity.class).orElse(null);
                         if (inModel != null && inModel.fields() != null) {
-                            stepMap.put("argFields", buildArgs(inModel.fields(), commandFieldNames));
-                        }
-                    }
-                } else if ("PublishDomainEvent".equals(stepType) && stepMap.get("domainEvent") instanceof Map<?, ?> evMap) {
-                    var modelId = (String) evMap.get("modelId");
-                    if (modelId != null) {
-                        var payloadModel = repository.findById(modelId, ModelEntity.class).orElse(null);
-                        if (payloadModel != null && payloadModel.fields() != null) {
-                            stepMap.put("argFields", buildArgs(payloadModel.fields(), commandFieldNames));
-                        }
-                    }
-                    // After the step that produced the result, the event is built from it first:
-                    // that is where a Custom step leaves what it decided (ids, dates, flags).
-                    var afterLastCustom = stepIndex > lastCustom && lastCustom >= 0;
-                    var fromResult = afterLastCustom && !resultFieldNames.isEmpty();
-                    var available = new java.util.ArrayList<String>();
-                    if (fromResult) available.addAll(resultFieldNames);
-                    commandFieldNames.stream().sorted().forEach(available::add);
-                    if (stepMap.get("argFields") instanceof List<?> args) {
-                        for (var a : args) {
-                            @SuppressWarnings("unchecked") var am = (Map<String, Object>) a;
-                            var n = (String) am.get("name");
-                            if (fromResult && resultFieldNames.contains(n)) {
-                                am.put("matched", true);
-                                am.put("expr", "result." + n + "()");
-                            } else if (commandFieldNames.contains(n)) {
-                                am.put("expr", "command." + n + "()");
-                            } else if (afterLastCustom) {
-                                am.put("matched", true);
-                                am.put("expr", "outcome." + n + "()");
-                                outcomeExtras.putIfAbsent(n, javaTypeOf(am));
+                            var args = buildArgs(inModel.fields(), commandFieldNames);
+                            for (var a : args) {
+                                var expr = exprFor(values, inModelId, (String) a.get("name"));
+                                if (expr != null) {
+                                    a.put("matched", true);
+                                    a.put("expr", expr);
+                                }
                             }
+                            stepMap.put("argFields", args);
                         }
                     }
-                    // the event's aggregateId: the first id the use case has at hand
-                    var idField = available.stream().filter(n -> n.equals("id") || n.endsWith("Id")).findFirst();
-                    if (idField.isPresent()) {
-                        var n = idField.get();
-                        stepMap.put("aggregateIdExpr",
-                                (fromResult && resultFieldNames.contains(n) ? "result." : "command.") + n + "()");
+                    var outModelId = (String) opMap.get("outputModelId");
+                    if (outModelId != null && !outModelId.isBlank() && !fieldsOf(outModelId).isEmpty()) {
+                        var responseVar = uncapitalize(String.valueOf(opMap.get("name")).replaceAll("[^A-Za-z0-9]", ""));
+                        stepMap.put("responseVar", responseVar);
+                        values.add(new PipelineValue(responseVar, outModelId,
+                                fieldsOf(outModelId).stream().map(ModelFieldEntity::name).toList()));
                     }
+                } else if ("PublishDomainEvent".equals(stepType) && stepMap.get("domainEvent") instanceof Map<?, ?>) {
+                    publishSteps.add(new PendingPublish(stepMap, stepIndex, List.copyOf(values)));
                 } else if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
                     var aggName = (String) aggMap.get("name");
                     if (aggName != null) loadedAggregates.add(aggName);
@@ -1815,10 +1812,72 @@ public class GenerateCodeUseCase {
             }
         }
 
+        // The events, now that every step's final shape is known: a step the generator turned into a
+        // hook (a SaveAggregate nothing loaded, a CallUseCase) returns the result like a Custom one.
+        lastCustom = -1;
+        for (int i = 0; i < enrichedSteps.size(); i++) {
+            if ("Custom".equals(enrichedSteps.get(i).get("type"))) lastCustom = i;
+        }
+        for (var pending : publishSteps) {
+            var stepMap = pending.stepMap();
+            var stepIndex = pending.index();
+            var evMap = (Map<?, ?>) stepMap.get("domainEvent");
+            var modelId = (String) evMap.get("modelId");
+            if (modelId != null) {
+                var payloadModel = repository.findById(modelId, ModelEntity.class).orElse(null);
+                if (payloadModel != null && payloadModel.fields() != null) {
+                    stepMap.put("argFields", buildArgs(payloadModel.fields(), commandFieldNames));
+                }
+            }
+            // After the step that produced the result, the event is built from it first:
+            // that is where a Custom step leaves what it decided (ids, dates, flags).
+            var afterLastCustom = stepIndex > lastCustom && lastCustom >= 0;
+            var fromResult = afterLastCustom && !resultFieldNames.isEmpty();
+            var available = new java.util.ArrayList<String>();
+            if (fromResult) available.addAll(resultFieldNames);
+            commandFieldNames.stream().sorted().forEach(available::add);
+            if (stepMap.get("argFields") instanceof List<?> args) {
+                for (var a : args) {
+                    @SuppressWarnings("unchecked") var am = (Map<String, Object>) a;
+                    var n = (String) am.get("name");
+                    if (fromResult && resultFieldNames.contains(n)) {
+                        am.put("matched", true);
+                        am.put("expr", "result." + n + "()");
+                    } else if (commandFieldNames.contains(n)) {
+                        am.put("expr", "command." + n + "()");
+                    } else if (exprFor(pending.values(), null, n) != null) {
+                        am.put("matched", true);
+                        am.put("expr", exprFor(pending.values(), null, n));
+                    } else if (afterLastCustom) {
+                        am.put("matched", true);
+                        am.put("expr", "outcome." + n + "()");
+                        outcomeExtras.putIfAbsent(n, javaTypeOf(am));
+                    }
+                }
+            }
+            // the event's aggregateId: the first id the use case has at hand
+            var idField = available.stream().filter(n -> n.equals("id") || n.endsWith("Id")).findFirst();
+            if (idField.isPresent()) {
+                var n = idField.get();
+                stepMap.put("aggregateIdExpr",
+                        (fromResult && resultFieldNames.contains(n) ? "result." : "command.") + n + "()");
+            }
+        }
+
         if (!outcomeExtras.isEmpty()) {
             var fields = new java.util.ArrayList<Map<String, Object>>();
             outcomeExtras.forEach((n, t) -> fields.add(Map.of("name", n, "javaType", t)));
             map.put("outcome", Map.of("className", toTypeName(useCase.name()) + "Outcome", "fields", fields));
+        }
+        // No hook returns the result (a pure pipeline: map → call → map): build it from what is at hand.
+        if (!resultFieldNames.isEmpty() && lastCustom < 0) {
+            var resultArgs = new java.util.ArrayList<String>();
+            for (var n : resultFieldNames) {
+                var expr = exprFor(values, useCase.outputModelId(), n);
+                if (expr == null) { resultArgs = null; break; }
+                resultArgs.add(expr);
+            }
+            if (resultArgs != null) map.put("resultArgs", resultArgs);
         }
         map.put("steps", enrichedSteps);
         map.put("needsStreamBridge", needsStreamBridge);
@@ -1840,6 +1899,7 @@ public class GenerateCodeUseCase {
                 var uc = stepMap.get("useCase") instanceof Map<?, ?> u ? (String) u.get("className") : null;
                 return uc != null ? "Invoca el caso de uso " + uc + " con un comando construido a partir de este" : null;
             case "ApplyModelMapping":
+                if (stepMap.containsKey("mapper")) return null;
                 return "Aplica el mapeo de modelos" + (stepMap.get("modelMapping") instanceof Map<?, ?> mm ? " «" + mm.get("name") + "»" : "");
             case "CallGateway":
                 return stepMap.get("gateway") instanceof Map<?, ?> g && !(stepMap.get("gatewayOperation") instanceof Map<?, ?>)
@@ -2230,6 +2290,62 @@ public class GenerateCodeUseCase {
         };
     }
 
+    /** Something a use case has at hand while its steps run: a variable, the model it holds and its fields. */
+    record PipelineValue(String var, String modelId, List<String> fields) {}
+
+    /** A PublishDomainEvent step waiting for the whole pipeline to be known, and what it had at hand. */
+    record PendingPublish(Map<String, Object> stepMap, int index, List<PipelineValue> values) {}
+
+    /**
+     * Where {@code field} comes from: the newest value holding {@code modelId} that has it, else the
+     * newest value with a field of that name. Null when nothing at hand has it.
+     */
+    static String exprFor(List<PipelineValue> values, String modelId, String field) {
+        if (field == null) return null;
+        for (int i = values.size() - 1; i >= 0; i--) {
+            var v = values.get(i);
+            if (modelId != null && modelId.equals(v.modelId()) && v.fields().contains(field)) return v.var() + "." + field + "()";
+        }
+        for (int i = values.size() - 1; i >= 0; i--) {
+            var v = values.get(i);
+            if (v.fields().contains(field)) return v.var() + "." + field + "()";
+        }
+        return null;
+    }
+
+    private void addRemoteValue(List<PipelineValue> values, Map<String, Object> remote, String outputModelId) {
+        if (!Boolean.TRUE.equals(remote.get("hasResponse")) || !(remote.get("response") instanceof List<?> response)) return;
+        var names = response.stream().map(r -> String.valueOf(((Map<?, ?>) r).get("name"))).toList();
+        values.add(new PipelineValue((String) remote.get("var"), outputModelId, names));
+    }
+
+    /**
+     * The call to a mapping's generated mapper, when every field of its source model is at hand:
+     * {@code var bloqueoAHotel = bloqueoAHotelMapper.map(new Bloqueo(command.localizador(), …))}.
+     */
+    private java.util.Optional<Map<String, Object>> mappingCall(String mappingId, List<PipelineValue> values) {
+        var mapping = repository.findById(mappingId, ModelMappingEntity.class).orElse(null);
+        if (mapping == null || mapping.sourceModelId() == null || mapping.targetModelId() == null) return java.util.Optional.empty();
+        var source = repository.findById(mapping.sourceModelId(), ModelEntity.class).orElse(null);
+        var target = repository.findById(mapping.targetModelId(), ModelEntity.class).orElse(null);
+        if (source == null || target == null || source.fields() == null || source.fields().isEmpty()) return java.util.Optional.empty();
+        var args = new java.util.ArrayList<String>();
+        for (var f : source.fields()) {
+            var expr = exprFor(values, source.id(), f.name());
+            if (expr == null) return java.util.Optional.empty();
+            args.add(expr);
+        }
+        var mapperClass = capitalize(mapping.name()).replaceAll("[^a-zA-Z0-9]", "");
+        Map<String, Object> call = new HashMap<>();
+        call.put("mapperClass", mapperClass);
+        call.put("sourceType", typeName(source.name()));
+        call.put("targetType", typeName(target.name()));
+        call.put("args", args);
+        call.put("var", uncapitalize(mapperClass));
+        call.put("targetModelId", target.id());
+        return java.util.Optional.of(call);
+    }
+
     private List<Map<String, Object>> buildArgs(List<ModelFieldEntity> fields, Set<String> commandFieldNames) {
         var args = new java.util.ArrayList<Map<String, Object>>();
         for (var f : fields) {
@@ -2246,16 +2362,39 @@ public class GenerateCodeUseCase {
     // ─── Gateways ─────────────────────────────────────────────────────────────
 
     private void generateGateway(ProjectEntity project, ServiceEntity service, String serviceDir, GatewayEntity gateway) {
-        // Gateways are module-agnostic at service level; we place them in the first deployed
-        // module's package dir, in a shared infra area.
+        // A gateway goes where its callers are: each deployed module whose use cases call it gets its
+        // own port and adapter (modules are separate Maven modules, they cannot see each other's
+        // classes). One nobody calls yet goes to the first module, as a shared infra area.
         var units = deployedUnits(service);
         if (units.isEmpty()) return;
-        var firstBoundedContext = units.get(0);
+        var callers = units.stream().filter(unit -> callsGateway(unit, gateway.id())).toList();
+        var targets = callers.isEmpty() ? List.of(units.get(0)) : callers;
+        for (var unit : targets) {
+            // two adapters of the same gateway in one application: their bean names must differ
+            var beanName = targets.size() > 1
+                    ? uncapitalize(toTypeName(unit.name())) + capitalize(gateway.name()).replaceAll("[^a-zA-Z0-9]", "") + "GatewayImpl"
+                    : null;
+            generateGatewayIn(project, service, serviceDir, gateway, unit, beanName);
+        }
+    }
+
+    /** Whether a use case of {@code unit} (in scope) has a step that calls the gateway. */
+    private boolean callsGateway(BoundedContextEntity unit, String gatewayId) {
+        return (unit.useCaseIds() == null ? List.<String>of() : unit.useCaseIds()).stream()
+                .map(id -> repository.findById(id, UseCaseEntity.class).orElse(null))
+                .filter(uc -> uc != null && inScope(uc.id()) && uc.steps() != null)
+                .flatMap(uc -> uc.steps().stream())
+                .anyMatch(step -> gatewayId.equals(step.gatewayId()));
+    }
+
+    private void generateGatewayIn(ProjectEntity project, ServiceEntity service, String serviceDir, GatewayEntity gateway,
+                                   BoundedContextEntity firstBoundedContext, String beanName) {
         var boundedContextSlug = boundedContextSlug(firstBoundedContext.name());
         var boundedContextDir = serviceDir + "/" + boundedContextSlug;
         var boundedContextPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug;
 
         Map<String, Object> model = buildBaseModel(project, service, firstBoundedContext);
+        if (beanName != null) model.put("beanName", beanName);
         var gwMap = new HashMap<String, Object>();
         gwMap.putAll(fromJson(toJson(gateway)));
 
@@ -2966,6 +3105,9 @@ public class GenerateCodeUseCase {
                                 + typeName(targetModel.name()) + ".java");
             }
 
+            if (sourceModel != null && targetModel != null) {
+                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel));
+            }
             createFile(boundedContextDir, model, "model-mapper.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/mappers/"
                             + capitalize(mapping.name()) + "Mapper.java");
@@ -2982,6 +3124,40 @@ public class GenerateCodeUseCase {
                                 + "/custom/Default" + capitalize(mapping.name()) + "CustomMapping.java");
             }
         }
+    }
+
+    /**
+     * One Java expression per field of the target model, in its order (the target DTO is a record):
+     * the rule that fills it — a direct read of its source field, or its expressions, evaluated in
+     * order, the first whose input expression holds winning — or null when no rule fills it (the
+     * custom part, if any, does). Expressions are Java over {@code source}, the source DTO.
+     */
+    static List<String> mapperAssignments(ModelMappingEntity mapping, ModelEntity source, ModelEntity target) {
+        var sourceFields = source.fields() == null ? List.<ModelFieldEntity>of() : source.fields();
+        var rules = mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules();
+        var out = new java.util.ArrayList<String>();
+        for (var tf : target.fields() == null ? List.<ModelFieldEntity>of() : target.fields()) {
+            var rule = rules.stream()
+                    .filter(r -> tf.id() != null && tf.id().equals(r.targetFieldId()))
+                    .findFirst().orElse(null);
+            if (rule == null) { out.add("null"); continue; }
+            var sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
+            var direct = sf == null ? "null" : "source." + sf.name() + "()";
+            if (sf != null && tf.type() == FieldDataType.string && sf.type() != null && sf.type() != FieldDataType.string) {
+                direct = "(source." + sf.name() + "() == null ? null : String.valueOf(source." + sf.name() + "()))";
+            }
+            var expr = direct;
+            var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
+            for (int i = expressions.size() - 1; i >= 0; i--) {
+                var e = expressions.get(i);
+                var output = e.outputExpression() == null || e.outputExpression().isBlank() ? direct : "(" + e.outputExpression() + ")";
+                expr = e.inputExpression() == null || e.inputExpression().isBlank()
+                        ? output
+                        : "(" + e.inputExpression() + ") ? " + output + " : " + expr;
+            }
+            out.add(expr);
+        }
+        return out;
     }
 
     // ─── Business rules (fact = the aggregate whose modelId matches the rule) ───
