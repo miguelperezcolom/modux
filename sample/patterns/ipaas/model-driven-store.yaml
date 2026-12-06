@@ -21,11 +21,9 @@
 #     los ACLs del ERP y del CRM (HTTP_CALL), con reintentos y compensación.
 #   - EventConductor ORQUESTA, no traduce: toda traducción vive en los ACLs, y
 #     los mismos casos de uso sirven a la parte síncrona y a la asíncrona.
-#
-# Provisional: ConfirmarReserva publica ReservaConfirmada con un paso
-# PublishDomainEvent. Lo correcto (docs/ontology, DEC-02) es que el evento lo
-# emita el agregado al confirmar; el generador aún no publica desde el
-# agregado (hueco G-EV), así que hoy es la única forma de que salga.
+#   - El evento ReservaConfirmada lo registra el agregado (su operación
+#     `confirmar`, de tipo CREATE) y el caso de uso lo despacha tras guardar
+#     (docs/ontology, DEC-02). No hay ni una línea escrita a mano.
 #
 # Generar el proyecto:
 #   modux --modux.model-file=sample/patterns/ipaas/model-driven-store.yaml \
@@ -132,6 +130,13 @@ aggregates:
   modelId: "model-reserva"
   persistenceType: "JPA"
   idType: "LONG"
+  operations:
+  # Nace confirmada: la operación CREATE es su factoría, y es ella la que registra el evento
+  - id: "op-confirmar"
+    name: "confirmar"
+    type: "CREATE"
+    steps:
+    - {id: "op-confirmar-evento", name: "Confirmada", type: "PublishDomainEvent", domainEventId: "ev-reserva-confirmada"}
 
 models:
 # ── Modelo canónico (el que hablan el núcleo y los ACLs hacia dentro) ───────
@@ -237,9 +242,9 @@ useCases:
   steps:
   # SÍNCRONO: sin habitación bloqueada no hay reserva; espera la respuesta del ACL
   - {id: "step-bloquear", name: "BloquearHabitacion", type: "CallUseCase", useCaseId: "uc-bloquear-habitacion"}
+  # La reserva nace de lo que hay a mano (el comando y el bloqueo); guardarla despacha su evento
+  - {id: "step-confirmar", name: "Confirmar", type: "CallAggregateOperation", aggregateId: "agg-reserva", operationId: "op-confirmar"}
   - {id: "step-guardar", name: "GuardarReserva", type: "SaveAggregate", aggregateId: "agg-reserva"}
-  # Provisional (G-EV): debería emitirlo el agregado
-  - {id: "step-publicar", name: "PublicarConfirmacion", type: "PublishDomainEvent", domainEventId: "ev-reserva-confirmada"}
 
 # ── ACL hoteles ─────────────────────────────────────────────────────────────
 - id: "uc-bloquear-habitacion"

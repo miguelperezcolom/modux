@@ -1658,6 +1658,11 @@ public class GenerateCodeUseCase {
         values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames)));
         // events are resolved once every step's final shape is known (which ones became hooks)
         var publishSteps = new java.util.ArrayList<PendingPublish>();
+        // The domain events an aggregate operation registered (its PublishDomainEvent steps), by
+        // aggregate: the use case dispatches them once that aggregate is saved (DEC-02).
+        var registeredEvents = new java.util.LinkedHashMap<String, java.util.List<String>>();
+        // the aggregates this use case creates: their id exists only once saved
+        var createdAggregates = new java.util.HashSet<String>();
 
         if (useCase.steps() != null) {
             var stepIndex = -1;
@@ -1763,6 +1768,30 @@ public class GenerateCodeUseCase {
                                 fieldsOf((String) call.get("targetModelId")).stream().map(ModelFieldEntity::name).toList()));
                     });
                 }
+                // A new aggregate, born from what is at hand: a CREATE operation is its factory (its
+                // own rules run next), and a SaveAggregate of an aggregate nothing loaded builds it alike.
+                if (("CallAggregateOperation".equals(stepType) || "SaveAggregate".equals(stepType))
+                        && step.aggregateId() != null
+                        && stepMap.get("aggregate") instanceof Map<?, ?> newAgg
+                        && !loadedAggregates.contains((String) newAgg.get("name"))
+                        && ("SaveAggregate".equals(stepType) || isCreate(stepMap.get("operation")))) {
+                    var aggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
+                    var creation = aggregateCreation(aggregate, values);
+                    if (creation != null) {
+                        stepMap.put("create", creation);
+                        loadedAggregates.add(aggregate.name());
+                        createdAggregates.add(aggregate.name());
+                        values.add(aggregateValue(aggregate));
+                    }
+                }
+                // What an operation the use case runs registers, dispatched after the aggregate's save
+                if ("CallAggregateOperation".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> opAgg
+                        && (stepMap.containsKey("create") || Boolean.TRUE.equals(stepMap.get("operationCall")))) {
+                    var events = eventsRegisteredBy(step.aggregateId(), step.operationId());
+                    if (!events.isEmpty()) {
+                        registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.ArrayList<>()).addAll(events);
+                    }
+                }
                 // A step this template cannot write for real becomes a hook (two-zone rule: no TODO
                 // business logic in the generated zone). Its intent says what it has to do.
                 var hookIntent = hookIntentFor(stepType, stepMap, commandFieldNames, loadedAggregates);
@@ -1796,7 +1825,7 @@ public class GenerateCodeUseCase {
                                 fieldsOf(outModelId).stream().map(ModelFieldEntity::name).toList()));
                     }
                 } else if ("PublishDomainEvent".equals(stepType) && stepMap.get("domainEvent") instanceof Map<?, ?>) {
-                    publishSteps.add(new PendingPublish(stepMap, stepIndex, List.copyOf(values)));
+                    publishSteps.add(new PendingPublish(stepMap, enrichedSteps.size(), List.copyOf(values)));
                 } else if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
                     var aggName = (String) aggMap.get("name");
                     if (aggName != null) loadedAggregates.add(aggName);
@@ -1808,6 +1837,26 @@ public class GenerateCodeUseCase {
                 enrichedSteps.add(stepMap);
                 if ("PublishDomainEvent".equals(stepMap.get("type")) && !stepMap.containsKey("integrationClass")) {
                     needsStreamBridge = true;
+                }
+                if ("SaveAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> savedAgg) {
+                    var aggName = (String) savedAgg.get("name");
+                    // a new aggregate's id exists once saved: at hand for the events and the result
+                    if (createdAggregates.remove(aggName)) {
+                        var idVar = uncapitalize(toTypeName(aggName)) + "Id";
+                        stepMap.put("savedIdVar", idVar);
+                        var idExpr = "String.valueOf(" + idVar + ".value())";
+                        values.add(new PipelineValue(idVar, null, List.of(idVar, "id"), Map.of(idVar, idExpr, "id", idExpr)));
+                    }
+                    for (var eventId : registeredEvents.getOrDefault(aggName, List.of())) {
+                        var dispatch = enrichStep(step.id() + "-" + eventId, "Dispatch " + eventId, "PublishDomainEvent",
+                                null, null, null, null, eventId, null, null);
+                        if (!(dispatch.get("domainEvent") instanceof Map<?, ?>)) continue;
+                        if (stepMap.get("savedIdVar") instanceof String idVar) dispatch.put("aggregateIdExpr", idVar + ".value()");
+                        publishSteps.add(new PendingPublish(dispatch, enrichedSteps.size(), List.copyOf(values)));
+                        enrichedSteps.add(dispatch);
+                        if (!dispatch.containsKey("integrationClass")) needsStreamBridge = true;
+                    }
+                    registeredEvents.remove(aggName);
                 }
             }
         }
@@ -1857,7 +1906,7 @@ public class GenerateCodeUseCase {
             }
             // the event's aggregateId: the first id the use case has at hand
             var idField = available.stream().filter(n -> n.equals("id") || n.endsWith("Id")).findFirst();
-            if (idField.isPresent()) {
+            if (idField.isPresent() && !stepMap.containsKey("aggregateIdExpr")) {
                 var n = idField.get();
                 stepMap.put("aggregateIdExpr",
                         (fromResult && resultFieldNames.contains(n) ? "result." : "command.") + n + "()");
@@ -1910,7 +1959,7 @@ public class GenerateCodeUseCase {
         if (agg == null) return null;
         return switch (stepType) {
             case "CallAggregateOperation" -> {
-                if (Boolean.TRUE.equals(stepMap.get("operationCall"))) yield null;
+                if (Boolean.TRUE.equals(stepMap.get("operationCall")) || stepMap.containsKey("create")) yield null;
                 var op = stepMap.get("operation") instanceof Map<?, ?> o ? (String) o.get("name") : null;
                 yield op != null ? "Invoca la operación «" + op + "» de " + agg + " con los datos del comando"
                         : "Opera sobre " + agg + " (carga el agregado, aplica el cambio y guárdalo)";
@@ -2291,7 +2340,78 @@ public class GenerateCodeUseCase {
     }
 
     /** Something a use case has at hand while its steps run: a variable, the model it holds and its fields. */
-    record PipelineValue(String var, String modelId, List<String> fields) {}
+    record PipelineValue(String var, String modelId, List<String> fields, Map<String, String> exprs) {
+        PipelineValue(String var, String modelId, List<String> fields) {
+            this(var, modelId, fields, Map.of());
+        }
+
+        /** How a field of this value is read: its own expression, or the record accessor. */
+        String read(String field) {
+            return exprs.getOrDefault(field, var + "." + field + "()");
+        }
+    }
+
+    private static boolean isCreate(Object operation) {
+        return operation instanceof Map<?, ?> op && "CREATE".equals(op.get("type"));
+    }
+
+    /**
+     * How a new aggregate is built from what the pipeline has at hand: its factory's arguments, in
+     * the order of its model's fields. Null when a field is not at hand (the lifecycle's state field
+     * may be: the factory sets it) or is not a plain value (value objects, lists): a hook builds it.
+     */
+    private Map<String, Object> aggregateCreation(AggregateEntity aggregate, List<PipelineValue> values) {
+        if (aggregate == null) return null;
+        var stateField = aggregate.lifecycle() != null ? aggregate.lifecycle().stateField() : null;
+        var args = new java.util.ArrayList<String>();
+        for (var f : fieldsOf(aggregate.modelId())) {
+            if ("id".equals(f.name())) continue;
+            var expr = f.basicType() ? exprFor(values, null, f.name()) : null;
+            if (expr == null && f.name().equals(stateField)) expr = "null";
+            if (expr == null) return null;
+            args.add(expr);
+        }
+        if (args.isEmpty()) return null;
+        Map<String, Object> creation = new HashMap<>();
+        creation.put("var", uncapitalize(aggregate.name()));
+        creation.put("args", args);
+        return creation;
+    }
+
+    /** A loaded or new aggregate as a pipeline value: its fields are read through its getters. */
+    private PipelineValue aggregateValue(AggregateEntity aggregate) {
+        var var = uncapitalize(aggregate.name());
+        var names = new java.util.ArrayList<String>();
+        var exprs = new HashMap<String, String>();
+        for (var f : fieldsOf(aggregate.modelId())) {
+            if ("id".equals(f.name()) || !f.basicType()) continue;
+            names.add(f.name());
+            exprs.put(f.name(), var + ".get" + capitalize(f.name()) + "()");
+        }
+        return new PipelineValue(var, aggregate.modelId(), names, exprs);
+    }
+
+    /** The domain events an aggregate operation registers: its PublishDomainEvent steps, nested ones included. */
+    private List<String> eventsRegisteredBy(String aggregateId, String operationId) {
+        if (aggregateId == null || operationId == null) return List.of();
+        var operation = repository.findById(aggregateId, AggregateEntity.class)
+                .flatMap(a -> (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
+                        .filter(op -> operationId.equals(op.id())).findFirst())
+                .orElse(null);
+        var out = new java.util.ArrayList<String>();
+        if (operation != null) collectEvents(operation.steps(), out);
+        return out;
+    }
+
+    private static void collectEvents(List<OperationStepEntity> steps, List<String> out) {
+        if (steps == null) return;
+        for (var st : steps) {
+            if (st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null) out.add(st.domainEventId());
+            collectEvents(st.then(), out);
+            collectEvents(st.elseSteps(), out);
+            collectEvents(st.body(), out);
+        }
+    }
 
     /** A PublishDomainEvent step waiting for the whole pipeline to be known, and what it had at hand. */
     record PendingPublish(Map<String, Object> stepMap, int index, List<PipelineValue> values) {}
@@ -2304,11 +2424,11 @@ public class GenerateCodeUseCase {
         if (field == null) return null;
         for (int i = values.size() - 1; i >= 0; i--) {
             var v = values.get(i);
-            if (modelId != null && modelId.equals(v.modelId()) && v.fields().contains(field)) return v.var() + "." + field + "()";
+            if (modelId != null && modelId.equals(v.modelId()) && v.fields().contains(field)) return v.read(field);
         }
         for (int i = values.size() - 1; i >= 0; i--) {
             var v = values.get(i);
-            if (v.fields().contains(field)) return v.var() + "." + field + "()";
+            if (v.fields().contains(field)) return v.read(field);
         }
         return null;
     }

@@ -1,6 +1,6 @@
 #!/bin/sh
-# Prueba de punta a punta del patrón iPaaS: genera el sistema desde el modelo, le pone el único
-# hook (GuardarReserva), lo levanta con los sistemas externos simulados (WireMock) y comprueba
+# Prueba de punta a punta del patrón iPaaS: genera el sistema desde el modelo (sin una línea a
+# mano: no tiene hooks), lo levanta con los sistemas externos simulados (WireMock) y comprueba
 # los dos caminos:
 #   1. feliz: bloqueo síncrono en el proveedor; factura (ERP) y aviso (CRM) asíncronos por
 #      EventConductor, cada uno traducido por su ACL;
@@ -34,10 +34,6 @@ echo "==> generando en $OUT"
     --modux.output="$OUT" --server.port=0 > "$OUT/generar.log" 2>&1) \
   || { echo "La generación ha fallado: $OUT/generar.log"; exit 1; }
 SISTEMA=$(dirname "$(find "$OUT" -name docker-compose.yml -not -path '*/node_modules/*' | head -1)")
-
-echo "==> el hook de la zona custom: GuardarReserva"
-cp "$AQUI"/custom/reservas-custom/src/main/java/com/ejemplos/ipaas/custom/DefaultConfirmarReservaSteps.java \
-  "$SISTEMA/reservas/reservas-custom/src/main/java/com/ejemplos/ipaas/custom/"
 
 echo "==> compilando"
 for s in integraciones reservas; do
