@@ -46,7 +46,7 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
 
 ## 3. Pendiente, en orden
 
-### 3.1 Cerrar `feat/huecos-ipaas`
+### 3.1 Cerrar `feat/huecos-ipaas` (todo hecho salvo el PR, que espera a #72)
 - [x] e2e del iPaaS verde desde cero con los huecos 1 y 2 (`sample/patterns/ipaas/e2e.sh`), 2026-12-06.
 - [x] Test unitario del generador para la creación + despacho (`IpaasPatternGenerationTest`, sobre el propio patrón) (un modelo mínimo: CallUseCase →
       CallAggregateOperation CREATE con PublishDomainEvent → SaveAggregate; comprobar `X.of(`,
@@ -55,7 +55,7 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
       eventos de dominio en la operación, no en el caso de uso.
 - [ ] Commit + PR (sobre `main` cuando #72 se fusione).
 
-### 3.2 Hueco 3 — transformaciones neutras en los mapeos
+### 3.2 Hueco 3 — transformaciones neutras en los mapeos ✅
 Hoy `ModelMappingExpression.outputExpression` es Java literal: ata el modelo al lenguaje y es una puerta
 a código arbitrario. Propuesta: un catálogo **cerrado** de transformaciones, declarativas, que el
 generador traduce a cada lenguaje:
@@ -123,6 +123,23 @@ cargos, folios, interlocutores— queda para después):
   aprobación y agente de Baton que propone (3.5).
 - Un repositorio aparte (no dentro de modux): `~/IdeaProjects/crs-pms-crm` con el modelo en `modux/`,
   como lo usaría un cliente; en modux, como mucho, un enlace desde la documentación.
+
+**Huecos del generador que el ciclo destapa** (antes de modelar; en este orden):
+- [ ] **A. Estructuras anidadas en los gateways.** El importador convierte un array de `$ref` en un
+      `String` sin tipo de elemento, y la firma del gateway pasa los campos anidados como `String xId`.
+      OHIP envía y recibe cuerpos anidados (`reservations.reservation[].roomStay…`). Arreglo: arrays de
+      `$ref` → lista tipada (`basicType: false`, `type: array`, `modelId`); DTOs y firmas con
+      `List<Item>` / el record anidado.
+- [ ] **B. Mapeos con rutas.** Una regla une campos de primer nivel. Arreglo: `sourcePath` /
+      `targetPath` (`reservations[].roomStay.arrivalDate`): el mapper construye el árbol de records
+      anidados y lee rutas sin romperse con nulos. Si el modelo es de un gateway, el mapper usa los DTOs
+      del gateway (no unos suyos), para que lo que produce se pueda pasar tal cual a la llamada.
+- [ ] **C. Credenciales de los gateways desde la configuración.** Hoy ApiKey/Bearer/Basic quedan como
+      `""` con un TODO, y OAuth2 client credentials no existe. Arreglo: todo por propiedades/entorno
+      (`MODUX_GATEWAY_{NOMBRE}_…`), OAuth2 con token cacheado y renovado, cabeceras fijas extra
+      (`x-app-key`) por configuración.
+- [ ] **D. Importar solo las operaciones elegidas.** `rsv.json` de OHIP pesa 1,9 MB. Arreglo: lista de
+      operaciones (`operationId` o `MÉTODO /ruta`) en `import-openapi`, y solo los modelos que alcanzan.
 
 Pasos:
 1. Spec del CRS de Estec (OpenAPI): reservas, cancelaciones, clientes; eventos de cambio.
