@@ -134,7 +134,7 @@ cargos, folios, interlocutores— queda para después):
       `targetPath` (`reservations[].roomStay.arrivalDate`): el mapper construye el árbol de records
       anidados y lee rutas sin romperse con nulos. Si el modelo es de un gateway, el mapper usa los DTOs
       del gateway (no unos suyos), para que lo que produce se pueda pasar tal cual a la llamada.
-- [ ] **C. Credenciales de los gateways desde la configuración.** Hoy ApiKey/Bearer/Basic quedan como
+- [x] **C. Credenciales de los gateways desde la configuración.** Hoy ApiKey/Bearer/Basic quedan como
       `""` con un TODO, y OAuth2 client credentials no existe. Arreglo: todo por propiedades/entorno
       (`MODUX_GATEWAY_{NOMBRE}_…`), OAuth2 con token cacheado y renovado, cabeceras fijas extra
       (`x-app-key`) por configuración.
