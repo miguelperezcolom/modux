@@ -3270,7 +3270,9 @@ public class GenerateCodeUseCase {
             var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
             for (int i = expressions.size() - 1; i >= 0; i--) {
                 var e = expressions.get(i);
-                var output = e.outputExpression() == null || e.outputExpression().isBlank() ? direct : "(" + e.outputExpression() + ")";
+                var output = e.transform() != null
+                        ? MappingTransforms.java(e.transform(), e.argument(), sf, tf.type())
+                        : e.outputExpression() == null || e.outputExpression().isBlank() ? direct : "(" + e.outputExpression() + ")";
                 expr = e.inputExpression() == null || e.inputExpression().isBlank()
                         ? output
                         : "(" + e.inputExpression() + ") ? " + output + " : " + expr;

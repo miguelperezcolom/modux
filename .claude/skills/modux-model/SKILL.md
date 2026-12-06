@@ -220,6 +220,10 @@ alike across the models a pipeline chains (`codigoBloqueo` in the response and i
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the
   lifecycle's state field may be missing: the factory sets it) and none is a value object or list.
+- **Mapping rules transform with the closed catalog, not with Java**: `expressions: [{transform:
+  FORMAT_DATE|PARSE_DATE|SCALE|TEMPLATE|CONSTANT|DEFAULT|UPPER|LOWER|TRIM, argument: …}]` (a date
+  pattern, a power of ten, `"Hola {nombre}"`, a value). `outputExpression`/`inputExpression` are Java in
+  the model: the lint warns (`mapping-embedded-code`); use them only when the catalog cannot say it.
 - **A domain event is emitted by its aggregate** (DEC-02): put a `PublishDomainEvent` step in the
   aggregate operation that causes it, not in the use case. The use case dispatches what the operation
   registered right after it saves that aggregate. A `PublishDomainEvent` step in a use case is for

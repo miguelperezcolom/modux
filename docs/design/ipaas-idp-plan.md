@@ -68,6 +68,13 @@ generador traduce a cada lenguaje:
 `outputExpression` queda como escape **marcado** (lint WARNING: código incrustado). Migrar el iPaaS al
 catálogo y comprobar con su e2e.
 
+Hecho (2026-12-06): `MappingTransform` (FORMAT_DATE, PARSE_DATE, SCALE, TEMPLATE, CONSTANT, DEFAULT,
+LOOKUP, UPPER, LOWER, TRIM) + `argument` en `ModelMappingExpressionEntity`; traducción y validación en
+`generatecode/MappingTransforms`; lint `mapping-transform` (ERROR) y `mapping-embedded-code` (WARNING) en
+`CatalogRules`; el iPaaS sin Java; docs (`manual/model-mappings.md`, skill). `LOOKUP` estático hecho;
+en el ciclo completo la tabla de códigos debería ser un dato gobernado (con aprobación, como el
+`mapping-service` de ec-demo1), no una lista fija en el modelo; y `inputExpression` neutro (condiciones).
+
 ### 3.3 Ciclo completo: CRS (Estec) – CRM (Salesforce) – PMS (Opera Cloud) + frontoffice
 Referencia: `~/IdeaProjects/ec-demo1`, que ya hace esta integración **a mano** (`crs-integration-service`,
 `pms-integration-service`, `mapping-service`, `systems/front-office`, `systems/pms/opera-mock`; procesos
@@ -82,6 +89,40 @@ Decisiones tomadas (2026-12-06):
 - **Salesforce y Opera Cloud simulados** (WireMock) a partir de sus specs oficiales; el e2e corre sin
   credenciales.
 - **Frontoffice**: el de ec-demo1 (`systems/front-office`).
+
+Inventario de ec-demo1 y estec-ng (2026-12-06), lo que importa para el diseño:
+- ec-demo1 lee el CRS con eventos **finos** en Kafka (`crs-bookings`: `booking-created|modified|cancelled`
+  con `bookingId, hotelCode, version, occurredAt`) y **relee** la reserva por REST (`GET /bookings/{id}`):
+  cabecera, titular, `rooms[]{roomTypeCode, ratePlanCode, boardCode, adults, childrenAges, guests[],
+  nightlyRates[]}`, pagos, cancelación. Esquemas en `ec-demo1/contracts/schemas/*/v1.schema.json`.
+- OHIP: token `POST /oauth/v1/tokens` (client credentials, Basic + `x-app-key` + `enterpriseId`); cada
+  llamada con `Bearer`, `x-app-key`, `x-hotelid`. Reservas: `GET|POST /rsv/v1/hotels/{h}/reservations`,
+  `PUT /{id}`, `POST /{id}/cancellations`; perfiles `/crm/v1/profiles`. Specs oficiales:
+  github.com/oracle/hospitality-api-docs (no están en ec-demo1).
+- Salesforce: token `POST /services/oauth2/token` (client credentials); upsert de Contact por id externo
+  `PATCH /services/data/{v}/sobjects/Contact/MDM_Id__c/{id}`.
+- Tabla de códigos (`mapping-service`): `mapping_entry{type, hotelCode, sourceCode, targetCode, status
+  PROPOSED→APPROVED…}`; un hueco abre una «causa» y el proceso espera; un agente (MCP) propone y una
+  persona aprueba.
+- estec-ng: la reserva es `Basket` (`vu_basket`: `bktlocator`, agencia `bktidcus`, titular, estado OK/
+  CANCELLED, `bktfrom/bktto`, importes), con servicios de hotel (`vu_servicebooking`: hotel `hbkidest`,
+  régimen `hbkbtycode`, estado OK/OR/REJECTED/CANCELLED), líneas (`vu_serviceline`: habitaciones,
+  adultos, niños y edades, `hblroomcode`) y pasajeros (`vu_passenger`; el primero es el titular). Su única
+  API es el puerto SOAP CAVAL (`getAvailableHotels`); no hay REST: la spec del CRS hay que escribirla.
+
+**Alcance v1** (de punta a punta con lo esencial; lo demás de ec-demo1 —alta de integración, check-in,
+cargos, folios, interlocutores— queda para después):
+- **CRS (Estec)**: OpenAPI `GET /bookings/{locator}` (vista del `Basket`) + eventos finos
+  `booking-created` / `booking-cancelled` en Kafka (AsyncAPI). Doble: WireMock + un productor en el e2e.
+- **Salesforce**: upsert del Contact del titular por `MDM_Id__c` (OAuth2 client credentials).
+- **Opera Cloud**: crear y cancelar la reserva (OAuth2 + `x-app-key` + `x-hotelid`).
+- **Frontoffice generado con modux**: servicio con el agregado `Estancia` y su UI Mateu (no el de ec-demo1).
+- **Workflows de EC**: `ProyectarReserva` (CRS → Contact en Salesforce → reserva en Opera → estancia en el
+  frontoffice, compensando la reserva de Opera si falla lo siguiente) y `ProyectarCancelacion`.
+- **Códigos CRS → Opera**: transformación `LOOKUP` en el mapeo (v1, estática). v2: dato gobernado con
+  aprobación y agente de Baton que propone (3.5).
+- Un repositorio aparte (no dentro de modux): `~/IdeaProjects/crs-pms-crm` con el modelo en `modux/`,
+  como lo usaría un cliente; en modux, como mucho, un enlace desde la documentación.
 
 Pasos:
 1. Spec del CRS de Estec (OpenAPI): reservas, cancelaciones, clientes; eventos de cambio.
