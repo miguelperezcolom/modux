@@ -1,0 +1,387 @@
+---
+# ============================================================================
+# PATRÓN DIDÁCTICO: iPaaS — integración síncrona (ACLs) + asíncrona (EventConductor)
+# ============================================================================
+# Una agencia de viajes confirma reservas de hotel y las propaga a tres
+# sistemas externos, cada uno con su propio modelo:
+#
+#   proveedor de hoteles   bloqueo de habitación   SÍNCRONO: sin bloqueo no hay reserva
+#   ERP contable           factura                 ASÍNCRONO: puede esperar y reintentarse
+#   CRM                    aviso al cliente        ASÍNCRONO
+#
+# El reparto que demuestra:
+#   - Cada sistema externo se define UNA vez: su gateway (conector), sus modelos
+#     y sus mapeos. De ahí sale un ACL: un bounded context sin estado cuyos
+#     casos de uso hablan el modelo canónico y traducen al del sistema.
+#     Los tres ACLs viven en el servicio `Integraciones`.
+#   - SÍNCRONO: ConfirmarReserva (servicio `Reservas`) llama a
+#     BloquearHabitacion del ACL de hoteles por HTTP y espera su respuesta.
+#   - ASÍNCRONO: el evento ReservaConfirmada arranca el workflow
+#     PostventaReserva, que EventConductor ejecuta: llama a los casos de uso de
+#     los ACLs del ERP y del CRM (HTTP_CALL), con reintentos y compensación.
+#   - EventConductor ORQUESTA, no traduce: toda traducción vive en los ACLs, y
+#     los mismos casos de uso sirven a la parte síncrona y a la asíncrona.
+#
+# Provisional: ConfirmarReserva publica ReservaConfirmada con un paso
+# PublishDomainEvent. Lo correcto (docs/ontology, DEC-02) es que el evento lo
+# emita el agregado al confirmar; el generador aún no publica desde el
+# agregado (hueco G-EV), así que hoy es la única forma de que salga.
+#
+# Generar el proyecto:
+#   modux --modux.model-file=sample/patterns/ipaas/model-driven-store.yaml \
+#         --modux.generate=ipaas-reservas
+# Los sistemas externos se simulan con WireMock: ver stubs/README.md.
+# ============================================================================
+
+projects:
+- id: "ipaas-reservas"
+  name: "Reservas Integradas"
+  outputPath: "sample/out-ipaas"
+  packageName: "com.ejemplos.ipaas"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "NONE"
+  defaultLocale: "es"
+  objective: "Demostrar un iPaaS hecho con modux: ACLs generados para la integración síncrona y workflows de EventConductor para la asíncrona, sobre una sola definición de cada sistema externo."
+  serviceIds:
+  - "svc-reservas"
+  - "svc-integraciones"
+
+# ── Los tres sistemas externos: cada uno con su API y su modelo ─────────────
+externalSystems:
+- id: "ext-proveedor-hoteles"
+  name: "Proveedor de hoteles"
+  description: "Bloquea y libera habitaciones. Su API usa códigos cortos (htl, chkIn…) y fechas yyyyMMdd."
+  protocol: "REST"
+  direction: "OUTBOUND"
+  gatewayId: "gw-proveedor-hoteles"
+- id: "ext-erp"
+  name: "ERP contable"
+  description: "Registra y anula facturas de venta. Importes en céntimos."
+  protocol: "REST"
+  direction: "OUTBOUND"
+  gatewayId: "gw-erp"
+- id: "ext-crm"
+  name: "CRM"
+  description: "Registra interacciones con clientes y envía el aviso."
+  protocol: "REST"
+  direction: "OUTBOUND"
+  gatewayId: "gw-crm"
+
+# ── Servicios: el núcleo y la capa de integración ───────────────────────────
+services:
+- id: "svc-reservas"
+  name: "Reservas"
+  port: 8081
+  moduleIds:
+  - "mod-reservas-main"
+- id: "svc-integraciones"
+  name: "Integraciones"
+  port: 8082
+  moduleIds:
+  - "mod-acl-hoteles-main"
+  - "mod-acl-erp-main"
+  - "mod-acl-crm-main"
+  gatewayIds:
+  - "gw-proveedor-hoteles"
+  - "gw-erp"
+  - "gw-crm"
+
+boundedContexts:
+# El núcleo: no sabe nada de los modelos externos
+- id: "bc-reservas"
+  name: "Reservas"
+  subdomainType: "CORE"
+  description: "Reservas de la agencia. Habla solo el modelo canónico; los sistemas externos están detrás de los ACLs."
+  aggregateIds:
+  - "agg-reserva"
+  useCaseIds:
+  - "uc-confirmar-reserva"
+  domainEventIds:
+  - "ev-reserva-confirmada"
+# Un ACL por sistema externo: sin estado, solo traducción
+- id: "bc-acl-hoteles"
+  name: "AclHoteles"
+  subdomainType: "GENERIC"
+  description: "Frontera con el proveedor de hoteles: bloquea y libera habitaciones en el modelo canónico."
+  useCaseIds:
+  - "uc-bloquear-habitacion"
+  - "uc-liberar-habitacion"
+- id: "bc-acl-erp"
+  name: "AclErp"
+  subdomainType: "GENERIC"
+  description: "Frontera con el ERP contable: factura y anula en el modelo canónico."
+  useCaseIds:
+  - "uc-registrar-factura"
+  - "uc-anular-factura"
+- id: "bc-acl-crm"
+  name: "AclCrm"
+  subdomainType: "GENERIC"
+  description: "Frontera con el CRM: avisa al cliente."
+  useCaseIds:
+  - "uc-notificar-cliente"
+
+modules:
+- {id: "mod-reservas-main", name: "Reservas", boundedContextId: "bc-reservas", main: true}
+- {id: "mod-acl-hoteles-main", name: "AclHoteles", boundedContextId: "bc-acl-hoteles", main: true}
+- {id: "mod-acl-erp-main", name: "AclErp", boundedContextId: "bc-acl-erp", main: true}
+- {id: "mod-acl-crm-main", name: "AclCrm", boundedContextId: "bc-acl-crm", main: true}
+
+aggregates:
+- id: "agg-reserva"
+  name: "Reserva"
+  modelId: "model-reserva"
+  persistenceType: "JPA"
+  idType: "LONG"
+
+models:
+# ── Modelo canónico (el que hablan el núcleo y los ACLs hacia dentro) ───────
+- id: "model-reserva"
+  name: "Reserva"
+  fields:
+  - {id: "f-res-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-res-hotel", name: "hotelCodigo", basicType: true, type: "string"}
+  - {id: "f-res-entrada", name: "fechaEntrada", basicType: true, type: "date"}
+  - {id: "f-res-salida", name: "fechaSalida", basicType: true, type: "date"}
+  - {id: "f-res-cliente", name: "nombreCliente", basicType: true, type: "string"}
+  - {id: "f-res-email", name: "emailCliente", basicType: true, type: "string"}
+  - {id: "f-res-importe", name: "importe", basicType: true, type: "number"}
+  - {id: "f-res-bloqueo", name: "codigoBloqueo", basicType: true, type: "string"}
+- id: "model-confirmar-reserva"
+  name: "ConfirmarReserva"
+  fields:
+  - {id: "f-conf-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-conf-hotel", name: "hotelCodigo", basicType: true, type: "string"}
+  - {id: "f-conf-entrada", name: "fechaEntrada", basicType: true, type: "date"}
+  - {id: "f-conf-salida", name: "fechaSalida", basicType: true, type: "date"}
+  - {id: "f-conf-cliente", name: "nombreCliente", basicType: true, type: "string"}
+  - {id: "f-conf-email", name: "emailCliente", basicType: true, type: "string"}
+  - {id: "f-conf-importe", name: "importe", basicType: true, type: "number"}
+- id: "model-reserva-confirmada"
+  name: "ReservaConfirmada"
+  fields:
+  - {id: "f-rc-reserva-id", name: "reservaId", basicType: true, type: "string"}
+  - {id: "f-rc-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-rc-cliente", name: "nombreCliente", basicType: true, type: "string"}
+  - {id: "f-rc-email", name: "emailCliente", basicType: true, type: "string"}
+  - {id: "f-rc-importe", name: "importe", basicType: true, type: "number"}
+  - {id: "f-rc-bloqueo", name: "codigoBloqueo", basicType: true, type: "string"}
+- id: "model-bloqueo"
+  name: "Bloqueo"
+  fields:
+  - {id: "f-blq-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-blq-hotel", name: "hotelCodigo", basicType: true, type: "string"}
+  - {id: "f-blq-entrada", name: "fechaEntrada", basicType: true, type: "date"}
+  - {id: "f-blq-salida", name: "fechaSalida", basicType: true, type: "date"}
+- id: "model-bloqueo-hecho"
+  name: "BloqueoHecho"
+  fields:
+  - {id: "f-bh-bloqueo", name: "codigoBloqueo", basicType: true, type: "string"}
+- id: "model-liberacion"
+  name: "Liberacion"
+  fields:
+  - {id: "f-lib-bloqueo", name: "codigoBloqueo", basicType: true, type: "string"}
+- id: "model-factura"
+  name: "Factura"
+  fields:
+  - {id: "f-fac-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-fac-cliente", name: "nombreCliente", basicType: true, type: "string"}
+  - {id: "f-fac-importe", name: "importe", basicType: true, type: "number"}
+- id: "model-aviso"
+  name: "Aviso"
+  fields:
+  - {id: "f-av-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-av-cliente", name: "nombreCliente", basicType: true, type: "string"}
+  - {id: "f-av-email", name: "emailCliente", basicType: true, type: "string"}
+
+# ── Modelos externos (solo los ven los ACLs) ────────────────────────────────
+- id: "model-hotel-bloqueo"
+  name: "HotelBloqueoRequest"
+  fields:
+  - {id: "f-hb-ref", name: "ref", basicType: true, type: "string"}
+  - {id: "f-hb-htl", name: "htl", basicType: true, type: "string"}
+  - {id: "f-hb-chkin", name: "chkIn", basicType: true, type: "string"}
+  - {id: "f-hb-chkout", name: "chkOut", basicType: true, type: "string"}
+- id: "model-hotel-bloqueo-resp"
+  name: "HotelBloqueoResponse"
+  fields:
+  - {id: "f-hbr-hold", name: "holdId", basicType: true, type: "string"}
+- id: "model-erp-factura"
+  name: "ErpFacturaRequest"
+  fields:
+  - {id: "f-erp-doc", name: "docRef", basicType: true, type: "string"}
+  - {id: "f-erp-cust", name: "customerName", basicType: true, type: "string"}
+  - {id: "f-erp-cents", name: "amountCents", basicType: true, type: "integer"}
+- id: "model-crm-interaccion"
+  name: "CrmInteraccion"
+  fields:
+  - {id: "f-crm-subject", name: "subject", basicType: true, type: "string"}
+  - {id: "f-crm-contact", name: "contactEmail", basicType: true, type: "string"}
+  - {id: "f-crm-body", name: "body", basicType: true, type: "string"}
+
+domainEvents:
+- id: "ev-reserva-confirmada"
+  name: "ReservaConfirmada"
+  modelId: "model-reserva-confirmada"
+
+useCases:
+# ── Núcleo ──────────────────────────────────────────────────────────────────
+- id: "uc-confirmar-reserva"
+  name: "ConfirmarReserva"
+  title: "Confirmar una reserva"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-confirmar-reserva"
+  outputModelId: "model-reserva-confirmada"
+  allowedRoles:
+  - "AGENTE"
+  steps:
+  # SÍNCRONO: sin habitación bloqueada no hay reserva; espera la respuesta del ACL
+  - {id: "step-bloquear", name: "BloquearHabitacion", type: "CallUseCase", useCaseId: "uc-bloquear-habitacion"}
+  - {id: "step-guardar", name: "GuardarReserva", type: "SaveAggregate", aggregateId: "agg-reserva"}
+  # Provisional (G-EV): debería emitirlo el agregado
+  - {id: "step-publicar", name: "PublicarConfirmacion", type: "PublishDomainEvent", domainEventId: "ev-reserva-confirmada"}
+
+# ── ACL hoteles ─────────────────────────────────────────────────────────────
+- id: "uc-bloquear-habitacion"
+  name: "BloquearHabitacion"
+  title: "Bloquear una habitación en el proveedor"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-bloqueo"
+  outputModelId: "model-bloqueo-hecho"
+  steps:
+  - {id: "step-a-hotel", name: "TraducirAlProveedor", type: "ApplyModelMapping", modelMappingId: "mm-bloqueo-a-hotel"}
+  - {id: "step-llamar-hotel", name: "CrearBloqueo", type: "CallGateway", gatewayId: "gw-proveedor-hoteles", gatewayOperationId: "op-crear-bloqueo"}
+  - {id: "step-de-hotel", name: "TraducirRespuesta", type: "ApplyModelMapping", modelMappingId: "mm-hotel-a-bloqueo"}
+- id: "uc-liberar-habitacion"
+  name: "LiberarHabitacion"
+  title: "Liberar una habitación bloqueada"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-liberacion"
+  allowedRoles:
+  - "SISTEMA"
+  steps:
+  - {id: "step-liberar", name: "LiberarBloqueo", type: "CallGateway", gatewayId: "gw-proveedor-hoteles", gatewayOperationId: "op-liberar-bloqueo"}
+
+# ── ACL ERP ─────────────────────────────────────────────────────────────────
+- id: "uc-registrar-factura"
+  name: "RegistrarFactura"
+  title: "Registrar la factura en el ERP"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-factura"
+  allowedRoles:
+  - "SISTEMA"
+  steps:
+  - {id: "step-a-erp", name: "TraducirAlErp", type: "ApplyModelMapping", modelMappingId: "mm-factura-a-erp"}
+  - {id: "step-llamar-erp", name: "CrearFactura", type: "CallGateway", gatewayId: "gw-erp", gatewayOperationId: "op-crear-factura"}
+- id: "uc-anular-factura"
+  name: "AnularFactura"
+  title: "Anular la factura en el ERP"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-factura"
+  allowedRoles:
+  - "SISTEMA"
+  steps:
+  - {id: "step-a-erp-anul", name: "TraducirAlErp", type: "ApplyModelMapping", modelMappingId: "mm-factura-a-erp"}
+  - {id: "step-anular-erp", name: "AnularFacturaErp", type: "CallGateway", gatewayId: "gw-erp", gatewayOperationId: "op-anular-factura"}
+
+# ── ACL CRM ─────────────────────────────────────────────────────────────────
+- id: "uc-notificar-cliente"
+  name: "NotificarCliente"
+  title: "Avisar al cliente desde el CRM"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-aviso"
+  allowedRoles:
+  - "SISTEMA"
+  steps:
+  - {id: "step-a-crm", name: "TraducirAlCrm", type: "ApplyModelMapping", modelMappingId: "mm-aviso-a-crm"}
+  - {id: "step-llamar-crm", name: "RegistrarInteraccion", type: "CallGateway", gatewayId: "gw-crm", gatewayOperationId: "op-registrar-interaccion"}
+
+# ── Quién usa el sistema: el agente confirma; EventConductor entra como «sistema»
+# (rol SISTEMA), un usuario que los servicios solo crean si el modelo declara roles.
+roles:
+- id: "role-agente"
+  name: "Agente"
+  description: "Agente de viajes: confirma reservas."
+  allowedUseCaseIds:
+  - "uc-confirmar-reserva"
+
+# ── Conectores: un gateway por sistema externo ──────────────────────────────
+gateways:
+- id: "gw-proveedor-hoteles"
+  name: "ProveedorHoteles"
+  baseUrl: "http://localhost:9091"
+  authType: "ApiKey"
+  authApiKeyHeaderName: "X-Api-Key"
+  operations:
+  - {id: "op-crear-bloqueo", name: "crearBloqueo", httpMethod: "POST", path: "/holds", inputModelId: "model-hotel-bloqueo", outputModelId: "model-hotel-bloqueo-resp", timeoutMs: 3000, retryMaxAttempts: 2}
+  - {id: "op-liberar-bloqueo", name: "liberarBloqueo", httpMethod: "POST", path: "/holds/release", inputModelId: "model-liberacion"}
+- id: "gw-erp"
+  name: "Erp"
+  baseUrl: "http://localhost:9092"
+  authType: "Basic"
+  operations:
+  - {id: "op-crear-factura", name: "crearFactura", httpMethod: "POST", path: "/invoices", inputModelId: "model-erp-factura"}
+  - {id: "op-anular-factura", name: "anularFactura", httpMethod: "POST", path: "/invoices/void", inputModelId: "model-erp-factura"}
+- id: "gw-crm"
+  name: "Crm"
+  baseUrl: "http://localhost:9093"
+  authType: "BearerToken"
+  operations:
+  - {id: "op-registrar-interaccion", name: "registrarInteraccion", httpMethod: "POST", path: "/interactions", inputModelId: "model-crm-interaccion"}
+
+# ── Traducciones: el corazón de cada ACL ────────────────────────────────────
+modelMappings:
+- id: "mm-bloqueo-a-hotel"
+  name: "BloqueoAHotel"
+  sourceModelId: "model-bloqueo"
+  targetModelId: "model-hotel-bloqueo"
+  rules:
+  - {id: "r-bh-ref", sourceFieldId: "f-blq-localizador", targetFieldId: "f-hb-ref"}
+  - {id: "r-bh-htl", sourceFieldId: "f-blq-hotel", targetFieldId: "f-hb-htl"}
+  - {id: "r-bh-chkin", sourceFieldId: "f-blq-entrada", targetFieldId: "f-hb-chkin", expressions: [{id: "x-bh-chkin", outputExpression: "source.fechaEntrada().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)"}]}
+  - {id: "r-bh-chkout", sourceFieldId: "f-blq-salida", targetFieldId: "f-hb-chkout", expressions: [{id: "x-bh-chkout", outputExpression: "source.fechaSalida().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)"}]}
+- id: "mm-hotel-a-bloqueo"
+  name: "HotelABloqueo"
+  sourceModelId: "model-hotel-bloqueo-resp"
+  targetModelId: "model-bloqueo-hecho"
+  rules:
+  - {id: "r-hb-hold", sourceFieldId: "f-hbr-hold", targetFieldId: "f-bh-bloqueo"}
+- id: "mm-factura-a-erp"
+  name: "FacturaAErp"
+  sourceModelId: "model-factura"
+  targetModelId: "model-erp-factura"
+  rules:
+  - {id: "r-fe-doc", sourceFieldId: "f-fac-localizador", targetFieldId: "f-erp-doc"}
+  - {id: "r-fe-cust", sourceFieldId: "f-fac-cliente", targetFieldId: "f-erp-cust"}
+  - {id: "r-fe-cents", sourceFieldId: "f-fac-importe", targetFieldId: "f-erp-cents", expressions: [{id: "x-fe-cents", outputExpression: "source.importe().movePointRight(2).intValueExact()"}]}
+- id: "mm-aviso-a-crm"
+  name: "AvisoACrm"
+  sourceModelId: "model-aviso"
+  targetModelId: "model-crm-interaccion"
+  rules:
+  - {id: "r-ac-subject", sourceFieldId: "f-av-localizador", targetFieldId: "f-crm-subject", expressions: [{id: "x-ac-subject", outputExpression: "\"Reserva \" + source.localizador() + \" confirmada\""}]}
+  - {id: "r-ac-contact", sourceFieldId: "f-av-email", targetFieldId: "f-crm-contact"}
+  - {id: "r-ac-body", sourceFieldId: "f-av-cliente", targetFieldId: "f-crm-body", expressions: [{id: "x-ac-body", outputExpression: "\"Hola \" + source.nombreCliente() + \", tu reserva está confirmada.\""}]}
+
+# ── La parte asíncrona: EventConductor orquesta, los ACLs traducen ─────────
+workflows:
+- id: "wf-postventa-reserva"
+  name: "PostventaReserva"
+  description: "Tras confirmar una reserva: factura en el ERP y, después, aviso al cliente por el CRM. Si el aviso falla sin remedio, se anula la factura."
+  triggerAggregateId: "agg-reserva"
+  triggerEvent: "ReservaConfirmada"
+  steps:
+  - id: "facturar"
+    name: "Facturar"
+    targetUseCaseId: "uc-registrar-factura"
+    compensationUseCaseId: "uc-anular-factura"
+  - id: "avisar"
+    name: "Avisar al cliente"
+    targetUseCaseId: "uc-notificar-cliente"
+    dependsOnStepIds:
+    - "facturar"
