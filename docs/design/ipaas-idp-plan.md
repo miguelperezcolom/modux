@@ -48,10 +48,10 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
 
 ### 3.1 Cerrar `feat/huecos-ipaas`
 - [x] e2e del iPaaS verde desde cero con los huecos 1 y 2 (`sample/patterns/ipaas/e2e.sh`), 2026-12-06.
-- [ ] Test unitario del generador para la creación + despacho (un modelo mínimo: CallUseCase →
+- [x] Test unitario del generador para la creación + despacho (`IpaasPatternGenerationTest`, sobre el propio patrón) (un modelo mínimo: CallUseCase →
       CallAggregateOperation CREATE con PublishDomainEvent → SaveAggregate; comprobar `X.of(`,
       `var xId = ...save(`, la publicación tras guardar y que no hay interfaz `Steps`).
-- [ ] Documentar en la skill `.claude/skills/modux-model/SKILL.md` y en el doc site: CREATE = factoría;
+- [x] Documentar en la skill `.claude/skills/modux-model/SKILL.md` y en el doc site: CREATE = factoría;
       eventos de dominio en la operación, no en el caso de uso.
 - [ ] Commit + PR (sobre `main` cuando #72 se fusione).
 

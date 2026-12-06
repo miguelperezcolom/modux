@@ -15,6 +15,11 @@ description: Commands and queries on aggregates
 | `CUSTOM` | A custom command with domain-specific logic |
 | `QUERY` | A read-only operation that returns data |
 
+A `CREATE` operation is the aggregate's **factory**: a use case that calls it on an aggregate nothing
+loaded builds the aggregate from what it has at hand (see [what the steps have at hand](/manual/use-cases/#what-the-steps-have-at-hand)).
+Its `PublishDomainEvent` steps are the events the aggregate emits when it is born; the use case
+dispatches them once it saves the aggregate.
+
 ## Creating an operation
 
 Operations live inside their aggregate, in its `operations` list (`modux/aggregates/{id}.yaml`). Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).

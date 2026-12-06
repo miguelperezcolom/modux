@@ -193,6 +193,35 @@ Each step has:
 | **Use case** | Nested use case to invoke (for `CallUseCase`) |
 | **Model mapping** | Mapping definition to apply (for `ApplyModelMapping`) |
 
+### What the steps have at hand
+
+A step takes its inputs from what the use case has at hand, **matched by field name, newest first**:
+the command, then what each earlier step produced — a mapping's target, a gateway's answer, another
+use case's response, an aggregate it created or loaded and, once that one is saved, its
+`{aggregate}Id`. When every input is at hand the step is real code; when one is missing it becomes a
+hook. Naming fields alike across the models a pipeline chains is what lets it generate.
+
+**A new aggregate is born from the pipeline.** A `SaveAggregate` of an aggregate nothing loaded, or a
+`CallAggregateOperation` of an operation of type `CREATE` (the aggregate's factory), builds it from
+what is at hand. **A domain event is emitted by its aggregate**: the `PublishDomainEvent` step goes
+in the aggregate operation that causes it, and the use case dispatches it right after saving that
+aggregate. The iPaaS pattern's `ConfirmarReserva` — a call to another service, a new reservation and
+its event — generates whole, with no hook:
+
+```java
+var bloquearHabitacion = bloquearHabitacionClient.call(new BloquearHabitacionClient.Request(
+        command.localizador(), command.hotelCodigo(), command.fechaEntrada(), command.fechaSalida()));
+var reserva = Reserva.of(command.localizador(), command.hotelCodigo(), command.fechaEntrada(),
+        command.fechaSalida(), command.nombreCliente(), command.emailCliente(), command.importe(),
+        bloquearHabitacion.codigoBloqueo());
+var reservaId = reservaRepository.save(reserva);
+reservaConfirmadaPublisher.publish(new ReservaConfirmada(String.valueOf(reservaId.value()), ...));
+result = new ConfirmarReservaResult(String.valueOf(reservaId.value()), ...);
+```
+
+A field of the aggregate that nothing at hand has (or a value object, or a list) leaves the creation
+as a hook, with that as its intent. The lifecycle's state field may be missing: the factory sets it.
+
 ### What an event carries is not what the caller gets
 
 An event published after the last custom step takes each field from the **result** first, then from the
