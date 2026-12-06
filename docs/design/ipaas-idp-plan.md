@@ -101,6 +101,18 @@ Pasos:
 - [ ] Catálogo de APIs / eventos (quién produce, quién consume, versiones) como vista del modelo.
 - [ ] Tests de contrato generados.
 
+### 3.5 IA gobernada con ai-baton
+`~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
+servidores MCP, APIs (OpenAPI/WSDL) expuestas como herramientas MCP, RAG, agentes, rutas y presupuestos;
+GitOps en YAML; paso `AGENT` de EventConductor con salida estructurada. Los sistemas definidos con modux
+deberían usarla (decisión de Miguel, 2026-12-06):
+- [ ] Generar la entrada del catálogo de Baton (GitOps) para las APIs de los servicios: sus casos de uso
+      como herramientas MCP, con los roles del modelo y la auth del servicio.
+- [ ] Agentes declarados en el modelo → agentes del catálogo de Baton; un paso de workflow con agente →
+      paso `AGENT` de EventConductor ejecutado por el worker de Baton.
+- [ ] En el ciclo completo (3.3): un agente útil de verdad, p. ej. el de la tabla de códigos CRS → Opera
+      (en ec-demo1 lo hace `mapping-service` con un agente vía MCP).
+
 ## 4. Cómo comprobar
 
 ```sh
