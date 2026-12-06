@@ -154,9 +154,14 @@ public final class ConflictRules {
         public String description() { return "A model's fields must be distinct and not Java keywords"; }
         public List<LintFinding> apply(ModelSnapshot m) {
             var findings = new ArrayList<LintFinding>();
+            // a gateway's model is named by the external API's contract: a keyword there is generated
+            // under a safe Java name that keeps the wire name (only duplicates are still an error)
+            var external = m.gatewayModelIds();
             for (var model : nn(m.models())) {
                 var names = nn(model.fields()).stream().map(f -> f.name()).toList();
-                findings.addAll(fieldConflicts(id(), model.id(), model.name(), names));
+                var found = fieldConflicts(id(), model.id(), model.name(), names);
+                if (external.contains(model.id())) found = found.stream().filter(f -> !f.message().contains("Java keyword")).toList();
+                findings.addAll(found);
             }
             return findings;
         }

@@ -1813,6 +1813,28 @@ public class GenerateCodeUseCase {
                     stepType = "Custom";
                     if (!remoteResponses.isEmpty()) stepMap.put("remoteParams", new java.util.ArrayList<>(remoteResponses));
                 }
+                // a gateway call's path, query and header parameters, from what is at hand; a required
+                // one that is not makes the step a hook (no null with a TODO in the generated zone)
+                if ("CallGateway".equals(stepType) && stepMap.get("gatewayOperation") instanceof Map<?, ?> gwOp
+                        && gwOp.get("parameters") instanceof List<?> gwParams && !gwParams.isEmpty()) {
+                    var paramArgs = new java.util.ArrayList<Map<String, Object>>();
+                    var missing = new java.util.ArrayList<String>();
+                    for (var o : gwParams) {
+                        if (!(o instanceof Map<?, ?> pm)) continue;
+                        var pname = String.valueOf(pm.get("name"));
+                        var expr = parameterExpr(values, pname);
+                        if (expr == null && Boolean.TRUE.equals(pm.get("required"))) missing.add(pname);
+                        paramArgs.add(new HashMap<>(Map.of("name", pname, "expr", expr == null ? "null" : expr)));
+                    }
+                    if (missing.isEmpty()) {
+                        stepMap.put("paramArgs", paramArgs);
+                    } else {
+                        stepMap.put("type", "Custom");
+                        if (!stepMap.containsKey("intent")) stepMap.put("intent", "Llama a " + gwOp.get("name")
+                                + ": nada de lo que hay a mano da " + String.join(", ", missing));
+                        stepType = "Custom";
+                    }
+                }
                 if ("CallGateway".equals(stepType) && stepMap.get("gatewayOperation") instanceof Map<?, ?> opMap) {
                     var inModelId = (String) opMap.get("inputModelId");
                     if (inModelId != null) {
@@ -2359,7 +2381,7 @@ public class GenerateCodeUseCase {
 
         /** How a field of this value is read: its own expression, or the record accessor. */
         String read(String field) {
-            return exprs.getOrDefault(field, var + "." + field + "()");
+            return exprs.getOrDefault(field, var + "." + JavaNames.safe(field) + "()");
         }
     }
 
@@ -2432,6 +2454,27 @@ public class GenerateCodeUseCase {
      * Where {@code field} comes from: the newest value holding {@code modelId} that has it, else the
      * newest value with a field of that name. Null when nothing at hand has it.
      */
+    /**
+     * A gateway parameter's value: a value at hand with a field of that name, or of the same name
+     * once case, separators and a leading {@code x-} are set aside ({@code x-hotelid} ← {@code hotelId}).
+     */
+    static String parameterExpr(List<PipelineValue> values, String parameter) {
+        var direct = exprFor(values, null, parameter);
+        if (direct != null) return direct;
+        var wanted = normalizedName(parameter);
+        for (int i = values.size() - 1; i >= 0; i--) {
+            var v = values.get(i);
+            for (var f : v.fields()) {
+                if (normalizedName(f).equals(wanted)) return v.read(f);
+            }
+        }
+        return null;
+    }
+
+    private static String normalizedName(String name) {
+        return name.toLowerCase().replaceFirst("^x-", "").replaceAll("[^a-z0-9]", "");
+    }
+
     static String exprFor(List<PipelineValue> values, String modelId, String field) {
         if (field == null) return null;
         for (int i = values.size() - 1; i >= 0; i--) {
@@ -2564,7 +2607,8 @@ public class GenerateCodeUseCase {
             if (m.fields() != null) {
                 for (var f : m.fields()) {
                     var fm = new HashMap<String, Object>();
-                    fm.put("name", f.name());
+                    fm.put("name", JavaNames.safe(f.name()));
+                    if (!JavaNames.safe(f.name()).equals(f.name())) fm.put("wireName", f.name());
                     fm.put("javaType", gatewayJavaType(f, allModels));
                     fields.add(fm);
                 }
@@ -2593,7 +2637,7 @@ public class GenerateCodeUseCase {
                                 var dtoType = nested ? dtoPackage + "." + toTypeName(allModels.get(f.modelId()).name()) : null;
                                 fm.put("javaType", !nested ? gatewayJavaType(f, allModels)
                                         : f.type() == FieldDataType.array ? "java.util.List<" + dtoType + ">" : dtoType);
-                                fm.put("param", nested || f.basicType() || f.type() == FieldDataType.array ? f.name() : f.name() + "Id");
+                                fm.put("param", JavaNames.safe(nested || f.basicType() || f.type() == FieldDataType.array ? f.name() : f.name() + "Id"));
                             }
                         }
                         opMap.put("inputModel", imMap);
@@ -2621,6 +2665,10 @@ public class GenerateCodeUseCase {
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway");
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/out/gateway/dto");
 
+        if (!dtos.isEmpty()) {
+            createFile(boundedContextDir, model, "gateway-lenient-json-text.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/application/out/gateway/dto/LenientJsonText.java");
+        }
         for (var dto : dtos) {
             var dtoModel = new HashMap<>(model);
             dtoModel.put("dto", dto);
@@ -3393,7 +3441,7 @@ public class GenerateCodeUseCase {
             read = sf == null ? "null" : MappingPaths.read("source", rule.sourcePath());
         } else {
             sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
-            read = sf == null ? "null" : "source." + sf.name() + "()";
+            read = sf == null ? "null" : "source." + JavaNames.safe(sf.name()) + "()";
         }
         var direct = read;
         if (sf != null && tf.type() == FieldDataType.string && sf.basicType() && sf.type() != null && sf.type() != FieldDataType.string) {

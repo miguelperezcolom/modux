@@ -139,7 +139,8 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
         var requestBody = new java.util.HashMap<String, Object>();
 <#if op.inputModel?? && op.inputModel.fields?has_content>
 <#list op.inputModel.fields as f>
-        requestBody.put("${f.name}", <#if f.param??>${f.param}<#else>${f.name}<#if !f.basicType && (f.type!"") != "array">Id</#if></#if>);
+        <#assign __v><#if f.param??>${f.param}<#else>${f.name}<#if !f.basicType && (f.type!"") != "array">Id</#if></#if></#assign>
+        if (${__v} != null) requestBody.put("${f.name}", ${__v});
 </#list>
 </#if>
         var requestEntity = new org.springframework.http.HttpEntity<Object>(requestBody, requestHeaders);

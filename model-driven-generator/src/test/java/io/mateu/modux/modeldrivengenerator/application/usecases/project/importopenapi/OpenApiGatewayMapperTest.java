@@ -291,4 +291,70 @@ class OpenApiGatewayMapperTest {
                 () -> OpenApiGatewayMapper.map(api, List.of("postReservation", "putReservation")));
         assertTrue(error.getMessage().contains("putReservation"));
     }
+
+    /** The shape of Oracle Hospitality's specs (Swagger 2): what a real spec does that a tidy one does not. */
+    @Test
+    void a_real_spec_wraps_references_shares_parameters_and_hides_its_credentials_in_headers() {
+        var spec = """
+                swagger: "2.0"
+                info: { title: Rsv, version: "1" }
+                basePath: /rsv/v1
+                paths:
+                  /hotels/{hotelId}/reservations:
+                    post:
+                      operationId: postReservation
+                      produces: [application/json;charset=UTF-8]
+                      parameters:
+                        - { name: hotelId, in: path, required: true, type: string }
+                        - name: createReservation
+                          in: body
+                          required: true
+                          schema:
+                            allOf:
+                              - $ref: '#/definitions/CreateReservation'
+                              - example: { reservations: [] }
+                        - $ref: '#/parameters/authKey'
+                        - $ref: '#/parameters/x-app-key'
+                        - $ref: '#/parameters/x-hotelid'
+                        - $ref: '#/parameters/x-request-id'
+                      responses:
+                        '201':
+                          description: created
+                          schema: { $ref: '#/definitions/Created' }
+                parameters:
+                  authKey: { name: authorization, in: header, required: true, type: string }
+                  x-app-key: { name: x-app-key, in: header, required: true, type: string }
+                  x-hotelid: { name: x-hotelid, in: header, required: true, type: string }
+                  x-request-id: { name: x-request-id, in: header, type: string }
+                definitions:
+                  CreateReservation:
+                    type: object
+                    properties:
+                      note: { type: string }
+                  Created:
+                    type: object
+                    properties:
+                      reservationIdList: { $ref: '#/definitions/reservationIdList' }
+                  reservationIdList:
+                    type: array
+                    items: { $ref: '#/definitions/UniqueId' }
+                  UniqueId:
+                    type: object
+                    properties:
+                      id: { type: string }
+                      type: { type: string }
+                """;
+        var result = OpenApiGatewayMapper.map(new OpenAPIParser().readContents(spec, null, null).getOpenAPI());
+        var post = op(result.operations(), "postReservation");
+        assertEquals(model(result.models(), "CreateReservation").id(), post.inputModelId());
+        assertEquals(model(result.models(), "Created").id(), post.outputModelId());
+        assertEquals(List.of("hotelId", "x-hotelid"), post.parameters().stream().map(p -> p.name()).toList());
+        assertEquals(GatewayAuthType.BearerToken, result.auth().type());
+        assertEquals("x-app-key", result.auth().apiKeyHeaderName());
+        // a named array is a list of its element, not a model of its own
+        var ids = model(result.models(), "Created").fields().get(0);
+        assertEquals(FieldDataType.array, ids.type());
+        assertEquals(model(result.models(), "UniqueId").id(), ids.modelId());
+        assertTrue(result.models().stream().noneMatch(m -> m.name().equals("reservationIdList")));
+    }
 }

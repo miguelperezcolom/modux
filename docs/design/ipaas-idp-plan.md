@@ -141,6 +141,14 @@ cargos, folios, interlocutores— queda para después):
 - [x] **D. Importar solo las operaciones elegidas.** `rsv.json` de OHIP pesa 1,9 MB. Arreglo: lista de
       operaciones (`operationId` o `MÉTODO /ruta`) en `import-openapi`, y solo los modelos que alcanzan.
 
+- [x] **E. Lo que destapó la spec real de OHIP** (`rsv.json`, Swagger 2.0, 742 esquemas): `allOf` que
+      envuelve un `$ref`, varios media types (uno vacío), parámetros compartidos (`$ref`), credenciales
+      como cabeceras, definiciones que son solo una lista, campos que son palabras reservadas (`package`),
+      campos sin tipo, nulos en el cuerpo, parámetros de ruta/cabecera de la llamada. Arreglado; probado
+      de verdad: servicio generado contra un Opera simulado (WireMock) — token OAuth2 reutilizado,
+      cabeceras, cuerpo anidado con `LOOKUP`, respuesta con campos desconocidos → `operaId`.
+- [ ] Un código sin equivalente (`LOOKUP`) sale como 500; debería ser un error de negocio (422).
+
 Pasos:
 1. Spec del CRS de Estec (OpenAPI): reservas, cancelaciones, clientes; eventos de cambio.
 2. Importar las specs: `mvn modux:import-openapi` (CRS, Salesforce, OHIP). Ver qué huecos del importador

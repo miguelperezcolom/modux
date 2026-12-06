@@ -76,10 +76,10 @@ public final class MappingPaths {
      */
     public static String read(String root, String path) {
         var segments = parse(path);
-        if (segments.size() == 1 && !segments.get(0).list()) return root + "." + segments.get(0).name() + "()";
+        if (segments.size() == 1 && !segments.get(0).list()) return root + "." + JavaNames.safe(segments.get(0).name()) + "()";
         var sb = new StringBuilder("java.util.Optional.ofNullable(" + root + ")");
         for (var seg : segments) {
-            sb.append(".map(v -> v.").append(seg.name()).append("())");
+            sb.append(".map(v -> v.").append(JavaNames.safe(seg.name())).append("())");
             if (seg.list()) sb.append(".filter(l -> !l.isEmpty()).map(l -> l.get(0))");
         }
         return sb.append(".orElse(null)").toString();

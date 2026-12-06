@@ -99,9 +99,29 @@ Each operation's `inputModelId` and `outputModelId` are wired to the models deri
 (`List<Reservation>`), so nested bodies travel as they are; [model mappings](/manual/model-mappings/)
 reach into them with paths.
 
+### Real-world specs
+
+Published specs are rarely tidy; the importer reads them as they are (Oracle Hospitality's, Swagger 2.0
+with hundreds of schemas, imports and generates without touching it):
+
+- A reference wrapped in `allOf` to attach an example is the reference.
+- A schema that is only a list of another one is not a model: a field pointing at it is a list.
+- Shared parameters (`$ref`) are resolved. Credentials are not arguments: an `Authorization` header and
+  an application/API key header become the gateway's auth (read from configuration), and optional
+  headers shared by the whole API (a trace id, a locale) are left out.
+- A field whose name is not a Java identifier (`package`, `x-rate`) gets a safe Java name and keeps
+  its own on the wire.
+- A field the spec leaves untyped (an inline object, an array of plain values) keeps the JSON it
+  receives as text instead of failing the answer.
+- Request bodies leave out empty fields.
+
 ### Path and query parameters
 
 OpenAPI `path`, `query`, `header` and `cookie` parameters are captured per operation and become typed method arguments. The generated adapter binds them automatically: path placeholders (e.g. `/pets/{petId}`) and query parameters are expanded from the call's arguments, header parameters are set on the request headers, and cookie parameters are added to the `Cookie` header. Parameter names that aren't valid Java identifiers (e.g. `X-Trace-Id`) are turned into camelCase arguments while the original name is used on the wire.
+
+A use case's `CallGateway` step fills each parameter from what it has at hand, by name, or by the same
+name once case, separators and a leading `x-` are set aside (`x-hotelid` ← `hotelId`); a required one
+nothing provides turns the step into a hook.
 
 Parameters are also editable by hand: each gateway operation has a parameters list in the gateway's YAML, and a re-import preserves it.
 

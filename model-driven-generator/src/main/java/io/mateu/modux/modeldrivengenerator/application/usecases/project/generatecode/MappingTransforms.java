@@ -90,7 +90,7 @@ public final class MappingTransforms {
     public static String java(MappingTransform transform, String argument, ModelFieldEntity sourceField,
                               FieldDataType targetType) {
         return java(transform, argument, sourceField,
-                sourceField == null ? "null" : "source." + sourceField.name() + "()", targetType);
+                sourceField == null ? "null" : "source." + JavaNames.safe(sourceField.name()) + "()", targetType);
     }
 
     /** The same, reading the source field through {@code read} (a nested path, see {@link MappingPaths}). */
@@ -127,7 +127,7 @@ public final class MappingTransforms {
         var last = 0;
         while (m.find()) {
             if (m.start() > last) parts.add(literal(text.substring(last, m.start())));
-            parts.add("java.util.Objects.toString(source." + m.group(1) + "(), \"\")");
+            parts.add("java.util.Objects.toString(source." + JavaNames.safe(m.group(1)) + "(), \"\")");
             last = m.end();
         }
         if (last < text.length()) parts.add(literal(text.substring(last)));

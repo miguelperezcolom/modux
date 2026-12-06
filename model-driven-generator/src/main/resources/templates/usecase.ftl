@@ -174,7 +174,7 @@ public class ${usecase.className}UseCase {
         <#if step.savedIdVar??>var ${step.savedIdVar} = </#if>${step.aggregate.name?uncap_first}Repository.save(${step.aggregate.name?uncap_first});
 <#elseif step.type == "CallGateway" && step.gateway??>
 <#if step.gatewayOperation??>
-        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
+        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.paramArgs??><#list step.paramArgs as a>${a.expr}<#sep>, </#sep></#list><#if step.argFields?? && step.argFields?has_content>, </#if></#if><#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
 <#else>
         // TODO: call gateway ${step.gateway.className?uncap_first}Gateway (operation not resolved)
 </#if>
