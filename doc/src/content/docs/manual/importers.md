@@ -165,6 +165,15 @@ In AsyncAPI 2.x the verbs are from the point of view of the *other* side: `publi
 mvn modux:import-asyncapi -Dmodux.filePath=contracts/streetlights.yml
 ```
 
+A provider usually publishes **its own** contract: what it sends, your context receives. Import it
+with `-Dmodux.asConsumer=true` and it reads the other way round — its sends become your
+subscriptions:
+
+```bash
+mvn modux:import-asyncapi -Dmodux.filePath=specs/crs-events.asyncapi.yaml \
+  -Dmodux.boundedContextId=bc-acl-crs -Dmodux.asConsumer=true
+```
+
 The bounded context that owns what is imported is `-Dmodux.boundedContextId=<id>`. When the model
 has exactly one bounded context it is that one; when it has several the goal fails, listing them,
 and writes nothing. The context lists every event and subscription it owns (`domainEventIds`,

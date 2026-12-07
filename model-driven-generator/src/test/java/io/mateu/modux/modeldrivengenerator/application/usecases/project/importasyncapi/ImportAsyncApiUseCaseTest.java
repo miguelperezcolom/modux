@@ -137,6 +137,17 @@ class ImportAsyncApiUseCaseTest {
     }
 
     @Test
+    void a_producers_contract_imported_as_consumer_reads_the_other_way_round(@TempDir Path tmp) throws Exception {
+        seedCatalog();
+
+        useCase.handle(new ImportAsyncApiCommand(null, contract(tmp, STREETLIGHTS).toString(), true));
+
+        var bc = store.findById("bc-catalog", BoundedContextEntity.class).orElseThrow();
+        assertEquals(List.of("ev-receive-light-measurement"), bc.domainEventIds());
+        assertEquals(List.of("sub-turn-on", "sub-dim-light"), bc.subscriptionIds());
+    }
+
+    @Test
     void re_importing_updates_in_place_and_keeps_what_was_wired(@TempDir Path tmp) throws Exception {
         seedCatalog();
         var file = contract(tmp, STREETLIGHTS).toString();
