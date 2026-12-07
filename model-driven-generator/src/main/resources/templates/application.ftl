@@ -20,10 +20,11 @@ public class ${className} {
         SpringApplication.run(${className}.class, args);
     }
 
-    // Used by generated gateway adapters for synchronous outbound HTTP calls.
+    // Used by generated gateway adapters for synchronous outbound HTTP calls. On the JDK's HttpClient:
+    // the default (HttpURLConnection) rejects PATCH, which upserts by external id need (Salesforce).
     @Bean
     RestTemplate restTemplate() {
-        return new RestTemplate();
+        return new RestTemplate(new org.springframework.http.client.JdkClientHttpRequestFactory());
     }
 
     // Local profile (no infrastructure): events go to the log instead of the broker. The Kafka binder
