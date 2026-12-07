@@ -72,6 +72,9 @@ class MappingTransformsTest {
                         + "default -> throw new IllegalArgumentException(\"No equivalent for code \" + source.roomCode()); })");
         assertThat(MappingTransforms.java(LOOKUP, "DBL=DBLK; *=ROH", room, FieldDataType.string))
                 .contains("default -> \"ROH\";");
+        assertThat(MappingTransforms.rejectingWith(MappingTransforms.java(LOOKUP, "DBL=DBLK", room, FieldDataType.string),
+                "com.acme.application.BusinessRuleException.invalid"))
+                .contains("default -> throw com.acme.application.BusinessRuleException.invalid(\"No equivalent for code \" + source.roomCode());");
         assertThat(MappingTransforms.problem(LOOKUP, "DBL", room, FieldDataType.string, List.of(room))).isPresent();
         assertThat(MappingTransforms.problem(LOOKUP, "DBL=DBLK", room, FieldDataType.string, List.of(room))).isEmpty();
     }

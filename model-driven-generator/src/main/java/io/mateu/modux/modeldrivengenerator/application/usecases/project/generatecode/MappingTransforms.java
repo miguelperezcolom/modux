@@ -22,7 +22,18 @@ public final class MappingTransforms {
 
     private static final Pattern PLACEHOLDER = Pattern.compile("\\{([A-Za-z_][A-Za-z0-9_]*)}");
 
+    /**
+     * How a LOOKUP without an equivalent fails, as written here; the generator swaps it for the
+     * service's own business error ({@link #rejectingWith}), so the caller gets a 400 with the code.
+     */
+    static final String UNKNOWN_CODE = "throw new IllegalArgumentException(\"No equivalent for code \" + ";
+
     private MappingTransforms() {}
+
+    /** {@code assignment} with an unknown code failing through {@code factory} ("x.BusinessRuleException.invalid"). */
+    public static String rejectingWith(String assignment, String factory) {
+        return assignment.replace(UNKNOWN_CODE, "throw " + factory + "(\"No equivalent for code \" + ");
+    }
 
     /**
      * What is wrong with a transformation, or empty when it generates. {@code sourceField} is the
@@ -159,7 +170,7 @@ public final class MappingTransforms {
             cases.append("case ").append(literal(e.getKey())).append(" -> ").append(constant(e.getValue(), targetType)).append("; ");
         }
         var fallback = otherwise != null ? otherwise
-                : "throw new IllegalArgumentException(\"No equivalent for code \" + " + read + ")";
+                : UNKNOWN_CODE + read + ")";
         return nullSafe(read, "switch (String.valueOf(" + read + ")) { " + cases + "default -> " + fallback + "; }");
     }
 

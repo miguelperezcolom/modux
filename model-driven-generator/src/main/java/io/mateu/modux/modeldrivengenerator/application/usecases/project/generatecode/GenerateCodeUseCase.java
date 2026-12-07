@@ -3326,7 +3326,9 @@ public class GenerateCodeUseCase {
             if (sourceModel != null && targetModel != null) {
                 var allModels = new java.util.HashMap<String, ModelEntity>();
                 repository.findAllOfType(ModelEntity.class).forEach(m -> allModels.put(m.id(), m));
-                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel, allModels, gatewayTypes));
+                var rejection = project.packageName() + ".application.BusinessRuleException.invalid";
+                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel, allModels, gatewayTypes)
+                        .stream().map(a -> MappingTransforms.rejectingWith(a, rejection)).toList());
             }
             createFile(boundedContextDir, model, "model-mapper.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/mappers/"

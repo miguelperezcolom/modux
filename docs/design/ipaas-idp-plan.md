@@ -147,7 +147,7 @@ cargos, folios, interlocutores— queda para después):
       campos sin tipo, nulos en el cuerpo, parámetros de ruta/cabecera de la llamada. Arreglado; probado
       de verdad: servicio generado contra un Opera simulado (WireMock) — token OAuth2 reutilizado,
       cabeceras, cuerpo anidado con `LOOKUP`, respuesta con campos desconocidos → `operaId`.
-- [ ] Un código sin equivalente (`LOOKUP`) sale como 500; debería ser un error de negocio (422).
+- [x] Un código sin equivalente (`LOOKUP`) es un error de negocio del servicio (400, con el código), no un 500.
 
 Pasos:
 1. Spec del CRS de Estec (OpenAPI): reservas, cancelaciones, clientes; eventos de cambio.
