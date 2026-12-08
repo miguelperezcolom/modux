@@ -1,6 +1,6 @@
 # Plan: modux como iPaaS e IDP
 
-> Estado: **en curso** (iniciado 2026-12-06). Documento de trabajo para retomar si se interrumpe:
+> Estado: **en curso** (iniciado 2026-12-06; ciclo completo v1 verde el 2026-12-08). Documento de trabajo para retomar si se interrumpe:
 > qué se decidió, qué está hecho, qué falta y cómo comprobarlo. Actualízalo al cerrar cada paso.
 
 ## 1. La idea
@@ -148,16 +148,28 @@ cargos, folios, interlocutores— queda para después):
       de verdad: servicio generado contra un Opera simulado (WireMock) — token OAuth2 reutilizado,
       cabeceras, cuerpo anidado con `LOOKUP`, respuesta con campos desconocidos → `operaId`.
 - [x] Un código sin equivalente (`LOOKUP`) es un error de negocio del servicio (400, con el código), no un 500.
+- [x] **F. Lo que destapó el e2e del ciclo** (2026-12-08): el `RestTemplate` generado iba sobre
+      `HttpURLConnection`, que rechaza PATCH (el upsert de Salesforce) → `JdkClientHttpRequestFactory`,
+      fijado a HTTP/1.1 (sobre http plano el cliente del JDK intenta subir a h2c y WireMock corta el
+      stream); Kafka del compose con `restart: on-failure` (si ZooKeeper tarda, el broker salía y todo lo
+      demás esperaba para siempre).
 
 Pasos:
-1. Spec del CRS de Estec (OpenAPI): reservas, cancelaciones, clientes; eventos de cambio.
-2. Importar las specs: `mvn modux:import-openapi` (CRS, Salesforce, OHIP). Ver qué huecos del importador
-   aparecen (auth OAuth2 de Salesforce y OHIP, paginación, tamaño de las specs).
-3. Modelo canónico + un ACL por sistema + mapeos (con el catálogo de 3.2) + workflows de EC (proyectar
-   reserva, cancelación, interlocutor, no-show) + frontoffice.
-4. Dobles generados desde las specs importadas (ver 3.4), no escritos a mano.
-5. e2e del ciclo (como `sample/patterns/ipaas/e2e.sh`).
-6. Comparar con ec-demo1: líneas a mano, hooks, qué no se pudo modelar.
+1. ✅ Spec del CRS de Estec (OpenAPI + AsyncAPI), escrita a partir de estec-ng.
+2. ✅ Importar las specs (CRS, Salesforce, OHIP con solo las operaciones elegidas, eventos del CRS como
+   consumidor). Los huecos que aparecieron son A–E.
+3. ✅ (v1) Modelo canónico + un ACL por sistema + mapeos + workflow `ProyectarReserva` con compensación +
+   frontoffice. Pendiente: `ProyectarCancelacion` (booking-cancelled), interlocutor, no-show.
+4. ⏳ Dobles: hoy son stubs de WireMock escritos a mano (`e2e/stubs`); generarlos es 3.4.
+5. ✅ e2e del ciclo verde (2026-12-08): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` — camino feliz (CRS →
+   Opera, Salesforce, frontoffice) y compensación (Salesforce cae → se cancela en Opera). Cero líneas en
+   las zonas custom. Repo local `crs-pms-crm`, primer commit `ab3bae8` (sin remoto todavía).
+6. ✅ (primera cifra) Comparación con ec-demo1. crs-pms-crm: 421 líneas de YAML propio + 339 modelos
+   importados de la spec de OHIP + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano
+   (main/test): `crs-integration-service` 1.628/975, `pms-integration-service` 6.798/4.039,
+   `mapping-service` 5.118/2.721, `customer-mdm-service` 8.776/3.621. **No es la misma superficie**:
+   ec-demo1 hace además alta de integración, check-in, cargos, folios, interlocutores y la tabla de códigos
+   gobernada. Para comparar en serio, igualar el alcance (cancelación, interlocutor, no-show, 3.5).
 
 ### 3.4 IDP: proyecciones (después del ciclo, o cuando el ciclo las pida)
 - [ ] Dobles de los sistemas externos generados desde gateway + modelos (WireMock), con fallos declarables.
