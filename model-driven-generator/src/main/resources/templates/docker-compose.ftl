@@ -258,6 +258,9 @@ services:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:
       - zookeeper
+    # The broker exits if zookeeper is not answering yet (a loaded machine) or still holds its
+    # previous registration; it comes up on a later attempt, and everything else waits for it.
+    restart: on-failure
     # Dual listener: services inside the compose network reach the broker at kafka:9092;
     # apps running on the host (local profile) use localhost:29092 — the advertised
     # address of each listener must be resolvable by ITS clients or they hang after the
