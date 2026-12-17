@@ -175,8 +175,13 @@ checkInvariants();
 
     </#if>
     private void check${operationNameCap}Preconditions() {
-    <#list operation.preconditions as precondition>
-        // TODO precondition: ${precondition}
+    <#list ((modeledPreconditions!{})[operation.name])![] as precondition>
+    <#if precondition.java??>
+        // precondition: ${precondition.text}
+        if (!(${precondition.java})) throw ${project.packageName}.application.BusinessRuleException.conflict("${precondition.message}");
+    <#else>
+        // TODO precondition: ${precondition.text}
+    </#if>
     </#list>
     }
 
