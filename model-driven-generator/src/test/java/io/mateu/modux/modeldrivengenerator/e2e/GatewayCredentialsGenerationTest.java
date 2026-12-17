@@ -77,5 +77,18 @@ class GatewayCredentialsGenerationTest {
                 "headers.setBearerAuth(token())", "accessTokenExpiry", "\"grant_type\", \"client_credentials\"",
                 "setting(\"token-url\", \"https://opera.example/oauth/v1/tokens\")", "headers.set(\"x-app-key\", apiKey)");
         assertThat(impl).doesNotContain("TODO");
+
+        // and its consumer contract test: the adapter against the double, token URL into it
+        String contract;
+        try (Stream<Path> walk = Files.walk(output)) {
+            contract = Files.readString(walk.filter(p -> p.getFileName().toString().equals("OperaGatewayContractTest.java"))
+                    .findFirst().orElseThrow());
+        }
+        assertThat(contract).contains("usingFilesUnderClasspath(\"contract/opera\")",
+                "\"modux.gateway.opera.token-url\", url + \"/opera/oauth/v1/tokens\"",
+                "void crearMatchesTheContract()", "gateway.crear(");
+        try (Stream<Path> walk = Files.walk(output)) {
+            assertThat(walk.anyMatch(p -> p.toString().endsWith("contract/opera/mappings/opera.json"))).isTrue();
+        }
     }
 }

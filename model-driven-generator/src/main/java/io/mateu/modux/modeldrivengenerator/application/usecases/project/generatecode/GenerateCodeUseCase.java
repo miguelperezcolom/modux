@@ -423,6 +423,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("avro", usesAvro(project));
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
+        boundedContextModel.put("gatewayContracts", hostsGatewayAdapters(service, boundedContext));
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -2648,6 +2649,94 @@ public class GenerateCodeUseCase {
         }
     }
 
+    /** Whether the unit gets the adapter of some gateway with operations (then it gets its contract tests). */
+    private boolean hostsGatewayAdapters(ServiceEntity service, BoundedContextEntity unit) {
+        if (service.gatewayIds() == null) return false;
+        var units = deployedUnits(service);
+        return service.gatewayIds().stream()
+                .map(id -> repository.findById(id, GatewayEntity.class).orElse(null))
+                .filter(g -> g != null && inScope(g.id()) && g.operations() != null && !g.operations().isEmpty())
+                .anyMatch(g -> {
+                    var callers = units.stream().filter(u -> callsGateway(u, g.id())).toList();
+                    return callers.isEmpty() ? !units.isEmpty() && units.get(0).id().equals(unit.id())
+                            : callers.stream().anyMatch(u -> u.id().equals(unit.id()));
+                });
+    }
+
+    /**
+     * The consumer contract test of a gateway adapter: the adapter, as generated, calls each
+     * operation against the gateway's double (generated from the same spec) — the request must
+     * match what the double expects (path, method, auth) and the answer must read into the DTO.
+     */
+    private void generateGatewayContractTest(ProjectEntity project, ServiceEntity service, BoundedContextEntity unit,
+                                             GatewayEntity gateway, Map<String, Object> model,
+                                             Map<String, ModelEntity> allModels, String boundedContextDir,
+                                             String boundedContextPackageDir) {
+        if (gateway.operations() == null || gateway.operations().isEmpty()) return;
+        var slug = gateway.name().toLowerCase().replaceAll("[^a-z0-9]", "");
+        var mappings = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles.TestDoubles.mappings(gateway, id -> id == null ? null : allModels.get(id));
+        createDir(boundedContextDir, "src/test/resources/contract/" + slug + "/mappings");
+        createFile(boundedContextDir, Map.of("definition", toPrettyJson(mappings)), "workflow-definition-json.ftl",
+                "src/test/resources/contract/" + slug + "/mappings/" + slug + ".json");
+        var calls = new ArrayList<Map<String, Object>>();
+        for (var op : gateway.operations()) {
+            var args = new ArrayList<String>();
+            if (op.parameters() != null) {
+                for (var p : op.parameters()) args.add(sampleLiteral(simpleJavaType(p.type())));
+            }
+            var input = op.inputModelId() == null ? null : allModels.get(op.inputModelId());
+            if (input != null && input.fields() != null) {
+                for (var f : input.fields()) {
+                    var nested = !f.basicType() && f.modelId() != null && allModels.containsKey(f.modelId());
+                    args.add(nested ? (f.type() == FieldDataType.array ? "java.util.List.of()" : "null")
+                            : sampleLiteral(gatewayJavaType(f, allModels)));
+                }
+            }
+            calls.add(Map.of("name", op.name(), "args", String.join(", ", args),
+                    "hasOutput", op.outputModelId() != null && allModels.containsKey(op.outputModelId())));
+        }
+        var testModel = new HashMap<String, Object>(model);
+        testModel.put("contractSlug", slug);
+        testModel.put("contractRoot", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles.TestDoubles.rootOf(gateway));
+        testModel.put("contractBasePath", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles.TestDoubles.baseUrlAgainst(gateway, ""));
+        var tokenPath = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles.TestDoubles.tokenUrlAgainst(gateway, "");
+        if (tokenPath != null) testModel.put("contractTokenPath", tokenPath);
+        testModel.put("contractCalls", calls);
+        createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/infra/out/gateway");
+        createFile(boundedContextDir, testModel, "gateway-contract-test.ftl",
+                "src/test/java/" + boundedContextPackageDir + "/infra/out/gateway/"
+                        + capitalize(gateway.name()) + "GatewayContractTest.java");
+    }
+
+    private static String simpleJavaType(String type) {
+        if (type == null) return "String";
+        return switch (type) {
+            case "integer" -> "Integer";
+            case "number", "money" -> "java.math.BigDecimal";
+            case "bool" -> "Boolean";
+            case "date" -> "java.time.LocalDate";
+            case "time" -> "java.time.LocalTime";
+            case "dateTime" -> "java.time.LocalDateTime";
+            default -> "String";
+        };
+    }
+
+    /** A value of the type for a contract call: what the double's matchers accept. */
+    private static String sampleLiteral(String javaType) {
+        var type = javaType.substring(javaType.lastIndexOf('.') + 1);
+        if (javaType.startsWith("java.util.List")) return "java.util.List.of()";
+        return switch (type) {
+            case "String" -> "\"sample\"";
+            case "Integer" -> "1";
+            case "BigDecimal" -> "java.math.BigDecimal.ONE";
+            case "Boolean" -> "Boolean.TRUE";
+            case "LocalDate" -> "java.time.LocalDate.of(2027, 1, 15)";
+            case "LocalTime" -> "java.time.LocalTime.of(10, 0)";
+            case "LocalDateTime" -> "java.time.LocalDateTime.of(2027, 1, 15, 10, 0)";
+            default -> "null";
+        };
+    }
+
     /** Whether a use case of {@code unit} (in scope) has a step that calls the gateway. */
     private boolean callsGateway(BoundedContextEntity unit, String gatewayId) {
         return (unit.useCaseIds() == null ? List.<String>of() : unit.useCaseIds()).stream()
@@ -2768,6 +2857,8 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, model, "gateway-impl.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway/"
                         + capitalize(gateway.name()) + "GatewayImpl.java");
+        generateGatewayContractTest(project, service, firstBoundedContext, gateway, model, allModels,
+                boundedContextDir, boundedContextPackageDir);
     }
 
     private void collectGatewayModel(String modelId, Map<String, ModelEntity> all,
