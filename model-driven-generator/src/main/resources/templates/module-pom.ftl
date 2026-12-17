@@ -84,6 +84,18 @@
             <version>4.33.4</version>
         </dependency>
 </#if>
+<#if soap!false>
+        <!-- SOAP border of the exposedAsSoap use cases (Spring-WS; WSDL from src/main/resources/soap) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webservices</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>wsdl4j</groupId>
+            <artifactId>wsdl4j</artifactId>
+            <version>1.6.3</version>
+        </dependency>
+</#if>
 <#if avro!false>
         <!-- Events as Avro (EventPayloads: Confluent wire format, schemas in the Apicurio registry) -->
         <dependency>

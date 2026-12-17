@@ -5235,6 +5235,9 @@
         "exposedAsRest" : {
           "type" : "boolean"
         },
+        "exposedAsSoap" : {
+          "type" : "boolean"
+        },
         "exposedAsUi" : {
           "type" : "boolean"
         },

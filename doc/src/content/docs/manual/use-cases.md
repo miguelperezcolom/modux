@@ -92,6 +92,21 @@ REST endpoint, projected to another protocol:
   shows it. Like the use cases' REST endpoints it is a service-to-service border: add credentials
   (Spring gRPC security) when the deployment needs them.
 
+#### SOAP (`exposedAsSoap`)
+
+The `exposedAsSoap` use cases of a module become **one WSDL**, the same operations as their REST
+endpoints:
+
+- the schema, `src/main/resources/soap/<module>.xsd` (and `docs/soap/` in the generated system): a
+  `<UseCase>Request` and a `<UseCase>Response` element per use case, from its input and output
+  models (every element optional, arrays unbounded, nested models as complex types, dates as
+  `xs:date`/`xs:dateTime`). Namespace: `http://<package>/<module>`.
+- Spring-WS builds the WSDL from it, served at `/ws/<module>.wsdl`; requests go to `/ws`.
+- `<Module>SoapEndpoint` runs the use case, crossing the request element to the command and the
+  result to the response element through their JSON form — no hand-written mapping.
+- Like the REST endpoints, `/ws/**` is a service-to-service border (no login): tighten it when the
+  deployment needs it.
+
 #### MCP options
 
 | Field | Description |
