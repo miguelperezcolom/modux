@@ -4872,10 +4872,11 @@ public class GenerateCodeUseCase {
                     engine's task assertion, exchanged by Baton's workflow worker). api-mcp checks each
                     tool's `requiredRoles` against that person's roles, then exchanges the token for the
                     service (`TOKEN_EXCHANGE`, secret in `BATON_API_MCP_CLIENT_SECRET`); the service
-                    validates it and the use case checks the roles again. Set
-                    `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=<service client>` on the service so
-                    it accepts only tokens meant for it. The IdP needs: token exchange on `baton-api-mcp` and
-                    on Baton's workflow client, and (for workflows) the engine's JWKS as a trusted issuer.
+                    validates it (docker-compose.yml: only tokens for its client) and the use case checks
+                    the roles again. A local identity provider's generated realm has Baton's clients with
+                    token exchange (`baton-agent`, `baton-api-mcp`, `workflow-agent-executor`); with your
+                    own IdP, configure the same there. For workflows, the IdP must also trust the engine's
+                    JWKS as an issuer of subject tokens.
                   - **Without one: as the system user** (`MODUX_SYSTEM_PASSWORD` in the control plane). A tool
                     restricted to roles is then refused unless the system user has them.
                 - `agent-<name>.yaml`: the model's agents. One with an output model has an `outputSchema` and is
@@ -5029,6 +5030,20 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/infra/avro/EventPayloads.java");
     }
 
+    /** Whether a workflow of the project has a step an agent does (EventConductor's AGENT, run by Baton). */
+    private boolean hasAgentSteps(ProjectEntity project) {
+        return repository.findAllOfType(WorkflowEntity.class).stream()
+                .filter(w -> inProject(w.projectId(), project))
+                .flatMap(w -> w.steps() == null ? java.util.stream.Stream.empty() : w.steps().stream())
+                .anyMatch(s -> s.agentId() != null && !s.agentId().isBlank());
+    }
+
+    /** Whether the project has agents of its own: their tools are governed in Baton. */
+    private boolean hasInternalAgents(ProjectEntity project) {
+        return repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class).stream()
+                .anyMatch(a -> inProject(a.projectId(), project) && !a.external());
+    }
+
     private void generateDockerCompose(ProjectEntity project) {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
@@ -5062,6 +5077,21 @@ public class GenerateCodeUseCase {
                 .map(r -> r.toUpperCase().replaceAll("[^A-Z0-9]", "_")).distinct().sorted().toList());
         var procesos = generateWorkflowRuntime(project);
         if (procesos != null) model.put("procesos", procesos);
+        // a workflow step done by an agent: the engine reads Baton's published agents (AGENT step)
+        if (procesos != null && hasAgentSteps(project)) {
+            var agentsIdp = idpFor(project).filter(GenerateCodeUseCase::isLocalIdp).orElse(null);
+            model.put("workflowAgents", Map.of("tokenUri", agentsIdp != null
+                    // the system's own keycloak: the workflow client lives in its realm (keycloak/<realm>-realm.json)
+                    ? "http://keycloak:8080/realms/" + agentsIdp.get("realm") + "/protocol/openid-connect/token"
+                    : "http://baton-keycloak:8180/realms/baton/protocol/openid-connect/token"));
+        }
+        // with an identity provider, a service takes only tokens meant for it (its client in the audience)
+        idpFor(project).ifPresent(i -> {
+            var audiences = new HashMap<String, Object>();
+            keycloakAppClients(services).forEach(c -> services.stream().filter(s -> s.id().equals(c.get("serviceId")))
+                    .findFirst().ifPresent(s -> audiences.put(s.name(), c.get("clientId"))));
+            model.put("jwtAudiences", audiences);
+        });
         model.put("avro", usesAvro(project));
         var grpcPorts = new HashMap<String, Object>();
         services.stream().filter(this::servesGrpc).forEach(svc -> grpcPorts.put(svc.name(), grpcPortOf(svc)));
@@ -5691,6 +5721,8 @@ public class GenerateCodeUseCase {
             realm.put("roles", repository.findAllOfType(RoleEntity.class).stream()
                     .filter(r -> inProject(r.projectId(), project)).map(RoleEntity::name).sorted().toList());
             realm.put("hasShell", !((List<?>) model.get("shells")).isEmpty());
+            // the system's agents are governed in Baton: its clients, to act on behalf of a person
+            realm.put("baton", hasInternalAgents(project));
             createDir(project.outputPath(), "keycloak");
             createFile(project.outputPath(), realm, "keycloak-realm.ftl", "keycloak/" + i.get("realm") + "-realm.json");
         });
