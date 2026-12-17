@@ -148,7 +148,7 @@ public class McpServer {
     }
 
     private static LocalDateTime toLocalDateTime(Object value) {
-        return value == null ? null : LocalDateTime.parse(String.valueOf(value));
+        return value == null ? null : LocalDateTime.parse(String.valueOf(value), java.time.format.DateTimeFormatter.ISO_DATE_TIME);
     }
 
     /** Arrays travel as JSON text in commands; agents may send them as real arrays. */

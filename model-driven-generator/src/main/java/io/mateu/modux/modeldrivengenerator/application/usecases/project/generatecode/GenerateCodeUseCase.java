@@ -165,6 +165,7 @@ public class GenerateCodeUseCase {
         if (!command.sourceOnly() && !services.isEmpty()) {
             generateDockerCompose(project);
             generateCatalog(project, services);
+            generateTestDoubles(project, services);
             generateCiWorkflow(project);
             generateTerraform(project);
             generateUpSh(project);
@@ -4597,6 +4598,38 @@ public class GenerateCodeUseCase {
                                     .asyncApi(inventory, service, models))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
+     * The test doubles of the external systems ({@code doubles/}): one WireMock mappings file per
+     * gateway, from its operations and output models plus what it declares ({@code testDouble}),
+     * and {@code doubles/gateways.json} — the gateway configuration that points the services at a
+     * double running as {@code doubles:8080} (merge it into {@code SPRING_APPLICATION_JSON}).
+     */
+    private void generateTestDoubles(ProjectEntity project, List<ServiceEntity> services) {
+        var serviceIds = services.stream().map(ServiceEntity::id).collect(java.util.stream.Collectors.toSet());
+        var gateways = repository.findAllOfType(GatewayEntity.class).stream()
+                .filter(g -> g.serviceId() == null || serviceIds.contains(g.serviceId()))
+                .filter(g -> g.operations() != null && !g.operations().isEmpty())
+                .sorted(java.util.Comparator.comparing(GatewayEntity::name))
+                .toList();
+        if (gateways.isEmpty()) return;
+        createDir(project.outputPath(), "doubles/mappings");
+        var config = new java.util.LinkedHashMap<String, Object>();
+        for (var gateway : gateways) {
+            var mappings = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                    .TestDoubles.mappings(gateway, id -> repository.findById(id, ModelEntity.class).orElse(null));
+            createFile(project.outputPath(), Map.of("definition", toPrettyJson(mappings)), "workflow-definition-json.ftl",
+                    "doubles/mappings" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode
+                            .doubles.TestDoubles.rootOf(gateway) + ".json");
+            var one = new java.util.LinkedHashMap<String, Object>();
+            one.put("base-url", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                    .TestDoubles.baseUrlAgainst(gateway, "http://doubles:8080"));
+            var tokenUrl = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                    .TestDoubles.tokenUrlAgainst(gateway, "http://doubles:8080");
+            if (tokenUrl != null) one.put("token-url", tokenUrl);
+            config.put(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                    .TestDoubles.rootOf(gateway).substring(1), one);
+        }
+        createFile(project.outputPath(), Map.of("definition", toPrettyJson(Map.of("modux", Map.of("gateway", config)))),
+                "workflow-definition-json.ftl", "doubles/gateways.json");
     }
 
     private void generateDockerCompose(ProjectEntity project) {
