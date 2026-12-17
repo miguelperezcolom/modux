@@ -250,6 +250,8 @@ public class FlowExpander {
         if (s == null || s.isBlank()) {
             return s;
         }
+        // camelCase splits before each capital; anything that is not a letter or a digit (a space
+        // in "Reservas Integradas") separates too — a Kafka topic only allows [a-zA-Z0-9._-]
         var sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
@@ -258,10 +260,12 @@ public class FlowExpander {
                     sb.append('-');
                 }
                 sb.append(Character.toLowerCase(c));
-            } else {
+            } else if (Character.isLetterOrDigit(c)) {
                 sb.append(c);
+            } else {
+                sb.append('-');
             }
         }
-        return sb.toString();
+        return sb.toString().replaceAll("-{2,}", "-").replaceAll("^-|-$", "");
     }
 }

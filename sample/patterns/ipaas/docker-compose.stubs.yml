@@ -1,0 +1,20 @@
+# Los tres sistemas externos, simulados con WireMock (un solo contenedor, un prefijo por sistema).
+# Se superpone al docker-compose.yml generado:
+#   docker compose -f docker-compose.yml -f <ruta>/docker-compose.stubs.yml up -d
+services:
+  sistemas-externos:
+    image: wiremock/wiremock:3.9.1
+    command: ["--global-response-templating", "--verbose"]
+    ports:
+      - "9090:8080"
+    volumes:
+      - ${IPAAS_STUBS:-./stubs}/mappings:/home/wiremock/mappings:ro
+
+  integraciones:
+    environment:
+      MODUX_GATEWAY_PROVEEDORHOTELES_BASEURL: http://sistemas-externos:8080/hoteles
+      MODUX_GATEWAY_ERP_BASEURL: http://sistemas-externos:8080/erp
+      MODUX_GATEWAY_CRM_BASEURL: http://sistemas-externos:8080/crm
+    depends_on:
+      sistemas-externos:
+        condition: service_started

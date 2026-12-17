@@ -202,5 +202,10 @@ class FlowExpanderTest {
         assertEquals("reserva-creada", FlowExpander.kebab("ReservaCreada"));
         assertEquals("reservas", FlowExpander.kebab("reservas"));
         assertNotNull(FlowExpander.kebab(""));
+        // a project or service name with spaces must still give a legal Kafka topic
+        assertEquals("reservas-integradas", FlowExpander.kebab("Reservas Integradas"));
+        assertEquals("pedidos-b2b", FlowExpander.kebab("pedidos_b2b"));
+        assertEquals("reservas-integradas.reservas.reserva-confirmada",
+                FlowExpander.topicOf("Reservas Integradas", "Reservas", "ReservaConfirmada"));
     }
 }

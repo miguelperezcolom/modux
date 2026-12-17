@@ -24,10 +24,10 @@ public class ${mapperClass}Mapper {
 </#if>
 <#if hasModels>
     public ${targetTypeName} map(${sourceTypeName} source) {
-<#if mapping.rules?has_content>
+<#if assignments?? && assignments?has_content>
         var mapped = new ${targetTypeName}(
-<#list mapping.rules as rule>
-            source.${rule.sourceFieldName!'?'}()<#sep>,</#sep>
+<#list assignments as expr>
+            ${expr}<#sep>,</#sep>
 </#list>
         );
 <#else>

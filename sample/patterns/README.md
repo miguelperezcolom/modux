@@ -15,6 +15,7 @@ piezas y genera la aplicación para ver cómo aterriza el patrón en código.
 | `event-sourcing/` | Event Sourcing | Agregado `EVENT_SOURCED` con snapshots cada N, eventos con `schemaVersion` (upcaster) y precondiciones de negocio. |
 | `proceso-humano/` | Proceso con tarea humana | Proceso con paso `HUMAN` (rol, plazo ISO-8601, escalado a otro rol, página de formulario) y worklist derivada. |
 | `integraciones/` | Integraciones | Los cinco estilos de integración en un mapa: gateways REST con auth distinta (ApiKey, Basic) y resiliencia declarada, ETL desde tabla legacy, evento de integración saliente con DLQ, suscripción entrante idempotente, y MCP (servidor externo + agente interno). |
+| `ipaas/` | iPaaS | Integración síncrona y asíncrona con tres sistemas externos: un ACL por sistema (gateway + modelos + mapeos), una llamada síncrona que espera respuesta y un workflow de EventConductor con reintentos y compensación. Trae simulaciones WireMock (`stubs/`) y una prueba de punta a punta (`e2e.sh`). |
 
 ## Cómo explorarlos
 

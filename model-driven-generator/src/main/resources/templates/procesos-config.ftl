@@ -10,6 +10,10 @@ workflow:
 </#list>
     consumer:
       group: ${project.name?lower_case?replace("[^a-z0-9]","-",'r')}-procesos
+      # A new group reads its topics from the start: the services may publish before the engine has
+      # subscribed (it boots slower), and from the end that first event would never start its
+      # workflow. Once the group has committed, it resumes from there; redeliveries are deduplicated.
+      auto-offset-reset: earliest
   http:
     # the services whose use cases the steps run: as the system identity (role SISTEMA)
     connections:

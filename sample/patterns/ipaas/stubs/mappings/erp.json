@@ -1,0 +1,12 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "url": "/erp/invoices" },
+      "response": { "status": 201 }
+    },
+    {
+      "request": { "method": "POST", "url": "/erp/invoices/void" },
+      "response": { "status": 204 }
+    }
+  ]
+}

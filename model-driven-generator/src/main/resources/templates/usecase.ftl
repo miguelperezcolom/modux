@@ -90,6 +90,12 @@ public class ${usecase.className}UseCase {
     final ${step.gateway.className}Gateway ${step.gateway.className?uncap_first}Gateway;
     </#if>
 </#if>
+<#if step.type == "ApplyModelMapping" && step.mapper??>
+    <#if !addedFields?seq_contains(step.mapper.mapperClass + "Mapper")>
+        <#assign addedFields = addedFields + [step.mapper.mapperClass + "Mapper"]>
+    final ${project.packageName}.${module.slug}.application.mappers.${step.mapper.mapperClass}Mapper ${step.mapper.mapperClass?uncap_first}Mapper;
+    </#if>
+</#if>
 <#if step.type == "CallUseCase" && step.useCase??>
     <#if !addedFields?seq_contains(step.useCase.className + "UseCase")>
         <#assign addedFields = addedFields + [step.useCase.className + "UseCase"]>
@@ -162,7 +168,7 @@ public class ${usecase.className}UseCase {
         ${step.aggregate.name?uncap_first}Repository.save(${step.aggregate.name?uncap_first});
 <#elseif step.type == "CallGateway" && step.gateway??>
 <#if step.gatewayOperation??>
-        ${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.argFields??><#list step.argFields as a><#if a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
+        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
 <#else>
         // TODO: call gateway ${step.gateway.className?uncap_first}Gateway (operation not resolved)
 </#if>
@@ -176,6 +182,8 @@ public class ${usecase.className}UseCase {
         <#if step.remote.hasResponse>var ${step.remote.var} = </#if>${step.remote.var}Client.call(new ${project.packageName}.${module.slug}.application.out.remote.${step.remote.className}Client.Request(<#list step.remote.request as f>${f.expr}<#sep>, </#sep></#list>));
 <#elseif step.type == "CallUseCase" && step.useCase??>
         ${step.useCase.className?uncap_first}UseCase.handle(/* TODO: build ${step.useCase.className}Command */);
+<#elseif step.type == "ApplyModelMapping" && step.mapper??>
+        var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(new ${project.packageName}.${module.slug}.application.mappers.dto.${step.mapper.sourceType}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>));
 <#elseif step.type == "ApplyModelMapping">
 <#if step.modelMapping??>
         // TODO: apply model mapping "${step.modelMapping.name}"
@@ -199,6 +207,9 @@ public class ${usecase.className}UseCase {
 </#list>
 <#else>
         // TODO: implement use case logic
+</#if>
+<#if outputModel?? && usecase.resultArgs?? && !customSteps?has_content>
+        result = new ${usecase.className}Result(<#list usecase.resultArgs as a>${a}<#sep>, </#sep></#list>);
 </#if>
 <#if outputModel??>
         return result;

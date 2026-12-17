@@ -56,6 +56,15 @@ public final class EventConductorWorkflowDefinition {
         for (var step : workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps()) {
             steps.add(step(step, formIdOf, topicPrefix));
         }
+        // the steps that undo others: no preconditions — being named as a compensationStepId is what
+        // makes them reachable, and the engine's rollback starts them directly
+        for (var step : workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps()) {
+            if (step.compensationUseCaseId() == null) continue;
+            var id = compensationStepIdOf(step);
+            steps.add(new LinkedHashMap<>(ordered("id", id, "type", "ACTION",
+                    "name", "Compensate " + (step.name() != null ? step.name() : step.id()),
+                    "topic", topicPrefix + "." + slug(id))));
+        }
         for (var gateway : gateways) {
             steps.add(gateway(gateway));
         }
@@ -91,8 +100,8 @@ public final class EventConductorWorkflowDefinition {
             out.put("preconditionStepIds", List.copyOf(dependencies));
         }
         if (step.compensationUseCaseId() != null) {
-            out.put("rollbackable", true);
-            out.put("compensationStepId", step.compensationUseCaseId());
+            out.put("compensable", true);
+            out.put("compensationStepId", compensationStepIdOf(step));
         }
         if (step.maxSuccessfulExecutions() != null) {
             out.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
@@ -280,8 +289,27 @@ public final class EventConductorWorkflowDefinition {
             }
             steps.add(out);
         }
+        // the compensations: a call to the use case that undoes the step, outside the normal flow
+        var compensations = new java.util.HashSet<String>();
+        for (var st : modelSteps) {
+            if (st.compensationUseCaseId() == null) continue;
+            var out = byId.get(compensationStepIdOf(st));
+            var call = runtime.callOf().apply(st.compensationUseCaseId());
+            if (out == null) continue;
+            compensations.add((String) out.get("id"));
+            if (call != null) {
+                out.put("type", "HTTP_CALL");
+                out.remove("topic");
+                var body = new LinkedHashMap<String, Object>();
+                call.fields().forEach(f -> body.put(f, "${" + f + "}"));
+                out.put("http", ordered("connection", call.connection(), "method", "POST", "path", call.path(), "body", body));
+                out.put("retries", 2);
+            }
+            steps.add(out);
+        }
         // the gateways: an exclusive split is the engine's CHOICE (the first branch whose condition holds)
         generated.stream().filter(g -> modelSteps.stream().noneMatch(st -> st.id().equals(g.get("id"))))
+                .filter(g -> !compensations.contains(g.get("id")))
                 .filter(g -> !"END".equals(g.get("type")))
                 .forEach(g -> {
                     if (gateways.stream().anyMatch(gw -> gw.id().equals(g.get("id")) && isExclusiveSplit(gw))) {
@@ -308,7 +336,7 @@ public final class EventConductorWorkflowDefinition {
             });
         });
         var leaves = steps.stream().map(st -> (String) st.get("id"))
-                .filter(id -> !"start".equals(id) && !referenced.contains(id)).toList();
+                .filter(id -> !"start".equals(id) && !referenced.contains(id) && !compensations.contains(id)).toList();
         if (leaves.size() > 1) {
             steps.add(new LinkedHashMap<>(ordered("id", "finished", "type", "JOIN", "name", "Finished",
                     "joinType", "XOR", "preconditionStepIds", leaves)));
@@ -319,6 +347,11 @@ public final class EventConductorWorkflowDefinition {
         }
         definition.put("steps", steps);
         return definition;
+    }
+
+    /** The id of the step that undoes {@code step}: one per compensated step, next to it in the definition. */
+    static String compensationStepIdOf(WorkflowStepEntity step) {
+        return step.id() + "-compensation";
     }
 
     /** The gateway whose outgoing link leads to {@code nodeId}, if any. */
