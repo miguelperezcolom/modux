@@ -104,6 +104,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .templateFields(existing.templateFields())
                     .itemUseCaseId(existing.itemUseCaseId())
                     .exposedAsSoap(existing.exposedAsSoap())
+                    .notFoundWhenEmpty(existing.notFoundWhenEmpty())
                     .build();
         }
         repository.save(saved);

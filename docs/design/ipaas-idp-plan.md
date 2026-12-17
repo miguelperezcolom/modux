@@ -231,14 +231,21 @@ Pasos:
 - [x] Dobles de los sistemas externos generados desde gateway + modelos (WireMock), con fallos
       declarables (#120): `doubles/mappings/{gateway}.json` + `gateway.testDouble`.
 - [x] Exportar AsyncAPI de los eventos (#121): `docs/asyncapi/{servicio}.asyncapi.yaml`.
-- [ ] Avro + schema registry como alternativa a JSON, con lint de compatibilidad. (Pendiente: pide
-      decidir registry —Confluent/Apicurio— y si el formato se elige por evento o por proyecto.)
-- [ ] gRPC y WSDL como proyecciones de la misma operación síncrona. (`exposedAsGrpc` existe en el
-      metamodelo pero no se genera nada todavía.)
+- [x] Avro + schema registry como alternativa a JSON, con lint de compatibilidad (#124): registry
+      Apicurio (API compatible con Confluent), `project.eventFormat` por defecto y
+      `serializationFormat` por evento; lint BACKWARD contra `modux/schemas/avro/<Evento>.avsc`;
+      AVRO prohibido en eventos que escucha un workflow (EventConductor lee JSON).
+- [x] gRPC (#125, `exposedAsGrpc`: .proto por módulo, Spring gRPC en puerto HTTP+1000) y WSDL
+      (#126, `exposedAsSoap`: XSD por módulo, Spring-WS en `/ws/<módulo>.wsdl`) como proyecciones
+      de la misma operación síncrona.
 - [x] Catálogo de APIs / eventos (quién produce, quién consume, versiones) como vista del modelo
       (#121): `docs/catalog.md` + `docs/catalog.json`.
-- [ ] Tests de contrato generados. (Idea: con los dobles ya generados, un test por gateway que llama
-      a cada operación contra su doble y deserializa la respuesta — contrato del consumidor.)
+- [x] Tests de contrato generados (#127): `<Gateway>GatewayContractTest` llama a cada operación con
+      el adaptador generado contra su doble (WireMock en proceso) y lee la respuesta en los DTOs.
+      crs-pms-crm: el e2e ya corre solo con dobles generados (CRS/Opera con `testDouble`).
+- [x] Interlocutor v2 (crs-pms-crm): buscar el perfil por CorporateId y actualizarlo (PUT) o darlo
+      de alta — `whenNotFound: <paso>` en workflows, `notFoundWhenEmpty` en casos de uso,
+      `whenQueryIs` en dobles, la query del gateway solo con los parámetros con valor.
 
 ### 3.5 IA gobernada con ai-baton
 `~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,

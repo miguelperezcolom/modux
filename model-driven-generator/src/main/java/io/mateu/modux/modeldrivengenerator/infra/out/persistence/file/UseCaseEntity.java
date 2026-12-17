@@ -72,8 +72,38 @@ public record UseCaseEntity(
         /** The use case whose page an item opens (an ITEM_OVERVIEW that takes the item's id). */
         String itemUseCaseId,
         /** Also a SOAP operation: the module's WSDL at /ws/{module}.wsdl, same use case as its REST endpoint. */
-        boolean exposedAsSoap
+        boolean exposedAsSoap,
+        /**
+         * A lookup: an answer with nothing in it (no result, every field empty) is a 404 — «it is not
+         * there» — so a workflow step can take its whenNotFound way (look it up; not there, create it).
+         */
+        boolean notFoundWhenEmpty
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-notFoundWhenEmpty callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description, String pageTemplate, java.util.Map<String, String> templateFields,
+                         String itemUseCaseId, boolean exposedAsSoap) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, false);
+    }
 
     /** Backward-compatible constructor (pre-exposedAsSoap callers and stores). */
     public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,

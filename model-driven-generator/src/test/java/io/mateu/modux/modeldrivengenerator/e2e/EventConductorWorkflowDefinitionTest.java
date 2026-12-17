@@ -320,6 +320,32 @@ class EventConductorWorkflowDefinitionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void notFoundTheWorkflowTakesTheStepNamedInstead() {
+        // the agency's profile: looked up by its code; there, updated; not there, created
+        var workflow = WorkflowEntity.builder().id("wf-i").name("ProyectarInterlocutor").triggerEvent("AgenciaRecibida")
+                .steps(List.of(step("buscar", "Buscar el perfil").toBuilder().targetUseCaseId("uc-buscar")
+                                .whenNotFound("crear").build(),
+                        step("actualizar", "Actualizar").toBuilder().targetUseCaseId("uc-actualizar")
+                                .dependsOnStepIds(List.of("buscar")).build(),
+                        step("crear", "Crear").toBuilder().targetUseCaseId("uc-crear").build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("acl", "/v1/" + id, List.of("codigo"), List.of("perfilId")),
+                event -> List.of("codigo"));
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(), id -> null, TOPIC, runtime);
+
+        assertThat((Map<String, Object>) stepNamed(definition, "buscar").get("http"))
+                .containsEntry("successStatus", List.of(200, 201, 204, 404));
+        assertThat(stepNamed(definition, "actualizar")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "buscar-found", "expression", "buscarFound == true")));
+        assertThat(stepNamed(definition, "crear")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "buscar-found", "expression", "buscarFound == false")))
+                .doesNotContainKey("preconditionStepId");
+        assertThat(steps(definition)).noneMatch(st -> "buscar-nothing".equals(st.get("id")));
+    }
+
+    @Test
     void theRunnableDefinitionSpeaksOnlyTheEnginesLanguage() {
         var known = EventConductorSchema.stepTypes();
         var declared = EventConductorSchema.stepFields();

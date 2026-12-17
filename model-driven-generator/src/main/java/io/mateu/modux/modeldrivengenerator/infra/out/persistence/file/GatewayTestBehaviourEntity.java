@@ -4,7 +4,7 @@ package io.mateu.modux.modeldrivengenerator.infra.out.persistence.file;
  * How the generated test double of a gateway answers one of its operations, beyond the default
  * (a sample of the operation's output model): a fixed answer ({@code body}, {@code status}) or a
  * failure, optionally only when the request matches ({@code whenPathContains},
- * {@code whenBodyContains}). Declared behaviours win over the default; among them, the first
+ * {@code whenBodyContains}, {@code whenQueryIs}). Declared behaviours win over the default; among them, the first
  * declared wins.
  *
  * <pre>
@@ -24,6 +24,13 @@ public record GatewayTestBehaviourEntity(
         /** The status answered; null = the default (201 for a POST, 200 otherwise). */
         Integer status,
         /** The body answered: JSON or plain text; WireMock templating ({{request.pathSegments.[2]}}) works. */
-        String body
+        String body,
+        /** Only when a query parameter has this value: {@code corporateIds=8}. */
+        String whenQueryIs
 ) {
+    /** Backward-compatible constructor (pre-whenQueryIs callers). */
+    public GatewayTestBehaviourEntity(String operation, String whenPathContains, String whenBodyContains,
+                                      Integer status, String body) {
+        this(operation, whenPathContains, whenBodyContains, status, body, null);
+    }
 }

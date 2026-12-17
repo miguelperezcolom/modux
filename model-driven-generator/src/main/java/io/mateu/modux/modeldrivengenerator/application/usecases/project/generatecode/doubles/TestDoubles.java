@@ -70,6 +70,10 @@ public final class TestDoubles {
             for (var i = 0; i < declared.size(); i++) {
                 var b = declared.get(i);
                 var request = request(gateway, op, url, b.whenPathContains(), oauth);
+                if (b.whenQueryIs() != null && b.whenQueryIs().contains("=")) {
+                    var nameValue = b.whenQueryIs().split("=", 2);
+                    request.put("queryParameters", Map.of(nameValue[0].strip(), Map.of("equalTo", nameValue[1].strip())));
+                }
                 if (b.whenBodyContains() != null && !b.whenBodyContains().isBlank()) {
                     request.put("bodyPatterns", List.of(Map.of("contains", b.whenBodyContains())));
                 }
