@@ -168,6 +168,18 @@ cargos, folios, interlocutores— queda para después):
       que quizá nunca llegó a este sistema fallaba con 404 tras reintentos. Arreglo: `whenNotFound: END`
       en el paso: `successStatus` acepta el 404, la variable `{paso}Found` lo dice, y un `CHOICE` + un
       `END` propio terminan el proceso sin error. `EventConductorWorkflowDefinitionTest`.
+- [x] **J. Reimportar una spec era destructivo.** Importar una operación más (`-Dmodux.operations=
+      putReservation`) sustituía las operaciones del gateway (desaparecían las que usan los casos de
+      uso), un reimport completo les daba ids nuevos, el base URL volvía al de la spec y se reescribían
+      todos los YAML (adiós comentarios). Arreglo (#117): las operaciones se fusionan por nombre (id y
+      resiliencia se conservan), un import acotado suma, el base URL configurado se queda, y el almacén
+      granular solo escribe lo que cambió.
+- [x] **K. Los enums con nombre eran modelos vacíos.** OHIP referencia enums por `$ref`
+      (`profileType: profileTypeType`); el importador hacía un record vacío que no puede llevar
+      `Company`. Arreglo (#118): un esquema escalar con nombre es un campo básico de su tipo.
+- [x] **L. Fechas con zona.** `date-time` es RFC 3339 (`…T09:00:00Z`); suscripciones y proyecciones
+      usaban `LocalDateTime.parse` y el consumidor se envenenaba con un evento real (los del e2e iban
+      sin zona). Arreglo (#119): `ISO_DATE_TIME`.
 
 Pasos:
 1. ✅ Spec del CRS de Estec (OpenAPI + AsyncAPI), escrita a partir de estec-ng.
@@ -188,12 +200,25 @@ Pasos:
      `compensationUseCaseId: uc-reactivar-estancia` (transición `Anulada → Activa`): EventConductor
      compensa, la estancia vuelve a `Activa` y el proceso acaba `COMPENSATED` — lo que se ve en la
      consola para que alguien hable con el hotel.
-   Pendiente: interlocutor, no-show.
-4. ⏳ Dobles: hoy son stubs de WireMock escritos a mano (`e2e/stubs`); generarlos es 3.4.
+   ✅ **No-show** (2026-12-17, decisión de Miguel: un endpoint/evento del CRS con cargo, como
+   ec-demo1): `POST /bookings/{locator}/no-show` + `booking-no-show` en el CRS; el ACL relee la
+   reserva (`noShow.chargeAmount/chargeCurrency`) y publica `NoShowRegistrado`; `RegistrarNoShow`:
+   estancia → `NoShow` (transición pura, `whenNotFound: END`) y comentario con el cargo en Opera
+   (`putReservation`: OHIP no tiene llamada «No Show»).
+   ✅ **Interlocutor** (decisión de Miguel: las agencias de Estec son perfiles de empresa en Opera):
+   `GET /agencies/{code}` + `agency-changed` en el CRS (a partir de `master-data.md` de estec-ng);
+   `ProyectarInterlocutor`: perfil `Company` con el código de la agencia como `CorporateId`
+   (`crm.json` `postProfile`). v1 solo da de alta; v2: buscar por CorporateId y actualizar, y enlazar
+   las reservas de la agencia con su perfil. Destaparon J, K y L.
+4. ✅ (parcial) Dobles generados (#120): Salesforce ya es el doble que genera modux, con su 503
+   declarado (`testDouble`). CRS y Opera siguen a mano: sus respuestas llevan intención (el id de
+   Opera hecho con el localizador, la reserva E2E-NS con cargo); se pueden declarar con cuerpos con
+   plantilla — siguiente paso.
 5. ✅ e2e del ciclo verde (2026-12-08; cancelación 2026-12-17): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` —
    camino feliz (CRS → Opera, Salesforce, frontoffice), compensación (Salesforce cae → se cancela en
    Opera), cancelación (booking-cancelled → estancia Anulada + cancelada en Opera), cancelación de
-   algo nunca proyectado (COMPLETED, nada a Opera) y rechazo de Opera (COMPENSATED, estancia Activa). Cero líneas en
+   algo nunca proyectado (COMPLETED, nada a Opera), rechazo de Opera (COMPENSATED, estancia Activa),
+   no-show (estancia NoShow + comentario con cargo en Opera) e interlocutor (perfil Company). Cero líneas en
    las zonas custom. Repo local `crs-pms-crm`, primer commit `ab3bae8` (sin remoto todavía).
 6. ✅ (primera cifra) Comparación con ec-demo1. crs-pms-crm: 421 líneas de YAML propio + 339 modelos
    importados de la spec de OHIP + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano
@@ -203,12 +228,17 @@ Pasos:
    gobernada. Para comparar en serio, igualar el alcance (cancelación, interlocutor, no-show, 3.5).
 
 ### 3.4 IDP: proyecciones (después del ciclo, o cuando el ciclo las pida)
-- [ ] Dobles de los sistemas externos generados desde gateway + modelos (WireMock), con fallos declarables.
-- [ ] Exportar AsyncAPI de los eventos; Avro + schema registry como alternativa a JSON, con lint de
-      compatibilidad.
-- [ ] gRPC y WSDL como proyecciones de la misma operación síncrona.
-- [ ] Catálogo de APIs / eventos (quién produce, quién consume, versiones) como vista del modelo.
-- [ ] Tests de contrato generados.
+- [x] Dobles de los sistemas externos generados desde gateway + modelos (WireMock), con fallos
+      declarables (#120): `doubles/mappings/{gateway}.json` + `gateway.testDouble`.
+- [x] Exportar AsyncAPI de los eventos (#121): `docs/asyncapi/{servicio}.asyncapi.yaml`.
+- [ ] Avro + schema registry como alternativa a JSON, con lint de compatibilidad. (Pendiente: pide
+      decidir registry —Confluent/Apicurio— y si el formato se elige por evento o por proyecto.)
+- [ ] gRPC y WSDL como proyecciones de la misma operación síncrona. (`exposedAsGrpc` existe en el
+      metamodelo pero no se genera nada todavía.)
+- [x] Catálogo de APIs / eventos (quién produce, quién consume, versiones) como vista del modelo
+      (#121): `docs/catalog.md` + `docs/catalog.json`.
+- [ ] Tests de contrato generados. (Idea: con los dobles ya generados, un test por gateway que llama
+      a cada operación contra su doble y deserializa la respuesta — contrato del consumidor.)
 
 ### 3.5 IA gobernada con ai-baton
 `~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
