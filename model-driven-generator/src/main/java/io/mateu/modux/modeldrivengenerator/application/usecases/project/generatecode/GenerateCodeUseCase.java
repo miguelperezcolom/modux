@@ -422,6 +422,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("mail", mailEnabled(project));
         boundedContextModel.put("avro", usesAvro(project));
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
+        boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -592,6 +593,8 @@ public class GenerateCodeUseCase {
 
         // gRPC: the exposedAsGrpc use cases of the context as one service (contract in src/main/proto)
         generateGrpc(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        // SOAP: the exposedAsSoap use cases of the context as one WSDL (schema in src/main/resources/soap)
+        generateSoap(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
 
         // MCP server: one tool per exposedAsMcp use case of the context (JSON-RPC at /mcp)
         var mcpUseCases = new java.util.ArrayList<Map<String, Object>>();
@@ -882,6 +885,7 @@ public class GenerateCodeUseCase {
         });
         appModel.put("mail", mailEnabled(project));
         if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
+        appModel.put("soap", servesSoap(service));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
@@ -4226,6 +4230,7 @@ public class GenerateCodeUseCase {
         model.put("service", serviceToMap(service));
         model.put("roles", roles.stream().map(r -> fromJson(toJson(r))).toList());
         idpFor(project).ifPresent(idp -> model.put("idp", idp));
+        model.put("soap", servesSoap(service));
 
         createFile(appDir, model, "role-security.ftl",
                 "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
@@ -4660,6 +4665,44 @@ public class GenerateCodeUseCase {
                 .map(id -> repository.findById(id, UseCaseEntity.class).orElse(null))
                 .filter(uc -> uc != null && uc.exposedAsGrpc() && inScope(uc.id()))
                 .toList();
+    }
+
+    /** The context's use cases exposed over SOAP (in scope). */
+    private List<UseCaseEntity> soapUseCases(BoundedContextEntity boundedContext) {
+        if (boundedContext.useCaseIds() == null) return List.of();
+        return boundedContext.useCaseIds().stream()
+                .map(id -> repository.findById(id, UseCaseEntity.class).orElse(null))
+                .filter(uc -> uc != null && uc.exposedAsSoap() && inScope(uc.id()))
+                .toList();
+    }
+
+    /** Whether some module of the service serves SOAP (then the app maps /ws and lets it through). */
+    private boolean servesSoap(ServiceEntity service) {
+        return deployedUnits(service).stream().anyMatch(bc -> !soapUseCases(bc).isEmpty());
+    }
+
+    private void generateSoap(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                              String boundedContextDir, String boundedContextPackageDir) {
+        var useCases = soapUseCases(boundedContext);
+        if (useCases.isEmpty()) return;
+        var moduleSlug = boundedContextPackageDir.substring(boundedContextPackageDir.lastIndexOf('/') + 1);
+        var contract = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.soap.SoapContracts.of(project.packageName(), moduleSlug, useCases,
+                this::toTypeName, id -> id == null ? null : repository.findById(id, ModelEntity.class).orElse(null));
+        createDir(boundedContextDir, "src/main/resources/soap");
+        createFile(boundedContextDir, Map.of("definition", contract.xsd()), "workflow-definition-json.ftl",
+                "src/main/resources/soap/" + moduleSlug + ".xsd");
+        createDir(project.outputPath(), "docs/soap");
+        createFile(project.outputPath(), Map.of("definition", contract.xsd()), "workflow-definition-json.ftl",
+                "docs/soap/" + serviceName(service) + "-" + moduleSlug + ".xsd");
+        var model = buildBaseModel(project, service, boundedContext);
+        model.put("soap", Map.of("namespace", contract.namespace()));
+        model.put("operations", contract.operations().stream().map(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.soap.SoapContracts.Operation::asMap).toList());
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/soap");
+        var className = Character.toUpperCase(moduleSlug.charAt(0)) + moduleSlug.substring(1);
+        createFile(boundedContextDir, model, "soap-endpoint.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/soap/" + className + "SoapEndpoint.java");
+        createFile(boundedContextDir, model, "soap-config.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/soap/" + className + "SoapConfig.java");
     }
 
     /** Whether some module of the service serves gRPC (then the app runs the gRPC server). */

@@ -103,6 +103,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .pageTemplate(existing.pageTemplate())
                     .templateFields(existing.templateFields())
                     .itemUseCaseId(existing.itemUseCaseId())
+                    .exposedAsSoap(existing.exposedAsSoap())
                     .build();
         }
         repository.save(saved);

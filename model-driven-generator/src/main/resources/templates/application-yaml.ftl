@@ -8,6 +8,14 @@ server:
 spring:
     application:
         name: ${service.name?lower_case?replace(" ","-")}
+<#if soap!false>
+    # the SOAP border of the exposedAsSoap use cases: /ws, a WSDL per module at /ws/<module>.wsdl
+    webservices:
+        path: /ws
+        servlet:
+            init:
+                transformWsdlLocations: true
+</#if>
 <#if grpcPort??>
     # the gRPC border of the exposedAsGrpc use cases (contracts in each module's src/main/proto)
     grpc:
