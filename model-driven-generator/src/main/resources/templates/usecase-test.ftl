@@ -88,13 +88,13 @@ class ${usecase.className}UseCaseTest {
     @InjectMocks
     ${usecase.className}UseCase useCase;
 
-<#assign reads = (usecase.steps![])?filter(s -> s.type == "ReadAggregate" && s.idField??)>
+<#assign reads = (usecase.steps![])?filter(s -> s.type == "ReadAggregate" && (s.idField?? || s.keyField??))>
 <#if reads?has_content>
 <#assign firstRead = reads[0]>
     @Test
     void rejects_an_unknown_${firstRead.aggregate.name?lower_case}() {
         // the repository mock knows no ${firstRead.aggregate.name}: the use case must say so, not fail
-        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.name == firstRead.idField><#if field.basicType?? && field.basicType && field.type == "integer">1<#elseif field.basicType?? && field.basicType && (field.type == "string" || field.type == "")>"1"<#elseif !(field.basicType?? && field.basicType)>"1"<#else>1L</#if><#else>null</#if><#sep>, </#sep></#list><#else>1L</#if>);
+        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.name == (firstRead.idField!firstRead.keyField)><#if field.basicType?? && field.basicType && field.type == "integer">1<#elseif field.basicType?? && field.basicType && (field.type == "string" || field.type == "")>"1"<#elseif !(field.basicType?? && field.basicType)>"1"<#else>1L</#if><#else>null</#if><#sep>, </#sep></#list><#else>1L</#if>);
         org.junit.jupiter.api.Assertions.assertThrows(
                 ${project.packageName}.application.BusinessRuleException.class, () -> useCase.handle(command));
     }

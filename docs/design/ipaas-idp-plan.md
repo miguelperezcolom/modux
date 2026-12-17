@@ -53,7 +53,7 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
       `var xId = ...save(`, la publicación tras guardar y que no hay interfaz `Steps`).
 - [x] Documentar en la skill `.claude/skills/modux-model/SKILL.md` y en el doc site: CREATE = factoría;
       eventos de dominio en la operación, no en el caso de uso.
-- [ ] Commit + PR (sobre `main` cuando #72 se fusione).
+- [x] Commit + PR: #72 y #113 fusionados (2026-12-17).
 
 ### 3.2 Hueco 3 — transformaciones neutras en los mapeos ✅
 Hoy `ModelMappingExpression.outputExpression` es Java literal: ata el modelo al lenguaje y es una puerta
@@ -154,15 +154,33 @@ cargos, folios, interlocutores— queda para después):
       stream); Kafka del compose con `restart: on-failure` (si ZooKeeper tarda, el broker salía y todo lo
       demás esperaba para siempre).
 
+- [x] **G. Cargar un agregado por su clave natural** (2026-12-17). La cancelación solo trae el
+      localizador; `ReadAggregate` cargaba por id. Ahora, si el comando no trae `id` ni
+      `{agregado}Id` pero sí un campo del modelo marcado `identifier: true` (texto), el puerto del
+      repositorio gana `findBy{Campo}` (JPA: `findFirstBy…`) y el caso de uso carga por él; lo que
+      tiene el agregado queda a mano para los pasos siguientes y para el resultado.
+- [x] **H. Una operación que solo es una transición del ciclo de vida, sin hook** (2026-12-17).
+      `anular` (Activa → Anulada) generaba una clase de operación y un `Default…Operation` en la zona
+      custom. Una operación CUSTOM sin entrada, cuerpo, `sets`, precondiciones, eventos ni `intent`,
+      con una transición que la nombra, es un método del agregado (guarda y mueve el estado), y el
+      caso de uso la llama tal cual. `NaturalKeyAndTransitionGenerationTest`.
+
 Pasos:
 1. ✅ Spec del CRS de Estec (OpenAPI + AsyncAPI), escrita a partir de estec-ng.
 2. ✅ Importar las specs (CRS, Salesforce, OHIP con solo las operaciones elegidas, eventos del CRS como
    consumidor). Los huecos que aparecieron son A–E.
 3. ✅ (v1) Modelo canónico + un ACL por sistema + mapeos + workflow `ProyectarReserva` con compensación +
-   frontoffice. Pendiente: `ProyectarCancelacion` (booking-cancelled), interlocutor, no-show.
+   frontoffice. ✅ `ProyectarCancelacion` (2026-12-17): `booking-cancelled` → el ACL del CRS publica
+   `ReservaAnulada` → EventConductor: el frontoffice busca la estancia por su localizador, la pasa a
+   `Anulada` y devuelve el id de Opera que guardó; el ACL de Opera la cancela con su propio motivo
+   (`uc-cancelar-en-opera`, distinto de deshacer). Destapó G y H. Abierto: una cancelación de algo que
+   nunca se proyectó acaba en error del proceso (404 tras reintentos), y si Opera rechaza la
+   cancelación la estancia ya está Anulada (falta la compensación inversa). Pendiente: interlocutor,
+   no-show.
 4. ⏳ Dobles: hoy son stubs de WireMock escritos a mano (`e2e/stubs`); generarlos es 3.4.
-5. ✅ e2e del ciclo verde (2026-12-08): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` — camino feliz (CRS →
-   Opera, Salesforce, frontoffice) y compensación (Salesforce cae → se cancela en Opera). Cero líneas en
+5. ✅ e2e del ciclo verde (2026-12-08; cancelación 2026-12-17): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` —
+   camino feliz (CRS → Opera, Salesforce, frontoffice), compensación (Salesforce cae → se cancela en
+   Opera) y cancelación (booking-cancelled → estancia Anulada + cancelada en Opera). Cero líneas en
    las zonas custom. Repo local `crs-pms-crm`, primer commit `ab3bae8` (sin remoto todavía).
 6. ✅ (primera cifra) Comparación con ec-demo1. crs-pms-crm: 421 líneas de YAML propio + 339 modelos
    importados de la spec de OHIP + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano

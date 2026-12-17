@@ -121,7 +121,7 @@ Steps describe the orchestration logic of the use case. They are executed in ord
 | Type | Description |
 |---|---|
 | **Custom** | Hand-written logic (generates a `{Name}Steps` hook you implement in the `{service}-custom` module) |
-| **ReadAggregate** | Load an aggregate root by ID from its repository |
+| **ReadAggregate** | Load an aggregate root from its repository: by the command's `id` / `{aggregate}Id`, or by a natural key — a model field marked `identifier: true` (a locator) that the command carries under the same name |
 | **CallAggregateOperation** | Invoke a named operation on an aggregate |
 | **SaveAggregate** | Persist an aggregate root via its repository |
 | **CallGateway** | Call an outbound gateway operation |

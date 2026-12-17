@@ -992,6 +992,8 @@ public class GenerateCodeUseCase {
                 if (operationEntity.type() == null || !"CUSTOM".equals(operationEntity.type())) {
                     continue;
                 }
+                // a pure lifecycle transition is the aggregate's own method: no operation class, no hook
+                if (isPureTransition(operationEntity, aggregate)) continue;
                 var operation = new OperationDto(
                         operationEntity.id(),
                         operationEntity.name(),
@@ -1695,6 +1697,22 @@ public class GenerateCodeUseCase {
                     var ref = uncapitalize((String) readAgg.get("name")) + "Id";
                     if (commandFieldNames.contains("id")) stepMap.put("idField", "id");
                     else if (commandFieldNames.contains(ref)) stepMap.put("idField", ref);
+                    else if (step.aggregateId() != null) {
+                        // no id, but a natural key of the aggregate (a locator): find by it
+                        var readAggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
+                        for (var key : naturalKeysOf(readAggregate)) {
+                            if (commandFieldNames.contains((String) key.get("name"))) {
+                                stepMap.put("keyField", key.get("name"));
+                                stepMap.put("keyMethod", key.get("method"));
+                                break;
+                            }
+                        }
+                    }
+                    if ((stepMap.containsKey("idField") || stepMap.containsKey("keyField")) && step.aggregateId() != null) {
+                        // what it holds is at hand for the steps after it and for the result
+                        repository.findById(step.aggregateId(), AggregateEntity.class)
+                                .ifPresent(a -> values.add(aggregateValue(a)));
+                    }
                 }
                 // An operation on an aggregate the use case loaded, with everything it needs in the
                 // command, is a real call: its rules live in the operation, not in a use-case hook.
@@ -1739,6 +1757,22 @@ public class GenerateCodeUseCase {
                         stepMap.put("operationCall", true);
                         stepMap.put("operationClass", capitalize((String) callOp.get("name")) + callAgg.get("name") + "Operation");
                         stepMap.put("operationInputArgs", input == null ? null : String.join(", ", inputArgs));
+                    }
+                }
+                // A pure lifecycle transition on an aggregate the use case loaded: a plain call, no hook
+                if ("CallAggregateOperation".equals(stepType)
+                        && stepMap.get("aggregate") instanceof Map<?, ?> trAgg
+                        && loadedAggregates.contains((String) trAgg.get("name"))
+                        && step.aggregateId() != null && step.operationId() != null) {
+                    var trAggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
+                    var trOp = trAggregate == null || trAggregate.operations() == null ? null
+                            : trAggregate.operations().stream().filter(o -> step.operationId().equals(o.id())).findFirst().orElse(null);
+                    if (isPureTransition(trOp, trAggregate)) {
+                        stepMap.put("plainCall", true);
+                        // no operation class exists for it: not an injected operation call
+                        stepMap.remove("operationCall");
+                        stepMap.remove("operationClass");
+                        stepMap.remove("operationInputArgs");
                     }
                 }
                 // A use case of ANOTHER service is not a bean here: the call goes over HTTP, through a
@@ -1993,14 +2027,15 @@ public class GenerateCodeUseCase {
         if (agg == null) return null;
         return switch (stepType) {
             case "CallAggregateOperation" -> {
-                if (Boolean.TRUE.equals(stepMap.get("operationCall")) || stepMap.containsKey("create")) yield null;
+                if (Boolean.TRUE.equals(stepMap.get("operationCall")) || Boolean.TRUE.equals(stepMap.get("plainCall"))
+                        || stepMap.containsKey("create")) yield null;
                 var op = stepMap.get("operation") instanceof Map<?, ?> o ? (String) o.get("name") : null;
                 yield op != null ? "Invoca la operación «" + op + "» de " + agg + " con los datos del comando"
                         : "Opera sobre " + agg + " (carga el agregado, aplica el cambio y guárdalo)";
             }
             case "SaveAggregate" -> loadedAggregates.contains(agg) ? null
                     : "Construye " + agg + " a partir del comando y guárdalo";
-            case "ReadAggregate" -> stepMap.containsKey("idField") ? null
+            case "ReadAggregate" -> stepMap.containsKey("idField") || stepMap.containsKey("keyField") ? null
                     : "Carga " + agg + " a partir de los datos del comando";
             default -> null;
         };
@@ -2410,6 +2445,44 @@ public class GenerateCodeUseCase {
         creation.put("var", uncapitalize(aggregate.name()));
         creation.put("args", args);
         return creation;
+    }
+
+    /**
+     * The natural keys of an aggregate: the basic string fields its model marks {@code identifier}
+     * (a booking's locator, an invoice's number), not the generated id. The repository port finds by
+     * each one, so a use case whose command carries the key, not the id, can load the aggregate.
+     * Event-sourced aggregates have none (their store is keyed by id).
+     */
+    private List<Map<String, Object>> naturalKeysOf(AggregateEntity aggregate) {
+        if (aggregate == null || isEventSourced(aggregate)) return List.of();
+        var keys = new java.util.ArrayList<Map<String, Object>>();
+        for (var f : fieldsOf(aggregate.modelId())) {
+            if ("id".equals(f.name()) || !f.basicType() || !Boolean.TRUE.equals(f.identifier())) continue;
+            if (f.type() != null && f.type() != FieldDataType.string) continue;
+            keys.add(Map.of("name", f.name(), "method", "findBy" + capitalize(f.name())));
+        }
+        return keys;
+    }
+
+    /**
+     * An operation whose whole behaviour is a lifecycle transition (annul a stay: Activa → Anulada):
+     * CUSTOM, no input, no modeled body, no sets, preconditions, events or intent, and at least one
+     * transition of the aggregate's lifecycle runs it. The aggregate's method guards the state and
+     * moves it; there is nothing left for a hook, so none is generated (no file in the custom zone).
+     */
+    static boolean isPureTransition(OperationEntity op, AggregateEntity aggregate) {
+        if (op == null || aggregate == null || !"CUSTOM".equals(op.type())) return false;
+        if (op.inputModelId() != null && !op.inputModelId().isBlank()) return false;
+        if (op.outputModelId() != null && !op.outputModelId().isBlank()) return false;
+        if (op.steps() != null && !op.steps().isEmpty()) return false;
+        for (var text : new String[] {op.preconditions(), op.emits(), op.intent()}) {
+            if (text != null && !text.isBlank()) return false;
+        }
+        if (op.sets() != null && !op.sets().isBlank() && !"[]".equals(op.sets().trim())) return false;
+        var lc = aggregate.lifecycle();
+        if (lc == null || lc.stateField() == null || lc.transitions() == null) return false;
+        return lc.transitions().stream().anyMatch(t -> op.id() != null && op.id().equals(t.operationId())
+                && t.fromState() != null && !t.fromState().isBlank() && t.toState() != null && !t.toState().isBlank());
     }
 
     /** A loaded or new aggregate as a pipeline value: its fields are read through its getters. */
@@ -5805,6 +5878,8 @@ public class GenerateCodeUseCase {
                         var opMap = fromJson(toJson(op));
                         // the operation's Input record exists only when its model has fields
                         opMap.put("hasInput", operationInputOf(op.inputModelId()) != null);
+                        opMap.put("pureTransition", aggregate.operations().stream()
+                                .anyMatch(o -> o.id() != null && o.id().equals(op.id()) && isPureTransition(o, aggregate)));
                         // the lifecycle's transitions this operation makes: from which states, to which
                         opMap.put("transitions", aggregate.lifecycle() == null ? List.of()
                                 : aggregate.lifecycle().transitions().stream()
@@ -5890,12 +5965,14 @@ public class GenerateCodeUseCase {
                         })
                         .toList();
                 map.put("fields", fields);
+                map.put("naturalKeys", naturalKeysOf(aggregate));
             } else {
                 map.put("fields", List.of());
             }
         } else {
             map.put("fields", List.of());
         }
+        map.putIfAbsent("naturalKeys", List.of());
 
         // the screens' create/update/delete honour the roles modelled on the aggregate's CRUD use cases
         var crudIds = io.mateu.modux.modeldrivengenerator.application.usecases.aggregate.scaffold.CrudUseCases.idsOf(aggregate.id());
