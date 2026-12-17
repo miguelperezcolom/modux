@@ -370,6 +370,8 @@ export class ModuxCanvas extends LitElement {
   private _focusNodes = new Set<string>();
   private _focusEdges = new Set<string>();
   @state() private _editingId: string | null = null;
+  /** A node the host just created: its name editor opens as soon as the node is in the scene. */
+  private _renameWhenShown: string | null = null;
   @state() private _spaceDown = false;
   /** Alt held: gates the hover spotlight (fade unrelated nodes) so it isn't always on. */
   @state() private _altDown = false;
@@ -719,7 +721,21 @@ export class ModuxCanvas extends LitElement {
     }
   }
 
+  /**
+   * Open the inline name editor on a node — right after the palette creates it, so the generic
+   * name ("Bounded context 2") is replaced without a second gesture. The node may only reach the
+   * scene on the next render: the editor opens then.
+   */
+  beginRename(id: string): void {
+    this._renameWhenShown = id;
+    this.requestUpdate();
+  }
+
   protected updated(): void {
+    if (this._renameWhenShown && this.scene.nodes.some((n) => n.id === this._renameWhenShown)) {
+      this._editingId = this._renameWhenShown;
+      this._renameWhenShown = null;
+    }
     if (!this._fitted && this.scene.nodes.length > 0 && this._zoomBehavior) {
       this._fitted = true;
       this.fit();
@@ -2061,7 +2077,15 @@ export class ModuxCanvas extends LitElement {
           ? svg`<text x=${-hw + 5} y=${-hh + 13} font-size="10" style="fill: var(--modux-derive, #a855f7)"
                   pointer-events="none">✦</text>`
           : ''}
-        ${node.badge
+        ${node.badge && node.kind === 'boundedContext'
+          ? svg`<text x=${-hw} y=${-hh - 7} font-size="10" font-family="ui-sans-serif, system-ui"
+                  style="fill: var(--modux-text-dim, #64748b); cursor: pointer; pointer-events: all" letter-spacing="0.08em"
+                  @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+                  @click=${(e: MouseEvent) => {
+                    e.stopPropagation();
+                    this.emit('badge-clicked', { id: node.id, kind: node.kind });
+                  }}><title>${t('canvas.subdomainBadge')}</title>${node.badge}</text>`
+          : node.badge
           ? svg`<text x=${-hw} y=${-hh - 7} font-size="10" font-family="ui-sans-serif, system-ui"
                   style="fill: var(--modux-text-dim, #64748b)" letter-spacing="0.08em">${node.badge}</text>`
           : ''}

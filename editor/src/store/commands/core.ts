@@ -145,6 +145,18 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     },
   }),
 
+  // CORE / SUPPORTING / GENERIC: what the context map colours and the strategic analysis reads.
+  'set-subdomain-type': setField({
+    type: 'boundedContexts',
+    field: 'subdomainType',
+    map: (value) => {
+      if (value !== 'CORE' && value !== 'SUPPORTING' && value !== 'GENERIC') {
+        throw new CommandError(t('store.core.unknownSubdomain', { value: String(value) }));
+      }
+      return value;
+    },
+  }),
+
   'add-cdc': add({ type: 'cdcs' }),
   'remove-cdc': remove({ type: 'cdcs' }),
 

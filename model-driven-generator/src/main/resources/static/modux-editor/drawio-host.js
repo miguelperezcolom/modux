@@ -1,4 +1,4 @@
-import { t as I, i as $, p as v, r as E, l as M, f as k, w as N, s as B, h as T } from "./ide-fs-BGeMHTUV.js";
+import { t as I, i as $, p as v, r as E, l as M, f as k, w as N, s as B, h as T } from "./ide-fs-3vKlOdFE.js";
 const S = {
   system: { w: 240, h: 120 },
   boundedContext: { w: 160, h: 60 },

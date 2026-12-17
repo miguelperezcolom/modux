@@ -218,6 +218,12 @@ export type ModuxCommand =
       id: string;
     }
   | {
+      /** A bounded context's subdomain: CORE, SUPPORTING or GENERIC. */
+      kind: 'set-subdomain-type';
+      id: string;
+      subdomainType: SubdomainType;
+    }
+  | {
       /** Put a bounded context inside a system (null detaches it back to top level). */
       kind: 'set-context-system';
       id: string;
