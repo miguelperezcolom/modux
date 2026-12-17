@@ -127,3 +127,46 @@ The `rag-orphan` lint rule flags a knowledge base no agent queries.
 Agents with tools or knowledge join the narrative: agent → the commands it consumes
 (MCP), agent → external systems (labelled with the operation or the MCP server), and
 agent → RAG ← the read models feeding it.
+
+## Governed in Baton
+
+The AI a modux system uses is governed in [Baton](https://github.com/miguelperezcolom/ai-baton):
+which tools an agent may call, with which roles, on which model and within which budget. When the
+model has agents, generation writes Baton's catalogue entries (its GitOps format) into
+`baton/catalogue/`:
+
+- **`api-<service>.yaml`** (`kind: apimcp`) — the service's REST use cases as MCP tools, with an
+  inline OpenAPI document. A tool carries the roles the use case allows (`requiredRoles`); only the
+  use cases offered to AI are exposed (`exposedAsMcp`, or allowed to an agent), the rest are listed
+  with `exposed: false`. Baton calls the service as its system user (`MODUX_SYSTEM_PASSWORD`), as
+  the workflow engine does.
+- **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the services whose
+  use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
+  `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
+  repo). An agent with an **`outputModelId`** gets an `outputSchema` from that model — that is what
+  publishes it to EventConductor.
+
+```yaml
+aiAgents:
+- id: ag-clasificador
+  name: Clasificador de peticiones
+  systemPrompt: Clasifica la petición; responde solo con el JSON.
+  outputModelId: model-clasificacion
+  allowedUseCaseIds: [uc-alta-reserva]
+```
+
+### A workflow step done by an agent
+
+A step with **`agentId`** runs as EventConductor's `AGENT` step, executed by Baton: the step's
+`description` is the task, the trigger event's fields are the input, and the answer (JSON) lands in a
+process variable named after the step (`clasificar` below; read it with `json:parse(clasificar)`).
+It is not retried (a paid model call is not repeated) and times out in 5 minutes unless the step has
+a `deadline`.
+
+```yaml
+steps:
+- {id: clasificar, name: Clasificar, description: Clasifica esta petición especial, agentId: ag-clasificador}
+```
+
+`modux:validate` refuses (`agent-step`) a step whose agent does not exist, is external, or has no
+output model.

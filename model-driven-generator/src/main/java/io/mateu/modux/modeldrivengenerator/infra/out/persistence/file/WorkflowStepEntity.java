@@ -47,8 +47,27 @@ public record WorkflowStepEntity(
          * (a cancellation of a booking that was never projected), so there is nothing to do — the
          * workflow ends there, completed, instead of failing. Null: a 404 fails the step.
          */
-        String whenNotFound
+        String whenNotFound,
+        /**
+         * An AI agent of the model that does this step: the definition runs it as an EventConductor
+         * {@code AGENT} step, executed by Baton (the agent is published in Baton's catalogue). The
+         * step's description is the task; the trigger's data its input.
+         */
+        String agentId
 ) {
+    /** Backward-compatible constructor (pre-agentId callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId,
+                              String whenNotFound) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, whenNotFound, null);
+    }
+
     /** Backward-compatible constructor (pre-whenNotFound callers and stores). */
     public WorkflowStepEntity(String id, String name, String emittedEventName,
                               String targetUseCaseId, String completionEventName,

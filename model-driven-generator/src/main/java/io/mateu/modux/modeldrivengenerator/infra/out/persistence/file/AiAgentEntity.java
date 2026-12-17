@@ -43,8 +43,36 @@ public record AiAgentEntity(
         List<String> allowedApiIds
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /** Its instructions: Baton's system prompt for it. */
+        String systemPrompt,
+        /**
+         * What it answers, as a model: its JSON schema is the agent's structured output in Baton —
+         * which is what lets a workflow step use it (EventConductor's AGENT step).
+         */
+        String outputModelId,
+        /** Baton's model (llm catalogue id) it runs on; null = {@code default}. */
+        String llm
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-Baton callers and stores). */
+    public AiAgentEntity(String id, String name, String description,
+                         List<String> allowedUseCaseIds,
+                         List<String> allowedExternalUseCaseIds,
+                         List<String> ragIds,
+                         List<String> allowedMcpServerIds,
+                         boolean external,
+                         List<String> allowedApiOperationIds,
+                         List<String> allowedQueryServiceIds,
+                         List<String> delegateAgentIds,
+                         List<String> mcpGatewayIds,
+                         List<String> reactsToEventIds,
+                         List<String> allowedApiIds,
+                         String projectId) {
+        this(id, name, description, allowedUseCaseIds, allowedExternalUseCaseIds, ragIds,
+                allowedMcpServerIds, external, allowedApiOperationIds, allowedQueryServiceIds,
+                delegateAgentIds, mcpGatewayIds, reactsToEventIds, allowedApiIds, projectId, null, null, null);
+    }
 
     /** Backward-compatible constructor (pre-allowedApiIds callers and stores). */
     public AiAgentEntity(String id, String name, String description,
