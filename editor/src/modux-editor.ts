@@ -1,6 +1,6 @@
 import { LitElement, html, css, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { ModuxModel, ContextMapRelationType } from './model.js';
+import type { ModuxModel, ContextMapRelationType, SubdomainType } from './model.js';
 import { normalizeViewLayout, resolveOverlaps as declump } from './scene.js';
 import type { DiagramLayout, EditorLayout, Point, Scene, SceneNode, ViewLayout } from './scene.js';
 import type { ModuxCommand } from './commands.js';
@@ -2016,6 +2016,24 @@ export class ModuxEditor extends LitElement {
     return (this.model.apis ?? []).find((a) => a.operations.some((o) => o.id === operationId));
   }
 
+  /** The quick gesture for a context's subdomain: its badge cycles CORE → SUPPORTING → GENERIC (undoable). */
+  private onBadgeClicked(e: CustomEvent): void {
+    const { id, kind } = e.detail as { id: string; kind: string };
+    if (kind !== 'boundedContext') return;
+    const ctx = this.model.boundedContexts.find((m) => m.id === id);
+    if (!ctx) return;
+    const order: SubdomainType[] = ['CORE', 'SUPPORTING', 'GENERIC'];
+    const next = order[(order.indexOf(ctx.subdomainType ?? 'GENERIC') + 1) % order.length];
+    this.command({ kind: 'set-subdomain-type', id, subdomainType: next });
+  }
+
+  private renameAfterCreate(id: string): void {
+    void this.updateComplete.then(() => {
+      const canvas = this.renderRoot.querySelector('modux-canvas') as (HTMLElement & { beginRename?: (id: string) => void }) | null;
+      canvas?.beginRename?.(id);
+    });
+  }
+
   private onNodeRenamed(e: CustomEvent): void {
     const { id, kind, name } = e.detail;
     this.renameElement(id, kind, name);
@@ -3241,6 +3259,8 @@ export class ModuxEditor extends LitElement {
       }
       const moveOp = place(id, container);
       this.pushUndoEntry([...undo, moveOp]);
+      // born with a generic name: chain the inline rename (Enter keeps a new name, Esc the generic one)
+      if (cmd.kind !== 'add-note' && cmd.kind !== 'add-area') this.renameAfterCreate(id);
     };
     if (!def.child) {
       const { id, name } = this.uniquePaletteName(paletteLabel(def));
@@ -4788,6 +4808,8 @@ export class ModuxEditor extends LitElement {
             @delete-requested=${this.onDeleteRequested}
             @delete-selection-requested=${this.onDeleteSelectionRequested}
             @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
+            @badge-clicked=${this.onBadgeClicked}
             @undo-requested=${this.undo}
             @redo-requested=${this.redo}
             @node-activated=${(e: CustomEvent<{ id: string; kind: string }>) => {
@@ -4837,6 +4859,8 @@ export class ModuxEditor extends LitElement {
             @delete-requested=${this.onDeleteRequested}
             @delete-selection-requested=${this.onDeleteSelectionRequested}
             @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
+            @badge-clicked=${this.onBadgeClicked}
             @undo-requested=${this.undo}
             @redo-requested=${this.redo}
             @selection-cleared=${() => {
@@ -4867,6 +4891,7 @@ export class ModuxEditor extends LitElement {
         @delete-requested=${this.onDeleteRequested}
         @delete-selection-requested=${this.onDeleteSelectionRequested}
         @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
         @edge-points-changed=${this.onEdgePointsChanged}
         @element-multi-toggled=${this.onMultiToggled}
         @nodes-boxed=${this.onNodesBoxed}

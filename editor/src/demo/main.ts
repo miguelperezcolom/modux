@@ -45,6 +45,11 @@ function applyCommand(command: ModuxCommand): void {
     case 'add-boundedContext':
       model.boundedContexts.push({ id: command.id, name: command.name, subdomainType: command.subdomainType });
       break;
+    case 'set-subdomain-type': {
+      const ctx = model.boundedContexts.find((m) => m.id === command.id);
+      if (ctx) ctx.subdomainType = command.subdomainType;
+      break;
+    }
     case 'add-aggregate':
       (model.aggregates ??= []).push({ id: command.id, name: command.name, boundedContextId: command.boundedContextId ?? '' });
       break;

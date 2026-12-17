@@ -717,3 +717,14 @@ describe('use case calls', () => {
     expect(steps.map((s) => s.type)).toEqual(['CallExternalUseCase', 'Custom']);
   });
 });
+
+describe('subdomain (the badge gesture)', () => {
+  it('sets a context subdomain and refuses an unknown one', () => {
+    const store = model();
+    apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'CORE' } as never);
+    expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
+    expect(() => apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'MAIN' } as never))
+      .toThrow(CommandError);
+    expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
+  });
+});

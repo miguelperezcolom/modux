@@ -569,6 +569,10 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         const s = (host.model.systems ?? []).find((x) => x.id === c.id);
         return s ? [{ kind: 'add-system', id: s.id, name: s.name, ...(s.parentSystemId ? { parentSystemId: s.parentSystemId } : {}) }] : null;
       }
+      case 'set-subdomain-type': {
+        const m = host.model.boundedContexts.find((x) => x.id === c.id);
+        return m ? [{ kind: 'set-subdomain-type', id: c.id, subdomainType: m.subdomainType ?? 'GENERIC' }] : null;
+      }
       case 'set-context-system': {
         const m = host.model.boundedContexts.find((x) => x.id === c.id);
         return m ? [{ kind: 'set-context-system', id: c.id, parentSystemId: m.parentSystemId ?? null }] : null;
