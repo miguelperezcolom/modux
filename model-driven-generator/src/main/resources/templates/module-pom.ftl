@@ -104,6 +104,14 @@
             <version>1.12.0</version>
         </dependency>
 </#if>
+<#list siblingModules![] as sibling>
+        <!-- a designed page of this module wires a use case / query of ${sibling} -->
+        <dependency>
+            <groupId>${project.packageName}</groupId>
+            <artifactId>${sibling}</artifactId>
+            <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+        </dependency>
+</#list>
 <#if gatewayContracts!false>
         <!-- the gateways' consumer contract tests run their adapters against the generated doubles -->
         <dependency>

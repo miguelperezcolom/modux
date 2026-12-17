@@ -424,6 +424,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
         boundedContextModel.put("gatewayContracts", hostsGatewayAdapters(service, boundedContext));
+        boundedContextModel.put("siblingModules", wiredSiblingModules(service, boundedContext));
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -711,16 +712,21 @@ public class GenerateCodeUseCase {
         // Business rules (associated to an owned aggregate via its fact model)
         generateBusinessRulesForBoundedContext(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
 
-        // Pages (find by matching aggregateId to boundedContext's aggregate IDs)
+        // Pages: the context's aggregates' pages and those its declared UIs realize
+        pagesOf(boundedContext).forEach(page -> generatePage(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, page));
+    }
+
+    /**
+     * The pages a context generates: those of its aggregates, and those REALIZED by its declared UIs
+     * (no aggregate behind them) — whether the UI lists them directly or through a realizing App's menu.
+     */
+    private List<PageEntity> pagesOf(BoundedContextEntity boundedContext) {
+        var pages = new java.util.ArrayList<PageEntity>();
         var boundedContextAggregateIds = boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.of();
         repository.findAllOfType(PageEntity.class).stream()
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
                 .filter(p -> inScope(p.aggregateId()))
-                .forEach(page -> generatePage(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, page));
-
-        // Pages REALIZED by the context's declared UIs (no aggregate behind them):
-        // the human interface says they exist, so they generate with the context —
-        // whether the UI lists them directly or through a realizing App's menu.
+                .forEach(pages::add);
         repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiEntity.class).stream()
                 .filter(u -> boundedContext.id().equals(u.boundedContextId()))
                 .flatMap(u -> java.util.stream.Stream.concat(
@@ -738,7 +744,45 @@ public class GenerateCodeUseCase {
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
-                .forEach(page -> generatePage(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, page));
+                .forEach(pages::add);
+        return pages;
+    }
+
+    /**
+     * The sibling modules of the service whose use cases or query services the context's designed
+     * pages wire (a button that runs another context's use case): the module needs them on its
+     * classpath, or the page does not compile. Not one that wires this module back (Maven refuses a
+     * cycle): the lint reports it.
+     */
+    private List<String> wiredSiblingModules(ServiceEntity service, BoundedContextEntity unit) {
+        var units = deployedUnits(service);
+        return wiredUnits(units, unit).stream()
+                .filter(other -> wiredUnits(units, other).stream().noneMatch(u -> u.name().equals(unit.name())))
+                .map(other -> other.name().toLowerCase().replaceAll("[^a-z0-9]", ""))
+                .distinct().sorted().toList();
+    }
+
+    private List<BoundedContextEntity> wiredUnits(List<BoundedContextEntity> units, BoundedContextEntity unit) {
+        var result = new java.util.ArrayList<BoundedContextEntity>();
+        pagesOf(unit).stream().flatMap(p -> flattenContent(p.content())).forEach(node ->
+                ownerUnit(units, node.useCaseId(), node.queryServiceId())
+                        .filter(o -> !o.name().equals(unit.name()))
+                        .filter(o -> result.stream().noneMatch(r -> r.name().equals(o.name())))
+                        .ifPresent(result::add));
+        return result;
+    }
+
+    /** The deployed unit of the service that packages a use case (or a query service), if any. */
+    private java.util.Optional<BoundedContextEntity> ownerUnit(List<BoundedContextEntity> units, String useCaseId, String queryServiceId) {
+        if (useCaseId != null && !useCaseId.isBlank()) {
+            return units.stream().filter(u -> u.useCaseIds() != null && u.useCaseIds().contains(useCaseId)).findFirst();
+        }
+        if (queryServiceId != null && !queryServiceId.isBlank()) {
+            var qs = repository.findById(queryServiceId, QueryServiceEntity.class).orElse(null);
+            if (qs == null) return java.util.Optional.empty();
+            return units.stream().filter(u -> u.id().equals(qs.boundedContextId())).findFirst();
+        }
+        return java.util.Optional.empty();
     }
 
     // ─── Service app ─────────────────────────────────────────────────────────
@@ -4216,9 +4260,9 @@ public class GenerateCodeUseCase {
                             .findFirst().orElse(null),
                     this::toTypeName,
                     id -> repository.findById(id, UseCaseEntity.class).orElse(null),
-                    useCaseId -> repository.findAllOfType(BoundedContextEntity.class).stream()
-                            .filter(ctx -> ctx.useCaseIds() != null && ctx.useCaseIds().contains(useCaseId))
-                            .findFirst()
+                    // a use case another service packages cannot be wired here (no class to import):
+                    // the button stays unwired and the lint says why
+                    useCaseId -> ownerUnit(deployedUnits(service), useCaseId, null)
                             .map(ctx -> project.packageName() + "." + boundedContextSlug(ctx.name()))
                             .orElse(null),
                     id -> repository.findById(id, PageEntity.class).orElse(null),
