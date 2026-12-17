@@ -255,3 +255,11 @@ mvn modux:import-asyncapi -Dmodux.filePath=events/orders-events.yaml -Dmodux.bou
 # Generate the full project
 mvn modux:generate
 ```
+
+**Objects declared in place** (`reservationProfiles: {type: object, properties: …}`, or an array whose
+`items` is such an object) become models of their own, named after where they are
+(`hotelReservationTypeReservationProfiles`), so their fields are typed instead of JSON text.
+
+**Schemas shared by two specs** of one vendor (OHIP's `companyType` in the reservation and the CRM
+APIs) land on the same model: importing one keeps the fields only the other has, so a mapping that
+writes them does not break.

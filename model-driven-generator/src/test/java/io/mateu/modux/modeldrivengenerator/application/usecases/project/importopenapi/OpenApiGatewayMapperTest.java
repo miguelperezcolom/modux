@@ -393,4 +393,55 @@ class OpenApiGatewayMapperTest {
         assertEquals(FieldDataType.string, type.type());
         assertEquals(null, type.modelId());
     }
+
+    @Test
+    void an_object_declared_in_place_becomes_a_model_of_its_own() {
+        // OHIP: hotelReservationType.reservationProfiles is {type: object, properties: {reservationProfile: [...]}}
+        var spec = """
+                openapi: 3.0.0
+                info: { title: Rsv, version: 1.0.0 }
+                paths:
+                  /reservations:
+                    post:
+                      operationId: postReservation
+                      requestBody:
+                        content:
+                          application/json:
+                            schema: {$ref: '#/components/schemas/reservation'}
+                      responses:
+                        '201': {description: created}
+                components:
+                  schemas:
+                    reservation:
+                      type: object
+                      properties:
+                        reservationProfiles:
+                          type: object
+                          properties:
+                            reservationProfile:
+                              type: array
+                              items: {$ref: '#/components/schemas/profileRef'}
+                        tags:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              code: {type: string}
+                    profileRef:
+                      type: object
+                      properties:
+                        id: {type: string}
+                """;
+        var result = OpenApiGatewayMapper.map(new OpenAPIParser().readContents(spec, null, null).getOpenAPI());
+
+        var reservation = model(result.models(), "reservation");
+        var profiles = reservation.fields().stream().filter(f -> f.name().equals("reservationProfiles")).findFirst().orElseThrow();
+        var nested = model(result.models(), "reservationReservationProfiles");
+        assertEquals(nested.id(), profiles.modelId());
+        assertEquals(model(result.models(), "profileRef").id(),
+                nested.fields().stream().filter(f -> f.name().equals("reservationProfile")).findFirst().orElseThrow().modelId());
+        var tags = reservation.fields().stream().filter(f -> f.name().equals("tags")).findFirst().orElseThrow();
+        assertEquals(FieldDataType.array, tags.type());
+        assertEquals(model(result.models(), "reservationTags").id(), tags.modelId());
+    }
 }

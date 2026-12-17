@@ -31,7 +31,12 @@ public class ImportOpenApiUseCase {
         var result = OpenApiGatewayMapper.map(openApi, command.operations());
 
         // upsert the typed models derived from the OpenAPI schemas (deterministic ids → re-import updates)
-        result.models().forEach(repository::save);
+        // A model already there keeps the fields the import does not bring: two specs of one vendor
+        // share schema names (OHIP's companyType in rsv and in crm differ), and a mapping that writes
+        // a field only one of them has must not break when the other is imported.
+        result.models().forEach(model -> repository.save(mergeModel(
+                repository.findById(model.id(), io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity.class)
+                        .orElse(null), model)));
 
         String baseUrl = "";
         if (openApi.getServers() != null && !openApi.getServers().isEmpty()) {
@@ -80,6 +85,18 @@ public class ImportOpenApiUseCase {
                 }
             });
         }
+    }
+
+    /** The imported model, plus the fields of the one already there that it does not have (by name). */
+    static io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity mergeModel(
+            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity existing,
+            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity imported) {
+        if (existing == null || existing.fields() == null || existing.fields().isEmpty()) return imported;
+        var fields = new java.util.ArrayList<>(imported.fields() == null ? java.util.List.of() : imported.fields());
+        var names = fields.stream().map(f -> f.name()).collect(java.util.stream.Collectors.toSet());
+        existing.fields().stream().filter(f -> !names.contains(f.name())).forEach(fields::add);
+        return new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity(imported.id(), imported.name(),
+                fields, imported.validations(), existing.projectId() != null ? existing.projectId() : imported.projectId());
     }
 
     /**
