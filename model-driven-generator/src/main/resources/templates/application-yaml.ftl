@@ -8,6 +8,12 @@ server:
 spring:
     application:
         name: ${service.name?lower_case?replace(" ","-")}
+<#if grpcPort??>
+    # the gRPC border of the exposedAsGrpc use cases (contracts in each module's src/main/proto)
+    grpc:
+        server:
+            port: ${r"${"}GRPC_PORT:${grpcPort?c}${r"}"}
+</#if>
 <#if mail!false>
     # the email provider (locally, Mailpit: http://localhost:8025 shows what was sent)
     mail:

@@ -14,6 +14,9 @@ services:
 <#if !(composeShells![])?has_content>
     ports:
       - "${(svc.port!8080)?c}:${(svc.port!8080)?c}"
+<#if (grpcPorts[svc.name])??>
+      - "${grpcPorts[svc.name]?c}:${grpcPorts[svc.name]?c}"
+</#if>
 </#if>
     # until postgres and kafka answer, a service fails to start: compose starts it again
     restart: on-failure
@@ -67,6 +70,10 @@ services:
         condition: service_completed_successfully
       kafka:
         condition: service_started
+<#if avro!false>
+      schema-registry:
+        condition: service_started
+</#if>
 
 </#list>
 <#if (composeShells![])?has_content>

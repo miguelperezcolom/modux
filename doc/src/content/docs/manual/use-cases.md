@@ -72,8 +72,25 @@ A use case can be exposed through one or more inbound adapters simultaneously:
 
 | Field | Description |
 |---|---|
-| **gRPC service name** | Proto service name |
-| **gRPC method name** | Proto method name |
+| **gRPC service name** | Proto service name (default: `<Module>Service`; the first one set in the module wins) |
+| **gRPC method name** | Proto method name (default: the use case's class name) |
+
+The `exposedAsGrpc` use cases of a module become **one gRPC service** — the same operation as its
+REST endpoint, projected to another protocol:
+
+- the contract, `src/main/proto/<module>.proto` in the module (and `docs/grpc/` in the generated
+  system): an rpc per use case, `<UseCase>Request` from the input model and `<UseCase>Reply` from
+  the output model (empty when it has none). Scalars are proto3 `optional` (not sent ≠ zero),
+  dates travel as ISO strings, nested models become messages, arrays `repeated`. Field numbers
+  follow the model's field order: add new fields at the end.
+- the stubs are compiled from it at build time (`protobuf-maven-plugin`, which fetches `protoc`),
+  and `<Service>GrpcEndpoint` runs the use case, crossing request and reply through their JSON
+  form, so there is no hand-written mapping. A request that does not fit the command answers
+  `INVALID_ARGUMENT`; a failure, `INTERNAL`.
+- the service runs a gRPC server (Spring gRPC) on its HTTP port + 1000 (`8081` → `9081`,
+  `GRPC_PORT` overrides it), with reflection and health on, so `grpcurl -plaintext localhost:9081 list`
+  shows it. Like the use cases' REST endpoints it is a service-to-service border: add credentials
+  (Spring gRPC security) when the deployment needs them.
 
 #### MCP options
 

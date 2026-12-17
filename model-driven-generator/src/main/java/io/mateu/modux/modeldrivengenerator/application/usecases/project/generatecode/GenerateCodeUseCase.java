@@ -421,6 +421,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
         boundedContextModel.put("mail", mailEnabled(project));
         boundedContextModel.put("avro", usesAvro(project));
+        boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -588,6 +589,9 @@ public class GenerateCodeUseCase {
                     .filter(useCase -> inScope(useCase.id()))
                     .forEach(useCase -> generateUseCase(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, useCase));
         }
+
+        // gRPC: the exposedAsGrpc use cases of the context as one service (contract in src/main/proto)
+        generateGrpc(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
 
         // MCP server: one tool per exposedAsMcp use case of the context (JSON-RPC at /mcp)
         var mcpUseCases = new java.util.ArrayList<Map<String, Object>>();
@@ -877,6 +881,7 @@ public class GenerateCodeUseCase {
                     .ifPresent(c -> appModel.put("oidcClientId", c.get("clientId")));
         });
         appModel.put("mail", mailEnabled(project));
+        if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
@@ -4648,6 +4653,46 @@ public class GenerateCodeUseCase {
                 "workflow-definition-json.ftl", "doubles/gateways.json");
     }
 
+    /** The context's use cases exposed over gRPC (in scope). */
+    private List<UseCaseEntity> grpcUseCases(BoundedContextEntity boundedContext) {
+        if (boundedContext.useCaseIds() == null) return List.of();
+        return boundedContext.useCaseIds().stream()
+                .map(id -> repository.findById(id, UseCaseEntity.class).orElse(null))
+                .filter(uc -> uc != null && uc.exposedAsGrpc() && inScope(uc.id()))
+                .toList();
+    }
+
+    /** Whether some module of the service serves gRPC (then the app runs the gRPC server). */
+    private boolean servesGrpc(ServiceEntity service) {
+        return deployedUnits(service).stream().anyMatch(bc -> !grpcUseCases(bc).isEmpty());
+    }
+
+    /** The gRPC port of a service: its HTTP port + 1000 (8081 → 9081), so local services don't collide. */
+    private static int grpcPortOf(ServiceEntity service) {
+        return (service.port() != null ? service.port() : 8080) + 1000;
+    }
+
+    private void generateGrpc(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                              String boundedContextDir, String boundedContextPackageDir) {
+        var useCases = grpcUseCases(boundedContext);
+        if (useCases.isEmpty()) return;
+        var moduleSlug = boundedContextPackageDir.substring(boundedContextPackageDir.lastIndexOf('/') + 1);
+        var contract = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.grpc.GrpcContracts.of(boundedContext.name(), project.packageName(), moduleSlug, useCases,
+                this::toTypeName, id -> id == null ? null : repository.findById(id, ModelEntity.class).orElse(null));
+        createDir(boundedContextDir, "src/main/proto");
+        createFile(boundedContextDir, Map.of("definition", contract.proto()), "workflow-definition-json.ftl",
+                "src/main/proto/" + moduleSlug + ".proto");
+        createDir(project.outputPath(), "docs/grpc");
+        createFile(project.outputPath(), Map.of("definition", contract.proto()), "workflow-definition-json.ftl",
+                "docs/grpc/" + serviceName(service) + "-" + moduleSlug + ".proto");
+        var model = buildBaseModel(project, service, boundedContext);
+        model.put("grpc", Map.of("serviceName", contract.serviceName(), "javaPackage", contract.javaPackage()));
+        model.put("rpcs", contract.rpcs().stream().map(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.grpc.GrpcContracts.Rpc::asMap).toList());
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/grpc");
+        createFile(boundedContextDir, model, "grpc-service.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/grpc/" + contract.serviceName() + "GrpcEndpoint.java");
+    }
+
     /** Whether some event of the system travels as Avro (then the registry runs and the modules read Avro). */
     private boolean usesAvro(ProjectEntity project) {
         return repository.findAllOfType(DomainEventEntity.class).stream()
@@ -4710,6 +4755,9 @@ public class GenerateCodeUseCase {
         var procesos = generateWorkflowRuntime(project);
         if (procesos != null) model.put("procesos", procesos);
         model.put("avro", usesAvro(project));
+        var grpcPorts = new HashMap<String, Object>();
+        services.stream().filter(this::servesGrpc).forEach(svc -> grpcPorts.put(svc.name(), grpcPortOf(svc)));
+        model.put("grpcPorts", grpcPorts);
         createFile(project.outputPath(), model, "docker-compose.ftl", "docker-compose.yml");
         createDir(project.outputPath(), "postgres-init");
         createFile(project.outputPath(), model, "postgres-init.ftl",
