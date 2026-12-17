@@ -263,3 +263,25 @@ mvn modux:generate
 **Schemas shared by two specs** of one vendor (OHIP's `companyType` in the reservation and the CRM
 APIs) land on the same model: importing one keeps the fields only the other has, so a mapping that
 writes them does not break.
+
+## ArchiMate
+
+A team that already has an architecture model in [Archi](https://www.archimatetool.com/) (its
+`.archimate` file) or in any EA tool that exports the **Open Group Model Exchange File Format** can
+bootstrap the catalog from it:
+
+```bash
+mvn modux:import-archimate -Dmodux.filePath=architecture/hotel.archimate
+```
+
+| ArchiMate | modux |
+|---|---|
+| ApplicationComponent | bounded context (property `subdomain` = CORE/SUPPORTING/GENERIC sets its subdomain) |
+| ApplicationComponent with property `modux` = `external` | external system |
+| ApplicationEvent that a component triggers, flows to, realizes, is assigned or composes | domain event of that context |
+| anything else (actors, nodes, data objects, motivation…) | ArchiMate element: drawn and related, no code |
+| every relationship | ArchiMate relation (except the one that made an event its context's) |
+
+Only the model is read, not the diagrams. Ids derive from the ArchiMate ids, so importing an evolved
+model again updates names, descriptions and subdomains in place and keeps what was modelled in modux
+since (aggregates, use cases, fields of the events…). The file is read with DTDs disabled.
