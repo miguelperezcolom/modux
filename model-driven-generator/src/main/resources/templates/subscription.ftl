@@ -60,12 +60,16 @@ public class ${subscription.name?cap_first}Subscription {
 <#if hasCallUseCase>
     final ObjectMapper mapper;
 </#if>
+<#if avro!false>
+    /** Avro or JSON on the wire: the payload as JSON either way. */
+    final ${project.packageName}.${module.slug}.infra.avro.EventPayloads eventPayloads;
+</#if>
 <#if subscription.idempotencyEnabled?? && subscription.idempotencyEnabled>
     final Inbox inbox;
 </#if>
 
     @Bean
-    public Consumer<Message<String>> ${subscription.name?uncap_first}() {
+    public Consumer<Message<<#if avro!false>byte[]<#else>String</#if>>> ${subscription.name?uncap_first}() {
         return message -> asSystem(() -> {
 <#if subscription.idempotencyEnabled?? && subscription.idempotencyEnabled>
             // Idempotent consumer (inbox pattern): at-least-once delivery redelivers the SAME
@@ -80,7 +84,7 @@ public class ${subscription.name?cap_first}Subscription {
 <#if hasCallUseCase>
             try {
                 @SuppressWarnings("unchecked")
-                var payload = (Map<String, Object>) mapper.readValue(message.getPayload(), Map.class);
+                var payload = (Map<String, Object>) mapper.readValue(<#if avro!false>eventPayloads.json(message.getPayload())<#else>message.getPayload()</#if>, Map.class);
 <#list enrichedActions as action>
 <#if action.type == "CallUseCase" && action.commandClassName??>
                 ${action.useCaseFieldName}.handle(new ${action.commandClassName}(<#if action.commandFields??>

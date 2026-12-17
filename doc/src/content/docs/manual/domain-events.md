@@ -120,3 +120,40 @@ When you change an event's structure, increment the **version** field. Modux wil
 - Use events to trigger [Sagas](/manual/sagas/)
 - Build [Projections](/manual/projections/) that listen to events
 - Configure [Subscriptions](/manual/subscriptions/) to react to events in other services
+
+## JSON or Avro on the wire
+
+Events travel as **JSON** unless the model says otherwise. The project sets the default and an
+event may override it:
+
+```yaml
+projects:
+  - id: reservas
+    eventFormat: AVRO          # the default for every event: JSON (if absent) or AVRO
+domainEvents:
+  - id: ev-reserva-recibida
+    serializationFormat: JSON  # this one stays JSON
+```
+
+An **AVRO** event:
+
+- has an Avro schema generated from its model (`avro/<Event>.avsc` in its module, and
+  `docs/avro/` in the generated system): a record of **optional** fields (`["null", T]`, default
+  null), so adding a field is a compatible change; dates travel as ISO strings, as in JSON;
+- is written in the Confluent wire format (a 0 byte, the schema id, the Avro binary), its schema
+  registered under `<topic>-value` in the **schema registry** the first time it is published.
+  The registry is **Apicurio** (Apache-2.0), through its Confluent-compatible API: the generated
+  `docker-compose.yml` runs it (`schema-registry`, UI at http://localhost:8085) and points the
+  services at it (`MODUX_EVENTS_SCHEMA_REGISTRY_URL`, property `modux.events.schema-registry-url`).
+
+Consumers read **both** formats: a payload that starts with the 0 byte is Avro (its schema fetched
+by id), anything else is JSON. So a consumer keeps working while its producer moves to Avro, and
+events from outside systems (JSON) still arrive.
+
+Two checks in `modux:validate`:
+
+- an event a **workflow** starts on or waits for must be JSON — EventConductor reads JSON;
+- **compatibility**: keep the released schema of an event next to the model, in
+  `modux/schemas/avro/<Event>.avsc` (copy it from `generated/docs/avro/` when you release). The
+  build fails if the current schema cannot read what the released one wrote (BACKWARD) — a type
+  change, a removed default. Add optional fields, or publish a new event.

@@ -23,6 +23,10 @@ services:
       SPRING_DATASOURCE_USERNAME: user_app
       SPRING_DATASOURCE_PASSWORD: user_password
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+<#if avro!false>
+      # AVRO events: their schemas in the registry (Apicurio, Confluent-compatible API)
+      MODUX_EVENTS_SCHEMA_REGISTRY_URL: http://schema-registry:8080/apis/ccompat/v7
+</#if>
 <#if mail!false>
       MAIL_HOST: mailpit
       MAIL_PORT: "1025"
@@ -254,6 +258,17 @@ services:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
 
+<#if avro!false>
+  # the schema registry of the AVRO events: Apicurio (Apache-2.0), in memory, Confluent-compatible API
+  # at /apis/ccompat/v7; its UI and native API at http://localhost:8085
+  schema-registry:
+    image: apicurio/apicurio-registry:3.0.6
+    ports:
+      - "8085:8080"
+    environment:
+      APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED: "true"
+
+</#if>
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:

@@ -86,7 +86,13 @@ public record ProjectEntity(
         /** @see DeploymentEntity */
         List<ProjectEnvironmentConfigEntity> environments,
         /** @see DeploymentEntity */
-        TenancyStrategy tenancyStrategy) implements Identifiable {
+        TenancyStrategy tenancyStrategy,
+        /**
+         * How the system's events travel by default: {@code JSON} (the default) or {@code AVRO}
+         * (binary, schemas in an Apicurio registry). An event's own {@code serializationFormat}
+         * overrides it.
+         */
+        String eventFormat) implements Identifiable {
 
     public ProjectEntity {
         if (serviceIds == null) serviceIds = List.of();

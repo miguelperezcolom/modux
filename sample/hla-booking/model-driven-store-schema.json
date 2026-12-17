@@ -3574,6 +3574,9 @@
             "$ref" : "#/$defs/ProjectEnvironmentConfigEntity"
           }
         },
+        "eventFormat" : {
+          "type" : "string"
+        },
         "externalSystems" : {
           "type" : "array",
           "items" : {

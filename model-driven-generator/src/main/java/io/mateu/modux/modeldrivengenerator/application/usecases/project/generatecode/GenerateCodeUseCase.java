@@ -420,6 +420,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("service", serviceToMap(service));
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
         boundedContextModel.put("mail", mailEnabled(project));
+        boundedContextModel.put("avro", usesAvro(project));
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -2909,6 +2910,18 @@ public class GenerateCodeUseCase {
             model.put("payloadModel", payloadModel != null ? fromJson(toJson(payloadModel)) : null);
         }
         model.put("schemaVersion", schemaVersionOf(event.schemaVersion()));
+        if (io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.AVRO.equals(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.formatOf(event, project)) && payloadModelId != null && !payloadModelId.isBlank()) {
+            var schemaJson = avroSchemaJson(project, className, payloadModelId);
+            model.put("avro", true);
+            model.put("avroSchema", javaStringLiteral(schemaJson));
+            createDir(boundedContextDir, "src/main/resources/avro");
+            createFile(boundedContextDir, Map.of("definition", schemaJson), "workflow-definition-json.ftl",
+                    "src/main/resources/avro/" + className + ".avsc");
+            createDir(project.outputPath(), "docs/avro");
+            createFile(project.outputPath(), Map.of("definition", schemaJson), "workflow-definition-json.ftl",
+                    "docs/avro/" + className + ".avsc");
+            generateEventPayloads(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
 
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/out/integration");
         createFile(boundedContextDir, model, "integration-event.ftl",
@@ -4635,6 +4648,34 @@ public class GenerateCodeUseCase {
                 "workflow-definition-json.ftl", "doubles/gateways.json");
     }
 
+    /** Whether some event of the system travels as Avro (then the registry runs and the modules read Avro). */
+    private boolean usesAvro(ProjectEntity project) {
+        return repository.findAllOfType(DomainEventEntity.class).stream()
+                .filter(e -> inScope(e.id()))
+                .anyMatch(e -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.AVRO.equals(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.formatOf(e, project)));
+    }
+
+    /** The Avro schema of an event's payload, as JSON text. */
+    @lombok.SneakyThrows
+    private String avroSchemaJson(ProjectEntity project, String eventName, String modelId) {
+        var schema = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.schemaOf(eventName, project.packageName() + ".events", modelId,
+                id -> repository.findById(id, ModelEntity.class).orElse(null));
+        return new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(schema);
+    }
+
+    private static String javaStringLiteral(String text) {
+        return "\"" + text.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n").replace("\r", "") + "\"";
+    }
+
+    /** The Avro/JSON wire helper of a module (one per module that publishes or reads events). */
+    private void generateEventPayloads(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                       String boundedContextDir, String boundedContextPackageDir) {
+        var model = buildBaseModel(project, service, boundedContext);
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/avro");
+        createFile(boundedContextDir, model, "event-payloads.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/avro/EventPayloads.java");
+    }
+
     private void generateDockerCompose(ProjectEntity project) {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
@@ -4668,6 +4709,7 @@ public class GenerateCodeUseCase {
                 .map(r -> r.toUpperCase().replaceAll("[^A-Z0-9]", "_")).distinct().sorted().toList());
         var procesos = generateWorkflowRuntime(project);
         if (procesos != null) model.put("procesos", procesos);
+        model.put("avro", usesAvro(project));
         createFile(project.outputPath(), model, "docker-compose.ftl", "docker-compose.yml");
         createDir(project.outputPath(), "postgres-init");
         createFile(project.outputPath(), model, "postgres-init.ftl",
@@ -5748,6 +5790,10 @@ public class GenerateCodeUseCase {
             }
         }
         model.put("enrichedActions", enrichedActions);
+        if (usesAvro(project)) {
+            model.put("avro", true);
+            generateEventPayloads(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
 
         createFile(boundedContextDir, model, "subscription.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/async/" + capitalize(subscription.name()) + "Subscription.java");
