@@ -29,6 +29,9 @@ import java.util.stream.Stream;
 @Component
 public class GranularYamlStorageFormat implements ModelStorageFormat {
 
+    /** Each file as it was last read or written: what a save compares against to leave it untouched. */
+    private final java.util.Map<Path, Object> asOnDisk = new java.util.concurrent.ConcurrentHashMap<>();
+
     @Override
     public boolean handles(Path path) {
         return Files.isDirectory(path);
@@ -53,7 +56,9 @@ public class GranularYamlStorageFormat implements ModelStorageFormat {
                             .sorted()
                             .toList();
                     for (var file : sorted) {
-                        elements.add(reader.readValue(file.toFile(), elementType));
+                        var element = reader.readValue(file.toFile(), elementType);
+                        elements.add(element);
+                        asOnDisk.put(file.toAbsolutePath().normalize(), element);
                     }
                 }
             }
@@ -109,20 +114,32 @@ public class GranularYamlStorageFormat implements ModelStorageFormat {
             var list = (List<?>) component.getAccessor().invoke(data);
             var dir = path.resolve(component.getName());
 
-            // rewrite the directory from scratch so removed elements don't linger as orphan files
+            // only what changed is written: a file whose element is the same as when it was read keeps
+            // its comments and its hand layout (a re-import touches the elements it brings, no more)
+            var written = new java.util.HashSet<Path>();
+            if (list != null && !list.isEmpty()) {
+                Files.createDirectories(dir);
+                for (var element : list) {
+                    var id = element instanceof Identifiable identifiable ? identifiable.id() : null;
+                    var fileName = (id != null && !id.isBlank() ? sanitize(id) : "element") + ".yaml";
+                    var file = dir.resolve(fileName).toAbsolutePath().normalize();
+                    written.add(file);
+                    if (Files.exists(file) && element.equals(asOnDisk.get(file))) continue;
+                    Files.writeString(file, writer.writeValueAsString(element));
+                    asOnDisk.put(file, element);
+                }
+            }
+            // removed elements don't linger as orphan files
             if (Files.isDirectory(dir)) {
                 try (Stream<Path> existing = Files.list(dir)) {
                     for (var p : existing.filter(p -> p.getFileName().toString().endsWith(".yaml")).toList()) {
-                        Files.delete(p);
+                        var file = p.toAbsolutePath().normalize();
+                        if (!written.contains(file)) {
+                            Files.delete(p);
+                            asOnDisk.remove(file);
+                        }
                     }
                 }
-            }
-            if (list == null || list.isEmpty()) continue;
-            Files.createDirectories(dir);
-            for (var element : list) {
-                var id = element instanceof Identifiable identifiable ? identifiable.id() : null;
-                var fileName = (id != null && !id.isBlank() ? sanitize(id) : "element") + ".yaml";
-                Files.writeString(dir.resolve(fileName), writer.writeValueAsString(element));
             }
         }
         // No index file: the buckets are the directories, discovered on load (§12.3). Keeping a

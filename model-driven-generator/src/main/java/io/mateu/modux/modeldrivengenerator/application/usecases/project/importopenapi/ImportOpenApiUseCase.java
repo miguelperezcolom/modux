@@ -45,12 +45,14 @@ public class ImportOpenApiUseCase {
         GatewayEntity gatewayEntity;
         if (existing.isPresent()) {
             GatewayEntity g = existing.get();
-            // preserve any auth/credentials the user configured; refresh baseUrl and operations
+            // preserve any auth/credentials and the base URL the user configured; merge the operations
             gatewayEntity = new GatewayEntity(
-                    g.id(), g.name(), g.serviceId(), baseUrl,
+                    g.id(), g.name(), g.serviceId(),
+                    g.baseUrl() != null && !g.baseUrl().isBlank() ? g.baseUrl() : baseUrl,
                     g.authType(), g.authUsername(), g.authPassword(), g.authApiKeyHeaderName(),
                     g.authBearerToken(), g.authOAuth2ClientId(), g.authOAuth2ClientSecret(),
-                    g.authOAuth2TokenUrl(), g.authOAuth2Scopes(), result.operations(),
+                    g.authOAuth2TokenUrl(), g.authOAuth2Scopes(),
+                    mergeOperations(g.operations(), result.operations(), command.operations() != null),
                     g.rateLimitEnabled(), g.rateLimitRequestsPerSecond(), g.rateLimitBurstSize(),
                     g.corsEnabled(), g.corsAllowedOrigins(), g.globalTimeoutMs(), null);
         } else {
@@ -78,5 +80,38 @@ public class ImportOpenApiUseCase {
                 }
             });
         }
+    }
+
+    /**
+     * A re-import of a spec into a gateway that exists. An operation already there (by name) keeps
+     * its id — use-case steps point at it — and its resilience settings; what the spec says about it
+     * (method, path, models, parameters) is refreshed. New operations are added. One the import did
+     * not bring stays when the import was narrowed to some operations ({@code -Dmodux.operations});
+     * a whole-spec import drops the ones the spec no longer has.
+     */
+    static java.util.List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity> mergeOperations(
+            java.util.List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity> existing,
+            java.util.List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity> imported,
+            boolean narrowed) {
+        var before = existing == null ? java.util.List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity>of() : existing;
+        var merged = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity>();
+        var importedNames = imported.stream().map(o -> o.name()).collect(java.util.stream.Collectors.toSet());
+        for (var old : before) {
+            var fresh = imported.stream().filter(o -> o.name().equals(old.name())).findFirst();
+            if (fresh.isPresent()) merged.add(refreshed(old, fresh.get()));
+            else if (narrowed) merged.add(old);
+        }
+        var known = before.stream().map(o -> o.name()).collect(java.util.stream.Collectors.toSet());
+        imported.stream().filter(o -> !known.contains(o.name())).forEach(merged::add);
+        return merged;
+    }
+
+    private static io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity refreshed(
+            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity old,
+            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity fresh) {
+        return new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayOperationEntity(
+                old.id(), fresh.name(), fresh.httpMethod(), fresh.path(), fresh.inputModelId(), fresh.outputModelId(),
+                old.timeoutMs(), old.retryMaxAttempts(), old.retryWaitDurationMs(), old.circuitBreakerEnabled(),
+                old.circuitBreakerFailureRateThreshold(), old.circuitBreakerSlidingWindowSize(), fresh.parameters());
     }
 }

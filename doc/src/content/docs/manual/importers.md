@@ -140,7 +140,14 @@ Fill in the actual credentials (keys, tokens, client secret) after import.
 
 ### Re-importing
 
-Running the importer again with the same file updates the gateway's operations and the derived models in place. The gateway ID, any credentials you configured, and rate-limit configuration are preserved — the base URL, operations and models are refreshed.
+Running the importer again with the same file updates the gateway's operations and the derived models in place. The gateway ID, any credentials you configured, its base URL (once set) and rate-limit configuration are preserved; operations and models are refreshed:
+
+- an operation already in the gateway (by name) **keeps its id** — use-case steps point at it — and its timeout, retry and circuit-breaker settings; its method, path, models and parameters follow the spec;
+- new operations are added;
+- with `-Dmodux.operations` the import is **narrowed**, so it adds to the gateway: operations it did not bring stay (import `postReservation` today and `putReservation` next month);
+- a whole-spec import drops the operations the spec no longer has.
+
+Only the elements that changed are written: a hand-written model file keeps its comments and layout. (An element the loader normalises — a workflow step without a `type` — is written out normalised the first time anything is saved.)
 
 ---
 
