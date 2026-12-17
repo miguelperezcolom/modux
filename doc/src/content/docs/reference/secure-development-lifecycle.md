@@ -24,6 +24,7 @@ report a vulnerability is in [`SECURITY.md`](https://github.com/miguelperezcolom
 | Area | Threat | Mitigation | Open |
 |---|---|---|---|
 | Generator server (`model-driven-generator`, port 8192) | Someone else on the network uses it: reads or writes the user's model folders, clones repositories | — | The server listens on every interface without authentication (`server.address` is not set). Binding to `127.0.0.1` by default is being considered |
+| Generator server | Any website the user visits drives the local server from the browser (read or change models, register repositories) | — | The editor API (`EditorApiController`, `/modux/editor/**`) carries `@CrossOrigin` with no origins, so it answers every origin, and it has no authentication. It should allow only the editor's own origins (the IDE webviews), and preferably require a per-session token. **Highest-priority open risk** |
 | Generator server | A repository's git URL or branch injects git options (`--upload-pack=…`) and runs a command | URLs and branches starting with `-` are refused, only known transports are accepted, and `--` ends git's options (`RepositoryStoreOpener.cloneCommand`, unit-tested) | — |
 | Generator server | A folder repository points anywhere on disk | By design: a local tool works on the folders its user picks | Same as the first row: only the user should be able to pick them |
 | Templates | A model string becomes code in the generated application (Java, SQL, HTML injection) | — | Not reviewed yet: a test suite of adversarial models (names and texts that read as code) is open |
@@ -52,7 +53,7 @@ that emits security configuration, a webview, or `.github/` answers these questi
 | When | Check |
 |---|---|
 | Every pull request | CI build and tests; CodeQL (Java/Kotlin, JavaScript/TypeScript); dependency review (vulnerabilities rated high or above, and licences outside the allow-list) |
-| Weekly | OpenSSF Scorecard; CodeQL; Dependabot version updates |
+| Weekly | OpenSSF Scorecard; OWASP ZAP baseline against the generator server (passive: headers, CORS, cookies, error disclosure; accepted findings with reasons in `.zap/rules.tsv`); CodeQL; Dependabot version updates |
 | Continuously | Dependabot security alerts and updates; secret scanning |
 
 ## Release
@@ -64,7 +65,10 @@ Releases are cut by pushing a `vX.Y.Z` tag. Before tagging:
 - [ ] This page matches the release.
 
 The release workflow attaches a CycloneDX SBOM of the generator and the Maven plugin to the GitHub
-Release, and records SLSA build provenance for the jars and the IntelliJ plugin zip. To verify one:
+Release, and records SLSA build provenance for the jars and the IntelliJ plugin zip. Maven Central
+artifacts carry the project's GPG signature, and the JetBrains Marketplace signs the plugin it
+distributes. An author signature on the plugin (`signPlugin`) needs a certificate the project does
+not hold yet; the provenance attestation covers the zip attached to the GitHub Release. To verify one:
 
 ```bash
 gh attestation verify modux-intellij-plugin-1.2.3.zip --repo miguelperezcolom/modux

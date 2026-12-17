@@ -1,0 +1,21 @@
+# OWASP ZAP baseline rules for .github/workflows/zap-baseline.yml — one line per rule:
+# <rule id>	<IGNORE|WARN|FAIL>	<why>   (tab-separated; lines starting with # are comments)
+# A rule not listed is a WARN. Every IGNORE says why the finding does not apply.
+# --- Gates: none of these is found today; finding one is a regression. ---
+10010	FAIL	Cookie No HttpOnly Flag.
+10054	FAIL	Cookie without SameSite Attribute.
+10023	FAIL	Information Disclosure - Debug Error Messages.
+90022	FAIL	Application Error Disclosure: stack traces or internals in a response.
+# --- Open findings (WARN), recorded in the SDL threat model. ---
+10098	WARN	Cross-Domain Misconfiguration: the editor API answers any origin (@CrossOrigin on EditorApiController) — open risk, see the threat model.
+10038	WARN	Content-Security-Policy not set by the generator server.
+10063	WARN	Permissions-Policy not set by the generator server.
+10020	WARN	Anti-clickjacking header not set.
+10021	WARN	X-Content-Type-Options not set.
+90004	WARN	Cross-Origin-*-Policy headers not set.
+# --- Informational findings that do not apply (IGNORE), each with its reason. ---
+10049	IGNORE	Storable/cacheable content: informational cache analysis of the editor bundles and API.
+90005	IGNORE	Sec-Fetch-* request headers missing: describes the scanner's own requests, not the app.
+10109	IGNORE	Modern Web Application: informational.
+10094	IGNORE	Base64 Disclosure: base64 inside the bundled editor JavaScript, not data.
+10027	IGNORE	Suspicious comments: words inside minified third-party bundles.
