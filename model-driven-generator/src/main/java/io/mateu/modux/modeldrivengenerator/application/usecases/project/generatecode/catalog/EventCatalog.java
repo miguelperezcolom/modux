@@ -130,7 +130,7 @@ public final class EventCatalog {
     }
 
     /** A model as a JSON schema in {@code schemas}, and the models it nests. */
-    static void schema(ModelEntity model, Function<String, ModelEntity> models, Map<String, Object> schemas) {
+    public static void schema(ModelEntity model, Function<String, ModelEntity> models, Map<String, Object> schemas) {
         if (schemas.containsKey(model.name())) return;
         var properties = new LinkedHashMap<String, Object>();
         schemas.put(model.name(), ordered("type", "object", "properties", properties));

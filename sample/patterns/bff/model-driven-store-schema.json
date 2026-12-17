@@ -240,6 +240,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "llm" : {
+          "type" : "string"
+        },
         "mcpGatewayIds" : {
           "description" : "References to existing 'mcpGateway' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -250,6 +253,11 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "outputModelId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'outputModel' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "projectId" : {
           "type" : "string",
@@ -271,6 +279,9 @@
             "type" : "string",
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
+        },
+        "systemPrompt" : {
+          "type" : "string"
         }
       },
       "required" : [ "id" ],
@@ -5619,6 +5630,11 @@
     "WorkflowStepEntity" : {
       "type" : "object",
       "properties" : {
+        "agentId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'agent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "compensationUseCaseId" : {
           "type" : "string",
           "description" : "Reference to an existing 'compensationUseCase' id (referential integrity is checked by the linter).",

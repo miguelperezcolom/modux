@@ -143,9 +143,16 @@ public final class EventConductorWorkflowDefinition {
      * HTTP and which fields each event carries (to correlate it with the process).
      */
     public record Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
-                          Function<String, String> roleNameOf) {
+                          Function<String, String> roleNameOf,
+                          /** agentId → its id in Baton's catalogue (null: no such agent). */
+                          Function<String, String> agentRefOf) {
         public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf) {
             this(callOf, fieldsOf, roleId -> roleId);
+        }
+
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf) {
+            this(callOf, fieldsOf, roleNameOf, agentId -> null);
         }
     }
 
@@ -223,7 +230,24 @@ public final class EventConductorWorkflowDefinition {
                     && !st.completionEventName().isBlank()
                     // the store's default type: a step with an event to await and nothing to run waits
                     && (st.type() == null || List.of("ACTION", "TASK", "WAIT_FOR_MESSAGE").contains(st.type()));
-            if (call != null) {
+            var agentRef = st.agentId() == null || st.agentId().isBlank() ? null : runtime.agentRefOf().apply(st.agentId());
+            if (agentRef != null) {
+                // an agent does it: Baton runs the published agent; its answer (JSON) is a process variable
+                out.put("type", "AGENT");
+                out.remove("topic");
+                var agent = new LinkedHashMap<String, Object>();
+                agent.put("ref", agentRef);
+                agent.put("taskPrompt", st.description() != null && !st.description().isBlank() ? st.description()
+                        : (st.name() != null ? st.name() : st.id()));
+                var input = new LinkedHashMap<String, Object>();
+                if (trigger != null) runtime.fieldsOf().apply(trigger).forEach(f -> input.put(f, "${" + f + "}"));
+                if (!input.isEmpty()) agent.put("input", input);
+                agent.put("outputVariable", camel(st.id()));
+                out.put("agent", agent);
+                // an agent failure is final: a paid model call is not repeated
+                out.put("retries", 0);
+                if (st.deadline() == null || st.deadline().isBlank()) out.put("timeout", "PT5M");
+            } else if (call != null) {
                 out.put("type", "HTTP_CALL");
                 out.remove("topic");
                 var body = new LinkedHashMap<String, Object>();
@@ -481,5 +505,15 @@ public final class EventConductorWorkflowDefinition {
             map.put((String) keysAndValues[i], keysAndValues[i + 1]);
         }
         return map;
+    }
+
+    /** "clasificar-peticion" → clasificarPeticion: a step id as a process variable. */
+    static String camel(String id) {
+        var sb = new StringBuilder();
+        for (var p : id.split("[^A-Za-z0-9]+")) {
+            if (p.isEmpty()) continue;
+            sb.append(sb.length() == 0 ? Character.toLowerCase(p.charAt(0)) : Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.length() == 0 ? "agentAnswer" : sb.toString();
     }
 }

@@ -1,0 +1,129 @@
+package io.mateu.modux.modeldrivengenerator.e2e;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLMapper;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * The AI a modux system uses is governed in Baton: the generator writes its catalogue entries
+ * (the services' use cases as MCP tools, the agents) and a workflow step an agent does becomes
+ * EventConductor's AGENT step, run by Baton.
+ */
+@SpringBootTest
+class BatonCatalogueGenerationTest {
+
+    @Autowired CommonFileRepository repository;
+    @Autowired GenerateCodeUseCase generateCode;
+    @Autowired ModelLintService lint;
+
+    private static final String MODEL = """
+            projects:
+            - {id: p, name: Hotel, packageName: com.acme.hotel, outputPath: %s, serviceIds: [svc]}
+            services:
+            - {id: svc, name: reservas, port: 8082, moduleIds: [mod]}
+            boundedContexts:
+            - {id: bc, name: Reservas, useCaseIds: [uc-alta, uc-anular, uc-peticion], domainEventIds: [ev]}
+            modules:
+            - {id: mod, name: Reservas, boundedContextId: bc, main: true}
+            roles:
+            - {id: r-recep, name: RECEPCION}
+            models:
+            - id: m-reserva
+              name: Reserva
+              fields:
+              - {id: f1, name: reservaId, basicType: true, type: string}
+              - {id: f2, name: peticion, basicType: true, type: string}
+            - id: m-clasif
+              name: Clasificacion
+              fields:
+              - {id: c1, name: categoria, basicType: true, type: string}
+              - {id: c2, name: urgente, basicType: true, type: bool}
+            domainEvents:
+            - {id: ev, name: PeticionRecibida, modelId: m-reserva}
+            useCases:
+            - {id: uc-alta, name: AltaReserva, exposedAsRest: true, inputModelId: m-reserva, allowedRoles: [r-recep], description: Da de alta una reserva}
+            - {id: uc-anular, name: AnularReserva, exposedAsRest: true, inputModelId: m-reserva}
+            - {id: uc-peticion, name: AtenderPeticion, exposedAsRest: true, exposedAsMcp: true, inputModelId: m-reserva}
+            aiAgents:
+            - id: ag
+              name: Clasificador de peticiones
+              description: Clasifica las peticiones especiales de los huéspedes.
+              systemPrompt: Clasifica la petición; responde solo con el JSON.
+              outputModelId: m-clasif
+              allowedUseCaseIds: [uc-alta]
+            - {id: ag-libre, name: Charla, description: Sin salida estructurada}
+            workflows:
+            - id: wf
+              name: Peticiones
+              triggerEvent: PeticionRecibida
+              steps:
+              - {id: clasificar, name: Clasificar, description: Clasifica esta petición especial, agentId: ag}
+              - {id: atender, name: Atender, targetUseCaseId: uc-peticion, dependsOnStepIds: [clasificar]}
+              - {id: charlar, name: Charlar, agentId: ag-libre, dependsOnStepIds: [atender]}
+            """;
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void theCatalogueAndTheAgentStep(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        Files.writeString(model, MODEL.formatted(output));
+        repository.loadFrom(model.toString());
+
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+
+        var yaml = new YAMLMapper();
+        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
+        assertThat(api).containsEntry("kind", "apimcp").containsEntry("baseUrl", "http://reservas:8082")
+                .containsEntry("credentialEnv", "MODUX_SYSTEM_PASSWORD");
+        assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "BASIC");
+        var tools = (List<Map<String, Object>>) api.get("tools");
+        assertThat(tools).extracting(t -> t.get("toolName")).containsExactlyInAnyOrder("alta_reserva", "anular_reserva", "atender_peticion");
+        var alta = tools.stream().filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
+        assertThat(alta).containsEntry("operation", "POST /v1/altareserva").containsEntry("requiredRoles", List.of("RECEPCION"))
+                .doesNotContainKey("exposed");   // an agent may call it
+        assertThat(tools.stream().filter(t -> t.get("toolName").equals("anular_reserva")).findFirst().orElseThrow())
+                .containsEntry("exposed", false);   // nobody offered it to AI
+        Map<String, Object> spec = yaml.readValue((String) api.get("spec"), Map.class);
+        assertThat((Map<String, Object>) spec.get("paths")).containsKey("/v1/altareserva");
+
+        Map<String, Object> agent = yaml.readValue(output.resolve("baton/catalogue/agent-clasificador-de-peticiones.yaml").toFile(), Map.class);
+        assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default")
+                .containsEntry("mcp", List.of("api-reservas"))
+                .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.");
+        var schema = (Map<String, Object>) agent.get("outputSchema");
+        assertThat(schema).containsEntry("additionalProperties", false).containsEntry("required", List.of("categoria", "urgente"));
+        assertThat(output.resolve("baton/catalogue/agent-charla.yaml")).exists();
+        assertThat(output.resolve("baton/README.md")).exists();
+
+        var definition = new ObjectMapper().readTree(Files.readString(output.resolve("procesos/workflows/Peticiones.workflow.json")));
+        var steps = definition.get("steps");
+        var clasificar = java.util.stream.StreamSupport.stream(steps.spliterator(), false)
+                .filter(s -> s.get("id").asText().equals("clasificar")).findFirst().orElseThrow();
+        assertThat(clasificar.get("type").asText()).isEqualTo("AGENT");
+        assertThat(clasificar.get("agent").get("ref").asText()).isEqualTo("clasificador-de-peticiones");
+        assertThat(clasificar.get("agent").get("taskPrompt").asText()).isEqualTo("Clasifica esta petición especial");
+        assertThat(clasificar.get("agent").get("input").get("reservaId").asText()).isEqualTo("${reservaId}");
+        assertThat(clasificar.get("agent").get("outputVariable").asText()).isEqualTo("clasificar");
+        assertThat(clasificar.get("retries").asInt()).isZero();
+        assertThat(clasificar.has("topic")).isFalse();
+
+        // an agent with no structured answer cannot do a step: the lint says why
+        assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Charla"));
+        assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Clasificador"));
+    }
+}
