@@ -119,3 +119,35 @@ decision, not the model's.
 
 - Use [Sagas](/manual/sagas/) to coordinate calls across multiple gateways
 - Import an existing API with the [OpenAPI importer](/manual/importers/)
+
+## Test doubles
+
+Every gateway gets a **test double** generated from what the model already says about it, in
+`doubles/` next to the generated services:
+
+- `doubles/mappings/{gateway}.json` — WireMock mappings that demand what the real system would
+  (the OAuth2 client-credentials flow: a token endpoint, then `Authorization: Bearer <that
+  token>`; the API-key header) and answer each operation with a **sample of its output model**
+  (201 for a POST, 200 otherwise);
+- `doubles/gateways.json` — the gateway configuration that points the services at a double
+  running as `doubles:8080` (each gateway under `/{gateway}`, the base URL's path kept), to merge
+  into `SPRING_APPLICATION_JSON`.
+
+A sample is enough to wire things up; a test usually needs a **specific answer** or a
+**failure**. Declare them on the gateway — first declared wins, all before the sample:
+
+```yaml
+testDouble:
+  - {operation: upsertContact, whenBodyContains: falla, status: 503, body: Salesforce no disponible}
+  - {operation: upsertContact, status: 201, body: '{"id": "003E2E000001", "success": true, "created": true}'}
+```
+
+`whenPathContains` matches the request path (`OP-E2E-FALLA`), `whenBodyContains` its body. A
+`body` is JSON or text, and WireMock templating works in it
+(`"locator": "{{request.pathSegments.[2]}}"`).
+
+Run it with the WireMock image, mounting `doubles/` as its root:
+
+```bash
+docker run --rm -p 9090:8080 -v "$PWD/generated/doubles:/home/wiremock" wiremock/wiremock --global-response-templating
+```
