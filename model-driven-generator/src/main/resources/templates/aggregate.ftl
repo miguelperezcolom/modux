@@ -182,8 +182,12 @@ checkInvariants();
 
 </#list>
 private void checkInvariants() {
+<#list modeledChecks![] as check>
+    // invariant: ${check.expression?replace("\n", " ")}
+    if (!(${check.java})) throw ${project.packageName}.application.BusinessRuleException.invalid("${check.message}");
+</#list>
 <#if aggregate.invariants?has_content>
-    // Business invariants are enforced via the ${aggregate.name}Invariants hook (custom module).
+    // The rest of the business invariants are enforced via the ${aggregate.name}Invariants hook (custom module).
 </#if>
 }
 
