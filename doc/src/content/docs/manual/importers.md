@@ -138,6 +138,8 @@ The gateway's `authType` is inferred from the OpenAPI `securitySchemes`:
 
 Fill in the actual credentials (keys, tokens, client secret) after import.
 
+A schema that is only a named value — an enum such as OHIP's `profileTypeType: {type: string, enum: [Guest, Company, …]}`, or a constrained string or number — is not a model: a field that references it is a **basic field** of that type (so a mapping can set `profileType` to `Company`).
+
 ### Re-importing
 
 Running the importer again with the same file updates the gateway's operations and the derived models in place. The gateway ID, any credentials you configured, its base URL (once set) and rate-limit configuration are preserved; operations and models are refreshed:

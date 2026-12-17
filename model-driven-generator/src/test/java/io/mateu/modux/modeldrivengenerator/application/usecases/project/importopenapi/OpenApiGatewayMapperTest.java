@@ -357,4 +357,40 @@ class OpenApiGatewayMapperTest {
         assertEquals(model(result.models(), "UniqueId").id(), ids.modelId());
         assertTrue(result.models().stream().noneMatch(m -> m.name().equals("reservationIdList")));
     }
+
+    @Test
+    void a_named_enum_is_a_basic_field_not_an_empty_model() {
+        var spec = """
+                openapi: 3.0.0
+                info: {title: CRM, version: '1'}
+                paths:
+                  /profiles:
+                    post:
+                      operationId: postProfile
+                      requestBody:
+                        content:
+                          application/json:
+                            schema: {$ref: '#/components/schemas/profile'}
+                      responses:
+                        '201': {description: created}
+                components:
+                  schemas:
+                    profile:
+                      type: object
+                      properties:
+                        profileType: {$ref: '#/components/schemas/profileTypeType'}
+                        name: {type: string}
+                    profileTypeType:
+                      type: string
+                      enum: [Guest, Company, Agent]
+                """;
+        var result = OpenApiGatewayMapper.map(new OpenAPIParser().readContents(spec, null, null).getOpenAPI());
+
+        assertTrue(result.models().stream().noneMatch(m -> m.name().equals("profileTypeType")));
+        var profile = result.models().stream().filter(m -> m.name().equals("profile")).findFirst().orElseThrow();
+        var type = profile.fields().stream().filter(f -> f.name().equals("profileType")).findFirst().orElseThrow();
+        assertTrue(type.basicType());
+        assertEquals(FieldDataType.string, type.type());
+        assertEquals(null, type.modelId());
+    }
 }

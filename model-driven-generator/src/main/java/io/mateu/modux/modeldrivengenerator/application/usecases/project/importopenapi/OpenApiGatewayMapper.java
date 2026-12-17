@@ -99,20 +99,23 @@ public final class OpenApiGatewayMapper {
         }
         var schemas = openApi.getComponents().getSchemas();
         var aliases = arrayAliases(openApi);
+        var scalars = scalarAliases(openApi);
         // pre-compute deterministic ids so $ref fields can point at the right model
         Map<String, String> nameToId = new LinkedHashMap<>();
-        schemas.keySet().stream().filter(name -> !aliases.containsKey(name)).forEach(name -> nameToId.put(name, modelId(name)));
+        schemas.keySet().stream().filter(name -> !aliases.containsKey(name) && !scalars.containsKey(name))
+                .forEach(name -> nameToId.put(name, modelId(name)));
 
         List<ModelEntity> models = new ArrayList<>();
         for (var entry : schemas.entrySet()) {
             var name = entry.getKey();
             if (aliases.containsKey(name)) continue; // not a model: a list of one (see arrayAliases)
+            if (scalars.containsKey(name)) continue;  // not a model: a named string, number… (see scalarAliases)
             Schema<?> schema = entry.getValue();
             List<ModelFieldEntity> fields = new ArrayList<>();
             var properties = schema.getProperties();
             if (properties != null) {
                 for (var prop : properties.entrySet()) {
-                    fields.add(field(name, prop.getKey(), prop.getValue(), nameToId, aliases));
+                    fields.add(field(name, prop.getKey(), prop.getValue(), nameToId, aliases, scalars));
                 }
             }
             models.add(new ModelEntity(nameToId.get(name), name, fields, List.of(), null));
@@ -137,10 +140,37 @@ public final class OpenApiGatewayMapper {
         return aliases;
     }
 
+    /**
+     * Schemas that are a plain value with a name — an enum ({@code profileTypeType: {type: string,
+     * enum: [Guest, Company, …]}}), a constrained string, a number. They are not models (an empty
+     * record cannot carry the value): a field that references one is a basic field of its type.
+     */
+    private static Map<String, Schema<?>> scalarAliases(OpenAPI openApi) {
+        var scalars = new LinkedHashMap<String, Schema<?>>();
+        if (openApi.getComponents() == null || openApi.getComponents().getSchemas() == null) return scalars;
+        openApi.getComponents().getSchemas().forEach((name, schema) -> {
+            if (isScalar(schema)) scalars.put(name, schema);
+        });
+        return scalars;
+    }
+
+    private static boolean isScalar(Schema<?> schema) {
+        if (schema == null || schema.get$ref() != null || schema.getAllOf() != null) return false;
+        if (schema.getProperties() != null && !schema.getProperties().isEmpty()) return false;
+        var type = schema.getType();
+        if (type == null && schema.getTypes() != null && schema.getTypes().size() == 1) type = schema.getTypes().iterator().next();
+        return type != null && java.util.Set.of("string", "integer", "number", "boolean").contains(type);
+    }
+
     private static ModelFieldEntity field(String modelName, String fieldName, Schema<?> schema,
-                                          Map<String, String> nameToId, Map<String, String> aliases) {
+                                          Map<String, String> nameToId, Map<String, String> aliases,
+                                          Map<String, Schema<?>> scalars) {
         schema = unwrap(schema);
         var refName = refName(schema.get$ref());
+        if (refName != null && scalars.containsKey(refName)) {
+            return new ModelFieldEntity(modelName + "-" + fieldName, fieldName, true,
+                    dataType(scalars.get(refName)), null, false, null, List.of());
+        }
         if (refName != null && aliases.containsKey(refName) && nameToId.containsKey(aliases.get(refName))) {
             return new ModelFieldEntity(modelName + "-" + fieldName, fieldName, false,
                     FieldDataType.array, nameToId.get(aliases.get(refName)), false, null, List.of());
