@@ -52,6 +52,7 @@ class BatonCatalogueGenerationTest {
               fields:
               - {id: c1, name: categoria, basicType: true, type: string}
               - {id: c2, name: urgente, basicType: true, type: bool}
+              - {id: c3, name: peticion, basicType: true, type: string}
             domainEvents:
             - {id: ev, name: PeticionRecibida, modelId: m-reserva}
             useCases:
@@ -111,9 +112,9 @@ class BatonCatalogueGenerationTest {
                 .containsEntry("mcp", List.of("mcp-reservas"))
                 .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.\n\n"
                         + "Answer only with a JSON object with exactly these properties, named exactly as written: "
-                        + "\"categoria\" (text), \"urgente\" (true or false).");
+                        + "\"categoria\" (text), \"urgente\" (true or false), \"peticion\" (text).");
         var schema = (Map<String, Object>) agent.get("outputSchema");
-        assertThat(schema).containsEntry("additionalProperties", false).containsEntry("required", List.of("categoria", "urgente"));
+        assertThat(schema).containsEntry("additionalProperties", false).containsEntry("required", List.of("categoria", "urgente", "peticion"));
         assertThat(output.resolve("baton/catalogue/agent-charla.yaml")).exists();
         assertThat(output.resolve("baton/README.md")).exists();
 
@@ -128,6 +129,11 @@ class BatonCatalogueGenerationTest {
         assertThat(clasificar.get("agent").get("outputVariable").asText()).isEqualTo("clasificar");
         assertThat(clasificar.get("retries").asInt()).isZero();
         assertThat(clasificar.has("topic")).isFalse();
+        // the next use case takes what the agent answered (peticion) from its JSON, the rest as before
+        var atender = java.util.stream.StreamSupport.stream(steps.spliterator(), false)
+                .filter(s -> s.get("id").asText().equals("atender")).findFirst().orElseThrow();
+        assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${clasificar.peticion}");
+        assertThat(atender.get("http").get("body").get("reservaId").asText()).isEqualTo("${reservaId}");
 
         // an agent with no structured answer cannot do a step: the lint says why
         assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Charla"));

@@ -5104,7 +5104,11 @@ public class GenerateCodeUseCase {
                         .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton
                                 .BatonCatalogue.agentId(a.name()))
-                        .orElse(null));
+                        .orElse(null),
+                agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
+                        .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
+                        .map(a -> fieldsOf(a.outputModelId()).stream().map(ModelFieldEntity::name).toList())
+                        .orElse(List.of()));
 
         createDir(project.outputPath(), "procesos/workflows");
         for (var workflow : workflows) {

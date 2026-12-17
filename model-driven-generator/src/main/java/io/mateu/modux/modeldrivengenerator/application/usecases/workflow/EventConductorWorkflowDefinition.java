@@ -145,14 +145,21 @@ public final class EventConductorWorkflowDefinition {
     public record Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
                           Function<String, String> roleNameOf,
                           /** agentId → its id in Baton's catalogue (null: no such agent). */
-                          Function<String, String> agentRefOf) {
+                          Function<String, String> agentRefOf,
+                          /** agentId → the fields of what it answers (its output model). */
+                          Function<String, List<String>> agentOutputsOf) {
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf, Function<String, String> agentRefOf) {
+            this(callOf, fieldsOf, roleNameOf, agentRefOf, agentId -> List.of());
+        }
+
         public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf) {
             this(callOf, fieldsOf, roleId -> roleId);
         }
 
         public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
                        Function<String, String> roleNameOf) {
-            this(callOf, fieldsOf, roleNameOf, agentId -> null);
+            this(callOf, fieldsOf, roleNameOf, agentId -> null, agentId -> List.of());
         }
     }
 
@@ -222,6 +229,8 @@ public final class EventConductorWorkflowDefinition {
         var steps = new ArrayList<Map<String, Object>>();
         steps.add(new LinkedHashMap<>(ordered("id", "start", "type", "START", "name", "Start")));
 
+        // what an agent step answered, field by field: a later use case reads its input from it
+        var answeredBy = new java.util.HashMap<String, String>();   // field → the agent step's variable
         for (var st : modelSteps) {
             var out = byId.get(st.id());
             if (out == null) continue;
@@ -243,6 +252,7 @@ public final class EventConductorWorkflowDefinition {
                 if (trigger != null) runtime.fieldsOf().apply(trigger).forEach(f -> input.put(f, "${" + f + "}"));
                 if (!input.isEmpty()) agent.put("input", input);
                 agent.put("outputVariable", camel(st.id()));
+                runtime.agentOutputsOf().apply(st.agentId()).forEach(f -> answeredBy.putIfAbsent(f, camel(st.id())));
                 out.put("agent", agent);
                 // an agent failure is final: a paid model call is not repeated
                 out.put("retries", 0);
@@ -251,7 +261,9 @@ public final class EventConductorWorkflowDefinition {
                 out.put("type", "HTTP_CALL");
                 out.remove("topic");
                 var body = new LinkedHashMap<String, Object>();
-                call.fields().forEach(f -> body.put(f, "${" + f + "}"));
+                // a field an agent answered comes from its JSON answer (${traducir.habitacionOpera})
+                call.fields().forEach(f -> body.put(f, answeredBy.containsKey(f)
+                        ? "${" + answeredBy.get(f) + "." + f + "}" : "${" + f + "}"));
                 var http = new LinkedHashMap<String, Object>();
                 http.put("connection", call.connection());
                 http.put("method", "POST");
