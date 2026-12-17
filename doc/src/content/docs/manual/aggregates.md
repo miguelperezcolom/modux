@@ -56,6 +56,26 @@ lint finding asks). Each invariant has a name (the rule, stated for humans) and
 conditions — boolean expressions over the aggregate's fields that the generator
 turns into guard assertions.
 
+A condition written as a **comparison** is checked by the generated aggregate itself
+(every create, update and operation), no hand-written code needed:
+
+```yaml
+invariants:
+- name: Fechas
+  conditions:
+  - {expression: "salida > entrada", errorMessage: "La salida es posterior a la entrada"}
+  - {expression: "adultos >= 1 and adultos <= 4"}
+  - {expression: "estado != 'ANULADA' or motivo is not empty"}
+```
+
+The language: the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time,
+time), literals (`3`, `2.5`, `'text'`, `true`, `null`, dates as `'2027-01-31'`), `== != < <= > >=`,
+`is [not] empty`, `is [not] null`, `and`, `or`, `not` and parentheses. An ordering with an
+empty side holds (requiring a field is a validation); equality is exact. A violated condition
+answers 400 with its `errorMessage` (or «Invariant: expression»). Anything else — prose, a
+value object's insides, a function, a uniqueness rule — is left to the developer's
+`<Aggregate>Invariants` hook, as are conditions marked `custom: true`.
+
 Invariants are first-class in the **graphical editor**: the aggregate's chip counts
 them (`⚖n`) on the context map, they **orbit the aggregate** in the Agregados view,
 and you declare one by dropping **«Invariante»** from the palette onto the

@@ -1,0 +1,221 @@
+package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * An invariant's condition, when it is written in the small language of comparisons, becomes a Java
+ * check generated into the aggregate: no AI, no developer hook needed for the obvious rules.
+ *
+ * <pre>
+ *   salida &gt; entrada            adultos &gt;= 1 and adultos &lt;= 4
+ *   importe &gt; 0                 estado != 'ANULADA' or motivo is not empty
+ *   email is not empty           not (vip and descuento &gt; 50)
+ * </pre>
+ *
+ * Operands are the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time, time)
+ * and literals (numbers, 'text', true/false, dates as 'yyyy-mm-dd'). An ordering with an empty side
+ * holds (whether a field is required is a validation, not an invariant); equality is exact. Anything
+ * else — an unknown field, a value object, a function — is not translated: the condition stays for
+ * the developer's hook, as before.
+ */
+public final class InvariantExpression {
+
+    private InvariantExpression() {
+    }
+
+    /** {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time). */
+    public static Optional<String> toJava(String expression, Map<String, String> fieldTypes) {
+        if (expression == null || expression.isBlank()) return Optional.empty();
+        try {
+            var parser = new Parser(tokens(expression), fieldTypes);
+            var java = parser.bool(parser.or());
+            if (parser.pos != parser.tokens.size() || !"bool".equals(java.type())) return Optional.empty();
+            return Optional.of(java.code());
+        } catch (IllegalArgumentException e) {
+            return Optional.empty();
+        }
+    }
+
+    private record Term(String code, String type, boolean literal, String raw) {}
+
+    private static List<String> tokens(String s) {
+        var out = new ArrayList<String>();
+        int i = 0;
+        while (i < s.length()) {
+            char c = s.charAt(i);
+            if (Character.isWhitespace(c)) { i++; continue; }
+            if (c == '\'' || c == '"') {
+                int j = s.indexOf(c, i + 1);
+                if (j < 0) throw new IllegalArgumentException("unclosed text");
+                out.add("'" + s.substring(i + 1, j));
+                i = j + 1;
+                continue;
+            }
+            if ("()".indexOf(c) >= 0) { out.add(String.valueOf(c)); i++; continue; }
+            if ("<>=!&|".indexOf(c) >= 0) {
+                int j = i + 1;
+                while (j < s.length() && "<>=&|".indexOf(s.charAt(j)) >= 0) j++;
+                out.add(s.substring(i, j));
+                i = j;
+                continue;
+            }
+            int j = i;
+            while (j < s.length() && (Character.isLetterOrDigit(s.charAt(j)) || s.charAt(j) == '_' || s.charAt(j) == '.'
+                    || (s.charAt(j) == '-' && j == i))) j++;
+            if (j == i) throw new IllegalArgumentException("unexpected " + c);
+            out.add(s.substring(i, j));
+            i = j;
+        }
+        return out;
+    }
+
+    private static final class Parser {
+        final List<String> tokens;
+        final Map<String, String> fields;
+        int pos;
+
+        Parser(List<String> tokens, Map<String, String> fields) {
+            this.tokens = tokens;
+            this.fields = fields;
+        }
+
+        String peek() {
+            return pos < tokens.size() ? tokens.get(pos) : null;
+        }
+
+        boolean accept(String... options) {
+            var t = peek();
+            if (t == null) return false;
+            for (var o : options) if (o.equalsIgnoreCase(t)) { pos++; return true; }
+            return false;
+        }
+
+        Term or() {
+            var left = and();
+            while (accept("or", "||")) left = bool(bool(left).code() + " || " + bool(and()).code());
+            return left;
+        }
+
+        Term and() {
+            var left = not();
+            while (accept("and", "&&")) left = bool(bool(left).code() + " && " + bool(not()).code());
+            return left;
+        }
+
+        Term not() {
+            if (accept("not", "!")) return bool("!(" + bool(not()).code() + ")");
+            return comparison();
+        }
+
+        Term comparison() {
+            var left = operand();
+            if (accept("is")) {
+                boolean negated = accept("not");
+                var what = peek();
+                pos++;
+                if (left.literal()) throw new IllegalArgumentException("is on a literal");
+                String test;
+                if ("empty".equalsIgnoreCase(what)) test = "(" + left.code() + " == null || " + left.code() + ".toString().isBlank())";
+                else if ("null".equalsIgnoreCase(what)) test = "(" + left.code() + " == null)";
+                else throw new IllegalArgumentException("is " + what);
+                return bool(negated ? "!" + test : test);
+            }
+            var op = peek();
+            if (op != null && List.of("==", "=", "!=", "<>", "<", "<=", ">", ">=").contains(op)) {
+                pos++;
+                var right = operand();
+                return compare(left, op, right);
+            }
+            return left;
+        }
+
+        Term operand() {
+            var t = peek();
+            if (t == null) throw new IllegalArgumentException("missing operand");
+            pos++;
+            if (t.equals("(")) {
+                var inner = or();
+                if (!accept(")")) throw new IllegalArgumentException("missing )");
+                return new Term("(" + inner.code() + ")", inner.type(), false, null);
+            }
+            if (t.startsWith("'")) return new Term(null, "text", true, t.substring(1));
+            if (t.equalsIgnoreCase("null")) return new Term("null", "null", true, t);
+            if (t.equalsIgnoreCase("true") || t.equalsIgnoreCase("false")) return new Term(t.toLowerCase(Locale.ROOT), "boolLiteral", true, t);
+            if (t.matches("-?\\d+(\\.\\d+)?")) return new Term(null, "number", true, t);
+            var type = fields.get(t);
+            if (type == null) throw new IllegalArgumentException("unknown field " + t);
+            return new Term("this." + t, type, false, null);
+        }
+
+        Term bool(Term t) {
+            if ("bool".equals(t.type()) && t.code() != null && !t.code().startsWith("this.")) return t;
+            if ("bool".equals(t.type())) return new Term("Boolean.TRUE.equals(" + t.code() + ")", "bool", false, null);
+            throw new IllegalArgumentException("not a condition");
+        }
+
+        Term bool(String code) {
+            return new Term(code, "bool", false, null);
+        }
+
+        Term compare(Term left, String op, Term right) {
+            if (left.literal() && right.literal()) throw new IllegalArgumentException("two literals");
+            if ("null".equals(left.type()) || "null".equals(right.type())) {
+                // x == null / x != null
+                var field = "null".equals(left.type()) ? right : left;
+                if (op.equals("==") || op.equals("=")) return bool("(" + field.code() + " == null)");
+                if (op.equals("!=") || op.equals("<>")) return bool("(" + field.code() + " != null)");
+                throw new IllegalArgumentException("ordering with null");
+            }
+            var type = left.literal() ? right.type() : left.type();
+            var a = value(left, type);
+            var b = value(right, type);
+            if (List.of("==", "=", "!=", "<>").contains(op)) {
+                var eq = "java.util.Objects.equals(" + a + ", " + b + ")";
+                return bool(op.equals("==") || op.equals("=") ? eq : "!" + eq);
+            }
+            if (type.equals("bool")) throw new IllegalArgumentException("ordering yes/no");
+            var cmp = switch (op) { case "<" -> "< 0"; case "<=" -> "<= 0"; case ">" -> "> 0"; default -> ">= 0"; };
+            // an empty side: the ordering holds (being required is a validation)
+            var guards = (left.literal() ? "" : a + " == null || ") + (right.literal() ? "" : b + " == null || ");
+            return bool("(" + guards + a + ".compareTo(" + b + ") " + cmp + ")");
+        }
+
+        String value(Term t, String type) {
+            if (!t.literal()) {
+                if (!t.type().equals(type)) throw new IllegalArgumentException("different types");
+                return t.code();
+            }
+            return switch (type) {
+                case "string" -> {
+                    if (!t.type().equals("text")) throw new IllegalArgumentException("text expected");
+                    yield "\"" + t.raw().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+                }
+                case "integer" -> {
+                    if (!t.type().equals("number") || t.raw().contains(".")) throw new IllegalArgumentException("integer expected");
+                    yield "Integer.valueOf(" + t.raw() + ")";
+                }
+                case "decimal" -> {
+                    if (!t.type().equals("number")) throw new IllegalArgumentException("number expected");
+                    yield "new java.math.BigDecimal(\"" + t.raw() + "\")";
+                }
+                case "bool" -> {
+                    if (!t.type().equals("boolLiteral")) throw new IllegalArgumentException("true/false expected");
+                    yield "Boolean." + t.code().toUpperCase(Locale.ROOT);
+                }
+                case "date" -> literalOf(t, "java.time.LocalDate", "\\d{4}-\\d{2}-\\d{2}");
+                case "datetime" -> literalOf(t, "java.time.LocalDateTime", "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?");
+                case "time" -> literalOf(t, "java.time.LocalTime", "\\d{2}:\\d{2}(:\\d{2})?");
+                default -> throw new IllegalArgumentException("unsupported type " + type);
+            };
+        }
+
+        String literalOf(Term t, String javaType, String pattern) {
+            if (!t.type().equals("text") || !t.raw().matches(pattern)) throw new IllegalArgumentException("bad literal");
+            return javaType + ".parse(\"" + t.raw() + "\")";
+        }
+    }
+}

@@ -6182,6 +6182,36 @@ public class GenerateCodeUseCase {
         createCustomFile(baseDir, aggregateModel(project, service, boundedContext, aggregate), template, destFile);
     }
 
+    /**
+     * The invariant conditions written as comparisons (option A, spec-driven completion): checked by
+     * the generated aggregate itself. The rest stay for the developer's hook.
+     */
+    @SuppressWarnings("unchecked")
+    private List<Map<String, Object>> modeledChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
+        var types = new HashMap<String, String>();
+        if (aggregateMap.get("fields") instanceof List<?> fields) {
+            for (var f : fields) {
+                var field = (Map<String, Object>) f;
+                if ("Wrapper".equals(field.get("type")) && field.get("primitiveType") != null) {
+                    types.put(String.valueOf(field.get("name")), String.valueOf(field.get("primitiveType")));
+                }
+            }
+        }
+        var checks = new java.util.ArrayList<Map<String, Object>>();
+        for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
+            for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
+                if (c.custom()) continue;
+                InvariantExpression.toJava(c.expression(), types).ifPresent(java -> {
+                    var message = c.errorMessage() != null && !c.errorMessage().isBlank() ? c.errorMessage()
+                            : inv.name() + ": " + c.expression();
+                    checks.add(Map.of("java", java, "expression", c.expression(),
+                            "message", message.replace("\\", "\\\\").replace("\"", "\\\"")));
+                });
+            }
+        }
+        return checks;
+    }
+
     /** What an aggregate operation receives: its input model, when it has fields (else it takes none). */
     private Map<String, Object> operationInputOf(String inputModelId) {
         if (inputModelId == null || inputModelId.isBlank()) return null;
@@ -6197,7 +6227,9 @@ public class GenerateCodeUseCase {
         model.put("project", projectToMap(project));
         model.put("service", serviceToMap(service));
         model.put("module", boundedContextToMap(boundedContext));
-        model.put("aggregate", aggregateToMap(aggregate));
+        var aggregateMap = aggregateToMap(aggregate);
+        model.put("aggregate", aggregateMap);
+        model.put("modeledChecks", modeledChecks(aggregate, aggregateMap));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change
         if (flowStoreMaterializer.stateProjections().isStateSource(aggregate.id())) {
