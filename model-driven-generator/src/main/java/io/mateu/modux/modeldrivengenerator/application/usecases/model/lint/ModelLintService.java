@@ -57,6 +57,16 @@ public class ModelLintService {
         // orchestration — they need every element type, not only those the snapshot carries
         findings.addAll(CatalogRules.check(repository.allElements()));
 
+        // 1d. how events travel: known formats, JSON for what workflows hear, Avro compatibility
+        java.nio.file.Path modelDir = null;
+        try {
+            var store = repository.storePath();
+            modelDir = store == null ? null : (java.nio.file.Files.isDirectory(store) ? store : store.getParent());
+        } catch (RuntimeException ignored) {
+            // a store without a path (database): no released schemas to compare with
+        }
+        findings.addAll(EventFormatRules.check(repository.allElements(), modelDir));
+
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);
         for (var rule : LintRules.all()) {

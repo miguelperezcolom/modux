@@ -66,6 +66,14 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-stream</artifactId>
         </dependency>
+<#if avro!false>
+        <!-- Events as Avro (EventPayloads: Confluent wire format, schemas in the Apicurio registry) -->
+        <dependency>
+            <groupId>org.apache.avro</groupId>
+            <artifactId>avro</artifactId>
+            <version>1.12.0</version>
+        </dependency>
+</#if>
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -101,7 +101,7 @@ models:
   fields:
   - {id: "f-rc-localizador", name: "localizador", basicType: true, type: "string"}
   - {id: "f-rc-titular", name: "titular", basicType: true, type: "string"}
-  - {id: "f-rc-fecha-llegada", name: "fechaLlegada", basicType: true, type: "string"}   # en el bus viaja como string ISO
+  - {id: "f-rc-fecha-llegada", name: "fechaLlegada", basicType: true, type: "date"}   # en el bus viaja como fecha ISO
 
 # ---- Casos de uso: el comando de entrada y las reacciones (hooks custom) ----
 useCases:
