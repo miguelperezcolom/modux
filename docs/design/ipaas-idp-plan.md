@@ -257,8 +257,8 @@ deberían usarla (decisión de Miguel, 2026-12-06):
       (OpenAPI inline, `requiredRoles`, expuestos solo los ofrecidos a IA, BASIC con el usuario de sistema).
 - [x] Agentes declarados en el modelo → agentes del catálogo de Baton; un paso de workflow con agente →
       paso `AGENT` de EventConductor ejecutado por el worker de Baton. → `agent-<nombre>.yaml` (outputSchema
-      desde `outputModelId`); `agentId` en el paso → `AGENT`; lint `agent-step`. Sin probar aún contra un
-      Baton levantado.
+      desde `outputModelId`); `agentId` en el paso → `AGENT`; lint `agent-step`. Probado contra el stack de
+      Baton (GitOps + EC + worker + Ollama): proceso COMPLETED con la respuesta del agente.
 - [ ] En el ciclo completo (3.3): un agente útil de verdad, p. ej. el de la tabla de códigos CRS → Opera
       (en ec-demo1 lo hace `mapping-service` con un agente vía MCP).
 

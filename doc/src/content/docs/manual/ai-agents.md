@@ -140,8 +140,11 @@ model has agents, generation writes Baton's catalogue entries (its GitOps format
   use cases offered to AI are exposed (`exposedAsMcp`, or allowed to an agent), the rest are listed
   with `exposed: false`. Baton calls the service as its system user (`MODUX_SYSTEM_PASSWORD`), as
   the workflow engine does.
-- **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the services whose
-  use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
+- **`mcp-<service>.yaml`** (`kind: mcp`) — the MCP server an agent names to reach those tools:
+  Baton's api-mcp serving the API (`http://api-mcp:8113/api-<service>/mcp`; adjust the host to your
+  Baton).
+- **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the MCP servers of
+  the services whose use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
   `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
   repo). An agent with an **`outputModelId`** gets an `outputSchema` from that model — that is what
   publishes it to EventConductor.
@@ -170,3 +173,17 @@ steps:
 
 `modux:validate` refuses (`agent-step`) a step whose agent does not exist, is external, or has no
 output model.
+
+### Checked against a running Baton
+
+The generated catalogue and an agent-only workflow were run on Baton's own stack (control plane with
+GitOps on `baton/catalogue/`, EventConductor, the workflow worker, Ollama `qwen2.5:3b`): the agent is
+published to EventConductor, the definition imports, and a process completes with the agent's JSON
+in its variable. Two things learnt there are now generated:
+
+- the agent's prompt ends by spelling out the answer's properties (a small model otherwise writes
+  `Categoria` for `categoria`, and the schema rejects it);
+- agents name the `mcp-<service>` entry, not the API entry.
+
+A tool keeps the roles of its use case (`requiredRoles`): an agent in a workflow calls it with the
+workflow worker's identity, which must carry one of those roles in your IdP, or the call is refused.

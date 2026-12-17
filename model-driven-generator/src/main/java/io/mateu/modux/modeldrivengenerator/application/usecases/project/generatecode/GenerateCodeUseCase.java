@@ -3306,6 +3306,16 @@ public class GenerateCodeUseCase {
                     .filter(java.util.Objects::nonNull)
                     .findFirst().orElse(null);
         }
+        if (trigger == null && workflow.triggerEvent() != null && !workflow.triggerEvent().isBlank()) {
+            // nothing to run but agents: the context that publishes the trigger event hosts it
+            var eventId = eventNamed(workflow.triggerEvent()).map(DomainEventEntity::id).orElse(null);
+            if (eventId != null) {
+                return repository.findAllOfType(BoundedContextEntity.class).stream()
+                        .filter(bc -> bc.domainEventIds() != null && bc.domainEventIds().contains(eventId))
+                        .map(BoundedContextEntity::id)
+                        .findFirst().orElse(null);
+            }
+        }
         if (trigger == null) return null;
         var owner = trigger;
         return repository.findAllOfType(BoundedContextEntity.class).stream()
@@ -4798,8 +4808,9 @@ public class GenerateCodeUseCase {
                             useCase.description() != null && !useCase.description().isBlank() ? useCase.description() : useCase.title(),
                             useCase.inputModelId(), useCase.outputModelId(), roles,
                             useCase.exposedAsMcp() || allowed.contains(useCaseId)));
+                    // an agent names the MCP server entry, not the API entry (Baton serves the API there)
                     apiOfUseCase.put(useCaseId, io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton
-                            .BatonCatalogue.apiId(serviceName(service)));
+                            .BatonCatalogue.mcpId(serviceName(service)));
                 }
             }
             if (tools.isEmpty()) continue;
@@ -4810,6 +4821,10 @@ public class GenerateCodeUseCase {
                             tools, models);
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(entry)),
                     "workflow-definition-json.ftl", "baton/catalogue/" + entry.get("id") + ".yaml");
+            var mcp = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
+                    .mcp(serviceName(service), "http://api-mcp:8113");
+            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(mcp)),
+                    "workflow-definition-json.ftl", "baton/catalogue/" + mcp.get("id") + ".yaml");
         }
         for (var agent : agents) {
             var apiIds = (agent.allowedUseCaseIds() == null ? List.<String>of() : agent.allowedUseCaseIds()).stream()
@@ -4835,6 +4850,8 @@ public class GenerateCodeUseCase {
                 The AI this system uses, governed in [Baton](https://github.com/miguelperezcolom/ai-baton):
                 one entry per file, Baton's GitOps format.
 
+                - `mcp-<service>.yaml`: the MCP server entry agents name to reach those tools: Baton's api-mcp
+                  serving the API (`http://api-mcp:8113/api-<service>/mcp`; change the host if yours differs).
                 - `api-<service>.yaml`: the service's REST use cases as MCP tools. Only those the model offers
                   to AI (MCP use cases, or ones an agent may call) are exposed; the rest are listed, not offered.
                   Baton calls them as the system user: set `MODUX_SYSTEM_PASSWORD` in the control plane.
