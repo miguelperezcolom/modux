@@ -7,7 +7,7 @@
 10023	FAIL	Information Disclosure - Debug Error Messages.
 90022	FAIL	Application Error Disclosure: stack traces or internals in a response.
 # --- Open findings (WARN), recorded in the SDL threat model. ---
-10098	WARN	Cross-Domain Misconfiguration: the editor API answers any origin (@CrossOrigin on EditorApiController) — open risk, see the threat model.
+10098	FAIL	Cross-Domain Misconfiguration: the editor API allows only modux.editor.allowed-origins; a wildcard CORS answer is a regression.
 10038	WARN	Content-Security-Policy not set by the generator server.
 10063	WARN	Permissions-Policy not set by the generator server.
 10020	WARN	Anti-clickjacking header not set.

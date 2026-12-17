@@ -24,11 +24,27 @@ mvn -f model-driven-generator/pom.xml package -DskipTests
 docker build -t modux:dev .
 
 # filesystem:
-docker run -p 8192:8192 -v ~/.modux:/data/modux-home modux:dev
+docker run -p 127.0.0.1:8192:8192 -v ~/.modux:/data/modux-home modux:dev
 # contra BD:
-docker run -p 8192:8192 \
+docker run -p 127.0.0.1:8192:8192 \
   -e MODUX_BOOTSTRAP_DB='jdbc:postgresql://host:5432/modux' \
   -e MODUX_DB_USER=modux -e MODUX_DB_PASSWORD=… modux:dev
+```
+
+## Exposición de la API del editor
+
+| Propiedad (variable de entorno) | Por defecto | Qué hace |
+|---|---|---|
+| `server.address` (`MODUX_BIND_ADDRESS`) | `127.0.0.1` (la imagen: `0.0.0.0`) | Interfaz en la que escucha el servidor |
+| `modux.editor.token` (`MODUX_EDITOR_TOKEN`) | aleatorio en cada arranque | Token de sesión que exige `/modux/editor/**` en la cabecera `X-Modux-Token` (salvo `/version`); se escribe en `<modux.home>/editor.token` |
+| `modux.editor.allowed-origins` (`MODUX_EDITOR_ALLOWED_ORIGINS`) | dev server de Vite + orígenes de los webviews del IDE | Orígenes ajenos que pueden llamar a la API (CORS) y pedir el token en `/session` |
+| `modux.editor.allowed-hosts` (`MODUX_EDITOR_ALLOWED_HOSTS`) | `localhost,127.0.0.1,[::1]` (el chart: `*`) | Cabeceras `Host` aceptadas (defensa contra DNS rebinding) |
+
+El editor web (`<modux-editor-connected>`) pide el token a `/session` él solo; un script lo lee
+de `~/.modux/editor.token`:
+
+```bash
+curl -H "X-Modux-Token: $(cat ~/.modux/editor.token)" http://localhost:8192/modux/editor/model
 ```
 
 ## Kubernetes (Helm): modux + PostgreSQL juntos
