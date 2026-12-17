@@ -16,15 +16,19 @@ permissions:
 jobs:
   release:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the GitHub Release and attach its files
+      id-token: write       # SLSA build provenance: the job's OIDC identity
+      attestations: write   # store the provenance attestations on GitHub
     timeout-minutes: 45
     env:
       VERSION: ${{ github.ref_name }}
       PUBLISH_CENTRAL: ${{ secrets.CENTRAL_TOKEN != '' && secrets.GPG_PRIVATE_KEY != '' }}
       PUBLISH_MARKETPLACE: ${{ secrets.JETBRAINS_TOKEN != '' }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - uses: actions/setup-java@v5
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
@@ -35,7 +39,7 @@ jobs:
           gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
           gpg-passphrase: MAVEN_GPG_PASSPHRASE
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: "22"
           cache: npm
@@ -92,3 +96,24 @@ jobs:
         env:
           JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
         run: ./gradlew --no-daemon publishPlugin
+
+      # Supply chain (secure development lifecycle): what was released, and proof of where it was built.
+      # Last on purpose — after Central and the Marketplace, so the jars attested are the ones deployed.
+      - name: SBOM del generador y del plugin de Maven (CycloneDX)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for pom in model-driven-generator/pom.xml plugin/pom.xml; do
+            mvn -B -ntp -f "$pom" org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DoutputFormat=json -DincludeTestScope=false
+          done
+          cp model-driven-generator/target/bom.json "$RUNNER_TEMP/modux-generator-${VERSION#v}.cdx.json"
+          cp plugin/target/bom.json "$RUNNER_TEMP/modux-maven-plugin-${VERSION#v}.cdx.json"
+          gh release upload "$VERSION" "$RUNNER_TEMP"/modux-*.cdx.json --clobber
+
+      - name: Procedencia del build (SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            model-driven-generator/target/*.jar
+            plugin/target/*.jar
+            intellij-plugin/build/distributions/*.zip

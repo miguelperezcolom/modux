@@ -4,6 +4,7 @@
 
 **Documentation:** [modux.mateu.io](https://modux.mateu.io)
 **Community:** [Join us on Discord](https://discord.gg/Rt8ae3m4a3)
+**Security:** [policy](SECURITY.md) · [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/miguelperezcolom/modux/badge)](https://scorecard.dev/viewer/?uri=github.com/miguelperezcolom/modux)
 
 ---
 
