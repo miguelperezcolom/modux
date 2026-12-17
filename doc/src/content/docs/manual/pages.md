@@ -204,3 +204,14 @@ form definition (`src/main/resources/forms/<Page>.form.json`) derived from the p
 EventConductor `USER_TASK` [workflow steps](/manual/workflows/#human-tasks) can
 reference these forms by id, so a human task in a workflow renders the same form you designed in
 Modux.
+
+## Wiring another context's use case
+
+A designed page may have a button that runs a use case of **another context**. When both contexts
+are modules of the **same service**, the page's module gets a Maven dependency on the other module
+(the page imports its use case and command), so it compiles. Two modules that wire each other
+would close a cycle Maven refuses: only one direction gets the dependency, so keep the wiring one-way.
+
+A use case that **another service** packages cannot be imported: the button stays unwired and
+`modux:validate` warns (`cross-service-wiring`). Wire a use case of the same service, or reach the
+other service through a remote use case.
