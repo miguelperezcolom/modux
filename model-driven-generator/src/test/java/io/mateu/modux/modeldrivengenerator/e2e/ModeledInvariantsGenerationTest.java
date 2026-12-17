@@ -45,6 +45,8 @@ class ModeledInvariantsGenerationTest {
                 - id: agg
                   name: Reserva
                   modelId: m
+                  operations:
+                  - {id: op1, name: ampliar, type: CUSTOM, preconditions: "adultos < 4, the hotel has rooms", intent: "Añade un adulto"}
                   invariants:
                   - id: inv
                     name: Fechas
@@ -67,5 +69,9 @@ class ModeledInvariantsGenerationTest {
                 "BusinessRuleException.invalid(\"Fechas:adultos>=1\")");
         assertThat(aggregate).contains("The rest of the business invariants are enforced via the ReservaInvariants hook");
         assertThat(code).doesNotContain("theroomfitseveryone\")");
+        // an operation's preconditions: the comparison is a guard (409), the prose stays a TODO
+        assertThat(code).contains(
+                "if(!((this.adultos==null||this.adultos.compareTo(Integer.valueOf(4))<0)))throwcom.acme.hotel.application.BusinessRuleException.conflict(\"ampliar:adultos<4\");");
+        assertThat(aggregate).contains("// TODO precondition: the hotel has rooms");
     }
 }

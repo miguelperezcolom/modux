@@ -47,6 +47,16 @@ Fields define the data held by the aggregate. Each field has:
 
 See [Operations](/manual/operations/) for details on defining commands and queries on an aggregate.
 
+An operation's `preconditions` (comma-separated) use the same comparison language as the
+invariants below: each one that reads as a comparison over the aggregate's fields becomes a
+guard that runs before the operation and answers 409 («operation: condition») when it does not
+hold. The rest stay as `// TODO precondition` for the developer.
+
+```yaml
+operations:
+- {name: ampliar, type: CUSTOM, preconditions: "adultos < 4, estado == 'CONFIRMADA'"}
+```
+
 ### Invariants
 
 Invariants are the business rules that must always hold for the aggregate — **its

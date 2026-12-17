@@ -6186,17 +6186,8 @@ public class GenerateCodeUseCase {
      * The invariant conditions written as comparisons (option A, spec-driven completion): checked by
      * the generated aggregate itself. The rest stay for the developer's hook.
      */
-    @SuppressWarnings("unchecked")
     private List<Map<String, Object>> modeledChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
-        var types = new HashMap<String, String>();
-        if (aggregateMap.get("fields") instanceof List<?> fields) {
-            for (var f : fields) {
-                var field = (Map<String, Object>) f;
-                if ("Wrapper".equals(field.get("type")) && field.get("primitiveType") != null) {
-                    types.put(String.valueOf(field.get("name")), String.valueOf(field.get("primitiveType")));
-                }
-            }
-        }
+        var types = plainFieldTypesOf(aggregateMap);
         var checks = new java.util.ArrayList<Map<String, Object>>();
         for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
             for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
@@ -6210,6 +6201,47 @@ public class GenerateCodeUseCase {
             }
         }
         return checks;
+    }
+
+    /** The aggregate's plain fields and their primitive types: what a modeled condition may name. */
+    @SuppressWarnings("unchecked")
+    private static Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
+        var types = new HashMap<String, String>();
+        if (aggregateMap.get("fields") instanceof List<?> fields) {
+            for (var f : fields) {
+                var field = (Map<String, Object>) f;
+                if ("Wrapper".equals(field.get("type")) && field.get("primitiveType") != null) {
+                    types.put(String.valueOf(field.get("name")), String.valueOf(field.get("primitiveType")));
+                }
+            }
+        }
+        return types;
+    }
+
+    /**
+     * Option A for operations: per operation name, its preconditions; those written as comparisons
+     * over the aggregate's fields carry their Java check ({@code java}), the rest stay TODOs.
+     */
+    private Map<String, List<Map<String, Object>>> modeledPreconditions(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
+        var types = plainFieldTypesOf(aggregateMap);
+        var out = new HashMap<String, List<Map<String, Object>>>();
+        for (var op : aggregate.operations() == null ? List.<OperationEntity>of() : aggregate.operations()) {
+            if (op.name() == null) continue;
+            var list = new java.util.ArrayList<Map<String, Object>>();
+            for (var raw : splitCsv(op.preconditions())) {
+                var text = raw.trim();
+                if (text.isEmpty()) continue;
+                var entry = new HashMap<String, Object>();
+                entry.put("text", text.replace("\n", " "));
+                InvariantExpression.toJava(text, types).ifPresent(java -> {
+                    entry.put("java", java);
+                    entry.put("message", (op.name() + ": " + text).replace("\\", "\\\\").replace("\"", "\\\""));
+                });
+                list.add(entry);
+            }
+            out.put(op.name(), list);
+        }
+        return out;
     }
 
     /** What an aggregate operation receives: its input model, when it has fields (else it takes none). */
@@ -6230,6 +6262,7 @@ public class GenerateCodeUseCase {
         var aggregateMap = aggregateToMap(aggregate);
         model.put("aggregate", aggregateMap);
         model.put("modeledChecks", modeledChecks(aggregate, aggregateMap));
+        model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change
         if (flowStoreMaterializer.stateProjections().isStateSource(aggregate.id())) {
