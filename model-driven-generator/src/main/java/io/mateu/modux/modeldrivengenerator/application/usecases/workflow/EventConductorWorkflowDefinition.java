@@ -264,8 +264,10 @@ public final class EventConductorWorkflowDefinition {
                 out.remove("topic");
                 var body = new LinkedHashMap<String, Object>();
                 // a field an agent answered comes from its JSON answer (${traducir.habitacionOpera})
+                // the agent's answer is a JSON string variable: read a property with json:parse
+                // (a bare ${var.field} reads a property of the string, and renders null)
                 call.fields().forEach(f -> body.put(f, answeredBy.containsKey(f)
-                        ? "${" + answeredBy.get(f) + "." + f + "}" : "${" + f + "}"));
+                        ? "${json:parse(" + answeredBy.get(f) + ")." + f + "}" : "${" + f + "}"));
                 var http = new LinkedHashMap<String, Object>();
                 http.put("connection", call.connection());
                 http.put("method", "POST");

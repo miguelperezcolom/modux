@@ -163,7 +163,7 @@ A step with **`agentId`** runs as EventConductor's `AGENT` step, executed by Bat
 `description` is the task, the trigger event's fields are the input, and the answer (JSON) lands in a
 process variable named after the step (`clasificar` below; read it with `json:parse(clasificar)`).
 A later step's use case takes the fields the agent answered from that answer: an input field named
-like a property of the agent's output model is sent as `${clasificar.<field>}` (the rest as before).
+like a property of the agent's output model is sent as `${json:parse(clasificar).<field>}` (the rest as before).
 It is not retried (a paid model call is not repeated) and times out in 5 minutes unless the step has
 a `deadline`.
 
