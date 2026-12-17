@@ -110,17 +110,51 @@ public final class OpenApiGatewayMapper {
             var name = entry.getKey();
             if (aliases.containsKey(name)) continue; // not a model: a list of one (see arrayAliases)
             if (scalars.containsKey(name)) continue;  // not a model: a named string, number… (see scalarAliases)
-            Schema<?> schema = entry.getValue();
-            List<ModelFieldEntity> fields = new ArrayList<>();
-            var properties = schema.getProperties();
-            if (properties != null) {
-                for (var prop : properties.entrySet()) {
-                    fields.add(field(name, prop.getKey(), prop.getValue(), nameToId, aliases, scalars));
-                }
-            }
-            models.add(new ModelEntity(nameToId.get(name), name, fields, List.of(), null));
+            models.add(model(name, entry.getValue(), nameToId, aliases, scalars, models));
         }
         return models;
+    }
+
+    private static ModelEntity model(String name, Schema<?> schema, Map<String, String> nameToId,
+                                     Map<String, String> aliases, Map<String, Schema<?>> scalars, List<ModelEntity> models) {
+        List<ModelFieldEntity> fields = new ArrayList<>();
+        var properties = schema.getProperties();
+        if (properties != null) {
+            for (var prop : properties.entrySet()) {
+                var inline = inlineObject(prop.getValue());
+                if (inline != null) {
+                    // an object declared in place (OHIP: reservationProfiles: {type: object, properties: …}):
+                    // a model of its own, named after where it is, so its fields are typed, not JSON text
+                    var nested = uniqueName(name + pascalCase(prop.getKey()), nameToId);
+                    nameToId.put(nested, modelId(nested));
+                    models.add(model(nested, inline, nameToId, aliases, scalars, models));
+                    var array = inline != unwrap(prop.getValue());
+                    fields.add(new ModelFieldEntity(name + "-" + prop.getKey(), prop.getKey(), false,
+                            array ? FieldDataType.array : FieldDataType.string, nameToId.get(nested), false, null, List.of()));
+                    continue;
+                }
+                fields.add(field(name, prop.getKey(), prop.getValue(), nameToId, aliases, scalars));
+            }
+        }
+        return new ModelEntity(nameToId.get(name), name, fields, List.of(), null);
+    }
+
+    /** The object schema declared in place by a property (or by the items of an array property); null if none. */
+    private static Schema<?> inlineObject(Schema<?> property) {
+        var schema = unwrap(property);
+        if (schema.get$ref() != null) return null;
+        if (schema.getProperties() != null && !schema.getProperties().isEmpty()) return schema;
+        if ("array".equals(schema.getType()) && schema.getItems() != null) {
+            var items = unwrap(schema.getItems());
+            if (items.get$ref() == null && items.getProperties() != null && !items.getProperties().isEmpty()) return items;
+        }
+        return null;
+    }
+
+    private static String uniqueName(String name, Map<String, String> nameToId) {
+        var candidate = name;
+        for (int i = 2; nameToId.containsKey(candidate); i++) candidate = name + i;
+        return candidate;
     }
 
     /**

@@ -37,4 +37,21 @@ class ReimportMergesOperationsTest {
 
         assertThat(merged).extracting(GatewayOperationEntity::id).containsExactly("id-a");
     }
+
+    @Test
+    void aSharedModelKeepsTheFieldsOfTheOtherSpec() {
+        // OHIP's companyType: crm has longAccountName, rsv does not — importing rsv must not drop it
+        var field = (java.util.function.BiFunction<String, String, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>)
+                (id, name) -> new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity(id, name, true,
+                        io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType.string, null, false, null, List.of());
+        var fromCrm = new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity("m-company", "companyType",
+                List.of(field.apply("c1", "companyName"), field.apply("c2", "longAccountName")), List.of(), "p");
+        var fromRsv = new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity("m-company", "companyType",
+                List.of(field.apply("r1", "companyName"), field.apply("r2", "iATAInfo")), List.of(), null);
+
+        var merged = ImportOpenApiUseCase.mergeModel(fromCrm, fromRsv);
+
+        assertThat(merged.fields()).extracting(f -> f.name()).containsExactly("companyName", "iATAInfo", "longAccountName");
+        assertThat(merged.projectId()).isEqualTo("p");
+    }
 }
