@@ -115,6 +115,24 @@ from the project's and services' configuration:
 These follow the same conventions as the rest of the model: configure the fields on your project
 and services, and the artifacts reflect them on the next generation.
 
+## Catalogue and AsyncAPI
+
+Generation also writes what the system **offers and exchanges**, from the same model:
+
+- `docs/catalog.md` (for people) and `docs/catalog.json` (for tools): every API — the use cases
+  exposed over REST, per service, with method, path, version and roles — and every topic: the event
+  on it, who publishes it (or "outside the system", for events an ACL consumes from an external
+  system) and who consumes it (a service's subscription, a workflow it starts);
+- `docs/asyncapi/{service}.asyncapi.yaml`: an AsyncAPI 2.6 document per service that sends or
+  receives events — `subscribe` for what it publishes, `publish` for what it consumes — with the
+  payloads as JSON schemas from the models.
+
+They are regenerated with the code, so they cannot drift from it.
+
+## Test doubles
+
+`doubles/` holds a WireMock double per gateway (see [Gateways → Test doubles](/manual/gateways/#test-doubles)).
+
 ## Generated code vs. your code (two zones)
 
 A generated project has two zones, so you can regenerate as often as you like without losing work:
