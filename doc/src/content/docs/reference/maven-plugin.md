@@ -17,6 +17,26 @@ IntelliJ plugin creates) — and carries the generator inside, so any template a
 <version>0.6.8</version>
 ```
 
+## Goal: `init`
+
+Starts a project in an empty directory — no pom needed, what an archetype would do:
+
+```bash
+mvn io.mateu.modux:modux-maven-plugin:init -Dmodux.name="Biblioteca" -Dmodux.package=com.acme.biblioteca -Dmodux.locale=es
+```
+
+It writes a `pom.xml` that carries only the plugin, the model directory `modux/` with the project
+element and the JSON schema (completion and validation in any editor), and a `.gitignore` that keeps
+`generated/` out of git. Nothing that exists is overwritten. Then model in `modux/`, `mvn modux:validate`,
+`mvn modux:generate`.
+
+| Parameter | Default | |
+|---|---|---|
+| `modux.name` | `My project` | The project's name; its slug is the artifactId and the project id |
+| `modux.package` | `com.example.app` | The package of the generated code (and the groupId) |
+| `modux.locale` | `en` | The language of the generated UI and messages |
+| `modux.dir` | the current directory | Where to start it |
+
 ## Goal: `validate`
 
 **Default phase:** `validate`
