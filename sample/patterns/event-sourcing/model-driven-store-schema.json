@@ -1970,6 +1970,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'service' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "testDouble" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/GatewayTestBehaviourEntity"
+          }
         }
       },
       "required" : [ "id" ],
@@ -2042,6 +2048,30 @@
           "type" : "boolean"
         },
         "type" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "GatewayTestBehaviourEntity" : {
+      "type" : "object",
+      "properties" : {
+        "body" : {
+          "type" : "string"
+        },
+        "operation" : {
+          "type" : "string"
+        },
+        "status" : {
+          "type" : "integer"
+        },
+        "whenBodyContains" : {
+          "type" : "string"
+        },
+        "whenPathContains" : {
+          "type" : "string"
+        },
+        "whenQueryIs" : {
           "type" : "string"
         }
       },
@@ -3546,6 +3576,9 @@
           "items" : {
             "$ref" : "#/$defs/ProjectEnvironmentConfigEntity"
           }
+        },
+        "eventFormat" : {
+          "type" : "string"
         },
         "externalSystems" : {
           "type" : "array",
@@ -5205,6 +5238,9 @@
         "exposedAsRest" : {
           "type" : "boolean"
         },
+        "exposedAsSoap" : {
+          "type" : "boolean"
+        },
         "exposedAsUi" : {
           "type" : "boolean"
         },
@@ -5240,6 +5276,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "notFoundWhenEmpty" : {
+          "type" : "boolean"
         },
         "outputModelId" : {
           "type" : "string",
@@ -5647,6 +5686,9 @@
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "type" : {
+          "type" : "string"
+        },
+        "whenNotFound" : {
           "type" : "string"
         }
       },
