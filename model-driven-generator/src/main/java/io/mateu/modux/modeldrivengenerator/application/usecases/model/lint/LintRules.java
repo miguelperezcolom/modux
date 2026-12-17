@@ -460,13 +460,16 @@ public final class LintRules {
                 addAll(owned, context.aggregateIds());
                 addAll(owned, context.useCaseIds());
                 addAll(owned, context.domainServiceIds());
+                // the trigger event, by name, when a context publishes it (an agent-only workflow)
+                if (context.domainEventIds() != null) context.domainEventIds().forEach(id -> m.domainEvents().stream()
+                        .filter(e -> e.id().equals(id)).findFirst().ifPresent(e -> owned.add("event:" + e.name())));
             }
             return m.workflows().stream()
                     .filter(w -> !homed(w, owned))
                     .map(w -> new LintFinding(id(), LintSeverity.ERROR, "Workflow", w.id(), w.name(),
                             "It is unknown which context it starts from: no definition is generated for the"
-                                    + " engine. Give it a trigger (aggregate, domain service or"
-                                    + " use case), or a step with a use case."))
+                                    + " engine. Give it a trigger (aggregate, domain service, use case, or an"
+                                    + " event a context publishes), or a step with a use case."))
                     .toList();
         }
 
@@ -475,7 +478,8 @@ public final class LintRules {
                 Set<String> owned) {
             if (owned.contains(w.triggerAggregateId())
                     || owned.contains(w.triggerDomainServiceId())
-                    || owned.contains(w.triggerUseCaseId())) {
+                    || owned.contains(w.triggerUseCaseId())
+                    || (w.triggerEvent() != null && owned.contains("event:" + w.triggerEvent()))) {
                 return true;
             }
             return w.steps() != null && w.steps().stream()

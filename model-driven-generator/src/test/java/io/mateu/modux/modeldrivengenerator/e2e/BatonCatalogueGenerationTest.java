@@ -52,6 +52,7 @@ class BatonCatalogueGenerationTest {
               fields:
               - {id: c1, name: categoria, basicType: true, type: string}
               - {id: c2, name: urgente, basicType: true, type: bool}
+              - {id: c3, name: peticion, basicType: true, type: string}
             domainEvents:
             - {id: ev, name: PeticionRecibida, modelId: m-reserva}
             useCases:
@@ -101,12 +102,19 @@ class BatonCatalogueGenerationTest {
         Map<String, Object> spec = yaml.readValue((String) api.get("spec"), Map.class);
         assertThat((Map<String, Object>) spec.get("paths")).containsKey("/v1/altareserva");
 
+        // an agent reaches the API's tools through an MCP server entry: api-mcp serving it
+        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
+        assertThat(mcp).containsEntry("kind", "mcp").containsEntry("url", "http://api-mcp:8113/api-reservas/mcp")
+                .containsEntry("transport", "STREAMABLE_HTTP");
+
         Map<String, Object> agent = yaml.readValue(output.resolve("baton/catalogue/agent-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default")
-                .containsEntry("mcp", List.of("api-reservas"))
-                .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.");
+                .containsEntry("mcp", List.of("mcp-reservas"))
+                .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.\n\n"
+                        + "Answer only with a JSON object with exactly these properties, named exactly as written: "
+                        + "\"categoria\" (text), \"urgente\" (true or false), \"peticion\" (text).");
         var schema = (Map<String, Object>) agent.get("outputSchema");
-        assertThat(schema).containsEntry("additionalProperties", false).containsEntry("required", List.of("categoria", "urgente"));
+        assertThat(schema).containsEntry("additionalProperties", false).containsEntry("required", List.of("categoria", "urgente", "peticion"));
         assertThat(output.resolve("baton/catalogue/agent-charla.yaml")).exists();
         assertThat(output.resolve("baton/README.md")).exists();
 
@@ -117,13 +125,35 @@ class BatonCatalogueGenerationTest {
         assertThat(clasificar.get("type").asText()).isEqualTo("AGENT");
         assertThat(clasificar.get("agent").get("ref").asText()).isEqualTo("clasificador-de-peticiones");
         assertThat(clasificar.get("agent").get("taskPrompt").asText()).isEqualTo("Clasifica esta petición especial");
-        assertThat(clasificar.get("agent").get("input").get("reservaId").asText()).isEqualTo("${reservaId}");
+        assertThat(clasificar.get("agent").get("input").get("reservaId").asText()).isEqualTo("${reservaId ?? ''}");
+        // an event field left empty must not fail the step
+        assertThat(clasificar.get("agent").get("input").get("peticion").asText()).isEqualTo("${peticion ?? ''}");
         assertThat(clasificar.get("agent").get("outputVariable").asText()).isEqualTo("clasificar");
         assertThat(clasificar.get("retries").asInt()).isZero();
         assertThat(clasificar.has("topic")).isFalse();
+        // the next use case takes what the agent answered (peticion) from its JSON, the rest as before
+        var atender = java.util.stream.StreamSupport.stream(steps.spliterator(), false)
+                .filter(s -> s.get("id").asText().equals("atender")).findFirst().orElseThrow();
+        assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${clasificar.peticion}");
+        assertThat(atender.get("http").get("body").get("reservaId").asText()).isEqualTo("${reservaId}");
 
         // an agent with no structured answer cannot do a step: the lint says why
         assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Charla"));
         assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Clasificador"));
+    }
+
+    /** A workflow with nothing but an agent: the context that publishes its trigger event hosts it. */
+    @Test
+    void anAgentOnlyWorkflowLivesWithItsTriggerEvent(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        Files.writeString(model, MODEL.formatted(output).lines()
+                .filter(l -> !l.contains("id: atender") && !l.contains("id: charlar"))
+                .collect(java.util.stream.Collectors.joining("\n")));
+        repository.loadFrom(model.toString());
+
+        assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("workflow-home"));
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+        assertThat(Files.readString(output.resolve("procesos/workflows/Peticiones.workflow.json"))).contains("\"AGENT\"");
     }
 }
