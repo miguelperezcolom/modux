@@ -113,9 +113,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if gateway.operations?has_content>
 <#list gateway.operations as op>
 <#assign __m = (op.httpMethod!'GET')?upper_case>
-<#assign __qs = "">
-<#if op.parameters?has_content><#list op.parameters as p><#if p.location=="query"><#assign __qs = __qs + ((__qs=="")?then("?","&")) + p.name + "={" + p.name + "}"></#if></#list></#if>
-<#assign __url = 'baseUrl + "' + (op.path!('/' + op.name?lower_case?replace("[^a-z0-9]","-",'r'))) + __qs + '"'>
+<#assign __url = 'baseUrl + "' + (op.path!('/' + op.name?lower_case?replace("[^a-z0-9]","-",'r'))) + '"'>
     @Override
     public <#if op.outputClass??>${dtoPackage}.${op.outputClass}<#else>void</#if> ${op.name?uncap_first}(<#assign __f=true><#if op.parameters?has_content><#list op.parameters as p><#if !__f>, </#if><@jtype p.type/> ${p.argName}<#assign __f=false></#list></#if><#if op.inputModel?? && op.inputModel.fields?has_content><#list op.inputModel.fields as f><#if !__f>, </#if><#if f.javaType??>${f.javaType} ${f.param}<#elseif f.basicType><@jtype f.type/> ${f.name}<#elseif (f.type!"") == "array">String ${f.name}<#else>String ${f.name}Id</#if><#assign __f=false></#list></#if>) {
         var requestHeaders = authHeaders();
@@ -144,10 +142,20 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 </#list>
 </#if>
         var requestEntity = new org.springframework.http.HttpEntity<Object>(requestBody, requestHeaders);
+        // the query carries only the parameters that have a value (an empty one is not «any»)
+        var uriBuilder = org.springframework.web.util.UriComponentsBuilder.fromUriString(${__url});
+<#if op.parameters?has_content>
+<#list op.parameters as p>
+<#if p.location == "query">
+        if (${p.argName} != null) uriBuilder.queryParam("${p.name}", "{${p.name}}");
+</#if>
+</#list>
+</#if>
+        var uri = uriBuilder.buildAndExpand(uriVariables).encode().toUri();   // as RestTemplate did: only what is illegal in each part
 <#if op.outputClass??>
-        return restTemplate.exchange(${__url}, org.springframework.http.HttpMethod.${__m}, requestEntity, ${dtoPackage}.${op.outputClass}.class, uriVariables).getBody();
+        return restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, ${dtoPackage}.${op.outputClass}.class).getBody();
 <#else>
-        restTemplate.exchange(${__url}, org.springframework.http.HttpMethod.${__m}, requestEntity, Void.class, uriVariables);
+        restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, Void.class);
 </#if>
     }
 

@@ -233,7 +233,8 @@ public final class EventConductorWorkflowDefinition {
                 http.put("method", "POST");
                 http.put("path", call.path());
                 http.put("body", body);
-                var notFoundEnds = "END".equals(st.whenNotFound());
+                // whenNotFound (END, or the step to take instead): a 404 is an answer, not a failure
+                var notFoundEnds = st.whenNotFound() != null && !st.whenNotFound().isBlank();
                 // what the use case answers becomes process variables, for the steps (and branches) after it
                 if ((call.outputs() != null && !call.outputs().isEmpty()) || notFoundEnds) {
                     var output = new LinkedHashMap<String, Object>();
@@ -300,29 +301,43 @@ public final class EventConductorWorkflowDefinition {
         // whenNotFound: END — a CHOICE after the step: found, the steps after it go on; not found, an END
         // of its own («nothing to do»), so the workflow completes instead of failing
         var notFoundEnds = new java.util.HashSet<String>();
+        // whenNotFound: <step> — the same CHOICE, and not found, that step instead of an END (look it up;
+        // not there, create it): it runs only then, the others only when found
         for (var st : modelSteps) {
-            if (!"END".equals(st.whenNotFound()) || !byId.containsKey(st.id())) continue;
+            if (st.whenNotFound() == null || st.whenNotFound().isBlank() || !byId.containsKey(st.id())) continue;
+            var ends = "END".equals(st.whenNotFound());
+            var instead = ends ? null : byId.get(st.whenNotFound());
+            if (!ends && instead == null) continue;   // the lint reports the unknown step
             // the last step: a 404 accepted as an answer is enough, the workflow ends after it anyway
-            if (modelSteps.stream().noneMatch(o -> o.dependsOnStepIds() != null && o.dependsOnStepIds().contains(st.id()))) continue;
+            if (ends && modelSteps.stream().noneMatch(o -> o.dependsOnStepIds() != null && o.dependsOnStepIds().contains(st.id()))) continue;
             var choiceId = st.id() + "-found";
             var found = foundVariableOf(st);
             steps.add(new LinkedHashMap<>(ordered("id", choiceId, "type", "CHOICE",
                     "name", "¿" + st.name() + "?", "preconditionStepId", st.id())));
-            var nothing = new LinkedHashMap<>(ordered("id", st.id() + "-nothing", "type", "END",
-                    "name", "Nada que hacer", "preconditionStepId", choiceId));
-            steps.add(nothing);
-            notFoundEnds.add((String) nothing.get("id"));
+            if (ends) {
+                var nothing = new LinkedHashMap<>(ordered("id", st.id() + "-nothing", "type", "END",
+                        "name", "Nada que hacer", "preconditionStepId", choiceId));
+                steps.add(nothing);
+                notFoundEnds.add((String) nothing.get("id"));
+            }
             for (var other : steps) {
+                if (choiceId.equals(other.get("id"))) continue;
+                var expression = found + (other == instead ? " == false" : " == true");
                 if (other.get("preconditionStepIds") instanceof List<?> deps && deps.contains(st.id())) {
                     var guarded = new ArrayList<Object>();
                     for (var d : deps) guarded.add(st.id().equals(d)
-                            ? ordered("stepId", choiceId, "expression", found + " == true")
+                            ? ordered("stepId", choiceId, "expression", expression)
                             : ordered("stepId", String.valueOf(d)));
                     other.remove("preconditionStepIds");
                     other.put("preconditions", guarded);
-                } else if (st.id().equals(other.get("preconditionStepId")) && !choiceId.equals(other.get("id"))) {
+                } else if (st.id().equals(other.get("preconditionStepId"))) {
                     other.remove("preconditionStepId");
-                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", found + " == true")));
+                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", expression)));
+                } else if (other == instead) {
+                    // the step to take instead need not list the lookup: it comes after it all the same
+                    other.remove("preconditionStepId");
+                    other.remove("preconditionStepIds");
+                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", expression)));
                 }
             }
         }

@@ -93,6 +93,15 @@ class TestDoublesTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aQueryConditionMatchesOneParameter() {
+        var mappings = mappingsOf(salesforce(List.of(GatewayTestBehaviourEntity.builder().operation("upsertContact")
+                .whenQueryIs("corporateIds=8").body("{}").build())));
+        assertThat((Map<String, Object>) mappings.get(1).get("request"))
+                .containsEntry("queryParameters", Map.of("corporateIds", Map.of("equalTo", "8")));
+    }
+
+    @Test
     void theServicesPointAtTheDoubleKeepingTheRealPaths() {
         assertThat(TestDoubles.baseUrlAgainst(salesforce(null), "http://doubles:8080")).isEqualTo("http://doubles:8080/salesforcecontact");
         assertThat(TestDoubles.tokenUrlAgainst(salesforce(null), "http://doubles:8080"))

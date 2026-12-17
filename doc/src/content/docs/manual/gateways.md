@@ -144,7 +144,7 @@ testDouble:
 
 `whenPathContains` matches the request path — anywhere in it, so with two path parameters
 (`/hotels/{hotel}/reservations/{id}`) the one that carries it is enough (`OP-E2E-FALLA`);
-`whenBodyContains` matches its body. The double also demands the header parameters the spec makes
+`whenBodyContains` matches its body; `whenQueryIs: corporateIds=8`, one query parameter. The double also demands the header parameters the spec makes
 required (`x-hotelid`), as the real system would. A
 `body` is JSON or text, and WireMock templating works in it
 (`"locator": "{{request.pathSegments.[2]}}"`).

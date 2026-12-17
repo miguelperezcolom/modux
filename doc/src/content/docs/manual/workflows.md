@@ -132,6 +132,7 @@ The definition is translated so it runs on its own:
 | `deadline` | A duration (`PT2H`) or a moment from the process data (`${fechaLimite}`) |
 | `timeoutStepId` | Where the flow goes when the step runs out of time, instead of failing |
 | `whenNotFound: END` | A 404 from the step's use case is an answer: the workflow ends there, completed |
+| `whenNotFound: <step>` | A 404 is an answer: that step runs instead (look it up; not there, create it) |
 | `compensationUseCaseId` | The use case that undoes the step when a later one fails (the process ends `COMPENSATED`) |
 
 The engine calls the services as the system identity: user **`system`** (**`sistema`** when the
@@ -169,6 +170,24 @@ The step accepts the 404 (no retries), sets `estanciaFound` (the step id + `Foun
 `CHOICE` after it goes on with the steps that depend on it only when it was found; otherwise an
 `END` of its own ("nothing to do") completes the process. What the use case answers when it is
 found becomes variables as usual.
+
+**Look it up; not there, create it.** `whenNotFound` can also name another step of the workflow:
+not found, that step runs **instead** of the ones that depend on the lookup.
+
+```yaml
+steps:
+  - {id: buscar, name: Buscar el perfil, targetUseCaseId: uc-buscar-perfil-en-opera, whenNotFound: alta}
+  - {id: actualizar, name: Actualizar el perfil, targetUseCaseId: uc-actualizar-perfil-en-opera, dependsOnStepIds: [buscar]}
+  - {id: alta, name: Alta del perfil, targetUseCaseId: uc-crear-perfil-en-opera}
+```
+
+The same `CHOICE` sends `buscarFound == true` to `actualizar` and `false` to `alta` (which need
+not list the lookup in `dependsOnStepIds`). The lint refuses a `whenNotFound` that is neither
+`END` nor a step of the workflow.
+
+A lookup through a gateway rarely answers 404 itself: a search answers 200 with an empty list.
+Mark the use case `notFoundWhenEmpty: true` and an answer with nothing in it (no result, every
+field empty) becomes the 404 — «not there».
 
 ### People's tasks
 

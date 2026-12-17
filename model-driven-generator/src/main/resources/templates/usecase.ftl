@@ -226,6 +226,20 @@ public class ${usecase.className}UseCase {
 <#if outputModel?? && usecase.resultArgs?? && !customSteps?has_content>
         result = new ${usecase.className}Result(<#list usecase.resultArgs as a>${a}<#sep>, </#sep></#list>);
 </#if>
+<#if outputModel?? && (usecase.notFoundWhenEmpty!false)>
+        // a lookup: an answer with nothing in it is «not there» (404), not an empty success
+        var answer = result;
+        if (answer == null || java.util.Arrays.stream(answer.getClass().getRecordComponents()).allMatch(c -> {
+            try {
+                var v = c.getAccessor().invoke(answer);
+                return v == null || (v instanceof java.util.Collection<?> l && l.isEmpty()) || (v instanceof String t && t.isBlank());
+            } catch (ReflectiveOperationException e) {
+                return false;
+            }
+        })) {
+            throw ${project.packageName}.application.BusinessRuleException.notFound("${usecase.name}: nothing found");
+        }
+</#if>
 <#if outputModel??>
         return result;
 </#if>

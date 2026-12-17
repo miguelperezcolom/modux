@@ -2070,6 +2070,9 @@
         },
         "whenPathContains" : {
           "type" : "string"
+        },
+        "whenQueryIs" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -5273,6 +5276,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "notFoundWhenEmpty" : {
+          "type" : "boolean"
         },
         "outputModelId" : {
           "type" : "string",
