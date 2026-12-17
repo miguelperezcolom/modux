@@ -83,7 +83,7 @@ public class ${className} {
 <#elseif f.type == "time">
                 entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalTime.parse(payload.get("${f.name}").toString()) : null);
 <#elseif f.type == "dateTime">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalDateTime.parse(payload.get("${f.name}").toString()) : null);
+                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalDateTime.parse(payload.get("${f.name}").toString(), java.time.format.DateTimeFormatter.ISO_DATE_TIME) : null);
 <#else>
                 entity.set${f.name?cap_first}((String) payload.get("${f.name}"));
 </#if>
