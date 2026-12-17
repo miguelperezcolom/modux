@@ -99,7 +99,7 @@ public class ${subscription.name?cap_first}Subscription {
 <#elseif f.type == "time">
                         payload.get("${f.name}") != null ? LocalTime.parse(payload.get("${f.name}").toString()) : null<#sep>,</#sep>
 <#elseif f.type == "dateTime">
-                        payload.get("${f.name}") != null ? LocalDateTime.parse(payload.get("${f.name}").toString()) : null<#sep>,</#sep>
+                        payload.get("${f.name}") != null ? LocalDateTime.parse(payload.get("${f.name}").toString(), java.time.format.DateTimeFormatter.ISO_DATE_TIME) : null<#sep>,</#sep>
 <#else>
                         (String) payload.get("${f.name}")<#sep>,</#sep>
 </#if>
