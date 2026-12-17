@@ -249,7 +249,9 @@ public final class EventConductorWorkflowDefinition {
                 agent.put("taskPrompt", st.description() != null && !st.description().isBlank() ? st.description()
                         : (st.name() != null ? st.name() : st.id()));
                 var input = new LinkedHashMap<String, Object>();
-                if (trigger != null) runtime.fieldsOf().apply(trigger).forEach(f -> input.put(f, "${" + f + "}"));
+                // the trigger's data; a field the event leaves empty must not fail the step (a null
+                // renders as a failure)
+                if (trigger != null) runtime.fieldsOf().apply(trigger).forEach(f -> input.put(f, "${" + f + " ?? ''}"));
                 if (!input.isEmpty()) agent.put("input", input);
                 agent.put("outputVariable", camel(st.id()));
                 runtime.agentOutputsOf().apply(st.agentId()).forEach(f -> answeredBy.putIfAbsent(f, camel(st.id())));

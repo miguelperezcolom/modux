@@ -125,7 +125,9 @@ class BatonCatalogueGenerationTest {
         assertThat(clasificar.get("type").asText()).isEqualTo("AGENT");
         assertThat(clasificar.get("agent").get("ref").asText()).isEqualTo("clasificador-de-peticiones");
         assertThat(clasificar.get("agent").get("taskPrompt").asText()).isEqualTo("Clasifica esta petición especial");
-        assertThat(clasificar.get("agent").get("input").get("reservaId").asText()).isEqualTo("${reservaId}");
+        assertThat(clasificar.get("agent").get("input").get("reservaId").asText()).isEqualTo("${reservaId ?? ''}");
+        // an event field left empty must not fail the step
+        assertThat(clasificar.get("agent").get("input").get("peticion").asText()).isEqualTo("${peticion ?? ''}");
         assertThat(clasificar.get("agent").get("outputVariable").asText()).isEqualTo("clasificar");
         assertThat(clasificar.get("retries").asInt()).isZero();
         assertThat(clasificar.has("topic")).isFalse();
