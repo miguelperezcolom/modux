@@ -108,11 +108,7 @@ public class RepositoryStoreOpener implements ProjectStorePort {
         var dir = home.homeDir().resolve("checkouts").resolve(repo.getId().id());
         if (Files.exists(dir.resolve(".git"))) return dir;
         Files.createDirectories(dir.getParent());
-        var command = new java.util.ArrayList<>(java.util.List.of("git", "clone"));
-        if (repo.getBranch() != null && !repo.getBranch().isBlank()) {
-            command.addAll(java.util.List.of("--branch", repo.getBranch()));
-        }
-        command.addAll(java.util.List.of(repo.getGitUrl(), dir.toString()));
+        var command = cloneCommand(repo.getGitUrl(), repo.getBranch(), dir);
         log.info("cloning {} into {}", repo.getGitUrl(), dir);
         var process = new ProcessBuilder(command).redirectErrorStream(true).start();
         var output = new String(process.getInputStream().readAllBytes());
@@ -120,6 +116,30 @@ public class RepositoryStoreOpener implements ProjectStorePort {
             throw new IllegalStateException("Could not clone " + repo.getGitUrl() + ": " + output);
         }
         return dir;
+    }
+
+    /**
+     * The {@code git clone} command for a repository's URL and branch. Both come from whoever
+     * registered the repository, so neither may be read by git as an option: a URL such as
+     * {@code --upload-pack=<command>} (or a branch starting with {@code -}) would make git run a
+     * command of the caller's choosing. Values starting with {@code -} are refused, the URL must use a
+     * transport git clones over (https, ssh, git, file or scp-like {@code user@host:path}), and
+     * {@code --} ends git's options before the positional arguments.
+     */
+    static java.util.List<String> cloneCommand(String gitUrl, String branch, Path dir) {
+        if (gitUrl == null || gitUrl.isBlank()) throw new IllegalArgumentException("A git repository needs a URL");
+        var url = gitUrl.trim();
+        if (url.startsWith("-") || !url.matches("(?i)^(https?|ssh|git|file)://\\S+$|^[\\w.-]+@[\\w.-]+:\\S+$")) {
+            throw new IllegalArgumentException("Not a git URL: " + url);
+        }
+        var command = new java.util.ArrayList<>(java.util.List.of("git", "clone"));
+        if (branch != null && !branch.isBlank()) {
+            var b = branch.trim();
+            if (b.startsWith("-") || !b.matches("[\\w./-]+")) throw new IllegalArgumentException("Not a branch name: " + b);
+            command.add("--branch=" + b);
+        }
+        command.addAll(java.util.List.of("--", url, dir.toString()));
+        return command;
     }
 
     private static Path expandTilde(String folder) {
