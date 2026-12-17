@@ -233,12 +233,20 @@ public final class EventConductorWorkflowDefinition {
                 http.put("method", "POST");
                 http.put("path", call.path());
                 http.put("body", body);
+                var notFoundEnds = "END".equals(st.whenNotFound());
                 // what the use case answers becomes process variables, for the steps (and branches) after it
-                if (call.outputs() != null && !call.outputs().isEmpty()) {
+                if ((call.outputs() != null && !call.outputs().isEmpty()) || notFoundEnds) {
                     var output = new LinkedHashMap<String, Object>();
-                    call.outputs().forEach(f -> output.put(f, "body." + f));
+                    if (call.outputs() != null) call.outputs().forEach(f -> {
+                        // not found, the answer carries nothing: what the step sent stays as it was
+                        if (notFoundEnds && call.fields().contains(f)) return;
+                        output.put(f, notFoundEnds ? "status == 404 ? null : body." + f : "body." + f);
+                    });
+                    // whenNotFound: END — a 404 is an answer («it is not there»), not a failure
+                    if (notFoundEnds) output.put(foundVariableOf(st), "status != 404");
                     http.put("output", output);
                 }
+                if (notFoundEnds) http.put("successStatus", List.of(200, 201, 204, 404));
                 out.put("http", http);
                 out.put("retries", 2);
             } else if (waits) {
@@ -289,6 +297,36 @@ public final class EventConductorWorkflowDefinition {
             }
             steps.add(out);
         }
+        // whenNotFound: END — a CHOICE after the step: found, the steps after it go on; not found, an END
+        // of its own («nothing to do»), so the workflow completes instead of failing
+        var notFoundEnds = new java.util.HashSet<String>();
+        for (var st : modelSteps) {
+            if (!"END".equals(st.whenNotFound()) || !byId.containsKey(st.id())) continue;
+            // the last step: a 404 accepted as an answer is enough, the workflow ends after it anyway
+            if (modelSteps.stream().noneMatch(o -> o.dependsOnStepIds() != null && o.dependsOnStepIds().contains(st.id()))) continue;
+            var choiceId = st.id() + "-found";
+            var found = foundVariableOf(st);
+            steps.add(new LinkedHashMap<>(ordered("id", choiceId, "type", "CHOICE",
+                    "name", "¿" + st.name() + "?", "preconditionStepId", st.id())));
+            var nothing = new LinkedHashMap<>(ordered("id", st.id() + "-nothing", "type", "END",
+                    "name", "Nada que hacer", "preconditionStepId", choiceId));
+            steps.add(nothing);
+            notFoundEnds.add((String) nothing.get("id"));
+            for (var other : steps) {
+                if (other.get("preconditionStepIds") instanceof List<?> deps && deps.contains(st.id())) {
+                    var guarded = new ArrayList<Object>();
+                    for (var d : deps) guarded.add(st.id().equals(d)
+                            ? ordered("stepId", choiceId, "expression", found + " == true")
+                            : ordered("stepId", String.valueOf(d)));
+                    other.remove("preconditionStepIds");
+                    other.put("preconditions", guarded);
+                } else if (st.id().equals(other.get("preconditionStepId")) && !choiceId.equals(other.get("id"))) {
+                    other.remove("preconditionStepId");
+                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", found + " == true")));
+                }
+            }
+        }
+
         // the compensations: a call to the use case that undoes the step, outside the normal flow
         var compensations = new java.util.HashSet<String>();
         for (var st : modelSteps) {
@@ -336,7 +374,8 @@ public final class EventConductorWorkflowDefinition {
             });
         });
         var leaves = steps.stream().map(st -> (String) st.get("id"))
-                .filter(id -> !"start".equals(id) && !referenced.contains(id) && !compensations.contains(id)).toList();
+                .filter(id -> !"start".equals(id) && !referenced.contains(id) && !compensations.contains(id)
+                        && !notFoundEnds.contains(id)).toList();
         if (leaves.size() > 1) {
             steps.add(new LinkedHashMap<>(ordered("id", "finished", "type", "JOIN", "name", "Finished",
                     "joinType", "XOR", "preconditionStepIds", leaves)));
@@ -347,6 +386,18 @@ public final class EventConductorWorkflowDefinition {
         }
         definition.put("steps", steps);
         return definition;
+    }
+
+    /** The process variable that says whether a {@code whenNotFound: END} step found its thing: {@code estanciaFound}. */
+    static String foundVariableOf(WorkflowStepEntity step) {
+        var parts = step.id().split("[^A-Za-z0-9]+");
+        var sb = new StringBuilder();
+        for (var part : parts) {
+            if (part.isEmpty()) continue;
+            sb.append(sb.length() == 0 ? Character.toLowerCase(part.charAt(0)) + part.substring(1)
+                    : Character.toUpperCase(part.charAt(0)) + part.substring(1));
+        }
+        return sb + "Found";
     }
 
     /** The id of the step that undoes {@code step}: one per compensated step, next to it in the definition. */

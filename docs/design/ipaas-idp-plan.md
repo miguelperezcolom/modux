@@ -164,6 +164,10 @@ cargos, folios, interlocutores— queda para después):
       custom. Una operación CUSTOM sin entrada, cuerpo, `sets`, precondiciones, eventos ni `intent`,
       con una transición que la nombra, es un método del agregado (guarda y mueve el estado), y el
       caso de uso la llama tal cual. `NaturalKeyAndTransitionGenerationTest`.
+- [x] **I. «No está» como respuesta en un workflow.** Un workflow arrancado por un evento sobre algo
+      que quizá nunca llegó a este sistema fallaba con 404 tras reintentos. Arreglo: `whenNotFound: END`
+      en el paso: `successStatus` acepta el 404, la variable `{paso}Found` lo dice, y un `CHOICE` + un
+      `END` propio terminan el proceso sin error. `EventConductorWorkflowDefinitionTest`.
 
 Pasos:
 1. ✅ Spec del CRS de Estec (OpenAPI + AsyncAPI), escrita a partir de estec-ng.
@@ -173,14 +177,23 @@ Pasos:
    frontoffice. ✅ `ProyectarCancelacion` (2026-12-17): `booking-cancelled` → el ACL del CRS publica
    `ReservaAnulada` → EventConductor: el frontoffice busca la estancia por su localizador, la pasa a
    `Anulada` y devuelve el id de Opera que guardó; el ACL de Opera la cancela con su propio motivo
-   (`uc-cancelar-en-opera`, distinto de deshacer). Destapó G y H. Abierto: una cancelación de algo que
-   nunca se proyectó acaba en error del proceso (404 tras reintentos), y si Opera rechaza la
-   cancelación la estancia ya está Anulada (falta la compensación inversa). Pendiente: interlocutor,
-   no-show.
+   (`uc-cancelar-en-opera`, distinto de deshacer). Destapó G y H. ✅ Bordes (2026-12-17, hueco I):
+   - **Cancelar algo que nunca se proyectó** no es un error: no hay nada que cancelar. El paso que
+     busca la estancia lleva `whenNotFound: END`: el 404 de su caso de uso es una respuesta (sin
+     reintentos), un `CHOICE` sigue solo si la encontró y si no, un `END` propio («Nada que hacer»):
+     el proceso acaba `COMPLETED` y a Opera no le llega nada. Decisión: no crear un incidente, porque
+     no hay nada que un operador pueda arreglar (el CRS cancela reservas que el ACL descartó o que
+     nunca llegaron a un hotel con Opera).
+   - **Opera rechaza la cancelación** (409, p. ej. ya hizo check-in): el paso de la estancia tiene
+     `compensationUseCaseId: uc-reactivar-estancia` (transición `Anulada → Activa`): EventConductor
+     compensa, la estancia vuelve a `Activa` y el proceso acaba `COMPENSATED` — lo que se ve en la
+     consola para que alguien hable con el hotel.
+   Pendiente: interlocutor, no-show.
 4. ⏳ Dobles: hoy son stubs de WireMock escritos a mano (`e2e/stubs`); generarlos es 3.4.
 5. ✅ e2e del ciclo verde (2026-12-08; cancelación 2026-12-17): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` —
    camino feliz (CRS → Opera, Salesforce, frontoffice), compensación (Salesforce cae → se cancela en
-   Opera) y cancelación (booking-cancelled → estancia Anulada + cancelada en Opera). Cero líneas en
+   Opera), cancelación (booking-cancelled → estancia Anulada + cancelada en Opera), cancelación de
+   algo nunca proyectado (COMPLETED, nada a Opera) y rechazo de Opera (COMPENSATED, estancia Activa). Cero líneas en
    las zonas custom. Repo local `crs-pms-crm`, primer commit `ab3bae8` (sin remoto todavía).
 6. ✅ (primera cifra) Comparación con ec-demo1. crs-pms-crm: 421 líneas de YAML propio + 339 modelos
    importados de la spec de OHIP + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano

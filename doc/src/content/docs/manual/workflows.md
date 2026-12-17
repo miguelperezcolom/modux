@@ -131,6 +131,8 @@ The definition is translated so it runs on its own:
 | A step with a `completionEventName` and nothing to run | A **WAIT_FOR_MESSAGE** on that event, correlated by the same id |
 | `deadline` | A duration (`PT2H`) or a moment from the process data (`${fechaLimite}`) |
 | `timeoutStepId` | Where the flow goes when the step runs out of time, instead of failing |
+| `whenNotFound: END` | A 404 from the step's use case is an answer: the workflow ends there, completed |
+| `compensationUseCaseId` | The use case that undoes the step when a later one fails (the process ends `COMPENSATED`) |
 
 The engine calls the services as the system identity: user **`system`** (**`sistema`** when the
 project's language is Spanish, see [i18n](/manual/i18n/)) with role **`SYSTEM`** — a use case a
@@ -147,6 +149,26 @@ An **exclusive split** is the engine's `CHOICE`: each branch carries its conditi
 expression over the process variables — what a person submitted in a form among them) and
 a branch with none is the default. When no branch is taken and nothing is left to run, the
 process completes.
+
+### When the thing is not there
+
+A use case that acts on something it looks up (an aggregate read by its id or natural key)
+answers **404** when it is not there. Usually that is a failure. But a workflow started by an
+event about something that **may never have reached this system** — the CRS cancels a booking
+that was never projected to the frontoffice — has nothing to do, and failing after retries would
+leave an incident nobody can fix. Give that step `whenNotFound: END`:
+
+```yaml
+steps:
+  - {id: estancia, name: Anular la estancia, targetUseCaseId: uc-anular-estancia,
+     whenNotFound: END, compensationUseCaseId: uc-reactivar-estancia}
+  - {id: opera, name: Cancelar en Opera, targetUseCaseId: uc-cancelar-en-opera, dependsOnStepIds: [estancia]}
+```
+
+The step accepts the 404 (no retries), sets `estanciaFound` (the step id + `Found`) and a
+`CHOICE` after it goes on with the steps that depend on it only when it was found; otherwise an
+`END` of its own ("nothing to do") completes the process. What the use case answers when it is
+found becomes variables as usual.
 
 ### People's tasks
 

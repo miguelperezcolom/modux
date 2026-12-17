@@ -155,6 +155,11 @@ Two things follow that are easy to get wrong by hand:
 - **modux says `dependsOnStepIds`, the engine says preconditions.** Same edge; the translation
   happens at generation, so declare dependencies the modux way.
 
+- **An event about something that may never have reached this service** (a cancellation of a
+  booking never projected) → the step that looks it up gets `whenNotFound: END`: its use case's
+  404 ends the workflow completed instead of failing after retries. `compensationUseCaseId`
+  undoes a step when a later one fails (e.g. reactivate what was cancelled when the PMS refuses).
+
 An older model saying `TASK` or `SPLIT` is migrated on load (`SPLIT` → `FORK`). The schemas
 themselves live in `model-driven-generator/src/main/resources/eventconductor/`, copied from
 EventConductor — when the two disagree, the one that is wrong is modux.

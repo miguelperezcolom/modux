@@ -5648,6 +5648,9 @@
         },
         "type" : {
           "type" : "string"
+        },
+        "whenNotFound" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false

@@ -41,8 +41,26 @@ public record WorkflowStepEntity(
          * The step the workflow goes on with when this one runs out of time (its deadline passes
          * unfinished) — a wait that is not answered in time, say. Null = running out of time fails.
          */
-        String timeoutStepId
+        String timeoutStepId,
+        /**
+         * What a 404 from the step's use case means. {@code END}: the thing it acts on does not exist
+         * (a cancellation of a booking that was never projected), so there is nothing to do — the
+         * workflow ends there, completed, instead of failing. Null: a 404 fails the step.
+         */
+        String whenNotFound
 ) {
+    /** Backward-compatible constructor (pre-whenNotFound callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, null);
+    }
+
     /** Backward-compatible constructor (pre-timeoutStepId callers and stores). */
     public WorkflowStepEntity(String id, String name, String emittedEventName,
                               String targetUseCaseId, String completionEventName,
@@ -52,7 +70,7 @@ public record WorkflowStepEntity(
                               String formPageId, Integer maxSuccessfulExecutions) {
         this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
                 description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
-                compensationUseCaseId, formPageId, maxSuccessfulExecutions, null);
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, null, null);
     }
 
     /** Backward-compatible constructor (pre-maxSuccessfulExecutions callers and stores). */

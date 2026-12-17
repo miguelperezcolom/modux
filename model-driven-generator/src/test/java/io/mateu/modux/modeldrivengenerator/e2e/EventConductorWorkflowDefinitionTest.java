@@ -295,6 +295,31 @@ class EventConductorWorkflowDefinitionTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aStepWhoseThingIsNotThereEndsTheWorkflowInsteadOfFailingIt() {
+        // a cancellation of a booking that was never projected: the stay is not there, nothing to cancel
+        var workflow = WorkflowEntity.builder().id("wf-c").name("ProyectarCancelacion").triggerEvent("ReservaAnulada")
+                .steps(List.of(step("estancia", "Anular la estancia").toBuilder().targetUseCaseId("uc-anular")
+                                .whenNotFound("END").build(),
+                        step("opera", "Cancelar en Opera").toBuilder().targetUseCaseId("uc-cancelar")
+                                .dependsOnStepIds(List.of("estancia")).build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("fo", "/v1/" + id, List.of("localizador"), List.of("operaId")),
+                event -> List.of("localizador"));
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(), id -> null, TOPIC, runtime);
+
+        var http = (Map<String, Object>) stepNamed(definition, "estancia").get("http");
+        assertThat(http).containsEntry("successStatus", List.of(200, 201, 204, 404))
+                .containsEntry("output", Map.of("operaId", "status == 404 ? null : body.operaId", "estanciaFound", "status != 404"));
+        assertThat(stepNamed(definition, "estancia-found")).containsEntry("type", "CHOICE").containsEntry("preconditionStepId", "estancia");
+        assertThat(stepNamed(definition, "opera")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "estancia-found", "expression", "estanciaFound == true")));
+        assertThat(stepNamed(definition, "estancia-nothing")).containsEntry("type", "END").containsEntry("preconditionStepId", "estancia-found");
+        assertThat(stepNamed(definition, "end")).containsEntry("preconditionStepId", "opera");
+    }
+
+    @Test
     void theRunnableDefinitionSpeaksOnlyTheEnginesLanguage() {
         var known = EventConductorSchema.stepTypes();
         var declared = EventConductorSchema.stepFields();
