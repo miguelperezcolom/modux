@@ -73,6 +73,26 @@ class TestDoublesTest {
     }
 
     @Test
+    @SuppressWarnings("unchecked")
+    void aPathConditionMatchesAnySegmentAndRequiredHeadersAreDemanded() {
+        var cancel = new GatewayOperationEntity("op-c", "cancel", "POST",
+                "/hotels/{hotelId}/reservations/{reservationId}/cancellations", null, null,
+                null, null, null, false, null, null, List.of(
+                new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayParameterEntity("x-hotelid", "header", "string", true),
+                new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayParameterEntity("hotelId", "path", "string", true)));
+        var opera = new GatewayEntity("gw-o", "Opera", "svc", "http://opera/rsv/v1", GatewayAuthType.ApiKey,
+                null, null, "x-app-key", null, null, null, null, null, List.of(cancel), false, null, null, false, null, null, null,
+                List.of(GatewayTestBehaviourEntity.builder().operation("cancel").whenPathContains("OP-RECHAZA").status(409).build()));
+
+        var request = (Map<String, Object>) mappingsOf(opera).get(0).get("request");
+        var pattern = java.util.regex.Pattern.compile((String) request.get("urlPathPattern"));
+
+        assertThat(pattern.matcher("/opera/rsv/v1/hotels/HTLPALMA/reservations/OP-RECHAZA/cancellations").matches()).isTrue();
+        assertThat(pattern.matcher("/opera/rsv/v1/hotels/HTLPALMA/reservations/OP-1/cancellations").matches()).isFalse();
+        assertThat((Map<String, Object>) request.get("headers")).containsKeys("x-app-key", "x-hotelid");
+    }
+
+    @Test
     void theServicesPointAtTheDoubleKeepingTheRealPaths() {
         assertThat(TestDoubles.baseUrlAgainst(salesforce(null), "http://doubles:8080")).isEqualTo("http://doubles:8080/salesforcecontact");
         assertThat(TestDoubles.tokenUrlAgainst(salesforce(null), "http://doubles:8080"))

@@ -142,7 +142,10 @@ testDouble:
   - {operation: upsertContact, status: 201, body: '{"id": "003E2E000001", "success": true, "created": true}'}
 ```
 
-`whenPathContains` matches the request path (`OP-E2E-FALLA`), `whenBodyContains` its body. A
+`whenPathContains` matches the request path — anywhere in it, so with two path parameters
+(`/hotels/{hotel}/reservations/{id}`) the one that carries it is enough (`OP-E2E-FALLA`);
+`whenBodyContains` matches its body. The double also demands the header parameters the spec makes
+required (`x-hotelid`), as the real system would. A
 `body` is JSON or text, and WireMock templating works in it
 (`"locator": "{{request.pathSegments.[2]}}"`).
 
@@ -151,3 +154,20 @@ Run it with the WireMock image, mounting `doubles/` as its root:
 ```bash
 docker run --rm -p 9090:8080 -v "$PWD/generated/doubles:/home/wiremock" wiremock/wiremock --global-response-templating
 ```
+
+## Consumer contract tests
+
+Each gateway adapter also gets a **contract test**, `<Gateway>GatewayContractTest` in the module that
+holds the adapter (`src/test/java/.../infra/out/gateway/`). It starts the gateway's double
+in-process (WireMock, the mappings copied to `src/test/resources/contract/{gateway}/`), points the
+adapter — the generated class itself, with the RestTemplate the application builds — at it, and
+calls **every operation** with sample arguments:
+
+- the request must be what the double expects: method, path, the token flow and the
+  `Authorization`/API-key headers the spec demands;
+- the answer must read into the adapter's DTOs (a type that no longer fits fails here).
+
+Both sides come from the same model, so the test catches what the generator or a model change
+breaks — a path, an auth setting, a DTO type — in `mvn test`, before any environment. The
+declared `testDouble` behaviours stay out of its way: the sample arguments don't match their
+conditions, so each operation gets the default sample answer.

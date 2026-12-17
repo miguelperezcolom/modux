@@ -104,6 +104,15 @@
             <version>1.12.0</version>
         </dependency>
 </#if>
+<#if gatewayContracts!false>
+        <!-- the gateways' consumer contract tests run their adapters against the generated doubles -->
+        <dependency>
+            <groupId>org.wiremock</groupId>
+            <artifactId>wiremock-standalone</artifactId>
+            <version>3.13.1</version>
+            <scope>test</scope>
+        </dependency>
+</#if>
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -92,8 +92,10 @@ public final class TestDoubles {
                                                String pathContains, boolean oauth) {
         var request = new LinkedHashMap<String, Object>();
         request.put("method", op.httpMethod() == null ? "GET" : op.httpMethod().toUpperCase());
+        // whenPathContains: the operation's path, and somewhere in it the text (a lookahead: with two
+        // path parameters, only one of them carries it — /hotels/{hotel}/reservations/{id})
         request.put("urlPathPattern", pathContains == null || pathContains.isBlank() ? url
-                : url.replace("[^/]+", "[^/]*" + java.util.regex.Pattern.quote(pathContains) + "[^/]*"));
+                : "(?=.*" + java.util.regex.Pattern.quote(pathContains) + ")" + url);
         var headers = new LinkedHashMap<String, Object>();
         // what the real one demands: the token its flow handed out, its API key
         if (oauth || gateway.authType() == GatewayAuthType.BearerToken) {
@@ -104,6 +106,12 @@ public final class TestDoubles {
         if (gateway.authApiKeyHeaderName() != null && !gateway.authApiKeyHeaderName().isBlank()
                 && (gateway.authType() == GatewayAuthType.ApiKey || oauth)) {
             headers.put(gateway.authApiKeyHeaderName(), Map.of("matches", ".+"));
+        }
+        // the headers the spec makes required (x-hotelid): the real one refuses a call without them
+        if (op.parameters() != null) {
+            op.parameters().stream()
+                    .filter(p -> "header".equalsIgnoreCase(p.location()) && p.required() && p.name() != null)
+                    .forEach(p -> headers.putIfAbsent(p.name(), Map.of("matches", ".+")));
         }
         if (!headers.isEmpty()) request.put("headers", headers);
         return request;
