@@ -164,6 +164,7 @@ public class GenerateCodeUseCase {
         // only, and pointless while the project has nothing to deploy)
         if (!command.sourceOnly() && !services.isEmpty()) {
             generateDockerCompose(project);
+            generateCatalog(project, services);
             generateTestDoubles(project, services);
             generateCiWorkflow(project);
             generateTerraform(project);
@@ -4522,6 +4523,82 @@ public class GenerateCodeUseCase {
     }
 
     // ─── Docker Compose ───────────────────────────────────────────────────────
+
+    /**
+     * The catalogue of the system ({@code docs/catalog.md}, {@code docs/catalog.json}) and an AsyncAPI
+     * document per service that sends or receives events ({@code docs/asyncapi/{service}.asyncapi.yaml}):
+     * the APIs its services expose, the events they publish (on which topic) and who consumes them —
+     * services' subscriptions and the workflows they start.
+     */
+    @lombok.SneakyThrows
+    private void generateCatalog(ProjectEntity project, List<ServiceEntity> services) {
+        var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
+        var consumed = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
+        for (var service : services) {
+            for (var bc : deployedUnits(service)) {
+                for (var useCaseId : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
+                    var useCase = repository.findById(useCaseId, UseCaseEntity.class).orElse(null);
+                    if (useCase == null || !useCase.exposedAsRest()) continue;
+                    var version = useCase.apiVersion() == null || useCase.apiVersion().isBlank() ? "v1" : useCase.apiVersion();
+                    var path = useCase.restPath() != null && !useCase.restPath().isBlank() ? useCase.restPath()
+                            : "/" + useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "-");
+                    apis.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
+                            service.name(), useCase.name(), useCase.title(),
+                            useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
+                            "/" + version + path, version, useCase.inputModelId(), useCase.outputModelId(), useCase.allowedRoles()));
+                }
+                for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
+                    var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
+                    if (event == null) continue;
+                    var topic = event.topicName() != null && !event.topicName().isBlank() ? event.topicName()
+                            : io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowExpander.topicOf(
+                                    project.name(), service.name(), event.name());
+                    published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
+                            service.name(), event.name(), topic, event.modelId(), event.description()));
+                }
+                for (var subscriptionId : bc.subscriptionIds() == null ? List.<String>of() : bc.subscriptionIds()) {
+                    var subscription = repository.findById(subscriptionId, SubscriptionEntity.class).orElse(null);
+                    if (subscription == null || subscription.topicName() == null) continue;
+                    consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
+                            service.name(), "subscription", subscription.name(), subscription.topicName(),
+                            subscription.eventName(), subscription.inputModelId()));
+                }
+            }
+        }
+        for (var workflow : repository.findAllOfType(WorkflowEntity.class)) {
+            if (!inScope(workflow.id()) || workflow.triggerEvent() == null || workflow.triggerEvent().isBlank()) continue;
+            var event = eventNamed(workflow.triggerEvent());
+            var topic = event.map(DomainEventEntity::topicName).filter(t -> t != null && !t.isBlank())
+                    .or(() -> serviceEmitting(workflow.triggerEvent()).map(sv -> io.mateu.modux.modeldrivengenerator
+                            .application.usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), workflow.triggerEvent())));
+            topic.ifPresent(t -> consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
+                    "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId).orElse(null))));
+        }
+        if (apis.isEmpty() && published.isEmpty() && consumed.isEmpty()) return;
+        var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
+                project.name(), apis, published, consumed);
+        java.util.function.Function<String, ModelEntity> models = id -> repository.findById(id, ModelEntity.class).orElse(null);
+        createDir(project.outputPath(), "docs");
+        createFile(project.outputPath(), Map.of("definition",
+                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.markdown(inventory)),
+                "workflow-definition-json.ftl", "docs/catalog.md");
+        createFile(project.outputPath(), Map.of("definition", new com.fasterxml.jackson.databind.ObjectMapper()
+                        .writerWithDefaultPrettyPrinter().writeValueAsString(
+                                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.json(inventory))),
+                "workflow-definition-json.ftl", "docs/catalog.json");
+        var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
+        var withEvents = new java.util.TreeSet<String>();
+        published.forEach(p -> withEvents.add(p.service()));
+        consumed.forEach(c -> withEvents.add(c.consumer()));
+        if (!withEvents.isEmpty()) createDir(project.outputPath(), "docs/asyncapi");
+        for (var service : withEvents) {
+            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
+                            io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
+                                    .asyncApi(inventory, service, models))),
+                    "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
+        }
+    }
 
     /**
      * The test doubles of the external systems ({@code doubles/}): one WireMock mappings file per
