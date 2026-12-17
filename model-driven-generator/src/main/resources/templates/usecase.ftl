@@ -145,7 +145,13 @@ public class ${usecase.className}UseCase {
 </#if>
 <#if usecase.steps?has_content>
 <#list usecase.steps as step>
-<#if step.type == "ReadAggregate" && step.aggregate??>
+<#if step.type == "ReadAggregate" && step.aggregate?? && step.keyField??>
+        <#-- found by its natural key (the command carries the locator, not the id) -->
+        var ${step.aggregate.name?uncap_first} = ${step.aggregate.name?uncap_first}Repository
+                .${step.keyMethod}(command.${step.keyField}())
+                .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
+                        "${step.aggregate.name} " + command.${step.keyField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+<#elseif step.type == "ReadAggregate" && step.aggregate??>
         var ${step.aggregate.name?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
@@ -154,7 +160,10 @@ public class ${usecase.className}UseCase {
         <#-- a CREATE operation is the aggregate's factory; the events it registers go out after the save -->
         var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
 <#elseif step.type == "CallAggregateOperation" && step.aggregate??>
-<#if step.operationCall??>
+<#if step.plainCall??>
+        <#-- a pure lifecycle transition: the aggregate guards and moves its own state -->
+        ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}();
+<#elseif step.operationCall??>
         ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}(${step.operationClass?uncap_first}<#if step.operationInputArgs??>, new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass}.Input(${step.operationInputArgs})</#if>);
 <#elseif step.operation??>
         ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}(/* TODO: pass operation args */);

@@ -220,6 +220,14 @@ alike across the models a pipeline chains (`codigoBloqueo` in the response and i
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the
   lifecycle's state field may be missing: the factory sets it) and none is a value object or list.
+- **An aggregate is loaded by its id or by a natural key.** `ReadAggregate` finds by the command's
+  `id` / `{aggregate}Id`, or else by a model field marked `identifier: true` (a basic string: a
+  locator, an invoice number) that the command carries under the same name — the repository port gets
+  `findBy{Field}`. What it holds is then at hand for later steps and for the result.
+- **An operation that is only a lifecycle transition needs no hook.** A `CUSTOM` operation with no
+  input, body, sets, preconditions, events or intent, run by a lifecycle transition, is the
+  aggregate's own method (it checks the state and moves it): no operation class, nothing in the
+  custom zone; a `CallAggregateOperation` of it on a loaded aggregate is a plain call.
 - **Mapping rules transform with the closed catalog, not with Java**: `expressions: [{transform:
   FORMAT_DATE|PARSE_DATE|SCALE|TEMPLATE|CONSTANT|DEFAULT|LOOKUP|UPPER|LOWER|TRIM, argument: …}]` (a date
   pattern, a power of ten, `"Hola {nombre}"`, a value, a code table `"DBL=DBLK; *=ROH"`).

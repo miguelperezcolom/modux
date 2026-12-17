@@ -83,6 +83,9 @@ lifecycle:
   `409 Conflict` («No se puede aprobar en estado BORRADOR») — and, once it has run, the aggregate is
   in the transition's `toState`. The operation's own code never moves the state.
 - Mark the state field `readOnly`: nobody types it.
+- An operation that only moves the state (`type: CUSTOM` with no input, body, sets, preconditions,
+  events or intent — *annul*, *archive*) is the aggregate's own method: it checks the state and moves
+  it, and nothing is left for a hook in the custom zone.
 
 ### Editable, with operations
 

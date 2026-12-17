@@ -128,6 +128,13 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     }
 </#if>
 
+<#list (aggregate.naturalKeys![]) as key>
+    @Override
+    public Optional<${aggregate.name}> ${key.method}(String ${key.name}) {
+        return repository.findFirstBy${key.name?cap_first}(${key.name}).map(this::toDomain);
+    }
+
+</#list>
     private ${aggregate.name} toDomain(${aggregate.name}Entity entity) {
         return new ${aggregate.name}(
                 new ${aggregate.name}Id(entity.getId())<#if safeFields?has_content>,</#if>

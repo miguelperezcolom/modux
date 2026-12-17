@@ -1,0 +1,68 @@
+---
+# A stay found by its locator (a natural key, not its id) and annulled by an operation that is only a
+# lifecycle transition: neither needs a hook. Pinned by NaturalKeyAndTransitionGenerationTest.
+projects:
+- id: "estancias"
+  name: "Estancias"
+  outputPath: "out"
+  packageName: "com.ejemplo.estancias"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "NONE"
+  defaultLocale: "es"
+  serviceIds: ["svc-frontoffice"]
+services:
+- id: "svc-frontoffice"
+  name: "Frontoffice"
+  port: 8083
+  moduleIds: ["mod-frontoffice"]
+boundedContexts:
+- id: "bc-frontoffice"
+  name: "Frontoffice"
+  subdomainType: "SUPPORTING"
+  aggregateIds: ["agg-estancia"]
+  useCaseIds: ["uc-anular-estancia"]
+modules:
+- {id: "mod-frontoffice", name: "Frontoffice", boundedContextId: "bc-frontoffice", main: true}
+aggregates:
+- id: "agg-estancia"
+  name: "Estancia"
+  modelId: "model-estancia"
+  persistenceType: "JPA"
+  idType: "LONG"
+  operations:
+  - {id: "op-anular", name: "anular", type: "CUSTOM"}
+  lifecycle:
+    stateField: "estado"
+    initialState: "Activa"
+    states: ["Activa", "Anulada"]
+    transitions:
+    - {id: "t-anular", fromState: "Activa", toState: "Anulada", operationId: "op-anular"}
+models:
+- id: "model-estancia"
+  name: "Estancia"
+  fields:
+  - {id: "f-est-localizador", name: "localizador", basicType: true, type: "string", identifier: true}
+  - {id: "f-est-hotel", name: "hotelCodigo", basicType: true, type: "string"}
+  - {id: "f-est-opera", name: "operaId", basicType: true, type: "string"}
+  - {id: "f-est-estado", name: "estado", basicType: true, type: "string", readOnly: true}
+- id: "model-anular-estancia"
+  name: "AnularEstancia"
+  fields:
+  - {id: "f-ane-localizador", name: "localizador", basicType: true, type: "string"}
+- id: "model-anulacion"
+  name: "Anulacion"
+  fields:
+  - {id: "f-an-localizador", name: "localizador", basicType: true, type: "string"}
+  - {id: "f-an-hotel", name: "hotelCodigo", basicType: true, type: "string"}
+  - {id: "f-an-opera", name: "operaId", basicType: true, type: "string"}
+useCases:
+- id: "uc-anular-estancia"
+  name: "AnularEstancia"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-anular-estancia"
+  outputModelId: "model-anulacion"
+  steps:
+  - {id: "s-leer", name: "Leer", type: "ReadAggregate", aggregateId: "agg-estancia"}
+  - {id: "s-anular", name: "Anular", type: "CallAggregateOperation", aggregateId: "agg-estancia", operationId: "op-anular"}
+  - {id: "s-guardar", name: "Guardar", type: "SaveAggregate", aggregateId: "agg-estancia"}

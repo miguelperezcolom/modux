@@ -138,7 +138,17 @@ checkInvariants();
     <#assign operationName = operation.name?uncap_first>
     <#assign operationNameCap = operation.name?cap_first>
 
-    <#if operation.type == "CUSTOM">
+    <#if operation.type == "CUSTOM" && (operation.pureTransition!false)>
+        /** «${operation.name}»: a lifecycle transition, nothing else. */
+        public void ${operationName}() {
+        check${operationNameCap}Preconditions();
+<@transitionGuard operation/>
+<@transitionMove operation/>
+
+        checkInvariants();
+        }
+
+    <#elseif operation.type == "CUSTOM">
         <#assign withInput = (operation.hasInput!false)>
         public void ${operationName}(${operationNameCap}${aggregate.name}Operation operation<#if withInput>, ${operationNameCap}${aggregate.name}Operation.Input input</#if>) {
         check${operationNameCap}Preconditions();
