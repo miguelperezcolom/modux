@@ -48,6 +48,8 @@ spring:
         oauth2:
             resourceserver:
                 jwt:
+                    # Accept only tokens meant for this service (exchanged for it, e.g. by Baton's
+                    # api-mcp on behalf of a person): SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=<client>
                     issuer-uri: ${idp.issuer}
                     jwk-set-uri: ${backchannel}/protocol/openid-connect/certs
             client:

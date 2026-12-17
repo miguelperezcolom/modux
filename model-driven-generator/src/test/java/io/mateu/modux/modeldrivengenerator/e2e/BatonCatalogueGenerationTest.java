@@ -142,6 +142,41 @@ class BatonCatalogueGenerationTest {
         assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Clasificador"));
     }
 
+    /**
+     * With an identity provider, the tools run on behalf of the person (owner decision 2026-12-17): the
+     * MCP entry asks for a token for api-mcp (in a workflow: for the process's initiator), and api-mcp
+     * exchanges it for the service instead of using the system identity.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void withAnIdentityProviderToolsRunOnBehalfOfThePerson(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        Files.writeString(model, MODEL.formatted(output) + """
+                identityProviders:
+                - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
+                uiAdapters:
+                - {id: ui, name: Recepcion, serviceId: svc, identityProviderId: idp, appType: APP}
+                """);
+        repository.loadFrom(model.toString());
+
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+
+        var yaml = new YAMLMapper();
+        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
+        assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "TOKEN_EXCHANGE")
+                .containsEntry("tokenUrl", "https://sso.acme.test/realms/hotel/protocol/openid-connect/token")
+                .containsEntry("clientId", "baton-api-mcp").containsEntry("audience", "reservas");
+        assertThat(api).containsEntry("credentialEnv", "BATON_API_MCP_CLIENT_SECRET");
+        // the roles are still the tool's: now checked against the person's
+        var alta = ((List<Map<String, Object>>) api.get("tools")).stream()
+                .filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
+        assertThat(alta).containsEntry("requiredRoles", List.of("RECEPCION"));
+        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
+        assertThat(mcp).containsEntry("callerToken", "EXCHANGE").containsEntry("tokenAudience", "baton-api-mcp");
+        assertThat(Files.readString(output.resolve("baton/README.md"))).contains("on behalf of the person");
+    }
+
     /** A workflow with nothing but an agent: the context that publishes its trigger event hosts it. */
     @Test
     void anAgentOnlyWorkflowLivesWithItsTriggerEvent(@TempDir Path tmp) throws Exception {
