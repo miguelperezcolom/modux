@@ -1,3 +1,14 @@
+<#-- a person's token carries, in its audience, every service (each takes only tokens meant for it) and,
+     with agents, Baton's runtime and api-mcp (which exchange it to act on behalf of that person) -->
+<#assign audiences = appClients?map(a -> a.clientId) + (baton!false)?then(["baton-agent", "baton-api-mcp"], [])>
+<#macro audienceMappers names>
+      "protocolMappers": [
+<#list names as n>
+        { "name": "${n?json_string} audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "${n?json_string}", "access.token.claim": "true", "id.token.claim": "false" } }<#sep>,</#sep>
+</#list>
+      ]
+</#macro>
 {
   "realm": "${idp.realm?json_string}",
   "enabled": true,
@@ -7,6 +18,9 @@
 <#list roles as r>
       { "name": "${r?json_string}" }<#sep>,</#sep>
 </#list>
+<#if baton!false>
+      <#if roles?has_content>,</#if>{ "name": "workflow-agent-executor", "description": "EventConductor and Baton's durable worker: the published workflow agents." }
+</#if>
     ]
   },
   "users": [
@@ -22,6 +36,14 @@
       "realmRoles": ["${r?json_string}"]
     }<#sep>,</#sep>
 </#list>
+<#if baton!false>
+    <#if roles?has_content>,</#if>{
+      "username": "service-account-workflow-agent-executor",
+      "enabled": true,
+      "serviceAccountClientId": "workflow-agent-executor",
+      "realmRoles": ["workflow-agent-executor"]
+    }
+</#if>
   ],
   "clients": [
 <#if hasShell>
@@ -33,8 +55,9 @@
       "rootUrl": "http://localhost:8088",
       "redirectUris": ["http://localhost:8088/*", "http://localhost:8100/*"],
       "webOrigins": ["+"],
-      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" }
-    }<#if appClients?has_content>,</#if>
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+<@audienceMappers audiences/>
+    }<#if appClients?has_content || (baton!false)>,</#if>
 </#if>
 <#list appClients as a>
     {
@@ -45,8 +68,50 @@
       "rootUrl": "http://localhost:${a.port?c}",
       "redirectUris": ["http://localhost:${a.port?c}/*", "http://localhost:8088/_${a.clientId?json_string}/*", "http://localhost:8088/*"],
       "webOrigins": ["+"],
-      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" }
+      "attributes": { "pkce.code.challenge.method": "S256", "post.logout.redirect.uris": "+" },
+<@audienceMappers audiences/>
     }<#sep>,</#sep>
 </#list>
+<#if baton!false>
+    <#if appClients?has_content>,</#if>
+    {
+      "clientId": "baton-agent",
+      "name": "Baton agent runtime: exchanges a person's token for one api-mcp alone accepts",
+      "publicClient": false,
+      "secret": "dev-baton-agent-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "attributes": { "standard.token.exchange.enabled": "true" },
+<@audienceMappers ["baton-api-mcp"]/>
+    },
+    {
+      "clientId": "baton-api-mcp",
+      "name": "Baton api-mcp: exchanges a person's token for one the service alone accepts (TOKEN_EXCHANGE)",
+      "publicClient": false,
+      "secret": "dev-baton-api-mcp-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "attributes": { "standard.token.exchange.enabled": "true" },
+<@audienceMappers appClients?map(a -> a.clientId)/>
+    },
+    {
+      "clientId": "workflow-agent-executor",
+      "name": "EventConductor's AGENT step and Baton's durable worker (exchanges for api-mcp on behalf of the process's initiator)",
+      "publicClient": false,
+      "secret": "dev-workflow-agent-executor-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": { "standard.token.exchange.enabled": "true" },
+      "protocolMappers": [
+        { "name": "workflow-agent-executor audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.custom.audience": "workflow-agent-executor", "access.token.claim": "true", "id.token.claim": "false" } },
+        { "name": "baton-api-mcp audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
+          "config": { "included.client.audience": "baton-api-mcp", "access.token.claim": "true", "id.token.claim": "false" } }
+      ]
+    }
+</#if>
   ]
 }

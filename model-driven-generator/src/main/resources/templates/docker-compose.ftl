@@ -53,6 +53,11 @@ services:
       # the browser meets keycloak at localhost:8080 (the tokens' issuer); the service, inside the network
       MODUX_IDP_BACKCHANNEL: http://keycloak:8080/realms/${localIdp.realm}
 </#if>
+<#if jwtAudiences?? && jwtAudiences[svc.name]??>
+      # only tokens meant for this service (its client in the audience: a person's from the system's
+      # login, or one exchanged for it, e.g. by Baton's api-mcp on behalf of a person)
+      SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: ${r"${"}${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_JWT_AUDIENCES:-${jwtAudiences[svc.name]}${r"}"}
+</#if>
 <#-- where the external systems it calls answer: override with the variable of the same name -->
 <#list (externalUrls![]) as x>
       ${x.envName}: ${r"${"}${x.envName}:-${x.url}${r"}"}
@@ -133,6 +138,13 @@ services:
 <#list procesos.connections as c>
       ${c.envName}: ${c.url}
 </#list>
+<#if workflowAgents??>
+      # a step done by an agent (AGENT): the agents Baton publishes, read as its workflow client
+      WORKFLOW_AGENTS_CATALOGUE_URL: ${r"${"}BATON_WORKFLOW_AGENTS_URL:-http://baton-control-plane:8110/internal/workflow-agents${r"}"}
+      WORKFLOW_AGENTS_TOKEN_URI: ${r"${"}BATON_TOKEN_URI:-${workflowAgents.tokenUri}${r"}"}
+      WORKFLOW_AGENTS_CLIENT_ID: ${r"${"}BATON_WORKFLOW_CLIENT_ID:-workflow-agent-executor${r"}"}
+      WORKFLOW_AGENTS_CLIENT_SECRET: ${r"${"}BATON_WORKFLOW_CLIENT_SECRET:-dev-workflow-agent-executor-secret${r"}"}
+</#if>
     volumes:
       - ./procesos/workflows:/workflows:ro
       - ./procesos/config:/config:ro
@@ -203,7 +215,8 @@ services:
   # the model's identity provider, on this machine: its realm (roles, one user per role, the
   # clients of the shell and the apps) is imported from ./keycloak on start
   keycloak:
-    image: quay.io/keycloak/keycloak:26.0
+    # 26.2+: standard token exchange (Baton acting on behalf of a person)
+    image: quay.io/keycloak/keycloak:26.4
     command: start-dev --import-realm
     ports:
       - "8080:8080"

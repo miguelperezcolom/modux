@@ -177,6 +177,54 @@ class BatonCatalogueGenerationTest {
         assertThat(Files.readString(output.resolve("baton/README.md"))).contains("on behalf of the person");
     }
 
+    /**
+     * The wiring the generator can write itself: the engine reads Baton's agents (AGENT step), every
+     * service takes only tokens meant for it, and the local realm has Baton's clients with token exchange.
+     */
+    @Test
+    @SuppressWarnings("unchecked")
+    void theComposeAndTheLocalRealmAreWiredForBaton(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        Files.writeString(model, MODEL.formatted(output) + """
+                identityProviders:
+                - {id: idp, name: Hotel, type: CORPORATE, issuer: "http://localhost:8080/realms/hotel"}
+                uiAdapters:
+                - {id: ui, name: Recepcion, serviceId: svc, identityProviderId: idp, appType: APP}
+                """);
+        repository.loadFrom(model.toString());
+
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+
+        var compose = Files.readString(output.resolve("docker-compose.yml"));
+        assertThat(compose).contains(
+                "WORKFLOW_AGENTS_CATALOGUE_URL: ${BATON_WORKFLOW_AGENTS_URL:-http://baton-control-plane:8110/internal/workflow-agents}",
+                "WORKFLOW_AGENTS_TOKEN_URI: ${BATON_TOKEN_URI:-http://keycloak:8080/realms/hotel/protocol/openid-connect/token}",
+                "WORKFLOW_AGENTS_CLIENT_ID: ${BATON_WORKFLOW_CLIENT_ID:-workflow-agent-executor}",
+                "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES: ${RESERVAS_JWT_AUDIENCES:-reservas}",
+                "quay.io/keycloak/keycloak:26.4");
+
+        Map<String, Object> realm = new ObjectMapper().readValue(output.resolve("keycloak/hotel-realm.json").toFile(), Map.class);
+        var clients = (List<Map<String, Object>>) realm.get("clients");
+        java.util.function.Function<String, Map<String, Object>> client = id -> clients.stream()
+                .filter(c -> id.equals(c.get("clientId"))).findFirst().orElseThrow(() -> new AssertionError("no client " + id));
+        java.util.function.Function<Map<String, Object>, List<Object>> audiences = c -> ((List<Map<String, Object>>) c.getOrDefault("protocolMappers", List.of()))
+                .stream().map(m -> ((Map<String, Object>) m.get("config")).getOrDefault("included.client.audience",
+                        ((Map<String, Object>) m.get("config")).get("included.custom.audience"))).toList();
+        // a person's token: for the service, and for Baton to exchange
+        assertThat(audiences.apply(client.apply("reservas"))).containsExactly("reservas", "baton-agent", "baton-api-mcp");
+        for (var id : List.of("baton-agent", "baton-api-mcp", "workflow-agent-executor")) {
+            assertThat((Map<String, Object>) client.apply(id).get("attributes")).containsEntry("standard.token.exchange.enabled", "true");
+        }
+        // api-mcp may ask for each service; the agent runtime and the workflow worker, for api-mcp
+        assertThat(audiences.apply(client.apply("baton-api-mcp"))).containsExactly("reservas");
+        assertThat(audiences.apply(client.apply("baton-agent"))).containsExactly("baton-api-mcp");
+        assertThat(audiences.apply(client.apply("workflow-agent-executor"))).containsExactly("workflow-agent-executor", "baton-api-mcp");
+        assertThat(client.apply("workflow-agent-executor")).containsEntry("serviceAccountsEnabled", true);
+        assertThat((List<Map<String, Object>>) realm.get("users")).anyMatch(u -> "workflow-agent-executor".equals(u.get("serviceAccountClientId"))
+                && ((List<?>) u.get("realmRoles")).contains("workflow-agent-executor"));
+    }
+
     /** A workflow with nothing but an agent: the context that publishes its trigger event hosts it. */
     @Test
     void anAgentOnlyWorkflowLivesWithItsTriggerEvent(@TempDir Path tmp) throws Exception {

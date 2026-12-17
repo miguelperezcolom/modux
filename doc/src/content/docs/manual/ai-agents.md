@@ -159,6 +159,13 @@ aiAgents:
 
 ### A workflow step done by an agent
 
+The generated `docker-compose.yml` points the workflow engine at Baton when a workflow has an agent
+step: `WORKFLOW_AGENTS_CATALOGUE_URL` (`BATON_WORKFLOW_AGENTS_URL`, by default
+`http://baton-control-plane:8110/internal/workflow-agents`), read with the client credentials of
+`workflow-agent-executor` at `BATON_TOKEN_URI` (by default the system's own Keycloak with a local
+identity provider, else Baton's).
+
+
 A step with **`agentId`** runs as EventConductor's `AGENT` step, executed by Baton: the step's
 `description` is the task, the trigger event's fields are the input, and the answer (JSON) lands in a
 process variable named after the step (`clasificar` below; read it with `json:parse(clasificar)`).
@@ -198,9 +205,18 @@ the agent works for**, never a service identity with roles of its own:
   - In an EventConductor workflow, it is **whoever started the process**: Baton's workflow worker
     exchanges the engine-signed task assertion (EventConductor task assertions) for the token.
   - api-mcp checks `requiredRoles` against that person's roles; the generated service validates the
-    token and the use case checks the roles again. Set
-    `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=<service client>` on the service so it takes
-    only tokens meant for it.
+    token and the use case checks the roles again. Each service takes only tokens meant for it: the
+    generated `docker-compose.yml` sets `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` to its
+    client (override with `<SERVICE>_JWT_AUDIENCES`).
+  - With a **local** identity provider, the generated realm (`keycloak/<realm>-realm.json`, Keycloak
+    26.4) has it all: a person's token carries every service and `baton-agent`/`baton-api-mcp` in its
+    audience; the confidential clients `baton-agent`, `baton-api-mcp` and `workflow-agent-executor`
+    (development secrets `dev-<client>-secret`) have standard token exchange, each allowed the
+    audience it asks for (the agent runtime and the workflow worker: api-mcp; api-mcp: each service);
+    the workflow client's service account has the role `workflow-agent-executor`. Checked against
+    Keycloak 26.4: user → `baton-agent` exchange for api-mcp → `baton-api-mcp` exchange for the
+    service, the person's roles kept at every hop. With an identity provider of your own, configure
+    the same there.
   - No token for the person (task assertions off in the engine, IdP not trusting the engine): the
     step fails; it never falls back to a service identity.
 - **Without an identity provider**, there is no person to act for: Baton calls the service as its
