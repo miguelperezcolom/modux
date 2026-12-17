@@ -17,6 +17,34 @@ import { LanguageController, t } from '../i18n/index.js';
 export class ModuxEditorConnected extends LitElement {
   /** Base URL of the editor API. */
   @property() base = '/modux/editor';
+  /**
+   * The server's editor-API session token (sent as `X-Modux-Token`). Leave unset and the component
+   * asks `${base}/session` for it — the server answers only same-origin pages and the origins it
+   * allows, so a foreign page cannot obtain it.
+   */
+  @property() token?: string;
+
+  private _tokenPromise?: Promise<string | undefined>;
+
+  private sessionToken(): Promise<string | undefined> {
+    if (this.token) return Promise.resolve(this.token);
+    this._tokenPromise ??= fetch(`${this.base}/session`)
+      .then(async (r) => (r.ok ? ((await r.json()) as { token?: string }).token : undefined))
+      .catch(() => undefined)
+      .then((t) => {
+        if (!t) this._tokenPromise = undefined; // retry on the next call
+        return t;
+      });
+    return this._tokenPromise;
+  }
+
+  /** fetch() against the editor API, carrying the session token. */
+  private async api(path: string, init: RequestInit = {}): Promise<Response> {
+    const token = await this.sessionToken();
+    const headers = new Headers(init.headers);
+    if (token) headers.set('X-Modux-Token', token);
+    return fetch(`${this.base}${path}`, { ...init, headers });
+  }
 
   readonly _i18n = new LanguageController(this, { root: true });
 
@@ -158,7 +186,7 @@ export class ModuxEditorConnected extends LitElement {
 
   private async pollVersion(): Promise<void> {
     try {
-      const res = await fetch(`${this.base}/version`);
+      const res = await this.api('/version');
       if (!res.ok) return;
       await this.onVersionSignal((await res.json()).version);
     } catch {
@@ -183,7 +211,7 @@ export class ModuxEditorConnected extends LitElement {
       this._writes--;
       if (this._writes === 0) {
         try {
-          const res = await fetch(`${this.base}/version`);
+          const res = await this.api('/version');
           if (res.ok) this._lastVersion = (await res.json()).version;
         } catch {
           /* transient — the next signal will sort it out */
@@ -221,9 +249,9 @@ export class ModuxEditorConnected extends LitElement {
   async reload(): Promise<void> {
     try {
       const [modelRes, layoutRes, versionRes] = await Promise.all([
-        fetch(`${this.base}/model`),
-        fetch(`${this.base}/layout`),
-        fetch(`${this.base}/version`),
+        this.api('/model'),
+        this.api('/layout'),
+        this.api('/version'),
       ]);
       if (!modelRes.ok) throw new Error(`GET ${this.base}/model → ${modelRes.status}`);
       this._model = await modelRes.json();
@@ -253,7 +281,7 @@ export class ModuxEditorConnected extends LitElement {
   private async postCommand(command: unknown): Promise<void> {
     await this.trackWrite(async () => {
       try {
-        const res = await fetch(`${this.base}/commands`, {
+        const res = await this.api('/commands', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(command),
@@ -271,7 +299,7 @@ export class ModuxEditorConnected extends LitElement {
           return;
         }
         // The server is the source of truth: re-read the projection.
-        const modelRes = await fetch(`${this.base}/model`);
+        const modelRes = await this.api('/model');
         if (modelRes.ok) this._model = await modelRes.json();
       } catch (err) {
         this.showToast(String(err));
@@ -286,7 +314,7 @@ export class ModuxEditorConnected extends LitElement {
     this._layoutTimer = window.setTimeout(() => {
       this._layoutDirty = false;
       void this.trackWrite(() =>
-        fetch(`${this.base}/layout`, {
+        this.api('/layout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this._layout),

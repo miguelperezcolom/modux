@@ -7,6 +7,13 @@ service:
   type: ClusterIP
   port: 8192
 
+# Editor API exposure. Every request but /version needs the X-Modux-Token session token, which
+# the editor fetches from /session (same-origin or allowedOrigins only). allowedHosts "*" accepts
+# any Host header (the DNS-rebinding guard matters only for a loopback-bound workstation server).
+editor:
+  allowedHosts: "*"
+  allowedOrigins: ""
+
 ingress:
   enabled: false
   className: ""

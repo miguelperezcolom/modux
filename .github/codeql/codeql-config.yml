@@ -1,0 +1,7 @@
+name: modux CodeQL config
+# The draw.io/mxGraph distribution under intellij-plugin/src/main/resources/drawio is vendored,
+# minified third-party code that modux serves unchanged inside the IDE webview. Its alerts are
+# upstream's to fix (we update the vendored copy instead), so it is not analysed here.
+paths-ignore:
+  - intellij-plugin/src/main/resources/drawio
+  - model-driven-generator/src/main/resources/static/modux-editor

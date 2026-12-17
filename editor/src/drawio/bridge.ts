@@ -157,6 +157,9 @@ export function fromMx(
 ): StratModel {
   const Ctor = DOMParserImpl ?? (globalThis as { DOMParser?: DOMParserCtor }).DOMParser;
   if (!Ctor) throw new Error('no DOMParser available — inject happy-dom in node');
+  // A draw.io diagram never declares a DTD. Refusing one up front rules out entity-expansion
+  // ("billion laughs") documents before any parser sees them.
+  if (/<!DOCTYPE|<!ENTITY/i.test(xml)) throw new Error('refusing a diagram that declares a DTD');
   const doc = new Ctor().parseFromString(xml, 'application/xml');
 
   const nodes: StratNode[] = [];

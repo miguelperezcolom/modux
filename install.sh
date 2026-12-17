@@ -34,7 +34,7 @@ else
   cat > "$BIN_DIR/modux" <<'LAUNCHER'
 #!/bin/sh
 # modux en contenedor: ~/.modux montado como home; añade -v para tus carpetas LOCAL
-exec docker run --rm -p "${MODUX_PORT:-8192}:8192" \
+exec docker run --rm -p "127.0.0.1:${MODUX_PORT:-8192}:8192" \
   -v "$HOME/.modux:/data/modux-home" \
   -e MODUX_HOME=/data/modux-home \
   modux:local "$@"

@@ -26,6 +26,13 @@ spec:
           ports:
             - containerPort: 8192
           env:
+            # behind a Service/ingress: probes and the ingress use their own Host headers
+            - name: MODUX_EDITOR_ALLOWED_HOSTS
+              value: {{ .Values.editor.allowedHosts | quote }}
+            {{- with .Values.editor.allowedOrigins }}
+            - name: MODUX_EDITOR_ALLOWED_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
             - name: MODUX_BOOTSTRAP_DB
               value: {{ include "modux.jdbcUrl" . | quote }}
           envFrom:

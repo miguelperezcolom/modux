@@ -86,7 +86,6 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEn
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowStepEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -116,7 +115,6 @@ import java.util.Optional;
  */
 @RestController
 @RequestMapping("/modux/editor")
-@CrossOrigin
 @RequiredArgsConstructor
 public class EditorApiController {
 

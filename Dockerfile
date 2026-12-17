@@ -17,5 +17,8 @@ RUN chmod +x /app/entrypoint.sh && chown -R modux /app
 USER modux
 # /data persiste el home de modux (catálogo de repositorios, checkouts)
 VOLUME /data
+# Inside the container the server must listen on every interface; publish it as 127.0.0.1:8192:8192
+# on a workstation. The editor API still requires its session token (MODUX_EDITOR_TOKEN or random).
+ENV MODUX_BIND_ADDRESS=0.0.0.0
 EXPOSE 8192
 ENTRYPOINT ["/app/entrypoint.sh"]
