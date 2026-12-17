@@ -1,0 +1,34 @@
+name: Dependency review
+
+# Every pull request: refuse a new or changed dependency with a known vulnerability of high or
+# critical severity, or with a licence outside the allow-list. The allow-list is what the repository
+# already ships with (GitHub's dependency graph, 2026-12-17), all compatible with Modux's MIT licence:
+# permissive licences, the weak copylefts of libraries used unmodified (EPL, MPL, LGPL — sharp's
+# libvips in the docs site) and OFL for bundled fonts. Strong copyleft (GPL, AGPL), source-available
+# and non-commercial licences are not on it. Part of the secure development lifecycle.
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  dependency-review:
+    name: Dependency review
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          license-check: true
+          vulnerability-check: true
+          comment-summary-in-pr: on-failure
+          allow-licenses: >-
+            MIT, MIT-0, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, 0BSD, Zlib, Unlicense, CC0-1.0,
+            CC-BY-4.0, BlueOak-1.0.0, Python-2.0, PSF-2.0, UPL-1.0, EPL-1.0, EPL-2.0, MPL-2.0,
+            CDDL-1.0, CDDL-1.1, LGPL-2.0-only, LGPL-2.1-only, LGPL-2.1-or-later, LGPL-3.0-only,
+            LGPL-3.0-or-later, GPL-2.0-only WITH Classpath-exception-2.0, OFL-1.1, Unicode-3.0,
+            Unicode-DFS-2016, W3C, BSL-1.0, HTMLTIDY
