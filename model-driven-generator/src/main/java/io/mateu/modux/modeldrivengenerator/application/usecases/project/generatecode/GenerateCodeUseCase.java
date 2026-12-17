@@ -4598,6 +4598,9 @@ public class GenerateCodeUseCase {
                                     .asyncApi(inventory, service, models))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
+    }
+
+    /**
      * The test doubles of the external systems ({@code doubles/}): one WireMock mappings file per
      * gateway, from its operations and output models plus what it declares ({@code testDouble}),
      * and {@code doubles/gateways.json} — the gateway configuration that points the services at a
