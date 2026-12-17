@@ -138,8 +138,7 @@ model has agents, generation writes Baton's catalogue entries (its GitOps format
 - **`api-<service>.yaml`** (`kind: apimcp`) — the service's REST use cases as MCP tools, with an
   inline OpenAPI document. A tool carries the roles the use case allows (`requiredRoles`); only the
   use cases offered to AI are exposed (`exposedAsMcp`, or allowed to an agent), the rest are listed
-  with `exposed: false`. Baton calls the service as its system user (`MODUX_SYSTEM_PASSWORD`), as
-  the workflow engine does.
+  with `exposed: false`. Who Baton calls the service as is below ("On behalf of the person").
 - **`mcp-<service>.yaml`** (`kind: mcp`) — the MCP server an agent names to reach those tools:
   Baton's api-mcp serving the API (`http://api-mcp:8113/api-<service>/mcp`; adjust the host to your
   Baton).
@@ -187,5 +186,23 @@ in its variable. Two things learnt there are now generated:
   `Categoria` for `categoria`, and the schema rejects it);
 - agents name the `mcp-<service>` entry, not the API entry.
 
-A tool keeps the roles of its use case (`requiredRoles`): an agent in a workflow calls it with the
-workflow worker's identity, which must carry one of those roles in your IdP, or the call is refused.
+### On behalf of the person
+
+A tool keeps the roles of its use case (`requiredRoles`), and they are checked against **the person
+the agent works for**, never a service identity with roles of its own:
+
+- **With an identity provider in the model**, `mcp-<service>` asks for a token for api-mcp
+  (`callerToken: EXCHANGE`, `tokenAudience: baton-api-mcp`) and `api-<service>` is called with
+  `TOKEN_EXCHANGE` (api-mcp's client `baton-api-mcp`, audience = the service's client).
+  - In a chat, that person is the user.
+  - In an EventConductor workflow, it is **whoever started the process**: Baton's workflow worker
+    exchanges the engine-signed task assertion (EventConductor task assertions) for the token.
+  - api-mcp checks `requiredRoles` against that person's roles; the generated service validates the
+    token and the use case checks the roles again. Set
+    `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=<service client>` on the service so it takes
+    only tokens meant for it.
+  - No token for the person (task assertions off in the engine, IdP not trusting the engine): the
+    step fails; it never falls back to a service identity.
+- **Without an identity provider**, there is no person to act for: Baton calls the service as its
+  system user (`MODUX_SYSTEM_PASSWORD`), and a tool restricted to roles is refused unless that user
+  holds them.

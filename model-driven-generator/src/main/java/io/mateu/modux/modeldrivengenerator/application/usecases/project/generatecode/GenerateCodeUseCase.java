@@ -4789,6 +4789,9 @@ public class GenerateCodeUseCase {
         var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
         var apiOfUseCase = new java.util.HashMap<String, String>();
         createDir(project.outputPath(), "baton/catalogue");
+        // with an identity provider, tools run on behalf of the person (their roles); without one, as the system user
+        var batonIdp = idpFor(project).orElse(null);
+        var batonClients = batonIdp == null ? List.<Map<String, Object>>of() : keycloakAppClients(effectiveServices(project));
         for (var service : services) {
             var tools = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue.Tool>();
             for (var bc : deployedUnits(service)) {
@@ -4819,10 +4822,18 @@ public class GenerateCodeUseCase {
             var entry = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
                     .api(serviceName(service), "http://" + slug + ":" + port, systemUserOf(project),
                             tools, models);
-            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(entry)),
-                    "workflow-definition-json.ftl", "baton/catalogue/" + entry.get("id") + ".yaml");
             var mcp = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
                     .mcp(serviceName(service), "http://api-mcp:8113");
+            if (batonIdp != null) {
+                var client = batonClients.stream().filter(c -> service.id().equals(c.get("serviceId")))
+                        .map(c -> String.valueOf(c.get("clientId"))).findFirst().orElse(slug);
+                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
+                        .onBehalfOfThePerson(entry, String.valueOf(batonIdp.get("issuer")), client);
+                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
+                        .onBehalfOfThePerson(mcp);
+            }
+            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(entry)),
+                    "workflow-definition-json.ftl", "baton/catalogue/" + entry.get("id") + ".yaml");
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(mcp)),
                     "workflow-definition-json.ftl", "baton/catalogue/" + mcp.get("id") + ".yaml");
         }
@@ -4854,7 +4865,19 @@ public class GenerateCodeUseCase {
                   serving the API (`http://api-mcp:8113/api-<service>/mcp`; change the host if yours differs).
                 - `api-<service>.yaml`: the service's REST use cases as MCP tools. Only those the model offers
                   to AI (MCP use cases, or ones an agent may call) are exposed; the rest are listed, not offered.
-                  Baton calls them as the system user: set `MODUX_SYSTEM_PASSWORD` in the control plane.
+                  Who Baton calls them as:
+                  - **With an identity provider in the model: on behalf of the person.** The MCP entry has
+                    `callerToken: EXCHANGE` (audience `baton-api-mcp`): in a chat, the user's token exchanged;
+                    in an EventConductor workflow, a token for the person who started the process (the
+                    engine's task assertion, exchanged by Baton's workflow worker). api-mcp checks each
+                    tool's `requiredRoles` against that person's roles, then exchanges the token for the
+                    service (`TOKEN_EXCHANGE`, secret in `BATON_API_MCP_CLIENT_SECRET`); the service
+                    validates it and the use case checks the roles again. Set
+                    `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES=<service client>` on the service so
+                    it accepts only tokens meant for it. The IdP needs: token exchange on `baton-api-mcp` and
+                    on Baton's workflow client, and (for workflows) the engine's JWKS as a trusted issuer.
+                  - **Without one: as the system user** (`MODUX_SYSTEM_PASSWORD` in the control plane). A tool
+                    restricted to roles is then refused unless the system user has them.
                 - `agent-<name>.yaml`: the model's agents. One with an output model has an `outputSchema` and is
                   published to EventConductor: a workflow step it does runs as an `AGENT` step.
 

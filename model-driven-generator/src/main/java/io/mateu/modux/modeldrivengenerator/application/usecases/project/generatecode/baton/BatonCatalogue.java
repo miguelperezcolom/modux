@@ -61,6 +61,38 @@ public final class BatonCatalogue {
         return entry;
     }
 
+    /** Baton api-mcp's client at the identity provider: the audience tools are called with, and who exchanges for the API. */
+    public static final String API_MCP_CLIENT = "baton-api-mcp";
+
+    /**
+     * With an identity provider, tools are called <b>on behalf of the person</b>: the MCP server entry
+     * asks for a token for api-mcp ({@code callerToken: EXCHANGE}: in a chat, the user's token exchanged;
+     * in a durable workflow, a token for the process's initiator, from the engine's task assertion), so
+     * api-mcp checks the tool's {@code requiredRoles} against that person's roles.
+     */
+    public static Map<String, Object> onBehalfOfThePerson(Map<String, Object> mcp) {
+        mcp.put("callerToken", "EXCHANGE");
+        mcp.put("tokenAudience", API_MCP_CLIENT);
+        return mcp;
+    }
+
+    /**
+     * With an identity provider, api-mcp calls the service with the person's token exchanged for the
+     * service ({@code TOKEN_EXCHANGE}, audience = the service's client): the service validates it and
+     * the use case checks the person's roles. Never the system identity.
+     *
+     * @param issuer        the identity provider's issuer (Keycloak: {@code https://host/realms/<realm>})
+     * @param serviceClient the service's client id at the identity provider (its audience)
+     */
+    public static Map<String, Object> onBehalfOfThePerson(Map<String, Object> api, String issuer, String serviceClient) {
+        api.put("auth", ordered("type", "TOKEN_EXCHANGE",
+                "tokenUrl", issuer.replaceAll("/+$", "") + "/protocol/openid-connect/token",
+                "clientId", API_MCP_CLIENT, "audience", serviceClient));
+        // api-mcp's own client secret, for the exchange; never in the repository
+        api.put("credentialEnv", "BATON_API_MCP_CLIENT_SECRET");
+        return api;
+    }
+
     public static String agentId(String agentName) {
         return slug(agentName);
     }
