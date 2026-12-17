@@ -134,7 +134,7 @@ class BatonCatalogueGenerationTest {
         // the next use case takes what the agent answered (peticion) from its JSON, the rest as before
         var atender = java.util.stream.StreamSupport.stream(steps.spliterator(), false)
                 .filter(s -> s.get("id").asText().equals("atender")).findFirst().orElseThrow();
-        assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${clasificar.peticion}");
+        assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${json:parse(clasificar).peticion}");
         assertThat(atender.get("http").get("body").get("reservaId").asText()).isEqualTo("${reservaId}");
 
         // an agent with no structured answer cannot do a step: the lint says why
