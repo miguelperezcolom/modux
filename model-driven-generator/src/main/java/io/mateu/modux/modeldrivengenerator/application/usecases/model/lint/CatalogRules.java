@@ -47,6 +47,10 @@ import java.util.function.Function;
  *       lists it; unlisted it vanishes, listed twice it is generated twice.</li>
  *   <li>{@code java-type-name}: names that become Java type names must be Java identifiers.</li>
  *   <li>{@code legacy-orchestration}: sagas and processes are expressed as workflows now.</li>
+ *   <li>{@code mapping-transform}: a mapping transformation of the closed catalog that cannot
+ *       generate (no pattern, a template naming a field the source lacks…).</li>
+ *   <li>{@code mapping-embedded-code}: Java written into a mapping — the model should hold
+ *       definitions; a transformation of the catalog says the same without code.</li>
  * </ul>
  */
 public final class CatalogRules {
@@ -59,6 +63,7 @@ public final class CatalogRules {
         findings.addAll(contextMembership(elements));
         findings.addAll(javaTypeNames(elements));
         findings.addAll(legacyOrchestration(elements));
+        findings.addAll(mappingTransforms(elements));
         return findings;
     }
 
@@ -282,6 +287,77 @@ public final class CatalogRules {
                 findings.add(new LintFinding("legacy-orchestration", LintSeverity.WARNING, "Process", process.id(), process.name(),
                         "Processes are legacy: express it as a Workflow — automated steps with targetUseCaseId,"
                                 + " human steps with roleId, deadline and formPageId."));
+            }
+        }
+        return findings;
+    }
+
+    // --- mapping-transform / mapping-embedded-code -------------------------------------------
+
+    static List<LintFinding> mappingTransforms(java.util.Collection<?> elements) {
+        var findings = new ArrayList<LintFinding>();
+        var models = new java.util.HashMap<String, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity>();
+        for (var element : elements) {
+            if (element instanceof io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity model) {
+                models.put(model.id(), model);
+            }
+        }
+        for (var element : elements) {
+            if (!(element instanceof io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingEntity mapping)
+                    || mapping.rules() == null) continue;
+            var source = models.get(mapping.sourceModelId());
+            var target = models.get(mapping.targetModelId());
+            var sourceFields = source == null || source.fields() == null
+                    ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>of() : source.fields();
+            var targetFields = target == null || target.fields() == null
+                    ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>of() : target.fields();
+            for (var rule : mapping.rules()) {
+                var sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
+                var tf = targetFields.stream().filter(f -> f.id() != null && f.id().equals(rule.targetFieldId())).findFirst().orElse(null);
+                var where = "Rule '" + rule.id() + "'" + (tf != null ? " (→ " + tf.name() + ")" : "") + ": ";
+                // paths through nested models: every step must exist, and only models can be entered
+                if (rule.sourcePath() != null && !rule.sourcePath().isBlank() && source != null) {
+                    var resolved = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingPaths
+                            .resolve(source, rule.sourcePath(), models);
+                    if (resolved.error() != null) {
+                        findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR, "ModelMapping", mapping.id(),
+                                mapping.name(), where + "sourcePath '" + rule.sourcePath() + "': " + resolved.error()));
+                    } else {
+                        sf = resolved.resolved().get().leaf();
+                    }
+                }
+                if (rule.targetPath() != null && !rule.targetPath().isBlank() && target != null) {
+                    var resolved = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingPaths
+                            .resolve(target, rule.targetPath(), models);
+                    if (resolved.error() != null) {
+                        findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR, "ModelMapping", mapping.id(),
+                                mapping.name(), where + "targetPath '" + rule.targetPath() + "': " + resolved.error()));
+                    } else {
+                        tf = resolved.resolved().get().leaf();
+                        where = "Rule '" + rule.id() + "' (→ " + rule.targetPath() + "): ";
+                    }
+                }
+                if (rule.expressions() == null) continue;
+                final var sfFinal = sf;
+                final var tfFinal = tf;
+                final var whereFinal = where;
+                for (var e : rule.expressions()) {
+                    if (e.transform() != null) {
+                        io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingTransforms
+                                .problem(e.transform(), e.argument(), sfFinal, tfFinal == null ? null : tfFinal.type(), sourceFields)
+                                .ifPresent(problem -> findings.add(new LintFinding("mapping-transform", LintSeverity.ERROR,
+                                        "ModelMapping", mapping.id(), mapping.name(), whereFinal + problem)));
+                    }
+                    var code = new ArrayList<String>();
+                    if (e.inputExpression() != null && !e.inputExpression().isBlank()) code.add("inputExpression");
+                    if (e.transform() == null && e.outputExpression() != null && !e.outputExpression().isBlank()) code.add("outputExpression");
+                    if (!code.isEmpty()) {
+                        findings.add(new LintFinding("mapping-embedded-code", LintSeverity.WARNING, "ModelMapping", mapping.id(),
+                                mapping.name(), where + String.join(" and ", code) + " is Java written into the model: it ties it"
+                                        + " to one language and runs whatever it says. Prefer a transform of the catalog (FORMAT_DATE,"
+                                        + " PARSE_DATE, SCALE, TEMPLATE, CONSTANT, DEFAULT, UPPER, LOWER, TRIM) with its argument."));
+                    }
+                }
             }
         }
         return findings;

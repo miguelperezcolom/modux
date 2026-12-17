@@ -31,6 +31,13 @@ public class ImportAsyncApiMojo extends AbstractMojo {
     @Parameter(property = "modux.filePath", required = true)
     private String filePath;
 
+    /**
+     * The contract is the producer's (a provider's, as published): what it sends becomes a
+     * subscription of this context. By default the contract describes this context itself.
+     */
+    @Parameter(property = "modux.asConsumer", defaultValue = "false")
+    private boolean asConsumer;
+
     @Override
     public void execute() throws MojoExecutionException {
         getLog().info("Modux import-asyncapi: " + filePath);
@@ -43,7 +50,7 @@ public class ImportAsyncApiMojo extends AbstractMojo {
 
         try (var ctx = ModuxContext.create()) {
             ctx.getBean(ImportAsyncApiUseCase.class)
-               .handle(new ImportAsyncApiCommand(boundedContextId, filePath));
+               .handle(new ImportAsyncApiCommand(boundedContextId, filePath, asConsumer));
         } catch (Exception e) {
             throw new MojoExecutionException("AsyncAPI import failed: " + e.getMessage(), e);
         }

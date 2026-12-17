@@ -21,11 +21,9 @@
 #     los ACLs del ERP y del CRM (HTTP_CALL), con reintentos y compensación.
 #   - EventConductor ORQUESTA, no traduce: toda traducción vive en los ACLs, y
 #     los mismos casos de uso sirven a la parte síncrona y a la asíncrona.
-#
-# Provisional: ConfirmarReserva publica ReservaConfirmada con un paso
-# PublishDomainEvent. Lo correcto (docs/ontology, DEC-02) es que el evento lo
-# emita el agregado al confirmar; el generador aún no publica desde el
-# agregado (hueco G-EV), así que hoy es la única forma de que salga.
+#   - El evento ReservaConfirmada lo registra el agregado (su operación
+#     `confirmar`, de tipo CREATE) y el caso de uso lo despacha tras guardar
+#     (docs/ontology, DEC-02). No hay ni una línea escrita a mano.
 #
 # Generar el proyecto:
 #   modux --modux.model-file=sample/patterns/ipaas/model-driven-store.yaml \
@@ -132,6 +130,13 @@ aggregates:
   modelId: "model-reserva"
   persistenceType: "JPA"
   idType: "LONG"
+  operations:
+  # Nace confirmada: la operación CREATE es su factoría, y es ella la que registra el evento
+  - id: "op-confirmar"
+    name: "confirmar"
+    type: "CREATE"
+    steps:
+    - {id: "op-confirmar-evento", name: "Confirmada", type: "PublishDomainEvent", domainEventId: "ev-reserva-confirmada"}
 
 models:
 # ── Modelo canónico (el que hablan el núcleo y los ACLs hacia dentro) ───────
@@ -237,9 +242,9 @@ useCases:
   steps:
   # SÍNCRONO: sin habitación bloqueada no hay reserva; espera la respuesta del ACL
   - {id: "step-bloquear", name: "BloquearHabitacion", type: "CallUseCase", useCaseId: "uc-bloquear-habitacion"}
+  # La reserva nace de lo que hay a mano (el comando y el bloqueo); guardarla despacha su evento
+  - {id: "step-confirmar", name: "Confirmar", type: "CallAggregateOperation", aggregateId: "agg-reserva", operationId: "op-confirmar"}
   - {id: "step-guardar", name: "GuardarReserva", type: "SaveAggregate", aggregateId: "agg-reserva"}
-  # Provisional (G-EV): debería emitirlo el agregado
-  - {id: "step-publicar", name: "PublicarConfirmacion", type: "PublishDomainEvent", domainEventId: "ev-reserva-confirmada"}
 
 # ── ACL hoteles ─────────────────────────────────────────────────────────────
 - id: "uc-bloquear-habitacion"
@@ -335,6 +340,8 @@ gateways:
   - {id: "op-registrar-interaccion", name: "registrarInteraccion", httpMethod: "POST", path: "/interactions", inputModelId: "model-crm-interaccion"}
 
 # ── Traducciones: el corazón de cada ACL ────────────────────────────────────
+# Sin código: cada regla copia su campo o lo transforma con el catálogo cerrado
+# (FORMAT_DATE, SCALE, TEMPLATE…), que el generador traduce.
 modelMappings:
 - id: "mm-bloqueo-a-hotel"
   name: "BloqueoAHotel"
@@ -343,8 +350,8 @@ modelMappings:
   rules:
   - {id: "r-bh-ref", sourceFieldId: "f-blq-localizador", targetFieldId: "f-hb-ref"}
   - {id: "r-bh-htl", sourceFieldId: "f-blq-hotel", targetFieldId: "f-hb-htl"}
-  - {id: "r-bh-chkin", sourceFieldId: "f-blq-entrada", targetFieldId: "f-hb-chkin", expressions: [{id: "x-bh-chkin", outputExpression: "source.fechaEntrada().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)"}]}
-  - {id: "r-bh-chkout", sourceFieldId: "f-blq-salida", targetFieldId: "f-hb-chkout", expressions: [{id: "x-bh-chkout", outputExpression: "source.fechaSalida().format(java.time.format.DateTimeFormatter.BASIC_ISO_DATE)"}]}
+  - {id: "r-bh-chkin", sourceFieldId: "f-blq-entrada", targetFieldId: "f-hb-chkin", expressions: [{id: "x-bh-chkin", transform: "FORMAT_DATE", argument: "yyyyMMdd"}]}
+  - {id: "r-bh-chkout", sourceFieldId: "f-blq-salida", targetFieldId: "f-hb-chkout", expressions: [{id: "x-bh-chkout", transform: "FORMAT_DATE", argument: "yyyyMMdd"}]}
 - id: "mm-hotel-a-bloqueo"
   name: "HotelABloqueo"
   sourceModelId: "model-hotel-bloqueo-resp"
@@ -358,15 +365,15 @@ modelMappings:
   rules:
   - {id: "r-fe-doc", sourceFieldId: "f-fac-localizador", targetFieldId: "f-erp-doc"}
   - {id: "r-fe-cust", sourceFieldId: "f-fac-cliente", targetFieldId: "f-erp-cust"}
-  - {id: "r-fe-cents", sourceFieldId: "f-fac-importe", targetFieldId: "f-erp-cents", expressions: [{id: "x-fe-cents", outputExpression: "source.importe().movePointRight(2).intValueExact()"}]}
+  - {id: "r-fe-cents", sourceFieldId: "f-fac-importe", targetFieldId: "f-erp-cents", expressions: [{id: "x-fe-cents", transform: "SCALE", argument: "2"}]}
 - id: "mm-aviso-a-crm"
   name: "AvisoACrm"
   sourceModelId: "model-aviso"
   targetModelId: "model-crm-interaccion"
   rules:
-  - {id: "r-ac-subject", sourceFieldId: "f-av-localizador", targetFieldId: "f-crm-subject", expressions: [{id: "x-ac-subject", outputExpression: "\"Reserva \" + source.localizador() + \" confirmada\""}]}
+  - {id: "r-ac-subject", sourceFieldId: "f-av-localizador", targetFieldId: "f-crm-subject", expressions: [{id: "x-ac-subject", transform: "TEMPLATE", argument: "Reserva {localizador} confirmada"}]}
   - {id: "r-ac-contact", sourceFieldId: "f-av-email", targetFieldId: "f-crm-contact"}
-  - {id: "r-ac-body", sourceFieldId: "f-av-cliente", targetFieldId: "f-crm-body", expressions: [{id: "x-ac-body", outputExpression: "\"Hola \" + source.nombreCliente() + \", tu reserva está confirmada.\""}]}
+  - {id: "r-ac-body", sourceFieldId: "f-av-cliente", targetFieldId: "f-crm-body", expressions: [{id: "x-ac-body", transform: "TEMPLATE", argument: "Hola {nombreCliente}, tu reserva está confirmada."}]}
 
 # ── La parte asíncrona: EventConductor orquesta, los ACLs traducen ─────────
 workflows:

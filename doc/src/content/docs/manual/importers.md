@@ -54,6 +54,16 @@ They write into the project's model: `modux/` (or `.modux/` when there is no `mo
 `-Dmodux.modelPath=…` points them elsewhere.
 
 `serviceId` is optional. When provided, the gateway is automatically added to the service's `gatewayIds` list.
+
+`operations` imports only the operations an integration uses — by `operationId` or as `METHOD /path`,
+separated by commas — and only the models they reach, nested ones included. Big specs need it: Oracle
+Hospitality's reservation API alone has hundreds of operations. A name that matches no operation fails
+the import.
+
+```bash
+mvn modux:import-openapi -Dmodux.filePath=apis/opera-rsv.json \
+  -Dmodux.operations="postReservation,DELETE /hotels/{hotelId}/reservations/{reservationId}"
+```
 The gateway is written to the repository's model (`modux/`, or `.modux/` when there is no
 `modux/`), like every other goal; `-Dmodux.modelPath` points it elsewhere.
 
@@ -85,11 +95,33 @@ Modux creates:
 
 ### Typed request/response models
 
-Each operation's `inputModelId` and `outputModelId` are wired to the models derived from its request body and `2xx` response schema (a `$ref`, or an array of `$ref` for list responses). The generated gateway adapter then exposes **typed methods** instead of untyped stubs.
+Each operation's `inputModelId` and `outputModelId` are wired to the models derived from its request body and `2xx` response schema (a `$ref`, or an array of `$ref` for list responses). The generated gateway adapter then exposes **typed methods** instead of untyped stubs. A field that is another schema becomes that model's record, and an array of one a typed list
+(`List<Reservation>`), so nested bodies travel as they are; [model mappings](/manual/model-mappings/)
+reach into them with paths.
+
+### Real-world specs
+
+Published specs are rarely tidy; the importer reads them as they are (Oracle Hospitality's, Swagger 2.0
+with hundreds of schemas, imports and generates without touching it):
+
+- A reference wrapped in `allOf` to attach an example is the reference.
+- A schema that is only a list of another one is not a model: a field pointing at it is a list.
+- Shared parameters (`$ref`) are resolved. Credentials are not arguments: an `Authorization` header and
+  an application/API key header become the gateway's auth (read from configuration), and optional
+  headers shared by the whole API (a trace id, a locale) are left out.
+- A field whose name is not a Java identifier (`package`, `x-rate`) gets a safe Java name and keeps
+  its own on the wire.
+- A field the spec leaves untyped (an inline object, an array of plain values) keeps the JSON it
+  receives as text instead of failing the answer.
+- Request bodies leave out empty fields.
 
 ### Path and query parameters
 
 OpenAPI `path`, `query`, `header` and `cookie` parameters are captured per operation and become typed method arguments. The generated adapter binds them automatically: path placeholders (e.g. `/pets/{petId}`) and query parameters are expanded from the call's arguments, header parameters are set on the request headers, and cookie parameters are added to the `Cookie` header. Parameter names that aren't valid Java identifiers (e.g. `X-Trace-Id`) are turned into camelCase arguments while the original name is used on the wire.
+
+A use case's `CallGateway` step fills each parameter from what it has at hand, by name, or by the same
+name once case, separators and a leading `x-` are set aside (`x-hotelid` ← `hotelId`); a required one
+nothing provides turns the step into a hook.
 
 Parameters are also editable by hand: each gateway operation has a parameters list in the gateway's YAML, and a re-import preserves it.
 
@@ -131,6 +163,15 @@ In AsyncAPI 2.x the verbs are from the point of view of the *other* side: `publi
 
 ```bash
 mvn modux:import-asyncapi -Dmodux.filePath=contracts/streetlights.yml
+```
+
+A provider usually publishes **its own** contract: what it sends, your context receives. Import it
+with `-Dmodux.asConsumer=true` and it reads the other way round — its sends become your
+subscriptions:
+
+```bash
+mvn modux:import-asyncapi -Dmodux.filePath=specs/crs-events.asyncapi.yaml \
+  -Dmodux.boundedContextId=bc-acl-crs -Dmodux.asConsumer=true
 ```
 
 The bounded context that owns what is imported is `-Dmodux.boundedContextId=<id>`. When the model

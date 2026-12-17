@@ -4,8 +4,8 @@
 package ${project.packageName}.${module.slug}.application.mappers;
 
 <#if hasModels>
-import ${project.packageName}.${module.slug}.application.mappers.dto.${sourceTypeName};
-import ${project.packageName}.${module.slug}.application.mappers.dto.${targetTypeName};
+import ${sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + sourceTypeName)};
+import ${targetTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + targetTypeName)};
 </#if>
 <#if hasCustom>
 import lombok.RequiredArgsConstructor;

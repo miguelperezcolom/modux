@@ -2431,6 +2431,10 @@
       "type" : "object",
       "additionalProperties" : false
     },
+    "MappingTransform" : {
+      "type" : "string",
+      "enum" : [ "FORMAT_DATE", "PARSE_DATE", "SCALE", "TEMPLATE", "CONSTANT", "DEFAULT", "LOOKUP", "UPPER", "LOWER", "TRIM" ]
+    },
     "McpGatewayEntity" : {
       "type" : "object",
       "properties" : {
@@ -2698,6 +2702,9 @@
     "ModelMappingExpressionEntity" : {
       "type" : "object",
       "properties" : {
+        "argument" : {
+          "type" : "string"
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
@@ -2708,6 +2715,9 @@
         },
         "outputExpression" : {
           "type" : "string"
+        },
+        "transform" : {
+          "$ref" : "#/$defs/MappingTransform"
         }
       },
       "additionalProperties" : false
@@ -2731,10 +2741,16 @@
           "description" : "Reference to an existing 'sourceField' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "sourcePath" : {
+          "type" : "string"
+        },
         "targetFieldId" : {
           "type" : "string",
           "description" : "Reference to an existing 'targetField' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "targetPath" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false

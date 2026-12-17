@@ -164,6 +164,25 @@ Configured per bounded context. Modux generates a translation layer with a `Mode
 
 ---
 
+## Integration platform (iPaaS)
+
+Several ACLs and a workflow engine make an integration platform whose output is plain code. Each
+external system is defined once — its gateway, its models and the mappings to the canonical model —
+and that is its ACL: a stateless bounded context whose use cases speak the canonical model and
+translate to the system's.
+
+- **Synchronous**: a use case calls the ACL's use case over HTTP and waits for its answer.
+- **Asynchronous**: a domain event starts a workflow that [EventConductor](https://eventconductor.mateu.io/)
+  runs, calling the same ACL use cases with retries and compensation. The engine orchestrates; the
+  translation lives in the ACLs.
+
+`sample/patterns/ipaas` is a worked example — a reservation held at a hotel supplier synchronously,
+invoiced in an ERP and notified through a CRM asynchronously, the invoice voided when the CRM fails
+for good — that generates with no hook, with WireMock doubles of the three systems and an `e2e.sh`
+that runs both paths.
+
+---
+
 ## Context Map relationships
 
 Defines how bounded contexts relate to each other. A relation goes from a **source** (upstream, U) to a **target** (downstream, D) bounded context for the asymmetric types; the symmetric types (`PARTNERSHIP`, `SHARED_KERNEL`, `SEPARATE_WAYS`) carry no up/down role.

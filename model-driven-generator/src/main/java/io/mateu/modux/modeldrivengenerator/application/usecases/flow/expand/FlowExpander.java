@@ -256,7 +256,13 @@ public class FlowExpander {
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (Character.isUpperCase(c)) {
-                if (i > 0) {
+                // a word starts at a capital after a lower case letter or a digit ("reservaCreada"),
+                // or at the last capital of an acronym followed by a lower case ("CRSBooking"):
+                // an acronym itself stays whole ("CRS PMS" -> crs-pms, not c-r-s-p-m-s)
+                var prev = i > 0 ? s.charAt(i - 1) : ' ';
+                var next = i + 1 < s.length() ? s.charAt(i + 1) : ' ';
+                if (i > 0 && (Character.isLowerCase(prev) || Character.isDigit(prev)
+                        || (Character.isUpperCase(prev) && Character.isLowerCase(next)))) {
                     sb.append('-');
                 }
                 sb.append(Character.toLowerCase(c));

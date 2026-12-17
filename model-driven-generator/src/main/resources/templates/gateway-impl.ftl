@@ -28,33 +28,87 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
     // property (docker-compose injects MODUX_GATEWAY_${gateway.name?upper_case?replace("[^A-Z0-9]","",'r')}_BASEURL).
     @org.springframework.beans.factory.annotation.Value("${r"${"}modux.gateway.${gateway.name?lower_case?replace("[^a-z0-9]","",'r')}.base-url:${gateway.baseUrl!''}}")
     private String baseUrl;
-<#if ((gateway.authType)!'') == "ApiKey">
+<#assign __gw = gateway.name?lower_case?replace("[^a-z0-9]","",'r')>
+<#assign __auth = (gateway.authType)!''>
+    // Credentials never live in the model or the code: each comes from configuration
+    // (modux.gateway.${__gw}.* — or the environment, MODUX_GATEWAY_${__gw?upper_case}_*).
+    @org.springframework.beans.factory.annotation.Autowired
+    private org.springframework.core.env.Environment environment;
+<#if __auth == "OAuth2ClientCredentials">
 
-    // TODO: configure the API key (e.g. inject it from configuration)
-    private String apiKey = "";
-<#elseif ((gateway.authType)!'') == "BearerToken">
-
-    // TODO: configure the bearer token
-    private String bearerToken = "";
-<#elseif ((gateway.authType)!'') == "Basic">
-
-    // TODO: configure the credentials
-    private String username = "";
-    private String password = "";
+    // OAuth2 client credentials: one token, reused until a minute before it expires.
+    private String accessToken;
+    private java.time.Instant accessTokenExpiry = java.time.Instant.EPOCH;
 </#if>
+
+    private String setting(String key, String defaultValue) {
+        return environment.getProperty("modux.gateway.${__gw}." + key, defaultValue);
+    }
+
+    /** Fixed headers every call carries (an application key, a tenant id): modux.gateway.${__gw}.headers.{name}. */
+    private java.util.Map<String, String> fixedHeaders(String group) {
+        return org.springframework.boot.context.properties.bind.Binder.get(environment)
+                .bind("modux.gateway.${__gw}." + group, org.springframework.boot.context.properties.bind.Bindable.mapOf(String.class, String.class))
+                .orElse(java.util.Map.of());
+    }
 
     private org.springframework.http.HttpHeaders authHeaders() {
         var headers = new org.springframework.http.HttpHeaders();
         headers.setContentType(org.springframework.http.MediaType.APPLICATION_JSON);
-<#if ((gateway.authType)!'') == "ApiKey" && gateway.authApiKeyHeaderName?? && gateway.authApiKeyHeaderName?has_content>
-        headers.set("${gateway.authApiKeyHeaderName}", apiKey);
-<#elseif ((gateway.authType)!'') == "BearerToken">
-        headers.setBearerAuth(bearerToken);
-<#elseif ((gateway.authType)!'') == "Basic">
-        headers.setBasicAuth(username, password);
+        fixedHeaders("headers").forEach(headers::set);
+<#if gateway.authApiKeyHeaderName?? && gateway.authApiKeyHeaderName?has_content>
+        var apiKey = setting("api-key", "");
+        if (!apiKey.isBlank()) headers.set("${gateway.authApiKeyHeaderName}", apiKey);
+</#if>
+<#if __auth == "BearerToken">
+        headers.setBearerAuth(setting("bearer-token", ""));
+<#elseif __auth == "Basic">
+        headers.setBasicAuth(setting("username", ""), setting("password", ""));
+<#elseif __auth == "OAuth2ClientCredentials">
+        headers.setBearerAuth(token());
 </#if>
         return headers;
     }
+<#if __auth == "OAuth2ClientCredentials">
+
+    /**
+     * The access token, asked for again a minute before it expires. The client authenticates with
+     * HTTP Basic (modux.gateway.${__gw}.client-auth=basic, the default) or in the form (=body).
+     */
+    private synchronized String token() {
+        if (accessToken != null && java.time.Instant.now().isBefore(accessTokenExpiry)) return accessToken;
+        var headers = new org.springframework.http.HttpHeaders();
+        headers.setContentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED);
+        fixedHeaders("token-headers").forEach(headers::set);
+<#if gateway.authApiKeyHeaderName?? && gateway.authApiKeyHeaderName?has_content>
+        var apiKey = setting("api-key", "");
+        if (!apiKey.isBlank()) headers.set("${gateway.authApiKeyHeaderName}", apiKey);
+</#if>
+        var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
+        form.add("grant_type", "client_credentials");
+        var scopes = setting("scopes", "${(gateway.authOAuth2Scopes!'')?j_string}");
+        if (!scopes.isBlank()) form.add("scope", scopes);
+        var clientId = setting("client-id", "");
+        var clientSecret = setting("client-secret", "");
+        if ("body".equalsIgnoreCase(setting("client-auth", "basic"))) {
+            form.add("client_id", clientId);
+            form.add("client_secret", clientSecret);
+        } else {
+            headers.setBasicAuth(clientId, clientSecret);
+        }
+        @SuppressWarnings("unchecked")
+        var response = (java.util.Map<String, Object>) restTemplate.postForObject(
+                setting("token-url", "${(gateway.authOAuth2TokenUrl!'')?j_string}"),
+                new org.springframework.http.HttpEntity<>(form, headers), java.util.Map.class);
+        if (response == null || response.get("access_token") == null) {
+            throw new IllegalStateException("${gateway.name}: the token endpoint answered no access_token");
+        }
+        accessToken = String.valueOf(response.get("access_token"));
+        var expiresIn = response.get("expires_in") instanceof Number n ? n.longValue() : 3600L;
+        accessTokenExpiry = java.time.Instant.now().plusSeconds(Math.max(0, expiresIn - 60));
+        return accessToken;
+    }
+</#if>
 
 <#if gateway.operations?has_content>
 <#list gateway.operations as op>
@@ -63,7 +117,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if op.parameters?has_content><#list op.parameters as p><#if p.location=="query"><#assign __qs = __qs + ((__qs=="")?then("?","&")) + p.name + "={" + p.name + "}"></#if></#list></#if>
 <#assign __url = 'baseUrl + "' + (op.path!('/' + op.name?lower_case?replace("[^a-z0-9]","-",'r'))) + __qs + '"'>
     @Override
-    public <#if op.outputClass??>${dtoPackage}.${op.outputClass}<#else>void</#if> ${op.name?uncap_first}(<#assign __f=true><#if op.parameters?has_content><#list op.parameters as p><#if !__f>, </#if><@jtype p.type/> ${p.argName}<#assign __f=false></#list></#if><#if op.inputModel?? && op.inputModel.fields?has_content><#list op.inputModel.fields as f><#if !__f>, </#if><#if f.basicType><@jtype f.type/> ${f.name}<#elseif (f.type!"") == "array">String ${f.name}<#else>String ${f.name}Id</#if><#assign __f=false></#list></#if>) {
+    public <#if op.outputClass??>${dtoPackage}.${op.outputClass}<#else>void</#if> ${op.name?uncap_first}(<#assign __f=true><#if op.parameters?has_content><#list op.parameters as p><#if !__f>, </#if><@jtype p.type/> ${p.argName}<#assign __f=false></#list></#if><#if op.inputModel?? && op.inputModel.fields?has_content><#list op.inputModel.fields as f><#if !__f>, </#if><#if f.javaType??>${f.javaType} ${f.param}<#elseif f.basicType><@jtype f.type/> ${f.name}<#elseif (f.type!"") == "array">String ${f.name}<#else>String ${f.name}Id</#if><#assign __f=false></#list></#if>) {
         var requestHeaders = authHeaders();
 <#if op.parameters?has_content>
 <#list op.parameters as p>
@@ -85,7 +139,8 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
         var requestBody = new java.util.HashMap<String, Object>();
 <#if op.inputModel?? && op.inputModel.fields?has_content>
 <#list op.inputModel.fields as f>
-        requestBody.put("${f.name}", ${f.name}<#if !f.basicType && (f.type!"") != "array">Id</#if>);
+        <#assign __v><#if f.param??>${f.param}<#else>${f.name}<#if !f.basicType && (f.type!"") != "array">Id</#if></#if></#assign>
+        if (${__v} != null) requestBody.put("${f.name}", ${__v});
 </#list>
 </#if>
         var requestEntity = new org.springframework.http.HttpEntity<Object>(requestBody, requestHeaders);

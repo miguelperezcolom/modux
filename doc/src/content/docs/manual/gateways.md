@@ -60,7 +60,33 @@ For a `PaymentGateway` with a `chargeCard` operation:
 - `infra/out/gateway/PaymentGatewayGatewayImpl.java` — a `RestTemplate`-based adapter that builds the request body from the typed arguments, applies auth and parameter binding, calls the endpoint and returns the deserialized response. It includes an `authHeaders()` helper driven by the gateway's auth type
 - `application/out/gateway/dto/*.java` — a typed record per request/response model
 
-The generated method bodies are runnable out of the box for the common case; credentials (API key, token, basic) are exposed as fields to fill in.
+The generated method bodies are runnable out of the box. **Credentials never live in the model or
+the code**: the adapter reads them from configuration, `modux.gateway.{gateway}.*` — or the
+environment, `MODUX_GATEWAY_{GATEWAY}_*` — with `{gateway}` the gateway's name in lower case, letters
+and digits only:
+
+| Auth type | Settings |
+|---|---|
+| `ApiKey` | `api-key`, sent in the model's `authApiKeyHeaderName` |
+| `BearerToken` | `bearer-token` |
+| `Basic` | `username`, `password` |
+| `OAuth2ClientCredentials` | `client-id`, `client-secret`; `token-url` and `scopes` default to the model's; `client-auth`: `basic` (default) or `body` |
+
+With OAuth2 the adapter asks for a token, reuses it and asks again a minute before it expires. Any
+auth type also sends `api-key` in `authApiKeyHeaderName` when both are set (an application key next to
+the token, as Oracle Hospitality's APIs want), and fixed headers from `modux.gateway.{gateway}.headers`
+(every call) and `.token-headers` (the token request):
+
+```yaml
+modux:
+  gateway:
+    opera:
+      client-id: ${OPERA_CLIENT_ID}
+      client-secret: ${OPERA_CLIENT_SECRET}
+      api-key: ${OPERA_APP_KEY}
+      token-headers:
+        enterpriseId: ${OPERA_ENTERPRISE_ID}
+```
 
 ## Importing from OpenAPI
 

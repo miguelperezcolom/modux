@@ -210,6 +210,31 @@ Anything that needs a business decision becomes a **hook** in `{service}-custom`
 calling another use case. Reject from a hook with `BusinessRuleException.invalid/notFound/conflict`
 (400/404/409 with that message).
 
+**A step's inputs come from what the use case has at hand**, matched by field name, newest first:
+the command, then what each earlier step produced — a mapping's target, a gateway's answer, another
+use case's response, an aggregate it created or loaded (and, once saved, its `{aggregate}Id`). When
+every input is at hand the step is real code; when one is missing it becomes a hook. So name fields
+alike across the models a pipeline chains (`codigoBloqueo` in the response and in the aggregate).
+
+- **A new aggregate is born, not hand-built.** A `SaveAggregate` of an aggregate nothing loaded, or a
+  `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
+  `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the
+  lifecycle's state field may be missing: the factory sets it) and none is a value object or list.
+- **Mapping rules transform with the closed catalog, not with Java**: `expressions: [{transform:
+  FORMAT_DATE|PARSE_DATE|SCALE|TEMPLATE|CONSTANT|DEFAULT|LOOKUP|UPPER|LOWER|TRIM, argument: …}]` (a date
+  pattern, a power of ten, `"Hola {nombre}"`, a value, a code table `"DBL=DBLK; *=ROH"`).
+  `outputExpression`/`inputExpression` are Java in the model: the lint warns (`mapping-embedded-code`);
+  use them only when the catalog cannot say it.
+- **Nested bodies are mapped by path**: `targetPath: "reservations[].roomStay.arrivalDate"` /
+  `sourcePath: "reservationIdList[].id"` instead of `targetFieldId`/`sourceFieldId` (`[]` is a list: a
+  list of one when written, its first element when read). Import big specs with only what is used:
+  `mvn modux:import-openapi -Dmodux.operations="opId,DELETE /path/{id}"`. Gateway credentials never go
+  in the model: they are configuration (`modux.gateway.{name}.client-id`…, see the gateways manual).
+- **A domain event is emitted by its aggregate** (DEC-02): put a `PublishDomainEvent` step in the
+  aggregate operation that causes it, not in the use case. The use case dispatches what the operation
+  registered right after it saves that aggregate. A `PublishDomainEvent` step in a use case is for
+  application events.
+
 **CRUD pages exist only if a UI consumes the aggregate**: an app with it in its menu
 (`menuItems[].aggregateId`), a page bound to it, or a UI shell federating its service. With no
 consumer there are no pages, menu or Home, and the aggregate is reached through its APIs (a use
@@ -244,7 +269,8 @@ If you want different generated code, change the model or the template — not t
 ## Worked examples
 
 `sample/patterns/` in the modux repository holds hand-authored didactic models, one per
-pattern — BFF, ACL, CQRS, event-driven, saga, event sourcing, human process. Read the one that
+pattern — BFF, ACL, CQRS, event-driven, saga, event sourcing, human process, integrations and
+**iPaaS** (one ACL per external system + EventConductor workflows, zero hooks). Read the one that
 matches the shape you are building before writing from scratch.
 `sample/hla-booking/` is a full realistic model.
 

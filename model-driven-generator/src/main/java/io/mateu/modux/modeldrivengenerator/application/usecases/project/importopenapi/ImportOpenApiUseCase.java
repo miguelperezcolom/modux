@@ -28,7 +28,7 @@ public class ImportOpenApiUseCase {
         // a valid identifier for the gateway name (real OpenAPI titles often contain spaces)
         String name = OpenApiGatewayMapper.pascalCase(openApi.getInfo().getTitle());
 
-        var result = OpenApiGatewayMapper.map(openApi);
+        var result = OpenApiGatewayMapper.map(openApi, command.operations());
 
         // upsert the typed models derived from the OpenAPI schemas (deterministic ids → re-import updates)
         result.models().forEach(repository::save);

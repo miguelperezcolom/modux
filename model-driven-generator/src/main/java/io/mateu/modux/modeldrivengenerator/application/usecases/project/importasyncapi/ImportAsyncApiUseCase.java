@@ -45,7 +45,12 @@ public class ImportAsyncApiUseCase {
         var projectId = boundedContext.projectId();
 
         Map<String, Object> spec = new YAMLMapper().readValue(new File(command.filePath()), Map.class);
-        var result = AsyncApiMapper.map(spec);
+        var mapped = AsyncApiMapper.map(spec);
+        // a contract published by the other side reads the other way round: its sends are our receives
+        var result = !command.asConsumer() ? mapped : new AsyncApiMapper.Result(mapped.operations().stream()
+                .map(op -> new AsyncOperation(op.direction() == Direction.SEND ? Direction.RECEIVE : Direction.SEND,
+                        op.name(), op.topic(), op.messageName(), op.payloadModelId(), op.description(), op.parameterized()))
+                .toList(), mapped.models());
         if (result.operations().isEmpty()) {
             log.warn("No channel operations found in AsyncAPI spec at {}", command.filePath());
             return;

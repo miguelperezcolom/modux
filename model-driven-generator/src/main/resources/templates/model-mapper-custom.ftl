@@ -1,8 +1,8 @@
 <#assign mapperClass = mapping.name?cap_first?replace("[^a-zA-Z0-9]","",'r')>
 package ${project.packageName}.${module.slug}.application.mappers;
 
-import ${project.packageName}.${module.slug}.application.mappers.dto.${sourceTypeName};
-import ${project.packageName}.${module.slug}.application.mappers.dto.${targetTypeName};
+import ${sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + sourceTypeName)};
+import ${targetTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + targetTypeName)};
 
 /**
  * Custom part of the ${mapping.name} mapping — the portion that can't be expressed as declarative

@@ -150,6 +150,9 @@ public class ${usecase.className}UseCase {
                 .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
                         "${step.aggregate.name} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+<#elseif step.type == "CallAggregateOperation" && step.aggregate?? && step.create??>
+        <#-- a CREATE operation is the aggregate's factory; the events it registers go out after the save -->
+        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
 <#elseif step.type == "CallAggregateOperation" && step.aggregate??>
 <#if step.operationCall??>
         ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}(${step.operationClass?uncap_first}<#if step.operationInputArgs??>, new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass}.Input(${step.operationInputArgs})</#if>);
@@ -159,16 +162,19 @@ public class ${usecase.className}UseCase {
         // TODO: call operation on ${step.aggregate.name?uncap_first} (operationId not resolved)
 </#if>
 <#elseif step.type == "SaveAggregate" && step.aggregate??>
+<#if step.create??>
+        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
+</#if>
 <#if !step.aggregateLoaded?? || !step.aggregateLoaded>
         ${step.aggregate.name} ${step.aggregate.name?uncap_first} = null; // TODO: build ${step.aggregate.name} from command + gateway results
 </#if>
 <#if (step.aggregate.invariants![])?has_content && (step.aggregateLoaded!false)>
         ${step.aggregate.name?uncap_first}Invariants.check(new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Context(${step.aggregate.name?uncap_first}));
 </#if>
-        ${step.aggregate.name?uncap_first}Repository.save(${step.aggregate.name?uncap_first});
+        <#if step.savedIdVar??>var ${step.savedIdVar} = </#if>${step.aggregate.name?uncap_first}Repository.save(${step.aggregate.name?uncap_first});
 <#elseif step.type == "CallGateway" && step.gateway??>
 <#if step.gatewayOperation??>
-        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
+        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.paramArgs??><#list step.paramArgs as a>${a.expr}<#sep>, </#sep></#list><#if step.argFields?? && step.argFields?has_content>, </#if></#if><#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
 <#else>
         // TODO: call gateway ${step.gateway.className?uncap_first}Gateway (operation not resolved)
 </#if>
@@ -183,7 +189,7 @@ public class ${usecase.className}UseCase {
 <#elseif step.type == "CallUseCase" && step.useCase??>
         ${step.useCase.className?uncap_first}UseCase.handle(/* TODO: build ${step.useCase.className}Command */);
 <#elseif step.type == "ApplyModelMapping" && step.mapper??>
-        var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(new ${project.packageName}.${module.slug}.application.mappers.dto.${step.mapper.sourceType}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>));
+        var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(<#if step.mapper.sourceVar??>${step.mapper.sourceVar}<#else>new ${step.mapper.sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + step.mapper.sourceType)}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>)</#if>);
 <#elseif step.type == "ApplyModelMapping">
 <#if step.modelMapping??>
         // TODO: apply model mapping "${step.modelMapping.name}"

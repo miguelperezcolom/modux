@@ -41,16 +41,65 @@ Each rule maps one field from the source model to one field in the target model:
 
 When no expressions are defined for a rule, Modux generates a direct assignment (`target.field = source.field`).
 
-### Expressions
+### Paths into nested models
 
-Expressions allow conditional or computed mappings within a rule:
+Real APIs nest: Oracle Hospitality wants `{reservations: [{roomStay: {arrivalDate…}}]}`. A rule then
+names its field by path instead of id — `sourcePath`, `targetPath` — each segment a field of the model
+the previous one leads to, and `[]` a list:
+
+```yaml
+rules:
+  - {id: r-in,  sourceFieldId: f-entrada, targetPath: "reservations[].roomStay.arrivalDate"}
+  - {id: r-loc, sourceFieldId: f-loc,     targetPath: "reservations[].externalReference"}
+  - {id: r-id,  sourcePath: "reservationIdList[].id", targetFieldId: f-opera-id}
+```
+
+Written, the mapper builds the tree of records the paths go through (a list of one where there is
+`[]`); read, a path takes the first element of a list and gives an empty value when any step is
+missing, never an error. Transformations apply as usual. The lint checks that every step exists and
+that only models are entered. A mapping over a model one of the context's gateways speaks uses the
+gateway's own records, so what it builds goes into the call as is.
+
+### Transformations
+
+A rule that does more than copy its field names a **transformation** from a closed catalog. The model
+keeps a definition, not code, and the generator writes the code for it:
+
+| `transform` | `argument` | Gives |
+|---|---|---|
+| `FORMAT_DATE` | a date pattern, `yyyyMMdd` | the source date (or date-time) as text |
+| `PARSE_DATE` | a date pattern | the source text as a date (or date-time, by the target's type) |
+| `SCALE` | a power of ten: `2` euros → cents, `-2` cents → euros | the source number times 10ⁿ (an integer target is rounded) |
+| `TEMPLATE` | text with source fields in braces: `Reserva {localizador} confirmada` | the text, fields filled in |
+| `CONSTANT` | a value of the target's type | always that value (the rule needs no source field) |
+| `DEFAULT` | a value of the target's type | the source field, or that value when it is empty |
+| `UPPER`, `LOWER`, `TRIM` | — | the source text changed |
+
+```yaml
+rules:
+  - {id: r-chkin, sourceFieldId: f-entrada, targetFieldId: f-chkin,
+     expressions: [{id: x-chkin, transform: FORMAT_DATE, argument: yyyyMMdd}]}
+  - {id: r-cents, sourceFieldId: f-importe, targetFieldId: f-cents,
+     expressions: [{id: x-cents, transform: SCALE, argument: "2"}]}
+```
+
+Every transformation is null-safe: an empty source gives an empty target. The lint checks each one
+before generating (`mapping-transform`): a missing pattern, a template naming a field the source model
+lacks, a constant that is not of the target's type.
+
+### Expressions (Java)
+
+The escape hatch, for what the catalog does not cover:
 
 | Field | Description |
 |---|---|
-| **Input expression** | Condition on the source value (e.g. `source.status == 'ACTIVE'`). Leave empty to always apply. |
-| **Output expression** | Value expression written to the target field (e.g. `source.firstName + ' ' + source.lastName`) |
+| **Input expression** | Java condition over `source`, the source DTO. Leave empty to always apply. |
+| **Output expression** | Java expression giving the target value (e.g. `source.firstName() + " " + source.lastName()`) |
 
-Multiple expressions on the same rule are evaluated in order; the first whose input expression matches wins.
+Multiple expressions on the same rule are evaluated in order; the first whose input expression holds
+wins. They are Java written into the model: they tie it to one language and run whatever they say,
+so the lint flags them (`mapping-embedded-code`, a warning). Prefer a transformation, or the
+mapping's custom part for logic that deserves code.
 
 ## What gets generated
 
