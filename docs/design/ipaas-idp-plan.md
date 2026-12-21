@@ -1,6 +1,7 @@
 # Plan: modux como iPaaS e IDP
 
-> Estado: **en curso** (iniciado 2026-12-06; ciclo completo v1 verde el 2026-12-08). Documento de trabajo para retomar si se interrumpe:
+> Estado: **en curso** (iniciado 2026-12-06; ciclo completo v1 verde el 2026-12-08;
+> revisado el 2026-12-21: **lo pendiente, por orden, está en 3.6**, en espera de Mateu y EC). Documento de trabajo para retomar si se interrumpe:
 > qué se decidió, qué está hecho, qué falta y cómo comprobarlo. Actualízalo al cerrar cada paso.
 
 ## 1. La idea
@@ -44,9 +45,9 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
 | **Hueco 2 — G-EV**: el evento lo registra una operación del agregado (paso `PublishDomainEvent`); el caso de uso lo despacha tras el `SaveAggregate` de ese agregado. Una operación **CREATE** es la factoría del agregado | ídem (`registeredEvents`, `eventsRegisteredBy`) | `feat/huecos-ipaas` |
 | El patrón iPaaS sin zona custom (0 hooks) | `sample/patterns/ipaas/model-driven-store.yaml`, `e2e.sh` | `feat/huecos-ipaas` |
 
-## 3. Pendiente, en orden
+## 3. Pasos (3.1–3.5, historia; 3.6, lo pendiente)
 
-### 3.1 Cerrar `feat/huecos-ipaas` (todo hecho salvo el PR, que espera a #72)
+### 3.1 Cerrar `feat/huecos-ipaas` ✅
 - [x] e2e del iPaaS verde desde cero con los huecos 1 y 2 (`sample/patterns/ipaas/e2e.sh`), 2026-12-06.
 - [x] Test unitario del generador para la creación + despacho (`IpaasPatternGenerationTest`, sobre el propio patrón) (un modelo mínimo: CallUseCase →
       CallAggregateOperation CREATE con PublishDomainEvent → SaveAggregate; comprobar `X.of(`,
@@ -260,7 +261,79 @@ deberían usarla (decisión de Miguel, 2026-12-06):
       desde `outputModelId`); `agentId` en el paso → `AGENT`; lint `agent-step`. Probado contra el stack de
       Baton (GitOps + EC + worker + Ollama): proceso COMPLETED con la respuesta del agente.
 - [ ] En el ciclo completo (3.3): un agente útil de verdad, p. ej. el de la tabla de códigos CRS → Opera
-      (en ec-demo1 lo hace `mapping-service` con un agente vía MCP).
+      (en ec-demo1 lo hace `mapping-service` con un agente vía MCP). → Pasa a 3.6, B4.1.
+
+### 3.6 De la demo al iPaaS operable (revisión del 2026-12-21)
+
+> **En espera**: no se empieza a implementar hasta que termine el trabajo en curso en Mateu y
+> EventConductor (decisión de Miguel, 2026-12-21). Este es el orden vigente de lo pendiente.
+
+Lo anterior demuestra que modux **genera** las integraciones; falta lo que permite **operarlas** en
+producción. Todo está probado con dobles y en docker-compose, nunca contra un Salesforce u Opera reales.
+Lo que sigue sale de contrastar el plan con el código.
+
+**Bloque 1 — fiabilidad, solo en modux**
+- [ ] **B1.1 Resiliencia de los gateways.** `timeoutMs`, `retryMaxAttempts`, `circuitBreaker*`,
+      `rateLimit*` y `globalTimeoutMs` están en el modelo y no se generan; el `RestTemplate` no tiene
+      timeouts (`application.ftl`, `gateway-impl.ftl`). Un timeout por defecto aunque no se declare.
+      Los reintentos, solo en operaciones idempotentes hasta tener B3.1.
+      *Hecho*: un doble lento corta por timeout y abre el circuito; un test por campo.
+- [ ] **B1.2 Consumidores que no pierden mensajes.** `retryCount` y `deadLetterTopic` no llegan a los
+      bindings (`application-yaml.ftl`); inbox activado por defecto.
+      *Hecho*: un mensaje envenenado acaba en la DLQ, el siguiente se procesa y uno repetido no
+      tiene efecto dos veces.
+- [ ] **B1.3 Publicación fiable.** Outbox por defecto en los servicios que publican eventos que arrancan
+      workflows (hoy, solo con `outboxEnabled`), y clave de mensaje = id del agregado, para el orden.
+      *Hecho*: con el broker caído al guardar, el evento sale al volver; el orden por agregado se
+      mantiene con varias particiones.
+- [ ] **B1.4 Lint.** ERROR si hay secretos en el modelo (`authPassword`, `authBearerToken`,
+      `authOAuth2ClientSecret`); WARNING si se declara un campo que el generador ignora.
+      *Hecho*: un modelo con `authPassword` no valida; cada campo sin efecto avisa.
+- [ ] **B1.5 Diseño de la idempotencia** (solo el documento; se implementa en B3.1). Se adelanta porque
+      duplicar una reserva es el fallo más caro: los pasos `HTTP_CALL` salen con `retries: 2` y sin
+      clave, así que un timeout tras crear puede crear dos veces. Clave derivada de proceso + paso,
+      propagada hasta el gateway; qué hacer si el externo no la admite (buscar antes de crear).
+      *Hecho*: diseño revisado por Miguel.
+
+**Bloque 2 — capacidades, solo en modux**
+- [ ] **B2.1 CI.** El e2e del iPaaS no corre en CI y `EventConductorSchemaDriftTest` se salta sin el
+      checkout hermano. Llevar también `crs-pms-crm` a un remoto (al cerrar 3.3 no lo tenía).
+      *Hecho*: ambos verdes en CI sin repos hermanos.
+- [ ] **B2.2 Observabilidad.** No se genera actuator, métricas, trazas ni id de correlación.
+      *Hecho*: una traza une petición, evento, paso del workflow y llamada externa (el tramo de EC
+      depende de lo que EC propague).
+- [ ] **B2.3 Disparadores y protocolos.** Lock del programado (`lockProvider` y `misfirePolicy` se
+      ignoran: con dos réplicas se ejecuta dos veces), polling con cursor, fichero/SFTP, cliente SOAP
+      (hoy el WSDL es solo de exposición) y firma de webhooks.
+      *Hecho*: un ejemplo de cada uno en `sample/patterns`, sin zona custom.
+- [ ] **B2.4 Conectores reutilizables.** Publicar un ACL (gateway + modelos + mapeos) como artefacto
+      versionado e importarlo en otro modelo. Requiere diseño previo.
+      *Hecho*: dos modelos usan la misma versión del ACL de OHIP y uno sube de versión sin el otro.
+
+**Bloque 3 — con EventConductor**
+- [ ] **B3.1 Idempotencia y política de reintentos por paso**, según B1.5.
+      *Hecho*: timeout + reintento deja una sola reserva en el doble.
+- [ ] **B3.2 Versión de los workflows.** Hoy `version: 1` fijo (`EventConductorWorkflowDefinition`).
+      *Hecho*: se cambia un workflow con un proceso en vuelo y este termina bien.
+- [ ] **B3.3 Kubernetes y entornos.** `deploy-k8s.ftl` no despliega EC ni pasa `MODUX_GATEWAY_*`. Revisar
+      también la versión fijada de la imagen de EC (2.38.1).
+      *Hecho*: el e2e pasa sobre un entorno de Kubernetes, y el mismo modelo se promociona a otro.
+- [ ] **B3.4 Reproceso.** De la DLQ y de los incidentes.
+      *Hecho*: un operador reprocesa un mensaje y un proceso sin tocar Kafka ni la base de datos.
+
+**Bloque 4 — después**
+- [ ] **B4.1 Tabla de códigos gobernada** (CRS → Opera): un código sin equivalente deja el proceso en
+      espera, un agente de Baton propone y una persona aprueba. Es lo pendiente de 3.5 y la v2 del
+      `LOOKUP`; toca EC, Mateu y Baton.
+      *Hecho*: e2e con un código desconocido que termina tras la aprobación.
+- [ ] **B4.2 `inputExpression` neutro**: condiciones de los mapeos sin código incrustado (resto de 3.2).
+      *Hecho*: el lint `mapping-embedded-code` no tiene excepciones en los ejemplos.
+- [ ] **B4.3 Sistemas reales**: probar contra un sandbox de Salesforce y de OHIP. Los tests de contrato
+      generados usan un doble salido de la misma spec: comprueban coherencia, no el sistema real.
+      *Hecho*: el camino feliz y la cancelación pasan contra los sandboxes.
+
+**Aplazado**: multi-tenant, CDC, grandes volúmenes, más inversión en gRPC / SOAP expuesto / Avro (Avro
+no sirve para eventos que escucha un workflow) y la comparación de líneas con ec-demo1.
 
 ## 4. Cómo comprobar
 
