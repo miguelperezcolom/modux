@@ -68,7 +68,11 @@ public record AllData(
         List<UrlEntity> urls,
         List<InteractionEntity> interactions,
         /** Code tables: code, description, active, sequence (and scope) in one entry each (X-03). */
-        List<CodeTableEntity> codeTables
+        List<CodeTableEntity> codeTables,
+        /** Kinds of content the business keeps (files, images, videos) and their rules. */
+        List<ContentTypeEntity> contentTypes,
+        /** Where contents are kept, by name; each environment says what stands behind. */
+        List<ContentStoreEntity> contentStores
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -144,5 +148,7 @@ public record AllData(
         urls = urls != null ? urls : List.of();
         interactions = interactions != null ? interactions : List.of();
         codeTables = codeTables != null ? codeTables : List.of();
+        contentTypes = contentTypes != null ? contentTypes : List.of();
+        contentStores = contentStores != null ? contentStores : List.of();
     }
 }

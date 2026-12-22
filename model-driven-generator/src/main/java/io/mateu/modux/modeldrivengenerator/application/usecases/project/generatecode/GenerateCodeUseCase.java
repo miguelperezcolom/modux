@@ -102,6 +102,8 @@ public class GenerateCodeUseCase {
     final io.mateu.modux.modeldrivengenerator.infra.out.persistence.WorkflowGatewayGraph workflowGraph;
     /** Code tables and model mixins, desugared for generation (X-03, X-04). */
     final ModelSugar modelSugar;
+    /** Contents (files, images, videos) kept in a content store. */
+    final ContentSupport contentSupport;
     /** The model's lint: the IDP catalogue's governance scorecards (idp-catalog.md, v3). */
     final io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService modelLintService;
 
@@ -451,6 +453,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("service", serviceToMap(service));
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
         boundedContextModel.put("mail", mailEnabled(project));
+        boundedContextModel.put("contents", contentSupport.modelOf(boundedContext, needsScopeContext(boundedContext)));
         boundedContextModel.put("avro", usesAvro(project));
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
@@ -547,6 +550,9 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + seqPrefix + "SequenceEntity.java");
             createFile(boundedContextDir, boundedContextModel, "sequence-repository.ftl",
                     "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + seqPrefix + "SequenceRepository.java");
+        }
+        if (contentSupport.usedBy(boundedContext)) {
+            generateContents(boundedContext, boundedContextDir, boundedContextPackageDir, boundedContextModel);
         }
         if (mailEnabled(project)) {
             // the email port (for the custom zone and the notifications) and its SMTP adapter
@@ -1040,6 +1046,7 @@ public class GenerateCodeUseCase {
                     .ifPresent(c -> appModel.put("oidcClientId", c.get("clientId")));
         });
         appModel.put("mail", mailEnabled(project));
+        appModel.put("contentStores", contentSupport.localStores(contentSupport.storesOf(deployedUnits(service)), projectSlug(project)));
         if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
         appModel.put("soap", servesSoap(service));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
@@ -2591,6 +2598,68 @@ public class GenerateCodeUseCase {
             rules.clear();
         }
         map.put("noOverlaps", rules);
+    }
+
+    /** The contents of a context: their records, who sees them, their links, and how they are uploaded and served. */
+    private void generateContents(BoundedContextEntity boundedContext, String boundedContextDir, String packageDir,
+                                  Map<String, Object> model) {
+        var prefix = capitalize(boundedContextSlug(boundedContext.name()));
+        var base = "src/main/java/" + packageDir + "/";
+        var files = new java.util.LinkedHashMap<String, String>();
+        files.put("content-store.ftl", "application/out/ContentStore.java");
+        files.put("content-store-s3.ftl", "infra/out/content/S3ContentStore.java");
+        files.put("content-types.ftl", "infra/out/content/" + prefix + "ContentTypes.java");
+        files.put("contents.ftl", "infra/out/content/" + prefix + "Contents.java");
+        files.put("content-caller.ftl", "infra/out/content/" + prefix + "ContentCaller.java");
+        files.put("content-access.ftl", "infra/out/content/" + prefix + "ContentAccess.java");
+        files.put("content-entity.ftl", "infra/out/persistence/" + prefix + "ContentEntity.java");
+        files.put("content-repository.ftl", "infra/out/persistence/" + prefix + "ContentRepository.java");
+        files.put("content-grant-entity.ftl", "infra/out/persistence/" + prefix + "ContentGrantEntity.java");
+        files.put("content-grant-repository.ftl", "infra/out/persistence/" + prefix + "ContentGrantRepository.java");
+        files.put("content-link-entity.ftl", "infra/out/persistence/" + prefix + "ContentLinkEntity.java");
+        files.put("content-link-repository.ftl", "infra/out/persistence/" + prefix + "ContentLinkRepository.java");
+        files.put("content-controller.ftl", "infra/in/rest/" + prefix + "ContentController.java");
+        files.put("content-uploads.ftl", "infra/in/ui/" + prefix + "ContentUploads.java");
+        files.values().stream().map(f -> base + f.substring(0, f.lastIndexOf('/'))).distinct()
+                .forEach(dir -> createDir(boundedContextDir, dir));
+        files.forEach((template, file) -> createFile(boundedContextDir, model, "content/" + template, base + file));
+    }
+
+    /** The content stores the project's services use, by name. */
+    private List<String> contentStoresOf(ProjectEntity project) {
+        return contentSupport.storesOf(effectiveServices(project).stream().flatMap(s -> deployedUnits(s).stream()).toList());
+    }
+
+    private static String projectSlug(ProjectEntity project) {
+        return project.name().toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
+    }
+
+    private List<Map<String, Object>> contentTables(BoundedContextEntity boundedContext) {
+        var slug = boundedContextSlug(boundedContext.name());
+        var text = "varchar(255)";
+        return List.of(
+                contentTable(slug + "_content", List.of(column("id", text, true), column("content_type_id", text, false),
+                        column("file_name", text, false), column("media_type", text, false), column("size_bytes", "bigint", false),
+                        column("status", text, false), column("uploaded_by", text, false), column("uploaded_at", "timestamp", false),
+                        column("owner_type", text, false), column("owner_field", text, false), column("owner_id", "bigint", false),
+                        column("owner_scope", text, false), column("own_access", "boolean", false)),
+                        "INDEX", "owner_type, owner_id"),
+                contentTable(slug + "_content_grant", List.of(column("id", text, true), column("content_id", text, false),
+                        column("kind", text, false), column("grantee", text, false)), "INDEX", "content_id"),
+                contentTable(slug + "_content_link", List.of(column("id", text, true), column("token_hash", text, false),
+                        column("content_id", text, false), column("created_by", text, false), column("created_at", "timestamp", false),
+                        column("expires_at", "timestamp", false), column("max_uses", "integer", false), column("uses", "integer", false),
+                        column("last_used_at", "timestamp", false), column("revoked_at", "timestamp", false)),
+                        "UNIQUE INDEX", "token_hash"));
+    }
+
+    private static Map<String, Object> contentTable(String name, List<Map<String, Object>> columns, String kind, String indexed) {
+        var table = new HashMap<String, Object>();
+        table.put("name", name);
+        table.put("columns", columns);
+        table.put("indexes", List.of(Map.of("name", "ix_" + name,
+                "sql", "CREATE " + kind + " IF NOT EXISTS ix_" + name + " ON " + name + " (" + indexed + ")")));
+        return table;
     }
 
     /** Whether the deployment declares an email provider: then the services can send email (MailSender). */
@@ -4318,6 +4387,8 @@ public class GenerateCodeUseCase {
                 seqTable.put("columns", seqColumns);
                 tables.add(seqTable);
             }
+            // contents (files, images, videos): their records, access lists and links
+            if (contentSupport.usedBy(boundedContext)) tables.addAll(contentTables(boundedContext));
             // the business date of each scope (X-08), when the context reads it
             if (usesBusinessDate(boundedContext)) {
                 var bdColumns = new ArrayList<Map<String, Object>>();
@@ -4591,6 +4662,7 @@ public class GenerateCodeUseCase {
                 var maxLength = f.basicType() && !f.longText() && "string".equals(mapFieldDataType(f.type()))
                         ? FieldConstraints.maxLength(f) : null;
                 var type = f.longText() ? "text"
+                        : f.holdsContent() ? "varchar(" + ContentSupport.REFERENCE_LENGTH + ")"
                         : maxLength != null ? "varchar(" + maxLength + ")"
                         : f.basicType() ? sqlTypeForPrimitive(mapFieldDataType(f.type()))
                         : jsonList ? "text" : "varchar(255)";
@@ -5060,6 +5132,7 @@ public class GenerateCodeUseCase {
         model.put("roles", roles.stream().map(r -> fromJson(toJson(r))).toList());
         idpFor(project).ifPresent(idp -> model.put("idp", idp));
         model.put("soap", servesSoap(service));
+        model.put("contents", !contentStoresOf(project).isEmpty());
 
         createFile(appDir, model, "role-security.ftl",
                 "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
@@ -5859,6 +5932,7 @@ public class GenerateCodeUseCase {
         // a local keycloak runs in the compose too, with the realm up.sh generation writes
         idpFor(project).filter(GenerateCodeUseCase::isLocalIdp).ifPresent(i -> model.put("localIdp", i));
         model.put("mail", mailEnabled(project));
+        model.put("contentStores", contentSupport.localStores(contentStoresOf(project), projectSlug(project)));
         // the roles some email notification goes to: whose addresses the services read (NOTIFY_<ROLE>)
         model.put("notifyRoles", services.stream().flatMap(svc -> emailNotifications(project, svc).stream())
                 .flatMap(n -> ((List<?>) n.getOrDefault("roles", List.of())).stream()).map(String::valueOf)
@@ -6300,6 +6374,7 @@ public class GenerateCodeUseCase {
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
+            r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
         }
         if (catalogApp) {
@@ -6398,6 +6473,8 @@ public class GenerateCodeUseCase {
             model.put("externalUrls", externalUrls(project).stream()
                     .map(e -> Map.of("envName", e.getKey(), "url", e.getValue())).toList());
             model.put("externalJdbcEnvs", externalJdbcEnvs());
+            var contentStores = contentSupport.storesIn(env, contentStoresOf(project), projectSlug);
+            model.put("contentStores", contentStores);
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();
@@ -6408,6 +6485,11 @@ public class GenerateCodeUseCase {
             t.put("namespace", namespace);
             t.put("registry", registry);
             t.put("dbSecret", projectSlug + "-db");
+            // the keys of the content stores: the installed one's are made up on the first deploy, a
+            // provider's have to be there
+            if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
+            t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
+                    .map(c -> projectSlug + "-content-" + c.get("name")).toList());
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
             t.put("images", envRunnables.stream().map(r -> Map.of(
@@ -6519,11 +6601,13 @@ public class GenerateCodeUseCase {
             realm.put("hasShell", !((List<?>) model.get("shells")).isEmpty());
             // the system's agents are governed in Baton: its clients, to act on behalf of a person
             realm.put("baton", hasInternalAgents(project));
+            realm.put("contents", !contentStoresOf(project).isEmpty());
             createDir(project.outputPath(), "keycloak");
             createFile(project.outputPath(), realm, "keycloak-realm.ftl", "keycloak/" + i.get("realm") + "-realm.json");
         });
         if (catalogApp) model.put("catalogApp", Map.of("dir", CATALOG_APP, "port", CATALOG_APP_PORT,
                 "artifactId", catalogArtifactId(project)));
+        model.put("contentStores", contentStoresOf(project));
         createFile(project.outputPath(), model, "up-sh.ftl", "up.sh");
         createFile(project.outputPath(), model, "down-sh.ftl", "down.sh");
         // run as ./up.sh, which is what their own output tells you
@@ -6542,6 +6626,11 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
         model.put("gatewayPort", 8088);
+        // where each context serves its contents: a link in a screen or in a message comes in through here
+        model.put("contents", services.stream().flatMap(sv -> deployedUnits(sv).stream()
+                .filter(contentSupport::usedBy).map(bc -> Map.of("slug", boundedContextSlug(bc.name()),
+                        "svc", serviceName(sv).toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-"),
+                        "port", sv.port() != null ? sv.port() : 8080))).toList());
         model.put("shellPort", 8100);
         model.put("services", services.stream()
                 .map(sv -> Map.of(
@@ -6696,6 +6785,7 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + packageDir + "/infra/config/SecurityConfig.java");
         if (!shellRoles.isEmpty() || idpFor(project).isPresent()) {
             model.put("securityPackage", shellPackage + ".infra.config");
+            model.put("contents", !contentStoresOf(project).isEmpty());
             createFile(shellDir, model, "auth-cookie.ftl",
                     "src/main/java/" + packageDir + "/infra/config/ModuxAuthCookie.java");
         }
@@ -7416,6 +7506,7 @@ public class GenerateCodeUseCase {
         if (aggregate.modelId() != null && !aggregate.modelId().isBlank()) {
             var modelEntity = repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
             if (modelEntity != null && modelEntity.fields() != null) {
+                var contentFields = contentSupport.fieldsOf(aggregate);
                 var fields = modelEntity.fields().stream()
                         .map(f -> {
                             var fieldMap = new HashMap<String, Object>();
@@ -7438,6 +7529,10 @@ public class GenerateCodeUseCase {
                             fieldMap.put("constraints", f.basicType() ? FieldConstraints.annotations(f) : List.of());
                             var maxLength = f.basicType() && !f.longText() ? FieldConstraints.maxLength(f) : null;
                             if (maxLength != null) fieldMap.put("maxLength", maxLength);
+                            if (contentFields.contains(f)) {
+                                fieldMap.put("content", contentSupport.uploadOf(f));
+                                fieldMap.put("maxLength", ContentSupport.REFERENCE_LENGTH);
+                            }
                             // a list of another model has no class of its own: the aggregate keeps it as JSON,
                             // which is what the form's inline grid hands the command
                             var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()
@@ -7466,6 +7561,11 @@ public class GenerateCodeUseCase {
                                     fieldMap.put("modelId", f.modelId());
                                     repository.findById(f.modelId(), ModelEntity.class).ifPresent(gm ->
                                             fieldMap.put("gridClass", toTypeName(gm.name()) + "Fila"));
+                                }
+                                if (contentFields.contains(f)) {
+                                    // a listing row has no room for a reference, nor is it a text to search
+                                    fieldMap.put("searchable", false);
+                                    fieldMap.put("visible", false);
                                 }
                                 // money and number are both decimals; a listing shows money with 2 decimals
                                 fieldMap.put("money", f.type() == FieldDataType.money);

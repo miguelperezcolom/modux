@@ -34,6 +34,13 @@ docker run -d --name $PRE-kafka -p 29092:9092 \
   -e KAFKA_CONTROLLER_QUORUM_VOTERS=1@localhost:9093 \
   -e KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR=1 \
   apache/kafka:3.8.0 > /dev/null
+<#if contentStores?has_content>
+# the contents (files, images, videos): SeaweedFS, S3-compatible, on this machine only
+docker rm -f $PRE-content-store >/dev/null 2>&1 || true
+docker run -d --name $PRE-content-store -p 127.0.0.1:8333:8333 -v $PRE-content:/data \
+  -e ACCESS_KEY=modux -e SECRET_KEY=modux-local --entrypoint sh chrislusf/seaweedfs:4.59 -c \
+  'printf '"'"'{"identities":[{"name":"modux","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'"'"' "$ACCESS_KEY" "$SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json' > /dev/null
+</#if>
 <#if localIdp>
 docker run -d --name $PRE-keycloak -p 8080:8080 \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \

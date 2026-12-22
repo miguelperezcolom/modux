@@ -3,6 +3,10 @@
 <#assign audiences = appClients?map(a -> a.clientId) + (baton!false)?then(["baton-agent", "baton-api-mcp"], [])>
 <#macro audienceMappers names>
       "protocolMappers": [
+<#if contents!false>
+        { "name": "groups", "protocol": "openid-connect", "protocolMapper": "oidc-group-membership-mapper",
+          "config": { "claim.name": "groups", "full.path": "false", "access.token.claim": "true", "id.token.claim": "false" } }<#if names?has_content>,</#if>
+</#if>
 <#list names as n>
         { "name": "${n?json_string} audience", "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
           "config": { "included.client.audience": "${n?json_string}", "access.token.claim": "true", "id.token.claim": "false" } }<#sep>,</#sep>

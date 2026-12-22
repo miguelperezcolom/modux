@@ -116,6 +116,62 @@ spec:
   selector: {app: kafka}
   ports: [{port: 9092}]
 </#if>
+<#if (contentStores![])?filter(c -> c.deployed)?has_content>
+---
+# the contents (files, images, videos): SeaweedFS, S3-compatible. One node and one volume: back the
+# volume up, or let the provider keep them (environments[].contentStores with mode PROVIDED)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: content-store
+  namespace: ${namespace}
+spec:
+  serviceName: content-store
+  replicas: 1
+  selector:
+    matchLabels: {app: content-store}
+  template:
+    metadata:
+      labels: {app: content-store}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: content-store
+          image: chrislusf/seaweedfs:4.59
+          # only its S3 port leaves the pod: the others ask for no key
+          command: ["sh", "-c"]
+          args:
+            - |
+              printf '{"identities":[{"name":"modux","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$ACCESS_KEY" "$SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
+          env:
+            - name: ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content, key: access-key}}
+            - name: SECRET_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content, key: secret-key}}
+          ports: [{containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 20Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: content-store
+  namespace: ${namespace}
+spec:
+  selector: {app: content-store}
+  ports: [{port: 8333}]
+</#if>
 <#list runnables as r>
 ---
 apiVersion: apps/v1
@@ -157,6 +213,18 @@ spec:
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
             - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+<#list (contentStores![])?filter(c -> (r.contentStores![])?seq_contains(c.name)) as c>
+            # the content store «${c.name}»: <#if c.deployed>installed here (content-store)<#else>the provider's; its keys, in the Secret ${projectSlug}-content-${c.name}</#if>
+            - {name: ${c.env}_ENDPOINT, value: "<#if c.deployed>http://content-store:8333<#else>${c.endpoint!}</#if>"}
+            - {name: ${c.env}_PUBLIC_ENDPOINT, value: "${c.publicEndpoint!}"}
+            - {name: ${c.env}_BUCKET, value: "${c.bucket}"}
+            - {name: ${c.env}_REGION, value: "${c.region!"us-east-1"}"}
+            - {name: ${c.env}_CREATE_BUCKET, value: "${c.deployed?c}"}
+            - name: ${c.env}_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content<#if !c.deployed>-${c.name}</#if>, key: access-key}}
+            - name: ${c.env}_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content<#if !c.deployed>-${c.name}</#if>, key: secret-key}}
+</#list>
 <#list (r.gatewayEnvs![]) as ge>
             - {name: ${ge.envName}, value: "${ge.url?lower_case}"}
 </#list>

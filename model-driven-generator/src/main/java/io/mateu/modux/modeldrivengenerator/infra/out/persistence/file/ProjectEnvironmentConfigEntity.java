@@ -51,5 +51,7 @@ public record ProjectEnvironmentConfigEntity(
         /** Who serves the DNS of its URLs: NETLIFY, CLOUDFLARE, HETZNER, GODADDY (token from the environment, never here). */
         String dnsProvider,
         /** cert-manager ClusterIssuer for the ingress certificates (e.g. letsencrypt). */
-        String certIssuer
+        String certIssuer,
+        /** What stands behind each content store here (see {@link ContentStoreEntity}). */
+        java.util.List<ContentStoreBindingEntity> contentStores
 ) {}

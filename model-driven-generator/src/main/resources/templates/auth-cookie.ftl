@@ -153,6 +153,11 @@ public final class ModuxAuthCookie extends GenericFilterBean {
                     if (access != null && access.get("roles") instanceof java.util.Collection<?> roles) {
                         roles.forEach(r -> authorities.add(new SimpleGrantedAuthority("ROLE_" + r)));
                     }
+<#if contents!false>
+                    // who sees each content may depend on these
+                    authorities.addAll(claimed(claims.getClaim("groups"), "GROUP_"));
+                    authorities.addAll(claimed(claims.getClaim("permissions"), "PERMISSION_"));
+</#if>
                 } catch (java.text.ParseException e) {
                     // an opaque token: no realm roles
                 }
@@ -162,6 +167,20 @@ public final class ModuxAuthCookie extends GenericFilterBean {
         };
     }
 
+<#if contents!false>
+    /**
+     * A token's groups or permissions as authorities, which the cookie carries like the roles. One
+     * with a comma or a bar is left out: in the cookie it would read as something else.
+     */
+    static java.util.List<GrantedAuthority> claimed(Object claim, String prefix) {
+        java.util.Collection<?> values = claim instanceof java.util.Collection<?> many ? many
+                : claim == null ? java.util.List.of() : Arrays.asList(claim.toString().trim().split("\\s+"));
+        return values.stream().filter(java.util.Objects::nonNull).map(v -> v.toString().replaceFirst("^/", ""))
+                .filter(v -> !v.isBlank() && v.indexOf(',') < 0 && v.indexOf('|') < 0)
+                .<GrantedAuthority>map(v -> new SimpleGrantedAuthority(prefix + v)).toList();
+    }
+
+</#if>
     /** Leaving the system leaves the identity provider too, and comes back to the start. */
     static String idpLogoutUrl(Environment env, String clientId, String defaultPublicUrl) {
         var publicUrl = env.getProperty("MODUX_PUBLIC_URL", defaultPublicUrl);

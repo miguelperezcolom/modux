@@ -132,6 +132,24 @@ spring:
             key-serializer: org.apache.kafka.common.serialization.StringSerializer
             value-serializer: org.apache.kafka.common.serialization.ByteArraySerializer
 
+<#if (contentStores![])?has_content>
+# Where the contents (files, images, videos) are kept: any S3-compatible store. These defaults are
+# the local one up.sh starts; every environment sets its own (<STORE>_ENDPOINT, _BUCKET, _ACCESS_KEY…).
+# With a public endpoint, browsers fetch the files straight from the store; without it, through here.
+modux:
+    content:
+<#list contentStores as c>
+        ${c.name}:
+            endpoint: ${r"${"}${c.env}_ENDPOINT:http://localhost:8333${r"}"}
+            public-endpoint: ${r"${"}${c.env}_PUBLIC_ENDPOINT:${r"}"}
+            bucket: ${r"${"}${c.env}_BUCKET:${c.bucket}${r"}"}
+            region: ${r"${"}${c.env}_REGION:us-east-1${r"}"}
+            access-key: ${r"${"}${c.env}_ACCESS_KEY:modux${r"}"}
+            secret-key: ${r"${"}${c.env}_SECRET_KEY:modux-local${r"}"}
+            create-bucket: ${r"${"}${c.env}_CREATE_BUCKET:true${r"}"}
+</#list>
+
+</#if>
 logging:
     level:
         org.hibernate.SQL: DEBUG

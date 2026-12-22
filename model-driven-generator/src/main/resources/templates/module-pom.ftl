@@ -23,6 +23,29 @@
             <artifactId>spring-boot-starter-mail</artifactId>
         </dependency>
 </#if>
+<#if contents??>
+        <!-- the content store's S3 adapter (files, images, videos) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.29.52</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>2.29.52</version>
+        </dependency>
+</#if>
         <!-- use cases restricted to a role carry @PreAuthorize -->
         <dependency>
             <groupId>org.springframework.security</groupId>

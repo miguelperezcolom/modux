@@ -42,6 +42,12 @@ spring:
                       uri: ${r"${"}${a.svc?upper_case?replace("-","_")}_URL:http://localhost:${a.port?c}}
                       predicates: [ "Path=/${a.slug}/mateu/**, /${a.slug}/assets/**" ]
 </#list>
+<#list contents![] as c>
+                    # <#if uiEs>los contenidos (ficheros, imágenes, vídeos) de ${c.slug} y sus enlaces<#else>the contents (files, images, videos) of ${c.slug} and their links</#if>
+                    - id: contents-${c.slug}
+                      uri: ${r"${"}${c.svc?upper_case?replace("-","_")}_URL:http://localhost:${c.port?c}}
+                      predicates: [ "Path=/contents/${c.slug}/**" ]
+</#list>
 <#list proxies![] as px>
                     # proxy ${px.name}: <#if uiEs>la API que publica ${px.svc}, para fuera<#if (px.ttl > 0)>, con caché de ${px.ttl?c} s (ProxyCacheFilter)</#if><#else>the API ${px.svc} publishes, for the outside<#if (px.ttl > 0)>, cached for ${px.ttl?c} s (ProxyCacheFilter)</#if></#if>
                     - id: proxy-${px.slug}
