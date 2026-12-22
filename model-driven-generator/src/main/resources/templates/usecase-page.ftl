@@ -106,6 +106,8 @@ public class ${ucClass}Page {
 <#if v.type == "NotEmpty" || v.type == "NotBlank"><#assign req = req + '    @NotEmpty\n'></#if>
 </#list>
 </#if>
+<#-- validations beyond required (X-13): length, range, pattern… Mateu validates the form with them -->
+<#list field.constraints![] as constraint><#assign req = req + '    ' + constraint + '\n'></#list>
 <#if field.basicType?? && field.basicType>
     <#if field.type == "integer">
 ${req}    ${lbl}Integer ${field.name};

@@ -64,7 +64,7 @@ public class ${aggregate.name}Entity {
     String ${field.name};
     <#else>
         <#if field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${col(field.name)}"<#if field.maxLength??>, length = ${field.maxLength?c}</#if>)
     String ${field.name};
         <#elseif field.primitiveType == "integer">
     @Column(name = "${col(field.name)}")

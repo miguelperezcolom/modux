@@ -131,6 +131,9 @@ The schema guards shape. These are the ones that break a model while still valid
 - **A code unique within a scope is a unique key**, not a hook: `uniqueKeys: [[region, code]]` on
   the aggregate gives a unique index, `findByRegionAndCode` and a 409 on a repeated key.
 - **`validations` make a field required on screen**: `NotEmpty` for text, `NotNull` otherwise.
+  The others (`Size` `max=20`, `Min`/`Max` `0`, `DecimalMin` `0.01`, `Digits` `7,2`, `Pattern` regex,
+  `Email`, `Positive`…, `Future`/`Past`…) are checked by the form and by the domain (400); a rule
+  across fields is a model-level `validations: [{condition: "validTo >= validFrom", message: …}]`.
 - **Lines that must be queried on their own are a child collection, not a list.** A list of a model
   (`type: array` + `modelId`) is one JSON column. Rows to search by date or code (daily lines,
   dated prices) are an entity with `parentAggregateId` + `isCollection: true`, named by a field

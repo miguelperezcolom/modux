@@ -1,0 +1,220 @@
+package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
+
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Pattern;
+
+/**
+ * A field's validations beyond «required» (X-13) — length, range, pattern, sign, digits, dates in
+ * the past or the future — as the two things the generator emits from them: the jakarta annotations
+ * Mateu reads to validate the form, and the checks the domain runs on every change (answering 400).
+ *
+ * <p>{@code params} is short and forgiving: {@code Size} takes {@code max=20}, {@code min=2,max=20},
+ * {@code 2..20} or a bare maximum; {@code Min}/{@code Max}/{@code DecimalMin}/{@code DecimalMax} a
+ * number; {@code Pattern} the regular expression; {@code Digits} {@code integer=5,fraction=2} or
+ * {@code 5,2}. The required ones (NotNull, NotEmpty, NotBlank) are not here: they mark the form.
+ */
+public final class FieldConstraints {
+
+    private FieldConstraints() {
+    }
+
+    /** The jakarta annotations of the field's validations, fully qualified. */
+    public static List<String> annotations(ModelFieldEntity field) {
+        var out = new ArrayList<String>();
+        for (var v : validationsOf(field)) {
+            var p = v.params() == null ? "" : v.params().trim();
+            var type = String.valueOf(v.type());
+            var a = "@jakarta.validation.constraints." + type;
+            switch (type) {
+                case "Size" -> {
+                    var r = size(p);
+                    if (r != null) out.add(a + "(" + join(r.min() != null ? "min = " + r.min() : null,
+                            r.max() != null ? "max = " + r.max() : null) + ")");
+                }
+                case "Min", "Max" -> number(p).filter(n -> n.matches("-?\\d+")).ifPresent(n -> out.add(a + "(" + n + ")"));
+                case "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> out.add(a + "(\"" + n + "\")"));
+                case "Pattern" -> { if (!p.isEmpty() && compiles(p)) out.add(a + "(regexp = \"" + javaString(p) + "\")"); }
+                case "Digits" -> {
+                    var d = digits(p);
+                    if (d != null) out.add(a + "(integer = " + d[0] + ", fraction = " + d[1] + ")");
+                }
+                case "Email", "Positive", "PositiveOrZero", "Negative", "NegativeOrZero",
+                     "Future", "Past", "FutureOrPresent", "PastOrPresent" -> out.add(a);
+                default -> { }
+            }
+        }
+        return out;
+    }
+
+    /** The longest text the field accepts (its column's length), or null. */
+    public static Integer maxLength(ModelFieldEntity field) {
+        for (var v : validationsOf(field)) {
+            if ("Size".equals(String.valueOf(v.type()))) {
+                var r = size(v.params() == null ? "" : v.params().trim());
+                if (r != null && r.max() != null) return r.max();
+            }
+        }
+        return null;
+    }
+
+    /**
+     * The domain's checks: each a Java condition over {@code this.<field>} that holds when the value is
+     * valid (an empty value always is: whether it is required is another validation), and its message.
+     * {@code primitive} is the field's resolved type (string, integer, decimal, date, datetime, time…).
+     */
+    public static List<Map<String, Object>> checks(ModelFieldEntity field, String primitive) {
+        var out = new ArrayList<Map<String, Object>>();
+        var x = "this." + field.name();
+        var label = field.label() != null && !field.label().isBlank() ? field.label() : field.name();
+        var text = "string".equals(primitive) || "email".equals(primitive) || "url".equals(primitive);
+        var integer = "integer".equals(primitive);
+        var decimal = "decimal".equals(primitive);
+        var temporal = List.of("date", "datetime", "time").contains(primitive);
+        for (var v : validationsOf(field)) {
+            var p = v.params() == null ? "" : v.params().trim();
+            var type = String.valueOf(v.type());
+            switch (type) {
+                case "Size" -> {
+                    var r = size(p);
+                    if (r == null || !text) break;
+                    if (r.max() != null) add(out, x + ".length() <= " + r.max(), x, label + ": at most " + r.max() + " characters");
+                    if (r.min() != null) add(out, x + ".length() >= " + r.min(), x, label + ": at least " + r.min() + " characters");
+                }
+                case "Min", "Max", "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> {
+                    var op = type.endsWith("Min") ? ">=" : "<=";
+                    var words = type.endsWith("Min") ? "at least " : "at most ";
+                    if (integer && n.matches("-?\\d+")) add(out, x + " " + op + " " + n, x, label + ": " + words + n);
+                    else if (decimal) add(out, x + ".compareTo(new java.math.BigDecimal(\"" + n + "\")) " + op + " 0", x, label + ": " + words + n);
+                });
+                case "Pattern" -> {
+                    if (!p.isEmpty() && text && compiles(p)) {
+                        add(out, x + ".matches(\"" + javaString(p) + "\")", x, label + ": does not have the expected format");
+                    }
+                }
+                case "Email" -> {
+                    if (text) add(out, x + ".matches(\"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\")", x, label + ": is not an e-mail address");
+                }
+                case "Positive", "PositiveOrZero", "Negative", "NegativeOrZero" -> {
+                    var op = switch (type) {
+                        case "Positive" -> "> 0";
+                        case "PositiveOrZero" -> ">= 0";
+                        case "Negative" -> "< 0";
+                        default -> "<= 0";
+                    };
+                    var words = switch (type) {
+                        case "Positive" -> "must be positive";
+                        case "PositiveOrZero" -> "cannot be negative";
+                        case "Negative" -> "must be negative";
+                        default -> "cannot be positive";
+                    };
+                    if (integer) add(out, x + " " + op, x, label + ": " + words);
+                    else if (decimal) add(out, x + ".signum() " + op, x, label + ": " + words);
+                }
+                case "Future", "Past", "FutureOrPresent", "PastOrPresent" -> {
+                    if (!temporal) break;
+                    var now = switch (primitive) {
+                        case "date" -> "java.time.LocalDate.now()";
+                        case "time" -> "java.time.LocalTime.now()";
+                        default -> "java.time.LocalDateTime.now()";
+                    };
+                    var cond = switch (type) {
+                        case "Future" -> x + ".isAfter(" + now + ")";
+                        case "Past" -> x + ".isBefore(" + now + ")";
+                        case "FutureOrPresent" -> "!" + x + ".isBefore(" + now + ")";
+                        default -> "!" + x + ".isAfter(" + now + ")";
+                    };
+                    var words = switch (type) {
+                        case "Future" -> "must be in the future";
+                        case "Past" -> "must be in the past";
+                        case "FutureOrPresent" -> "cannot be in the past";
+                        default -> "cannot be in the future";
+                    };
+                    add(out, cond, x, label + ": " + words);
+                }
+                case "Digits" -> {
+                    var d = digits(p);
+                    if (d == null || !(integer || decimal)) break;
+                    var bd = integer ? "java.math.BigDecimal.valueOf(" + x + ")" : x;
+                    add(out, "(" + bd + ".precision() - " + bd + ".scale()) <= " + d[0] + " && Math.max(" + bd + ".scale(), 0) <= " + d[1],
+                            x, label + ": at most " + d[0] + " integer and " + d[1] + " decimal digits");
+                }
+                default -> { }
+            }
+        }
+        return out;
+    }
+
+    private static void add(List<Map<String, Object>> out, String condition, String x, String message) {
+        var check = new LinkedHashMap<String, Object>();
+        check.put("java", x + " == null || " + (condition.contains("&&") ? "(" + condition + ")" : condition));
+        check.put("expression", message);
+        check.put("message", message.replace("\\", "\\\\").replace("\"", "\\\""));
+        out.add(check);
+    }
+
+    private static List<ModelFieldValidationEntity> validationsOf(ModelFieldEntity field) {
+        return field == null || field.validations() == null ? List.of()
+                : field.validations().stream().filter(v -> v != null && v.type() != null).toList();
+    }
+
+    private record Range(Integer min, Integer max) {}
+
+    private static Range size(String p) {
+        if (p.isEmpty()) return null;
+        var m = Pattern.compile("^(\\d+)\\s*\\.\\.\\s*(\\d+)$").matcher(p);
+        if (m.matches()) return new Range(Integer.valueOf(m.group(1)), Integer.valueOf(m.group(2)));
+        if (p.matches("\\d+")) return new Range(null, Integer.valueOf(p));
+        Integer min = null, max = null;
+        for (var part : p.split("[,;]")) {
+            var kv = part.split("=");
+            if (kv.length != 2 || !kv[1].trim().matches("\\d+")) continue;
+            if (kv[0].trim().equals("min")) min = Integer.valueOf(kv[1].trim());
+            if (kv[0].trim().equals("max")) max = Integer.valueOf(kv[1].trim());
+        }
+        return min == null && max == null ? null : new Range(min, max);
+    }
+
+    private static java.util.Optional<String> number(String p) {
+        var v = p.contains("=") ? p.substring(p.indexOf('=') + 1).trim() : p;
+        return v.matches("-?\\d+(\\.\\d+)?") ? java.util.Optional.of(v) : java.util.Optional.empty();
+    }
+
+    private static int[] digits(String p) {
+        var nums = new ArrayList<Integer>();
+        Integer integer = null, fraction = null;
+        for (var part : p.split("[,;]")) {
+            var kv = part.split("=");
+            var value = (kv.length == 2 ? kv[1] : kv[0]).trim();
+            if (!value.matches("\\d+")) continue;
+            if (kv.length == 2 && kv[0].trim().equals("integer")) integer = Integer.valueOf(value);
+            else if (kv.length == 2 && kv[0].trim().equals("fraction")) fraction = Integer.valueOf(value);
+            else nums.add(Integer.valueOf(value));
+        }
+        if (integer == null && !nums.isEmpty()) integer = nums.remove(0);
+        if (fraction == null && !nums.isEmpty()) fraction = nums.remove(0);
+        return integer == null ? null : new int[] {integer, fraction == null ? 0 : fraction};
+    }
+
+    private static boolean compiles(String regex) {
+        try {
+            Pattern.compile(regex);
+            return true;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private static String javaString(String s) {
+        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
+    private static String join(String... parts) {
+        return String.join(", ", java.util.Arrays.stream(parts).filter(java.util.Objects::nonNull).toList());
+    }
+}
