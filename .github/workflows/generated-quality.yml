@@ -32,7 +32,8 @@ concurrency:
 jobs:
   contracts:
     name: API contracts of the examples
-    runs-on: ubuntu-latest
+    # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
     env:
       OUT: ${{ github.workspace }}/target/generated-samples
@@ -42,6 +43,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
@@ -107,7 +110,8 @@ jobs:
     # and PMD against the counts in generated-quality/java/baseline.json (more fails, fewer asks to lower
     # it), and ArchUnit (the hexagonal layering and the isolation of bounded contexts) with no baseline.
     name: Static analysis of the generated Java
-    runs-on: ubuntu-latest
+    # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 45
     env:
       OUT: ${{ github.workspace }}/target/generated-samples
@@ -119,6 +123,8 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
@@ -140,7 +146,8 @@ jobs:
           curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$tmp/pmd.zip" \
             "https://github.com/pmd/pmd/releases/download/pmd_releases%2F${PMD_VERSION}/pmd-dist-${PMD_VERSION}-bin.zip"
           echo "$PMD_SHA256  $tmp/pmd.zip" | sha256sum -c -
-          unzip -q "$tmp/pmd.zip" -d "$RUNNER_TEMP"
+          python3 -I -m zipfile -e "$tmp/pmd.zip" "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/pmd-bin-${PMD_VERSION}/bin/pmd"
           echo "PMD=$RUNNER_TEMP/pmd-bin-${PMD_VERSION}/bin/pmd" >> "$GITHUB_ENV"
 
       - name: Build and analyse every generated project
