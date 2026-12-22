@@ -141,14 +141,32 @@ platform — derived from the model on every generation, never maintained by han
   the condition and the error message), lifecycle (state field, initial state, states and the
   transitions with the command that makes each one), commands (the aggregate's operations: type,
   input, output, the domain events they register) and the events they register;
-- **workflows**: the event or use case that starts them and the use cases they run;
+- **workflows**: the event or use case that starts them, the use cases they run and their steps
+  (type, use case, compensation, the role of a human task, the agent of an agent step, what each
+  waits for);
+- **read models**: their bounded context, storage and consistency, the aggregate they are a view of
+  and the projections that feed them (from events, an aggregate's state, an external system's
+  operation or table, with the rebuild strategy); **query services** with their operations;
+- **external systems**: owner, protocol, direction, gateway (base URL, auth, operations with their
+  timeout and retries), the WireMock double generated for it, the services that use it and its
+  **ACLs** — each bounded context whose use cases call it, with the mappings they translate with;
+- **mappings**: source and target model, every rule (copied or transformed: `FORMAT_DATE`,
+  `SCALE`, `LOOKUP`…), the use cases that apply it and the external systems it talks to;
+- **code tables**: the model's `codeTables` (context, per scope, extra columns), its enumerations
+  (values and the fields typed with them) and the **code translations** of every `LOOKUP` (each
+  code, what it becomes, and the fallback — or "error: no equivalent");
+- **personal data**: every field classified `PII` or `SENSITIVE`, nested ones included
+  (`cliente.email`), in aggregates, APIs (input and output), events and read models, with its
+  anonymization strategy — where personal data travels, never the data;
 - **dependencies**: who depends on whom — `calls` (a use case calls another service's), `uses` (an
   external system, through a gateway or an external use case), `consumes` (a subscription to a topic
   another service publishes), `orchestrates` and `triggered-by` (a workflow and the services it runs
   and starts from) and `context-map` (the relations of the context map).
 
-The existing keys (`project`, `apis`, `topics`) keep their shape; the new ones come next to them,
-with `catalogVersion`. The Markdown draws each lifecycle as a state diagram and the dependencies as
+The existing keys (`project`, `apis`, `topics`) keep their shape; the new ones (`services`,
+`aggregates`, `workflows`, `dependencies`, `readModels`, `queryServices`, `externalSystems`,
+`mappings`, `codeTables`, `enums`, `lookups`, `personalData`) come next to them, with
+`catalogVersion`. The Markdown draws each lifecycle as a state diagram and the dependencies as
 a graph (Mermaid, which GitHub renders).
 
 #### The browsable catalogue
@@ -175,6 +193,20 @@ It is deployed with the system:
 - **Kubernetes** (`deploy/k8s/<env>.yaml`): one more Deployment and Service; without a shell it gets
   its own host in the environment's domain (`idp-catalog.<domain>`);
 - `up.sh` / `down.sh` start and stop it, and the generated CI builds it.
+
+The listings of read models, query services, external systems, gateway operations, mappings, code
+tables, enumerations, code translations and personal data appear only when the system has them.
+
+#### Backstage and OpenAPI
+
+For whoever already runs a [Backstage](https://backstage.io), `docs/backstage/catalog-info.yaml`
+holds the same catalogue as Backstage entities: a `System` (the project), a `Component` per service
+(owner, `providesApis`, `consumesApis` and `dependsOn` from the dependency graph), an `API` per
+service and kind — `openapi`, from `docs/openapi/{service}.openapi.yaml` (generated too: the use
+cases exposed over REST, their models as schemas and their roles as `x-roles`), and `asyncapi`, from
+`docs/asyncapi/{service}.asyncapi.yaml` — and a `Component` of type `external-system` per external
+system. Register the file as a location in Backstage; an owner the model does not declare is
+`unknown`.
 
 It has no sign-in of its own: deploy it where the people who may read the system's design can reach
 it. The design and what comes next — read models, external systems, code tables, change log,

@@ -254,8 +254,10 @@ Pasos:
       [`idp-catalog.md`](./idp-catalog.md). v1: agregados + invariantes + ciclo de vida + comandos +
       eventos + APIs + grafo de dependencias. ✅ v1 (2026-12-22): `docs/catalog.json`/`.md` ampliados
       (#152) y la app Mateu (#153), ahora `idp-catalog/`, en el menú del shell y desplegada con el
-      sistema (compose, k8s, `up.sh`). Siguiente: v2 (workflows al detalle, read models,
-      externos y ACLs, tablas de códigos, Backstage).
+      sistema (compose, k8s, `up.sh`) (#162). ✅ v2: pasos de workflows, read models y proyecciones,
+      query services, sistemas externos con sus ACLs y mapeos, tablas de códigos y traducciones LOOKUP,
+      datos personales por API/evento, `docs/backstage/catalog-info.yaml` + `docs/openapi/`.
+      Siguiente: v3 (registro de cambios, scorecards).
 
 ### 3.5 IA gobernada con ai-baton
 `~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,

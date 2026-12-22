@@ -1,7 +1,9 @@
 # Catálogo IDP: el sistema descrito por su propio modelo
 
 > Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu (#153), integrada en el despliegue
-> (menú del shell, docker-compose, Kubernetes, `up.sh`, CI) y movida a `idp-catalog/`. v2 y v3 pendientes. Relacionado:
+> (menú del shell, docker-compose, Kubernetes, `up.sh`, CI) y movida a `idp-catalog/` (#162). v2 hecha (read
+> models, sistemas externos y ACLs, mapeos, tablas de códigos, datos personales, pasos de workflows,
+> Backstage + OpenAPI). v3 pendiente. Relacionado:
 > [`ipaas-idp-plan.md`](./ipaas-idp-plan.md) (el IDP como proyecciones del modelo),
 > [`catalog-and-views.md`](./catalog-and-views.md) (el catálogo **del modelo** y sus vistas, para
 > trabajar con modelos grandes), [`model-evolution.md`](./model-evolution.md) (el diff entre versiones
@@ -123,7 +125,7 @@ principal, es una salida para no obligar a elegir.
 | Fase | Qué | Estado |
 |---|---|---|
 | **v1** | JSON + Markdown con **agregados** (campos con clasificación de datos, invariantes, ciclo de vida, comandos, eventos que registran), **eventos** y **APIs** (lo de #121) y el **grafo de dependencias**; servicios con su dueño; **app Mateu** navegable | ✅ hecha |
-| v2 | workflows (pasos, quién los arranca), read models y proyecciones, sistemas externos y ACLs, tablas de códigos, clasificación de datos agregada por API/evento, exportación Backstage | — |
+| v2 | workflows (pasos, quién los arranca), read models y proyecciones, sistemas externos y ACLs, tablas de códigos, clasificación de datos agregada por API/evento, exportación Backstage | ✅ hecha |
 | v3 | registro de cambios (diff de dos `catalog.json`: el de la última versión publicada contra el nuevo), compatibilidad de eventos en el catálogo, scorecards del lint, búsqueda global en la app | — |
 
 ### 5.1 v1 al detalle
@@ -151,6 +153,31 @@ principal, es una salida para no obligar a elegir.
 5. Documentación en el sitio (`manual/generating-code.md` o página propia) y en la skill del modelo.
 6. Prueba sobre los ejemplos (`sample/biblioteca`, `sample/hla-booking`, `sample/patterns/ipaas`):
    generar y revisar el catálogo.
+
+### 5.2 v2 al detalle
+
+- **Claves nuevas** en `catalog.json` (solo se añaden; `catalogVersion` sigue en 2): `readModels`
+  (con sus `projections`: fuente `events` / `aggregate` / `external-use-case` / `external-table`),
+  `queryServices`, `externalSystems` (gateway, operaciones con timeout y reintentos, el doble
+  generado `doubles/mappings/<gateway>.json`, `acls`, `usedBy`), `mappings` (reglas con su
+  transformación, quién la aplica y hacia qué sistema), `codeTables`, `enums`, `lookups` (los pares
+  de cada `LOOKUP` y su comodín `*`) y `personalData`; los `workflows` ganan `steps`.
+- **ACL** = un contexto cuyos casos de uso llaman a un sistema externo (paso `CallGateway` o
+  `CallExternalUseCase`); sus mapeos son los de los pasos `ApplyModelMapping` de esos casos de uso.
+  No hace falta declarar nada más: es lo que el patrón iPaaS ya modela.
+- **Sistemas externos** que entran: los que usa algún servicio o cuyo gateway tiene uno.
+- **Datos personales**: campos `PII`/`SENSITIVE`, también anidados (`cliente.email`), en agregados,
+  entrada y salida de cada API, eventos y read models.
+- **App**: un listado por sección nueva, solo si el sistema tiene filas (un sistema pequeño conserva
+  el menú corto); todas entran en la búsqueda.
+- **Backstage**: un solo `docs/backstage/catalog-info.yaml` con varias entidades (`System`,
+  `Component` por servicio y por sistema externo, `API` openapi/asyncapi por servicio) en vez de uno
+  por servicio, y **siempre** (no detrás de una opción del proyecto: es un fichero derivado más, no
+  cuesta nada y no obliga a añadir un campo al modelo). Sin `Domain`: los contextos van como `tags`
+  del componente. Para el `API` de tipo openapi se genera `docs/openapi/<servicio>.openapi.yaml`
+  (no existía: el OpenAPI solo se servía en ejecución).
+- Las **traducciones de tablas de códigos** que añada el generador (trabajo en paralelo) entrarán
+  en `lookups`/`codeTables` cuando estén en el modelo.
 
 ## 6. Decisiones y límites
 

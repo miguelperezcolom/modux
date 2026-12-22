@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -44,8 +45,129 @@ public final class SystemCatalogMarkdown {
         services(catalog, md);
         aggregates(catalog, md);
         workflows(catalog, md);
+        readSide(catalog, md);
+        integrations(catalog, md);
+        codeTables(catalog, md);
+        personalData(catalog, md);
         dependencies(catalog, md);
         return md.toString();
+    }
+
+    private static void readSide(SystemCatalog catalog, StringBuilder md) {
+        if (catalog.readModels().isEmpty() && catalog.queryServices().isEmpty()) return;
+        md.append("## Read models and projections\n\n");
+        if (!catalog.readModels().isEmpty()) {
+            md.append("| Read model | Service | Context | Storage | Consistency | View of | Fed by |\n|---|---|---|---|---|---|---|\n");
+            for (var r : catalog.readModels()) {
+                md.append("| ").append(cell(r.name())).append(" | ").append(cell(r.service())).append(" | ")
+                        .append(cell(r.boundedContext())).append(" | ").append(cell(r.storage())).append(" | ")
+                        .append(cell(r.consistency())).append(" | ").append(cell(r.aggregate())).append(" | ")
+                        .append(cell(r.projections().stream().map(p -> p.name() + " ← " + p.source()
+                                + (p.from().isEmpty() ? "" : " " + String.join(", ", p.from()))
+                                + (p.rebuildStrategy() == null ? "" : " (rebuild " + p.rebuildStrategy() + ")"))
+                                .collect(Collectors.joining("; ")))).append(" |\n");
+            }
+            md.append('\n');
+        }
+        if (!catalog.queryServices().isEmpty()) {
+            md.append("| Query service | Service | Operation | Cardinality | Input | Output |\n|---|---|---|---|---|---|\n");
+            for (var q : catalog.queryServices()) {
+                for (var o : q.operations()) {
+                    md.append("| ").append(cell(q.name())).append(" | ").append(cell(q.service())).append(" | ")
+                            .append(cell(o.name())).append(" | ").append(cell(o.cardinality())).append(" | ")
+                            .append(cell(o.input())).append(" | ").append(cell(o.output())).append(" |\n");
+                }
+            }
+            md.append('\n');
+        }
+    }
+
+    private static void integrations(SystemCatalog catalog, StringBuilder md) {
+        if (catalog.externalSystems().isEmpty() && catalog.mappings().isEmpty()) return;
+        md.append("## External systems and ACLs\n\n");
+        if (catalog.externalSystems().isEmpty()) md.append("None.\n\n");
+        for (var x : catalog.externalSystems()) {
+            md.append("### ").append(x.name()).append("\n\n");
+            var facts = new ArrayList<String>();
+            if (x.owner() != null) facts.add("owner " + x.owner());
+            if (x.protocol() != null) facts.add(x.protocol());
+            if (x.direction() != null) facts.add(x.direction().toLowerCase());
+            if (x.gateway() != null) facts.add("gateway `" + x.gateway() + "`" + (x.auth() == null ? "" : " (" + x.auth() + ")"));
+            if (x.testDouble() != null) facts.add("test double `" + x.testDouble() + "`");
+            if (!x.usedBy().isEmpty()) facts.add("used by " + String.join(", ", x.usedBy()));
+            if (!facts.isEmpty()) md.append(String.join(" · ", facts)).append(".");
+            if (x.description() != null) md.append(facts.isEmpty() ? "" : " ").append(x.description().strip());
+            md.append("\n\n");
+            if (!x.operations().isEmpty()) {
+                md.append("| Operation | Request | Input | Output | Timeout | Retries |\n|---|---|---|---|---|---|\n");
+                for (var o : x.operations()) {
+                    md.append("| ").append(cell(o.name())).append(" | `").append(o.method() == null ? "" : o.method() + " ")
+                            .append(o.path() == null ? "" : o.path()).append("` | ").append(cell(o.input())).append(" | ")
+                            .append(cell(o.output())).append(" | ").append(o.timeoutMs() == null ? "" : o.timeoutMs() + " ms")
+                            .append(" | ").append(o.retries() == null ? "" : String.valueOf(o.retries())).append(" |\n");
+                }
+                md.append('\n');
+            }
+            for (var a : x.acls()) {
+                md.append("- ACL **").append(a.boundedContext()).append("** (").append(a.service()).append("): ")
+                        .append(String.join(", ", a.useCases()));
+                if (!a.mappings().isEmpty()) md.append(" — mappings ").append(String.join(", ", a.mappings()));
+                md.append('\n');
+            }
+            if (!x.acls().isEmpty()) md.append('\n');
+        }
+        if (!catalog.mappings().isEmpty()) {
+            md.append("### Mappings\n\n| Mapping | From → to | Rules | Transforms | External systems |\n|---|---|---|---|---|\n");
+            for (var m : catalog.mappings()) {
+                var transforms = m.rules().stream().map(SystemCatalog.MappingRule::transform).filter(java.util.Objects::nonNull)
+                        .distinct().collect(Collectors.joining(", "));
+                md.append("| ").append(cell(m.name())).append(" | ").append(cell(m.source())).append(" → ")
+                        .append(cell(m.target())).append(" | ").append(m.rules().size()).append(" | ")
+                        .append(cell(transforms)).append(" | ").append(cell(String.join(", ", m.externalSystems()))).append(" |\n");
+            }
+            md.append('\n');
+        }
+    }
+
+    private static void codeTables(SystemCatalog catalog, StringBuilder md) {
+        if (catalog.codeTables().isEmpty() && catalog.enums().isEmpty() && catalog.lookups().isEmpty()) return;
+        md.append("## Code tables\n\n");
+        if (!catalog.codeTables().isEmpty()) {
+            md.append("| Code table | Service | Context | Per scope | Extra columns |\n|---|---|---|---|---|\n");
+            for (var t : catalog.codeTables()) {
+                md.append("| ").append(cell(t.title() != null ? t.title() + " (" + t.name() + ")" : t.name())).append(" | ")
+                        .append(cell(t.service())).append(" | ").append(cell(t.boundedContext())).append(" | ")
+                        .append(t.scoped() ? "yes" : "").append(" | ").append(cell(String.join(", ", t.columns()))).append(" |\n");
+            }
+            md.append('\n');
+        }
+        if (!catalog.enums().isEmpty()) {
+            md.append("| Enumeration | Values | Used by |\n|---|---|---|\n");
+            for (var e : catalog.enums()) {
+                md.append("| ").append(cell(e.name())).append(" | ").append(cell(String.join(", ", e.values()))).append(" | ")
+                        .append(cell(String.join(", ", e.usedBy()))).append(" |\n");
+            }
+            md.append('\n');
+        }
+        for (var l : catalog.lookups()) {
+            md.append("**").append(l.mapping()).append("**: `").append(l.source()).append("` → `").append(l.target()).append('`');
+            if (!l.externalSystems().isEmpty()) md.append(" (").append(String.join(", ", l.externalSystems())).append(')');
+            md.append("\n\n| Code | Translates to |\n|---|---|\n");
+            l.entries().forEach(e -> md.append("| ").append(cell(e.from())).append(" | ").append(cell(e.to())).append(" |\n"));
+            md.append("| *(any other)* | ").append(l.fallback() != null ? cell(l.fallback()) : "error: no equivalent").append(" |\n\n");
+        }
+    }
+
+    private static void personalData(SystemCatalog catalog, StringBuilder md) {
+        if (catalog.personalData().isEmpty()) return;
+        md.append("## Personal data\n\nWhere fields classified PII or SENSITIVE travel (the catalogue describes them; it never holds data).\n\n")
+                .append("| Class | Where | Element | Service | Field | Anonymization |\n|---|---|---|---|---|---|\n");
+        for (var p : catalog.personalData()) {
+            md.append("| ").append(p.classification()).append(" | ").append(p.kind()).append(" | ").append(cell(p.element()))
+                    .append(" | ").append(cell(p.service())).append(" | ").append(cell(p.field())).append(" | ")
+                    .append(cell(p.anonymization())).append(" |\n");
+        }
+        md.append('\n');
     }
 
     private static void services(SystemCatalog catalog, StringBuilder md) {
@@ -161,6 +283,17 @@ public final class SystemCatalogMarkdown {
                     .append(cell(String.join(" → ", w.useCases()))).append(" |\n");
         }
         md.append('\n');
+        for (var w : catalog.workflows()) {
+            if (w.steps().isEmpty()) continue;
+            md.append("**").append(w.name()).append("**\n\n| Step | Type | Use case | Compensation | Role | Agent | After |\n|---|---|---|---|---|---|---|\n");
+            for (var st : w.steps()) {
+                md.append("| ").append(cell(st.name())).append(" | ").append(cell(st.type())).append(" | ")
+                        .append(cell(st.useCase())).append(" | ").append(cell(st.compensation())).append(" | ")
+                        .append(cell(st.role())).append(" | ").append(cell(st.agent())).append(" | ")
+                        .append(cell(String.join(", ", st.dependsOn()))).append(" |\n");
+            }
+            md.append('\n');
+        }
     }
 
     private static void dependencies(SystemCatalog catalog, StringBuilder md) {

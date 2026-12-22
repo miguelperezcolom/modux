@@ -34,9 +34,122 @@ public final class CatalogTables {
         tables.add(commands(catalog));
         tables.add(transitions(catalog));
         tables.add(workflows(catalog));
+        // v2: listed only when the system has them, so a small system keeps a short menu
+        for (var t : List.of(workflowSteps(catalog), readModels(catalog), queryServices(catalog),
+                externalSystems(catalog), gatewayOperations(catalog), mappings(catalog), codeTables(catalog),
+                enums(catalog), lookups(catalog), personalData(catalog))) {
+            if (!t.rows().isEmpty()) tables.add(t);
+        }
         tables.add(dependencies(catalog));
         tables.add(search(tables));
         return tables;
+    }
+
+    private static Table workflowSteps(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var w : catalog.workflows()) {
+            for (var st : w.steps()) {
+                rows.add(row(w.name(), st.name(), st.type(), st.useCase(), st.compensation(), st.role(), st.agent(),
+                        String.join(", ", st.dependsOn())));
+            }
+        }
+        return table("workflowSteps", "Workflow steps", rows, "workflow:Workflow", "step:Step", "type:Type",
+                "useCase:Use case", "compensation:Compensation", "role:Role", "agent:Agent", "after:After");
+    }
+
+    private static Table readModels(SystemCatalog catalog) {
+        var rows = catalog.readModels().stream().map(r -> row(r.name(), r.service(), r.boundedContext(), r.storage(),
+                r.consistency(), r.aggregate(),
+                r.projections().stream().map(p -> p.name() + " ← " + p.source()
+                        + (p.from().isEmpty() ? "" : " " + String.join(", ", p.from()))).collect(Collectors.joining("; ")),
+                r.description())).toList();
+        return table("readModels", "Read models", rows, "readModel:Read model", "service:Service",
+                "boundedContext:Context", "storage:Storage", "consistency:Consistency", "aggregate:View of",
+                "fedBy:Fed by", "description:Description");
+    }
+
+    private static Table queryServices(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var q : catalog.queryServices()) {
+            if (q.operations().isEmpty()) rows.add(row(q.name(), q.service(), q.boundedContext(), null, null, null, null));
+            for (var o : q.operations()) {
+                rows.add(row(q.name(), q.service(), q.boundedContext(), o.name(), o.cardinality(), o.input(), o.output()));
+            }
+        }
+        return table("queryServices", "Query services", rows, "queryService:Query service", "service:Service",
+                "boundedContext:Context", "operation:Operation", "cardinality:Cardinality", "input:Input", "output:Output");
+    }
+
+    private static Table externalSystems(SystemCatalog catalog) {
+        var rows = catalog.externalSystems().stream().map(x -> row(x.name(), x.owner(), x.protocol(), x.direction(),
+                x.gateway(), x.auth(), x.testDouble(),
+                x.acls().stream().map(a -> a.boundedContext() + " (" + a.service() + ")").collect(Collectors.joining(", ")),
+                String.join(", ", x.usedBy()), x.description())).toList();
+        return table("externalSystems", "External systems", rows, "system:System", "owner:Owner", "protocol:Protocol",
+                "direction:Direction", "gateway:Gateway", "auth:Auth", "testDouble:Test double", "acls:ACLs",
+                "usedBy:Used by", "description:Description");
+    }
+
+    private static Table gatewayOperations(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var x : catalog.externalSystems()) {
+            for (var o : x.operations()) {
+                rows.add(row(x.name(), x.gateway(), o.name(), o.method(), o.path(), o.input(), o.output(),
+                        o.timeoutMs() == null ? null : o.timeoutMs() + " ms",
+                        o.retries() == null ? null : String.valueOf(o.retries())));
+            }
+        }
+        return table("gatewayOperations", "Gateway operations", rows, "system:System", "gateway:Gateway",
+                "operation:Operation", "method:Method", "path:Path", "input:Input", "output:Output",
+                "timeout:Timeout", "retries:Retries");
+    }
+
+    private static Table mappings(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var m : catalog.mappings()) {
+            var head = m.source() + " → " + m.target();
+            if (m.rules().isEmpty()) rows.add(row(m.name(), head, null, null, null, null, String.join(", ", m.externalSystems())));
+            for (var r : m.rules()) {
+                rows.add(row(m.name(), head, r.source(), r.target(), r.transform(), r.argument(),
+                        String.join(", ", m.externalSystems())));
+            }
+        }
+        return table("mappings", "Mappings", rows, "mapping:Mapping", "models:Models", "from:From field",
+                "to:To field", "transform:Transform", "argument:Argument", "externalSystems:External systems");
+    }
+
+    private static Table codeTables(SystemCatalog catalog) {
+        var rows = catalog.codeTables().stream().map(t -> row(t.name(), t.title(), t.service(), t.boundedContext(),
+                t.scoped() ? "yes" : null, String.join(", ", t.columns()), t.description())).toList();
+        return table("codeTables", "Code tables", rows, "codeTable:Code table", "title:Title", "service:Service",
+                "boundedContext:Context", "scoped:Per scope", "columns:Extra columns", "description:Description");
+    }
+
+    private static Table enums(SystemCatalog catalog) {
+        var rows = catalog.enums().stream().map(e -> row(e.name(), String.join(", ", e.values()),
+                String.join(", ", e.usedBy()))).toList();
+        return table("enums", "Enumerations", rows, "enumeration:Enumeration", "values:Values", "usedBy:Used by");
+    }
+
+    private static Table lookups(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var l : catalog.lookups()) {
+            var systems = String.join(", ", l.externalSystems());
+            for (var e : l.entries()) {
+                rows.add(row(l.mapping(), l.source() + " → " + l.target(), e.from(), e.to(), systems));
+            }
+            rows.add(row(l.mapping(), l.source() + " → " + l.target(), "(any other)",
+                    l.fallback() != null ? l.fallback() : "error: no equivalent", systems));
+        }
+        return table("lookups", "Code translations", rows, "mapping:Mapping", "fields:Fields", "code:Code",
+                "translatesTo:Translates to", "externalSystems:External systems");
+    }
+
+    private static Table personalData(SystemCatalog catalog) {
+        var rows = catalog.personalData().stream().map(p -> row(p.classification(), p.kind(), p.element(), p.service(),
+                p.field(), p.anonymization())).toList();
+        return table("personalData", "Personal data", rows, "classification:Class", "kind:Where", "element:Element",
+                "service:Service", "field:Field", "anonymization:Anonymization");
     }
 
     private static Table services(SystemCatalog catalog) {
@@ -152,7 +265,8 @@ public final class CatalogTables {
         for (var t : tables) {
             for (var r : t.rows()) {
                 // what belongs to an aggregate is named after it: Pedido.importe, Pedido.Confirmar
-                var part = Map.of("fields", 1, "invariants", 2, "commands", 1, "transitions", 3).get(t.id());
+                var part = Map.of("fields", 1, "invariants", 2, "commands", 1, "transitions", 3,
+                        "workflowSteps", 1, "gatewayOperations", 2, "queryServices", 3).get(t.id());
                 var name = part == null ? r.get(0) : r.get(0) + "." + nz(r.get(part));
                 var rest = new ArrayList<String>();
                 for (int i = 1; i < r.size(); i++) {
