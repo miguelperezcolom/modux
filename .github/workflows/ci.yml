@@ -25,16 +25,22 @@ concurrency:
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    # The Hetzner runner (self-hosted) for this repository's own pull requests and pushes; a fork's
+    # pull request never reaches it.
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # self-hosted only: Maven, a per-runner Maven repository (no-op on GitHub-hosted runners)
+      - uses: ./.github/actions/self-hosted-setup
 
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
         with:
           distribution: temurin
           java-version: "21"
-          cache: maven
+          # the self-hosted runner keeps its own Maven repository between runs
+          cache: ${{ runner.environment == 'self-hosted' && '' || 'maven' }}
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
