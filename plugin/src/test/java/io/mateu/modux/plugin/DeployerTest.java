@@ -73,6 +73,35 @@ class DeployerTest {
     }
 
     @Test
+    void the_installed_content_store_gets_random_keys_once() throws Exception {
+        targets("kind-lab");
+        contentKeys("\"contentSecret\": \"tienda-content\"");
+        deployer(false).deploy(output, new Deployer.Settings("dev", "t1", true, "linux/amd64"));
+        assertTrue(commands.stream().anyMatch(c -> c.matches(
+                ".*create secret generic tienda-content --from-literal=access-key=\\w{20} --from-literal=secret-key=\\w{48}")), commands.toString());
+
+        commands.clear();
+        deployer(true).deploy(output, new Deployer.Settings("dev", "t2", true, "linux/amd64"));
+        assertFalse(commands.stream().anyMatch(c -> c.contains("create secret")), "new keys would lock it out of its own files");
+    }
+
+    @Test
+    void a_providers_content_store_without_keys_stops_before_applying() throws Exception {
+        targets("kind-lab");
+        contentKeys("\"providedContentSecrets\": [\"tienda-content-documents\"]");
+        var e = assertThrows(IOException.class,
+                () -> deployer(false).deploy(output, new Deployer.Settings("dev", "t1", true, "linux/amd64")));
+        assertTrue(e.getMessage().contains("create secret generic tienda-content-documents"), e.getMessage());
+        assertFalse(stdins.stream().anyMatch(i -> i.contains("image: acme/")), "the manifest is not applied");
+    }
+
+    /** Adds the content stores' secrets to the target {@link #targets} wrote. */
+    void contentKeys(String json) throws IOException {
+        var file = output.resolve("deploy/targets.json");
+        Files.writeString(file, Files.readString(file).replace("\"dbSecret\"", json + ", \"dbSecret\""));
+    }
+
+    @Test
     void local_is_the_compose() throws Exception {
         targets("kind-lab");
         var urls = deployer(true).deploy(output, new Deployer.Settings("local", "t3", false, "linux/amd64"));

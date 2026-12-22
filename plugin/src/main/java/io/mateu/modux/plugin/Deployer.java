@@ -256,6 +256,7 @@ public class Deployer {
                     "--from-literal=password=" + password, "--from-literal=auth=" + auth), output, null);
             log.accept("Modux: created secret " + secret);
         }
+        contentSecrets(target, kubectl, namespace, output);
         var manifest = Files.readString(output.resolve(target.path("manifest").asText())).replace("__TAG__", settings.tag());
         log.accept("Modux: applying " + target.path("manifest").asText() + " to " + context + "/" + namespace);
         shell.run(concat(kubectl, "apply", "-f", "-"), output, manifest);
@@ -287,6 +288,34 @@ public class Deployer {
             }
         }
         return urls;
+    }
+
+    /**
+     * The keys of the content stores (files, images, videos). The store installed with the system gets
+     * random ones, once. A provider's cannot be made up: without them the deploy stops before applying
+     * the manifest, saying how to create them.
+     */
+    private void contentSecrets(JsonNode target, List<String> kubectl, String namespace, Path output)
+            throws IOException, InterruptedException {
+        for (var secret : target.path("providedContentSecrets")) {
+            try {
+                shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret.asText()), output, null);
+            } catch (IOException missing) {
+                throw new IOException("The content store's provider keys are missing. Create them with: kubectl -n " + namespace
+                        + " create secret generic " + secret.asText() + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
+            }
+        }
+        var own = target.path("contentSecret").asText("");
+        if (own.isEmpty()) return;
+        try {
+            shell.run(concat(kubectl, "-n", namespace, "get", "secret", own), output, null);
+        } catch (IOException missing) {
+            var random = new SecureRandom();
+            shell.run(concat(kubectl, "-n", namespace, "create", "secret", "generic", own,
+                    "--from-literal=access-key=" + HexFormat.of().formatHex(random.generateSeed(10)),
+                    "--from-literal=secret-key=" + HexFormat.of().formatHex(random.generateSeed(24))), output, null);
+            log.accept("Modux: created secret " + own);
+        }
     }
 
     /** The public address of the ingress, once the controller publishes it. */
