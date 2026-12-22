@@ -63,8 +63,15 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.security.access.prepost.PreAuthorize;
 </#if>
 
+<#-- its command carries the model's validations (usecase-command.ftl): checked on every call, whichever
+     entry it comes through (REST, MCP, gRPC, SOAP, async, another use case) -->
+<#assign validatedInput = false>
+<#list (inputModel.fields)![] as f><#if (f.validations![])?has_content || (f.constraints![])?has_content><#assign validatedInput = true></#if></#list>
 @Service
 @RequiredArgsConstructor
+<#if validatedInput>
+@org.springframework.validation.annotation.Validated
+</#if>
 public class ${usecase.className}UseCase {
 
 <#-- Repository fields -->
@@ -139,7 +146,7 @@ public class ${usecase.className}UseCase {
     @Transactional
 </#if>
 <#assign customSteps = (usecase.steps![])?filter(s -> s.type == "Custom")>
-    public <#if outputModel??>${usecase.className}Result<#else>void</#if> handle(${usecase.className}Command command) {
+    public <#if outputModel??>${usecase.className}Result<#else>void</#if> handle(<#if validatedInput>@jakarta.validation.Valid </#if>${usecase.className}Command command) {
 <#if outputModel??>
         ${usecase.className}Result result = null;
 </#if>

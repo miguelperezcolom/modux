@@ -21,6 +21,30 @@ public class BusinessRuleExceptionHandler {
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }
 
+    /** A request body that breaks the model's validations (@Valid at the REST border): 400, field by field. */
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ProblemDetail invalidBody(org.springframework.web.bind.MethodArgumentNotValidException e) {
+        var detail = e.getBindingResult().getFieldErrors().stream()
+                .map(f -> f.getField() + ": " + f.getDefaultMessage())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; "));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "Invalid request" : detail);
+    }
+
+    /** A command that breaks the model's validations however it reached the use case (@Validated): 400. */
+    @ExceptionHandler(jakarta.validation.ConstraintViolationException.class)
+    public ProblemDetail invalidCommand(jakarta.validation.ConstraintViolationException e) {
+        var detail = e.getConstraintViolations().stream()
+                .map(v -> {
+                    var path = String.valueOf(v.getPropertyPath());
+                    // handle.command.nombre → nombre
+                    return path.substring(path.lastIndexOf('.') + 1) + ": " + v.getMessage();
+                })
+                .sorted()
+                .collect(java.util.stream.Collectors.joining("; "));
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "Invalid request" : detail);
+    }
+
     /** Two saves raced on the same version (optimistic locking): the later one loses. */
     @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
     public ProblemDetail stale(org.springframework.dao.OptimisticLockingFailureException e) {

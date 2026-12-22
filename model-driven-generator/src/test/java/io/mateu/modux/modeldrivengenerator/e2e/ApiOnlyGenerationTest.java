@@ -70,7 +70,9 @@ class ApiOnlyGenerationTest {
     @Test
     void the_rest_contract_reads_the_path_id_and_pages_the_listing() throws Exception {
         var controller = read(generate(), "LibroAPIController.java");
-        assertTrue(controller.contains("@PathVariable String id, @RequestBody ActualizarLibroCommand command"), controller);
+        // the body is validated against the model (@Valid); formatted, the signature may wrap
+        assertTrue(controller.replaceAll("\\s+", " ").replace("( ", "(")
+                .contains("@PathVariable String id, @jakarta.validation.Valid @RequestBody ActualizarLibroCommand command"), controller);
         assertTrue(controller.contains("eliminarLibro.handle(new EliminarLibroCommand(id))"), controller);
         assertTrue(controller.contains("new io.mateu.uidl.data.Pageable(page, size"), controller);
     }

@@ -71,7 +71,21 @@ validations:
 - {id: v-o-dates, condition: "validTo >= validFrom", message: "The offer ends after it starts"}
 ```
 
-A use case's form gets the same annotations from its input model's fields.
+A use case's form gets the same annotations from its input model's fields, and so does its
+command, so the validations hold at every entry, not only on screen:
+
+| Entry | What a missing or malformed field gets |
+|---|---|
+| Page (UI) | the form marks it; the page refuses to run the use case |
+| REST (`exposedAsRest`, API operations) | `400` problem detail, field by field (`nombre: must not be blank`), before the use case runs (`@Valid`) |
+| MCP (`exposedAsMcp`) | a tool result with `isError: true` and the same message |
+| gRPC (`exposedAsGrpc`) | `INVALID_ARGUMENT` |
+| SOAP (`exposedAsSoap`) | a SOAP fault with the message |
+| Async (`exposedAsAsync`), another use case (`CallUseCase`) | the call fails with the message (an async message goes the binder's error way: retries, then its DLQ) |
+
+The command's checks are the use case's own (Spring method validation, `@Validated`), so every
+entry gets them; `NotEmpty` / `NotBlank` on a text field mean «not blank», on any other type «not
+null». The generated unit test calls the use case directly, without Spring, so it is not refused.
 
 ### References to other aggregates
 

@@ -25,11 +25,11 @@ public class ${api.className}Controller {
 <#list writeOps as op>
     @${op.mappingAnn}("${op.path}")
 <#if op.trio?? && op.trio == "create">
-    public ResponseEntity<String> ${op.method}(@RequestBody ${op.ucClass}Command command) {
+    public ResponseEntity<String> ${op.method}(@jakarta.validation.Valid @RequestBody ${op.ucClass}Command command) {
         return ResponseEntity.ok(${op.ucField}.handle(command));
     }
 <#elseif op.trio?? && op.trio == "update">
-    public ResponseEntity<Void> ${op.method}(@PathVariable String id, @RequestBody ${op.ucClass}Command command) {
+    public ResponseEntity<Void> ${op.method}(@PathVariable String id, @jakarta.validation.Valid @RequestBody ${op.ucClass}Command command) {
         ${op.ucField}.handle(command.withId(id));
         return ResponseEntity.ok().build();
     }
@@ -39,11 +39,11 @@ public class ${api.className}Controller {
         return ResponseEntity.ok().build();
     }
 <#elseif op.hasOutput>
-    public ResponseEntity<${op.ucClass}Result> ${op.method}(@RequestBody ${op.ucClass}Command command) {
+    public ResponseEntity<${op.ucClass}Result> ${op.method}(@jakarta.validation.Valid @RequestBody ${op.ucClass}Command command) {
         return ResponseEntity.ok(${op.ucField}.handle(command));
     }
 <#else>
-    public ResponseEntity<Void> ${op.method}(@RequestBody ${op.ucClass}Command command) {
+    public ResponseEntity<Void> ${op.method}(@jakarta.validation.Valid @RequestBody ${op.ucClass}Command command) {
         ${op.ucField}.handle(command);
         return ResponseEntity.ok().build();
     }

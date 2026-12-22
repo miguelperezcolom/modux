@@ -61,6 +61,11 @@
             <artifactId>shared</artifactId>
             <version>${eventConductorVersion}</version>
         </dependency>
+        <!-- the model's validations on the use-case commands: @Valid at the REST border, @Validated use cases -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
         <!-- Messaging (event subscriptions: org.springframework.messaging.Message + functional bindings) -->
         <dependency>
             <groupId>org.springframework.cloud</groupId>

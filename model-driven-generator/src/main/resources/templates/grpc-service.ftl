@@ -41,7 +41,8 @@ public class ${grpc.serviceName}GrpcEndpoint extends ${grpc.serviceName}Grpc.${g
 </#if>
             replies.onNext(reply.build());
             replies.onCompleted();
-        } catch (IllegalArgumentException | com.fasterxml.jackson.core.JsonProcessingException
+        } catch (IllegalArgumentException | jakarta.validation.ConstraintViolationException
+                 | com.fasterxml.jackson.core.JsonProcessingException
                  | com.google.protobuf.InvalidProtocolBufferException e) {
             replies.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).withCause(e).asRuntimeException());
         } catch (RuntimeException e) {
