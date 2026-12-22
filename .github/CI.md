@@ -5,7 +5,7 @@
 For now the Linux CI jobs run on self-hosted Hetzner runners, because the account's GitHub-hosted
 concurrency is saturated. One repository variable switches it, with no workflow edits:
 
-- `SELF_HOSTED` = `true`: CI `build`, CodeQL and Dependency review ask for `[self-hosted, hetzner]`.
+- `SELF_HOSTED` = `true`: every job of CI, CodeQL, Workflow lint and Dependency review ask for `[self-hosted, hetzner]`.
 - Unset (or anything else): everything is back on `ubuntu-latest`. **To switch back:**
   `gh variable delete SELF_HOSTED -R miguelperezcolom/modux`.
 

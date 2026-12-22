@@ -21,7 +21,7 @@ jobs:
   # What the pull request touches: docs-only changes (the doc/ site, design notes, media, Markdown)
   # skip the real jobs, and the gate below counts that as a pass. Pushes and other events always run.
   changes:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
@@ -89,7 +89,7 @@ jobs:
     name: ci-ok
     if: always()
     needs: [changes, build]
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: The build passed (or the pull request is docs-only)
