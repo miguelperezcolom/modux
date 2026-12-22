@@ -108,6 +108,11 @@ The schema guards shape. These are the ones that break a model while still valid
    see beyond that is an `accessPolicies` entry on the context
    (`resource.deskUser == subject.username or subject.hasRole('MANAGER')`): it is generated.
 
+10. **A period is one `dateRange` field, not two dates.** `validity: dateRange` becomes
+   `validityFrom`/`validityTo` columns, a `DateRange` value, a from ≤ to check and
+   `findOverlappingValidity(from, to)`. «No two overlap» is an invariant condition
+   `validity does not overlap within roomTypeId` (no `custom`): generated, not a hook.
+
 ## Fields that become selectors on a screen
 
 - **A state with fixed values is an enum**: `basicType: false` plus `enumId` naming an `enums/`
@@ -134,8 +139,9 @@ The schema guards shape. These are the ones that break a model while still valid
 10. **An aggregate with operations loses its generic edit** — unless `editable: true`, and then only
     in `lifecycle.editableStates` (a draft). `readOnly` fields keep their stored value on that edit.
 11. **What the caller must not give, the system supplies.** An operation's input field with
-    `systemValue` (`CURRENT_USER`, `NOW`, `TODAY`, `SEQUENCE`) is filled by the use case, never taken
-    from the command: «approved by», «requested at», an issue number without gaps. A «whoever asked
+    `systemValue` (`CURRENT_USER`, `NOW`, `TODAY`/`BUSINESS_DATE`, `BUSINESS_NOW`, `SEQUENCE`) is filled
+    by the use case, never taken from the command (`TODAY` is the business date of the caller's scope,
+    rolled by the night audit; `today` in an invariant or precondition too): «approved by», «requested at», an issue number without gaps. A «whoever asked
     cannot approve» rule is then an invariant over two such fields — invariants are checked after
     every operation.
 12. **What the caller must not see goes in the event, not the output.** A use case's `outputModelId`

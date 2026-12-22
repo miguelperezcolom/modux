@@ -1,0 +1,92 @@
+---
+# The business date (X-08) and date ranges (X-09): a car-rental desk whose branches each close
+# their own day. Tariff has a validity range that must not overlap for the same vehicle class;
+# Booking's rules say «today» and its close operation is stamped with the business date.
+# Pinned by BusinessCalendarGenerationTest.
+projects:
+- id: "desk"
+  name: "Desk"
+  outputPath: "out"
+  packageName: "com.example.desk"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "SHARED_SCHEMA"
+  scope:
+    field: "branchId"
+    label: "Branch"
+  serviceIds: ["svc-desk"]
+services:
+- id: "svc-desk"
+  name: "Desk"
+  port: 8087
+  moduleIds: ["mod-desk"]
+boundedContexts:
+- id: "bc-desk"
+  name: "Desk"
+  aggregateIds: ["agg-tariff", "agg-booking"]
+  useCaseIds: ["uc-close-booking"]
+modules:
+- {id: "mod-desk", name: "Desk", boundedContextId: "bc-desk", main: true}
+aggregates:
+- id: "agg-tariff"
+  name: "Tariff"
+  modelId: "model-tariff"
+  dataAccess: "JDBC"
+  invariants:
+  - id: "inv-tariff-overlap"
+    name: "OneTariffPerDay"
+    conditions:
+    - id: "inv-tariff-overlap-c"
+      expression: "validity does not overlap within vehicleClass"
+      errorMessage: "Another tariff of this vehicle class covers some of those days"
+- id: "agg-booking"
+  name: "Booking"
+  modelId: "model-booking"
+  dataAccess: "JPA"
+  invariants:
+  - id: "inv-booking-future"
+    name: "NotInThePast"
+    conditions:
+    - {id: "inv-booking-future-c", expression: "pickUp >= today", errorMessage: "A booking cannot start before today"}
+  operations:
+  - id: "op-close"
+    name: "close"
+    type: "CUSTOM"
+    inputModelId: "model-op-close"
+    preconditions: "pickUp <= today"
+models:
+- id: "model-tariff"
+  name: "Tariff"
+  fields:
+  - {id: "f-t-code", name: "code", basicType: true, type: "string"}
+  - {id: "f-t-class", name: "vehicleClass", basicType: true, type: "string"}
+  - {id: "f-t-validity", name: "validity", label: "Validity", basicType: true, type: "dateRange"}
+  - {id: "f-t-amount", name: "amount", basicType: true, type: "money"}
+- id: "model-booking"
+  name: "Booking"
+  fields:
+  - {id: "f-b-number", name: "number", basicType: true, type: "string"}
+  - {id: "f-b-pickup", name: "pickUp", basicType: true, type: "date"}
+  - {id: "f-b-closed", name: "closedOn", basicType: true, type: "date"}
+- id: "model-op-close"
+  name: "CloseInput"
+  fields:
+  - {id: "f-oc-closed", name: "closedOn", basicType: true, type: "date", systemValue: "BUSINESS_DATE"}
+- id: "m-close-booking"
+  name: "CloseBookingCommand"
+  fields:
+  - {id: "f-cb-id", name: "id", basicType: true, type: "string"}
+useCases:
+- id: "uc-close-booking"
+  name: "CloseBooking"
+  inputModelId: "m-close-booking"
+  steps:
+  - {id: "s-read", name: "readBooking", type: "ReadAggregate", aggregateId: "agg-booking"}
+  - {id: "s-close", name: "close", type: "CallAggregateOperation", aggregateId: "agg-booking", operationId: "op-close"}
+  - {id: "s-save", name: "saveBooking", type: "SaveAggregate", aggregateId: "agg-booking"}
+uiAdapters:
+- id: "app-desk"
+  name: "Desk"
+  title: "Desk"
+  menuItems:
+  - {id: "mi-tariffs", label: "Tariffs", aggregateId: "agg-tariff"}
+  - {id: "mi-bookings", label: "Bookings", aggregateId: "agg-booking"}

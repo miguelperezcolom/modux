@@ -29,8 +29,9 @@ Fields define the data held by the aggregate. Each field has:
 | **Required** | Whether the field is mandatory |
 | **Constraints** | Validation rules (e.g. min length, max length, regex, range) |
 | **Stereotype** | How Mateu shows it: `richText`, `html`, `markdown`, `textarea`… A formatted text is edited with an editor, shown rendered, and stored as `text` (no length limit) |
+| **Date range** (`type: dateRange`) | A period of days, both ends included, an empty end open: stored and edited as two dates (`validityFrom`, `validityTo`), read as a `DateRange` value (`getValidity()`), checked to end on or after it starts, and queried by overlap. See [Business Date & Date Ranges](/manual/business-date/#date-ranges) |
 | **Read-only** (`readOnly`) | Kept by the system, not typed by a person — a state, a number assigned on publishing, who asked for it. The form shows it read-only and the generic edit keeps the stored value whatever the command says |
-| **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `NOW`, `TODAY` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
+| **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `NOW`, `TODAY` / `BUSINESS_DATE` (the [business date](/manual/business-date/)), `BUSINESS_NOW` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
 
 ### References to other aggregates
 
@@ -117,7 +118,8 @@ invariants:
 ```
 
 The language: the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time,
-time), literals (`3`, `2.5`, `'text'`, `true`, `null`, dates as `'2027-01-31'`), `== != < <= > >=`,
+time), literals (`3`, `2.5`, `'text'`, `true`, `null`, dates as `'2027-01-31'`), `today` (the
+[business date](/manual/business-date/) of the row's scope, not the server's clock), `== != < <= > >=`,
 `is [not] empty`, `is [not] null`, `and`, `or`, `not` and parentheses. An ordering with an
 empty side holds (requiring a field is a validation); equality is exact. A violated condition
 answers 400 with its `errorMessage` (or «Invariant: expression»). Anything else — prose, a

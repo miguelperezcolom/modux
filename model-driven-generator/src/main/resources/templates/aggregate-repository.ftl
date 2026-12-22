@@ -15,4 +15,9 @@ public interface ${aggregate.name}Repository extends Repository<${aggregate.name
     /** By its unique key (<#list key.fields as f>${f.name}<#sep>, </#sep></#list>): no two ${aggregate.name}s share it. */
     java.util.Optional<${aggregate.name}> ${key.method}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);
 </#list>
+<#list (aggregate.rangeQueries![]) as range>
+
+    /** Those whose «${range.name}» shares at least one day with [from, to]; an empty end is open. */
+    java.util.List<${aggregate.name}> findOverlapping${range.Name}(java.time.LocalDate from, java.time.LocalDate to);
+</#list>
 }

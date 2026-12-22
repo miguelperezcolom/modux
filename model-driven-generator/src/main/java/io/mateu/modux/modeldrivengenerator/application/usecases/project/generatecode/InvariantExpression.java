@@ -16,8 +16,9 @@ import java.util.Optional;
  *   email is not empty           not (vip and descuento &gt; 50)
  * </pre>
  *
- * Operands are the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time, time)
- * and literals (numbers, 'text', true/false, dates as 'yyyy-mm-dd'). An ordering with an empty side
+ * Operands are the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time, time),
+ * literals (numbers, 'text', true/false, dates as 'yyyy-mm-dd') and {@code today}: the business date of
+ * the row's scope, not the server's clock ({@code arrival >= today}). An ordering with an empty side
  * holds (whether a field is required is a validation, not an invariant); equality is exact. Anything
  * else — an unknown field, a value object, a function — is not translated: the condition stays for
  * the developer's hook, as before.
@@ -29,9 +30,18 @@ public final class InvariantExpression {
 
     /** {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time). */
     public static Optional<String> toJava(String expression, Map<String, String> fieldTypes) {
+        return toJava(expression, fieldTypes, "java.time.LocalDate.now()");
+    }
+
+    /**
+     * {@code today} (or {@code businessDate}), when no field has that name, is the date the business is
+     * on: {@code todayCode}, the context's {@code BusinessDate.today()} (X-08).
+     */
+    public static Optional<String> toJava(String expression, Map<String, String> fieldTypes, String todayCode) {
         if (expression == null || expression.isBlank()) return Optional.empty();
         try {
             var parser = new Parser(tokens(expression), fieldTypes);
+            parser.todayCode = todayCode;
             var java = parser.bool(parser.or());
             if (parser.pos != parser.tokens.size() || !"bool".equals(java.type())) return Optional.empty();
             return Optional.of(java.code());
@@ -76,6 +86,7 @@ public final class InvariantExpression {
     private static final class Parser {
         final List<String> tokens;
         final Map<String, String> fields;
+        String todayCode = "java.time.LocalDate.now()";
         int pos;
 
         Parser(List<String> tokens, Map<String, String> fields) {
@@ -147,6 +158,9 @@ public final class InvariantExpression {
             if (t.equalsIgnoreCase("true") || t.equalsIgnoreCase("false")) return new Term(t.toLowerCase(Locale.ROOT), "boolLiteral", true, t);
             if (t.matches("-?\\d+(\\.\\d+)?")) return new Term(null, "number", true, t);
             var type = fields.get(t);
+            if (type == null && (t.equalsIgnoreCase("today") || t.equalsIgnoreCase("businessDate"))) {
+                return new Term(todayCode, "date", false, null);
+            }
             if (type == null) throw new IllegalArgumentException("unknown field " + t);
             return new Term("this." + t, type, false, null);
         }
@@ -180,7 +194,9 @@ public final class InvariantExpression {
             if (type.equals("bool")) throw new IllegalArgumentException("ordering yes/no");
             var cmp = switch (op) { case "<" -> "< 0"; case "<=" -> "<= 0"; case ">" -> "> 0"; default -> ">= 0"; };
             // an empty side: the ordering holds (being required is a validation)
-            var guards = (left.literal() ? "" : a + " == null || ") + (right.literal() ? "" : b + " == null || ");
+            // (today is never empty: no guard, and the calendar is asked once)
+            var guards = (left.literal() || a.equals(todayCode) ? "" : a + " == null || ")
+                    + (right.literal() || b.equals(todayCode) ? "" : b + " == null || ");
             return bool("(" + guards + a + ".compareTo(" + b + ") " + cmp + ")");
         }
 

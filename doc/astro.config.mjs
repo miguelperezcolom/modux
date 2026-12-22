@@ -45,6 +45,7 @@ export default defineConfig({
 						{ label: 'Use Cases', slug: 'manual/use-cases' },
 						{ label: 'Model Mappings', slug: 'manual/model-mappings' },
 						{ label: 'Business Rules', slug: 'manual/business-rules' },
+						{ label: 'Business Date & Date Ranges', slug: 'manual/business-date' },
 						{ label: 'Domain Events', slug: 'manual/domain-events' },
 						{ label: 'Sagas', slug: 'manual/sagas' },
 						{ label: 'Workflows', slug: 'manual/workflows' },
