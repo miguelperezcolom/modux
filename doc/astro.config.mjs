@@ -66,6 +66,7 @@ export default defineConfig({
 						{ label: 'Generating Code', slug: 'manual/generating-code' },
 						{ label: 'Deploying', slug: 'manual/deploying' },
 						{ label: 'System Evolution', slug: 'manual/system-evolution' },
+						{ label: 'Change Management', slug: 'manual/change-management' },
 						{ label: 'Views & Large Models', slug: 'manual/views-and-large-models' },
 						{ label: 'E2E Tests (Playwright)', slug: 'manual/e2e-tests' },
 						{ label: 'AI-Assisted Completion', slug: 'manual/ai-completion' },

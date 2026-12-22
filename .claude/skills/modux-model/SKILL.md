@@ -335,6 +335,10 @@ A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must 
 with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
 it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
 
+`mvn modux:changes` fails while a change that breaks a consumer or data since the last release has no
+record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<name>`; its `why` and
+`approvedBy` are for people to give: never make them up, and never edit what is in `changes/released/`.
+
 `mvn modux:hla` writes `HLA.generated.md`, the design document derived from the model; declare
 the project's `objective` so its first section says what the system is for.
 
