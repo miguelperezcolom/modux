@@ -126,6 +126,12 @@ The schema guards shape. These are the ones that break a model while still valid
    repository updates the read model in the saving transaction (old contribution out, new in,
    locked rows), `{ReadModel}Counts.find(key…, from, to)` reads it, `rebuild()` recounts.
    The read model must be in the aggregate's context.
+13. **Configuration the business changes is a feature switch, not a constant or a Setting
+   aggregate.** `featureSwitches/{id}.yaml` (`name`, `boundedContextId`, `type`
+   bool/integer/string/choice, `defaultValue`, `levels`). Read it as `feature('key')` in
+   invariants, preconditions and guards, and as `visibleWhen` / `requiredWhen` on a field. Values
+   are set per USER → UNIT (scope) → GROUP → GLOBAL on the `feature-settings-<context id>`
+   screen (put it in a menu).
 
 ## Fields that become selectors on a screen
 

@@ -68,7 +68,9 @@ public record AllData(
         List<UrlEntity> urls,
         List<InteractionEntity> interactions,
         /** Code tables: code, description, active, sequence (and scope) in one entry each (X-03). */
-        List<CodeTableEntity> codeTables
+        List<CodeTableEntity> codeTables,
+        /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
+        List<FeatureSwitchEntity> featureSwitches
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -144,5 +146,6 @@ public record AllData(
         urls = urls != null ? urls : List.of();
         interactions = interactions != null ? interactions : List.of();
         codeTables = codeTables != null ? codeTables : List.of();
+        featureSwitches = featureSwitches != null ? featureSwitches : List.of();
     }
 }

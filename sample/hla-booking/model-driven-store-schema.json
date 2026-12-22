@@ -1896,6 +1896,55 @@
       },
       "additionalProperties" : false
     },
+    "FeatureSwitchEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "category" : {
+          "type" : "string"
+        },
+        "defaultValue" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "levels" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "type" : {
+          "type" : "string"
+        },
+        "values" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "FieldDataType" : {
       "type" : "string",
       "enum" : [ "integer", "string", "number", "date", "time", "dateTime", "bool", "array", "file", "status", "money", "component", "menu", "range", "action", "actionGroup", "dateRange" ]
@@ -2787,6 +2836,9 @@
           "description" : "Reference to an existing 'referenceAggregate' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "requiredWhen" : {
+          "type" : "string"
+        },
         "stereotype" : {
           "$ref" : "#/$defs/FieldStereotype"
         },
@@ -2806,6 +2858,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'valueObject' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "visibleWhen" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -6122,6 +6177,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ExternalSystemEntity"
+      }
+    },
+    "featureSwitches" : {
+      "description" : "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/FeatureSwitchEntity"
       }
     },
     "flows" : {
