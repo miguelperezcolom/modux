@@ -79,6 +79,7 @@ export function project(store: ModelStore): ModuxModel {
     valueObjects: store.all('valueObjects').map((vo) => valueObject(vo, owner)),
     externalSystems: store.all('externalSystems').map((x) => ({
       ...named(x),
+      gatewayId: str(x.gatewayId),
       useCases: nestedNamed(x.useCases),
       tables: nestedNamed(x.tables),
       mcpServers: nestedNamed(x.mcpServers),
@@ -95,6 +96,7 @@ export function project(store: ModelStore): ModuxModel {
       moduleIds: asList(s.moduleIds),
       port: typeof s.port === 'number' ? s.port : undefined,
       urlIds: asList(s.urlIds),
+      gatewayIds: asList(s.gatewayIds),
     })),
     modules: store.all('modules').map((m) => ({
       id: m.id,
@@ -318,6 +320,7 @@ function useCase(uc: Element): UseCaseRef {
       applicationEventId: str(s.applicationEventId),
       externalUseCaseId: str(s.externalUseCaseId),
       modelMappingId: str(s.modelMappingId),
+      gatewayOperationId: str(s.gatewayOperationId),
       intent: str(s.intent),
     })),
     scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({ id: s.id, name: str(s.name), text: str(s.text) })),

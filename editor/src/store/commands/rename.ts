@@ -75,6 +75,7 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'content-store': { type: 'contentStores' },
   'gateway': { type: 'gateways' },
   'subscription': { type: 'subscriptions' },
+  'model-mapping': { type: 'modelMappings' },
   'notification': { type: 'notifications' },
   'process': { type: 'processes' },
   'scheduled-trigger': { type: 'scheduledTriggers' },
@@ -102,6 +103,9 @@ const NESTED: Record<string, Nested> = {
   'external-use-case': { owners: ['externalSystems'], list: 'useCases' },
   'process-step': { owners: ['processes'], list: 'steps' },
   'workflow-step': { owners: ['workflows'], list: 'steps' },
+  'use-case-step': { owners: ['useCases'], list: 'steps' },
+  'model-field': { owners: ['models'], list: 'fields' },
+  'gateway-operation': { owners: ['gateways'], list: 'operations' },
 };
 
 export const RENAME_COMMANDS: Record<string, Handler> = {

@@ -51,6 +51,7 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'contentTypes', kind: 'content-type' },
   { field: 'contentStores', kind: 'content-store' },
   { field: 'gateways', kind: 'gateway' },
+  { field: 'modelMappings', kind: 'model-mapping' },
   { field: 'subscriptions', kind: 'subscription' },
   { field: 'notifications', kind: 'notification' },
   { field: 'processes', kind: 'process' },
@@ -114,7 +115,7 @@ const RENAME_TYPE_OF: Record<string, string> = {
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
   scheduledTriggers: 'scheduled-trigger', contentTypes: 'content-type', contentStores: 'content-store',
   uis: 'ui', uiShells: 'ui-shell', urls: 'url', domains: 'dns-domain', areas: 'area', codeTables: 'code-table', featureSwitches: 'feature-switch', documents: 'document',
-  mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation',
+  mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation', modelMappings: 'model-mapping',
 };
 
 /**
@@ -162,6 +163,12 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   ] as { kind: string; owners: { id: string }[] }[]) for (const owner of owners)
     for (const el of (kind === 'invariant' ? (owner as { invariants?: { id: string; name: string }[] }).invariants : (owner as { operations?: { id: string; name: string }[] }).operations) ?? [])
       put({ id: el.id, kind, label: el.name || el.id, ownerId: owner.id, renameType: kind });
+  const pieces = (kind: string, ownerId: string, list?: { id: string; name?: string }[]) => {
+    for (const p of list ?? []) put({ id: p.id, kind, label: p.name || p.id, ownerId, renameType: kind });
+  };
+  for (const x of m.models ?? []) pieces('model-field', x.id, x.fields);
+  for (const g of m.gateways ?? []) pieces('gateway-operation', g.id, g.operations);
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) pieces('use-case-step', u.id, u.steps);
   for (const w of m.workflows ?? []) for (const s of w.steps ?? []) put({ id: s.id, kind: 'workflow-step', label: s.name || s.id, ownerId: w.id, renameType: 'workflow-step' });
   // ArchiMate elements with no modux concept: drawn as `am:<concept>`, so the relation matrix applies.
   for (const ae of m.archimateElements ?? [])

@@ -199,6 +199,20 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
     });
   },
 
+  /** A field becomes another one: a rule of the mapping between their models, which is made if there is none. */
+  'map-field': (store, command) => {
+    const modelOf = (fieldId: unknown) => store.all('models').find((m) => nested(m.fields).some((f) => f.id === fieldId));
+    const source = modelOf(command.sourceId), target = modelOf(command.targetId);
+    if (!source || !target) throw new CommandError(t('store.unknown.element', { id: String((source ? command.targetId : command.sourceId) ?? '') }));
+    const id = store.all('modelMappings').find((m) => m.sourceModelId === source.id && m.targetModelId === target.id)?.id ?? String(command.mappingId);
+    if (!store.has('modelMappings', id)) store.put('modelMappings', { id, name: `${source.name}To${target.name}`, sourceModelId: source.id, targetModelId: target.id, rules: [] });
+    const rules = nested(store.get('modelMappings', id)!.rules), old = rules.find((r) => r.targetFieldId === command.targetId);
+    store.patch('modelMappings', id, {
+      rules: old ? rules.map((r) => (r === old ? { ...r, sourceFieldId: command.sourceId } : r))
+        : [...rules, { id: freeRuleId(rules), sourceFieldId: command.sourceId, targetFieldId: command.targetId }],
+    });
+  },
+
   /** A field of the target has one rule: this says it whole, and saying nothing takes it out. */
   'set-mapping-field': (store, command) => {
     const mapping = mustGet(store, 'modelMappings', command.id, 'store.kind.mapping');

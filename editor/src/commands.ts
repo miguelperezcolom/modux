@@ -929,6 +929,11 @@ export type ModuxCommand =
       id: string;
       name?: string;
     }
+  | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
+  | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }
+  | { kind: 'set-use-case-step-target'; useCaseId: string; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-use-case-step'; useCaseId: string; id: string; afterId: string }
+  | { kind: 'map-field'; sourceId: string; targetId: string; mappingId: string }
   | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
   | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }
   | { kind: 'set-subscription-event'; id: string; eventId: string }

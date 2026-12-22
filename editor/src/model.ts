@@ -46,6 +46,7 @@ export interface UseCaseRef {
     applicationEventId?: string;
     externalUseCaseId?: string;
     modelMappingId?: string;
+    gatewayOperationId?: string;
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
@@ -397,6 +398,8 @@ export interface ReferencedProject {
 }
 
 export interface ExternalSystemRef {
+  /** How it is called from here. */
+  gatewayId?: string;
   id: string;
   name: string;
   /** Use cases this external system offers (targets of calls from our use cases). */
@@ -880,6 +883,7 @@ export interface NoteRef {
 }
 
 export interface ServiceRef {
+  gatewayIds?: string[];
   id: string;
   name: string;
   moduleIds?: string[];
@@ -998,7 +1002,7 @@ export interface ModuxModel {
   /** Enumerations: data types, like models. */
   enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */
-  gateways?: { id: string; name: string }[];
+  gateways?: { id: string; name: string; operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[] }[];
   /** Code boundedContexts: how each bounded context DISTRIBUTES its elements into buildable units. */
   modules?: ModuleRef[];
   /** Deployables: a service says where code boundedContexts are DEPLOYED. */

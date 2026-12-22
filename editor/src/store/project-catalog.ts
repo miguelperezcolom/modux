@@ -135,7 +135,10 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     enums: store.all('enums').map((e) => ({
       id: e.id, name: name(e), values: nested(e.values).map((v) => ({ id: String(v.id ?? v.name), name: name(v as Element) })),
     })),
-    gateways: store.all('gateways').map((g) => ({ id: g.id, name: name(g) })),
+    gateways: store.all('gateways').map((g) => ({
+      id: g.id, name: name(g),
+      operations: nested(g.operations).map((o) => ({ id: o.id, name: name(o as Element), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId) })),
+    })),
 
     views: store.all('views').map((v) => ({
       id: v.id,

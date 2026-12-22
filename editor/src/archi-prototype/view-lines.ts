@@ -94,6 +94,31 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const bc of m.boundedContexts) for (const s of bc.scheduledTriggers ?? [])
     line('fires', s.id, s.useCaseId, 'triggering', { remove: { kind: 'set-scheduled-trigger-target', id: s.id, targetUseCaseId: null } });
 
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) {
+    const remove: ModuxCommand = { kind: 'set-use-case-step-target', useCaseId: u.id, id: s.id, targetId: null };
+    line('step-does', s.id, s.useCaseId ?? s.domainEventId ?? s.applicationEventId, 'triggering', { remove });
+    line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
+    line('step-does', s.queryOperationId ?? s.queryServiceId, s.id, 'serving', { remove });
+    line('step-uses', s.gatewayOperationId, s.id, 'serving', { remove });
+    line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
+  }
+  for (const g of m.gateways ?? []) for (const o of g.operations ?? []) {
+    const clearOp = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'gateways', id: g.id, path: ['operations', o.id, field], value: undefined });
+    line('gw-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: clearOp('inputModelId') });
+    line('gw-out', o.id, o.outputModelId, 'access', { label: t('archi.edge.output'), remove: clearOp('outputModelId') });
+  }
+  for (const x of m.externalSystems ?? []) line('reached-by', x.id, x.gatewayId, 'serving', { remove: { kind: 'set-element-field', type: 'externalSystems', id: x.id, path: ['gatewayId'], value: undefined } });
+  // a mapping, and what each of its rules does
+  for (const mm of m.modelMappings ?? []) {
+    const clearEnd = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'modelMappings', id: mm.id, path: [field], value: undefined });
+    line('maps-from', mm.sourceModelId, mm.id, 'flow', { remove: clearEnd('sourceModelId') });
+    line('maps-to', mm.id, mm.targetModelId, 'flow', { remove: clearEnd('targetModelId') });
+    for (const r of mm.rules ?? []) line('maps-field', r.sourceFieldId, r.targetFieldId, 'flow', {
+      label: [r.transform, r.argument].filter(Boolean).join(' ') || undefined,
+      remove: { kind: 'set-mapping-field', id: mm.id, targetId: r.targetFieldId!, sourceId: null, transform: null } as unknown as ModuxCommand,
+    });
+  }
+
   // --- people and other systems -----------------------------------------------------------------
   for (const u of m.actorUses ?? [])
     line('actor-use', u.targetId, u.actorId, 'serving', { remove: { kind: 'remove-actor-use', sourceId: u.actorId, targetId: u.targetId } });
@@ -146,6 +171,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
 
   // --- orchestration ----------------------------------------------------------------------------
   for (const w of m.workflows ?? []) {
+    line('wf-starts', w.triggerEvent ? eventByName.get(w.triggerEvent) : undefined, w.id, 'triggering', { remove: { kind: 'set-workflow-trigger', id: w.id, triggerEvent: '' } as ModuxCommand });
     for (const id of [w.triggerAggregateId, w.triggerDomainServiceId, w.triggerUseCaseId]) line('wf-trigger', id, w.id, 'triggering', { label: w.triggerEvent });
     for (const s of w.steps ?? []) {
       // a step has its own box; without it on the view, its lines leave from the workflow, with its name
@@ -254,6 +280,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   // --- where it runs and where it answers -------------------------------------------------------
   for (const s of m.services ?? []) {
     for (const id of s.moduleIds ?? []) line('deploys', s.id, id, 'composition', { remove: { kind: 'remove-service-module', id: s.id, targetId: id } as unknown as ModuxCommand });
+    for (const id of s.gatewayIds ?? []) line('hosts', s.id, id, 'composition', { remove: { kind: 'remove-reference', type: 'services', id: s.id, field: 'gatewayIds', value: id } });
     for (const id of s.urlIds ?? []) line('answers', s.id, id, 'association', { label: t('archi.edge.answersAt'), remove: { kind: 'remove-service-url', serviceId: s.id, id } });
   }
   // The address says which domain it hangs from: nothing to delete but the address itself.
@@ -282,6 +309,8 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   for (const a of m.apis ?? []) for (const o of a.operations ?? []) out.set(o.id, a.id);
   for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
   for (const w of m.workflows ?? []) for (const s of w.steps ?? []) out.set(s.id, w.id);
+  for (const g of m.gateways ?? []) for (const o of g.operations ?? []) out.set(o.id, g.id);
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) out.set(s.id, u.id);
   return out;
 }
 

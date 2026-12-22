@@ -268,6 +268,43 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     store.patch('useCases', useCase.id, { steps });
   },
 
+  /**
+   * What a step does, from what it points at: a use case is called, an aggregate saved (or read), an
+   * operation of it called, a gateway called, an event published, a mapping applied. Null: nothing yet.
+   */
+  'set-use-case-step-target': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const at = String(command.targetId ?? '');
+    const inside = (type: string, list = 'operations') => store.all(type).find((e) => nested(e[list]).some((o) => o.id === at))?.id;
+    let does: Record<string, unknown> | undefined;
+    let owner: string | undefined;
+    if (!at) does = { type: 'Custom' };
+    else if (store.has('useCases', at)) does = { type: 'CallUseCase', useCaseId: at };
+    else if (store.has('aggregates', at)) does = { type: command.reads ? 'ReadAggregate' : 'SaveAggregate', aggregateId: at };
+    else if (store.has('domainEvents', at)) does = { type: 'PublishDomainEvent', domainEventId: at };
+    else if (store.has('applicationEvents', at)) does = { type: 'PublishApplicationEvent', applicationEventId: at };
+    else if (store.has('modelMappings', at)) does = { type: 'ApplyModelMapping', modelMappingId: at };
+    else if ((owner = inside('aggregates'))) does = { type: 'CallAggregateOperation', aggregateId: owner, operationId: at };
+    else if ((owner = inside('gateways'))) does = { type: 'CallGateway', gatewayId: owner, gatewayOperationId: at };
+    else if ((owner = inside('queryServices'))) does = { type: 'CallQueryService', queryServiceId: owner, queryOperationId: at };
+    if (!does) throw new CommandError(t('store.unknown.element', { id: at }));
+    store.patch('useCases', useCase.id, {
+      steps: nested(useCase.steps).map((step) => {
+        if (step.id !== command.id) return step;
+        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, ...rest } = step;
+        return { ...rest, ...does };
+      }),
+    });
+  },
+
+  /** A step goes right after another one. */
+  'order-use-case-step': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const steps = nested(useCase.steps), moved = steps.find((s) => s.id === command.id);
+    const rest = steps.filter((s) => s !== moved), after = rest.findIndex((s) => s.id === command.afterId);
+    if (moved && after >= 0) store.patch('useCases', useCase.id, { steps: [...rest.slice(0, after + 1), moved, ...rest.slice(after + 1)] });
+  },
+
   /** The use case's contract: what it takes, what it returns, whether it answers over REST. */
   'set-use-case-contract': (store, command) => {
     const useCase = mustGet(store, 'useCases', command.id, 'store.kind.useCase');

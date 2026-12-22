@@ -32,6 +32,10 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     agent: m.aiAgents, workflow: m.workflows, step: (m.workflows ?? []).flatMap((w) => w.steps ?? []),
     subscription: m.subscriptions, saga: m.sagas,
     integrationEvent: catalogEntries(m).filter((e) => e.renameType === 'integration-event'),
+    ucStep: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].flatMap((u) => u.steps ?? []),
+    field: (m.models ?? []).flatMap((x) => x.fields ?? []), mapping: m.modelMappings,
+    gateway: m.gateways, gatewayOperation: (m.gateways ?? []).flatMap((g) => g.operations ?? []),
+    operation: (m.aggregates ?? []).flatMap((a) => a.operations ?? []), external: m.externalSystems,
     // whether a context has them yet or not
     domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
     readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
@@ -153,7 +157,43 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   if ((p = pair('document', 'model'))) offer('doc-model', 'archi.connect.uses', p[0], p[1], { kind: 'set-document-model', id: p[0].id, modelId: p[1].id });
   if ((p = pair('contentType', 'contentStore'))) offer('content-store', 'archi.connect.keptIn', p[0], p[1], { kind: 'set-content-type-store', id: p[0].id, contentStoreId: p[1].id });
 
+  // --- integration: what is called outside, and how each side's words turn into the other's -------
+  const useCaseOf = (stepId: string) => [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => (u.steps ?? []).some((s) => s.id === stepId))!.id;
+  const stepDoes = (step: ConnectEnd, target: ConnectEnd, key: MessageKey, id = 'step-target', reads?: boolean) =>
+    offer(id, key, step, target, { kind: 'set-use-case-step-target', useCaseId: useCaseOf(step.id), id: step.id, targetId: target.id, ...(reads ? { reads } : {}) });
+  for (const kind of ['useCase', 'operation', 'gatewayOperation', 'queryOperation']) if ((p = pair('ucStep', kind))) stepDoes(p[0], p[1], 'archi.connect.callsIt');
+  if ((p = pair('ucStep', 'event'))) stepDoes(p[0], p[1], 'archi.connect.publishes');
+  if ((p = pair('ucStep', 'mapping'))) stepDoes(p[0], p[1], 'archi.connect.applies');
+  if ((p = pair('ucStep', 'aggregate'))) {
+    stepDoes(p[0], p[1], 'archi.connect.saves');
+    stepDoes(p[0], p[1], 'archi.connect.reads', 'step-reads', true);
+  }
+  if (directed('ucStep', 'ucStep') && src.id !== tgt.id && useCaseOf(src.id) === useCaseOf(tgt.id))
+    offer('step-order', 'archi.connect.then', src, tgt, { kind: 'order-use-case-step', useCaseId: useCaseOf(src.id), id: tgt.id, afterId: src.id });
+  if (directed('field', 'field') && src.id !== tgt.id) offer('map-field', 'archi.connect.maps', src, tgt, { kind: 'map-field', sourceId: src.id, targetId: tgt.id, mappingId: newId('mapping') });
+  if (directed('model', 'mapping')) offer('mapping-from', 'archi.connect.input', tgt, src, set('modelMappings', tgt.id, 'sourceModelId', src.id));
+  if (directed('mapping', 'model')) offer('mapping-to', 'archi.connect.output', src, tgt, set('modelMappings', src.id, 'targetModelId', tgt.id));
+  if ((p = pair('gatewayOperation', 'model'))) {
+    const gateway = m.gateways!.find((g) => (g.operations ?? []).some((o) => o.id === p![0].id))!.id;
+    for (const [id, key, field] of [['gw-input', 'archi.connect.input', 'inputModelId'], ['gw-output', 'archi.connect.output', 'outputModelId']] as const)
+      offer(id, key, p[0], p[1], { kind: 'set-element-field', type: 'gateways', id: gateway, path: ['operations', p[0].id, field], value: p[1].id });
+  }
+  if ((p = pair('external', 'gateway'))) offer('external-gateway', 'archi.connect.reachedBy', p[0], p[1], set('externalSystems', p[0].id, 'gatewayId', p[1].id));
+  if ((p = pair('service', 'gateway'))) offer('service-gateway', 'archi.connect.deploys', p[0], p[1], { kind: 'add-reference', type: 'services', id: p[0].id, field: 'gatewayIds', value: p[1].id });
+
   // --- processes: who does each step, and in which order ----------------------------------------
+  if ((p = pair('event', 'workflow'))) {
+    const [event, workflow] = p;
+    // who announces it: the one that is known to, or the only one there is where the event lives
+    const context = contexts.find((c) => [...(c.domainEvents ?? []), ...(c.applicationEvents ?? [])].some((e) => e.id === event.id));
+    const own = (m.aggregates ?? []).filter((a) => a.boundedContextId === context?.id);
+    const known = [...(m.emissions ?? []), ...(m.useCaseEmissions ?? [])].filter((e) => e.domainEventId === event.id).map((e) => e.sourceId);
+    const aggregate = own.find((a) => known.includes(a.id)) ?? (own.length === 1 ? own[0] : undefined);
+    const useCase = aggregate ? undefined : (context?.useCases ?? []).find((u) => known.includes(u.id));
+    offer('workflow-event', 'archi.connect.starts', event, workflow, { kind: 'set-workflow-trigger', id: workflow.id,
+      triggerEvent: [...(context?.domainEvents ?? []), ...(context?.applicationEvents ?? [])].find((e) => e.id === event.id)?.name ?? event.label,
+      triggerAggregateId: aggregate?.id, triggerUseCaseId: useCase?.id } as ModuxCommand);
+  }
   const ofStep = (stepId: string, field: string, value: string): ModuxCommand =>
     ({ kind: 'set-element-field', type: 'workflows', id: m.workflows!.find((w) => (w.steps ?? []).some((s) => s.id === stepId))!.id, path: ['steps', stepId, field], value });
   if (directed('step', 'step') && src.id !== tgt.id) {
@@ -172,6 +212,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   // --- who is told, who signs in ----------------------------------------------------------------
   if ((p = pair('event', 'notification'))) offer('notification-event', 'archi.connect.triggers', p[0], p[1], { kind: 'set-notification-event', id: p[1].id, targetId: p[0].id });
   if ((p = pair('notification', 'actor'))) offer('notification-actor', 'archi.connect.notifies', p[0], p[1], { kind: 'add-notification-recipient', id: p[0].id, roleId: p[1].id });
+  for (const kind of ['useCase', 'query']) if ((p = pair('actor', kind))) offer('actor-use', 'archi.connect.uses', p[0], p[1], { kind: 'add-actor-use', sourceId: p[0].id, targetId: p[1].id });
   if ((p = pair('idp', 'app'))) offer('app-idp', 'archi.connect.signsIn', p[0], p[1], { kind: 'set-identity-provider', id: p[1].id, targetId: p[0].id } as ModuxCommand);
 
   // --- where it runs and where it answers -------------------------------------------------------

@@ -31,6 +31,11 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   // Orquestación
   workflow: 'BusinessProcess',
   'workflow-step': 'ApplicationProcess',
+  'use-case-step': 'ApplicationProcess',
+  'model-field': 'DataObject',
+  'model-mapping': 'ApplicationFunction',
+  gateway: 'ApplicationInterface',
+  'gateway-operation': 'ApplicationService',
   'etl-flow': 'ApplicationProcess',
   // Integración / APIs
   api: 'ApplicationInterface',

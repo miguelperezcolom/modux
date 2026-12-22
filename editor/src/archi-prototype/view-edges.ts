@@ -103,8 +103,15 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
   const up = containerOf(m);
   const at = (id: string) => (shown.has(id) ? id : up.get(id) ?? id);
   const drawn = new Map<string, SceneEdge>();
+  // what a step on the view says, its use case does not say again; without the step, the use case does
+  const byStep = new Set<string>();
+  for (const u of allUseCases(m)) for (const s of u.steps ?? []) if (shown.has(s.id))
+    for (const id of [s.useCaseId, s.aggregateId, s.queryServiceId, s.domainEventId, s.applicationEventId]) if (id) { byStep.add(`${u.id}->${id}`); byStep.add(`${id}->${u.id}`); }
   for (const l of modelLines(m)) {
     const sourceId = at(l.sourceId), targetId = at(l.targetId);
+    const prefix = l.id.slice(0, l.id.indexOf(':'));
+    if (prefix === 'step-does' && !(shown.has(l.sourceId) && up.get(l.sourceId)) && !(shown.has(l.targetId) && up.get(l.targetId))) continue;
+    if (['uc-call', 'agg-call', 'qs-call', 'emits'].includes(prefix) && byStep.has(`${l.sourceId}->${l.targetId}`)) continue;
     if (sourceId === targetId || !both(sourceId, targetId)) continue;
     if (l.kind === 'composition' && nestedIn(targetId, sourceId)) continue;
     const id = `${l.id.slice(0, l.id.indexOf(':'))}:${sourceId}->${targetId}`;
@@ -124,8 +131,10 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
 export function relatedTo(m: ModuxModel, id: string): { sources: string[]; targets: string[] } {
   const all = new Map(catalogEntries(m).map((e) => [e.id, null]));
   const sources = new Set<string>(), targets = new Set<string>();
+  // what it is made of is not something else it is related to
+  const pieces = new Set(catalogEntries(m).filter((e) => ['model-field', 'use-case-step', 'gateway-operation'].includes(e.kind) && e.ownerId === id).map((e) => e.id));
   for (const e of viewEdges(m, all)) {
-    if (e.sourceId === e.targetId) continue;
+    if (e.sourceId === e.targetId || pieces.has(e.targetId) || pieces.has(e.sourceId)) continue;
     if (e.targetId === id) sources.add(e.sourceId);
     else if (e.sourceId === id) targets.add(e.targetId);
   }

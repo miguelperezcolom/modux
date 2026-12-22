@@ -294,6 +294,18 @@ export class Editor {
     await this.page.mouse.click(c.left + 6, c.top + 6);
     await expect.poll(() => this.page.locator('archi-shell .props').count()).toBe(0);
   }
+  /** Moves a box, by its title, so that its centre is at this point from the one of the canvas. */
+  async move(id: string, dx: number, dy: number) {
+    await this.nothingSelected();
+    const c = await this.centre(id), o = await this.canvas(), grip = c.h / 2 - 10 * this.scale;
+    await this.drag({ x: c.x, y: c.y - grip }, { x: o.x + dx * this.scale, y: o.y + dy * this.scale - grip });
+  }
+  /** What is on the screen, next to the result. */
+  async picture(name: string, asItIs = false) {
+    if (!asItIs) await this.nothingSelected();
+    mkdirSync(join(HERE, '.out'), { recursive: true });
+    await this.page.screenshot({ path: join(HERE, '.out', `${name}.png`) });
+  }
   /** Drags the lower right corner of a box. */
   async grow(id: string, dx: number, dy: number) {
     await this.nothingSelected();
@@ -313,8 +325,11 @@ export class Editor {
     const a = await this.centre(from), b = await this.centre(to);
     // boxes that hold others are grabbed by their title
     await this.drag({ x: a.x, y: a.y - a.h / 2 + 10 * this.scale }, { x: b.x, y: b.y - b.h / 2 + 10 * this.scale });
-    if (meaning) await this.page.locator('archi-shell .menu .mi', { hasText: meaning }).first().click();
-    await expect.poll(() => this.page.locator('archi-shell .menu').count(), { message: 'several meanings and none chosen' }).toBe(0);
+    // with one meaning there is nothing to choose
+    const menu = this.page.locator('archi-shell .menu');
+    await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+    if (meaning && await menu.count()) await menu.locator('.mi', { hasText: meaning }).first().click();
+    await expect.poll(async () => (await menu.count() ? await menu.innerText() : ''), { message: 'several meanings and none chosen' }).toBe('');
     await this.page.keyboard.press('Escape');
   }
 

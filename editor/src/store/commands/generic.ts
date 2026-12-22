@@ -43,6 +43,29 @@ export const GENERIC_COMMANDS: Record<string, Handler> = {
     store.put(type, withValue(element, path, value) as Element);
   },
 
+  /** A piece at the end of a list inside an element: an operation of a gateway, a value… */
+  'add-piece': (store, { type, id, list, piece }) => {
+    const element = store.get(type, id);
+    if (!element) throw new CommandError(t('store.error.unknownKind', { kind: type, id }));
+    if (fieldAt(type, [list])?.kind !== 'list') throw new CommandError(t('store.error.fieldNotFound', { field: `${type}/${id}: ${list}` }));
+    const pieces = (element[list] ?? []) as Element[];
+    if (!pieces.some((p) => p.id === (piece as Element).id)) store.patch(type, id, { [list]: [...pieces, piece] });
+  },
+
+  /** One more in a list of references. */
+  'add-reference': (store, { type, id, field, value }) => {
+    const element = store.get(type, id);
+    if (!element) throw new CommandError(t('store.error.unknownKind', { kind: type, id }));
+    if (fieldAt(type, [field])?.kind !== 'refs') throw new CommandError(t('store.error.fieldNotFound', { field: `${type}/${id}: ${field}` }));
+    const refs = (element[field] ?? []) as string[];
+    if (!refs.includes(value)) store.patch(type, id, { [field]: [...refs, value] });
+  },
+
+  'remove-reference': (store, { type, id, field, value }) => {
+    const refs = store.get(type, id)?.[field] as string[] | undefined;
+    if (refs?.includes(value)) store.patch(type, id, { [field]: refs.filter((r) => r !== value) });
+  },
+
   'add-element': (store, { type, id, name }) => {
     const def = rootDef(type);
     if (!def) throw new CommandError(t('store.error.unknownKind', { kind: type, id }));
