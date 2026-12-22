@@ -1,0 +1,12 @@
+Reporting a vulnerability in modux, or in the code it generates. Where to report it (GitHub's private vulnerability reporting, never a public issue) and what to include; the response targets from SECURITY.md (acknowledged within 72 hours, rated with CVSS, a fixed release in 7, 30 or 90 days by severity); and the path from a private report to a public advisory: a private fix with a regression test, a release whose commit messages reveal no exploit, an advisory without a recipe, a CVE request. And because modux generates code, a template fix reaches your application when you upgrade modux and regenerate.
+
+Everything on screen is real: the terminal shows the repository's own SECURITY.md.
+
+0:00 Where to report, and what to include
+0:23 Response targets
+0:35 From report to advisory
+
+Docs (security): https://modux.mateu.io/reference/security/
+Report a vulnerability: https://github.com/miguelperezcolom/modux/security/advisories/new
+Code: https://github.com/miguelperezcolom/modux (MIT)
+Series: modux in N minutes — one aspect of modux per episode.
