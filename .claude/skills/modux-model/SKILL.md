@@ -132,6 +132,12 @@ The schema guards shape. These are the ones that break a model while still valid
    whoever reaches the row and matches `access`; per-file lists and links that expire are runtime
    data within `sharing`'s limits, not model. Where it is kept is a `contentStores/` name, bound in
    each environment's `contentStores` (S3-compatible). Never write its keys in the model.
+14. **A domain is modelled when it needs more than its hosts.** Mail, SPF, DMARC, a verification:
+    `domains/` with `name`, `provider` (NETLIFY, CLOUDFLARE, HETZNER, GODADDY; none = by hand) and
+    `records` (`name` relative, `type` A/AAAA/CNAME/MX/TXT, `value`, `purpose`). The hosts of `urls/`
+    are not records: the deploy points them. `mvn modux:dns` shows the difference and only
+    `-Dmodux.apply` acts. modux never changes nor removes a record it did not create. Never write the
+    provider's token in the model.
 
 ## Fields that become selectors on a screen
 
