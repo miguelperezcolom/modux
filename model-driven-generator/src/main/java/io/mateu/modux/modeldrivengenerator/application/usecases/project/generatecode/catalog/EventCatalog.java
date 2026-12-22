@@ -137,7 +137,7 @@ public final class EventCatalog {
                     : "Runs the " + api.useCase() + " use case of " + service + ".");
             operation.put("tags", List.of(service));
             var input = api.inputModelId() == null ? null : models.apply(api.inputModelId());
-            schemas.put(className + "Command", record(input, true, "id", Map.of("type", "integer", "format", "int64",
+            schemas.put(className + "Command", record(input, true, "id", ordered("type", "integer", "format", "int64",
                     "minimum", Long.MIN_VALUE, "maximum", Long.MAX_VALUE)));
             operation.put("requestBody", ordered("required", true, "content",
                     Map.of("application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Command")))));
@@ -204,7 +204,8 @@ public final class EventCatalog {
                     "path", ordered("type", "string", "maxLength", 2048)));
 
     private static Map<String, Object> error(String description) {
-        return ordered("description", description, "content", Map.of(
+        // ordered: Map.of iterates in a different order on each run, and the generated file must not change
+        return ordered("description", description, "content", ordered(
                 "application/problem+json", Map.of("schema", Map.of("$ref", "#/components/schemas/Problem")),
                 "application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/Problem"))));
     }

@@ -61,6 +61,16 @@ jobs:
       - name: Generate the examples
         run: generated-quality/generate-samples.sh "$OUT"
 
+      - name: The contracts are reproducible (a second generation writes the same files)
+        run: |
+          generated-quality/generate-samples.sh "$RUNNER_TEMP/again" > /dev/null
+          for d in "$OUT"/*/; do
+            name=$(basename "$d")
+            [ -d "$d/out/docs" ] || continue
+            diff -r "$d/out/docs/openapi" "$RUNNER_TEMP/again/$name/out/docs/openapi" 2>/dev/null || [ ! -d "$d/out/docs/openapi" ]
+            diff -r "$d/out/docs/asyncapi" "$RUNNER_TEMP/again/$name/out/docs/asyncapi" 2>/dev/null || [ ! -d "$d/out/docs/asyncapi" ]
+          done
+
       - name: Spectral (OpenAPI, AsyncAPI, OWASP API Top 10)
         run: |
           (cd generated-quality && npm ci --ignore-scripts --no-audit --no-fund)
