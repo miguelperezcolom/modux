@@ -330,6 +330,8 @@ export class ArchiShell extends LitElement {
   @property({ attribute: false }) view: ViewMembers = { members: [] };
   /** Which view this shell edits — distinguishes same-view (duplicate) from cross-view (add) paste. */
   @property() viewId?: string;
+  /** The host can deploy and run the project: show ▶. */
+  @property({ type: Boolean }) runnable = false;
   private _viewKey = `v-${++viewSeq}-${Date.now()}`;
   /** Stable per-view key: the document's id when it has one, else a per-instance fallback. */
   private get vk() { return this.viewId ?? this._viewKey; }
@@ -1801,6 +1803,7 @@ export class ArchiShell extends LitElement {
           <button title=${t('archi.align.bottom')} @click=${() => this.align('bottom')}>⤓</button>
         </span>` : nothing}
         <div class="spacer"></div>
+        ${this.runnable ? html`<button class="run" title=${t('archi.toolbar.runHint')} @click=${() => this.emit('run-requested', null)}>▶ ${t('archi.toolbar.run')}</button>` : nothing}
         <button class=${tool.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>${t('archi.tool.select')}</button>
         <button title=${t('archi.tool.formatPainterHint')}
           class=${this.painter !== null ? 'on' : ''} @click=${() => this.toggleFormatPainter()}>${this.painter !== null

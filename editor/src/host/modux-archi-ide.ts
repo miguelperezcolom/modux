@@ -22,6 +22,7 @@ import {
   hostBridge, ideFileSystem, readView, writeView, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
+import { runRequest } from './run-request.js';
 import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import { LanguageController, t } from '../i18n/index.js';
@@ -291,6 +292,21 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
+  /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
+  private async onRun(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return; // it could not be saved, and the banner says why
+    try {
+      await bridge({ op: 'run', ...runRequest(this.store) });
+      this.error = null;
+    } catch (e) {
+      this.error = message(e);
+    }
+  }
+
   override disconnectedCallback(): void {
     window.clearTimeout(this.autosaveTimer);
     if (this.dirty) void this.save();
@@ -351,6 +367,8 @@ export class ModuxArchiIde extends LitElement {
         @bends-changing=${this.onBendsChanging}
         @history-undo=${() => this.travel('undo')}
         @history-redo=${() => this.travel('redo')}
+        .runnable=${true}
+        @run-requested=${this.onRun}
       ></archi-shell>
     `;
   }
