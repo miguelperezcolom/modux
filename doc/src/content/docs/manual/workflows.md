@@ -127,7 +127,7 @@ The definition is translated so it runs on its own:
 
 | In the model | In the engine |
 |---|---|
-| `triggerEvent` (+ `triggerCondition`, a JEXL expression over the event, its payload as `data`) | A **trigger** on the event's topic; the business key is the event's id field (`reservaId`) |
+| `triggerEvent`, a domain or an integration event — [several changes that are one](/manual/event-aggregations/), for instance (+ `triggerCondition`, a JEXL expression over the event, its payload as `data`) | A **trigger** on the event's topic; the business key is the event's id field (`reservaId`) |
 | A step with `targetUseCaseId` | An **HTTP_CALL** to the use case's REST endpoint (it gets one), as the system identity |
 | A step with a `completionEventName` and nothing to run | A **WAIT_FOR_MESSAGE** on that event, correlated by the same id |
 | `deadline` | A duration (`PT2H`) or a moment from the process data (`${fechaLimite}`) |
@@ -173,7 +173,8 @@ steps:
 A step with **`forEach`** runs once per element of `forEach.items` (a JEXL expression over the
 process variables: `installments`, `order.lines`). Each iteration is its own task, with its own
 retries and compensation, and sees its element in the variable `forEach.as` (default `item`): a use
-case input field with that name receives it, the other fields come from the process as usual.
+case input field with that name receives it, one named like a field of the element (`articulo` of each
+`lineas`) receives that field, and the others come from the process as usual.
 `mode: sequential` runs them one at a time, `maxConcurrency` caps the parallel ones, `output` names a
 variable that gets one element per item when the step completes, and `onIterationFailure`
 (`failFast`, `continue`, `compensateAll`) says what a failed iteration does.

@@ -155,7 +155,9 @@ export class Editor {
     have = await this.system();
     for (const { type, e } of all) {
       await this.show(this.ids.get(e.id as string)!);
-      await this.piece(rootDef(type)!, e, here(type, e)!, '', 'references');
+      const made = here(type, e);
+      expect(made, `${type} ${String(e.name ?? e.id)} is not in what was written: ${have[type]?.map((x) => x.id)}`).toBeDefined();
+      await this.piece(rootDef(type)!, e, made!, '', 'references');
     }
   }
 

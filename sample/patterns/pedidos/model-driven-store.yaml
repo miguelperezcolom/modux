@@ -1,0 +1,108 @@
+---
+# ============================================================================
+# PATRÓN DIDÁCTICO: PEDIDOS — de tres tablas de otro a un proceso de aquí
+# ============================================================================
+# Un ERP que no se puede tocar guarda un pedido en tres tablas. Sus cambios se capturan (CDC), se
+# juntan en UN `PedidoConfirmado` cuando ha llegado todo, y ese evento arranca un proceso que hace
+# un caso de uso por cada línea del pedido. Nada escrito a mano.
+# Qué mirar: `triggerEvent` (el proceso empieza con el evento agregado), `forEach` (una vez por línea:
+# `articulo` y `unidades` salen de la línea; `cliente`, del pedido) y el rol, que dice quién más puede
+# preparar una línea. El proceso siempre puede: lo hace el sistema.
+# Generar:
+#   modux --modux.model-file=sample/patterns/pedidos/model-driven-store.yaml \
+#         --modux.generate=pedidos-erp
+# ============================================================================
+projects:
+- id: "pedidos-erp"
+  name: "Pedidos del ERP"
+  outputPath: "sample/out-pedidos"
+  packageName: "com.ejemplos.pedidos"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-pedidos"]
+externalSystems:
+- id: "erp"
+  name: "ERP"
+  protocol: "DATABASE"
+  direction: "INBOUND"
+  tables:
+  - {id: "tbl-pedidos", name: "pedidos", changeCapture: "POSTGRES"}
+  - {id: "tbl-lineas", name: "lineas", changeCapture: "POSTGRES"}
+  - {id: "tbl-pagos", name: "pagos", changeCapture: "POSTGRES"}
+services:
+- {id: "svc-pedidos", name: "Pedidos", port: 8095, moduleIds: ["mod-pedidos"], outboxEnabled: true}
+modules:
+- {id: "mod-pedidos", name: "Pedidos", boundedContextId: "pedidos", main: true}
+boundedContexts:
+- id: "pedidos"
+  name: "Pedidos"
+  subdomainType: "GENERIC"
+  description: "Lo que el resto del sistema necesita saber de los pedidos del ERP."
+  aggregateIds: ["preparacion"]
+  useCaseIds: ["uc-preparar"]
+
+eventAggregations:
+- id: "agg-pedido"
+  name: "PedidoCompleto"
+  description: "El pedido, sus líneas y su pago."
+  boundedContextId: "pedidos"
+  sources:
+  - {id: "src-pedido", name: "pedido", externalTableId: "tbl-pedidos", keyField: "id"}
+  - {id: "src-lineas", name: "lineas", externalTableId: "tbl-lineas", keyField: "pedido_id", many: true}
+  - {id: "src-pago", name: "pago", externalTableId: "tbl-pagos", keyField: "pedido_id"}
+  completeWhen: "pedido.estado == 'CONFIRMADO' and lineas.size() == pedido.num_lineas"
+  timeoutSeconds: 3600
+  onTimeout: "WAIT"
+  integrationEventId: "ev-confirmado"
+  changedEventId: "ev-modificado"
+  values:
+  - {id: "val-numero", field: "numeroPedido", value: "pedido.id"}
+  - {id: "val-total", field: "total", value: "#sum(lineas, 'importe')"}
+  - {id: "val-referencia", field: "referenciaPago", value: "pago.referencia"}
+
+roles:
+- {id: "role-almacen", name: "Almacén", allowedUseCaseIds: ["uc-preparar"]}
+aggregates:
+- {id: "preparacion", name: "Preparacion", modelId: "model-preparacion", persistenceType: "JPA", idType: "LONG"}
+useCases:
+- id: "uc-preparar"
+  name: "PrepararLinea"
+  inputModelId: "model-preparacion"
+  steps:
+  - {id: "st-preparar", name: "Guardar", type: "SaveAggregate", aggregateId: "preparacion"}
+workflows:
+- id: "wf-preparar"
+  name: "PrepararPedido"
+  triggerEvent: "PedidoConfirmado"
+  steps:
+  - {id: "cada-linea", name: "Preparar cada línea", targetUseCaseId: "uc-preparar", forEach: {items: "lineas", as: "linea"}}
+integrationEvents:
+- {id: "ev-confirmado", name: "PedidoConfirmado", boundedContextId: "pedidos", payloadModelId: "model-pedido", topicName: "pedidos.confirmado.v1"}
+- {id: "ev-modificado", name: "PedidoModificado", boundedContextId: "pedidos", payloadModelId: "model-pedido", topicName: "pedidos.modificado.v1"}
+models:
+- id: "model-pedido"
+  name: "PedidoDelErp"
+  fields:
+  - {id: "f-numero", name: "numeroPedido", basicType: true, type: "integer"}
+  - {id: "f-cliente", name: "cliente", basicType: true, type: "string"}
+  - {id: "f-estado", name: "estado", basicType: true, type: "string"}
+  - {id: "f-fecha", name: "fecha", basicType: true, type: "date"}
+  - {id: "f-total", name: "total", basicType: true, type: "money"}
+  - {id: "f-referencia", name: "referenciaPago", basicType: true, type: "string"}
+  - {id: "f-lineas", name: "lineas", basicType: false, type: "array", modelId: "model-linea"}
+- id: "model-linea"
+  name: "LineaDelPedido"
+  fields:
+  - {id: "f-articulo", name: "articulo", basicType: true, type: "string"}
+  - {id: "f-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "f-importe", name: "importe", basicType: true, type: "money"}
+- id: "model-preparacion"
+  name: "DatosDePreparacion"
+  fields:
+  - {id: "pr-numero", name: "numeroPedido", basicType: true, type: "integer"}
+  - {id: "pr-cliente", name: "cliente", basicType: true, type: "string"}
+  - {id: "pr-articulo", name: "articulo", basicType: true, type: "string"}
+  - {id: "pr-unidades", name: "unidades", basicType: true, type: "integer"}
+- id: "model-direccion"
+  name: "Direccion"
+  fields:
+  - {id: "di-calle", name: "calle", basicType: true, type: "string"}

@@ -464,6 +464,10 @@ public final class LintRules {
                 if (context.domainEventIds() != null) context.domainEventIds().forEach(id -> m.domainEvents().stream()
                         .filter(e -> e.id().equals(id)).findFirst().ifPresent(e -> owned.add("event:" + e.name())));
             }
+            // or an integration event: what an aggregation publishes, among them
+            if (m.integrationEvents() != null) m.integrationEvents().stream()
+                    .filter(e -> e.boundedContextId() != null && e.topicName() != null && !e.topicName().isBlank())
+                    .forEach(e -> owned.add("event:" + e.name()));
             return m.workflows().stream()
                     .filter(w -> !homed(w, owned))
                     .map(w -> new LintFinding(id(), LintSeverity.ERROR, "Workflow", w.id(), w.name(),

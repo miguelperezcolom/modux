@@ -1,3 +1,5 @@
+<#-- the system identity is no person: it has no user with a password everybody knows -->
+<#assign people = roles?filter(r -> !["system", "sistema"]?seq_contains(r?lower_case?replace("[^a-z0-9]","",'r')))>
 <#-- a person's token carries, in its audience, every service (each takes only tokens meant for it) and,
      with agents, Baton's runtime and api-mcp (which exchange it to act on behalf of that person) -->
 <#assign audiences = appClients?map(a -> a.clientId) + (baton!false)?then(["baton-agent", "baton-api-mcp"], [])>
@@ -28,7 +30,7 @@
     ]
   },
   "users": [
-<#list roles as r>
+<#list people as r>
     {
       "username": "${r?lower_case?replace("[^a-z0-9]","",'r')}",
       "enabled": true,
@@ -41,7 +43,7 @@
     }<#sep>,</#sep>
 </#list>
 <#if baton!false>
-    <#if roles?has_content>,</#if>{
+    <#if people?has_content>,</#if>{
       "username": "service-account-workflow-agent-executor",
       "enabled": true,
       "serviceAccountClientId": "workflow-agent-executor",

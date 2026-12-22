@@ -1,7 +1,8 @@
 /**
  * What the tables of somebody else say, drawn from nothing: several changes that become one event
  * (`sample/patterns/agregacion`), and changes and messages that turn into what is known here before
- * they reach a use case or a read model (`sample/patterns/traduccion`). The panel only writes the details.
+ * they reach a use case or a read model (`sample/patterns/traduccion`); and an event of those that
+ * starts a process, with who may run what (`sample/patterns/pedidos`). The panel only writes the details.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -13,7 +14,7 @@ afterAll(async () => { await browsing?.stop(); });
 
 const list = (x: unknown) => (x ?? []) as Piece[];
 
-it.each(['agregacion', 'traduccion'])('%s, drawn', async (name) => {
+it.each(['agregacion', 'traduccion', 'pedidos'])('%s, drawn', async (name) => {
   const system: System = readSystem(join(SAMPLES, 'patterns', name, 'model-driven-store.yaml'));
   const all = (type: string) => list(system[type]);
   const editor = await browsing.open({ width: 2400, height: 1500 });
@@ -57,6 +58,12 @@ it.each(['agregacion', 'traduccion'])('%s, drawn', async (name) => {
       for (const field of list(model.fields)) await put('Field', field, 0, 0, id(model.id));
     }
     for (const [i, mapping] of all('modelMappings').entries()) await put('Mapping', mapping, -1500 + i * 260, 420);
+    for (const [i, r] of all('roles').entries()) await put('Actor', r, i * 180, -640);
+    for (const w of all('workflows')) {
+      await put('Workflow', w, 0, -480);
+      await editor.grow(id(w.id), 300, 60);
+      for (const [i, step] of list(w.steps).entries()) await put('Step', step, i * 190 - 20, -440);
+    }
     await editor.picture(`${name}-boxes`);
 
     // --- the lines
@@ -93,6 +100,12 @@ it.each(['agregacion', 'traduccion'])('%s, drawn', async (name) => {
     for (const uc of all('useCases')) {
       if (uc.inputModelId) await editor.connect(id(uc.id), id(uc.inputModelId), /input/);
       for (const step of list(uc.steps)) if (step.aggregateId) await editor.connect(id(step.id), id(step.aggregateId), /saves/);
+    }
+    for (const r of all('roles')) for (const uc of (r.allowedUseCaseIds ?? []) as string[]) await editor.connect(id(r.id), id(uc), /uses/);
+    for (const w of all('workflows')) {
+      const event = all('integrationEvents').find((e) => e.name === w.triggerEvent)!;
+      await editor.connect(id(event.id), id(w.id), /starts/);
+      for (const step of list(w.steps)) await editor.connect(id(step.id), id(step.targetUseCaseId), /is done by/);
     }
     await editor.picture(`${name}-drawn`);
 

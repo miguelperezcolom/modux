@@ -3,11 +3,29 @@ title: Roles & Security
 description: Role-based access control in Modux
 ---
 
-Modux generates **Role-Based Access Control (RBAC)** definitions for your application. Roles define what operations each type of user can perform.
+A role is who may do something. Modux turns it into the security of the generated services.
 
 ## Creating a role
 
-Add `modux/roles/{id}.yaml`; the use cases a role may run are its `allowedUseCaseIds` (or each use case's `allowedRoles`). Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).
+Put an actor on a view of the [graphical editor](/manual/graphical-editor-guide/) and draw a line from it to
+each use case it may run, or write `modux/roles/{id}.yaml`:
+
+```yaml
+id: role-manager
+name: Sales manager
+allowedUseCaseIds: [uc-cancel-order]
+```
+
+It is the same permission as naming the role in the use case (`allowedRoles: ["Sales manager"]`): what is
+said on either side counts. A role is named there by its name, which is the one an identity provider
+must send.
+
+**A use case nobody is allowed to run is open**: anybody who reaches it may run it. As soon as one role is
+named, only the named ones may.
+
+A use case that also runs on its own — a step of a workflow, a schedule, a subscription, a policy, an
+agent — is run by the system identity. When only drawn roles restrict it, the system keeps its access; when
+its `allowedRoles` are written by hand, list `SYSTEM` among them.
 
 ## Configuration
 
@@ -15,28 +33,15 @@ Add `modux/roles/{id}.yaml`; the use cases a role may run are its `allowedUseCas
 |---|---|
 | **Name** | Role name (e.g. `ADMIN`, `BOOKING_MANAGER`, `READ_ONLY`) |
 | **Description** | What this role represents |
-| **Permissions** | List of allowed operations for this role |
-
-### Permissions
-
-Permissions reference operations defined on your aggregates:
-
-| Permission format | Example |
-|---|---|
-| `{aggregate}:create` | `booking:create` |
-| `{aggregate}:update` | `booking:update` |
-| `{aggregate}:delete` | `booking:delete` |
-| `{aggregate}:{operation}` | `booking:confirmBooking` |
-| `{aggregate}:read` | `booking:read` |
-| `*` | All operations (admin) |
+| **Allowed use cases** | `allowedUseCaseIds`: what it may run |
 
 ## What gets generated
 
-For a `BOOKING_MANAGER` role:
-
-- Role constant in a `Roles.java` class
-- Spring Security method security annotations on the relevant use cases
-- Role-to-permission mapping configuration
+- `@PreAuthorize` on each use case that names a role, and a 403 for whoever does not have it.
+- Without an identity provider in the model, one user per role to try it, whose name and password are the
+  role's name in lower case (`salesmanager`). They are not for production.
+- With a local Keycloak, its realm with the roles and one user for each.
+- `SYSTEM` never gets such a user: it only exists with the password in `MODUX_SYSTEM_PASSWORD`.
 
 ## One login without an identity provider
 
@@ -54,19 +59,6 @@ sign in there and the same `MODUX_AUTH` cookie carries their **realm roles**: a 
 like a model role (`CLIENTE`) is that role (`ROLE_CLIENTE`) for the use cases, the CRUDs and the
 menus. Agents and `curl` send the IdP's JWT instead, read the same way. A local Keycloak comes
 generated with one user per role.
-
-## Securing operations
-
-Permissions are automatically applied to generated use cases:
-
-```java
-@PreAuthorize("hasAuthority('booking:confirmBooking')")
-public void execute(ConfirmBookingCommand command) {
-    // ...
-}
-```
-
-You can override or extend these annotations in your custom implementations.
 
 ## Next steps
 

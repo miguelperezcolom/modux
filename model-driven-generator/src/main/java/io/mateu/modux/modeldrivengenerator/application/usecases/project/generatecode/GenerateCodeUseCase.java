@@ -4697,6 +4697,8 @@ public class GenerateCodeUseCase {
                         .map(BoundedContextEntity::id)
                         .findFirst().orElse(null);
             }
+            var integration = integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::boundedContextId).orElse(null);
+            if (integration != null) return integration;
         }
         if (trigger == null) return null;
         var owner = trigger;
@@ -6691,9 +6693,11 @@ public class GenerateCodeUseCase {
             var event = eventNamed(workflow.triggerEvent());
             var topic = event.map(DomainEventEntity::topicName).filter(t -> t != null && !t.isBlank())
                     .or(() -> serviceEmitting(workflow.triggerEvent()).map(sv -> io.mateu.modux.modeldrivengenerator
-                            .application.usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), workflow.triggerEvent())));
+                            .application.usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), workflow.triggerEvent())))
+                    .or(() -> integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::topicName));
             topic.ifPresent(t -> consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
-                    "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId).orElse(null))));
+                    "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId)
+                            .or(() -> integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::payloadModelId)).orElse(null))));
         }
         var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
                 project.name(), apis, published, consumed,
@@ -7220,8 +7224,9 @@ public class GenerateCodeUseCase {
                     return new io.mateu.modux.modeldrivengenerator.application.usecases.workflow
                             .EventConductorWorkflowDefinition.UseCaseCall(slug, "/" + apiVersion + path, fields, outputs);
                 },
-                eventName -> eventNamed(eventName)
-                        .map(e -> fieldsOf(e.modelId()).stream().map(ModelFieldEntity::name).toList())
+                eventName -> eventNamed(eventName).map(DomainEventEntity::modelId)
+                        .or(() -> integrationEventNamed(eventName).map(IntegrationEventEntity::payloadModelId))
+                        .map(model -> fieldsOf(model).stream().map(ModelFieldEntity::name).toList())
                         .orElse(List.of()),
                 roleId -> repository.findById(roleId, RoleEntity.class).map(RoleEntity::name).orElse(roleId),
                 // a step an agent does: the agent as Baton publishes it (only with an output model can
@@ -7234,7 +7239,8 @@ public class GenerateCodeUseCase {
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
                         .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> fieldsOf(a.outputModelId()).stream().map(ModelFieldEntity::name).toList())
-                        .orElse(List.of()));
+                        .orElse(List.of()),
+                this::elementFieldsOf);
 
         createDir(project.outputPath(), "procesos/workflows");
         for (var workflow : workflows) {
@@ -7255,7 +7261,8 @@ public class GenerateCodeUseCase {
             for (var event : events) {
                 var topic = eventNamed(event).map(DomainEventEntity::topicName).filter(t -> t != null && !t.isBlank())
                         .or(() -> serviceEmitting(event).map(sv -> io.mateu.modux.modeldrivengenerator.application
-                                .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event)));
+                                .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event)))
+                        .or(() -> integrationEventNamed(event).map(IntegrationEventEntity::topicName));
                 if (topic.isPresent()) {
                     destinations.put(io.mateu.modux.modeldrivengenerator.application.usecases.workflow
                             .EventConductorWorkflowDefinition.destinationOf(event), topic.get());
@@ -7374,6 +7381,24 @@ public class GenerateCodeUseCase {
         return repository.findAllOfType(DomainEventEntity.class).stream()
                 .filter(e -> name.equals(e.name()))
                 .sorted(java.util.Comparator.comparing((DomainEventEntity e) -> e.topicName() == null || e.topicName().isBlank()))
+                .findFirst();
+    }
+
+    /** The fields of what a list of an event holds: {@code lineas}, or {@code pedido.lineas}. */
+    private List<String> elementFieldsOf(String eventName, String items) {
+        var modelId = eventNamed(eventName).map(DomainEventEntity::modelId)
+                .or(() -> integrationEventNamed(eventName).map(IntegrationEventEntity::payloadModelId)).orElse(null);
+        for (var name : items.split("\\.")) {
+            modelId = fieldsOf(modelId).stream().filter(f -> f.name().equals(name)).map(ModelFieldEntity::modelId)
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        }
+        return fieldsOf(modelId).stream().map(ModelFieldEntity::name).toList();
+    }
+
+    /** The integration event with that name and a topic: what an aggregation publishes, or somebody else. */
+    private java.util.Optional<IntegrationEventEntity> integrationEventNamed(String name) {
+        return repository.findAllOfType(IntegrationEventEntity.class).stream()
+                .filter(e -> name.equals(e.name()) && e.topicName() != null && !e.topicName().isBlank())
                 .findFirst();
     }
 
@@ -8874,9 +8899,18 @@ public class GenerateCodeUseCase {
                                 }
                                 // money and number are both decimals; a listing shows money with 2 decimals
                                 fieldMap.put("money", f.type() == FieldDataType.money);
-                            } else {
+                            } else if (f.enumId() != null && !f.enumId().isBlank()) {
                                 fieldMap.put("type", "ValueObject");
                                 fieldMap.put("primitiveType", null);
+                            } else {
+                                // a value object of one value is kept as that value; anything with fields
+                                // of its own (a value object, one other model) as its JSON
+                                var single = f.valueObjectId() == null || f.valueObjectId().isBlank() ? null
+                                        : repository.findById(f.valueObjectId(), ValueObjectEntity.class)
+                                        .map(GenerateCodeUseCase::singleValueType).orElse(null);
+                                fieldMap.put("type", "Wrapper");
+                                fieldMap.put("primitiveType", single != null ? mapFieldDataType(single) : "json");
+                                fieldMap.put("money", single == FieldDataType.money);
                             }
                             fieldMap.put("isEnum",
                                     !f.basicType() && f.enumId() != null && !f.enumId().isBlank());
@@ -9038,6 +9072,13 @@ public class GenerateCodeUseCase {
         }
         map.put("accessPolicies", policies);
         map.put("guarded", map.containsKey("scope") || !policies.isEmpty());
+    }
+
+    /** The basic type a value object of one value has; null when it has fields of its own. */
+    private static FieldDataType singleValueType(ValueObjectEntity vo) {
+        if (vo.modelId() != null && !vo.modelId().isBlank() || vo.fieldsJson() != null && !vo.fieldsJson().isBlank()) return null;
+        return java.util.Arrays.stream(FieldDataType.values())
+                .filter(t -> t.name().equalsIgnoreCase(vo.dataType())).findFirst().orElse(FieldDataType.string);
     }
 
     private String mapFieldDataType(FieldDataType type) {

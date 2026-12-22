@@ -243,6 +243,8 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
       triggerEvent: [...(context?.domainEvents ?? []), ...(context?.applicationEvents ?? [])].find((e) => e.id === event.id)?.name ?? event.label,
       triggerAggregateId: aggregate?.id, triggerUseCaseId: useCase?.id } as ModuxCommand);
   }
+  if ((p = pair('integrationEvent', 'workflow')))
+    offer('workflow-event', 'archi.connect.starts', p[0], p[1], { kind: 'set-workflow-trigger', id: p[1].id, triggerEvent: contexts.flatMap((c) => c.integrationEvents ?? []).find((e) => e.id === p![0].id)?.name ?? p[0].label } as ModuxCommand);
   const ofStep = (stepId: string, field: string, value: string): ModuxCommand =>
     ({ kind: 'set-element-field', type: 'workflows', id: m.workflows!.find((w) => (w.steps ?? []).some((s) => s.id === stepId))!.id, path: ['steps', stepId, field], value });
   if (directed('step', 'step') && src.id !== tgt.id) {

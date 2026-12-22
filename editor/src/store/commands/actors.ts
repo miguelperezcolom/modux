@@ -32,7 +32,10 @@ export const ACTOR_COMMANDS: Record<string, Handler> = {
     if (inProcess) {
       throw new CommandError(t('store.actor.removeInProcesses', { id }));
     }
-    const inUseCase = store.all('useCases').some((uc) => asList(uc.allowedRoles).includes(id));
+    const inUseCase = store.all('useCases').some((uc) => {
+      const allowed = asList(uc.allowedRoles);
+      return allowed.includes(id) || allowed.includes(String(store.get('roles', id)?.name ?? id));
+    });
     if (inUseCase) {
       throw new CommandError(t('store.actor.removeAllowedInUseCases', { id }));
     }

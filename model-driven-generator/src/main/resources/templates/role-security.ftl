@@ -166,11 +166,12 @@ public class SecurityConfig {
     public org.springframework.security.core.userdetails.UserDetailsService users(
             @org.springframework.beans.factory.annotation.Value("${r"${"}MODUX_SYSTEM_PASSWORD:${r"}"}") String systemPassword) {
         var users = new org.springframework.security.provisioning.InMemoryUserDetailsManager(
-<#list roles as role>
+<#-- the system identity is no person: it has no user with a password everybody knows -->
+<#list roles?filter(r -> !["system", "sistema"]?seq_contains(r.name?lower_case?replace("[^a-z0-9]","",'r'))) as role>
             org.springframework.security.core.userdetails.User
                 .withUsername("${role.name?lower_case?replace("[^a-z0-9]","",'r')}")
                 .password("{noop}${role.name?lower_case?replace("[^a-z0-9]","",'r')}")
-                .roles("${role.name?upper_case?replace("[^A-Z0-9]","_",'r')}")
+                <#assign code = role.name?upper_case?replace("[^A-Z0-9]","_",'r')>.roles("${code}"<#if code != role.name>, "${role.name}"</#if>)
                 .build()<#sep>,</#sep>
 </#list>
         );

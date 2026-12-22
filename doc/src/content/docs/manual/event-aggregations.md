@@ -66,6 +66,12 @@ if what it would say is different. Without it, what comes later is ignored and w
 It is published in the same transaction that marks the group as done. With the outbox of the service
 (`outboxEnabled`) it goes out exactly once, even if the service stops halfway; the lint warns without it.
 
+## What comes next
+
+The event can start a [workflow](/manual/workflows/): draw a line from it to the workflow. A step that runs
+once per element (`forEach: {items: lines, as: line}`) gives its use case the fields of each line. So three
+tables of an ERP become one order, and the order a use case run per line, with nothing written by hand.
+
 ## Drawn
 
 An event aggregation is in the palette, under *Integration*. A line from a table or an event to it asks
