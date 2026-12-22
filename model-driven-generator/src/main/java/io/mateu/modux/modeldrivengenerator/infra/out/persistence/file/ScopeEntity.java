@@ -17,7 +17,7 @@ import java.util.List;
  * @param header the request header (and cookie, lower-cased) that selects the scope the caller works
  *     in among the granted ones (default {@code X-Scope})
  * @param allScopesRoles roles that see every scope (default: the system identity, SYSTEM / SISTEMA)
- * @param globalAggregateIds aggregates that are not scoped: shared by every scope
+ * @param globalAggregateIds aggregates (and read models) that are not scoped: shared by every scope
  */
 @lombok.Builder(toBuilder = true)
 public record ScopeEntity(String field, String label, String claim, String header,

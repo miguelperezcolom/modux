@@ -25,7 +25,7 @@ scope:
 
 `tenancyStrategy: SHARED_SCHEMA` with no `scope` means a `tenantId` scope with the defaults.
 
-For every aggregate that is not global (and not event-sourced), the generator:
+For every aggregate that is not global, the generator:
 
 - **adds the column** (`col_branch_id`) to its table, the JPA entity and the migrations. An existing
   database gets it through the next migration. When the aggregate's model already has a field with
@@ -46,12 +46,32 @@ Each bounded context gets a `ScopeContext` port and its implementation `RequestS
 | | From |
 |---|---|
 | **Granted scopes** | The token claim `claim` (a list, or comma-separated text). Without one, `modux.scope.grants.<username>` in the configuration (handy for the scaffold users) |
-| **The one worked in** | The `header` of the request, or the cookie of the same name, when it is among the granted. A user with only one granted scope works in it |
+| **The one worked in** | The `header` of the request, or the cookie of the same name, or the selector on the app's header (below), when it is among the granted. A user with only one granted scope works in it |
 | **Every scope** | The roles in `allScopesRoles` (`modux.scope.all-scopes-roles` overrides them). The system identity, which runs workflows, subscriptions and scheduled triggers, sees everything |
 
 The rule: with a scope selected, only its rows. With none selected, the rows of every granted
 scope. To take the scopes from somewhere else (a directory, a table of assignments), declare a
 `@Primary` bean of the context's `ScopeContext` in the custom zone.
+
+### The selector on the app's header
+
+A generated Mateu app whose service has scoped rows gets a selector on its header, labelled with
+the scope's `label`. Its choices are the scopes the user is granted. Users who see every scope get
+the ones listed in `modux.scope.values` (`MAD,BCN,VLC`). The pick travels with every action, and
+every screen reads and writes that scope's rows. It works like the header, so a value the user is
+not granted is ignored.
+
+### Beyond plain aggregates
+
+- **Event-sourced aggregates** are scoped on their current-state snapshot. The snapshot carries the
+  column and is stamped and checked like any row, and the event history screen lists only the
+  history of the aggregates within reach. Access policies apply to them too.
+- **Child collections** (lines stored as child rows) belong to their parent's scope. Their query
+  services (`findByParent`, `findBy<column>`) return only the lines of parents within reach.
+- **Read models** are scoped when their model declares the scope field (`branchId`): the projection
+  fills it in like any other field, and the query service (and so the listing) returns only the
+  caller's rows. A read model listed in `globalAggregateIds`, or without the field, is visible to
+  every scope.
 
 ## Access policies
 
@@ -91,7 +111,6 @@ predicate, even when the aggregate's data access is JDBC.
 
 ## Not covered yet
 
-Read models (projections), event-sourced aggregates and child collections are not scoped yet.
 Policies that apply to a read model or a use case (`appliesToId`) generate nothing. Uniqueness per
-scope is the job of the aggregate's unique keys. There is no scope selector in the shell yet: send the
-header from a gateway or set the cookie.
+scope is the job of the aggregate's unique keys. Long-running (streamed) actions do not see the
+selector on the app's header: they get the request's header or cookie.

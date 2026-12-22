@@ -1,6 +1,8 @@
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.persistence;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- tenancy / access policies, checked on the current-state snapshot -->
+<#assign guarded = aggregate.guarded!false>
 
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.out.${aggregate.name}Repository;
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case}.${aggregate.name};
@@ -30,6 +32,10 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
     final ${aggregate.name}EventAppender eventAppender;
     final ${aggregate.name}EventCodec eventCodec;
     final ${aggregate.name}EventSourcing eventSourcing;
+<#if guarded>
+    /** Which aggregates the caller may reach (its scope, the access policies), judged on their snapshot. */
+    final ${aggregate.name}Access access;
+</#if>
 <#if stateTopic??>
     final org.springframework.cloud.stream.function.StreamOperations stateStream;
     final com.fasterxml.jackson.databind.ObjectMapper stateMapper;
@@ -37,6 +43,11 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
 
     @Override
     public Optional<${aggregate.name}> findById(${aggregate.name}Id id) {
+<#if guarded>
+        // out of reach: not found, whatever its history says
+        var current = repository.findById(id.value());
+        if (current.isPresent() && !access.visible(current.get())) return Optional.empty();
+</#if>
         var events = eventAppender.history(String.valueOf(id.value()));
         if (!events.isEmpty()) {
             var decoded = events.stream()
@@ -48,17 +59,24 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
             }
         }
         // fall back to the current-state snapshot until the fold hook is implemented
-        return repository.findById(id.value()).map(this::toDomain);
+        return repository.findById(id.value())<#if guarded>.filter(access::visible)</#if>.map(this::toDomain);
     }
 
     @Override
     public List<${aggregate.name}> findAll() {
-        return repository.findAll().stream().map(this::toDomain).toList();
+        return repository.findAll().stream()<#if guarded>.filter(access::visible)</#if>.map(this::toDomain).toList();
     }
 
     @Override
     public ${aggregate.name}Id save(${aggregate.name} domain) {
+<#if guarded>
+        var entity = toEntity(domain);
+        // stamped with the caller's scope when new; an existing one keeps its own and must be within reach
+        access.prepare(entity, entity.getId() == null ? null : repository.findById(entity.getId()).orElse(null));
+        var snapshot = repository.save(entity);
+<#else>
         var snapshot = repository.save(toEntity(domain));
+</#if>
         var id = new ${aggregate.name}Id(snapshot.getId());
         var events = eventSourcing.eventsOf(domain);
         if (events.isEmpty()) {
@@ -76,6 +94,9 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
 
     @Override
     public void deleteAllById(List<${aggregate.name}Id> selectedIds) {
+<#if guarded>
+        repository.findAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList()).forEach(access::checkVisible);
+</#if>
         repository.deleteAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList());
 <#if deletedTopic??>
         selectedIds.forEach(selected -> publishDeleted(selected.value()));
@@ -145,6 +166,9 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
                 domain.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
 </#list>
+<#if aggregate.scope?? && !aggregate.scope.declared>
+                <#if safeFields?has_content>, </#if>null
+</#if>
         );
     }
 }

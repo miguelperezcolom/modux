@@ -71,6 +71,12 @@ import ${project.packageName}.${m.slug}.infra.in.ui.pages.${aggSlug}.${agg.name}
 @Title("${adapter.title!service.name}")
 </#if>
 public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.className}</#if><#if idp??> implements WidgetSupplier</#if> {
+<#if scopeSelector??>
+
+    /** The ${scopeSelector.label} the user works in: every screen reads and writes that one's rows. */
+    @io.mateu.uidl.annotations.AppContext(label = "${scopeSelector.label?j_string}")
+    ${scopeSelector.className} ${scopeSelector.field};
+</#if>
 
 <#if menuPages?? && menuPages?has_content>
 <#list menuPages as pg>
