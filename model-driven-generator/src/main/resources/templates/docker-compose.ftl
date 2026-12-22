@@ -315,14 +315,22 @@ services:
       ZOOKEEPER_TICK_TIME: 2000
 
 <#if avro!false>
-  # the schema registry of the AVRO events: Apicurio (Apache-2.0), in memory, Confluent-compatible API
-  # at /apis/ccompat/v7; its UI and native API at http://localhost:8085
+  # the schema registry of the AVRO events: Apicurio (Apache-2.0), Confluent-compatible API at
+  # /apis/ccompat/v7; its UI and native API at http://localhost:8085. It keeps the schemas in the
+  # same Kafka as the messages that need them, and refuses one that cannot read what is there
   schema-registry:
     image: apicurio/apicurio-registry:3.0.6
     ports:
       - "8085:8080"
     environment:
       APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED: "true"
+      APICURIO_STORAGE_KIND: kafkasql
+      APICURIO_KAFKASQL_BOOTSTRAP_SERVERS: kafka:9092
+      APICURIO_RULES_GLOBAL_COMPATIBILITY: BACKWARD
+    depends_on:
+      - kafka
+    # it exits while Kafka does not answer yet
+    restart: on-failure
 
 </#if>
   kafka:

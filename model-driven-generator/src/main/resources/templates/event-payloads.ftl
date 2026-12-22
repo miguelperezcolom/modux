@@ -38,14 +38,20 @@ public class EventPayloads {
 
     private final String registry;
     private final ObjectMapper mapper;
+    /** What the registry asks for, when it asks: a user and a password. */
+    private final String authorization;
     private final HttpClient http = HttpClient.newHttpClient();
     private final Map<String, Integer> ids = new ConcurrentHashMap<>();
     private final Map<Integer, Schema> schemas = new ConcurrentHashMap<>();
 
     public EventPayloads(@Value("${r"${"}modux.events.schema-registry-url:http://localhost:8085/apis/ccompat/v7}") String registry,
+                         @Value("${r"${"}modux.events.schema-registry-username:}") String username,
+                         @Value("${r"${"}modux.events.schema-registry-password:}") String password,
                          ObjectMapper mapper) {
         this.registry = registry.endsWith("/") ? registry.substring(0, registry.length() - 1) : registry;
         this.mapper = mapper;
+        this.authorization = username.isBlank() ? null : "Basic " + java.util.Base64.getEncoder()
+                .encodeToString((username + ":" + password).getBytes(StandardCharsets.UTF_8));
     }
 
     /** The event as Avro bytes, its schema registered under the topic. */
@@ -82,10 +88,15 @@ public class EventPayloads {
         return new String(payload, StandardCharsets.UTF_8);
     }
 
+    private HttpRequest.Builder request(String path) {
+        var request = HttpRequest.newBuilder(URI.create(registry + path));
+        return authorization == null ? request : request.header("Authorization", authorization);
+    }
+
     private int register(String subject, String schemaJson) {
         try {
             var body = mapper.writeValueAsString(Map.of("schema", schemaJson));
-            var response = http.send(HttpRequest.newBuilder(URI.create(registry + "/subjects/" + subject + "/versions"))
+            var response = http.send(request("/subjects/" + subject + "/versions")
                             .header("Content-Type", "application/vnd.schemaregistry.v1+json")
                             .POST(HttpRequest.BodyPublishers.ofString(body)).build(),
                     HttpResponse.BodyHandlers.ofString());
@@ -104,7 +115,7 @@ public class EventPayloads {
 
     private Schema fetch(int id) {
         try {
-            var response = http.send(HttpRequest.newBuilder(URI.create(registry + "/schemas/ids/" + id)).GET().build(),
+            var response = http.send(request("/schemas/ids/" + id).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() / 100 != 2) throw new IllegalStateException("No schema " + id + " in the registry");
             return new Schema.Parser().parse(mapper.readTree(response.body()).get("schema").asText());

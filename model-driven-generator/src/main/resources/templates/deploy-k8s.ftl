@@ -116,6 +116,53 @@ spec:
   selector: {app: kafka}
   ports: [{port: 9092}]
 </#if>
+<#if (avro!false) && !(schemaRegistryUrl??)>
+---
+# the schema registry of the AVRO events (Apicurio, Confluent-compatible API). It keeps the schemas in
+# the same Kafka as the messages that need them, and refuses one that cannot read what is there
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-registry
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: schema-registry}
+  template:
+    metadata:
+      labels: {app: schema-registry}
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: wait-for-kafka
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z kafka 9092; do sleep 2; done"]
+      containers:
+        - name: schema-registry
+          image: apicurio/apicurio-registry:3.0.6
+          env:
+            - {name: APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED, value: "true"}
+            - {name: APICURIO_STORAGE_KIND, value: kafkasql}
+            - {name: APICURIO_KAFKASQL_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+            - {name: APICURIO_RULES_GLOBAL_COMPATIBILITY, value: BACKWARD}
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: schema-registry
+  namespace: ${namespace}
+spec:
+  selector: {app: schema-registry}
+  ports: [{port: 8080}]
+</#if>
 <#if (contentStores![])?filter(c -> c.deployed)?has_content>
 ---
 # the contents (files, images, videos): SeaweedFS, S3-compatible. One node and one volume: back the
@@ -213,6 +260,16 @@ spec:
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
             - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+<#if avro!false>
+            - {name: MODUX_EVENTS_SCHEMA_REGISTRY_URL, value: "${schemaRegistryUrl!"http://schema-registry:8080/apis/ccompat/v7"}"}
+<#if schemaRegistryUrl??>
+            # if it asks for a user: kubectl create secret generic ${projectSlug}-schema-registry --from-literal=username=… --from-literal=password=…
+            - name: MODUX_EVENTS_SCHEMA_REGISTRY_USERNAME
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-schema-registry, key: username, optional: true}}
+            - name: MODUX_EVENTS_SCHEMA_REGISTRY_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-schema-registry, key: password, optional: true}}
+</#if>
+</#if>
 <#list (contentStores![])?filter(c -> (r.contentStores![])?seq_contains(c.name)) as c>
             # the content store «${c.name}»: <#if c.deployed>installed here (content-store)<#else>the provider's; its keys, in the Secret ${projectSlug}-content-${c.name}</#if>
             - {name: ${c.env}_ENDPOINT, value: "<#if c.deployed>http://content-store:8333<#else>${c.endpoint!}</#if>"}

@@ -6145,6 +6145,7 @@ public class GenerateCodeUseCase {
                 .toList();
         if (gateways.isEmpty()) return;
         createDir(project.outputPath(), "doubles/mappings");
+        createDir(project.outputPath(), "docs/pacts");
         var config = new java.util.LinkedHashMap<String, Object>();
         for (var gateway : gateways) {
             var mappings = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
@@ -6152,6 +6153,13 @@ public class GenerateCodeUseCase {
             createFile(project.outputPath(), Map.of("definition", toPrettyJson(mappings)), "workflow-definition-json.ftl",
                     "doubles/mappings" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode
                             .doubles.TestDoubles.rootOf(gateway) + ".json");
+            // what we expect of that system, for whoever owns it to verify
+            var provider = repository.findAllOfType(ExternalSystemEntity.class).stream()
+                    .filter(x -> gateway.id().equals(x.gatewayId())).map(ExternalSystemEntity::name).findFirst().orElse(gateway.name());
+            createFile(project.outputPath(), Map.of("definition", toPrettyJson(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                            .PactFiles.pact(project.name(), provider, gateway, id -> repository.findById(id, ModelEntity.class).orElse(null)))),
+                    "workflow-definition-json.ftl", "docs/pacts/" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode
+                            .doubles.TestDoubles.rootOf(gateway).substring(1) + ".json");
             var one = new java.util.LinkedHashMap<String, Object>();
             one.put("base-url", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
                     .TestDoubles.baseUrlAgainst(gateway, "http://doubles:8080"));
@@ -6855,6 +6863,8 @@ public class GenerateCodeUseCase {
             model.put("externalJdbcEnvs", externalJdbcEnvs());
             var contentStores = contentSupport.storesIn(env, contentStoresOf(project), projectSlug);
             model.put("contentStores", contentStores);
+            model.put("avro", usesAvro(project));
+            model.put("schemaRegistryUrl", env.schemaRegistryUrl() == null || env.schemaRegistryUrl().isBlank() ? null : env.schemaRegistryUrl());
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();

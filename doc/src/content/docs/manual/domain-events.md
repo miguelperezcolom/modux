@@ -84,7 +84,7 @@ Domain events are internal implementation details — they drive projections, sa
 | **Topic name** | Kafka topic where the event is published (e.g. `booking.confirmed`) |
 | **Partitions** | Number of Kafka partitions for the topic |
 | **Retention (ms)** | How long messages are kept in the topic |
-| **Serialization format** | Payload format: `JSON`, `AVRO`, or `PROTOBUF` |
+| **Serialization format** | Payload format: `JSON` or `AVRO` |
 | **Compression type** | Message compression: `NONE`, `SNAPPY`, `LZ4`, or `ZSTD` |
 | **Dead letter queue** | Enable a DLQ to capture messages that fail to be processed |
 | **Dead letter queue name** | Name of the DLQ topic |
@@ -145,6 +145,22 @@ An **AVRO** event:
   The registry is **Apicurio** (Apache-2.0), through its Confluent-compatible API: the generated
   `docker-compose.yml` runs it (`schema-registry`, UI at http://localhost:8085) and points the
   services at it (`MODUX_EVENTS_SCHEMA_REGISTRY_URL`, property `modux.events.schema-registry-url`).
+  It keeps the schemas in the system's own Kafka, next to the messages that need them, and refuses
+  a schema that cannot read what the previous one wrote.
+
+In Kubernetes the deploy installs that registry too. To use one you already have (Confluent Cloud,
+your platform's), name its Confluent-compatible API in the environment:
+
+```yaml
+deployments:
+  - id: reservas
+    environments:
+      - environment: PROD
+        schemaRegistryUrl: https://registry.example.com
+```
+
+Its user and password never go in the model. Create the Secret `{project}-schema-registry` with the
+keys `username` and `password`.
 
 Consumers read **both** formats: a payload that starts with the 0 byte is Avro (its schema fetched
 by id), anything else is JSON. So a consumer keeps working while its producer moves to Avro, and
