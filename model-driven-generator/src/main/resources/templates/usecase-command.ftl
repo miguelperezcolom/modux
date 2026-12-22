@@ -23,30 +23,45 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 </#if>
 
+<#-- the model's validations, enforced wherever the command comes in: REST (@Valid) and every other
+     entry through the use case (@Validated) answer a missing or malformed field before it runs -->
+<#function validations field text>
+<#local out = []>
+<#list field.validations![] as v>
+<#if v.type == "NotNull" || ((v.type == "NotEmpty" || v.type == "NotBlank") && !text)>
+<#if !out?seq_contains("@jakarta.validation.constraints.NotNull")><#local out = out + ["@jakarta.validation.constraints.NotNull"]></#if>
+<#elseif v.type == "NotEmpty" || v.type == "NotBlank">
+<#if !out?seq_contains("@jakarta.validation.constraints.NotBlank")><#local out = out + ["@jakarta.validation.constraints.NotBlank"]></#if>
+</#if>
+</#list>
+<#if field.basicType?? && field.basicType><#local out = out + (field.constraints![])></#if>
+<#return out?join(" ")?has_content?then(out?join(" ") + " ", "")>
+</#function>
 public record ${usecase.className}Command(
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
 <#if field.basicType?? && field.basicType>
+    <#assign text = !(["integer", "number", "money", "bool", "date", "time", "dateTime"]?seq_contains(field.type!""))>
     <#if field.type == "integer">
-    Integer ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}Integer ${field.name}<#sep>,</#sep>
     <#elseif field.type == "number" || field.type == "money">
-    BigDecimal ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}BigDecimal ${field.name}<#sep>,</#sep>
     <#elseif field.type == "bool">
-    Boolean ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}Boolean ${field.name}<#sep>,</#sep>
     <#elseif field.type == "date">
-    LocalDate ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}LocalDate ${field.name}<#sep>,</#sep>
     <#elseif field.type == "time">
-    LocalTime ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}LocalTime ${field.name}<#sep>,</#sep>
     <#elseif field.type == "dateTime">
-    LocalDateTime ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}LocalDateTime ${field.name}<#sep>,</#sep>
     <#else>
-    String ${field.name}<#sep>,</#sep>
+    ${validations(field, text)}String ${field.name}<#sep>,</#sep>
     </#if>
 <#elseif field.type?? && field.type == "array">
     /** JSON array of ${field.modelId!'?'} items. */
-    String ${field.name}<#sep>,</#sep>
+    ${validations(field, true)}String ${field.name}<#sep>,</#sep>
 <#else>
-    String ${field.name}<#if !(field.enumId?has_content)>Id</#if><#sep>,</#sep>
+    ${validations(field, true)}String ${field.name}<#if !(field.enumId?has_content)>Id</#if><#sep>,</#sep>
 </#if>
 </#list>
 <#else>

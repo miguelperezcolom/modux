@@ -21,11 +21,11 @@ public class ${usecase.className}Controller {
 
     @${((usecase.restHttpMethod)!'POST')?lower_case?cap_first}Mapping
 <#if outputModel??>
-    public ResponseEntity<${usecase.className}Result> handle(@RequestBody ${usecase.className}Command command) {
+    public ResponseEntity<${usecase.className}Result> handle(@jakarta.validation.Valid @RequestBody ${usecase.className}Command command) {
         return ResponseEntity.ok(useCase.handle(command));
     }
 <#else>
-    public ResponseEntity<Void> handle(@RequestBody ${usecase.className}Command command) {
+    public ResponseEntity<Void> handle(@jakarta.validation.Valid @RequestBody ${usecase.className}Command command) {
         useCase.handle(command);
         return ResponseEntity.ok().build();
     }
