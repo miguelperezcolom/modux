@@ -53,6 +53,7 @@ export default defineConfig({
 						{ label: 'Subscriptions', slug: 'manual/subscriptions' },
 						{ label: 'Scheduled Triggers', slug: 'manual/scheduled-triggers' },
 						{ label: 'Roles & Security', slug: 'manual/roles' },
+						{ label: 'Scopes & Row-Level Access', slug: 'manual/scopes' },
 						{ label: 'Pages', slug: 'manual/pages' },
 						{ label: 'Components', slug: 'manual/components' },
 						{ label: 'UI Adapters', slug: 'manual/ui-adapters' },

@@ -8,7 +8,7 @@
 CREATE OR REPLACE FUNCTION ${p.name?lower_case}_get(p_id bigint) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT to_jsonb(t) FROM (
-    SELECT id AS "id"<#list safeFields as f>, ${f.columnName} AS "${f.name}"</#list>
+    SELECT id AS "id"<#list safeFields as f>, ${f.columnName} AS "${f.name}"</#list><#if p.scope?? && !p.scope.declared>, ${p.scope.column} AS "${p.scope.field}"</#if>
     FROM ${p.tableName}
     WHERE id = p_id
   ) t;

@@ -90,5 +90,23 @@ public class ${aggregate.name}Entity {
         </#if>
     </#if>
 </#list>
+<#if aggregate.scope??>
+<#if !aggregate.scope.declared>
+
+    /** The ${aggregate.scope.label} this row belongs to: stamped when it is created, never changed. */
+    @Column(name = "${aggregate.scope.column}")
+    String ${aggregate.scope.field};
+</#if>
+
+    /** The scope (${aggregate.scope.label}) this row belongs to. */
+    public String scope() {
+        return ${aggregate.scope.field} == null ? null : String.valueOf(${aggregate.scope.field});
+    }
+
+    /** Stamps the row's scope: the persistence adapter does it, from the caller's, never a form. */
+    public void assignScope(String scope) {
+        this.${aggregate.scope.field} = scope;
+    }
+</#if>
 
 }

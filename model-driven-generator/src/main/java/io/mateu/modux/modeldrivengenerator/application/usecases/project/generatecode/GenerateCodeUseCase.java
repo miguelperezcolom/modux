@@ -120,6 +120,9 @@ public class GenerateCodeUseCase {
         return generationScope == null || generationScope.contains(id);
     }
 
+    /** The project being generated: what aggregate-level decisions (its scope) read. */
+    private ProjectEntity currentProject;
+
     private void generate(GenerateCodeCommand command) {
 
         var stored = repository.findById(command.projectId(), ProjectEntity.class).orElseThrow();
@@ -129,6 +132,7 @@ public class GenerateCodeUseCase {
                 ? command.outputPath()
                 : stored.outputPath();
         var project = withOutputPath(stored, expandTilde(rawOutput));
+        currentProject = project;
 
         // view scope: when a view id is given, restrict generation to its dependency closure
         generationScope = (command.viewId() != null && !command.viewId().isBlank())
@@ -446,6 +450,15 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + bcPackageDir + "/application/out/CurrentUser.java");
             createFile(boundedContextDir, boundedContextModel, "current-user-security.ftl",
                     "src/main/java/" + bcPackageDir + "/infra/out/security/SpringSecurityCurrentUser.java");
+            // the scopes the caller works in (tenancy) and its claims (access policies)
+            if (needsScopeContext(boundedContext)) {
+                var scopeModel = new HashMap<String, Object>(boundedContextModel);
+                scopeModel.put("scope", scopeMap(scopeOf(project)));
+                createFile(boundedContextDir, scopeModel, "scope-context.ftl",
+                        "src/main/java/" + bcPackageDir + "/application/out/ScopeContext.java");
+                createFile(boundedContextDir, scopeModel, "scope-context-request.ftl",
+                        "src/main/java/" + bcPackageDir + "/infra/out/security/RequestScopeContext.java");
+            }
         }
         if (usesSequences(boundedContext)) {
             // correlative numbers kept by the system (fields with systemValue SEQUENCE)
@@ -1106,6 +1119,11 @@ public class GenerateCodeUseCase {
         if (!isEventSourced(aggregate)) {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "dbrepository.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBRepository.java");
+        }
+        // which rows the caller may reach: its scope (tenancy) and the aggregate's access policies
+        if (!isEventSourced(aggregate) && (isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty())) {
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-access.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Access.java");
         }
         var queryModel = aggregateModel(project, service, boundedContext, aggregate);
         queryModel.put("rowLookups", rowLookupsOf(project, boundedContext, aggregate));
@@ -4214,6 +4232,11 @@ public class GenerateCodeUseCase {
                 columns.add(column(snakeCase("col_" + f.name()), type, false));
             }
         }
+        // the scope column every scoped row carries, unless the model already has it as a field
+        var scope = isScoped(aggregate) ? scopeOf(currentProject) : null;
+        if (scope != null && columns.stream().noneMatch(c -> snakeCase("col_" + scope.fieldOrDefault()).equals(c.get("name")))) {
+            columns.add(column(snakeCase("col_" + scope.fieldOrDefault()), "varchar(255)", false));
+        }
         var table = new HashMap<String, Object>();
         table.put("name", aggregateTableName(aggregate));
         table.put("columns", columns);
@@ -6909,8 +6932,106 @@ public class GenerateCodeUseCase {
                 "className", toTypeName(useCase.name()),
                 "slug", useCase.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));
         map.put("tableName", aggregateTableName(aggregate));
+        putAccess(aggregate, map);
 
         return map;
+    }
+
+    // ─── Tenancy (the project's scope) and access policies ───────────────────
+
+    /**
+     * The project's scope: declared, or the default one ({@code tenantId}) when the project says
+     * {@code tenancyStrategy: SHARED_SCHEMA} (on the project or its deployment). Null: no scoping.
+     */
+    private io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScopeEntity scopeOf(ProjectEntity project) {
+        if (project == null) return null;
+        if (project.scope() != null) return project.scope();
+        var strategy = project.tenancyStrategy();
+        if (strategy == null) {
+            strategy = repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity.class).stream()
+                    .filter(d -> io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity.idFor(project.id()).equals(d.id()))
+                    .map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity::tenancyStrategy)
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        }
+        return strategy == io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.TenancyStrategy.SHARED_SCHEMA
+                ? io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScopeEntity.builder().build() : null;
+    }
+
+    /** Whether the aggregate's rows belong to a scope: the project has one and it is not a global table. */
+    private boolean isScoped(AggregateEntity aggregate) {
+        var scope = scopeOf(currentProject);
+        return scope != null && aggregate != null && !scope.globalAggregateIds().contains(aggregate.id())
+                && !isEventSourced(aggregate);
+    }
+
+    /** The access policies declared for this aggregate, in any bounded context. */
+    private List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AccessPolicyEntity> accessPoliciesOf(AggregateEntity aggregate) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream()
+                .flatMap(bc -> (bc.accessPolicies() != null ? bc.accessPolicies()
+                        : List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AccessPolicyEntity>of()).stream())
+                .filter(p -> aggregate.id().equals(p.appliesToId()))
+                .toList();
+    }
+
+    /** Whether a context needs the ScopeContext port: a scoped aggregate or an access policy in it. */
+    private boolean needsScopeContext(BoundedContextEntity boundedContext) {
+        return (boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.<String>of()).stream()
+                .map(id -> repository.findById(id, AggregateEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .filter(a -> !isEventSourced(a))
+                .anyMatch(a -> isScoped(a) || !accessPoliciesOf(a).isEmpty());
+    }
+
+    private Map<String, Object> scopeMap(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScopeEntity scope) {
+        var m = new HashMap<String, Object>();
+        var field = scope != null ? scope.fieldOrDefault() : "tenantId";
+        m.put("field", field);
+        m.put("enabled", scope != null);
+        m.put("label", scope != null && scope.label() != null && !scope.label().isBlank() ? scope.label() : field);
+        m.put("claim", scope != null && scope.claim() != null && !scope.claim().isBlank() ? scope.claim() : field);
+        m.put("header", scope != null && scope.header() != null && !scope.header().isBlank() ? scope.header() : "X-Scope");
+        m.put("allScopesRoles", scope != null && !scope.allScopesRoles().isEmpty() ? scope.allScopesRoles() : List.of("SYSTEM", "SISTEMA"));
+        return m;
+    }
+
+    /**
+     * What the persistence adapters need to keep a row in its scope and its policies: the scope
+     * column (and whether the model already has it as a field) and every policy as a Java predicate.
+     */
+    @SuppressWarnings("unchecked")
+    private void putAccess(AggregateEntity aggregate, Map<String, Object> map) {
+        var fields = map.get("fields") instanceof List<?> l ? (List<Map<String, Object>>) l : List.<Map<String, Object>>of();
+        var getters = new java.util.LinkedHashMap<String, String>();
+        for (var f : fields) {
+            var name = (String) f.get("name");
+            if (name == null || "id".equals(name)) continue;
+            getters.put(name, "Entity".equals(f.get("type")) ? "e.get" + capitalize(name) + "Id()" : "e.get" + capitalize(name) + "()");
+        }
+        if (isScoped(aggregate)) {
+            var scope = scopeMap(scopeOf(currentProject));
+            var field = (String) scope.get("field");
+            scope.put("column", snakeCase("col_" + field));
+            scope.put("declared", getters.containsKey(field));
+            getters.putIfAbsent(field, "e.get" + capitalize(field) + "()");
+            map.put("scope", scope);
+        }
+        var policies = new ArrayList<Map<String, Object>>();
+        // an event-sourced aggregate is read and written through its event store: not covered yet
+        for (var p : isEventSourced(aggregate) ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AccessPolicyEntity>of() : accessPoliciesOf(aggregate)) {
+            var java = AccessPolicyExpression.toJava(p.expression(), getters);
+            if (java.isEmpty()) {
+                log.warn("Access policy '{}' of {} is not understood ({}): its rows are denied until it is rewritten.",
+                        p.name(), aggregate.name(), p.expression());
+            }
+            var pm = new HashMap<String, Object>();
+            pm.put("name", p.name() != null ? p.name() : p.id());
+            pm.put("expression", p.expression() == null ? "" : p.expression().replace("*/", "* /"));
+            pm.put("java", java.orElse("false"));
+            pm.put("translated", java.isPresent());
+            policies.add(pm);
+        }
+        map.put("accessPolicies", policies);
+        map.put("guarded", map.containsKey("scope") || !policies.isEmpty());
     }
 
     private String mapFieldDataType(FieldDataType type) {

@@ -101,6 +101,13 @@ The schema guards shape. These are the ones that break a model while still valid
    generates nothing at all. `triggerEvent` alone is NOT enough: it says what starts the
    workflow, not from where.
 
+9. **Scope is declared once, not as a field per model.** Rows that belong to a branch, a company
+   or a tenant: put `scope: {field: branchId, claim: …}` (and `tenancyStrategy: SHARED_SCHEMA`) on
+   the project. Every aggregate gets the column, stamped and enforced; list shared tables in
+   `scope.globalAggregateIds`. Do not add `branchId` to every model by hand. Which rows a user may
+   see beyond that is an `accessPolicies` entry on the context
+   (`resource.deskUser == subject.username or subject.hasRole('MANAGER')`): it is generated.
+
 ## Fields that become selectors on a screen
 
 - **A state with fixed values is an enum**: `basicType: false` plus `enumId` naming an `enums/`

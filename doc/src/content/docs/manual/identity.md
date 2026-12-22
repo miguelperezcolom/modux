@@ -82,10 +82,10 @@ and resource attributes:
 subject.hotelId == resource.hotelId
 ```
 
-It applies to an aggregate, a read model or a use case (`appliesToId`), and desugars
-at generation time into query filters on read models/query services, guards on use
-cases and UI hiding — the row-level security enterprise apps otherwise hand-roll.
-Policies are edited in the bounded context's form (**Access policies** section).
+On an aggregate (`appliesToId`) it is compiled into the predicate every read and write of
+its rows goes through: listings, lookups, loads by id or natural key, saves and deletes. See
+[Scopes & Row-Level Access](/manual/scopes/) for the expression language and the project's scope
+(tenancy). Policies are edited in the bounded context's form (**Access policies** section).
 
 ## Roadmap
 

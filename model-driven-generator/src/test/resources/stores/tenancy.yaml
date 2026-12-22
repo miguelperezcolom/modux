@@ -1,0 +1,68 @@
+---
+# Rows scoped by branch (X-01) and an access policy per row (X-02): a car rental with branches.
+# Vehicle (JPA reads) and Contract (JDBC reads) belong to a branch; Contract already declares the
+# branchId field; Tariff (JDBC, no policy) is filtered in SQL; Brand is shared by every branch. Pinned by TenancyGenerationTest.
+projects:
+- id: "rental"
+  name: "Rental"
+  outputPath: "out"
+  packageName: "com.example.rental"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "SHARED_SCHEMA"
+  scope:
+    field: "branchId"
+    label: "Branch"
+    claim: "branches"
+    globalAggregateIds: ["agg-brand"]
+  serviceIds: ["svc-rental"]
+services:
+- id: "svc-rental"
+  name: "Rental"
+  port: 8086
+  moduleIds: ["mod-fleet"]
+boundedContexts:
+- id: "bc-fleet"
+  name: "Fleet"
+  aggregateIds: ["agg-vehicle", "agg-contract", "agg-brand", "agg-tariff"]
+  accessPolicies:
+  - {id: "ap-own-desk", name: "OwnDeskOrManager", appliesToId: "agg-contract",
+     expression: "resource.deskUser == subject.username or subject.hasRole('MANAGER')"}
+  - {id: "ap-region", name: "Region", appliesToId: "agg-vehicle",
+     expression: "resource.region is empty or resource.region in subject.regions"}
+modules:
+- {id: "mod-fleet", name: "Fleet", boundedContextId: "bc-fleet", main: true}
+aggregates:
+- {id: "agg-vehicle", name: "Vehicle", modelId: "model-vehicle", dataAccess: "JPA"}
+- {id: "agg-contract", name: "Contract", modelId: "model-contract", dataAccess: "JDBC"}
+- {id: "agg-brand", name: "Brand", modelId: "model-brand", dataAccess: "JDBC"}
+- {id: "agg-tariff", name: "Tariff", modelId: "model-tariff", dataAccess: "JDBC"}
+models:
+- id: "model-vehicle"
+  name: "Vehicle"
+  fields:
+  - {id: "f-v-plate", name: "plate", basicType: true, type: "string", identifier: true}
+  - {id: "f-v-region", name: "region", basicType: true, type: "string"}
+- id: "model-contract"
+  name: "Contract"
+  fields:
+  - {id: "f-c-number", name: "number", basicType: true, type: "string"}
+  - {id: "f-c-branch", name: "branchId", basicType: true, type: "string"}
+  - {id: "f-c-desk", name: "deskUser", basicType: true, type: "string"}
+- id: "model-tariff"
+  name: "Tariff"
+  fields:
+  - {id: "f-t-code", name: "code", basicType: true, type: "string"}
+  - {id: "f-t-amount", name: "amount", basicType: true, type: "money"}
+- id: "model-brand"
+  name: "Brand"
+  fields:
+  - {id: "f-b-name", name: "name", basicType: true, type: "string"}
+uiAdapters:
+- id: "app-backoffice"
+  name: "Backoffice"
+  title: "Backoffice"
+  menuItems:
+  - {id: "mi-vehicles", label: "Vehicles", aggregateId: "agg-vehicle"}
+  - {id: "mi-contracts", label: "Contracts", aggregateId: "agg-contract"}
+  - {id: "mi-brands", label: "Brands", aggregateId: "agg-brand"}
+  - {id: "mi-tariffs", label: "Tariffs", aggregateId: "agg-tariff"}

@@ -3,6 +3,10 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#-- a child collection has no column: its rows live in their own table -->
 <#assign columnFields = safeFields?filter(f -> !(f.children!false))>
 <#assign childFields = safeFields?filter(f -> f.children!false)>
+<#-- tenancy / access policies: every row read or written passes ${aggregate.name}Access -->
+<#assign guarded = aggregate.guarded!false>
+<#assign extraScope = aggregate.scope?? && !aggregate.scope.declared>
+<#assign scopeCols = extraScope?then(", " + (aggregate.scope.column!""), "")>
 <#function selectColumns fields>
   <#assign cols = "">
   <#list fields as f>
@@ -50,6 +54,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
     final ${aggregate.name}EntityRepository repository;
     final ApplicationEventPublisher domainEvents;
+<#if guarded>
+    /** Which rows the caller may reach (its scope, the access policies). */
+    final ${aggregate.name}Access access;
+</#if>
 <#if stateTopic??>
     final org.springframework.cloud.stream.function.StreamOperations stateStream;
     final com.fasterxml.jackson.databind.ObjectMapper stateMapper;
@@ -69,24 +77,24 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if dataAccess == "JPA">
     @Override
     public Optional<${aggregate.name}> findById(${aggregate.name}Id id) {
-        return repository.findById(id.value()).map(this::toDomain);
+        return repository.findById(id.value())<#if guarded>.filter(access::visible)</#if>.map(this::toDomain);
     }
 
     @Override
     public List<${aggregate.name}> findAll() {
-        return repository.findAll().stream().map(this::toDomain).toList();
+        return repository.findAll().stream()<#if guarded>.filter(access::visible)</#if>.map(this::toDomain).toList();
     }
 <#else>
     @Override
     public Optional<${aggregate.name}> findById(${aggregate.name}Id id) {
-        return findEntityById(id.value())<#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain);
+        return findEntityById(id.value())<#if guarded>.filter(access::visible)</#if><#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain);
     }
 
     @Override
     public List<${aggregate.name}> findAll() {
-        return jdbc.query("SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} ORDER BY id",
+        return jdbc.query("SELECT id${selectColumns(columnFields)}${scopeCols} FROM ${aggregate.tableName} ORDER BY id",
                         (rs, n) -> toEntity(rs))
-                .stream()<#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain).toList();
+                .stream()<#if guarded>.filter(access::visible)</#if><#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain).toList();
     }
 <#if childFields?has_content>
 
@@ -115,7 +123,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
             }
         }
 </#if>
-        var rows = jdbc.query("SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} WHERE id = ?",
+        var rows = jdbc.query("SELECT id${selectColumns(columnFields)}${scopeCols} FROM ${aggregate.tableName} WHERE id = ?",
                 (rs, n) -> toEntity(rs), id);
         return rows.stream().findFirst();
     }
@@ -142,6 +150,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
                 rs.getString("${field.columnName}")<#sep>,</#sep>
     </#if>
 </#list>
+<#if extraScope>
+                <#if safeFields?has_content>, </#if>rs.getString("${aggregate.scope.column}")
+</#if>
         );
     }
 </#if>
@@ -149,7 +160,12 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#list (aggregate.naturalKeys![]) as key>
     @Override
     public Optional<${aggregate.name}> ${key.method}(String ${key.name}) {
+<#if guarded>
+        // the same key may exist in several scopes: the caller's own row
+        return repository.findAllBy${key.name?cap_first}(${key.name}).stream().filter(access::visible).findFirst().map(this::toDomain);
+<#else>
         return repository.findFirstBy${key.name?cap_first}(${key.name}).map(this::toDomain);
+</#if>
     }
 
 </#list>
@@ -199,17 +215,25 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
                 domain.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
 </#list>
+<#if extraScope>
+                <#if safeFields?has_content>, </#if>null
+</#if>
         );
     }
 
     @Override
     public ${aggregate.name}Id save(${aggregate.name} domain) {
+<#if guarded>
+        var entity = toEntity(domain);
+        // an existing row keeps its scope and must be within reach; a new one gets the caller's
+        access.prepare(entity, entity.getId() == null ? null : repository.findById(entity.getId()).orElse(null));
+</#if>
 <#if dataAccess == "JPA">
-        var saved = repository.save(toEntity(domain));
+        var saved = repository.save(<#if guarded>entity<#else>toEntity(domain)</#if>);
 <#else>
         // reads go through JDBC, not the persistence context: flush now, so a read later in this
         // same transaction (save, then findById) sees what was just written
-        var saved = repository.saveAndFlush(toEntity(domain));
+        var saved = repository.saveAndFlush(<#if guarded>entity<#else>toEntity(domain)</#if>);
 </#if>
         var id = new ${aggregate.name}Id(saved.getId());
 <#if stateTopic??>
@@ -223,6 +247,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
     @Override
     public void deleteAllById(List<${aggregate.name}Id> selectedIds) {
+<#if guarded>
+        // a row out of the caller's reach is not deleted: the whole request is refused
+        repository.findAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList()).forEach(access::checkVisible);
+</#if>
         repository.deleteAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList());
 <#if deletedTopic??>
         selectedIds.forEach(selected -> publishDeleted(selected.value()));
