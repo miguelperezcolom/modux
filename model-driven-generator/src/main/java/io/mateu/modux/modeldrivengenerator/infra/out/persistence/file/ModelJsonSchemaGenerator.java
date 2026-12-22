@@ -130,7 +130,8 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("decisions", "Architecture decision records (ADRs); elements trace to them via decisionIds."),
             java.util.Map.entry("views", "Named slices of the model for focused work and partial generation."),
             java.util.Map.entry("interactions", "Sequence scenarios: ordered message chains between catalog participants (actor/page/use case/aggregate/…). Intent + documentation + verification; no runtime component is generated."),
-            java.util.Map.entry("codeTables", "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}."));
+            java.util.Map.entry("codeTables", "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}."),
+            java.util.Map.entry("featureSwitches", "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen."));
 
     /** Schema for a single element type (e.g. {@link AggregateEntity}). */
     public JsonNode schemaFor(Class<?> type) {

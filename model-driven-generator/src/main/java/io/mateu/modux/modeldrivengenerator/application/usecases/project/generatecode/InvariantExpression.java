@@ -161,6 +161,18 @@ public final class InvariantExpression {
             if (t.equalsIgnoreCase("null")) return new Term("null", "null", true, t);
             if (t.equalsIgnoreCase("true") || t.equalsIgnoreCase("false")) return new Term(t.toLowerCase(Locale.ROOT), "boolLiteral", true, t);
             if (t.matches("-?\\d+(\\.\\d+)?")) return new Term(null, "number", true, t);
+            // a feature switch (X-06): feature('deposits'), declared to the parser as "feature:deposits"
+            if (t.equalsIgnoreCase("feature") && "(".equals(peek())) {
+                pos++;
+                var key = peek();
+                if (key == null || !key.startsWith("'")) throw new IllegalArgumentException("feature needs a 'key'");
+                pos++;
+                if (!accept(")")) throw new IllegalArgumentException("missing )");
+                var declared = fields.get("feature:" + key.substring(1));
+                int bar = declared == null ? -1 : declared.indexOf('|');
+                if (bar < 0) throw new IllegalArgumentException("unknown feature " + key.substring(1));
+                return new Term(declared.substring(bar + 1), declared.substring(0, bar), false, null);
+            }
             var type = fields.get(t);
             if (type == null && (t.equalsIgnoreCase("today") || t.equalsIgnoreCase("businessDate"))) {
                 return new Term(todayCode, "date", false, null);
