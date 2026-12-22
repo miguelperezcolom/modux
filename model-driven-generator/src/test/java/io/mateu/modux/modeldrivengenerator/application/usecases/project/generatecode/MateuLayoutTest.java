@@ -39,8 +39,8 @@ class MateuLayoutTest {
     void generated_code_is_no_drawing_and_a_file_stays_under_specs_ui() {
         assertThatThrownBy(() -> MateuLayout.draw("VerticalLayout.builder().content(List.of(new RowsListing(p))).build()", "x.P"))
                 .isInstanceOf(MateuLayout.NotDrawable.class).hasMessageContaining("RowsListing");
-        assertThat(List.of("a.yaml", "sub/a-b.yml")).allMatch(MateuLayout::validName);
-        assertThat(List.of("../a.yaml", "/a.yaml", "a.java", "a/../b.yaml", "a.yaml\n")).noneMatch(MateuLayout::validName);
+        assertThat(List.of("a.yaml", "sub/a-b.yml", "sub/a.ui.yaml")).allMatch(MateuLayout::validName);
+        assertThat(List.of("../a.yaml", "/a.yaml", "a.java", "a/../b.yaml", "a.yaml\n", "a..ui.yaml", ".ui.yaml")).noneMatch(MateuLayout::validName);
     }
 
     @Test

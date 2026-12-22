@@ -228,10 +228,10 @@ In the properties of the page choose *Drawn by: Mateu's visual editor*, or in th
 pages:
   - id: welcome
     name: Welcome
-    layoutFile: welcome.yaml
+    layoutFile: welcome.ui.yaml
 ```
 
-1. `mvn modux:generate` creates `specs/ui/welcome.yaml` next to the model, with the drawing modux
+1. `mvn modux:generate` creates `specs/ui/welcome.ui.yaml` next to the model, with the drawing modux
    would have made. It is created once and never overwritten.
 2. Open it: the Mateu plugin of the IDE offers its visual editor for any file under `specs/ui/`.
 3. Generate again. The page binds the drawing by name: the `id` of each field and the `actionId` of
