@@ -173,7 +173,7 @@ Data-bound components wire to the model when you connect them in the designer:
 - A **use case** assigned to a **button** (or FAB) gives it an action; assigned to a
   **form**, it adds a *Guardar* button. Either way the page becomes a Mateu
   `ActionHandler`: the click builds the use case's command from the page's form fields
-  and calls the generated use case, toasting the result. With a **mapping** on the node
+  and calls the generated use case; the toast says what it answered. With a **mapping** on the node
   (drop one from the catalog onto the button or the form), its rules decide which form
   field feeds each command field — the viewmodel and the use case's input model no
   longer need matching names. Without one, fields match by name; anything unresolved

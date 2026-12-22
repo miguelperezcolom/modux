@@ -861,18 +861,20 @@ public class GenerateCodeUseCase {
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
                 .filter(p -> inScope(p.aggregateId()))
                 .forEach(pages::add);
-        repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiEntity.class).stream()
-                .filter(u -> boundedContext.id().equals(u.boundedContextId()))
-                .flatMap(u -> java.util.stream.Stream.concat(
-                        u.pageIds().stream(),
-                        u.appIds().stream()
-                                .map(aid -> repository.findById(aid, UiAdapterEntity.class).orElse(null))
-                                .filter(java.util.Objects::nonNull)
-                                .flatMap(a -> java.util.stream.Stream.of(
-                                                menuPageIds(a.menuItems()),
-                                                java.util.stream.Stream.of(a.homePageId(), a.headerPageId(),
-                                                        a.viewPageId(), a.editPageId()))
-                                        .flatMap(x -> x))))
+        java.util.stream.Stream.concat(
+                        repository.findAllOfType(UiEntity.class).stream()
+                                .filter(u -> boundedContext.id().equals(u.boundedContextId()))
+                                .flatMap(u -> java.util.stream.Stream.concat(
+                                        u.pageIds().stream(),
+                                        u.appIds().stream()
+                                                .map(aid -> repository.findById(aid, UiAdapterEntity.class).orElse(null))
+                                                .filter(java.util.Objects::nonNull)
+                                                .flatMap(this::appPageIds))),
+                        // an app of a service that no UI declares: its pages are still its pages
+                        repository.findAllOfType(UiAdapterEntity.class).stream()
+                                .filter(a -> undeclaredAppUnit(a).filter(u -> u.id().equals(boundedContext.id())
+                                        && java.util.Objects.equals(u.name(), boundedContext.name())).isPresent())
+                                .flatMap(this::appPageIds))
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
@@ -880,6 +882,34 @@ public class GenerateCodeUseCase {
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
                 .forEach(pages::add);
         return pages;
+    }
+
+    /** Every page an app opens: from its menu, and the ones with a role (home, header, view, edit). */
+    private java.util.stream.Stream<String> appPageIds(UiAdapterEntity app) {
+        return java.util.stream.Stream.concat(menuPageIds(app.menuItems()),
+                java.util.stream.Stream.of(java.util.Optional.ofNullable(app.homePageId()), java.util.Optional.ofNullable(app.headerPageId()),
+                                java.util.Optional.ofNullable(app.viewPageId()), java.util.Optional.ofNullable(app.editPageId()))
+                        .flatMap(java.util.Optional::stream));
+    }
+
+    /**
+     * The unit that packages the pages of an app no UI declares: the one with the use cases or query
+     * services they wire, else the first the app's service deploys. Empty when a UI declares it.
+     */
+    private java.util.Optional<BoundedContextEntity> undeclaredAppUnit(UiAdapterEntity app) {
+        if (app.serviceId() == null || appPageIds(app).findAny().isEmpty()) return java.util.Optional.empty();
+        if (repository.findAllOfType(UiEntity.class).stream().anyMatch(u -> u.appIds() != null && u.appIds().contains(app.id()))) {
+            return java.util.Optional.empty();
+        }
+        var units = repository.findById(app.serviceId(), ServiceEntity.class).map(this::deployedUnits).orElse(List.of());
+        return appPageIds(app)
+                .map(id -> repository.findById(id, PageEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .flatMap(p -> flattenContent(p.content()))
+                .map(n -> ownerUnit(units, n.useCaseId(), n.queryServiceId()))
+                .flatMap(java.util.Optional::stream)
+                .findFirst()
+                .or(() -> units.stream().findFirst());
     }
 
     /**
@@ -5545,36 +5575,36 @@ public class GenerateCodeUseCase {
                 .orElse(null);
         if (realizedUi != null) {
             model.put("ui", fromJson(toJson(realizedUi)));
-            // Menu entries pointing at PAGES resolve to the page classes generated
-            // with the UI's context (aggregate-slug entries keep their own path).
-            var unitName = deployedUnits(service).stream()
-                    .filter(unit -> unit.id().equals(realizedUi.boundedContextId()))
-                    .map(BoundedContextEntity::name)
-                    .findFirst().orElse(null);
-            if (unitName != null) {
-                var moduleSlug = boundedContextSlug(unitName);
-                // The app's declared home page opens on entry: first menu entry, selected.
-                java.util.Optional.ofNullable(adapter.homePageId())
-                        .flatMap(hid -> repository.findById(hid, PageEntity.class))
-                        .ifPresent(pg -> model.put("homePage", Map.of(
-                                "className", pageClassName(pg),
-                                "field", fieldNameFromLabel(
-                                        pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
-                                        pageSlug(pg) + "Page"),
-                                "moduleSlug", moduleSlug,
-                                "pageSlug", pageSlug(pg))));
-                model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
-                        .filter(it -> it.pageId() != null && !it.pageId().isBlank())
-                        .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
-                        .filter(e -> e.getValue() != null)
-                        .map(e -> Map.of(
-                                "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
-                                "className", pageClassName(e.getValue()),
-                                "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
-                                "moduleSlug", moduleSlug,
-                                "pageSlug", pageSlug(e.getValue())))
-                        .toList());
-            }
+        }
+        // Menu entries pointing at PAGES resolve to the page classes generated
+        // with the UI's context (aggregate-slug entries keep their own path).
+        var unitName = (realizedUi == null ? undeclaredAppUnit(adapter) : deployedUnits(service).stream()
+                .filter(unit -> unit.id().equals(realizedUi.boundedContextId()))
+                .findFirst())
+                .map(BoundedContextEntity::name).orElse(null);
+        if (unitName != null) {
+            var moduleSlug = boundedContextSlug(unitName);
+            // The app's declared home page opens on entry: first menu entry, selected.
+            java.util.Optional.ofNullable(adapter.homePageId())
+                    .flatMap(hid -> repository.findById(hid, PageEntity.class))
+                    .ifPresent(pg -> model.put("homePage", Map.of(
+                            "className", pageClassName(pg),
+                            "field", fieldNameFromLabel(
+                                    pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
+                                    pageSlug(pg) + "Page"),
+                            "moduleSlug", moduleSlug,
+                            "pageSlug", pageSlug(pg))));
+            model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
+                    .filter(it -> it.pageId() != null && !it.pageId().isBlank())
+                    .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
+                    .filter(e -> e.getValue() != null)
+                    .map(e -> Map.of(
+                            "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
+                            "className", pageClassName(e.getValue()),
+                            "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
+                            "moduleSlug", moduleSlug,
+                            "pageSlug", pageSlug(e.getValue())))
+                    .toList());
         }
 
         // Menu entries targeting an AGGREGATE open its CRUD (what the app → aggregate gesture writes).
