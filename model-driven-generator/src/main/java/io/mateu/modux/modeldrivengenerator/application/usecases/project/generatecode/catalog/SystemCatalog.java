@@ -16,7 +16,8 @@ public record SystemCatalog(String project, List<Service> services, List<Aggrega
                             List<ReadModel> readModels, List<QueryService> queryServices,
                             List<ExternalSystem> externalSystems, List<Mapping> mappings,
                             List<CodeTable> codeTables, List<CodeList> enums, List<Lookup> lookups,
-                            List<PersonalData> personalData) {
+                            List<PersonalData> personalData, List<Contract> contracts, List<Scorecard> scorecards,
+                            ChangeLog changeLog) {
 
     /** Bumped when the shape of an existing key changes; new keys alone keep it. */
     public static final int VERSION = 2;
@@ -34,12 +35,32 @@ public record SystemCatalog(String project, List<Service> services, List<Aggrega
         enums = enums == null ? List.of() : List.copyOf(enums);
         lookups = lookups == null ? List.of() : List.copyOf(lookups);
         personalData = personalData == null ? List.of() : List.copyOf(personalData);
+        contracts = contracts == null ? List.of() : List.copyOf(contracts);
+        scorecards = scorecards == null ? List.of() : List.copyOf(scorecards);
+    }
+
+    /** The v2 catalogue: no contracts, scorecards or change log. */
+    public SystemCatalog(String project, List<Service> services, List<Aggregate> aggregates,
+                         List<Workflow> workflows, List<Dependency> dependencies,
+                         List<ReadModel> readModels, List<QueryService> queryServices,
+                         List<ExternalSystem> externalSystems, List<Mapping> mappings,
+                         List<CodeTable> codeTables, List<CodeList> enums, List<Lookup> lookups,
+                         List<PersonalData> personalData) {
+        this(project, services, aggregates, workflows, dependencies, readModels, queryServices, externalSystems,
+                mappings, codeTables, enums, lookups, personalData, null, null, null);
+    }
+
+    /** The same catalogue with what changed since a baseline. */
+    public SystemCatalog withChangeLog(ChangeLog log) {
+        return new SystemCatalog(project, services, aggregates, workflows, dependencies, readModels, queryServices,
+                externalSystems, mappings, codeTables, enums, lookups, personalData, contracts, scorecards, log);
     }
 
     /** The v1 catalogue: services, aggregates, workflows and dependencies only. */
     public SystemCatalog(String project, List<Service> services, List<Aggregate> aggregates,
                          List<Workflow> workflows, List<Dependency> dependencies) {
-        this(project, services, aggregates, workflows, dependencies, null, null, null, null, null, null, null, null);
+        this(project, services, aggregates, workflows, dependencies, null, null, null, null, null, null, null, null,
+                null, null, null);
     }
 
     @JsonIgnore
@@ -182,4 +203,46 @@ public record SystemCatalog(String project, List<Service> services, List<Aggrega
      * external systems and bounded contexts ({@code fromKind}/{@code toKind}).
      */
     public record Dependency(String from, String fromKind, String to, String toKind, String kind, String via) {}
+
+    // ─── v3: contracts, change log, governance ───────────────────────────────
+
+    /**
+     * What a consumer depends on: an API ({@code kind} api: its request and response fields) or an
+     * event (kind event: its topic and payload, in {@code response}). Nested fields are dotted
+     * ({@code cliente.email}). The change log compares these between two catalogues.
+     */
+    public record Contract(String kind, String name, String service, String topic, List<PayloadField> request,
+                           List<PayloadField> response) {}
+
+    public record PayloadField(String name, String type, boolean required) {}
+
+    /**
+     * What changed since a baseline catalogue (the last published one): {@code baseline} names it
+     * (a file or a git tag).
+     */
+    public record ChangeLog(String baseline, List<Change> changes) {
+        public ChangeLog {
+            changes = changes == null ? List.of() : List.copyOf(changes);
+        }
+    }
+
+    /**
+     * A change: {@code level} SAFE, NEEDS_DEFAULT (existing data needs a value) or BREAKING (a
+     * consumer or existing data breaks); {@code area} service, api, event or aggregate.
+     */
+    public record Change(String level, String area, String element, String change) {}
+
+    /**
+     * A service's governance scorecard: the lint findings on its elements (by severity and rule),
+     * a score (100 − 10 per error − 3 per warning − 1 per advice, at least 0) and coverage counts
+     * ({@code covered/total}): APIs with roles, events with a schema version, aggregates with
+     * invariants, personal-data fields with an anonymization strategy; and whether it has an owner.
+     */
+    public record Scorecard(String service, String owner, int score, int errors, int warnings, int infos,
+                            String apisWithRoles, String eventsVersioned, String aggregatesWithInvariants,
+                            String personalDataAnonymized, List<RuleCount> rules, List<Finding> findings) {}
+
+    public record RuleCount(String rule, String severity, int count) {}
+
+    public record Finding(String severity, String rule, String elementType, String element, String message) {}
 }

@@ -77,6 +77,16 @@ public final class SystemCatalogBuilder {
      */
     public SystemCatalog build(String project, List<ServiceEntity> services, EventCatalog.Inventory inventory,
                                List<WorkflowEntity> workflows) {
+        return build(project, services, inventory, workflows, null);
+    }
+
+    /**
+     * The catalogue with the governance scorecards of the services, from {@code findings} (the
+     * model's lint; null: no scorecards).
+     */
+    public SystemCatalog build(String project, List<ServiceEntity> services, EventCatalog.Inventory inventory,
+                               List<WorkflowEntity> workflows,
+                               List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding> findings) {
         serviceOf.clear();
         deployedContexts.clear();
         var units = new HashMap<String, List<BoundedContextEntity>>();
@@ -148,9 +158,123 @@ public final class SystemCatalogBuilder {
             mapping(mapping, List.copyOf(mappingUse.getOrDefault(mapping.id(), Set.of())),
                     List.copyOf(mappingSystems.getOrDefault(mapping.id(), Set.of())), mappings, lookups);
         }
+        var personalData = personalData(aggregates, inventory, readModels);
         return new SystemCatalog(project, catalogServices, aggregates, catalogWorkflows, new ArrayList<>(dependencies),
                 readModels, queryServices, externalSystems, mappings, codeTables, enums(aggregates), lookups,
-                personalData(aggregates, inventory, readModels));
+                personalData, contracts(inventory),
+                findings == null ? null : scorecards(services, units, inventory, aggregates, personalData, findings),
+                null);
+    }
+
+    // ─── Contracts ───────────────────────────────────────────────────────────
+
+    /** What consumers depend on: every API's request and response, every event's topic and payload. */
+    private List<SystemCatalog.Contract> contracts(EventCatalog.Inventory inventory) {
+        var out = new ArrayList<SystemCatalog.Contract>();
+        for (var api : inventory.apis()) {
+            out.add(new SystemCatalog.Contract("api", api.service() + " " + api.useCase(), api.service(), null,
+                    payload(api.inputModelId()), payload(api.outputModelId())));
+        }
+        var seen = new java.util.HashSet<String>();
+        for (var p : inventory.published()) {
+            if (!seen.add(p.event())) continue;
+            out.add(new SystemCatalog.Contract("event", p.event(), p.service(), p.topic(), List.of(), payload(p.modelId())));
+        }
+        return out;
+    }
+
+    private List<SystemCatalog.PayloadField> payload(String modelId) {
+        var out = new ArrayList<SystemCatalog.PayloadField>();
+        payload(modelId, "", out, new java.util.HashSet<>());
+        return out;
+    }
+
+    private void payload(String modelId, String prefix, List<SystemCatalog.PayloadField> into, Set<String> seen) {
+        if (modelId == null || modelId.isBlank() || !seen.add(modelId)) return;
+        var m = model.byId(modelId, ModelEntity.class).orElse(null);
+        if (m == null || m.fields() == null) return;
+        for (var f : m.fields()) {
+            var field = field(f);
+            into.add(new SystemCatalog.PayloadField(prefix + f.name(),
+                    field.type() + (field.collection() && !"array".equals(field.type()) ? "[]" : ""), field.required()));
+            if (f.modelId() != null && !f.modelId().isBlank()) payload(f.modelId(), prefix + f.name() + ".", into, seen);
+        }
+    }
+
+    // ─── Governance ──────────────────────────────────────────────────────────
+
+    private List<SystemCatalog.Scorecard> scorecards(List<ServiceEntity> services, Map<String, List<BoundedContextEntity>> units,
+                                                     EventCatalog.Inventory inventory, List<SystemCatalog.Aggregate> aggregates,
+                                                     List<SystemCatalog.PersonalData> personalData,
+                                                     List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding> findings) {
+        // whose element each finding is on: what a service deploys, and the models and gateways it uses
+        var owner = new HashMap<String, String>(serviceOf);
+        for (var service : services) {
+            var name = service.name();
+            owner.putIfAbsent(service.id(), name);
+            ids(service.gatewayIds()).forEach(id -> owner.putIfAbsent(id, name));
+            for (var bc : units.get(name)) {
+                owner.putIfAbsent(bc.id(), name);
+                for (var list : List.of(ids(bc.subscriptionIds()), ids(bc.readModelIds()), ids(bc.projectionIds()),
+                        ids(bc.entityIds()), ids(bc.valueObjectIds()), ids(bc.sagaIds()), ids(bc.scheduledTriggerIds()))) {
+                    list.forEach(id -> owner.putIfAbsent(id, name));
+                }
+                model.all(QueryServiceEntity.class).stream().filter(q -> bc.id().equals(q.boundedContextId()))
+                        .forEach(q -> owner.putIfAbsent(q.id(), name));
+                model.all(CodeTableEntity.class).stream().filter(t -> bc.id().equals(t.boundedContextId()))
+                        .forEach(t -> owner.putIfAbsent(t.id(), name));
+                ids(bc.aggregateIds()).forEach(id -> model.byId(id, AggregateEntity.class)
+                        .ifPresent(a -> { if (a.modelId() != null) owner.putIfAbsent(a.modelId(), name); }));
+                ids(bc.useCaseIds()).forEach(id -> model.byId(id, UseCaseEntity.class).ifPresent(uc -> {
+                    if (uc.inputModelId() != null) owner.putIfAbsent(uc.inputModelId(), name);
+                    if (uc.outputModelId() != null) owner.putIfAbsent(uc.outputModelId(), name);
+                }));
+            }
+        }
+        var byService = new java.util.LinkedHashMap<String, List<SystemCatalog.Finding>>();
+        services.forEach(s -> byService.put(s.name(), new ArrayList<>()));
+        for (var f : findings) {
+            var service = f.elementId() == null ? null : owner.get(f.elementId());
+            if (service == null) continue;
+            byService.get(service).add(new SystemCatalog.Finding(f.severity().name(), f.ruleId(), f.elementType(),
+                    f.elementName() != null ? f.elementName() : f.elementId(), f.message()));
+        }
+        var out = new ArrayList<SystemCatalog.Scorecard>();
+        for (var service : services) {
+            var name = service.name();
+            var list = byService.get(name);
+            int errors = (int) list.stream().filter(f -> "ERROR".equals(f.severity())).count();
+            int warnings = (int) list.stream().filter(f -> "WARNING".equals(f.severity())).count();
+            int infos = list.size() - errors - warnings;
+            var rules = new java.util.TreeMap<String, int[]>();
+            var severities = new HashMap<String, String>();
+            for (var f : list) {
+                rules.computeIfAbsent(f.rule(), k -> new int[1])[0]++;
+                severities.putIfAbsent(f.rule(), f.severity());
+            }
+            var apis = inventory.apis().stream().filter(a -> name.equals(a.service())).toList();
+            var events = inventory.published().stream().filter(p -> name.equals(p.service())).map(EventCatalog.Published::event)
+                    .distinct().toList();
+            var versioned = events.stream().filter(e -> model.all(DomainEventEntity.class).stream()
+                    .anyMatch(d -> e.equals(d.name()) && d.schemaVersion() != null && !d.schemaVersion().isBlank())).count();
+            var aggs = aggregates.stream().filter(a -> name.equals(a.service())).toList();
+            var personal = personalData.stream().filter(p -> name.equals(p.service()) && "aggregate".equals(p.kind())).toList();
+            out.add(new SystemCatalog.Scorecard(name, blankToNull(service.owner()),
+                    Math.max(0, 100 - 10 * errors - 3 * warnings - infos), errors, warnings, infos,
+                    ratio(apis.stream().filter(a -> a.roles() != null && !a.roles().isEmpty()).count(), apis.size()),
+                    ratio(versioned, events.size()),
+                    ratio(aggs.stream().filter(a -> !a.invariants().isEmpty()).count(), aggs.size()),
+                    ratio(personal.stream().filter(p -> p.anonymization() != null && !"NONE".equals(p.anonymization())).count(),
+                            personal.size()),
+                    rules.entrySet().stream().map(e -> new SystemCatalog.RuleCount(e.getKey(), severities.get(e.getKey()),
+                            e.getValue()[0])).toList(),
+                    list));
+        }
+        return out;
+    }
+
+    private static String ratio(long covered, long total) {
+        return covered + "/" + total;
     }
 
     // ─── Read side ───────────────────────────────────────────────────────────

@@ -196,6 +196,38 @@ class IdpCatalogGenerationTest {
         assertThat(Files.readString(output.resolve("docs/catalog.md"))).contains("## Read models and projections");
     }
 
+    @Test
+    void regeneratingAgainstAPublishedCatalogueListsWhatChangedAndEveryServiceHasItsScorecard(@TempDir Path tmp) throws Exception {
+        var output = output(tmp, "ipaas-v3");
+        var model = "../sample/patterns/ipaas/model-driven-store.yaml";
+        var first = generate(model, "ipaas-reservas", output, yaml -> yaml);
+        assertThat(first.has("changeLog")).isFalse();
+        // the governance scorecards come from the model's lint, one per service
+        assertThat(texts(first.path("scorecards"), "service")).containsExactly("Reservas", "Integraciones");
+        first.path("scorecards").forEach(s -> {
+            assertThat(s.path("score").asInt()).isBetween(0, 100);
+            assertThat(s.path("apisWithRoles").asText()).matches("\\d+/\\d+");
+        });
+        var event = find(first.path("contracts"), "ReservaConfirmada");
+        assertThat(texts(event.path("response"), "name")).contains("emailCliente");
+
+        // published: the catalogue as it is now is the baseline of the next generation
+        Files.copy(output.resolve("docs/catalog.json"), output.resolve("docs/catalog.baseline.json"));
+        var second = generate(model, "ipaas-reservas", output, yaml -> yaml
+                .replace("  - {id: \"f-rc-email\", name: \"emailCliente\", basicType: true, type: \"string\"}\n", ""));
+        assertThat(second.path("changeLog").path("baseline").asText()).isEqualTo("docs/catalog.baseline.json");
+        var changes = new ArrayList<String>();
+        second.path("changeLog").path("changes").forEach(c -> changes.add(c.path("level").asText() + " "
+                + c.path("area").asText() + " " + c.path("element").asText() + ": " + c.path("change").asText()));
+        assertThat(changes).contains("BREAKING event ReservaConfirmada: payload: field emailCliente removed",
+                "BREAKING api Reservas ConfirmarReserva: response: field emailCliente removed");
+        assertThat(Files.readString(output.resolve("docs/catalog.md"))).contains("## Changes since docs/catalog.baseline.json",
+                "## Scorecards");
+        var ui = output.resolve("idp-catalog/src/main/java/com/ejemplos/ipaas/catalog/infra/in/ui");
+        assertThat(Files.readString(ui.resolve("CatalogHome.java"))).contains("ChangesListing changes;",
+                "ScorecardsListing scorecards;", "ContractsListing contracts;");
+    }
+
     private static JsonNode find(JsonNode array, String name) {
         for (var n : array) if (n.path("name").asText().equals(name)) return n;
         throw new AssertionError(name + " not in " + array);

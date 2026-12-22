@@ -1,9 +1,10 @@
 # Catálogo IDP: el sistema descrito por su propio modelo
 
 > Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu (#153), integrada en el despliegue
-> (menú del shell, docker-compose, Kubernetes, `up.sh`, CI) y movida a `idp-catalog/` (#162). v2 hecha (read
+> (menú del shell, docker-compose, Kubernetes, `up.sh`, CI) y movida a `idp-catalog/` (#162). v2 hecha (#172: read
 > models, sistemas externos y ACLs, mapeos, tablas de códigos, datos personales, pasos de workflows,
-> Backstage + OpenAPI). v3 pendiente. Relacionado:
+> Backstage + OpenAPI). v3 hecha (contratos, registro de cambios contra la última versión publicada,
+> scorecards del lint por servicio). Relacionado:
 > [`ipaas-idp-plan.md`](./ipaas-idp-plan.md) (el IDP como proyecciones del modelo),
 > [`catalog-and-views.md`](./catalog-and-views.md) (el catálogo **del modelo** y sus vistas, para
 > trabajar con modelos grandes), [`model-evolution.md`](./model-evolution.md) (el diff entre versiones
@@ -126,7 +127,7 @@ principal, es una salida para no obligar a elegir.
 |---|---|---|
 | **v1** | JSON + Markdown con **agregados** (campos con clasificación de datos, invariantes, ciclo de vida, comandos, eventos que registran), **eventos** y **APIs** (lo de #121) y el **grafo de dependencias**; servicios con su dueño; **app Mateu** navegable | ✅ hecha |
 | v2 | workflows (pasos, quién los arranca), read models y proyecciones, sistemas externos y ACLs, tablas de códigos, clasificación de datos agregada por API/evento, exportación Backstage | ✅ hecha |
-| v3 | registro de cambios (diff de dos `catalog.json`: el de la última versión publicada contra el nuevo), compatibilidad de eventos en el catálogo, scorecards del lint, búsqueda global en la app | — |
+| v3 | registro de cambios (diff de dos `catalog.json`: el de la última versión publicada contra el nuevo), compatibilidad de eventos en el catálogo, scorecards del lint, búsqueda global en la app | ✅ hecha |
 
 ### 5.1 v1 al detalle
 
@@ -179,6 +180,33 @@ principal, es una salida para no obligar a elegir.
 - Las **traducciones de tablas de códigos** que añada el generador (trabajo en paralelo) entrarán
   en `lookups`/`codeTables` cuando estén en el modelo.
 
+### 5.3 v3 al detalle
+
+- **Contratos** (`contracts`): lo que lee o envía un consumidor — petición y respuesta de cada API,
+  topic y payload de cada evento, campos anidados con punto. Es lo que compara el registro de cambios
+  campo a campo (el catálogo v2 solo tenía los ids de los modelos).
+- **Registro de cambios** (`CatalogDiff`): compara dos `catalog.json`, no dos modelos — así vale
+  contra cualquier versión publicada, aunque el modelo de entonces ya no exista. Niveles de
+  [`model-evolution.md`](./model-evolution.md): `BREAKING` (API o evento quitado; método, ruta o topic
+  cambiados; campo que lee un consumidor quitado o con otro tipo; campo obligatorio nuevo en una
+  petición; rol que deja de poder llamar; API que pasa a pedir roles; campo, comando o estado de un
+  agregado quitados; persistencia cambiada), `NEEDS_DEFAULT` (campo obligatorio nuevo, o que pasa a
+  serlo, en un agregado) y `SAFE` (lo añadido, lo opcional, un campo que la petición deja de leer, un
+  invariante nuevo — avisando de que los datos de antes pueden no cumplirlo). Los eventos que llegan
+  de fuera (topics sin productor en el sistema) no cuentan: no son nuestros. Una línea base sin
+  `contracts` (v1/v2) se compara solo por operaciones y topics.
+- **Línea base** (pregunta abierta del §7, decidida): `docs/catalog.baseline.json` si existe (se copia
+  al publicar una versión; es del equipo, el generador no lo toca), si no el `docs/catalog.json` del
+  último tag de git del repositorio del sistema generado; sin ninguna, no hay `changeLog`. El
+  registro de artefactos queda para cuando haya uno.
+- **Scorecards**: el lint completo del modelo (`ModelLintService`) en cada generación; cada hallazgo
+  va al servicio que despliega el elemento (contextos, agregados y su modelo, casos de uso y sus
+  modelos, eventos, suscripciones, read models, proyecciones, query services, tablas de códigos,
+  gateways). Puntuación 100 − 10·errores − 3·avisos − 1·consejos (mínimo 0) y cobertura
+  `cubiertos/total`. Si el lint falla, el catálogo sale sin scorecards (con un aviso en el log).
+- **App**: listados *Contracts*, *Changes*, *Scorecards* y *Lint findings* (solo con filas); la
+  búsqueda global ya estaba desde v1.
+
 ## 6. Decisiones y límites
 
 - **Nada a mano.** No hay campos «solo para el catálogo» que alguien tenga que rellenar: si falta
@@ -193,5 +221,5 @@ principal, es una salida para no obligar a elegir.
 
 - ¿Un catálogo **entre proyectos** (varios repositorios modux de la misma empresa)? El JSON por
   proyecto es la pieza; agregarlos es trabajo de la app (leer varios `catalog.json`) o de Backstage.
-- ¿El registro de cambios compara contra el `catalog.json` del último tag de git o contra un artefacto
-  publicado? Probablemente el último publicado en el registro de artefactos (v3).
+- ~~¿Contra qué compara el registro de cambios?~~ Decidido en v3 (§5.3): `docs/catalog.baseline.json`
+  o el último tag de git; el registro de artefactos, cuando exista.

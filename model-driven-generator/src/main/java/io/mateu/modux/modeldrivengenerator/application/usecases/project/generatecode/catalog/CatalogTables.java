@@ -37,7 +37,8 @@ public final class CatalogTables {
         // v2: listed only when the system has them, so a small system keeps a short menu
         for (var t : List.of(workflowSteps(catalog), readModels(catalog), queryServices(catalog),
                 externalSystems(catalog), gatewayOperations(catalog), mappings(catalog), codeTables(catalog),
-                enums(catalog), lookups(catalog), personalData(catalog))) {
+                enums(catalog), lookups(catalog), personalData(catalog), contracts(catalog), changes(catalog),
+                scorecards(catalog), findings(catalog))) {
             if (!t.rows().isEmpty()) tables.add(t);
         }
         tables.add(dependencies(catalog));
@@ -143,6 +144,47 @@ public final class CatalogTables {
         }
         return table("lookups", "Code translations", rows, "mapping:Mapping", "fields:Fields", "code:Code",
                 "translatesTo:Translates to", "externalSystems:External systems");
+    }
+
+    private static Table contracts(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var c : catalog.contracts()) {
+            var where = "event".equals(c.kind()) ? c.topic() : null;
+            for (var f : c.request()) rows.add(row(c.kind(), c.name(), "request", f.name(), f.type(), f.required() ? "yes" : null, where));
+            for (var f : c.response()) rows.add(row(c.kind(), c.name(), "event".equals(c.kind()) ? "payload" : "response",
+                    f.name(), f.type(), f.required() ? "yes" : null, where));
+        }
+        return table("contracts", "Contracts", rows, "kind:Kind", "contract:API or event", "part:Part", "field:Field",
+                "type:Type", "required:Required", "topic:Topic");
+    }
+
+    private static Table changes(SystemCatalog catalog) {
+        var log = catalog.changeLog();
+        var rows = log == null ? List.<List<String>>of() : log.changes().stream()
+                .map(c -> row(c.level(), c.area(), c.element(), c.change(), log.baseline())).toList();
+        return table("changes", "Changes", rows, "level:Level", "area:Area", "element:Element", "change:Change",
+                "since:Since");
+    }
+
+    private static Table scorecards(SystemCatalog catalog) {
+        var rows = catalog.scorecards().stream().map(s -> row(s.service(), String.valueOf(s.score()),
+                String.valueOf(s.errors()), String.valueOf(s.warnings()), String.valueOf(s.infos()),
+                s.owner() != null ? s.owner() : "none", s.apisWithRoles(), s.eventsVersioned(),
+                s.aggregatesWithInvariants(), s.personalDataAnonymized(),
+                s.rules().stream().map(r -> r.rule() + " ×" + r.count()).collect(Collectors.joining(", ")))).toList();
+        return table("scorecards", "Scorecards", rows, "service:Service", "score:Score", "errors:Errors",
+                "warnings:Warnings", "advice:Advice", "owner:Owner", "apisWithRoles:APIs with roles",
+                "eventsVersioned:Versioned events", "aggregatesWithInvariants:Aggregates with invariants",
+                "personalDataAnonymized:Personal data anonymized", "rules:Rules");
+    }
+
+    private static Table findings(SystemCatalog catalog) {
+        var rows = new ArrayList<List<String>>();
+        for (var s : catalog.scorecards()) {
+            for (var f : s.findings()) rows.add(row(s.service(), f.severity(), f.rule(), f.element(), f.message()));
+        }
+        return table("findings", "Lint findings", rows, "service:Service", "severity:Severity", "rule:Rule",
+                "element:Element", "message:Message");
     }
 
     private static Table personalData(SystemCatalog catalog) {
@@ -266,7 +308,7 @@ public final class CatalogTables {
             for (var r : t.rows()) {
                 // what belongs to an aggregate is named after it: Pedido.importe, Pedido.Confirmar
                 var part = Map.of("fields", 1, "invariants", 2, "commands", 1, "transitions", 3,
-                        "workflowSteps", 1, "gatewayOperations", 2, "queryServices", 3).get(t.id());
+                        "workflowSteps", 1, "gatewayOperations", 2, "queryServices", 3, "contracts", 3).get(t.id());
                 var name = part == null ? r.get(0) : r.get(0) + "." + nz(r.get(part));
                 var rest = new ArrayList<String>();
                 for (int i = 1; i < r.size(); i++) {

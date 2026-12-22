@@ -49,6 +49,8 @@ public final class SystemCatalogMarkdown {
         integrations(catalog, md);
         codeTables(catalog, md);
         personalData(catalog, md);
+        changes(catalog, md);
+        scorecards(catalog, md);
         dependencies(catalog, md);
         return md.toString();
     }
@@ -155,6 +157,48 @@ public final class SystemCatalogMarkdown {
             md.append("\n\n| Code | Translates to |\n|---|---|\n");
             l.entries().forEach(e -> md.append("| ").append(cell(e.from())).append(" | ").append(cell(e.to())).append(" |\n"));
             md.append("| *(any other)* | ").append(l.fallback() != null ? cell(l.fallback()) : "error: no equivalent").append(" |\n\n");
+        }
+    }
+
+    private static void changes(SystemCatalog catalog, StringBuilder md) {
+        var log = catalog.changeLog();
+        if (log == null) return;
+        md.append("## Changes since ").append(log.baseline()).append("\n\n");
+        if (log.changes().isEmpty()) {
+            md.append("None: what consumers and data depend on is as it was.\n\n");
+            return;
+        }
+        var breaking = log.changes().stream().filter(c -> CatalogDiff.BREAKING.equals(c.level())).count();
+        var needsDefault = log.changes().stream().filter(c -> CatalogDiff.NEEDS_DEFAULT.equals(c.level())).count();
+        md.append(breaking).append(" breaking, ").append(needsDefault).append(" needing a default, ")
+                .append(log.changes().size() - breaking - needsDefault).append(" safe.\n\n")
+                .append("| Level | Area | Element | Change |\n|---|---|---|---|\n");
+        for (var c : log.changes()) {
+            md.append("| ").append(CatalogDiff.BREAKING.equals(c.level()) ? "**BREAKING**" : c.level()).append(" | ")
+                    .append(c.area()).append(" | ").append(cell(c.element())).append(" | ").append(cell(c.change())).append(" |\n");
+        }
+        md.append('\n');
+    }
+
+    private static void scorecards(SystemCatalog catalog, StringBuilder md) {
+        if (catalog.scorecards().isEmpty()) return;
+        md.append("## Scorecards\n\nThe model's lint per service (score: 100 − 10 per error − 3 per warning − 1 per advice) ")
+                .append("and coverage (covered/total).\n\n")
+                .append("| Service | Score | Errors | Warnings | Advice | Owner | APIs with roles | Versioned events | Aggregates with invariants | Personal data anonymized |\n")
+                .append("|---|---|---|---|---|---|---|---|---|---|\n");
+        for (var s : catalog.scorecards()) {
+            md.append("| ").append(cell(s.service())).append(" | ").append(s.score()).append(" | ").append(s.errors())
+                    .append(" | ").append(s.warnings()).append(" | ").append(s.infos()).append(" | ")
+                    .append(s.owner() == null ? "**none**" : cell(s.owner())).append(" | ").append(s.apisWithRoles())
+                    .append(" | ").append(s.eventsVersioned()).append(" | ").append(s.aggregatesWithInvariants())
+                    .append(" | ").append(s.personalDataAnonymized()).append(" |\n");
+        }
+        md.append('\n');
+        for (var s : catalog.scorecards()) {
+            if (s.rules().isEmpty()) continue;
+            md.append("**").append(s.service()).append("**: ").append(s.rules().stream()
+                    .map(r -> "`" + r.rule() + "` ×" + r.count() + " (" + r.severity().toLowerCase() + ")")
+                    .collect(Collectors.joining(", "))).append("\n\n");
         }
     }
 
