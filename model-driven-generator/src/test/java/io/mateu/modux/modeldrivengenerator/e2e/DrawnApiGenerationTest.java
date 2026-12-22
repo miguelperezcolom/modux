@@ -87,6 +87,37 @@ class DrawnApiGenerationTest {
         assertThat(controller(out, "ventasread", "PedidosAPIV2")).contains("@GetMapping(\"/v2/pedidos/{id}\")").doesNotContain("Sunset");
     }
 
+    @Test
+    void a_service_is_verified_against_the_pacts_that_name_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var pact = """
+                {"consumer":{"name":"web"},"provider":{"name":"%s"},"interactions":[{"description":"all","providerStates":[{"name":"order 1 exists"}],
+                 "request":{"method":"GET","path":"/pedidos/todos"},"response":{"status":200}}],"metadata":{"pactSpecification":{"version":"3.0.0"}}}
+                """;
+        var pacts = Files.createDirectory(dir.resolve("pacts"));
+        Files.writeString(pacts.resolve("web.json"), pact.formatted("VentasRead"));
+        Files.writeString(pacts.resolve("other.json"), pact.formatted("SomebodyElse"));
+        var name = "  name: \"VentasRead\"\n  moduleIds:";
+        var model = Files.writeString(dir.resolve("model.yaml"), Files.readString(MODEL).replace(name, name.replace("  moduleIds:", "  consumerPactsFrom: \"pacts\"\n  moduleIds:")));
+        try {
+            repository.loadFrom(model.toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+
+        var app = out.resolve("ventasread/ventasread-app");
+        assertThat(app.resolve("src/test/resources/pacts/web.json")).exists();
+        assertThat(app.resolve("src/test/resources/pacts/other.json")).doesNotExist();
+        assertThat(Files.readString(app.resolve("pom.xml"))).contains("au.com.dius.pact.provider");
+        assertThat(Files.readString(out.resolve("ventaswrite/ventaswrite-app/pom.xml"))).doesNotContain("au.com.dius");
+        try (var files = Files.walk(app)) {
+            var tests = files.filter(f -> f.toString().contains("/pact/")).toList();
+            assertThat(tests).hasSize(2);
+            assertThat(Files.readString(tests.stream().filter(f -> f.endsWith("PactProviderTest.java")).findFirst().orElseThrow())).contains("@Provider(\"VentasRead\")");
+            assertThat(Files.readString(tests.stream().filter(f -> f.endsWith("PactStates.java")).findFirst().orElseThrow())).contains("@State(\"order 1 exists\")");
+        }
+    }
+
     private static String controller(Path out, String context) throws Exception {
         return controller(out, context, "PedidosAPI");
     }

@@ -207,6 +207,52 @@ shows) and `lastError()`; the custom zone can inject it.
 The compose file passes those variables through (`LEGADO_JDBC_URL=… mvn modux:deploy`); on
 Kubernetes they come from the optional secret `{project}-external`.
 
+### Change by change (CDC)
+
+A table that says whose log to read is not polled: every insert, update and delete reaches the read
+model as it happens, and nothing is lost while the service is down.
+
+```yaml
+tables:
+- {id: "tbl-orders", name: "sales.ORDERS", changeCapture: "POSTGRES"}   # or MYSQL, MARIADB, SQLSERVER, ORACLE
+```
+
+What is generated, with [Debezium](https://debezium.io/):
+
+- `cdc/{system}-{database}.json`: the connector. The first time it sends the rows that are already there.
+- In the compose file, Kafka Connect with that connector. Where the database is and who reads it come
+  from `{SYSTEM}_DB_HOST`, `_PORT`, `_NAME`, `_USER` and `_PASSWORD`; no secret is written.
+- The projection listens to `cdc.{system}.{table}`. A change that fails three times is kept in
+  `cdc.{system}.{table}.dlq.{service}`.
+
+What the other side has to give: a user allowed to replicate, an `id` column and, in Postgres,
+`wal_level=logical`. SQL Server needs CDC enabled on the table, and Oracle needs its driver in the
+Kafka Connect image. On Kubernetes, send the same connector to your Kafka Connect: modux does not
+install one.
+
+### Text search: a query says where it looks
+
+```yaml
+operations:
+- id: "qop-books"
+  name: "findBooks"
+  outputModelId: "model-book"
+  cardinality: "Page"
+  searchLanguage: "ENGLISH"        # without it, the language of the project
+  searchFields:
+  - {field: "title", weight: "HIGH"}
+  - {field: "summary", weight: "LOW"}
+```
+
+Every word has to be somewhere in those fields, whatever its accents and its ending («library» finds
+«libraries»); the last one may be unfinished; the best matches come first. The listing in the menu and
+the API operation that use the query (`?search=`) use it. Drawn: a line from the query to the field.
+
+- **Postgres** answers with its own text search and a GIN index (`db/migration-pg/R__search_indexes.sql`,
+  rebuilt when the search changes: on a big table, plan when).
+- **H2**, in the `local` profile, looks for the words inside the fields: close enough to try it.
+- Only text fields. An aggregate has one search, the one of the first query that declares it.
+
 ### Panels: a grouped query
 
 A query operation with `groupBy` lists **one row per value** of that field, with how many rows it

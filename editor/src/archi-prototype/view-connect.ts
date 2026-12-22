@@ -38,7 +38,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     ucStep: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].flatMap((u) => u.steps ?? []),
     field: (m.models ?? []).flatMap((x) => x.fields ?? []), mapping: m.modelMappings,
     gateway: m.gateways, gatewayOperation: (m.gateways ?? []).flatMap((g) => g.operations ?? []),
-    operation: (m.aggregates ?? []).flatMap((a) => a.operations ?? []), external: m.externalSystems,
+    operation: (m.aggregates ?? []).flatMap((a) => a.operations ?? []), external: m.externalSystems, table: (m.externalSystems ?? []).flatMap((x) => x.tables ?? []),
     // whether a context has them yet or not
     domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
     readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
@@ -145,6 +145,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   }
   // a projection reads events or the state of an aggregate, and writes a read model
   if ((p = pair('projection', 'readModel'))) offer('projection-writes', 'archi.connect.writes', p[0], p[1], set('projections', p[0].id, 'readModelId', p[1].id));
+  if ((p = pair('projection', 'table'))) offer('projection-table', 'archi.connect.reads', p[0], p[1], set('projections', p[0].id, 'sourceExternalTableId', p[1].id));
   if ((p = pair('projection', 'aggregate'))) offer('projection-reads', 'archi.connect.reads', p[0], p[1], set('projections', p[0].id, 'sourceAggregateId', p[1].id));
   if ((p = pair('domainEvent', 'projection'))) offer('projection-event', 'archi.connect.updates', p[0], p[1], { kind: 'add-projection-event', id: p[1].id, eventId: p[0].id });
   const field = (type: string) => {

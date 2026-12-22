@@ -188,4 +188,5 @@ docker run --rm --network host -e PACT_DO_NOT_TRACK=true -v "$PWD:/pacts" pactfo
 
 Each operation asks for the state `{operation} can be answered`: the data that has to exist for it.
 
-Modux does not verify the pacts other teams write against your services yet.
+The other way round, the pacts other teams write against your services, is
+[`consumerPactsFrom`](/manual/services/#the-pacts-of-those-who-call-it).

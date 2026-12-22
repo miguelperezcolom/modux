@@ -36,6 +36,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   'model-mapping': 'ApplicationFunction',
   gateway: 'ApplicationInterface',
   'gateway-operation': 'ApplicationService',
+  'external-table': 'DataObject',
   'etl-flow': 'ApplicationProcess',
   // Integración / APIs
   api: 'ApplicationInterface',

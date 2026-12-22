@@ -8,6 +8,12 @@ steps. It is **owned by a bounded context** — the consumer-side ACL, or the pu
 of an outbound integration: that context generates and operates the pipeline (there
 is no such thing as an unowned integration).
 
+:::caution
+Today a flow only documents: no code comes out of it, and validating says so. To bring data in, use a
+[projection](/manual/projections/) over an external table or operation; to send it out, a use case with a
+[scheduled trigger](/manual/scheduled-triggers/).
+:::
+
 ## Steps
 
 Three phases, six concrete kinds:

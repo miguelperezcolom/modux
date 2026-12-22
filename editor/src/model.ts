@@ -378,6 +378,8 @@ export interface ExternalUseCaseRef {
 export interface ExternalTableRef {
   id: string;
   name: string;
+  /** The database whose log its changes are captured from (CDC); without it, it is read whole every minute. */
+  changeCapture?: string;
 }
 
 /** An MCP server published by an external system — a tool surface for AI agents. */

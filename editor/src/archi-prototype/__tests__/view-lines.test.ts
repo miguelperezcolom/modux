@@ -227,6 +227,16 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     expect((s.get('queryServices', 'qs')!.operations as object[])[0]).not.toHaveProperty('searchFields');
   });
 
+  it('a projection reads the table of somebody else, whole or change by change', () => {
+    const s = shop();
+    run(s, { kind: 'add-external-table', id: 'invoices', name: 'INVOICES', boundedContextId: 'bank' } as ModuxCommand, { kind: 'add-element', type: 'projections', id: 'proj', name: 'Invoices' });
+    trace(s, 'proj', 'invoices', 'projection-table');
+    expect(s.get('projections', 'proj')!.sourceExternalTableId).toBe('invoices');
+    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: 'entera, cada minuto' }]);
+    run(s, { kind: 'set-element-field', type: 'externalSystems', id: 'bank', path: ['tables', 'invoices', 'changeCapture'], value: 'POSTGRES' });
+    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: 'cada cambio, cuando ocurre' }]);
+  });
+
   it('an app lists and edits an aggregate from its menu', () => {
     const s = shop();
     trace(s, 'app', 'order', 'menu-aggregate');

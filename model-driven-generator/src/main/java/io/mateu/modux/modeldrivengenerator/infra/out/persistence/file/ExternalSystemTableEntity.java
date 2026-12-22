@@ -2,12 +2,25 @@ package io.mateu.modux.modeldrivengenerator.infra.out.persistence.file;
 
 /**
  * A table (or equivalent dataset) owned by an external/legacy system. Declaring it lets a
- * projection poll it into a read model — the classic legacy-integration move — with the
+ * projection read it into a read model — the classic legacy-integration move — with the
  * partner modelled instead of hidden behind a pipe.
  */
 public record ExternalSystemTableEntity(
         String id,
+        /** As its database knows it, with its schema when it matters ({@code ventas.pedidos}). */
         String name,
-        String description
+        String description,
+        /**
+         * The database whose log its changes are captured from (CDC, with Debezium): every insert,
+         * update and delete reaches the projections that read the table as it happens. Without it,
+         * they read the whole table every minute.
+         */
+        ChangeCapture changeCapture
 ) {
+    public enum ChangeCapture { POSTGRES, MYSQL, MARIADB, SQLSERVER, ORACLE }
+
+    /** Backward-compatible constructor (pre-CDC callers and stores). */
+    public ExternalSystemTableEntity(String id, String name, String description) {
+        this(id, name, description, null);
+    }
 }

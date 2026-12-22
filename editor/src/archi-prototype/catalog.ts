@@ -167,6 +167,7 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
     for (const p of list ?? []) put({ id: p.id, kind, label: p.name || p.id, ownerId, renameType: kind });
   };
   for (const x of m.models ?? []) pieces('model-field', x.id, x.fields);
+  for (const x of m.externalSystems ?? []) pieces('external-table', x.id, x.tables);
   for (const g of m.gateways ?? []) pieces('gateway-operation', g.id, g.operations);
   for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) pieces('use-case-step', u.id, u.steps);
   for (const w of m.workflows ?? []) for (const s of w.steps ?? []) put({ id: s.id, kind: 'workflow-step', label: s.name || s.id, ownerId: w.id, renameType: 'workflow-step' });

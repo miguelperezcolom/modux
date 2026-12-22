@@ -79,7 +79,9 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const p of m.projections ?? []) {
     for (const id of p.handledEventIds ?? []) line('proj-event', id, p.id, 'triggering');
     line('proj-agg', p.id, p.sourceAggregateId, 'access', { reads: true });
-    line('proj-table', p.id, p.sourceExternalTableId, 'access', { reads: true });
+    const table = (m.externalSystems ?? []).flatMap((x) => x.tables ?? []).find((x) => x.id === p.sourceExternalTableId);
+    line('proj-table', p.id, p.sourceExternalTableId, 'access', { reads: true, label: t(table?.changeCapture ? 'archi.edge.captures' : 'archi.edge.readsWhole'),
+      remove: { kind: 'set-element-field', type: 'projections', id: p.id, path: ['sourceExternalTableId'], value: undefined } });
   }
 
   // --- what a use case does ---------------------------------------------------------------------

@@ -952,6 +952,51 @@ public class GenerateCodeUseCase {
         return java.util.Optional.empty();
     }
 
+    /** The test that verifies a service against the pacts of those who call it, when the model says where they are. */
+    private boolean generatePactVerification(ProjectEntity project, ServiceEntity service, String appDir) {
+        var from = service.consumerPactsFrom();
+        if (from == null || from.isBlank()) return false;
+        Map<String, Object> model = new HashMap<>();
+        model.put("project", projectToMap(project));
+        model.put("service", serviceToMap(service));
+        model.put("roles", repository.findAllOfType(RoleEntity.class).stream().map(r -> fromJson(toJson(r))).toList());
+        var states = new java.util.TreeSet<String>();
+        if (from.trim().matches("https?://.*")) {
+            model.put("broker", from.trim());
+        } else {
+            var store = repository.storePath();
+            var folder = (Files.isDirectory(store) ? store : store.toAbsolutePath().getParent()).resolve(from.trim());
+            if (!Files.isDirectory(folder) && folder.getParent() != null && Files.isDirectory(store) && store.toAbsolutePath().getParent() != null)
+                folder = store.toAbsolutePath().getParent().resolve(from.trim());   // next to modux/, not inside it
+            if (!Files.isDirectory(folder)) throw new IllegalArgumentException("Service " + service.name() + ": there is no folder '" + from + "' with the pacts of its consumers");
+            try (var files = Files.list(folder)) {
+                for (var file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
+                    var pact = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file.toFile());
+                    if (!service.name().equals(pact.at("/provider/name").asText())) continue;
+                    for (var call : pact.path("interactions")) {
+                        for (var state : call.path("providerStates")) states.add(state.path("name").asText());
+                        if (call.hasNonNull("providerState")) states.add(call.get("providerState").asText());
+                    }
+                    createDir(appDir, "src/test/resources/pacts");
+                    createFile(appDir, new HashMap<>(Map.of("definition", Files.readString(file))), "workflow-definition-json.ftl", "src/test/resources/pacts/" + file.getFileName());
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        var methods = new HashSet<String>();
+        model.put("states", states.stream().filter(s -> !s.isBlank()).map(s -> {
+            var method = uncapitalize(toTypeName(s));
+            for (int i = 2; !methods.add(method); i++) method = uncapitalize(toTypeName(s)) + i;
+            return Map.of("name", s, "method", method);
+        }).toList());
+        var dir = "src/test/java/" + project.packageName().replace(".", "/") + "/pact";
+        createDir(appDir, dir);
+        createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
+        createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
     // ─── Service app ─────────────────────────────────────────────────────────
 
     private void generateServiceApp(ProjectEntity project, ServiceEntity service, String serviceDir) {
@@ -1072,6 +1117,12 @@ public class GenerateCodeUseCase {
         for (var bc : deployedUnits(service)) {
             for (var projectionId : bc.projectionIds() != null ? bc.projectionIds() : List.<String>of()) {
                 var projection = repository.findById(projectionId, ProjectionEntity.class).orElseThrow();
+                var source = pollSourceOf(projection);
+                if (source != null && "cdc".equals(source.get("kind"))) {
+                    consumers.add(new HashMap<>(Map.of("function", uncapitalize(projectionClassName(projection)) + "Changes", "topic", source.get("topic"),
+                            "dlq", source.get("topic") + ".dlq." + serviceName, "group", serviceName + "-" + projection.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));
+                    continue;
+                }
                 if (projection.handlers() == null) continue;
                 for (var handler : projection.handlers()) {
                     var event = handler.domainEventId() == null ? null
@@ -1099,6 +1150,7 @@ public class GenerateCodeUseCase {
         appModel.put("contentStores", contentSupport.localStores(contentSupport.storesOf(deployedUnits(service)), projectSlug(project)));
         if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
         appModel.put("soap", servesSoap(service));
+        appModel.put("pacts", generatePactVerification(project, service, appDir));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
@@ -3254,6 +3306,11 @@ public class GenerateCodeUseCase {
                                 m.put("kind", "table");
                                 m.put("system", x.name());
                                 m.put("source", t.name());
+                                if (t.changeCapture() != null) {
+                                    m.put("kind", "cdc");
+                                    m.put("topic", ChangeCaptureConnector.topic(x.name(), t));
+                                    return m;
+                                }
                                 m.put("jdbcProperty", prefix + "_JDBC_URL");
                                 m.put("userProperty", prefix + "_JDBC_USER");
                                 m.put("passwordProperty", prefix + "_JDBC_PASSWORD");
@@ -3262,6 +3319,36 @@ public class GenerateCodeUseCase {
                     .findFirst().orElse(null);
         }
         return null;
+    }
+
+    /**
+     * The connectors that capture the changes of the external tables some projection reads, in
+     * {@code cdc/}: one per external system and kind of database. What the compose needs to run them.
+     */
+    private Map<String, Object> generateChangeCapture(ProjectEntity project) {
+        var read = repository.findAllOfType(ProjectionEntity.class).stream().map(ProjectionEntity::sourceExternalTableId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        var connectors = new ArrayList<String>();
+        var envs = new java.util.LinkedHashSet<String>();
+        for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
+            var captured = (system.tables() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity>of() : system.tables()).stream()
+                    .filter(t -> t.changeCapture() != null && read.contains(t.id()))
+                    .collect(java.util.stream.Collectors.groupingBy(t -> t.changeCapture(), java.util.TreeMap::new, java.util.stream.Collectors.toList()));
+            var prefix = externalUrlProperty(system).replaceAll("_URL$", "");
+            captured.forEach((engine, tables) -> {
+                var name = ChangeCaptureConnector.name(system.name(), engine);
+                createDir(project.outputPath(), "cdc");
+                try {
+                    createFile(project.outputPath(), new HashMap<>(Map.of("json", new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(ChangeCaptureConnector.config(system.name(), prefix, engine, tables)))), "cdc-connector.ftl", "cdc/" + name + ".json");
+                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                    throw new IllegalStateException(e);
+                }
+                connectors.add(name);
+                envs.addAll(ChangeCaptureConnector.environment(prefix));
+            });
+        }
+        return connectors.isEmpty() ? null : Map.of("connectors", connectors, "envs", List.copyOf(envs));
     }
 
     /** {@code LEGADO_JDBC_URL/_USER/_PASSWORD}: what the projections polling a legacy table need. */
@@ -6581,6 +6668,7 @@ public class GenerateCodeUseCase {
                 "envName", e.getKey(),
                 "url", e.getValue().replaceFirst("//(localhost|127\\.0\\.0\\.1)([:/]|$)", "//host.docker.internal$2"))).toList());
         model.put("externalJdbcEnvs", externalJdbcEnvs());
+        model.put("changeCapture", generateChangeCapture(project));
         // a local keycloak runs in the compose too, with the realm up.sh generation writes
         idpFor(project).filter(GenerateCodeUseCase::isLocalIdp).ifPresent(i -> model.put("localIdp", i));
         model.put("mail", mailEnabled(project));
@@ -7523,7 +7611,7 @@ public class GenerateCodeUseCase {
         if (poll != null && model.get("readModel") != null && rmModelEntity != null && rmModelEntity.fields() != null) {
             model.put("poll", poll);
             model.put("fields", toFieldMaps(rmModelEntity.fields()));
-            createFile(boundedContextDir, model, "projection-poller.ftl",
+            createFile(boundedContextDir, model, "cdc".equals(poll.get("kind")) ? "projection-cdc.ftl" : "projection-poller.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/projection/" + className + ".java");
             return;
         }

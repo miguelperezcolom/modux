@@ -81,7 +81,7 @@ export function project(store: ModelStore): ModuxModel {
       ...named(x),
       gatewayId: str(x.gatewayId),
       useCases: nestedNamed(x.useCases),
-      tables: nestedNamed(x.tables),
+      tables: (Array.isArray(x.tables) ? (x.tables as Element[]) : []).map((tb) => ({ id: tb.id, name: name(tb), changeCapture: str(tb.changeCapture) })),
       mcpServers: nestedNamed(x.mcpServers),
     })),
     systems: store.all('systems').map((s) => ({

@@ -951,6 +951,10 @@
       "type" : "string",
       "enum" : [ "Redis", "Hazelcast", "Caffeine", "Custom" ]
     },
+    "ChangeCapture" : {
+      "type" : "string",
+      "enum" : [ "POSTGRES", "MYSQL", "MARIADB", "SQLSERVER", "ORACLE" ]
+    },
     "CodeTableEntity" : {
       "type" : "object",
       "properties" : {
@@ -2080,6 +2084,9 @@
     "ExternalSystemTableEntity" : {
       "type" : "object",
       "properties" : {
+        "changeCapture" : {
+          "$ref" : "#/$defs/ChangeCapture"
+        },
         "description" : {
           "type" : "string"
         },
@@ -4984,6 +4991,9 @@
         },
         "connectionTimeoutMs" : {
           "type" : "integer"
+        },
+        "consumerPactsFrom" : {
+          "type" : "string"
         },
         "contextPath" : {
           "type" : "string"

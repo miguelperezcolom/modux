@@ -114,6 +114,16 @@ spring:
 </#list>
 </#if>
             kafka:
+<#if consumers?? && consumers?filter(c -> c.dlq??)?has_content>
+                bindings:
+<#list consumers?filter(c -> c.dlq??) as c>
+                    ${c.function}-in-0:
+                        consumer:
+                            # what fails three times waits in this topic instead of being lost
+                            enable-dlq: true
+                            dlq-name: ${c.dlq}
+</#list>
+</#if>
                 binder:
                     # One source of truth for the broker address: the docker profile overrides
                     # spring.kafka.bootstrap-servers via env and the binder follows it.

@@ -333,6 +333,48 @@ services:
     restart: on-failure
 
 </#if>
+<#if changeCapture??>
+  # Kafka Connect with Debezium: it reads the log of each external database and publishes every
+  # change of the tables in ./cdc. Where each database is and who reads it, from the environment
+  # (that user needs to be allowed to replicate; Postgres, besides, wal_level=logical)
+  cdc:
+    image: quay.io/debezium/connect:3.0
+    restart: on-failure
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: cdc
+      CONFIG_STORAGE_TOPIC: cdc.connect.configs
+      OFFSET_STORAGE_TOPIC: cdc.connect.offsets
+      STATUS_STORAGE_TOPIC: cdc.connect.status
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+<#list changeCapture.envs as e>
+      ${e}: ${r"${"}${e}:-${r"}"}
+</#list>
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      kafka:
+        condition: service_started
+
+  # leaves each connector as ./cdc says, the first time and every time it changes
+  cdc-connectors:
+    image: curlimages/curl:8.10.1
+    restart: on-failure
+    volumes:
+      - ./cdc:/cdc:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until curl -sf http://cdc:8083/connectors > /dev/null; do sleep 2; done
+<#list changeCapture.connectors as c>
+        curl -sS --fail-with-body -X PUT -H "Content-Type: application/json" --data @/cdc/${c}.json http://cdc:8083/connectors/${c}/config || exit 1
+</#list>
+    depends_on:
+      cdc:
+        condition: service_started
+
+</#if>
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:
