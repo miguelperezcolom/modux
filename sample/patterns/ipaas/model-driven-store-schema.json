@@ -987,6 +987,9 @@
         },
         "title" : {
           "type" : "string"
+        },
+        "translatable" : {
+          "type" : "boolean"
         }
       },
       "required" : [ "id" ],

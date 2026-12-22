@@ -1,0 +1,30 @@
+---
+# Translatable descriptions (X-20): a library's genres are described in each reader's language; the
+# shelves (not translatable) keep one description. Pinned by TranslatableCodeTablesGenerationTest.
+projects:
+- id: "library"
+  name: "Library"
+  outputPath: "out"
+  packageName: "com.example.library"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-library"]
+services:
+- id: "svc-library"
+  name: "Library"
+  port: 8093
+  moduleIds: ["mod-catalogue"]
+boundedContexts:
+- id: "bc-catalogue"
+  name: "Catalogue"
+modules:
+- {id: "mod-catalogue", name: "Catalogue", boundedContextId: "bc-catalogue", main: true}
+codeTables:
+- {id: "ct-genre", name: "Genre", boundedContextId: "bc-catalogue", title: "Genres", translatable: true}
+- {id: "ct-shelf", name: "Shelf", boundedContextId: "bc-catalogue", title: "Shelves"}
+uiAdapters:
+- id: "app-library"
+  name: "Library"
+  title: "Library"
+  menuItems:
+  - {id: "mi-genres", label: "Genres", aggregateId: "ct-genre"}
+  - {id: "mi-shelves", label: "Shelves", aggregateId: "ct-shelf"}
