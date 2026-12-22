@@ -50,7 +50,9 @@ for pom in $(find "$OUT" -path '*/out/*/pom.xml' -mindepth 4 -maxdepth 4 | sort)
       > "$log" 2>&1; then
     echo "   the build or the analysis failed: $log" >&2; grep -E "ERROR" "$log" | head -15 >&2; failed=1; continue
   fi
-  sources=$(find "$project" -path '*/src/main/java' -type d -not -path '*/target/*' | paste -sd, -)
+  # build output of the project's modules is not source (OUT itself may sit under a target/ folder)
+  sources=$(find "$project" -path '*/src/main/java' -type d -not -path "$project/*/target/*" | paste -sd, -)
+  [ -n "$sources" ] || { echo "   no Java sources found under $project" >&2; failed=1; continue; }
   # PMD resolves types against the compiled classes and their dependencies
   classes=$( (find "$project" -path '*/target/classes' -type d; \
       find "$project" -path '*/target/modux-classpath.txt' -exec cat {} \; -exec echo \;) | tr ':' '\n' | grep -v '^$' | sort -u | paste -sd: -)
