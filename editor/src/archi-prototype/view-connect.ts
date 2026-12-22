@@ -1,0 +1,112 @@
+/**
+ * What a line traced between two boxes of a view means, for the pairs the classic editor's gesture
+ * vocabulary (`connectionOptions`) never covered: the UI with its models and use cases, models with
+ * each other, and what is deployed with where it answers. Testable without a DOM.
+ */
+import type { ModuxCommand } from '../commands.js';
+import type { ModuxModel } from '../model.js';
+import { t, type MessageKey } from '../i18n/index.js';
+
+export interface ConnectChoice { id: string; label: string; hint: string; apply(): void }
+export interface ConnectEnd { id: string; label: string }
+
+export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd, run: (c: ModuxCommand) => void,
+  newId: (prefix: string) => string = (p) => `${p}-${Date.now()}`): ConnectChoice[] {
+  const out: ConnectChoice[] = [];
+  const contexts = m.boundedContexts;
+  const sets = {
+    model: m.models, enum: m.enums, app: m.uiApps, page: m.pages, mockup: m.mockups, shell: m.uiShells, service: m.services,
+    url: m.urls, module: m.modules, contentType: m.contentTypes, contentStore: m.contentStores, group: m.buttonGroups, code: m.customCodes,
+    actor: m.actors, notification: m.notifications, document: m.documents, transformation: m.transformations, idp: m.identityProviders,
+    valueObject: m.valueObjects, entity: m.entities,
+    note: m.notes, context: contexts,
+    useCase: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])],
+    query: contexts.flatMap((c) => c.queryServices ?? []),
+    event: contexts.flatMap((c) => [...(c.domainEvents ?? []), ...(c.applicationEvents ?? [])]),
+  } as Record<string, { id: string }[] | undefined>;
+  const is = (kind: string, id: string) => (sets[kind] ?? []).some((x) => x.id === id);
+  /** The pair in either direction: who is `a` and who is `b`, however it was traced. */
+  const pair = (a: string, b: string): [ConnectEnd, ConnectEnd] | null =>
+    (is(a, src.id) && is(b, tgt.id) ? [src, tgt] : is(a, tgt.id) && is(b, src.id) ? [tgt, src] : null);
+  const offer = (id: string, key: MessageKey, a: ConnectEnd, b: ConnectEnd, ...commands: ModuxCommand[]) => {
+    const label = t(key, { source: a.label, target: b.label });
+    out.push({ id, label, hint: label, apply: () => commands.forEach(run) });
+  };
+  const directed = (a: string, b: string) => is(a, src.id) && is(b, tgt.id);
+  let p: [ConnectEnd, ConnectEnd] | null;
+
+  // A note is about whatever it is tied to, and about nothing else.
+  if (is('note', src.id) || is('note', tgt.id)) {
+    const [note, about] = is('note', src.id) ? [src, tgt] : [tgt, src];
+    offer('note', 'archi.connect.note', note, about, { kind: 'note-attach', id: note.id, targetId: about.id });
+    return out;
+  }
+
+  // --- the UI -----------------------------------------------------------------------------------
+  const entry = (app: ConnectEnd, target: ConnectEnd, aim?: (itemId: string) => ModuxCommand): ModuxCommand[] => {
+    const itemId = newId('mi');
+    return [{ kind: 'add-menu-item', appId: app.id, itemId, label: target.label, ...(aim ? {} : { pageId: target.id }) }, ...(aim ? [aim(itemId)] : [])];
+  };
+  if ((p = pair('app', 'page'))) {
+    const [app, page] = p;
+    offer('menu-page', 'archi.connect.opens', app, page, ...entry(app, page));
+    const type = m.uiApps?.find((a) => a.id === app.id)?.type;
+    if (!type || type === 'APP') offer('app-home', 'archi.connect.home', app, page, { kind: 'set-app-home-page', appId: app.id, pageId: page.id });
+    if (type === 'MASTER_DETAIL') offer('app-header', 'archi.connect.header', app, page, { kind: 'set-app-header-page', appId: app.id, pageId: page.id });
+  }
+  if (directed('app', 'app') && src.id !== tgt.id)
+    offer('menu-app', 'archi.connect.opens', src, tgt, ...entry(src, tgt, (itemId) => ({ kind: 'set-menu-app', appId: src.id, itemId, toAppId: tgt.id })));
+  if ((p = pair('app', 'useCase'))) {
+    const [app, uc] = p;
+    offer('menu-use-case', 'archi.connect.fires', app, uc, ...entry(app, uc, (itemId) => ({ kind: 'set-menu-use-case', appId: app.id, itemId, useCaseId: uc.id })));
+  }
+  if ((p = pair('page', 'useCase'))) offer('page-button', 'archi.connect.fires', p[0], p[1], { kind: 'add-page-button', pageId: p[0].id, useCaseId: p[1].id });
+  if ((p = pair('page', 'model'))) offer('page-model', 'archi.connect.shows', p[0], p[1], { kind: 'set-page-model', pageId: p[0].id, modelId: p[1].id });
+  if ((p = pair('app', 'model'))) offer('app-model', 'archi.connect.shows', p[0], p[1], { kind: 'set-app-model', appId: p[0].id, modelId: p[1].id });
+  if ((p = pair('query', 'page'))) offer('page-listing', 'archi.connect.lists', p[0], p[1], { kind: 'set-page-listing', pageId: p[1].id, queryServiceId: p[0].id } as ModuxCommand);
+  if ((p = pair('mockup', 'page'))) offer('mockup-page', 'archi.connect.mockupOf', p[0], p[1], { kind: 'set-mockup-page', id: p[0].id, pageId: p[1].id });
+  if ((p = pair('page', 'group'))) offer('page-group', 'archi.connect.shows', p[0], p[1], { kind: 'add-page-bar-group', pageId: p[0].id, id: p[1].id, bar: 'toolbar' } as ModuxCommand);
+  if ((p = pair('group', 'useCase'))) {
+    const [group, uc] = p;
+    const itemId = newId('btn');
+    offer('group-button', 'archi.connect.fires', group, uc,
+      { kind: 'add-group-button', id: group.id, itemId, label: uc.label } as ModuxCommand,
+      { kind: 'set-group-button-target', id: group.id, itemId, useCaseId: uc.id } as ModuxCommand);
+  }
+  if ((p = pair('shell', 'service'))) offer('shell-service', 'archi.connect.federates', p[0], p[1], { kind: 'add-ui-shell-service', id: p[0].id, targetId: p[1].id });
+
+  // --- data -------------------------------------------------------------------------------------
+  if ((p = pair('useCase', 'model'))) {
+    offer('uc-input', 'archi.connect.input', p[0], p[1], { kind: 'set-use-case-contract', id: p[0].id, inputModelId: p[1].id });
+    offer('uc-output', 'archi.connect.output', p[0], p[1], { kind: 'set-use-case-contract', id: p[0].id, outputModelId: p[1].id });
+  }
+  const field = (type: string) => {
+    const fieldId = newId('f');
+    const name = tgt.label.charAt(0).toLowerCase() + tgt.label.slice(1).replace(/\s+/g, '');
+    offer(`field-${type}`, 'archi.connect.field', src, tgt,
+      { kind: 'add-model-field', modelId: src.id, fieldId, name, type: 'string' } as ModuxCommand,
+      { kind: 'set-model-field-type', modelId: src.id, fieldId, type, targetId: tgt.id });
+  };
+  if (directed('model', 'model') && src.id !== tgt.id) {
+    field('model');
+    offer('mapping', 'archi.connect.maps', src, tgt, { kind: 'add-model-mapping', id: newId('mapping'), name: `${src.label}To${tgt.label}`, sourceId: src.id, targetId: tgt.id });
+  }
+  if (directed('model', 'enum')) field('enum');
+  if (directed('model', 'valueObject')) field('value-object');
+  if (directed('model', 'entity')) field('entity');
+  if (directed('model', 'transformation')) offer('tr-in', 'archi.connect.input', tgt, src, { kind: 'add-transformation-input', id: tgt.id, modelId: src.id } as ModuxCommand);
+  if (directed('transformation', 'model')) offer('tr-out', 'archi.connect.output', src, tgt, { kind: 'set-transformation-output', id: src.id, modelId: tgt.id });
+  if ((p = pair('document', 'model'))) offer('doc-model', 'archi.connect.uses', p[0], p[1], { kind: 'set-document-model', id: p[0].id, modelId: p[1].id });
+  if ((p = pair('contentType', 'contentStore'))) offer('content-store', 'archi.connect.keptIn', p[0], p[1], { kind: 'set-content-type-store', id: p[0].id, contentStoreId: p[1].id });
+
+  // --- who is told, who signs in ----------------------------------------------------------------
+  if ((p = pair('event', 'notification'))) offer('notification-event', 'archi.connect.triggers', p[0], p[1], { kind: 'set-notification-event', id: p[1].id, targetId: p[0].id });
+  if ((p = pair('notification', 'actor'))) offer('notification-actor', 'archi.connect.notifies', p[0], p[1], { kind: 'add-notification-recipient', id: p[0].id, roleId: p[1].id });
+  if ((p = pair('idp', 'app'))) offer('app-idp', 'archi.connect.signsIn', p[0], p[1], { kind: 'set-identity-provider', id: p[1].id, targetId: p[0].id } as ModuxCommand);
+
+  // --- where it runs and where it answers -------------------------------------------------------
+  if ((p = pair('service', 'url'))) offer('service-url', 'archi.connect.answersAt', p[0], p[1], { kind: 'add-service-url', serviceId: p[0].id, id: p[1].id });
+  if ((p = pair('service', 'module'))) offer('service-module', 'archi.connect.deploys', p[0], p[1], { kind: 'add-service-module', id: p[0].id, targetId: p[1].id } as unknown as ModuxCommand);
+  if (is('code', src.id) && src.id !== tgt.id) offer('code-uses', 'archi.connect.uses', src, tgt, { kind: 'add-custom-code-use', id: src.id, elementId: tgt.id });
+  return out;
+}

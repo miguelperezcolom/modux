@@ -1156,6 +1156,31 @@ export type ModuxCommand =
       name: string;
     }
   | { kind: 'remove-content-store'; id: string }
+  | { kind: 'set-content-type-store'; id: string; contentStoreId: string | null }
+  | { kind: 'rename-menu-item'; appId: string; itemId: string; name: string }
+  | { kind: 'add-ui-shell'; id: string; name: string }
+  | { kind: 'remove-ui-shell'; id: string }
+  | { kind: 'set-ui-shell'; id: string; title?: string | null; url?: string | null; designSystem?: string | null }
+  | { kind: 'add-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'remove-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'set-ui-path'; id: string; path: string }
+  | { kind: 'set-url'; id: string; uri?: string | null }
+  | {
+      /** A DNS domain. modux only ever touches the records it creates itself. */
+      kind: 'add-domain';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-domain'; id: string }
+  | { kind: 'set-domain-provider'; id: string; provider?: string | null }
+  | { kind: 'add-domain-record'; id: string; name?: string; type?: string; value?: string }
+  | { kind: 'set-domain-record'; id: string; index: number; name?: string; type?: string; value?: string; purpose?: string }
+  | { kind: 'remove-domain-record'; id: string; index: number }
+  | { kind: 'add-code-table'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-code-table'; id: string }
+  | { kind: 'add-enum-value'; id: string; name: string }
+  | { kind: 'remove-enum-value'; id: string; valueId: string }
+  | { kind: 'set-model-field-content-type'; modelId: string; fieldId: string; contentTypeId?: string | null }
   | {
       /** A declarative mapping between two models (rules grow in its form). */
       kind: 'add-model-mapping';

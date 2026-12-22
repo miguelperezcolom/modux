@@ -119,6 +119,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
       id: ui.id,
       name: name(ui),
       boundedContextId: str(ui.boundedContextId),
+      path: typeof ui.path === 'string' ? ui.path : undefined,
       appIds: asList(ui.appIds),
       pageIds: asList(ui.pageIds),
       actorIds: asList(ui.actorIds),

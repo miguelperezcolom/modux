@@ -131,7 +131,9 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s) })),
 
     // Data types and outbound gateways: nothing draws them as edges, but a view can show them.
-    enums: store.all('enums').map((e) => ({ id: e.id, name: name(e) })),
+    enums: store.all('enums').map((e) => ({
+      id: e.id, name: name(e), values: nested(e.values).map((v) => ({ id: String(v.id ?? v.name), name: name(v as Element) })),
+    })),
     gateways: store.all('gateways').map((g) => ({ id: g.id, name: name(g) })),
 
     views: store.all('views').map((v) => ({

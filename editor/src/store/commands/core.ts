@@ -60,9 +60,9 @@ const stateModelId = (aggregateId: string) => `model-${aggregateId.replace(/^agg
 
 /**
  * Context-scoped store types → the list a bounded context keeps their ids in. No list: the element
- * names its context itself (`boundedContextId`).
+ * names its context itself (`boundedContextId`, or the `field` given).
  */
-const CONTEXT_MEMBERSHIP: Record<string, { list?: string }> = {
+const CONTEXT_MEMBERSHIP: Record<string, { list?: string; field?: string }> = {
   aggregates: { list: 'aggregateIds' },
   useCases: { list: 'useCaseIds' },
   domainEvents: { list: 'domainEventIds' },
@@ -74,7 +74,17 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string }> = {
   queryServices: {},
   scheduledTriggers: { list: 'scheduledTriggerIds' },
   contentTypes: {},
+  uis: {},
+  codeTables: {},
+  uiAdapters: { list: 'uiAdapterIds' },
+  documents: { field: 'ownerBoundedContextId' },
+  notifications: { field: 'ownerBoundedContextId' },
 };
+
+const relationsBetween = (store: ModelStore, command: Record<string, any>) =>
+  store.all('contextMapRelations').filter((r) => (command.id
+    ? r.id === command.id
+    : r.sourceBoundedContextId === command.sourceId && r.targetBoundedContextId === command.targetId));
 
 export const CORE_COMMANDS: Record<string, Handler> = {
   // ---- bounded contexts --------------------------------------------------
@@ -356,7 +366,8 @@ export const CORE_COMMANDS: Record<string, Handler> = {
       store.removeFromAllLists('boundedContexts', spec.list, id);
       if (target) store.addToList('boundedContexts', target, spec.list, id);
     }
-    if (!spec.list || 'boundedContextId' in element) store.patch(type, id, { boundedContextId: target ?? null });
+    const field = spec.field ?? 'boundedContextId';
+    if (!spec.list || field in element) store.patch(type, id, { [field]: target ?? null });
   },
 
   // ---- strategic relations (top-level, one file each) ---------------------
@@ -376,8 +387,13 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     });
   },
 
-  'remove-relation': remove({ type: 'contextMapRelations' }),
-  'set-relation-type': setField({ type: 'contextMapRelations', field: 'type' }),
+  // the canvas knows a relation by its two ends; the id is only the name of its file
+  'remove-relation': (store, command) => {
+    for (const r of relationsBetween(store, command)) store.remove('contextMapRelations', r.id);
+  },
+  'set-relation-type': (store, command) => {
+    for (const r of relationsBetween(store, command)) store.patch('contextMapRelations', r.id, { type: command.type ?? null });
+  },
 
   'add-archimate-relation': add({
     type: 'archimateRelations',

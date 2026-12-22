@@ -875,6 +875,23 @@ export interface ServiceRef {
   urlIds?: string[];
 }
 
+/** A field of a model: a basic type, or a reference to exactly one other thing. */
+export interface ModelFieldRef {
+  id: string;
+  name: string;
+  type?: string;
+  contentTypeId?: string;
+  required?: boolean;
+  collection?: boolean;
+  /** What it refers to, when it is not a basic type. */
+  ref?: { kind: 'model' | 'enum' | 'value-object' | 'entity'; id: string };
+}
+
+/** One DNS record a domain needs. It has no id: it is its place in the list. */
+export interface DnsRecordRef { name?: string; type?: string; value?: string; purpose?: string }
+export interface DomainRef { id: string; name: string; provider?: string; records?: DnsRecordRef[] }
+export interface UiShellRef { id: string; name: string; title?: string; url?: string; designSystem?: string; serviceIds?: string[] }
+
 /** A URL: an address the system answers at, served by services. */
 export interface UrlRef {
   id: string;
@@ -903,7 +920,7 @@ export interface ModuxModel {
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
-  models?: { id: string; name: string; fields?: { id: string; name: string; type?: string; contentTypeId?: string }[] }[];
+  models?: { id: string; name: string; fields?: ModelFieldRef[] }[];
   /** Kinds of content (a signed contract, a photo, a video) the `file` fields hold. */
   contentTypes?: { id: string; name: string; boundedContextId?: string; contentStoreId?: string }[];
   /** Where contents are kept; each environment says what is behind the name. */
@@ -951,7 +968,7 @@ export interface ModuxModel {
   /** Legacy sagas awaiting their fusion into workflows (the migrate button counts them). */
   sagas?: { id: string; name: string }[];
   /** Enumerations: data types, like models. */
-  enums?: { id: string; name: string }[];
+  enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */
   gateways?: { id: string; name: string }[];
   /** Code boundedContexts: how each bounded context DISTRIBUTES its elements into buildable units. */
@@ -970,12 +987,20 @@ export interface ModuxModel {
   areas?: AreaRef[];
   /** URLs on the distribution map — services declare which ones they answer at. */
   urls?: UrlRef[];
+  /** DNS domains: who serves each one, and the records it needs beyond the hosts of its URLs. */
+  domains?: DomainRef[];
+  /** The page a person opens, federating the UIs of several services. */
+  uiShells?: UiShellRef[];
+  /** Tables of codes (countries, reasons): data somebody maintains. */
+  codeTables?: { id: string; name: string; boundedContextId?: string; fields?: { id: string; name: string; type?: string }[] }[];
   relations: ContextMapRelation[];
   /** Declared human interfaces (the UI twin of an API), realized by apps and pages. */
   uis?: {
     id: string;
     name: string;
     boundedContextId?: string;
+    /** Where it is mounted: «» or «/backoffice». */
+    path?: string;
     appIds?: string[];
     pageIds?: string[];
     actorIds?: string[];

@@ -35,7 +35,18 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'sagas', kind: 'saga' },
   { field: 'systems', kind: 'system' },
   { field: 'models', kind: 'model' },
-  { field: 'enums', kind: 'model' },
+  { field: 'enums', kind: 'enum' },
+  { field: 'codeTables', kind: 'code-table' },
+  { field: 'transformations', kind: 'transformation' },
+  { field: 'documents', kind: 'document' },
+  { field: 'uis', kind: 'ui' },
+  { field: 'uiShells', kind: 'ui-shell' },
+  { field: 'mockups', kind: 'mockup' },
+  { field: 'buttonGroups', kind: 'button-group' },
+  { field: 'customCodes', kind: 'custom-code' },
+  { field: 'urls', kind: 'url' },
+  { field: 'domains', kind: 'dns-domain' },
+  { field: 'areas', kind: 'area' },
   { field: 'contentTypes', kind: 'content-type' },
   { field: 'contentStores', kind: 'content-store' },
   { field: 'gateways', kind: 'gateway' },
@@ -83,6 +94,7 @@ const CONTEXT_TYPE_OF: Record<string, string> = {
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
   scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
+  uis: 'uis', codeTables: 'codeTables', uiApps: 'uiAdapters', documents: 'documents', notifications: 'notifications',
 };
 
 /**
@@ -100,6 +112,8 @@ const RENAME_TYPE_OF: Record<string, string> = {
   domainEvents: 'domain-event', applicationEvents: 'application-event', integrationEvents: 'integration-event',
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
   scheduledTriggers: 'scheduled-trigger', contentTypes: 'content-type', contentStores: 'content-store',
+  uis: 'ui', uiShells: 'ui-shell', urls: 'url', domains: 'dns-domain', areas: 'area', codeTables: 'code-table', documents: 'document',
+  mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation',
 };
 
 /**
@@ -119,10 +133,10 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
     for (const el of (m[field] as { id: string; name?: string; policy?: boolean }[] | undefined) ?? [])
       put({ id: el.id, kind: field === 'looseUseCases' ? useCaseKind(el, kind) : kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[field], contextType: CONTEXT_TYPE_OF[field] });
   }
-  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? [])]) {
-    const e = byId.get(a.id);
-    if (e && a.boundedContextId) e.ownerId = a.boundedContextId;
-  }
+  const own = (id: string, contextId?: string) => { const e = byId.get(id); if (e && contextId) e.ownerId = contextId; };
+  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.modules ?? [])]) own(a.id, a.boundedContextId);
+  for (const d of [...(m.documents ?? []), ...(m.notifications ?? []), ...(m.processes ?? []), ...(m.etlFlows ?? [])]) own(d.id, d.ownerBoundedContextId);
+  for (const bc of m.boundedContexts ?? []) for (const id of bc.uiAppIds ?? []) own(id, bc.id);
   for (const bc of m.boundedContexts ?? []) {
     for (const { field, kind } of NESTED_INDEX) {
       for (const el of (bc[field] as { id: string; name?: string; policy?: boolean }[] | undefined) ?? [])
@@ -133,6 +147,8 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
     const kind = UNOWNED_KIND[el.type];
     if (kind) put({ id: el.id, kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[el.type], contextType: CONTEXT_TYPE_OF[el.type] });
   }
+  // A note is its text: it has nothing else to be called.
+  for (const n of m.notes ?? []) put({ id: n.id, kind: 'note', label: n.text || n.id, renameType: 'note' });
   // API operations: owned by their API (drawn composed by it when both are on the view).
   for (const api of m.apis ?? [])
     for (const op of api.operations ?? []) put({ id: op.id, kind: 'api-operation', label: op.name || op.id, ownerId: api.id });

@@ -3,19 +3,17 @@
  * shows, what each element is related to, and the detail an open box lists. All of it is derived,
  * nothing is stored in the view. Kept apart from the shell so it is testable without a DOM.
  */
-import type { ModuxModel, UiMenuEntryRef, UseCaseRef } from '../model.js';
+import type { ModuxModel, UseCaseRef } from '../model.js';
 import type { SceneEdge } from '../scene.js';
 import { t } from '../i18n/index.js';
 import { catalogEntries } from './catalog.js';
 import { REL_NOTATION } from './magic.js';
+import { containerOf, flatMenu, modelLines } from './view-lines.js';
 
 export interface Box { x: number; y: number; w: number; h: number }
 
 const allUseCases = (m: ModuxModel): UseCaseRef[] =>
   [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])];
-
-const flatMenu = (items: UiMenuEntryRef[] = [], depth = 0): { item: UiMenuEntryRef; depth: number }[] =>
-  items.flatMap((item) => [{ item, depth }, ...flatMenu(item.children, depth + 1)]);
 
 /**
  * The lines among the shown elements. A null box means "shown, position unknown": nothing counts
@@ -97,6 +95,26 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
   // A mapping turns one model into another. It is a line, not a box: that is all it is.
   for (const mm of m.modelMappings ?? []) if (mm.sourceModelId !== mm.targetModelId && both(mm.sourceModelId, mm.targetModelId))
     edges.push({ id: `mapping:${mm.id}`, sourceId: mm.sourceModelId!, targetId: mm.targetModelId!, kind: 'association', markerEnd: 'open-arrow', label: mm.name || mm.id });
+
+  // Every other relation the model holds. What lives inside something (a table of an external system,
+  // an operation of an API) is drawn at its container when it has no box of its own.
+  const up = containerOf(m);
+  const at = (id: string) => (shown.has(id) ? id : up.get(id) ?? id);
+  const drawn = new Map<string, SceneEdge>();
+  for (const l of modelLines(m)) {
+    const sourceId = at(l.sourceId), targetId = at(l.targetId);
+    if (sourceId === targetId || !both(sourceId, targetId)) continue;
+    if (l.kind === 'composition' && nestedIn(targetId, sourceId)) continue;
+    const id = `${l.id.slice(0, l.id.indexOf(':'))}:${sourceId}->${targetId}`;
+    const old = drawn.get(id);
+    if (old) { if (l.label && !(old.label ?? '').split(', ').includes(l.label)) old.label = old.label ? `${old.label}, ${l.label}` : l.label; continue; }
+    const notation = l.kind === 'note' ? { dashed: true, dashArray: '3 3' } : l.kind === 'association' ? { markerEnd: 'open-arrow' as const } : REL_NOTATION[l.kind] ?? {};
+    drawn.set(id, {
+      id, sourceId, targetId, kind: l.kind, label: l.label, ...notation,
+      ...(l.reads ? { markerStart: 'open-arrow' as const, markerEnd: undefined } : {}),
+    } as SceneEdge);
+  }
+  edges.push(...drawn.values());
   return edges;
 }
 
@@ -113,10 +131,50 @@ export function relatedTo(m: ModuxModel, id: string): { sources: string[]; targe
   return { sources: [...sources], targets: [...targets] };
 }
 
-/** What an open box lists: the fields of a model, the menu of an app, the steps of a use case. */
+/** A model's fields as `name: type`, a reference by the name of what it refers to; `*` = mandatory. */
+function fieldRows(m: ModuxModel, modelId?: string): string[] {
+  const names = new Map(catalogEntries(m).map((e) => [e.id, e.label]));
+  return (m.models?.find((x) => x.id === modelId)?.fields ?? []).map((f) => {
+    const type = f.ref ? names.get(f.ref.id) ?? f.ref.id : f.type;
+    return `${f.name}${f.required ? '*' : ''}${type ? `: ${type}${f.collection ? '[]' : ''}` : ''}`;
+  });
+}
+
+/**
+ * What an open box lists, by what the element is: the fields of a model, the menu of an app, the
+ * steps of a use case, the records of a domain, the operations of an API…
+ */
 export function detailRows(m: ModuxModel, id: string): string[] {
-  const model = m.models?.find((x) => x.id === id);
-  if (model) return (model.fields ?? []).map((f) => (f.type ? `${f.name}: ${f.type}` : f.name));
+  const find = <T extends { id: string }>(list?: T[]) => list?.find((x) => x.id === id);
+  if (find(m.models)) return fieldRows(m, id);
+  const agg = find(m.aggregates);
+  if (agg) return [...fieldRows(m, agg.modelId), ...(agg.operations ?? []).map((o) => `${o.name}()`)];
+  const ent = find(m.entities);
+  if (ent) return fieldRows(m, ent.modelId);
+  const list = find(m.enums);
+  if (list) return (list.values ?? []).map((v) => v.name);
+  const table = find(m.codeTables);
+  if (table) return (table.fields ?? []).map((f) => (f.type ? `${f.name}: ${f.type}` : f.name));
+  const page = find(m.pages);
+  if (page) return [...(page.route ? [page.route] : []), ...(page.viewmodelFields ?? []).map((f) => f.label ?? f.name), ...(page.buttons ?? []).map((b) => `[${b.label}]`)];
+  const group = find(m.buttonGroups);
+  if (group) return (group.buttons ?? []).map((b) => `[${b.label ?? b.id}]`);
+  const ui = find(m.uis);
+  if (ui) return [ui.path || '/'];
+  const shell = find(m.uiShells);
+  if (shell) return [shell.title, shell.url, shell.designSystem].filter((x): x is string => !!x);
+  const url = find(m.urls);
+  if (url) return url.url ? [url.url] : [];
+  const domain = find(m.domains);
+  if (domain) return (domain.records ?? []).map((r) => `${r.name || '@'} ${r.type ?? ''} ${r.value ?? ''}`.trim());
+  const api = find(m.apis);
+  if (api) return (api.operations ?? []).map((o) => [o.httpMethod, o.path ?? o.name].filter(Boolean).join(' '));
+  const wf = find(m.workflows) ?? find(m.processes);
+  if (wf) return (wf.steps ?? []).map((s, i) => `${i + 1}. ${s.name || s.id}`);
+  const ext = find(m.externalSystems);
+  if (ext) return [...(ext.useCases ?? []), ...(ext.tables ?? []), ...(ext.mcpServers ?? [])].map((x) => x.name);
+  const qs = m.boundedContexts.flatMap((bc) => bc.queryServices ?? []).find((x) => x.id === id);
+  if (qs) return (qs.operations ?? []).map((o) => `${o.name}()`);
   const app = m.uiApps?.find((x) => x.id === id);
   if (app) return flatMenu(app.menuItems).map(({ item, depth }) => `${'\u00a0\u00a0'.repeat(depth)}${item.label}`);
   const uc = allUseCases(m).find((x) => x.id === id);
