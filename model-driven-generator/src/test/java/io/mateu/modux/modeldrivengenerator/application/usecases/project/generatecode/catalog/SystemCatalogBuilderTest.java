@@ -143,7 +143,16 @@ class SystemCatalogBuilderTest {
         assertThat(catalog.workflows()).singleElement().satisfies(w -> {
             assertThat(w.triggerEvent()).isEqualTo("PedidoConfirmado");
             assertThat(w.useCases()).containsExactly("ReservarStock");
+            assertThat(w.steps()).singleElement().satisfies(st -> assertThat(st.useCase()).isEqualTo("ReservarStock"));
         });
+        // the carrier is used by almacen, through its gateway: an ACL of almacen towards it
+        assertThat(catalog.externalSystems()).singleElement().satisfies(x -> {
+            assertThat(x.name()).isEqualTo("Transportista");
+            assertThat(x.usedBy()).containsExactly("almacen");
+            assertThat(x.acls()).singleElement().satisfies(acl -> assertThat(acl.useCases()).containsExactly("ReservarStock"));
+        });
+        assertThat(catalog.personalData()).extracting(p -> p.kind() + " " + p.element() + " " + p.field())
+                .containsExactly("aggregate Pedido email");
     }
 
     @Test
@@ -153,7 +162,8 @@ class SystemCatalogBuilderTest {
 
         var json = SystemCatalogMarkdown.json(inventory, catalog);
         assertThat(json.keySet()).containsExactly("project", "apis", "topics", "catalogVersion", "services",
-                "aggregates", "workflows", "dependencies");
+                "aggregates", "workflows", "dependencies", "readModels", "queryServices", "externalSystems", "mappings",
+                "codeTables", "enums", "lookups", "personalData");
         assertThat(json.toString()).doesNotContain("empty=");
 
         var md = SystemCatalogMarkdown.markdown(catalog);

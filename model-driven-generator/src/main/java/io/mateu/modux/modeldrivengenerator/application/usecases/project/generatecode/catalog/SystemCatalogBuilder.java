@@ -3,6 +3,13 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.project.generat
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EnumEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.MappingTransform;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectionEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.QueryServiceEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReadModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ContextMapRelationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EntityEntity;
@@ -43,6 +50,11 @@ public final class SystemCatalogBuilder {
         <T> Optional<T> byId(String id, Class<T> type);
 
         <T> List<T> all(Class<T> type);
+
+        /** Whether an element of this project id belongs to the system being catalogued (null: legacy, yes). */
+        default boolean inProject(String projectId) {
+            return true;
+        }
     }
 
     private final Lookup model;
@@ -107,7 +119,289 @@ public final class SystemCatalogBuilder {
             catalogWorkflows.add(workflow(workflow, inventory, dependencies));
         }
         contextMap(dependencies);
-        return new SystemCatalog(project, catalogServices, aggregates, catalogWorkflows, new ArrayList<>(dependencies));
+
+        // v2: the read side, the integrations, the code tables and where personal data travels
+        var readModels = new ArrayList<SystemCatalog.ReadModel>();
+        var queryServices = new ArrayList<SystemCatalog.QueryService>();
+        var codeTables = new ArrayList<SystemCatalog.CodeTable>();
+        var mappingUse = new java.util.LinkedHashMap<String, Set<String>>();      // mapping id → use cases
+        var mappingSystems = new java.util.LinkedHashMap<String, Set<String>>();  // mapping id → external systems
+        var acls = new java.util.LinkedHashMap<String, List<SystemCatalog.Acl>>(); // external system → ACLs
+        var usedBy = new java.util.LinkedHashMap<String, Set<String>>();          // external system → services
+        for (var service : services) {
+            for (var bc : units.get(service.name())) {
+                readModels(bc, service.name(), readModels);
+                model.all(QueryServiceEntity.class).stream().filter(q -> bc.id().equals(q.boundedContextId()))
+                        .forEach(q -> queryServices.add(queryService(q, service.name(), bc.name())));
+                model.all(CodeTableEntity.class).stream().filter(t -> bc.id().equals(t.boundedContextId()))
+                        .forEach(t -> codeTables.add(new SystemCatalog.CodeTable(t.name(), blankToNull(t.title()),
+                                service.name(), bc.name(), Boolean.TRUE.equals(t.scoped()),
+                                t.fields().stream().map(ModelFieldEntity::name).toList(), blankToNull(t.description()))));
+                integrations(bc, service.name(), mappingUse, mappingSystems, acls, usedBy);
+            }
+        }
+        var externalSystems = externalSystems(services, acls, usedBy);
+        var mappings = new ArrayList<SystemCatalog.Mapping>();
+        var lookups = new ArrayList<SystemCatalog.Lookup>();
+        for (var mapping : model.all(ModelMappingEntity.class)) {
+            if (!model.inProject(mapping.projectId())) continue;
+            mapping(mapping, List.copyOf(mappingUse.getOrDefault(mapping.id(), Set.of())),
+                    List.copyOf(mappingSystems.getOrDefault(mapping.id(), Set.of())), mappings, lookups);
+        }
+        return new SystemCatalog(project, catalogServices, aggregates, catalogWorkflows, new ArrayList<>(dependencies),
+                readModels, queryServices, externalSystems, mappings, codeTables, enums(aggregates), lookups,
+                personalData(aggregates, inventory, readModels));
+    }
+
+    // ─── Read side ───────────────────────────────────────────────────────────
+
+    private void readModels(BoundedContextEntity bc, String service, List<SystemCatalog.ReadModel> into) {
+        var projections = ids(bc.projectionIds()).stream()
+                .map(id -> model.byId(id, ProjectionEntity.class).orElse(null)).filter(Objects::nonNull).toList();
+        for (var id : ids(bc.readModelIds())) {
+            var rm = model.byId(id, ReadModelEntity.class).orElse(null);
+            if (rm == null) continue;
+            var feeding = new ArrayList<SystemCatalog.Projection>();
+            // projections are listed on the context; also those of the store that name this read model
+            var candidates = new LinkedHashSet<ProjectionEntity>(projections);
+            model.all(ProjectionEntity.class).stream().filter(p -> id.equals(p.readModelId())).forEach(candidates::add);
+            for (var p : candidates) {
+                if (id.equals(p.readModelId())) feeding.add(projection(p));
+            }
+            into.add(new SystemCatalog.ReadModel(rm.name(), service, bc.name(), blankToNull(rm.description()),
+                    modelName(rm.modelId()), rm.storageType() == null ? null : rm.storageType().name(),
+                    rm.consistency() == null ? null : rm.consistency().name(),
+                    rm.aggregateId() == null ? null : model.byId(rm.aggregateId(), AggregateEntity.class)
+                            .map(AggregateEntity::name).orElse(null),
+                    feeding));
+        }
+    }
+
+    private SystemCatalog.Projection projection(ProjectionEntity p) {
+        if (p.sourceAggregateId() != null) {
+            return new SystemCatalog.Projection(p.name(), "aggregate", List.of(model.byId(p.sourceAggregateId(),
+                    AggregateEntity.class).map(AggregateEntity::name).orElse(p.sourceAggregateId())), blankToNull(p.rebuildStrategy()));
+        }
+        if (p.sourceExternalUseCaseId() != null || p.sourceExternalTableId() != null) {
+            var external = p.sourceExternalUseCaseId() != null;
+            var wanted = external ? p.sourceExternalUseCaseId() : p.sourceExternalTableId();
+            String from = wanted;
+            for (var system : model.all(ExternalSystemEntity.class)) {
+                var name = external
+                        ? (system.useCases() == null ? null : system.useCases().stream().filter(u -> wanted.equals(u.id()))
+                                .map(u -> system.name() + "." + u.name()).findFirst().orElse(null))
+                        : (system.tables() == null ? null : system.tables().stream().filter(t -> wanted.equals(t.id()))
+                                .map(t -> system.name() + "." + t.name()).findFirst().orElse(null));
+                if (name != null) from = name;
+            }
+            return new SystemCatalog.Projection(p.name(), external ? "external-use-case" : "external-table", List.of(from),
+                    blankToNull(p.rebuildStrategy()));
+        }
+        var events = new LinkedHashSet<String>();
+        for (var h : p.handlers() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectionEventHandlerEntity>of() : p.handlers()) {
+            if (h.domainEventId() == null) continue;
+            events.add(model.byId(h.domainEventId(), DomainEventEntity.class).map(DomainEventEntity::name).orElse(h.domainEventId()));
+        }
+        return new SystemCatalog.Projection(p.name(), "events", List.copyOf(events), blankToNull(p.rebuildStrategy()));
+    }
+
+    private SystemCatalog.QueryService queryService(QueryServiceEntity q, String service, String boundedContext) {
+        var operations = q.operations() == null ? List.<SystemCatalog.QueryOperation>of() : q.operations().stream()
+                .map(o -> new SystemCatalog.QueryOperation(o.name(), o.cardinality() == null ? null : o.cardinality().name(),
+                        modelName(o.inputModelId()), modelName(o.outputModelId()), blankToNull(o.description()))).toList();
+        return new SystemCatalog.QueryService(q.name(), service, boundedContext, blankToNull(q.description()), operations);
+    }
+
+    // ─── Integrations ────────────────────────────────────────────────────────
+
+    /**
+     * A bounded context whose use cases call an external system (a gateway or one of its use
+     * cases) is an anti-corruption layer towards it; the mappings those use cases apply translate
+     * to and from that system.
+     */
+    private void integrations(BoundedContextEntity bc, String service, Map<String, Set<String>> mappingUse,
+                              Map<String, Set<String>> mappingSystems, Map<String, List<SystemCatalog.Acl>> acls,
+                              Map<String, Set<String>> usedBy) {
+        var bySystem = new java.util.LinkedHashMap<String, Set<String>[]>(); // system → {use cases, mappings}
+        for (var useCaseId : ids(bc.useCaseIds())) {
+            var useCase = model.byId(useCaseId, UseCaseEntity.class).orElse(null);
+            if (useCase == null || useCase.steps() == null) continue;
+            var systems = new LinkedHashSet<String>();
+            var mappings = new LinkedHashSet<String>();
+            for (var step : useCase.steps()) {
+                if (step.modelMappingId() != null) {
+                    mappings.add(step.modelMappingId());
+                    mappingUse.computeIfAbsent(step.modelMappingId(), k -> new LinkedHashSet<>()).add(service + "." + useCase.name());
+                }
+                if (step.type() == UseCaseStepType.CallGateway && step.gatewayId() != null) {
+                    externalSystemOfGateway(step.gatewayId()).ifPresent(x -> systems.add(x.name()));
+                } else if (step.type() == UseCaseStepType.CallExternalUseCase && step.externalUseCaseId() != null) {
+                    for (var system : model.all(ExternalSystemEntity.class)) {
+                        if (system.useCases() != null && system.useCases().stream().anyMatch(u -> step.externalUseCaseId().equals(u.id()))) {
+                            systems.add(system.name());
+                        }
+                    }
+                }
+            }
+            for (var system : systems) {
+                usedBy.computeIfAbsent(system, k -> new LinkedHashSet<>()).add(service);
+                @SuppressWarnings("unchecked")
+                var acl = bySystem.computeIfAbsent(system, k -> new Set[]{new LinkedHashSet<String>(), new LinkedHashSet<String>()});
+                acl[0].add(useCase.name());
+                for (var m : mappings) {
+                    acl[1].add(model.byId(m, ModelMappingEntity.class).map(ModelMappingEntity::name).orElse(m));
+                    mappingSystems.computeIfAbsent(m, k -> new LinkedHashSet<>()).add(system);
+                }
+            }
+        }
+        bySystem.forEach((system, acl) -> acls.computeIfAbsent(system, k -> new ArrayList<>())
+                .add(new SystemCatalog.Acl(bc.name(), service, List.copyOf(acl[0]), List.copyOf(acl[1]))));
+    }
+
+    /** The external systems the services talk to, or whose gateway one of them holds. */
+    private List<SystemCatalog.ExternalSystem> externalSystems(List<ServiceEntity> services,
+                                                               Map<String, List<SystemCatalog.Acl>> acls,
+                                                               Map<String, Set<String>> usedBy) {
+        var gatewaysHeld = new java.util.HashMap<String, String>();
+        for (var service : services) {
+            ids(service.gatewayIds()).forEach(g -> gatewaysHeld.putIfAbsent(g, service.name()));
+        }
+        var out = new ArrayList<SystemCatalog.ExternalSystem>();
+        for (var system : model.all(ExternalSystemEntity.class)) {
+            var held = system.gatewayId() == null ? null : gatewaysHeld.get(system.gatewayId());
+            if (!acls.containsKey(system.name()) && !usedBy.containsKey(system.name()) && held == null) continue;
+            var users = new LinkedHashSet<String>(usedBy.getOrDefault(system.name(), Set.of()));
+            if (held != null) users.add(held);
+            var gateway = system.gatewayId() == null ? null : model.byId(system.gatewayId(), GatewayEntity.class).orElse(null);
+            var operations = gateway == null || gateway.operations() == null ? List.<SystemCatalog.GatewayOperation>of()
+                    : gateway.operations().stream().map(o -> new SystemCatalog.GatewayOperation(o.name(),
+                            o.httpMethod() == null ? null : o.httpMethod().toUpperCase(), blankToNull(o.path()),
+                            modelName(o.inputModelId()), modelName(o.outputModelId()), o.timeoutMs(), o.retryMaxAttempts())).toList();
+            out.add(new SystemCatalog.ExternalSystem(system.name(), blankToNull(system.description()), blankToNull(system.owner()),
+                    system.protocol() == null ? null : system.protocol().name(),
+                    system.direction() == null ? null : system.direction().name(),
+                    gateway == null ? null : gateway.name(),
+                    gateway != null && gateway.baseUrl() != null && !gateway.baseUrl().isBlank() ? gateway.baseUrl() : blankToNull(system.baseUrl()),
+                    gateway == null || gateway.authType() == null ? null : gateway.authType().name(),
+                    gateway == null || gateway.operations() == null || gateway.operations().isEmpty() ? null
+                            : "doubles/mappings" + io.mateu.modux.modeldrivengenerator.application.usecases.project
+                                    .generatecode.doubles.TestDoubles.rootOf(gateway) + ".json",
+                    operations,
+                    system.useCases() == null ? List.of() : system.useCases().stream().map(u -> u.name()).toList(),
+                    system.tables() == null ? List.of() : system.tables().stream().map(t -> t.name()).toList(),
+                    acls.getOrDefault(system.name(), List.of()), List.copyOf(users)));
+        }
+        return out;
+    }
+
+    private void mapping(ModelMappingEntity mapping, List<String> usedBy, List<String> systems,
+                         List<SystemCatalog.Mapping> mappings, List<SystemCatalog.Lookup> lookups) {
+        var source = model.byId(mapping.sourceModelId() == null ? "" : mapping.sourceModelId(), ModelEntity.class).orElse(null);
+        var target = model.byId(mapping.targetModelId() == null ? "" : mapping.targetModelId(), ModelEntity.class).orElse(null);
+        var rules = new ArrayList<SystemCatalog.MappingRule>();
+        for (var rule : mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules()) {
+            var from = rule.sourcePath() != null && !rule.sourcePath().isBlank() ? rule.sourcePath() : fieldName(source, rule.sourceFieldId());
+            var to = rule.targetPath() != null && !rule.targetPath().isBlank() ? rule.targetPath() : fieldName(target, rule.targetFieldId());
+            var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
+            if (expressions.isEmpty()) rules.add(new SystemCatalog.MappingRule(from, to, null, null));
+            for (var x : expressions) {
+                var transform = x.transform() != null ? x.transform().name()
+                        : x.outputExpression() != null && !x.outputExpression().isBlank() ? "EXPRESSION" : null;
+                var argument = x.transform() != null ? blankToNull(x.argument()) : blankToNull(x.outputExpression());
+                rules.add(new SystemCatalog.MappingRule(from, to, transform, argument));
+                if (x.transform() == MappingTransform.LOOKUP) {
+                    lookups.add(lookup(mapping.name(), from, to, systems, x.argument()));
+                }
+            }
+        }
+        mappings.add(new SystemCatalog.Mapping(mapping.name(), source == null ? null : source.name(),
+                target == null ? null : target.name(), usedBy, systems, rules));
+    }
+
+    /** A LOOKUP's table, {@code DBL=DBLK; SGL=SNGK; *=X}: the pairs and the fallback ({@code *}). */
+    static SystemCatalog.Lookup lookup(String mapping, String source, String target, List<String> systems, String argument) {
+        var entries = new ArrayList<SystemCatalog.LookupEntry>();
+        String fallback = null;
+        for (var pair : (argument == null ? "" : argument).split("[;\n]")) {
+            var i = pair.indexOf('=');
+            if (i < 0) continue;
+            var from = pair.substring(0, i).strip();
+            var to = pair.substring(i + 1).strip();
+            if (from.isEmpty()) continue;
+            if (from.equals("*")) fallback = to;
+            else entries.add(new SystemCatalog.LookupEntry(from, to));
+        }
+        return new SystemCatalog.Lookup(mapping, source, target, systems, entries, fallback);
+    }
+
+    private static String fieldName(ModelEntity model, String fieldId) {
+        if (fieldId == null) return null;
+        if (model == null || model.fields() == null) return fieldId;
+        return model.fields().stream().filter(f -> fieldId.equals(f.id())).map(ModelFieldEntity::name).findFirst().orElse(fieldId);
+    }
+
+    // ─── Code tables and enums ───────────────────────────────────────────────
+
+    /** The enumerations of the system, with the aggregate fields typed with each. */
+    private List<SystemCatalog.CodeList> enums(List<SystemCatalog.Aggregate> aggregates) {
+        var out = new ArrayList<SystemCatalog.CodeList>();
+        for (var e : model.all(EnumEntity.class)) {
+            if (!model.inProject(e.projectId())) continue;
+            var values = e.values() == null ? List.<String>of() : e.values().stream()
+                    .map(v -> v.name() == null || v.name().isBlank() || v.name().equals(v.id()) ? v.id() : v.id() + " (" + v.name() + ")")
+                    .toList();
+            var used = new ArrayList<String>();
+            for (var a : aggregates) {
+                a.fields().stream().filter(f -> e.id().equals(f.type())).forEach(f -> used.add(a.name() + "." + f.name()));
+            }
+            out.add(new SystemCatalog.CodeList(e.id(), values, used));
+        }
+        return out;
+    }
+
+    // ─── Personal data ───────────────────────────────────────────────────────
+
+    /** Where fields classified PII or SENSITIVE travel: aggregates, APIs (input and output), events, read models. */
+    private List<SystemCatalog.PersonalData> personalData(List<SystemCatalog.Aggregate> aggregates, EventCatalog.Inventory inventory,
+                                                          List<SystemCatalog.ReadModel> readModels) {
+        var out = new ArrayList<SystemCatalog.PersonalData>();
+        for (var a : model.all(AggregateEntity.class)) {
+            var catalogued = aggregates.stream().filter(x -> x.name().equals(a.name())).findFirst().orElse(null);
+            if (catalogued == null) continue;
+            classified("aggregate", a.name(), catalogued.service(), a.modelId(), out);
+        }
+        for (var api : inventory.apis()) {
+            var name = api.method() + " " + api.path();
+            classified("api-input", name, api.service(), api.inputModelId(), out);
+            classified("api-output", name, api.service(), api.outputModelId(), out);
+        }
+        for (var p : inventory.published()) classified("event", p.event(), p.service(), p.modelId(), out);
+        for (var rm : readModels) {
+            model.all(ReadModelEntity.class).stream().filter(r -> r.name().equals(rm.name())).findFirst()
+                    .ifPresent(r -> classified("read-model", rm.name(), rm.service(), r.modelId(), out));
+        }
+        return out;
+    }
+
+    private void classified(String kind, String element, String service, String modelId, List<SystemCatalog.PersonalData> into) {
+        classified(kind, element, service, modelId, "", into, new java.util.HashSet<>());
+    }
+
+    private void classified(String kind, String element, String service, String modelId, String prefix,
+                            List<SystemCatalog.PersonalData> into, Set<String> seen) {
+        if (modelId == null || modelId.isBlank() || !seen.add(modelId)) return;
+        var m = model.byId(modelId, ModelEntity.class).orElse(null);
+        if (m == null || m.fields() == null) return;
+        for (var f : m.fields()) {
+            var classification = f.piiClassification() == null ? "NONE" : f.piiClassification().name();
+            if (!"NONE".equals(classification)) {
+                into.add(new SystemCatalog.PersonalData(kind, element, service, prefix + f.name(), classification,
+                        f.anonymizationStrategy() == null ? null : f.anonymizationStrategy().name()));
+            }
+            if (f.modelId() != null && !f.modelId().isBlank()) {
+                classified(kind, element, service, f.modelId(), prefix + f.name() + ".", into, seen);
+            }
+        }
     }
 
     // ─── Aggregates ──────────────────────────────────────────────────────────
@@ -294,8 +588,18 @@ public final class SystemCatalogBuilder {
                 }
             }
         }
+        var stepNames = new HashMap<String, String>();
+        var allSteps = workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps();
+        allSteps.forEach(st -> stepNames.put(st.id(), st.name()));
+        var steps = allSteps.stream().map(st -> new SystemCatalog.WorkflowStep(st.name(), blankToNull(st.type()),
+                st.targetUseCaseId() == null ? null : useCaseName(st.targetUseCaseId()),
+                st.compensationUseCaseId() == null ? null : useCaseName(st.compensationUseCaseId()),
+                st.roleId() == null ? null : roleName(st.roleId()), blankToNull(st.agentId()),
+                st.dependsOnStepIds() == null ? List.of() : st.dependsOnStepIds().stream()
+                        .map(id -> stepNames.getOrDefault(id, id)).toList())).toList();
         return new SystemCatalog.Workflow(workflow.name(), blankToNull(workflow.description()), trigger,
-                workflow.triggerUseCaseId() == null ? null : useCaseName(workflow.triggerUseCaseId()), List.copyOf(useCases));
+                workflow.triggerUseCaseId() == null ? null : useCaseName(workflow.triggerUseCaseId()), List.copyOf(useCases),
+                steps);
     }
 
     /** The context map's relations, between bounded contexts this system deploys. */
@@ -311,6 +615,11 @@ public final class SystemCatalogBuilder {
 
     private String contextName(String id) {
         return id == null || !deployedContexts.contains(id) ? null : model.byId(id, BoundedContextEntity.class).map(BoundedContextEntity::name).orElse(null);
+    }
+
+    private String roleName(String id) {
+        return model.byId(id, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RoleEntity.class)
+                .map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RoleEntity::name).orElse(id);
     }
 
     private String useCaseName(String id) {
