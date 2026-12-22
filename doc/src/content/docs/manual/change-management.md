@@ -1,0 +1,83 @@
+---
+title: Change Management
+description: What a change breaks, who it affects, who accepted it, and what went in each release
+---
+
+A change in the model reaches further than the model: a renamed field breaks whoever reads it. `mvn
+modux:changes` says what changed since the last release and stops the build until somebody answers for
+what breaks.
+
+## The cycle
+
+1. **Release** what is running, once, so that there is something to compare with:
+
+   ```bash
+   mvn modux:generate modux:changes -Dmodux.changes.release=1.0
+   ```
+
+2. **Change** the model, generate, and look:
+
+   ```bash
+   mvn modux:generate modux:changes
+   ```
+
+   ```
+   BREAKING event BookingCreated: payload: field guest changed type string → integer — affects Billing (Team B)
+   ```
+
+   It fails while a change that breaks something is not accepted. If it was a mistake, undo it.
+
+3. **Accept** what you meant to do. This starts the record with what is pending:
+
+   ```bash
+   mvn modux:changes -Dmodux.changes.record=guest-by-number
+   ```
+
+   ```yaml
+   # changes/guest-by-number.yaml, next to the model
+   title: "guest by number"
+   why: "Guests are identified by their customer number"
+   approvedBy: ["Team B"]
+   accepts:
+   - "event BookingCreated: payload: field guest changed type string → integer"
+   ```
+
+   It counts once it has a `why` and an `approvedBy`. A record accepts exactly the changes it lists: a
+   later one needs its own.
+
+4. **Release** the next version. Its records and its list of changes move to `changes/released/2.0/`.
+
+Commit `changes/` with the model. The record is in the same pull request as the change, so whoever
+reviews one reviews the other. `approvedBy` says who agreed; the approval that git can prove is the
+pull request's.
+
+## What it compares
+
+| Level | For example | Needs a record |
+|---|---|---|
+| `BREAKING` | an API, event or field removed or retyped; a new required field in a request; a role that may no longer call | yes |
+| `NEEDS_DEFAULT` | a required field added to an aggregate that already has data | yes |
+| `SAFE` | something added, an optional field | no |
+
+*Affects* lists the services and workflows of the model that use what changes, with the owner of each
+service. Consumers the model does not know are not there: a `—` is not a promise that nobody uses it.
+
+The release is `docs/catalog.baseline.json` in the generated system. Without that file, the
+`docs/catalog.json` of the latest git tag is used. If you don't commit the generated system, keep that
+file yourself.
+
+:::note[AVRO events are stricter]
+A release also copies the schemas of the AVRO events to `schemas/avro/`, next to the model. After that, a
+schema that cannot read what the released one wrote is an error of the model that a record does not
+lift: the messages already in the topic would be unreadable. Publish a new event instead.
+:::
+
+## In CI
+
+```yaml
+- run: mvn modux:generate modux:changes
+```
+
+## See also
+
+- [System Evolution](/manual/system-evolution/): migrations, API versions and event versions

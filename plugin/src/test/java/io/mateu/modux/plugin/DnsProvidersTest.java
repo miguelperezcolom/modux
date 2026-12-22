@@ -43,61 +43,90 @@ class DnsProvidersTest {
         if (server != null) server.stop(0);
     }
 
+    static DnsRecord a(String name, String address) {
+        return DnsRecord.of(name, "A", address);
+    }
+
+    void called(String start, String... parts) {
+        assertTrue(calls.stream().anyMatch(c -> c.startsWith(start) && java.util.Arrays.stream(parts).allMatch(c::contains)), calls.toString());
+    }
+
     @Test
-    void netlify_replaces_a_stale_record_in_the_zone_that_serves_the_host() throws Exception {
+    void netlify_reads_adds_and_removes_one_record() throws Exception {
         var base = start(Map.of(
-                "GET /dns_zones", "[{\"id\":\"z1\",\"name\":\"mateu.io\"}]",
-                "GET /dns_zones/z1/dns_records", "[{\"id\":\"r1\",\"hostname\":\"tienda.ec1.mateu.io\",\"type\":\"A\",\"value\":\"1.1.1.1\"}]",
+                "GET /dns_zones", "[{\"id\":\"z1\",\"name\":\"acme.com\"}]",
+                "GET /dns_zones/z1/dns_records", """
+                        [{"id":"r1","hostname":"acme.com","type":"MX","value":"mail.acme.com","priority":10},
+                         {"id":"r2","hostname":"other.acme.com","type":"A","value":"1.1.1.1"}]""",
                 "DELETE /dns_zones/z1/dns_records/r1", "",
                 "POST /dns_zones/z1/dns_records", "{}"));
-        var result = new DnsProviders.Netlify(base, "t").upsert("tienda.ec1.mateu.io", "135.181.84.98");
-        assertTrue(result.contains("zone mateu.io"), result);
-        assertTrue(calls.contains("DELETE /dns_zones/z1/dns_records/r1"), calls.toString());
-        assertTrue(calls.stream().anyMatch(c -> c.startsWith("POST /dns_zones/z1/dns_records") && c.contains("\"value\":\"135.181.84.98\"")), calls.toString());
+        var zone = new DnsProviders.Netlify(base, "t").zoneOf("app.acme.com");
+        assertEquals("acme.com", zone.name());
+        var there = zone.at("acme.com");
+        assertEquals(List.of("10 mail.acme.com"), there.stream().map(DnsRecord::value).toList());
+        zone.add(DnsRecord.of("acme.com", "MX", "20 mail2.acme.com."));
+        called("POST /dns_zones/z1/dns_records", "\"value\":\"mail2.acme.com\"", "\"priority\":20", "\"hostname\":\"acme.com\"");
+        zone.remove(there.get(0));
+        assertEquals(1, calls.stream().filter(c -> c.startsWith("DELETE")).count(), calls.toString());
     }
 
     @Test
-    void netlify_leaves_a_record_that_already_points_there() throws Exception {
-        var base = start(Map.of(
-                "GET /dns_zones", "[{\"id\":\"z1\",\"name\":\"mateu.io\"}]",
-                "GET /dns_zones/z1/dns_records", "[{\"id\":\"r1\",\"hostname\":\"a.mateu.io\",\"type\":\"A\",\"value\":\"9.9.9.9\"}]"));
-        assertTrue(new DnsProviders.Netlify(base, "t").upsert("a.mateu.io", "9.9.9.9").contains("already points"));
-        assertTrue(calls.stream().noneMatch(c -> c.startsWith("POST") || c.startsWith("DELETE")), calls.toString());
-    }
-
-    @Test
-    void cloudflare_finds_the_zone_by_suffix_and_creates_an_unproxied_record() throws Exception {
+    void cloudflare_finds_the_zone_by_suffix_and_never_proxies() throws Exception {
         var base = start(Map.of(
                 "GET /zones?name=ec1.acme.com", "{\"result\":[]}",
                 "GET /zones?name=acme.com", "{\"result\":[{\"id\":\"cz\"}]}",
-                "GET /zones/cz/dns_records?type=A&name=app.ec1.acme.com", "{\"result\":[]}",
+                "GET /zones/cz/dns_records?name=acme.com&per_page=100",
+                "{\"result\":[{\"id\":\"t1\",\"type\":\"TXT\",\"content\":\"\\\"v=spf1 mx ~all\\\"\"}]}",
+                "DELETE /zones/cz/dns_records/t1", "{}",
                 "POST /zones/cz/dns_records", "{\"success\":true}"));
-        var result = new DnsProviders.Cloudflare(base, "t").upsert("app.ec1.acme.com", "10.0.0.1");
-        assertTrue(result.contains("zone acme.com"), result);
-        assertTrue(calls.stream().anyMatch(c -> c.startsWith("POST /zones/cz/dns_records") && c.contains("\"proxied\":false")), calls.toString());
+        var zone = new DnsProviders.Cloudflare(base, "t").zoneOf("ec1.acme.com");
+        zone.add(a("app.ec1.acme.com", "10.0.0.1"));
+        called("POST /zones/cz/dns_records", "\"proxied\":false", "\"name\":\"app.ec1.acme.com\"");
+        zone.add(DnsRecord.of("acme.com", "TXT", "hello"));
+        called("POST /zones/cz/dns_records", "\"content\":\"\\\"hello\\\"\"");
+        var spf = zone.at("acme.com").get(0);
+        assertEquals("v=spf1 mx ~all", spf.value());
+        zone.remove(spf);
+        called("DELETE /zones/cz/dns_records/t1");
     }
 
     @Test
-    void hetzner_sets_the_records_of_an_existing_rrset() throws Exception {
-        // app.acme.com is not a zone (404), acme.com is
+    void hetzner_adds_to_the_set_that_is_there_and_never_sets_it() throws Exception {
         var base = start(Map.of(
                 "GET /zones/acme.com", "{\"zone\":{\"name\":\"acme.com\"}}",
-                "GET /zones/acme.com/rrsets/app/A", "{\"rrset\":{\"records\":[{\"value\":\"1.1.1.1\"}]}}",
-                "POST /zones/acme.com/rrsets/app/A/actions/set_records", "{}"));
-        var result = new DnsProviders.Hetzner(base, "t").upsert("app.acme.com", "2.2.2.2");
-        assertTrue(result.contains("zone acme.com"), result);
-        assertTrue(calls.stream().anyMatch(c -> c.startsWith("POST /zones/acme.com/rrsets/app/A/actions/set_records") && c.contains("2.2.2.2")), calls.toString());
+                "GET /zones/acme.com/rrsets?name=%40&per_page=50",
+                "{\"rrsets\":[{\"type\":\"TXT\",\"records\":[{\"value\":\"\\\"theirs\\\"\"}]}]}",
+                "GET /zones/acme.com/rrsets?name=app&per_page=50", "{\"rrsets\":[]}",
+                "POST /zones/acme.com/rrsets", "{}",
+                "POST /zones/acme.com/rrsets/%40/TXT/actions/add_records", "{}",
+                "POST /zones/acme.com/rrsets/%40/TXT/actions/remove_records", "{}"));
+        var zone = new DnsProviders.Hetzner(base, "t").zoneOf("app.acme.com");
+        zone.add(DnsRecord.of("acme.com", "TXT", "ours"));
+        called("POST /zones/acme.com/rrsets/%40/TXT/actions/add_records", "ours");
+        zone.add(a("app.acme.com", "2.2.2.2"));
+        called("POST /zones/acme.com/rrsets ", "\"name\":\"app\"", "2.2.2.2");
+        zone.remove(zone.at("acme.com").get(0));
+        called("POST /zones/acme.com/rrsets/%40/TXT/actions/remove_records", "{\"value\":\"\\\"theirs\\\"\"}");
+        assertTrue(calls.stream().noneMatch(c -> c.contains("set_records")), calls.toString());
     }
 
     @Test
-    void godaddy_puts_the_record_of_the_relative_name() throws Exception {
+    void godaddy_adds_with_a_patch_and_does_not_rewrite_the_neighbours() throws Exception {
         var base = start(Map.of(
                 "GET /domains/acme.com", "{\"domain\":\"acme.com\"}",
-                "GET /domains/acme.com/records/CNAME/shop", "[]",
-                "PUT /domains/acme.com/records/CNAME/shop", ""));
-        var result = new DnsProviders.GoDaddy(base, "k", "s").upsert("shop.acme.com", "lb.example.net");
-        assertTrue(result.contains("CNAME"), result);
-        assertTrue(calls.stream().anyMatch(c -> c.startsWith("PUT /domains/acme.com/records/CNAME/shop") && c.contains("lb.example.net")), calls.toString());
+                "GET /domains/acme.com/records/TXT/%40", "[{\"data\":\"ours\",\"ttl\":600},{\"data\":\"theirs\",\"ttl\":600}]",
+                "GET /domains/acme.com/records/CNAME/shop", "[{\"data\":\"lb.example.net\"}]",
+                "DELETE /domains/acme.com/records/CNAME/shop", "",
+                "PATCH /domains/acme.com/records", ""));
+        var zone = new DnsProviders.GoDaddy(base, "k", "s").zoneOf("acme.com");
+        zone.add(DnsRecord.of("shop.acme.com", "CNAME", "lb.example.net"));
+        called("PATCH /domains/acme.com/records", "\"name\":\"shop\"", "lb.example.net");
+        var texts = zone.at("acme.com");
+        assertEquals(false, zone.removable(texts.get(0), texts));
+        assertThrows(java.io.IOException.class, () -> zone.remove(texts.get(0)));
+        zone.remove(zone.at("shop.acme.com").get(0));
+        called("DELETE /domains/acme.com/records/CNAME/shop");
+        assertTrue(calls.stream().noneMatch(c -> c.startsWith("PUT")), calls.toString());
     }
 
     @Test

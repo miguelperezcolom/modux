@@ -77,7 +77,9 @@ public record UseCaseEntity(
          * A lookup: an answer with nothing in it (no result, every field empty) is a 404 — «it is not
          * there» — so a workflow step can take its whenNotFound way (look it up; not there, create it).
          */
-        boolean notFoundWhenEmpty
+        boolean notFoundWhenEmpty,
+        /** What it must do in concrete cases, in plain words: each one is a test of the custom zone. */
+        List<UseCaseScenarioEntity> scenarios
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-notFoundWhenEmpty callers and stores). */
@@ -102,7 +104,7 @@ public record UseCaseEntity(
                 timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
                 rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
                 decisionIds, policy, title, rowActionForAggregateId, projectId, description,
-                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, false);
+                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, false, null);
     }
 
     /** Backward-compatible constructor (pre-exposedAsSoap callers and stores). */

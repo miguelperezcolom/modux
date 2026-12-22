@@ -456,6 +456,20 @@ describe('models and their fields', () => {
       .toThrow(/ya tiene un campo/);
   });
 
+  it('empties the fields that held a deleted content type, and moves what a deleted store kept to the default one', () => {
+    const store = model({ models: [{ id: 'm-1', name: 'R', fields: [{ id: 'f-1', name: 'photo', type: 'file', contentTypeId: 'ct' }] }] });
+    apply(store, { kind: 'add-content-type', id: 'ct', name: 'Photo', boundedContextId: 'bc-res' } as never);
+    apply(store, { kind: 'add-content-store', id: 'cs', name: 'Media' } as never);
+    store.patch('contentTypes', 'ct', { contentStoreId: 'cs' });
+
+    apply(store, { kind: 'remove-content-store', id: 'cs' } as never);
+    expect(store.get('contentTypes', 'ct')?.contentStoreId ?? null).toBeNull();
+    apply(store, { kind: 'remove-content-type', id: 'ct' } as never);
+    const [field] = store.get('models', 'm-1')?.fields as Element[];
+    expect(field).toMatchObject({ name: 'photo', type: 'file' });
+    expect(field.contentTypeId ?? null).toBeNull();
+  });
+
   it('unlinks whoever used a deleted model as a viewmodel', () => {
     const store = model({
       models: [{ id: 'm-1', name: 'R' }],

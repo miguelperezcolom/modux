@@ -69,6 +69,12 @@ public record AllData(
         List<InteractionEntity> interactions,
         /** Code tables: code, description, active, sequence (and scope) in one entry each (X-03). */
         List<CodeTableEntity> codeTables,
+        /** Kinds of content the business keeps (files, images, videos) and their rules. */
+        List<ContentTypeEntity> contentTypes,
+        /** Where contents are kept, by name; each environment says what stands behind. */
+        List<ContentStoreEntity> contentStores,
+        /** Domains the system lives in, with the DNS records no deploy creates. */
+        List<DomainEntity> domains,
         /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
         List<FeatureSwitchEntity> featureSwitches
         ) {
@@ -146,6 +152,9 @@ public record AllData(
         urls = urls != null ? urls : List.of();
         interactions = interactions != null ? interactions : List.of();
         codeTables = codeTables != null ? codeTables : List.of();
+        contentTypes = contentTypes != null ? contentTypes : List.of();
+        contentStores = contentStores != null ? contentStores : List.of();
+        domains = domains != null ? domains : List.of();
         featureSwitches = featureSwitches != null ? featureSwitches : List.of();
     }
 }

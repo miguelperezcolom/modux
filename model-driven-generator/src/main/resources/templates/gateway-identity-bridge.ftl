@@ -91,6 +91,7 @@ public class IdentityBridge extends OncePerRequestFilter {
             return null;
         }
         var roles = Arrays.stream(parts[1].split(",")).filter(r -> !r.isBlank())
+                .filter(r -> !r.startsWith("GROUP_") && !r.startsWith("PERMISSION_"))
                 .map(r -> r.startsWith("ROLE_") ? r.substring(5) : r)
                 .map(r -> "\"" + json(r) + "\"").collect(Collectors.joining(","));
         var claims = "{\"sub\":\"" + json(parts[0]) + "\",\"preferred_username\":\"" + json(parts[0])

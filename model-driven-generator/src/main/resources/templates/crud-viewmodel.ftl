@@ -98,6 +98,8 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
     List<${field.gridClass}> ${field.name} = new ArrayList<>();
 
     <#continue>
+    <#elseif field.content??>
+    @io.mateu.uidl.annotations.FileUpload(storage = "${field.content.typeId}"<#if field.content.accept?has_content>, accept = "${field.content.accept?j_string}"</#if><#if field.content.maxBytes??>, maxBytes = ${field.content.maxBytes?c}L</#if>)
     <#elseif field.stereotype?? && field.stereotype?has_content>
     @io.mateu.uidl.annotations.Stereotype(io.mateu.uidl.data.FieldStereotype.${field.stereotype})
     <#elseif (field.primitiveType!"") == "json">
@@ -192,6 +194,8 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
         ${field.name} = fromJson(dto.${field.name}(), ${field.gridClass}.class);
         <#elseif field.isEnum>
         ${field.name} = dto.${field.name}() != null ? ${enumPackage}${field.name?cap_first}.valueOf(dto.${field.name}()) : null;
+        <#elseif field.content??>
+        ${field.name} = ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.in.ui.${module.name?lower_case?replace("[^a-z0-9]","",'r')?cap_first}ContentUploads.shown(dto.${field.name}());
         <#else>
         ${field.name}<#if field.type == "Entity">Id</#if> = dto.${field.name}<#if field.type == "Entity">Id</#if>();
         </#if>

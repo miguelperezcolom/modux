@@ -100,16 +100,17 @@ Each condition has:
 | **Description** | What the condition checks |
 | **Error message** | Message shown when the condition is violated |
 
-### BDD Tests
+### Scenarios
 
-Executable acceptance scenarios for this bounded context, written in Gherkin:
+What the context must do in concrete cases, when no single use case owns them (`bddScenarios`):
 
 | Field | Description |
 |---|---|
-| **Feature** | Feature file name or group |
+| **Id** | How its test is found again: keep it |
 | **Name** | Scenario name |
-| **Tags** | Gherkin tags (e.g. `@smoke`, `@regression`) |
-| **Steps** | Given / When / Then steps |
+| **Steps** | What happens, in plain words or as Given / When / Then |
+
+Each one becomes a test, exactly as the [scenarios of a use case](/manual/tests/).
 
 ## Modules
 

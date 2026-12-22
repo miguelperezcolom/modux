@@ -47,6 +47,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
       name: name(page),
       type: str(page.type),
       route: str(page.route),
+      layoutFile: str(page.layoutFile),
       modelId: str(page.modelId),
       modelName: str(store.get('models', str(page.modelId))?.name),
       listingQueryServiceId: str(page.listingQueryServiceId),
@@ -83,6 +84,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
         id: r.id,
         sourceFieldId: str(r.sourceFieldId),
         targetFieldId: str(r.targetFieldId),
+        ...ruleDetail(r),
       })),
       customCodeId: str(m.customCodeId),
     })),
@@ -119,6 +121,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
       id: ui.id,
       name: name(ui),
       boundedContextId: str(ui.boundedContextId),
+      path: typeof ui.path === 'string' ? ui.path : undefined,
       appIds: asList(ui.appIds),
       pageIds: asList(ui.pageIds),
       actorIds: asList(ui.actorIds),
@@ -188,6 +191,15 @@ function menu(items: Element[]): ModuxModel['uiApps'] extends (infer A)[]
     queryOperationId: str(item.queryOperationId),
     children: menu(nested(item.children) as Element[]),
   })) as never;
+}
+
+function ruleDetail(r: { [key: string]: unknown }) {
+  const all = nested(r.expressions), only = all[0];
+  return {
+    transform: str(only?.transform),
+    argument: only?.argument === undefined || only.argument === null ? undefined : String(only.argument),
+    complex: all.length > 1 || !!str(r.sourcePath) || !!str(r.targetPath) || !!str(only?.inputExpression) || !!str(only?.outputExpression) || undefined,
+  };
 }
 
 const buttons = (bar: Element[], where: string) => bar.map((b) => ({

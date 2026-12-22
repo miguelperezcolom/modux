@@ -63,7 +63,7 @@ public class SecurityConfig {
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
                 // service-to-service borders and the login dance itself
-                .requestMatchers("/v1/**", "/error", "/login/**", "/oauth2/**"<#if soap!false>, "/ws/**"</#if>).permitAll()
+                .requestMatchers("/v1/**", "/error", "/login/**", "/oauth2/**"<#if soap!false>, "/ws/**"</#if><#if contents!false>, "/contents/*/links/**"</#if>).permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(authCookie, org.springframework.security.oauth2.client.web.OAuth2LoginAuthenticationFilter.class)
             // the REST API is a machine border too: a caller with the IdP's JWT (another service, an
@@ -134,7 +134,7 @@ public class SecurityConfig {
                 // ACLs): machine identity, not an interactive session. Tighten with real
                 // credentials when the deployment needs it. /error stays open so a 401
                 // sendError keeps its status through the error re-dispatch.
-                .requestMatchers("/v1/**", "/error"<#if soap!false>, "/ws/**"</#if>).permitAll()
+                .requestMatchers("/v1/**", "/error"<#if soap!false>, "/ws/**"</#if><#if contents!false>, "/contents/*/links/**"</#if>).permitAll()
                 .anyRequest().authenticated())
             .addFilterBefore(authCookie, org.springframework.security.web.authentication.www.BasicAuthenticationFilter.class)
             // Browser: form login (it signs the user in for every service). Agents and APIs: HTTP Basic.
@@ -193,6 +193,11 @@ public class SecurityConfig {
         if (access != null && access.get("roles") instanceof java.util.Collection<?> roles) {
             roles.forEach(r -> authorities.add(new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_" + r)));
         }
+<#if contents!false>
+        // who sees each content may depend on these
+        authorities.addAll(ModuxAuthCookie.claimed(jwt.getClaims().get("groups"), "GROUP_"));
+        authorities.addAll(ModuxAuthCookie.claimed(jwt.getClaims().get("permissions"), "PERMISSION_"));
+</#if>
         var name = jwt.getClaimAsString("preferred_username");
         return new org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken(
                 jwt, authorities, name != null ? name : jwt.getSubject());

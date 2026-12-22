@@ -11,6 +11,7 @@ import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 
@@ -44,7 +45,14 @@ public class Deployer {
     private final Consumer<String> log;
     private final Function<String, String> env;
 
+    private final Function<String, DnsProviders.DnsProvider> dns;
+
     public Deployer(Shell shell, Consumer<String> log, Function<String, String> env) {
+        this(shell, log, env, name -> DnsProviders.forName(name, env));
+    }
+
+    Deployer(Shell shell, Consumer<String> log, Function<String, String> env, Function<String, DnsProviders.DnsProvider> dns) {
+        this.dns = dns;
         this.shell = shell;
         this.log = log;
         this.env = env;
@@ -71,7 +79,7 @@ public class Deployer {
         if ("DOCKER".equals(target.path("target").asText())) {
             return docker(output, target, settings);
         }
-        return kubernetes(output, target, settings);
+        return kubernetes(output, targets, target, settings);
     }
 
     private List<String> docker(Path output, JsonNode target, Settings settings) throws IOException, InterruptedException {
@@ -223,7 +231,7 @@ public class Deployer {
         return s == null || s.isBlank();
     }
 
-    private List<String> kubernetes(Path output, JsonNode target, Settings settings) throws IOException, InterruptedException {
+    private List<String> kubernetes(Path output, JsonNode targets, JsonNode target, Settings settings) throws IOException, InterruptedException {
         var context = target.path("context").asText();
         var namespace = target.path("namespace").asText();
         var kind = context.startsWith("kind-") ? context.substring("kind-".length()) : null;
@@ -256,6 +264,7 @@ public class Deployer {
                     "--from-literal=password=" + password, "--from-literal=auth=" + auth), output, null);
             log.accept("Modux: created secret " + secret);
         }
+        contentSecrets(target, kubectl, namespace, output);
         var manifest = Files.readString(output.resolve(target.path("manifest").asText())).replace("__TAG__", settings.tag());
         log.accept("Modux: applying " + target.path("manifest").asText() + " to " + context + "/" + namespace);
         shell.run(concat(kubectl, "apply", "-f", "-"), output, manifest);
@@ -274,19 +283,69 @@ public class Deployer {
             return urls;
         }
         var address = ingressAddress(kubectl, namespace, output);
-        var provider = target.path("dnsProvider").asText(null);
         for (var host : hosts) {
             var h = host.asText();
             urls.add("https://" + h);
             if (resolvesTo(h, address)) {
                 log.accept("Modux: " + h + " already resolves to " + address);
-            } else if (provider == null || provider.isBlank()) {
-                log.accept("Modux: WARNING: " + h + " does not resolve to " + address + " and the environment has no dnsProvider");
             } else {
-                log.accept("Modux: DNS " + DnsProviders.forName(provider, env).upsert(h, address));
+                point(h, address, targets, target);
             }
         }
         return urls;
+    }
+
+    /**
+     * Points a host at the ingress. Only a record modux created is changed: with one of somebody
+     * else's there, the deploy says so and leaves it.
+     */
+    private void point(String host, String address, JsonNode targets, JsonNode target) throws IOException, InterruptedException {
+        var provider = Dns.providerOf(host, targets, target);
+        if (provider.isEmpty()) {
+            log.accept("Modux: WARNING: " + host + " does not resolve to " + address + " and neither the environment nor a domain says its dnsProvider");
+            return;
+        }
+        var zone = dns.apply(provider.get()).zoneOf(host);
+        var plan = DnsPlan.of(zone, Dns.ownerOf(targets), List.of(DnsRecord.of(host, DnsProviders.recordType(address), address)),
+                Set.of(), false);
+        for (var step : plan.steps()) {
+            switch (step.what()) {
+                case ADD -> log.accept("Modux: DNS " + host + " → " + address + " (" + provider.get() + ", zone " + zone.name() + ")");
+                case CONFLICT -> log.accept("Modux: WARNING: DNS " + host + " is left alone: modux did not create «" + step.against()
+                        + "». To let modux look after it, remove that record and deploy again; or point it to " + address + " yourself");
+                case KEPT, NOT_OURS -> log.accept("Modux: DNS " + host + " already points to " + address + " (" + provider.get() + ")");
+                default -> { }
+            }
+        }
+        plan.apply(false);
+    }
+
+    /**
+     * The keys of the content stores (files, images, videos). The store installed with the system gets
+     * random ones, once. A provider's cannot be made up: without them the deploy stops before applying
+     * the manifest, saying how to create them.
+     */
+    private void contentSecrets(JsonNode target, List<String> kubectl, String namespace, Path output)
+            throws IOException, InterruptedException {
+        for (var secret : target.path("providedContentSecrets")) {
+            try {
+                shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret.asText()), output, null);
+            } catch (IOException missing) {
+                throw new IOException("The content store's provider keys are missing. Create them with: kubectl -n " + namespace
+                        + " create secret generic " + secret.asText() + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
+            }
+        }
+        var own = target.path("contentSecret").asText("");
+        if (own.isEmpty()) return;
+        try {
+            shell.run(concat(kubectl, "-n", namespace, "get", "secret", own), output, null);
+        } catch (IOException missing) {
+            var random = new SecureRandom();
+            shell.run(concat(kubectl, "-n", namespace, "create", "secret", "generic", own,
+                    "--from-literal=access-key=" + HexFormat.of().formatHex(random.generateSeed(10)),
+                    "--from-literal=secret-key=" + HexFormat.of().formatHex(random.generateSeed(24))), output, null);
+            log.accept("Modux: created secret " + own);
+        }
     }
 
     /** The public address of the ingress, once the controller publishes it. */

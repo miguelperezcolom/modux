@@ -49,6 +49,8 @@ export interface UseCaseRef {
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
+  /** What it must do in concrete cases, in plain words: each one is a test. */
+  scenarios?: { id: string; name?: string; text?: string }[];
   /** The request/command model this use case receives. */
   inputModelId?: string;
   /** The result model it returns. */
@@ -745,6 +747,8 @@ export interface MockupRef {
 
 export interface UiPageRef {
   id: string;
+  /** Drawn in Mateu's visual editor: its file under specs/ui of the model. */
+  layoutFile?: string;
   name: string;
   type?: string;
   route?: string;
@@ -875,6 +879,34 @@ export interface ServiceRef {
   urlIds?: string[];
 }
 
+/** A field of a model: a basic type, or a reference to exactly one other thing. */
+export interface ModelFieldRef {
+  id: string;
+  name: string;
+  type?: string;
+  contentTypeId?: string;
+  required?: boolean;
+  collection?: boolean;
+  /** What it refers to, when it is not a basic type. */
+  ref?: { kind: 'model' | 'enum' | 'value-object' | 'entity'; id: string };
+}
+
+/** What fills one field of the target: a field of the source, transformed or not. */
+export interface MappingRuleRef {
+  id: string;
+  sourceFieldId?: string;
+  targetFieldId?: string;
+  transform?: string;
+  argument?: string;
+  /** It goes through nested models, has conditions or code: more than a panel row can say. */
+  complex?: boolean;
+}
+
+/** One DNS record a domain needs. It has no id: it is its place in the list. */
+export interface DnsRecordRef { name?: string; type?: string; value?: string; purpose?: string }
+export interface DomainRef { id: string; name: string; provider?: string; records?: DnsRecordRef[] }
+export interface UiShellRef { id: string; name: string; title?: string; url?: string; designSystem?: string; serviceIds?: string[] }
+
 /** A URL: an address the system answers at, served by services. */
 export interface UrlRef {
   id: string;
@@ -903,14 +935,18 @@ export interface ModuxModel {
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
-  models?: { id: string; name: string; fields?: { id: string; name: string; type?: string }[] }[];
+  models?: { id: string; name: string; fields?: ModelFieldRef[] }[];
+  /** Kinds of content (a signed contract, a photo, a video) the `file` fields hold. */
+  contentTypes?: { id: string; name: string; boundedContextId?: string; contentStoreId?: string }[];
+  /** Where contents are kept; each environment says what is behind the name. */
+  contentStores?: { id: string; name: string }[];
   modelMappings?: {
     id: string;
     name: string;
     sourceModelId?: string;
     targetModelId?: string;
     /** Field-to-field rules, drawn as thin edges between the two fields. */
-    rules?: { id: string; sourceFieldId?: string; targetFieldId?: string }[];
+    rules?: MappingRuleRef[];
     /** The hand-written code this mapping delegates to. */
     customCodeId?: string;
   }[];
@@ -947,7 +983,7 @@ export interface ModuxModel {
   /** Legacy sagas awaiting their fusion into workflows (the migrate button counts them). */
   sagas?: { id: string; name: string }[];
   /** Enumerations: data types, like models. */
-  enums?: { id: string; name: string }[];
+  enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */
   gateways?: { id: string; name: string }[];
   /** Code boundedContexts: how each bounded context DISTRIBUTES its elements into buildable units. */
@@ -966,12 +1002,22 @@ export interface ModuxModel {
   areas?: AreaRef[];
   /** URLs on the distribution map — services declare which ones they answer at. */
   urls?: UrlRef[];
+  /** DNS domains: who serves each one, and the records it needs beyond the hosts of its URLs. */
+  domains?: DomainRef[];
+  /** The page a person opens, federating the UIs of several services. */
+  uiShells?: UiShellRef[];
+  /** Settings per level (everybody, a group, a unit, a user) that rules and forms read. */
+  featureSwitches?: { id: string; name: string; boundedContextId?: string; type?: string; defaultValue?: string }[];
+  /** Tables of codes (countries, reasons): data somebody maintains. */
+  codeTables?: { id: string; name: string; boundedContextId?: string; fields?: { id: string; name: string; type?: string }[] }[];
   relations: ContextMapRelation[];
   /** Declared human interfaces (the UI twin of an API), realized by apps and pages. */
   uis?: {
     id: string;
     name: string;
     boundedContextId?: string;
+    /** Where it is mounted: «» or «/backoffice». */
+    path?: string;
     appIds?: string[];
     pageIds?: string[];
     actorIds?: string[];

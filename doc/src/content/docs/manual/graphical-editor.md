@@ -390,12 +390,28 @@ shown as the server sends them. Keyboard shortcuts are the same in both language
   services, events…), names wrapped over several lines, and black connections that curve
   slightly at bends and hop where they cross.
 
-  **Any system can be described there, not only what modux builds.** Besides modux's own
-  elements, the palette carries every ArchiMate element modux has no concept for — grouped by
-  layer (business, application, technology, physical, motivation, strategy, implementation,
-  location): a database or cache is *System software*, a topic an *Artifact*, a server a *Node*,
-  plus business processes, data objects, requirements, capabilities… They are documentation:
-  stored one file each in `archimateElements/`, drawn in Archi's layer colours, and they generate
+  **Every element of the model has a box, and every relation a line.** Contexts, aggregates,
+  models, enumerations, use cases, query services, UI shells, interfaces, apps, pages, mockups,
+  services, URLs, DNS domains… *Show detail* lists what is inside one: fields, a menu, records.
+  Its properties edit it: the entries of a menu, the buttons and the model of a page, the type
+  of each field, the records of a domain. The magic connector wires them (a page to the use case its
+  button fires, a use case to its input or output model, a model to another one), and **Del** on a
+  line undoes that in the model. The few lines that follow from something else, such as the
+  domain an address belongs to, say so instead.
+
+  **A page is wired from the view.** A line from an app to a use case gives it a page of its own: a
+  form for the use case's input, a button that fires it and a menu entry that opens it. The
+  properties of a page list its forms, lists and buttons, with what each one shows or fires. When the
+  form's model is not the use case's input, a mapping says field by field where each value comes
+  from: as it is, or through a [transformation](/manual/model-mappings/#transformations). The
+  mapping that makes a use case's result out of its input is edited in the use case. Buttons in a
+  page's bars generate nothing; the panel says so and moves them into the content.
+
+  **The palette tells building from documenting.** *Build* has what modux generates something from.
+  *Document* has what is only drawn, to explain or to communicate: notes, groups and the usual
+  ArchiMate concepts around a system (a business process, a node, a database as *System
+  software*, a goal, a requirement). *All of ArchiMate* unfolds the rest, by layer. Those concepts are
+  stored one file each in `archimateElements/`, drawn in Archi's layer colours, and generate
   no code. Lines follow the same idea: the magic connector offers what a line *means* to modux
   (a CRUD API, a flow, who implements an API operation…) and, past that, **any ArchiMate
   relation** Archi's relationship matrix allows between the two ends; arming a relation in the

@@ -18,6 +18,6 @@ pkill -f "${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
 <#if shells?has_content>
 pkill -f "api-gateway-1.0.0.jar" 2>/dev/null || true
 </#if>
-docker rm -f $PRE-postgres $PRE-kafka <#if localIdp>$PRE-keycloak </#if>>/dev/null 2>&1 || true
+docker rm -f $PRE-postgres $PRE-kafka <#if localIdp>$PRE-keycloak </#if><#if contentStores?has_content>$PRE-content-store </#if>>/dev/null 2>&1 || true
 
 echo "<#if uiEs>Sistema parado (los logs quedan en .up-*.log).<#else>System stopped (the logs stay in .up-*.log).</#if>"

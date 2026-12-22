@@ -1,7 +1,10 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.integrationevent.vo.IntegrationEventSerializationFormat;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.IntegrationEventEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEntity;
@@ -46,6 +49,17 @@ public final class EventFormatRules {
                     return names.stream();
                 }).collect(Collectors.toSet());
         for (var element : elements) {
+            if (element instanceof IntegrationEventEntity declared && declared.serializationFormat() != null
+                    && declared.serializationFormat() != IntegrationEventSerializationFormat.JSON) {
+                findings.add(new LintFinding("event-format", LintSeverity.WARNING, "IntegrationEventEntity", declared.id(), declared.name(),
+                        "serializationFormat '" + declared.serializationFormat() + "' has no effect: it travels as JSON. For AVRO,"
+                                + " publish the domain event itself (integration: true)."));
+            }
+            if (element instanceof DeploymentEntity deployment && deployment.environments() != null) {
+                deployment.environments().stream().filter(e -> e.schemaRegistryUrl() != null && e.schemaRegistryUrl().matches("[^/]*//[^/]*@.*"))
+                        .forEach(e -> findings.add(new LintFinding("event-format", LintSeverity.ERROR, "DeploymentEntity", deployment.id(), e.environment(),
+                                "schemaRegistryUrl carries a user or a password: they go in the Secret {project}-schema-registry, never in the model.")));
+            }
             if (!(element instanceof DomainEventEntity event)) continue;
             var format = AvroSchemas.formatOf(event, project);
             if (!FORMATS.contains(format)) {

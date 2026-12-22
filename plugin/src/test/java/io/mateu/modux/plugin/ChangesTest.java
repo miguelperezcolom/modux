@@ -1,0 +1,83 @@
+package io.mateu.modux.plugin;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class ChangesTest {
+
+    private static final String CATALOG = """
+            {"services":[{"name":"Sales","owner":"Team A"},{"name":"Billing","owner":"Team B"}],
+             "apis":[{"service":"Sales","useCase":"Sell","method":"POST","path":"/v1/sell"}],
+             "topics":{"sold":{"event":"Sold","producers":["Sales"],"consumers":["Billing (subscription OnSold)"]}},
+             "dependencies":[{"from":"Billing","fromKind":"service","to":"Sales","toKind":"service","kind":"calls","via":"Sell"}],
+             "aggregates":[]}""";
+
+    @TempDir Path dir;
+    private Path model;
+    private Path system;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        model = Files.createDirectories(dir.resolve("modux"));
+        system = dir.resolve("out");
+        Files.createDirectories(system.resolve("docs/avro"));
+        Files.writeString(system.resolve("docs/avro/Sold.avsc"), "{}");
+        catalog(CATALOG);
+    }
+
+    private void catalog(String json) throws Exception {
+        Files.writeString(system.resolve("docs/catalog.json"), json);
+    }
+
+    private Changes changes() throws Exception {
+        return Changes.of(model, system);
+    }
+
+    @Test
+    void whatBreaksWaitsForARecordThatSaysWhyAndWho() throws Exception {
+        assertNull(changes().baseline());
+        changes().release("1.0");
+        assertTrue(Files.exists(model.resolve("schemas/avro/Sold.avsc")));
+        assertEquals(List.of(), changes().items());
+
+        // the event is gone, with its consumer; the path moved
+        catalog(CATALOG.replaceAll("\"topics\":\\{.*?]}}", "\"topics\":{}").replace("/v1/sell", "/v2/sell"));
+        var pending = changes().pending();
+        assertEquals(List.of("api Sales Sell: moved from POST /v1/sell to POST /v2/sell",
+                "event Sold: no longer published (was on sold)"), pending.stream().map(Changes.Item::key).toList());
+        pending.forEach(i -> assertEquals(List.of("Billing (Team B)"), i.affects()));
+        assertThrows(IllegalStateException.class, () -> changes().release("2.0"));
+
+        var record = changes().record("new-api");
+        // started, not accepted: nobody has said why
+        assertEquals(2, changes().pending().size());
+        Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: \"Billing | reads v2\"").replace("approvedBy: []", "approvedBy: [Team B]"));
+        assertEquals(List.of(), changes().pending());
+        assertThrows(java.nio.file.FileAlreadyExistsException.class, () -> changes().record("new-api"));
+
+        var released = changes().release("2.0");
+        assertTrue(Files.exists(released.resolve("new-api.yaml")));
+        assertFalse(Files.exists(record));
+        var log = Files.readString(released.resolve("changes.md"));
+        List.of("# Changes in 2.0", "| Billing (Team B) | new-api.yaml |", "(approved by Team B)")
+                .forEach(t -> assertTrue(log.contains(t), log));
+        assertEquals(List.of(), changes().items());
+    }
+
+    @Test
+    void aNameCannotLeaveItsFolder() {
+        assertThrows(IllegalArgumentException.class, () -> changes().release("../x"));
+        assertThrows(IllegalArgumentException.class, () -> changes().record("a/b"));
+    }
+}

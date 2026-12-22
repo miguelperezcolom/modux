@@ -171,3 +171,21 @@ Both sides come from the same model, so the test catches what the generator or a
 breaks — a path, an auth setting, a DTO type — in `mvn test`, before any environment. The
 declared `testDouble` behaviours stay out of its way: the sample arguments don't match their
 conditions, so each operation gets the default sample answer.
+
+## Pact files
+
+That test says the adapter and the double agree. Whether the **real** system does is for its owners to
+check, and `docs/pacts/{gateway}.json` is what to hand them: a [Pact](https://docs.pact.io/) file
+(specification 3) with each operation, the call as the adapter makes it and the fields it reads from
+the answer. Values are examples; the types are what has to hold. It carries no credentials.
+
+They verify it with any Pact tool, for instance against a running copy of their system:
+
+```bash
+docker run --rm --network host -e PACT_DO_NOT_TRACK=true -v "$PWD:/pacts" pactfoundation/pact-cli \
+  verify /pacts/crm.json --provider-base-url http://localhost:9090
+```
+
+Each operation asks for the state `{operation} can be answered`: the data that has to exist for it.
+
+Modux does not verify the pacts other teams write against your services yet.

@@ -26,7 +26,7 @@ import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
-type ViewMember = { id: string; x: number; y: number; w: number; h: number; fill?: string };
+type ViewMember = { id: string; x: number; y: number; w: number; h: number; fill?: string; open?: boolean };
 
 /**
  * The view document (§12): self-contained members + geometry. The Archi shell wants members with
@@ -42,8 +42,9 @@ interface ViewDoc {
 
 /** Paths from here are relative to the model root: the host is already rooted there. */
 const ROOT = '';
-const DEFAULT_W = 200;
-const DEFAULT_H = 110;
+/** Archi's default element size, the same the palette drops elements at. */
+const DEFAULT_W = 120;
+const DEFAULT_H = 55;
 
 @customElement('modux-archi-ide')
 export class ModuxArchiIde extends LitElement {
@@ -130,6 +131,7 @@ export class ModuxArchiIde extends LitElement {
         w: size?.w ?? DEFAULT_W,
         h: size?.h ?? DEFAULT_H,
         ...(geom.fills?.[id] ? { fill: geom.fills[id] } : {}),
+        ...(geom.expanded?.includes(id) ? { open: true } : {}),
       };
     });
   }
@@ -214,6 +216,7 @@ export class ModuxArchiIde extends LitElement {
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
       const fills: Record<string, string> = {};
+      const expanded = this.members.filter((m) => m.open).map((m) => m.id);
       for (const m of this.members) {
         nodes[m.id] = { x: m.x, y: m.y };
         sizes[m.id] = { w: m.w, h: m.h };
@@ -223,7 +226,11 @@ export class ModuxArchiIde extends LitElement {
         viewId: this.doc.viewId,
         ...(this.doc.name ? { name: this.doc.name } : {}),
         memberIds: this.members.map((m) => m.id),
-        geometry: { nodes, edges: {}, sizes, ...(Object.keys(fills).length ? { fills } : {}) },
+        geometry: {
+          nodes, edges: {}, sizes,
+          ...(Object.keys(fills).length ? { fills } : {}),
+          ...(expanded.length ? { expanded } : {}),
+        },
       };
       await writeView(bridge, stringify(this.doc));
       await this.fs.commit();

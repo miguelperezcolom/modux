@@ -87,6 +87,12 @@ export const PAGE_COMMANDS: Record<string, Handler> = {
     store.patch('pages', page.id, { route: command.path });
   },
 
+  /** Who draws the page: Mateu's visual editor, in this file under specs/ui, or modux (none). */
+  'set-page-layout': (store, command) => {
+    const page = mustGet(store, 'pages', command.pageId, 'store.kind.page');
+    store.patch('pages', page.id, { layoutFile: command.file || null });
+  },
+
   'set-page-model': (store, command) => {
     const page = mustGet(store, 'pages', command.pageId, 'store.kind.page');
     if (command.modelId) mustGet(store, 'models', command.modelId, 'store.kind.model');

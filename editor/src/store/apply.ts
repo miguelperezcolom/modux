@@ -23,6 +23,7 @@ import { PLATFORM_COMMANDS } from './commands/platform.js';
 import { READSIDE_COMMANDS } from './commands/readside.js';
 import { DESCRIBE_COMMANDS, RENAME_COMMANDS } from './commands/rename.js';
 import { RETYPE_COMMANDS } from './commands/retype.js';
+import { SURFACE_COMMANDS } from './commands/surface.js';
 import { UI_COMMANDS } from './commands/ui-wiring.js';
 import { WORKFLOW_COMMANDS } from './commands/workflows.js';
 import type { Changes, ModelStore } from './store.js';
@@ -40,6 +41,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...READSIDE_COMMANDS,
   ...CRUD_COMMANDS,
   ...UI_COMMANDS,
+  ...SURFACE_COMMANDS,
   ...RENAME_COMMANDS,
   ...DESCRIBE_COMMANDS,
   ...RETYPE_COMMANDS,

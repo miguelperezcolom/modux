@@ -116,7 +116,9 @@ The hosts of an environment are:
 
 For each host the deploy reads the ingress' public address. A host that already resolves there
 (a wildcard record, say) is left alone; otherwise the environment's `dnsProvider` gets an A
-record (AAAA for IPv6, CNAME for a host name) in the zone that serves it, found by suffix. The
+record (AAAA for IPv6, CNAME for a host name) in the zone that serves it, found by suffix. A host
+that somebody else already points elsewhere is left as it is, with a warning: see
+[modux is a guest in your DNS](#modux-is-a-guest-in-your-dns). The
 credentials come from the environment, never from the model:
 
 | `dnsProvider` | Variables |
@@ -125,6 +127,52 @@ credentials come from the environment, never from the model:
 | `CLOUDFLARE` | `CLOUDFLARE_API_TOKEN` (Zone · DNS · Edit); records are not proxied |
 | `HETZNER` | `HCLOUD_TOKEN` (the Cloud API, which now hosts Hetzner DNS) |
 | `GODADDY` | `GODADDY_API_KEY`, `GODADDY_API_SECRET` |
+
+### The records a domain needs
+
+A domain needs more than its hosts: mail, SPF, a verification for a search engine. Those go in
+`domains/`:
+
+```yaml
+# domains/acme.yaml
+id: acme
+name: acme.com
+provider: NETLIFY          # none: modux prints the records for somebody to create by hand
+records:
+  - { type: MX, value: 10 mail.acme.com, purpose: mail }
+  - { type: TXT, value: v=spf1 include:mail.acme.com -all }
+  - { name: _dmarc, type: TXT, value: v=DMARC1; p=quarantine }
+```
+
+`name` is relative to the domain (`@` or none is the domain itself) and `type` is `A`, `AAAA`,
+`CNAME`, `MX` or `TXT`. The hosts of the `urls/` are not listed here: the deploy points them.
+
+After generating:
+
+```bash
+mvn modux:dns                                # only shows what is missing
+mvn modux:dns -Dmodux.apply                  # adds it
+mvn modux:dns -Dmodux.apply -Dmodux.prune    # and removes what modux added and is no longer in the model
+```
+
+### modux is a guest in your DNS
+
+The zone is yours, and modux only adds to it:
+
+- Every record modux creates gets a mark next to it, a TXT at `_modux.<domain>` that says which
+  project it belongs to. **A record without that mark is never changed nor removed**, not even
+  when its value is the one the model asks for.
+- When the model wants something that contradicts a record of yours (another MX, another SPF, an
+  address for a host that already has one), modux touches nothing in that domain and tells you.
+- Taking a record out of the model does not delete it: that needs `-Dmodux.prune`, and only
+  reaches the ones carrying this project's mark.
+
+Hosts pointed by a version of modux older than this rule have no mark, so they count as yours. They
+keep working; if their address changes, the deploy warns instead of moving them. Delete the old
+record once and the next deploy creates it with its mark.
+
+GoDaddy's API replaces all the records of a name and type at once. There, modux refuses to remove
+one that shares its name and type with a record of yours.
 
 An environment without `ingressDomain` publishes nothing: the deploy prints the
 `kubectl port-forward` that reaches it.
