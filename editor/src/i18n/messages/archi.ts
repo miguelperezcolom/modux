@@ -141,6 +141,8 @@ export const en = {
 
   // Palette
   'archi.palette.title': 'Palette',
+  'archi.palette.searchPlaceholder': 'Search…',
+  'archi.palette.noMatches': 'Nothing in the palette matches “{query}”',
   'archi.palette.tools': 'Tools',
   'archi.palette.relations': 'Relations',
   'archi.palette.stickyHint': 'Shift = sticky',
@@ -381,6 +383,8 @@ export const es: Record<keyof typeof en, string> = {
   'archi.tree.addToViewHint': '{name} — arrastra al lienzo (o doble click) para añadirlo a la vista',
 
   'archi.palette.title': 'Paleta',
+  'archi.palette.searchPlaceholder': 'Buscar…',
+  'archi.palette.noMatches': 'Nada en la paleta coincide con «{query}»',
   'archi.palette.tools': 'Herramientas',
   'archi.palette.relations': 'Relaciones',
   'archi.palette.stickyHint': 'Shift = fija',

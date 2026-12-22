@@ -262,6 +262,9 @@ type Tool =
   | { kind: 'place'; el: ElementTool }
   | { kind: 'connect'; rel: string | null }; // rel null = magic connector
 
+/** For searching: no case, no accents. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 const TREE_MIN_KEY = 'modux-archi-tree-min';
 const readTreeMin = () => { try { return localStorage.getItem(TREE_MIN_KEY) === '1'; } catch { return false; } };
 
@@ -352,6 +355,7 @@ export class ArchiShell extends LitElement {
   @state() private collapsed = new Set<string>();
   @state() private tab: 'main' | 'appearance' | 'properties' = 'main';
   @state() private treeQuery = '';
+  @state() private paletteQuery = '';
   /** The catalog is minimised to a strip. A preference of the person, so it holds across views. */
   @state() private treeMin = readTreeMin();
   @state() private paletteWidth = 236;
@@ -430,7 +434,10 @@ export class ArchiShell extends LitElement {
     .treetoggle:focus-visible { outline: 2px solid #2563eb; }
     .tree.min { align-items: center; padding-top: 6px; gap: 8px; }
     .tree.min span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; cursor: pointer; }
-    .tree .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
+    .palette .treesearch { margin: 6px 8px 0; }
+    .palette .pempty { padding: 14px 10px; color: #64748b; }
+    .tree .treesearch, .palette .treesearch { flex: none; }
+    .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
     .row.sel { background: #d6e4ff; box-shadow: inset 2px 0 0 #3b82f6; }
@@ -1298,7 +1305,8 @@ export class ArchiShell extends LitElement {
   }
   /** A collapsible palette section (click the header to fold), like Archi's palette. */
   private palGroup(key: string, label: string, body: unknown, extra = '') {
-    const collapsed = this.collapsed.has('pal:' + key);
+    // a search looks inside the folded groups too
+    const collapsed = !this.paletteQuery.trim() && this.collapsed.has('pal:' + key);
     return html`
       <div class="pgroup pfold" @click=${() => this.toggle('pal:' + key)}>
         <span class="ptw">${collapsed ? '▶' : '▼'}</span>${label}${extra ? html`<span class="pnote">${extra}</span>` : nothing}
@@ -1342,25 +1350,35 @@ export class ArchiShell extends LitElement {
   };
   private renderPalette() {
     const magicOn = this.tool.kind === 'connect' && this.tool.rel === null;
+    const q = plain(this.paletteQuery.trim());
+    // by its name or its group's: «dominio» lists the whole domain
+    const matches = (label: string, group: string) => plain(label).includes(q) || plain(group).includes(q);
+    const relGroup = t('archi.palette.relations'), extrasGroup = t(PALETTE_GROUP_KEY.extras);
+    const rels = REL_TYPES.filter((rel) => matches(relLabel(rel), relGroup));
+    const elements = (tools: ElementTool[], group: string) => tools.filter((el) => matches(toolLabel(el), group));
+    const groups = ELEMENT_GROUPS.map((g) => ({ g, label: t(PALETTE_GROUP_KEY[g]) }))
+      .map(({ g, label }) => ({ g, label, items: elements(ELEMENT_TOOLS.filter((el) => el.group === g), label) }));
+    const extras = elements(EXTRA_TOOLS, extrasGroup);
+    if (q && !rels.length && !extras.length && groups.every((x) => !x.items.length))
+      return html`<div class="pempty">${t('archi.palette.noMatches', { query: this.paletteQuery.trim() })}</div>`;
     return html`
+      ${q ? nothing : html`
       <div class="pgroup">${t('archi.palette.tools')}</div>
       <div class="pgrid">
         <div class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">${t('archi.tool.select')}</span></div>
         <div class="pitem ${magicOn ? 'on' : ''}" @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel: null }, e)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">${t('archi.tool.magicConnector')}</span></div>
-      </div>
+      </div>`}
 
-      ${this.palGroup('rel', t('archi.palette.relations'), REL_TYPES.map((rel) => {
+      ${rels.length ? this.palGroup('rel', relGroup, rels.map((rel) => {
         const on = this.tool.kind === 'connect' && this.tool.rel === rel;
         const label = relLabel(rel);
         return html`<div class="pitem ${on ? 'on' : ''}" title=${label} @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel }, e)}>${this.relPreview(rel)}<span class="lbl">${label}</span></div>`;
-      }))}
+      })) : nothing}
 
-      ${ELEMENT_GROUPS.map((g, i) => {
-        const items = ELEMENT_TOOLS.filter((el) => el.group === g);
-        return items.length ? this.palGroup('el:' + g, t(PALETTE_GROUP_KEY[g]), items.map((el) => this.elItem(el)), i === 0 ? t('archi.palette.stickyHint') : '') : nothing;
-      })}
+      ${groups.map(({ g, label, items }, i) => items.length
+        ? this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)), i === 0 && !q ? t('archi.palette.stickyHint') : '') : nothing)}
 
-      ${this.palGroup('extras', t(PALETTE_GROUP_KEY.extras), EXTRA_TOOLS.map((el) => this.elItem(el)))}
+      ${extras.length ? this.palGroup('extras', extrasGroup, extras.map((el) => this.elItem(el))) : nothing}
     `;
   }
 
@@ -1765,7 +1783,10 @@ export class ArchiShell extends LitElement {
 
       <div class="panel palette">
         <div class="presize" title=${t('archi.palette.resizeHint')} @pointerdown=${this.startPaletteResize}></div>
-        <header>${t('archi.palette.title')}</header><div class="body">${this.renderPalette()}</div>
+        <header>${t('archi.palette.title')}</header>
+        <input class="treesearch" type="search" placeholder=${t('archi.palette.searchPlaceholder')} .value=${this.paletteQuery}
+          @input=${(e: Event) => (this.paletteQuery = (e.target as HTMLInputElement).value)} />
+        <div class="body">${this.renderPalette()}</div>
       </div>
 
       ${this.hasProps ? html`<div class="panel props">
