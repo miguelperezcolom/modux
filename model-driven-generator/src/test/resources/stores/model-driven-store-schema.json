@@ -1357,6 +1357,12 @@
         "cacheProvider" : {
           "$ref" : "#/$defs/CacheProvider"
         },
+        "ciChecksOff" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
         "cicdProvider" : {
           "type" : "string"
         },

@@ -192,7 +192,8 @@ To keep the generated zone honest, every generated file's SHA-256 is recorded in
 | File | Description |
 |---|---|
 | `docker-compose.yml` | Project root; one entry per service plus Postgres and Kafka |
-| `.github/workflows/ci.yml` | Project root; builds and tests each service |
+| `.github/workflows/ci.yml` | Project root; builds and tests each service and runs the quality checks (actions pinned by commit, read-only token) |
+| `.modux/quality/`, `.spectral.yaml`, `.gitleaks.toml` | The checks of the CI workflow and their configuration; `sh .modux/quality/check.sh` runs them locally |
 | `terraform/main.tf` | Project root; Terraform skeleton |
 | `{service}/Dockerfile` | Multi-stage image per service |
 | `{service}/k8s/{service}.yaml` | Kubernetes Deployment + Service + optional HPA |

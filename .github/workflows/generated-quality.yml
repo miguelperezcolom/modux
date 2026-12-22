@@ -168,9 +168,10 @@ jobs:
           retention-days: 14
 
   supply-chain:
-    # A CycloneDX SBOM for every generated project (generated-quality/sbom.sh), and gitleaks on every
-    # generated tree (generated-quality/security/scan.sh, secrets only), with a planted token it must catch.
-    name: SBOM and secrets of the generated projects
+    # A CycloneDX SBOM for every generated project (generated-quality/sbom.sh), gitleaks on every
+    # generated tree (generated-quality/security/scan.sh, secrets only) with a planted token it must
+    # catch, and actionlint on the CI workflow each generated project gets.
+    name: SBOM, secrets and CI workflow of the generated projects
     # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
     runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 30
@@ -203,6 +204,17 @@ jobs:
 
       - name: gitleaks
         run: ONLY=secrets generated-quality/security/scan.sh "$OUT"
+
+      - name: actionlint on the CI workflow of every generated project
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$RUNNER_TEMP/actionlint.tgz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          find "$OUT" -path '*/out/.github/workflows/*.yml' -print0 | xargs -0 "$RUNNER_TEMP/actionlint" -color -shellcheck=
 
       - name: Reports
         if: always()
