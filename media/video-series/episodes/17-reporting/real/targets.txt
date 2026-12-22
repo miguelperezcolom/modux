@@ -1,0 +1,6 @@
+We acknowledge reports within 72 hours, assess severity with CVSS, and aim to ship a fixed
+release within **7 days for critical, 30 days for high and 90 days for medium** issues (low:
+the next convenient release). Fixes are prepared in a private advisory, which is published
+(with a CVE where one applies) once the release is out. We credit reporters unless they ask
+us not to.
+

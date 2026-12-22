@@ -83,7 +83,14 @@ export default defineConfig({
 						{ label: 'Examples Catalog', slug: 'reference/examples' },
 						{ label: 'Case Study: a CRS, End to End', slug: 'reference/case-study-booking' },
 						{ label: 'Maven Plugin', slug: 'reference/maven-plugin' },
+					],
+				},
+				{
+					label: 'Security',
+					items: [
+						{ label: 'Overview', slug: 'reference/security' },
 						{ label: 'Secure Development Lifecycle', slug: 'reference/secure-development-lifecycle' },
+						{ label: 'Security of Generated Applications', slug: 'reference/generated-app-security' },
 					],
 				},
 			],

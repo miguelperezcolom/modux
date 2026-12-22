@@ -83,6 +83,10 @@ Duraciones orientativas: salen de la narración (≈150 palabras/min en EN).
 | 13 | Documentación que sale del modelo | 2' | `mvn modux:hla`: el documento de arquitectura generado desde el mismo modelo | `manual/generating-code` (o página nueva) |
 | 14 | Agentes de IA en tu sistema | 3' | Pendiente de verificar qué genera y arranca (ver arriba) | `manual/ai-agents` |
 | 15 | Evolucionar sin romper | 3' | Un cambio de modelo → migración; versión de esquema de un evento y su upcaster en la zona custom; i18n: el mismo sistema en EN y ES | `manual/system-evolution`, `manual/i18n` |
+| 16 | Cómo se construye modux con seguridad | 2' | Requisitos (el modelo es entrada no fiable, la herramienta corre como tú, seguro por defecto), los workflows de seguridad (salida real), mapa NIST SSDF honesto (hecho / siguiente). Sin enseñar filas del modelo de amenazas | `reference/security` |
+| 17 | Informar de una vulnerabilidad | 2' | `SECURITY.md` real (informe privado, 72 h, CVSS, 7/30/90), del informe al aviso (arreglo privado, commits neutros, aviso sin receta, CVE), regenerar para recibir un arreglo de plantilla | `reference/security` |
+| 18 | Verificar una release | 2' | **PENDIENTE**: `gh attestation verify` + SBOM sobre la primera release hecha con el `release.yml` actual (la v0.6.8 no tiene ni procedencia ni SBOM, y modux aún no está en Maven Central); `capture.sh` lo graba | `reference/security` |
+| 19 | Qué seguridad trae tu aplicación generada | 3' | Objetivo ASVS L1 (L2 opcional), no certificado; roles en el backend, scopes en la consulta con parámetros, OIDC con PKCE (plantillas reales); el CI generado solo compila y prueba (escáneres planificados); estados del mapeo ASVS / API Top 10; lo que sigue siendo tuyo | `reference/generated-app-security` |
 
 Orden: 1 y 2 como pilotos (fijan estilo, voz y ritmo); luego 3, 4, 5 (el núcleo) y el resto en orden.
 Antes del 2 hay que reescribir el quick start; antes del 12, decidir qué se hace con Figma.
@@ -251,3 +255,16 @@ Decisión del propietario al retomar: se publican únicamente las versiones en i
 inglés. Los episodios 1 y 2 en español siguen publicados. `episode.json` lleva `"languages": ["en"]` y
 la locución, el montaje y los subtítulos solo se hacen en esos idiomas (sin el campo, `en` y `es`).
 El plan de más idiomas tras la serie queda en suspenso.
+
+## Seguridad — episodios 16–19 (propietario, 2026-12-22)
+
+Del trabajo del ciclo de desarrollo seguro (`docs/design/secure-development-lifecycle.md`). En inglés (narración ES escrita
+también en `episode.json`), sin sistema en marcha: terminales con salida real capturada por `capture.sh`, plantillas reales por
+ruta (`@file:`), tarjetas. Cada episodio lleva `FACTS.md` y `linkedin.md` con los **borradores** del post en EN y ES (ningún
+agente publica; lo hace el coordinador cuando el vídeo es público). Nada del informe de seguridad privado aparece: el 19 dice
+solo que la primera revisión del código generado sigue abierta, con los mismos estados que la página de la documentación.
+
+| # | Estado (2026-12-22) |
+|---|---|
+| 16, 17, 19 | renderizados en EN (`build/<episodio>/modux-NN-…-en.mp4`), revisados fotograma a fotograma; NO subidos |
+| 18 | **por grabar**: necesita una release con SBOM y procedencia |

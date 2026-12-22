@@ -25,6 +25,9 @@ us not to.
 The secure development lifecycle — requirements, the threat model, the checks CI runs and the
 release checklist — is described at
 <https://modux.mateu.io/reference/secure-development-lifecycle/>.
+Everything in one page (reporting, patches, advisories, CI checks, verification):
+<https://modux.mateu.io/reference/security/>. What generated applications get, and what stays
+your job: <https://modux.mateu.io/reference/generated-app-security/>.
 
 ## Out of scope
 
