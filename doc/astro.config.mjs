@@ -47,6 +47,7 @@ export default defineConfig({
 						{ label: 'Model Mappings', slug: 'manual/model-mappings' },
 						{ label: 'Business Rules', slug: 'manual/business-rules' },
 						{ label: 'Business Date & Date Ranges', slug: 'manual/business-date' },
+						{ label: 'Money & Currencies', slug: 'manual/money' },
 						{ label: 'Domain Events', slug: 'manual/domain-events' },
 						{ label: 'Sagas', slug: 'manual/sagas' },
 						{ label: 'Workflows', slug: 'manual/workflows' },

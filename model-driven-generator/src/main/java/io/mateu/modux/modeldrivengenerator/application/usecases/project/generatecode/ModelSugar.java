@@ -29,7 +29,9 @@ import java.util.Set;
  *   <li>a code table (X-03) becomes an aggregate with the code table's id, its model (code,
  *   description, active, sequence, the scope and its extra fields) and a unique key on the code
  *   (per scope), registered in its bounded context;</li>
- *   <li>a model with mixins (X-04) gets their fields merged in, in order, before its own.</li>
+ *   <li>a model with mixins (X-04) gets their fields merged in, in order, before its own;</li>
+ *   <li>a {@code money} field whose {@code currencyField} the model does not have (X-07) gets that
+ *   field, a three-letter text, right after it.</li>
  * </ul>
  */
 @Service
@@ -45,6 +47,7 @@ public class ModelSugar {
     public void materialize() {
         materializeCodeTables();
         materializeMixins();
+        materializeCurrencies();
     }
 
     /** Whether this aggregate id is a code table's (it has a list-of-values endpoint). */
@@ -132,6 +135,23 @@ public class ModelSugar {
             if (model.mixinModelIds().isEmpty()) continue;
             var merged = mergedFields(model, byId, new HashSet<>());
             repository.putTransient(new ModelEntity(model.id(), model.name(), merged, model.validations(),
+                    model.projectId(), model.mixinModelIds()));
+        }
+    }
+
+    private void materializeCurrencies() {
+        for (var model : repository.findAllOfType(ModelEntity.class)) {
+            if (model.fields() == null || model.fields().stream().noneMatch(MoneyFields::needsCompanion)) continue;
+            var names = new HashSet<String>();
+            model.fields().forEach(f -> names.add(f.name()));
+            var fields = new ArrayList<ModelFieldEntity>();
+            for (var f : model.fields()) {
+                fields.add(f);
+                if (MoneyFields.needsCompanion(f) && names.add(f.currencyField().trim())) {
+                    fields.add(MoneyFields.companion(f));
+                }
+            }
+            repository.putTransient(new ModelEntity(model.id(), model.name(), fields, model.validations(),
                     model.projectId(), model.mixinModelIds()));
         }
     }

@@ -28,6 +28,12 @@ A repository holds exactly one project: `modux/projects/{id}.yaml`, with `packag
 company: the column is added, stamped from the caller and enforced in every read and write. See
 [Scopes & Row-Level Access](/manual/scopes/).
 
+### Money
+
+`money` (`defaultCurrency`, `rounding`, `currencies: [{code, scale, rounding}]`) gives every `money`
+field of the aggregates a currency's rules: rounded to its scale, defaulted per scope. See
+[Money & Currencies](/manual/money/).
+
 ### Environments
 
 You can define one entry per environment (`DEV`, `STAGING`, `PROD`). Each entry holds all the environment-specific connection values while provider and type choices (IAM provider, cache type, etc.) remain global at the project level.
