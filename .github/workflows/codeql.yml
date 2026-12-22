@@ -5,7 +5,15 @@ name: CodeQL
 # on the generator's Maven build. Part of the secure development lifecycle.
 
 on:
+  # Docs-only pull requests carry no analysable code; every push to main and the weekly run still
+  # analyse everything.
   pull_request:
+    paths-ignore:
+      - 'doc/**'
+      - 'docs/**'
+      - 'media/**'
+      - '**/*.md'
+      - 'LICENSE'
   push:
     branches: [main]
   schedule:
@@ -13,6 +21,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   analyze:

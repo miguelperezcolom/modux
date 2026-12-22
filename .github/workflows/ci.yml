@@ -3,16 +3,25 @@
 name: CI
 
 on:
+  # Docs-only pull requests (the doc/ site, design notes, media, Markdown) build nothing here: no
+  # required checks hang on this workflow, so a workflow-level filter is safe. Pushes to main always run.
   pull_request:
+    paths-ignore:
+      - 'doc/**'
+      - 'docs/**'
+      - 'media/**'
+      - '**/*.md'
+      - 'LICENSE'
   push:
     branches: [main]
 
 permissions:
   contents: read
 
+# A new push to a pull request cancels its previous run; runs on main are never cancelled.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
