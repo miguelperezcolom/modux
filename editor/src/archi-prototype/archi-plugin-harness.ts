@@ -51,6 +51,8 @@ let view = localStorage.getItem(VK)
         return (req.writes as unknown[]).length + (req.deletes as unknown[]).length;
       }
       case 'readView': return view;
+      case 'listViews': return [{ path: '/harness/views/this.modux-view.yaml', content: view }];
+      case 'openView': console.info(`harness: open ${String(req.path)}`); return null;
       case 'writeView': view = req.content as string; localStorage.setItem(VK, view); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'setModified': return null;

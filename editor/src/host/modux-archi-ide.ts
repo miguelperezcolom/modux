@@ -19,7 +19,7 @@ import { project } from '../store/project.js';
 import { ModelStore } from '../store/store.js';
 import { flush, loadTree } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, readView, writeView, type IdeFileSystem,
+  hostBridge, ideFileSystem, listViews, readView, writeView, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
@@ -293,6 +293,8 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
+  private readonly loadViews = async () => { const bridge = hostBridge(); return bridge ? listViews(bridge) : []; };
+
   private async onRun(): Promise<void> {
     const bridge = hostBridge();
     if (!bridge) return;
@@ -369,6 +371,8 @@ export class ModuxArchiIde extends LitElement {
         @history-undo=${() => this.travel('undo')}
         @history-redo=${() => this.travel('redo')}
         .runnable=${true}
+        .loadViews=${this.loadViews}
+        @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
       ></archi-shell>
     `;

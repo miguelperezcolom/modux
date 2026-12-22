@@ -380,6 +380,8 @@ public final class EditorBridge implements Disposable {
                 case "readView" -> GSON.toJsonTree(readView());
                 case "writeView" -> writeView(request);
                 case "createView" -> createView(request);
+                case "listViews" -> listViews();
+                case "openView" -> openView(request);
                 case "resolveProject" -> GSON.toJsonTree(resolveProject(request));
                 case "setModified" -> setModified(request);
                 case "setTextFocus" -> setTextFocus(request);
@@ -486,6 +488,41 @@ public final class EditorBridge implements Disposable {
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(created, true));
         return GSON.toJsonTree(created.getPath());
+    }
+
+    /** Every view of this model: where it is and what it says. The generated code and what is hidden are not looked at. */
+    private com.google.gson.JsonElement listViews() {
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        var found = new java.util.ArrayList<java.util.Map<String, String>>();
+        if (root == null) return GSON.toJsonTree(found);
+        VfsUtil.visitChildrenRecursively(root, new com.intellij.openapi.vfs.VirtualFileVisitor<Void>(com.intellij.openapi.vfs.VirtualFileVisitor.limit(6)) {
+            @Override
+            public boolean visitFile(VirtualFile file) {
+                var name = file.getName();
+                if (file.isDirectory()) return file.equals(root)
+                        || !(name.startsWith(".") || java.util.Set.of("node_modules", "target", "build", "generated").contains(name));
+                if (name.endsWith(".modux-view.yaml") && found.size() < 500) {
+                    try {
+                        found.add(java.util.Map.of("path", file.getPath(), "content", VfsUtil.loadText(file)));
+                    } catch (IOException e) {
+                        LOG.warn("modux: could not read the view " + file.getPath(), e);
+                    }
+                }
+                return true;
+            }
+        });
+        return GSON.toJsonTree(found);
+    }
+
+    /** Show another view of the project: only a view, and only one of this project. */
+    private com.google.gson.JsonElement openView(JsonObject request) {
+        var file = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByPath(request.get("path").getAsString());
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        if (file == null || root == null || !file.getName().endsWith(".modux-view.yaml") || !VfsUtil.isAncestor(root, file, true))
+            throw new IllegalArgumentException("not a view of this project: " + request.get("path").getAsString());
+        com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
+                com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(file, true));
+        return JsonNull.INSTANCE;
     }
 
     private static String string(JsonObject request, String field) {

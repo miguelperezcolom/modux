@@ -42,4 +42,7 @@ x xdotool key alt+F12; sleep 6
 x xdotool type --delay 40 'echo typed > /work/typed'; x xdotool key Return; sleep 2; shot 3-terminal
 check "the terminal gets the keyboard with a view open" "$(cat "$W/typed" 2> /dev/null)" typed
 check "and the view did not" "$(at)" "$before"
+check "the editor sees every view of the project" "$(node e2e/ask.mjs 'moduxBridge({ op: "listViews" }).then((v) => v.map((x) => x.path.split("/").pop()).sort().join(" "))')" "hello.modux-view.yaml other.modux-view.yaml"
+node e2e/ask.mjs 'moduxBridge({ op: "listViews" }).then((v) => moduxBridge({ op: "openView", path: v.find((x) => x.path.endsWith("other.modux-view.yaml")).path })).then(() => "ok")' > /dev/null; sleep 6
+shot 4-other; check "and can open another one" "$(pages)" 2
 exit $failed

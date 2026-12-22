@@ -13,10 +13,12 @@ import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
 import './all-fields.js';
-import { typeLabel } from './all-fields.js';
+import { fieldLabel, typeLabel } from './all-fields.js';
+import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
+import { whereUsed, type Use } from '../store/where-used.js';
 import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -105,6 +107,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'gateway', defaultName: 'Gateway', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'gateway-operation', defaultName: 'Operación de gateway', layer: 'external', w: ARCHI_W, h: PIECE_H, group: 'integration' },
   { kind: 'external-system', defaultName: 'Sistema externo', layer: 'external', w: 220, h: 120, container: true, group: 'external' },
+  { kind: 'external-table', defaultName: 'Tabla externa', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'external' },
   { kind: 'identity-provider', defaultName: 'IdP', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'external' },
   { kind: 'ai-agent', defaultName: 'Agente IA', layer: 'ai', w: ARCHI_W, h: ARCHI_H, group: 'ai' },
   { kind: 'mcp-gateway', defaultName: 'Gateway MCP', layer: 'ai', w: ARCHI_W, h: ARCHI_H, group: 'ai' },
@@ -151,7 +154,7 @@ const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   'workflow-step': 'archi.element.workflowStep', 'use-case-step': 'archi.element.useCaseStep', 'model-field': 'archi.element.modelField',
   gateway: 'archi.kind.gateway', 'gateway-operation': 'archi.element.gatewayOperation', 'model-mapping': 'archi.element.modelMapping', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
   'api-operation': 'archi.element.apiOperation', system: 'archi.kind.system', 'proxy-api': 'archi.element.proxyApi',
-  'integration-event': 'archi.element.integrationEvent', 'external-system': 'archi.element.externalSystem',
+  'integration-event': 'archi.element.integrationEvent', 'external-system': 'archi.element.externalSystem', 'external-table': 'archi.element.externalTable',
   'identity-provider': 'archi.element.identityProvider', 'ai-agent': 'archi.element.aiAgent',
   'mcp-gateway': 'archi.element.mcpGateway', rag: 'archi.element.rag', 'ui-app': 'archi.element.uiApp',
   page: 'archi.element.page', 'menu-item': 'archi.element.menuItem', deployment: 'archi.element.deployment',
@@ -179,7 +182,7 @@ const KIND_LAYER: Record<string, LayerKey> = {
   workflow: 'orchestration', 'workflow-step': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
   api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', notification: 'api',
   gateway: 'external', 'gateway-operation': 'external', 'use-case-step': 'behavior', 'model-field': 'domain', 'model-mapping': 'domain',
-  'external-system': 'external', 'identity-provider': 'external',
+  'external-system': 'external', 'external-table': 'external', 'identity-provider': 'external',
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
   'ui-app': 'ui', page: 'ui', 'menu-item': 'ui', ui: 'ui', 'ui-shell': 'ui', mockup: 'ui', 'button-group': 'ui',
   transformation: 'behavior', 'custom-code': 'behavior', url: 'tech', 'dns-domain': 'tech',
@@ -267,6 +270,7 @@ const BOUND_NEST: Partial<Record<string, { in: string[]; inside?: boolean; stack
   'model-field': { in: ['model'], stacked: true, add: (id, name, modelId) => ({ kind: 'add-model-field', modelId, fieldId: id, name }) },
   'use-case-step': { in: ['usecase', 'policy'], stacked: true, add: (id, name, useCaseId) => ({ kind: 'add-use-case-step', useCaseId, id, name }) },
   'gateway-operation': { in: ['gateway'], stacked: true, add: (id, name, gatewayId) => ({ kind: 'add-piece', type: 'gateways', id: gatewayId, list: 'operations', piece: { id, name } }) },
+  'external-table': { in: ['external-system'], inside: true, add: (id, name, boundedContextId) => ({ kind: 'add-external-table', id, name, boundedContextId }) },
   operation: { in: ['aggregate'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
 };
 
@@ -376,6 +380,8 @@ export class ArchiShell extends LitElement {
   @property() viewId?: string;
   /** The host can deploy and run the project: show ▶. */
   @property({ type: Boolean }) runnable = false;
+  /** How to read every view of the project; without it, the analysis does not speak of views. */
+  @property({ attribute: false }) loadViews?: () => Promise<ViewDocument[]>;
   private _viewKey = `v-${++viewSeq}-${Date.now()}`;
   /** Stable per-view key: the document's id when it has one, else a per-instance fallback. */
   private get vk() { return this.viewId ?? this._viewKey; }
@@ -425,7 +431,9 @@ export class ArchiShell extends LitElement {
   @state() private collapsed = new Set<string>();
   /** The palette shows every ArchiMate concept, not only the usual ones. */
   @state() private allArchimate = false;
-  @state() private tab: 'main' | 'all' | 'appearance' | 'properties' = 'main';
+  @state() private tab: 'main' | 'all' | 'analysis' | 'appearance' | 'properties' = 'main';
+  /** The other views of the project, read each time the analysis is opened. */
+  @state() private views: ViewDocument[] | null = null;
   @state() private treeQuery = '';
   @state() private paletteQuery = '';
   /** The catalog is minimised to a strip. A preference of the person, so it holds across views. */
@@ -576,6 +584,9 @@ export class ArchiShell extends LitElement {
     .form .fieldrow .flags select { flex: 1; min-width: 0; }
     .form .rowx textarea { grid-column: 1 / -1; min-height: 34px; }
     .form .rowx .kind { color: #94a3b8; font-size: 11px; margin-left: 6px; }
+    .analysis h4 { margin: 10px 0 4px; font-size: 12px; } .analysis .ro { color: #64748b; font-weight: normal; }
+    .analysis .use { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
+    .analysis .use:hover { background: #e2e8f0; }
     .form .hintx { grid-column: 1 / -1; color: #94a3b8; font-size: 12px; }
     .form .check { display: flex; align-items: center; gap: 6px; color: #1e293b; }
     .empty { padding: 22px; color: #94a3b8; }
@@ -1739,9 +1750,30 @@ export class ArchiShell extends LitElement {
     return html`<modux-all-fields .store=${this.store} .model=${this.model} .elementId=${id}
       @element-chosen=${(e: CustomEvent) => this.select(e.detail.id)}></modux-all-fields>`;
   }
+  /** Where the selected element is: the views that show it, who names it and what it names. */
+  private renderAnalysis() {
+    const id = this.selectedId;
+    if (!id) return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
+    const { usedBy, uses } = whereUsed(this.store!, id);
+    // the open one, as it is now: what was just drawn may not be on disk yet
+    const shown = this.views?.filter((v) => (v.viewId === this.viewId ? this.view.members.some((x) => x.id === id) : v.memberIds.includes(id)));
+    const list = (title: MessageKey, items: unknown[]) => html`<h4>${t(title)} <span class="ro">${items.length}</span></h4>
+      ${items.length ? items : html`<div class="ro">${t('archi.analysis.none')}</div>`}`;
+    const use = (u: Use) => html`<button class="use" title=${u.id} @click=${() => this.select(u.id)}>
+      <b>${u.name}</b>${u.piece ? ` › ${u.piece}` : ''} <span class="ro">${typeLabel(rootDef(u.type) ?? u.type)} · ${fieldLabel(u.field)}</span></button>`;
+    return html`<div class="analysis">
+      ${shown ? list('archi.analysis.views', shown.map((v) => html`<button class="use" title=${v.path} @click=${() => this.emit('view-chosen', { path: v.path })}><b>${v.name}</b></button>`)) : nothing}
+      ${list('archi.analysis.usedBy', usedBy.map(use))}
+      ${list('archi.analysis.uses', uses.map(use))}</div>`;
+  }
+  private openTab(tab: typeof this.tab) {
+    this.tab = tab;
+    if (tab === 'analysis') void this.loadViews?.().then((views) => { this.views = views; }, () => { this.views = null; });
+  }
   private renderBoundProps() {
     if (this.tab === 'appearance') return this.renderBoundAppearance(this.selectedId);
     if (this.tab === 'all' && this.store) return this.renderAllFields();
+    if (this.tab === 'analysis' && this.store) return this.renderAnalysis();
     const m = this.model!, id = this.selectedId;
     const rename = (e: Event) => this.rename((e.target as HTMLInputElement).value);
     const bc = m.boundedContexts.find((x) => x.id === id);
@@ -2015,8 +2047,8 @@ export class ArchiShell extends LitElement {
       </div>
 
       ${this.hasProps ? html`<div class="panel props">
-        <div class="tabs">${(this.bound ? (this.store ? ['main', 'all', 'appearance'] as const : ['main', 'appearance'] as const) : ['main', 'appearance', 'properties'] as const).map((tb) => html`
-          <button class=${this.tab === tb ? 'on' : ''} @click=${() => (this.tab = tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'all' ? t('archi.tab.all') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
+        <div class="tabs">${(this.bound ? (this.store ? ['main', 'all', 'analysis', 'appearance'] as const : ['main', 'appearance'] as const) : ['main', 'appearance', 'properties'] as const).map((tb) => html`
+          <button class=${this.tab === tb ? 'on' : ''} @click=${() => this.openTab(tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'all' ? t('archi.tab.all') : tb === 'analysis' ? t('archi.tab.analysis') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
         <div class="body">${this.renderProps()}</div>
       </div>` : nothing}
 

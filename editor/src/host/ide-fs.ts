@@ -6,6 +6,7 @@
  * turns one batch into one undo step, and one editor gesture should undo once.
  */
 
+import { parse } from 'yaml';
 import type { FileSystem } from '../store/tree.js';
 import { t } from '../i18n/index.js';
 
@@ -62,6 +63,21 @@ export function readOnlyFileSystem(bridge: Bridge, root: string): FileSystem {
  */
 export async function readView(bridge: Bridge): Promise<string> {
   return (await bridge({ op: 'readView' })) as string;
+}
+
+/** A view of the project, as the analysis needs it. */
+export interface ViewDocument { path: string; viewId?: string; name: string; memberIds: string[] }
+
+/** Every view of the project; one that cannot be read is left out. */
+export async function listViews(bridge: Bridge): Promise<ViewDocument[]> {
+  const files = (await bridge({ op: 'listViews' })) as { path: string; content: string }[];
+  return files.flatMap(({ path, content }) => {
+    try {
+      const doc = parse(content) as { name?: string; viewId?: string; memberIds?: unknown } | null;
+      const file = path.slice(path.lastIndexOf('/') + 1).replace(/\.modux-view\.yaml$/, '');
+      return [{ path, viewId: doc?.viewId, name: doc?.name || doc?.viewId || file, memberIds: Array.isArray(doc?.memberIds) ? doc!.memberIds.map(String) : [] }];
+    } catch { return []; }
+  }).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 /** Overwrite the view document. Its own undo step, apart from a catalog edit. */
