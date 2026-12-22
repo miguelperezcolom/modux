@@ -1,0 +1,95 @@
+# Modux's Spectral ruleset for the API contracts it generates (docs/openapi/*.openapi.yaml and
+# docs/asyncapi/*.asyncapi.yaml). Modux's CI lints the contracts of every example with it, and the
+# generator copies it into each generated project as .spectral.yaml.
+#
+# Gate: `spectral lint --fail-severity error`. An error means the contract is wrong or the generator
+# left out something it knows; it must be fixed in the generator, never suppressed in the output.
+# A warning depends on what the model declares (an owner, the URLs of a service, an identity
+# provider, roles): the generator emits it as soon as the model has it, and the report lists it.
+# A rule that does not apply is turned off here, with its reason. Nothing is suppressed per file.
+extends:
+  - spectral:oas
+  - spectral:asyncapi
+  - "@stoplight/spectral-owasp-ruleset"
+
+rules:
+  # --- Depends on the model: reported, not gating -------------------------------------------------
+  # The contact is the service's owner in the model; a service without one has none.
+  info-contact: warn
+  asyncapi-info-contact: warn
+  # The owner is a team name; the model has no URL or e-mail for it.
+  asyncapi-info-contact-properties: off
+  contact-properties: off
+  # The servers are the URLs the model declares for the service; a service without URLs has none.
+  oas3-api-servers: warn
+  # A use case without roles is public because the model says so: it gets an explicit `security: [{}]`
+  # (modux-operation-security below), which these two rules accept, and modux-public-operation warns.
+  # HTTP Basic is the local development login of a model without an identity provider. Declare one and
+  # the service takes bearer tokens (a JWT) instead.
+  owasp:api2:2023-no-http-basic: warn
+
+  # --- Does not apply ---------------------------------------------------------------------------
+  # Licences are the owner's decision for internal APIs, and the model does not record one.
+  info-license: off
+  asyncapi-info-license: off
+  # Free text (names, descriptions, references) has no honest pattern. Strings get a length limit
+  # (owasp:api4:2023-string-limit, an error), and a format or pattern when the model declares one.
+  owasp:api4:2023-string-restricted: off
+  # The generated services do not limit request rates yet: that is the gateway's job today
+  # (see "What stays your job" in the generated-app security page). These rules come back on when
+  # the generator emits rate limits.
+  owasp:api4:2023-rate-limit: off
+  owasp:api4:2023-rate-limit-retry-after: off
+  owasp:api4:2023-rate-limit-responses-429: off
+  # CORS is not opened by the generated services (same-origin only), so there is no allowed origin to declare.
+  owasp:api8:2023-define-cors-origin: off
+  # A public operation cannot answer 401. Replaced by modux-secured-operation-errors, which asks for
+  # 401 and 403 on every operation that requires a role.
+  owasp:api8:2023-define-error-responses-401: off
+
+  # --- Modux's own rules ------------------------------------------------------------------------
+  modux-operation-security:
+    description: >-
+      Every operation says who may call it: the scheme and roles it requires, or `security: []` when
+      the model leaves it public (`[{}]`). A contract must never be open by omission.
+    message: "{{path}} has no explicit security: the generator must declare it ([{}] when public)."
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*][get,put,post,delete,patch,head,options]"
+    then:
+      field: security
+      function: defined
+
+  modux-public-operation:
+    description: >-
+      An operation without roles is public by the model's decision. The warning keeps that decision
+      visible in every report: give the use case roles if it should not be.
+    message: "{{path}} is public: the model gives its use case no roles."
+    severity: warn
+    formats: [oas3]
+    given: "$.paths[*][get,put,post,delete,patch]"
+    then:
+      field: x-roles
+      function: truthy
+
+  modux-secured-operation-errors:
+    description: An operation that requires a role answers 401 without credentials and 403 without the role.
+    message: "{{path}} requires a role but does not declare its 401 and 403 answers."
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*][?(@ && @['x-roles'])].responses"
+    then:
+      - field: "401"
+        function: truthy
+      - field: "403"
+        function: truthy
+
+  modux-error-responses-problem:
+    description: Error answers carry the problem document schema.
+    message: "{{path}} has no content: an error answer must describe its body."
+    severity: error
+    formats: [oas3]
+    given: "$.paths[*][*].responses[?(@property.match(/^[45]/))]"
+    then:
+      field: content
+      function: truthy

@@ -5858,7 +5858,16 @@ public class GenerateCodeUseCase {
         var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
         var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
         var consumed = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
+        var descriptions = new java.util.HashMap<String, String>();
+        var serviceContracts = new java.util.HashMap<String, io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.ServiceContract>();
         for (var service : services) {
+            serviceContracts.put(service.name(), new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.ServiceContract(
+                    service.owner(), (service.urlIds() == null ? List.<String>of() : service.urlIds()).stream()
+                            .map(id -> repository.findById(id, UrlEntity.class).orElse(null))
+                            .filter(java.util.Objects::nonNull)
+                            .map(u -> new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Server(
+                                    u.url() != null && !u.url().isBlank() ? u.url() : u.name(), u.environment(), u.description()))
+                            .toList()));
             for (var bc : deployedUnits(service)) {
                 for (var useCaseId : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
                     var useCase = repository.findById(useCaseId, UseCaseEntity.class).orElse(null);
@@ -5866,10 +5875,15 @@ public class GenerateCodeUseCase {
                     var version = useCase.apiVersion() == null || useCase.apiVersion().isBlank() ? "v1" : useCase.apiVersion();
                     var path = useCase.restPath() != null && !useCase.restPath().isBlank() ? useCase.restPath()
                             : "/" + useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "-");
+                    // the controller's prefix (usecase-rest-controller.ftl): «1» is served at /v1
+                    var pathVersion = version.startsWith("v") ? version : "v" + version;
+                    if (useCase.description() != null && !useCase.description().isBlank()) {
+                        descriptions.put(service.name() + "/" + useCase.name(), useCase.description());
+                    }
                     apis.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
                             service.name(), useCase.name(), useCase.title(),
                             useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
-                            "/" + version + path, version, useCase.inputModelId(), useCase.outputModelId(), useCase.allowedRoles()));
+                            "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), useCase.allowedRoles()));
                 }
                 for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
@@ -5899,7 +5913,12 @@ public class GenerateCodeUseCase {
                     "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId).orElse(null))));
         }
         var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
-                project.name(), apis, published, consumed);
+                project.name(), apis, published, consumed,
+                new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts(
+                        serviceContracts, descriptions, idpFor(project).isPresent()
+                                ? io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts.BEARER
+                                : io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts.BASIC,
+                        true));
         var systemCatalog = systemCatalog(project, services, inventory);
         // the change log: what changed since the last published catalogue, when there is one
         var baseline = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogBaseline
