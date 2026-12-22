@@ -426,6 +426,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
         boundedContextModel.put("gatewayContracts", hostsGatewayAdapters(service, boundedContext));
         boundedContextModel.put("siblingModules", wiredSiblingModules(service, boundedContext));
+        boundedContextModel.put("renderer", rendererOf(service));
         createFile(boundedContextDir, boundedContextModel, "module-pom.ftl", "pom.xml");
         for (var n : emailNotifications(project, service)) {
             if (!boundedContext.id().equals(n.get("ownerBoundedContextId"))) continue;
@@ -1394,6 +1395,31 @@ public class GenerateCodeUseCase {
         return boundedContext.acls() != null && boundedContext.acls().stream()
                 .filter(a -> a.direction() != null && "INBOUND".equalsIgnoreCase(String.valueOf(a.direction())))
                 .anyMatch(a -> a.translatedUseCaseIds() != null && a.translatedUseCaseIds().contains(useCase.id()));
+    }
+
+    /**
+     * The Mateu renderer a service's own screens are drawn with: the design system of the UI shell
+     * that federates it, so a screen looks the same opened in the shell or on its own. A service in
+     * no shell (or in shells that disagree: the first one wins) gets the default renderer.
+     */
+    private String rendererOf(ServiceEntity service) {
+        return repository.findAllOfType(UiShellEntity.class).stream()
+                .filter(sh -> sh.serviceIds() != null && sh.serviceIds().contains(service.id()))
+                .map(UiShellEntity::designSystem)
+                .filter(d -> d != null && !d.isBlank())
+                .findFirst()
+                .map(GeneratedDependencies::rendererFor)
+                .orElse(GeneratedDependencies.DEFAULT_RENDERER);
+    }
+
+    /** The shell's density as Mateu's enum constant ({@code COMPACT}); null = Mateu's default. */
+    private static String densityOf(UiShellEntity shell) {
+        var d = shell.density();
+        if (d == null || d.isBlank()) return null;
+        return switch (d.trim().toUpperCase()) {
+            case "COMPACT", "DENSE" -> "COMPACT";
+            default -> null;
+        };
     }
 
     /**
@@ -5267,9 +5293,9 @@ public class GenerateCodeUseCase {
     }
 
     /** The version of EventConductor's orchestrator the generated system runs (overridable: EC_ORCHESTRATOR_IMAGE). */
-    static final String EVENTCONDUCTOR_IMAGE = "miguelperezcolom/orchestrator-standalone-app:2.38.1";
+    static final String EVENTCONDUCTOR_IMAGE = "miguelperezcolom/orchestrator-standalone-app:" + GeneratedDependencies.EVENTCONDUCTOR_VERSION;
     /** Its forms app: the human tasks' forms and the worklist (overridable: EC_FORMS_IMAGE). */
-    static final String EVENTCONDUCTOR_FORMS_IMAGE = "miguelperezcolom/forms-standalone-app:2.38.1";
+    static final String EVENTCONDUCTOR_FORMS_IMAGE = "miguelperezcolom/forms-standalone-app:" + GeneratedDependencies.EVENTCONDUCTOR_VERSION;
 
     /**
      * The runtime of the model's workflows: EventConductor's orchestrator, as is, with what the
@@ -6040,6 +6066,8 @@ public class GenerateCodeUseCase {
         model.put("resolvedServices", resolvedServices);
         model.put("tasks", hasHumanTasks());
         idpFor(project).ifPresent(idp -> model.put("idp", idp));
+        model.put("renderer", GeneratedDependencies.rendererFor(shell.designSystem()));
+        model.put("density", densityOf(shell));
 
         createFile(shellDir, model, "uishell-pom.ftl", "pom.xml");
         createFile(shellDir, model, "uishell-application.ftl",
@@ -6859,6 +6887,7 @@ public class GenerateCodeUseCase {
         var cfg = new freemarker.template.Configuration(freemarker.template.Configuration.VERSION_2_3_32);
         cfg.setClassForTemplateLoading(this.getClass(), "/templates");
         cfg.setDefaultEncoding("UTF-8");
+        for (var v : GeneratedDependencies.templateVariables().entrySet()) cfg.setSharedVariable(v.getKey(), v.getValue());
 
         var t = cfg.getTemplate(template);
         var parent = file.getParentFile();

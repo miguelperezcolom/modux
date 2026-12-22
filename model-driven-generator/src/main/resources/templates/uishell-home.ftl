@@ -1,6 +1,10 @@
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${shellPackage}.infra.in.ui;
 
+<#if density??>
+import io.mateu.uidl.annotations.App;
+import io.mateu.uidl.annotations.Density;
+</#if>
 import io.mateu.uidl.annotations.FavIcon;
 import io.mateu.uidl.annotations.Logo;
 import io.mateu.uidl.annotations.Menu;
@@ -24,6 +28,9 @@ import java.util.List;
 </#if>
 
 @UI("")
+<#if density??>
+@App(density = Density.${density})
+</#if>
 @Title("${shell.title!shell.name}")
 @PageTitle("${shell.title!shell.name}")
 @FavIcon("/images/logo.svg")

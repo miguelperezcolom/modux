@@ -4,7 +4,9 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.EventCo
 import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.EventConductorWorkflowDefinition;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowGatewayEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowForEachEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowStepEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowTimerEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -350,6 +352,61 @@ class EventConductorWorkflowDefinitionTest {
         var known = EventConductorSchema.stepTypes();
         var declared = EventConductorSchema.stepFields();
         assertThat(steps(prepago())).allSatisfy(s -> {
+            assertThat(known).contains((String) s.get("type"));
+            assertThat(declared).containsAll(s.keySet());
+        });
+    }
+
+    /** A deposit schedule: remind three days before the due date at 09:00, then charge once per installment. */
+    private static Map<String, Object> deposit() {
+        var workflow = WorkflowEntity.builder().id("wf-deposit").name("Deposit")
+                .triggerEvent("BookingCreated")
+                .steps(List.of(
+                        step("cool-off", "Cool off").toBuilder().type("TIMER")
+                                .timer(WorkflowTimerEntity.builder().duration("PT1H").build()).build(),
+                        step("remind", "Remind").toBuilder().type("TIMER").dependsOnStepIds(List.of("cool-off"))
+                                .timer(WorkflowTimerEntity.builder().date("${depositDueDate}").offset("-P3D")
+                                        .at("09:00").zone("${propertyZone}").build()).build(),
+                        step("charge", "Charge each installment").toBuilder().targetUseCaseId("uc-charge")
+                                .dependsOnStepIds(List.of("remind"))
+                                .forEach(WorkflowForEachEntity.builder().items("installments").as("installment")
+                                        .mode("sequential").output("charges").build()).build(),
+                        step("due", "Until the due date").toBuilder().type("TIMER").dependsOnStepIds(List.of("charge"))
+                                .timer(WorkflowTimerEntity.builder().date("${depositDueDate}").build()).build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                useCaseId -> new EventConductorWorkflowDefinition.UseCaseCall("billing", "/v1/charge",
+                        List.of("bookingId", "installment")),
+                event -> List.of("bookingId", "depositDueDate", "installments", "propertyZone"));
+        return EventConductorWorkflowDefinition.runnable(workflow, List.of(), pageId -> null, TOPIC, runtime);
+    }
+
+    @Test
+    void aTimerWaitsADurationOrAMomentOfTheProcessData() {
+        var definition = deposit();
+        assertThat(stepNamed(definition, "cool-off")).containsEntry("type", "TIMER").containsEntry("duration", "PT1H")
+                .doesNotContainKey("timeout");
+        assertThat(stepNamed(definition, "remind")).containsEntry("until", Map.of("date", "${depositDueDate}",
+                "offset", "-P3D", "at", "09:00", "zone", "${propertyZone}"));
+        assertThat(stepNamed(definition, "due")).containsEntry("until", "${depositDueDate}");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aForEachStepRunsItsUseCaseOncePerElement() {
+        var charge = stepNamed(deposit(), "charge");
+        assertThat(charge).containsEntry("type", "HTTP_CALL").containsEntry("forEach", Map.of(
+                "items", "installments", "as", "installment", "mode", "sequential", "output", "charges"));
+        // the element reaches the use case field named like the iteration variable
+        assertThat((Map<String, Object>) ((Map<String, Object>) charge.get("http")).get("body"))
+                .containsEntry("installment", "${installment}").containsEntry("bookingId", "${bookingId}");
+    }
+
+    @Test
+    void timersAndLoopsSpeakOnlyTheEnginesLanguage() {
+        var known = EventConductorSchema.stepTypes();
+        var declared = EventConductorSchema.stepFields();
+        assertThat(steps(deposit())).allSatisfy(s -> {
             assertThat(known).contains((String) s.get("type"));
             assertThat(declared).containsAll(s.keySet());
         });

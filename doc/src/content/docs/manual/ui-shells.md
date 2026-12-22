@@ -18,25 +18,34 @@ Add `modux/uiShells/{id}.yaml` with the services it federates (`serviceIds`), th
 | **Name** | Shell name (PascalCase, e.g. `AdminShell`) |
 | **Title** | Application title shown in the browser tab |
 | **App variant** | Default navigation variant for the shell (overridden per adapter) |
-| **Design system** | UI component library to use (see below) |
+| **Design system** | The Mateu renderer the shell and its services are drawn with (see below) |
+| **Density** | `COMPACT` condenses every screen (see below) |
 | **Services** | Services whose UI adapters are bundled into this shell |
 | **URL** | Public URL where the shell will be served (e.g. `https://app.example.com`) |
 
 ### Design systems
 
-Mateu supports multiple frontend design systems. Choosing one determines which component library is included as a Maven dependency in the generated project.
+The design system is the Mateu renderer the shell is drawn with: one jar serves one renderer, so
+choosing one puts that renderer in the generated poms — the shell's and those of the services it
+federates, so a screen looks the same opened in the shell or on its own. A service in no shell gets
+the default one.
 
-| Value | Library | Notes |
+| Value | Mateu renderer | Notes |
 |---|---|---|
-| **VAADIN** | [Vaadin](https://vaadin.com) | Clean and simple; the original Mateu frontend |
-| **SAP_FIORI** | [SAP Fiori](https://experience.sap.com/fiori-design-web/) | Enterprise look; requires a valid SAP license for Fiori components |
-| **SAP_UI5** | [SAP UI5](https://openui5.org) | Open-source alternative to SAP Fiori; no license required |
-| **RED_HAT** | [Red Hat Design System](https://ux.redhat.com) | Good balance of clarity and aesthetics |
-| **ORACLE_REDWOOD** | [Oracle Redwood](https://www.oracle.com/webfolder/ux/middleware/alta/index.html) | Modern Oracle design language |
-| **SALESFORCE_SLDS** | [Salesforce Lightning (SLDS)](https://www.lightningdesignsystem.com) | Integrates with existing Salesforce UIs |
-| **CUSTOM** | Bring your own | Use a custom component library |
+| **VAADIN** (default) | `mateu-vaadin` | Clean and simple; the original Mateu frontend |
+| **ORACLE_REDWOOD** | `mateu-redwood` | Oracle Redwood on Visual Builder; JET and its components load from Oracle's CDN at run time |
+| **SALESFORCE_SLDS** | `mateu-slds` | Salesforce Lightning Design System (preview in Mateu) |
+| **SAP_UI5** / **SAP_FIORI** | `mateu-ui5` | UI5 Web Components following the Fiori guidelines (preview in Mateu) |
+| **GITHUB_PRIMER** | `mateu-primer` | GitHub Primer (preview in Mateu) |
+| **RED_HAT**, **CUSTOM** | `mateu-vaadin` | Mateu has no renderer for them: the shell falls back to Vaadin |
 
-All frontends are implemented as web components, so any shell can be embedded in an existing enterprise portal regardless of the design system chosen.
+Generated projects use the Mateu release modux pins (3.3.0), from Maven Central.
+
+### Density
+
+`density: COMPACT` condenses every screen of the shell — the menu and header, forms and listings —
+with the compact preset of its design system (Mateu's `@App(density = Density.COMPACT)`). Leave it
+out for the ordinary density.
 
 ### Deployment type
 

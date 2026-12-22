@@ -53,8 +53,37 @@ public record WorkflowStepEntity(
          * {@code AGENT} step, executed by Baton (the agent is published in Baton's catalogue). The
          * step's description is the task; the trigger's data its input.
          */
-        String agentId
+        String agentId,
+        /**
+         * TIMER step: how long or until when it waits. {@code duration} (ISO-8601, {@code P3D}) counts
+         * from the moment the step starts; {@code date} waits for a moment from the process data
+         * ({@code ${depositDueDate}}), shifted by {@code offset} ({@code -P3D}: three days before), at a
+         * time of day ({@code at}: {@code 09:00}) in a zone. EventConductor's TIMER {@code duration} /
+         * {@code until}.
+         */
+        WorkflowTimerEntity timer,
+        /**
+         * Run the step once per element of a list from the process data ({@code items}:
+         * {@code allocations}): EventConductor's multi-instance {@code forEach}. Each iteration sees its
+         * element in the variable {@code as} (default {@code item}); a use case input field with that
+         * name receives it.
+         */
+        WorkflowForEachEntity forEach
 ) {
+    /** Backward-compatible constructor (pre-timer/forEach callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId,
+                              String whenNotFound, String agentId) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, whenNotFound,
+                agentId, null, null);
+    }
+
     /** Backward-compatible constructor (pre-agentId callers and stores). */
     public WorkflowStepEntity(String id, String name, String emittedEventName,
                               String targetUseCaseId, String completionEventName,

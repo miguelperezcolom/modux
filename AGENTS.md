@@ -84,8 +84,9 @@ There is **no root Maven aggregator POM**; each module is built separately.
 ### Mateu is a dependency of the generated code, not of modux
 
 Modux itself does not depend on Mateu: it emits source code that runs on it. Generated projects
-use the release pinned in the `*pom*.ftl` templates, resolved from Maven Central. When bumping it,
-compile a generated project with a UI: Mateu's API moves between betas.
+use the releases pinned in `GeneratedDependencies` (Mateu, EventConductor — library and images),
+resolved from Maven Central / Docker Hub; the `*pom*.ftl` templates read them as `${mateuVersion}` and
+`${eventConductorVersion}`. When bumping them, generate a project with a UI and a workflow and compile it.
 
 ## Build and run commands
 

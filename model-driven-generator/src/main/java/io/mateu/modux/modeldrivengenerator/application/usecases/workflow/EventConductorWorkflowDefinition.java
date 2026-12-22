@@ -106,7 +106,54 @@ public final class EventConductorWorkflowDefinition {
         if (step.maxSuccessfulExecutions() != null) {
             out.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
         }
+        if ("TIMER".equals(type)) timer(step, out);
+        if (step.forEach() != null && step.forEach().items() != null && !step.forEach().items().isBlank()) {
+            out.put("forEach", forEach(step.forEach()));
+        }
         return out;
+    }
+
+    /**
+     * A TIMER waits a duration from when it starts, or until a moment of the process data. Without
+     * either, the schema's default (0) would fire at once, so a TIMER with nothing to wait for keeps
+     * its {@code deadline} as the duration when that is one (the older way of writing it).
+     */
+    private static void timer(WorkflowStepEntity step, Map<String, Object> out) {
+        var timer = step.timer();
+        if (timer != null && timer.date() != null && !timer.date().isBlank()) {
+            var plain = blank(timer.offset()) && blank(timer.at()) && blank(timer.zone()) && blank(timer.ifPast());
+            if (plain) {
+                out.put("until", timer.date());
+            } else {
+                var until = new LinkedHashMap<String, Object>();
+                until.put("date", timer.date());
+                if (!blank(timer.offset())) until.put("offset", timer.offset());
+                if (!blank(timer.at())) until.put("at", timer.at());
+                if (!blank(timer.zone())) until.put("zone", timer.zone());
+                if (!blank(timer.ifPast())) until.put("ifPast", timer.ifPast());
+                out.put("until", until);
+            }
+        } else if (timer != null && !blank(timer.duration())) {
+            out.put("duration", timer.duration());
+        } else if (step.deadline() != null && step.deadline().startsWith("P")) {
+            out.put("duration", step.deadline());
+        }
+    }
+
+    /** EventConductor's multi-instance block, with only what the model says. */
+    private static Map<String, Object> forEach(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowForEachEntity f) {
+        var out = new LinkedHashMap<String, Object>();
+        out.put("items", f.items());
+        if (!blank(f.as())) out.put("as", f.as());
+        if (!blank(f.mode())) out.put("mode", f.mode());
+        if (f.maxConcurrency() != null) out.put("maxConcurrency", f.maxConcurrency());
+        if (!blank(f.output())) out.put("output", f.output());
+        if (!blank(f.onIterationFailure())) out.put("onIterationFailure", f.onIterationFailure());
+        return out;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
     /**
@@ -266,6 +313,8 @@ public final class EventConductorWorkflowDefinition {
                 // a field an agent answered comes from its JSON answer (${traducir.habitacionOpera})
                 // the agent's answer is a JSON string variable: read a property with json:parse
                 // (a bare ${var.field} reads a property of the string, and renders null)
+                // in a forEach iteration the element's variable ({@code as}) lies over the process
+                // variables, so the use case field named like it receives the element
                 call.fields().forEach(f -> body.put(f, answeredBy.containsKey(f)
                         ? "${json:parse(" + answeredBy.get(f) + ")." + f + "}" : "${" + f + "}"));
                 var http = new LinkedHashMap<String, Object>();
@@ -314,7 +363,8 @@ public final class EventConductorWorkflowDefinition {
                             "to", ordered("candidateGroups", List.of(role, runtime.roleNameOf().apply(st.escalationRoleId()))))));
                 }
             }
-            if (st.deadline() != null && !st.deadline().isBlank() && st.roleId() == null) {
+            if (st.deadline() != null && !st.deadline().isBlank() && st.roleId() == null
+                    && !"TIMER".equals(out.get("type"))) {
                 if (st.deadline().startsWith("P")) out.put("timeout", st.deadline());
                 else out.put("deadline", st.deadline());
             }

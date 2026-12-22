@@ -160,6 +160,10 @@ Two things follow that are easy to get wrong by hand:
 - **modux says `dependsOnStepIds`, the engine says preconditions.** Same edge; the translation
   happens at generation, so declare dependencies the modux way.
 
+- **Wait for a date / do it per element** → a `type: TIMER` step with `timer: {duration: P3D}` or
+  `timer: {date: "${depositDueDate}", offset: "-P3D", at: "09:00", zone: "${propertyZone}"}`; a step
+  with `forEach: {items: installments, as: installment}` runs its use case once per element (the use
+  case field named like `as` receives it). Both are EventConductor's own TIMER / `forEach`.
 - **An event about something that may never have reached this service** (a cancellation of a
   booking never projected) → the step that looks it up gets `whenNotFound: END`: its use case's
   404 ends the workflow completed instead of failing after retries. `compensationUseCaseId`

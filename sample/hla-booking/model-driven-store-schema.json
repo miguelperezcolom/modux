@@ -5116,6 +5116,9 @@
           "description" : "Reference to an existing 'cdnSite' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "density" : {
+          "type" : "string"
+        },
         "deploymentServiceId" : {
           "type" : "string",
           "description" : "Reference to an existing 'deploymentService' id (referential integrity is checked by the linter).",
@@ -5579,6 +5582,30 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "WorkflowForEachEntity" : {
+      "type" : "object",
+      "properties" : {
+        "as" : {
+          "type" : "string"
+        },
+        "items" : {
+          "type" : "string"
+        },
+        "maxConcurrency" : {
+          "type" : "integer"
+        },
+        "mode" : {
+          "type" : "string"
+        },
+        "onIterationFailure" : {
+          "type" : "string"
+        },
+        "output" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "WorkflowGatewayEntity" : {
       "type" : "object",
       "properties" : {
@@ -5665,6 +5692,9 @@
           "description" : "Reference to an existing 'escalationRole' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "forEach" : {
+          "$ref" : "#/$defs/WorkflowForEachEntity"
+        },
         "formPageId" : {
           "type" : "string",
           "description" : "Reference to an existing 'formPage' id (referential integrity is checked by the linter).",
@@ -5701,10 +5731,37 @@
           "description" : "Reference to an existing 'timeoutStep' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "timer" : {
+          "$ref" : "#/$defs/WorkflowTimerEntity"
+        },
         "type" : {
           "type" : "string"
         },
         "whenNotFound" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "WorkflowTimerEntity" : {
+      "type" : "object",
+      "properties" : {
+        "at" : {
+          "type" : "string"
+        },
+        "date" : {
+          "type" : "string"
+        },
+        "duration" : {
+          "type" : "string"
+        },
+        "ifPast" : {
+          "type" : "string"
+        },
+        "offset" : {
+          "type" : "string"
+        },
+        "zone" : {
           "type" : "string"
         }
       },

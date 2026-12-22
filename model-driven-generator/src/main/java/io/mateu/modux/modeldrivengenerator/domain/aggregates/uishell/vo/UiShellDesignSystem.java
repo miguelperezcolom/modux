@@ -6,6 +6,7 @@ public enum UiShellDesignSystem {
     SAP_UI5,
     RED_HAT,
     ORACLE_REDWOOD,
+    GITHUB_PRIMER,
     SALESFORCE_SLDS,
     CUSTOM
 }

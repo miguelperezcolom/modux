@@ -40,6 +40,8 @@ public class UiShellFileRepository implements UiShellRepository {
 
     @Override
     public UiShell save(UiShell entity) {
+        // what the domain does not model yet (the project, the density) is carried over from the file
+        var previous = repository.findById(entity.getId().id(), UiShellEntity.class).orElse(null);
         repository.save(new UiShellEntity(
                 entity.getId().id(),
                 entity.getName().name(),
@@ -54,7 +56,9 @@ public class UiShellFileRepository implements UiShellRepository {
                 entity.getBucketName(),
                 entity.getBucketRegion(),
                 entity.getDeploymentServiceId(),
-                entity.getDesignSystem() != null ? entity.getDesignSystem().name() : null, null));
+                entity.getDesignSystem() != null ? entity.getDesignSystem().name() : null,
+                previous != null ? previous.projectId() : null,
+                previous != null ? previous.density() : null));
         return entity;
     }
 

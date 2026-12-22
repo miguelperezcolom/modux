@@ -114,7 +114,8 @@ both engines as infrastructure the deployed services lean on.
 
 When the model has workflows, the generated system runs them on **EventConductor's
 orchestrator, as is** — a `procesos` service in `docker-compose.yml` (image
-`miguelperezcolom/orchestrator-standalone-app`, pinned to the release modux targets;
+`miguelperezcolom/orchestrator-standalone-app`, pinned to the EventConductor release modux targets,
+2.55.0 — the same release as the `io.mateu.workflow:shared` library the generated services use;
 `EC_ORCHESTRATOR_IMAGE` runs another build). Modux generates what the model says and
 mounts it:
 
@@ -134,6 +135,8 @@ The definition is translated so it runs on its own:
 | `whenNotFound: END` | A 404 from the step's use case is an answer: the workflow ends there, completed |
 | `whenNotFound: <step>` | A 404 is an answer: that step runs instead (look it up; not there, create it) |
 | `compensationUseCaseId` | The use case that undoes the step when a later one fails (the process ends `COMPENSATED`) |
+| `type: TIMER` + `timer` | A **TIMER**: `timer.duration` waits from when the step starts; `timer.date` waits until a moment of the process data, moved by `offset`, at a time of day `at`, in a `zone` |
+| `forEach` | The step runs **once per element** of a list from the process data (EventConductor's multi-instance `forEach`) |
 
 The engine calls the services as the system identity: user **`system`** (**`sistema`** when the
 project's language is Spanish, see [i18n](/manual/i18n/)) with role **`SYSTEM`** — a use case a
@@ -150,6 +153,35 @@ An **exclusive split** is the engine's `CHOICE`: each branch carries its conditi
 expression over the process variables — what a person submitted in a form among them) and
 a branch with none is the default. When no branch is taken and nothing is left to run, the
 process completes.
+
+### Waiting for a date, and doing something per element
+
+A **TIMER** step waits. Give it `timer.duration` (ISO-8601, counted from when the step starts) or
+`timer.date`, a moment from the process data, optionally moved by `offset` (may be negative), set to
+a time of day `at`, in a `zone` (an IANA zone or a template such as `${propertyZone}`). `ifPast:
+timeout` makes a moment that has already passed a timeout (follow `timeoutStepId`) instead of firing
+at once.
+
+```yaml
+steps:
+  - {id: remind, name: Remind the guest, type: TIMER,
+     timer: {date: "${depositDueDate}", offset: "-P3D", at: "09:00", zone: "${propertyZone}"}}
+  - {id: send-reminder, name: Send the reminder, targetUseCaseId: uc-send-deposit-reminder, dependsOnStepIds: [remind]}
+  - {id: due, name: Until the due date, type: TIMER, timer: {date: "${depositDueDate}"}, dependsOnStepIds: [send-reminder]}
+```
+
+A step with **`forEach`** runs once per element of `forEach.items` (a JEXL expression over the
+process variables: `installments`, `order.lines`). Each iteration is its own task, with its own
+retries and compensation, and sees its element in the variable `forEach.as` (default `item`): a use
+case input field with that name receives it, the other fields come from the process as usual.
+`mode: sequential` runs them one at a time, `maxConcurrency` caps the parallel ones, `output` names a
+variable that gets one element per item when the step completes, and `onIterationFailure`
+(`failFast`, `continue`, `compensateAll`) says what a failed iteration does.
+
+```yaml
+  - {id: charge, name: Charge each installment, targetUseCaseId: uc-charge-installment,
+     forEach: {items: installments, as: installment, mode: sequential, output: charges}}
+```
 
 ### When the thing is not there
 
