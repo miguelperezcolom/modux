@@ -16,6 +16,7 @@ import './all-fields.js';
 import { typeLabel } from './all-fields.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
+import { generatesNothing } from './not-generated.js';
 import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -1798,7 +1799,7 @@ export class ArchiShell extends LitElement {
       return html`<div class="form">
         <label>${t('archi.props.name')}</label><input .value=${entry.label} @input=${rename} />
         ${this.typeField(entry.id, catalogKindLabel(entry.kind))}
-        ${conceptOfKind(entry.kind) || ['note', 'area'].includes(entry.kind) ? html`<label></label><div class="hintx" style="grid-column:2">${t('archi.props.documentsOnly')}</div>` : nothing}
+        ${conceptOfKind(entry.kind) || ['note', 'area'].includes(entry.kind) || generatesNothing(entry.kind, entry.renameType) ? html`<label></label><div class="hintx" style="grid-column:2">${t('archi.props.documentsOnly')}</div>` : nothing}
         ${entry.kind === 'scheduler' ? html`<label>${t('archi.props.cron')}</label>
           <input title=${t('archi.props.cronHint')} .value=${trigger?.cronExpression ?? ''} @change=${setCron} />
           <label>${t('archi.props.triggers')}</label><div class="ro">${m.boundedContexts.flatMap((c) => c.useCases ?? []).find((u) => u.id === trigger?.useCaseId)?.name ?? t('archi.props.triggersNone')}</div>` : nothing}
