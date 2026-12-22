@@ -120,7 +120,7 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("uiAdapters", "Bindings between pages and use cases."),
             java.util.Map.entry("uiShells", "Application shells: menus aggregating pages across bounded contexts."),
             java.util.Map.entry("components", "Reusable UI components."),
-            java.util.Map.entry("bddScenarios", "Given/when/then scenarios attached to use cases."),
+            java.util.Map.entry("bddScenarios", "Given/when/then scenarios of a bounded context: each one is a pending test of the developer-owned module."),
             java.util.Map.entry("enums", "Enumerated types shared by models."),
             java.util.Map.entry("queryServices", "Read-side services exposing query operations."),
             java.util.Map.entry("integrationEvents", "Events published across context boundaries (with DLQ/versioning concerns)."),

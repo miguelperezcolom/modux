@@ -69,6 +69,7 @@ export default defineConfig({
 						{ label: 'Views & Large Models', slug: 'manual/views-and-large-models' },
 						{ label: 'E2E Tests (Playwright)', slug: 'manual/e2e-tests' },
 						{ label: 'AI-Assisted Completion', slug: 'manual/ai-completion' },
+						{ label: 'Tests and Scenarios', slug: 'manual/tests' },
 						{ label: 'AI Agents & RAGs', slug: 'manual/ai-agents' },
 						{ label: 'Starter Recipes', slug: 'manual/recipes' },
 						{ label: 'Importing Existing Specs', slug: 'manual/importers' },

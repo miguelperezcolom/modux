@@ -148,4 +148,19 @@ class ${usecase.className}UseCaseTest {
         assertDoesNotThrow(() -> useCase.handle(command));
     }
 </#if>
+<#-- the model's own validations: a command that lacks a required field does not pass -->
+<#list (inputModel.fields)![] as field>
+<#if (field.validations![])?filter(v -> ["NotNull", "NotEmpty", "NotBlank"]?seq_contains(v.type))?has_content>
+<#assign component = field.name + ((field.basicType!false) || field.type!"" == "array" || field.enumId?has_content)?then("", "Id")>
+
+    @Test
+    void rejects_a_command_without_${field.name}() {
+        var command = new ${usecase.className}Command(<#list inputModel.fields as f>null<#sep>, </#sep></#list>);
+        try (var validation = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            org.junit.jupiter.api.Assertions.assertTrue(validation.getValidator().validate(command).stream()
+                    .anyMatch(v -> v.getPropertyPath().toString().equals("${component}")));
+        }
+    }
+</#if>
+</#list>
 }

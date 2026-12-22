@@ -108,6 +108,21 @@ attempts); a service that still does not build is left as it was.
 
 See [AI-Assisted Code Completion](/manual/ai-completion/) for the full guide.
 
+## Goal: `test-report`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Runs the tests of the generated services and writes, in `docs/` of the generated system, what they
+answered, which [scenarios](/manual/tests/) hold and how much code was run: `tests.md`, `tests.html`
+and `tests-badge.svg`. A failing test does not fail the goal.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `skipTests` | `modux.skipTests` | `false` | Only report what the last run left behind |
+| `testCommand` | `modux.test.command` | `mvn -q clean test -Dmaven.test.failure.ignore=true` | How a service is tested |
+
 ## Goal: `deploy`
 
 **Default phase:** none (run explicitly, after `generate`)

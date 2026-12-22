@@ -13,6 +13,7 @@ import { apply, applyAll, CommandError, supports } from '../apply.js';
 import { crudApiId, crudUseCaseIds, lifecycleEvents, listingQueryId } from '../scaffold.js';
 import { ModelStore, type Element } from '../store.js';
 import { project } from '../project.js';
+import { inverseOf } from '../../undo.js';
 
 beforeAll(() => setLanguage('es'));
 
@@ -298,6 +299,25 @@ describe('what things do', () => {
 
     expect((store.get('aggregates', 'agg-reserva')!.operations as Element[])[0].emits)
       .toBe('Otro,ReservaCreada');
+  });
+
+  it('keeps the scenarios of a use case, and undoes a change or a removal', () => {
+    const store = model({ useCases: [{ id: 'uc', name: 'Saludar', steps: [] }] });
+    const run = (command: object) => {
+      const back = inverseOf({ model: project(store) } as never, command as never)!;
+      apply(store, command as never);
+      return () => back.forEach((c) => apply(store, c));
+    };
+    const now = () => project(store).looseUseCases!.find((u) => u.id === 'uc')!.scenarios;
+    run({ kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', name: 'Con nombre' });
+    const undoText = run({ kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', text: 'Con Ana, «¡Hola, Ana!»' });
+    expect(now()).toEqual([{ id: 's', name: 'Con nombre', text: 'Con Ana, «¡Hola, Ana!»' }]);
+    const undoRemoval = run({ kind: 'remove-use-case-scenario', useCaseId: 'uc', id: 's' });
+    expect(now()).toEqual([]);
+    undoRemoval();
+    expect(now()).toHaveLength(1);
+    undoText();
+    expect(now()![0].text).toBeUndefined();
   });
 
   it('edits a use case contract and its steps: custom work goes before the publishing', () => {

@@ -159,6 +159,21 @@ export function resultMapping(host: PropsHost, uc: UseCaseRef): TemplateResult |
     })}`;
 }
 
+/** What a use case must do in concrete cases, in plain words. Each one becomes a test, red until written. */
+export function scenariosPanel({ run }: PropsHost, uc: UseCaseRef): TemplateResult {
+  const list = uc.scenarios ?? [];
+  const set = (id: string, patch: { name?: string; text?: string }) => run({ kind: 'set-use-case-scenario', useCaseId: uc.id, id, ...patch });
+  // the default name is model content: it is persisted, so it is not translated
+  return html`<div class="sec"><span>${t('archi.props.scenarios')}</span>
+      <button @click=${() => set(`sc-${Date.now()}`, { name: t('archi.default.scenarioN', { n: list.length + 1 }) })}>${t('archi.props.addScenario')}</button></div>
+    ${list.map((s) => html`<div class="rowx step">
+      <input .value=${s.name ?? ''} placeholder=${t('archi.props.scenarioName')} @keydown=${keys} @change=${(e: Event) => set(s.id, { name: value(e) })} />
+      <button title=${t('archi.props.removeScenario')} @click=${() => run({ kind: 'remove-use-case-scenario', useCaseId: uc.id, id: s.id })}>✕</button>
+      <textarea placeholder=${t('archi.props.scenarioText')} .value=${s.text ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+        @change=${(e: Event) => set(s.id, { text: (e.target as HTMLTextAreaElement).value })}></textarea></div>`)}
+    ${list.length ? nothing : html`<div class="hintx">${t('archi.props.noScenarios')}</div>`}`;
+}
+
 const PAGE_TYPES = ['PAGE', 'CRUD', 'FORM', 'DASHBOARD', 'WIZARD'];
 function pagePanel(host: PropsHost, id: string): TemplateResult {
   const { model: m, run } = host;

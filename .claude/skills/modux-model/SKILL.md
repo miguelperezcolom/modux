@@ -327,6 +327,10 @@ case an external system calls through an inbound ACL gets `POST /v1/{name}`).
 
 `mvn modux:ai-complete` implements the pending hooks of the custom zone from each step's `intent`, with the local `claude` CLI. Write intents that say the rule, the outcome and where each value comes from.
 
+A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
+with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
+it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+
 `mvn modux:hla` writes `HLA.generated.md`, the design document derived from the model; declare
 the project's `objective` so its first section says what the system is for.
 

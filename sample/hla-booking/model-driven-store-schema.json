@@ -5801,6 +5801,12 @@
           "description" : "Reference to an existing 'rowActionForAggregate' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "scenarios" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/UseCaseScenarioEntity"
+          }
+        },
         "steps" : {
           "type" : "array",
           "items" : {
@@ -5821,6 +5827,23 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "UseCaseScenarioEntity" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "UseCaseStepEntity" : {
@@ -6288,7 +6311,7 @@
       }
     },
     "bddScenarios" : {
-      "description" : "Given/when/then scenarios attached to use cases.",
+      "description" : "Given/when/then scenarios of a bounded context: each one is a pending test of the developer-owned module.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/BddScenarioEntity"

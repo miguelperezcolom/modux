@@ -90,7 +90,6 @@ For each aggregate, Modux:
     │       └── test/java/{package}/{module}/
     │           ├── domain/aggregates/{aggregate}/{Aggregate}Test.java
     │           ├── application/usecases/…           # one test per use case
-    │           ├── bdd/                              # Cucumber runner + steps
     │           └── e2e/                              # Playwright tests
     ├── {service}-app/               # the Spring Boot application (+ application.yaml)
     └── {service}-custom/            # yours: hook implementations, never overwritten

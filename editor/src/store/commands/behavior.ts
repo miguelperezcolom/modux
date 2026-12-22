@@ -238,6 +238,24 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     });
   },
 
+  /** What a use case must do in one concrete case. Creates it, or changes what is given. */
+  'set-use-case-scenario': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const scenarios = nested(useCase.scenarios);
+    const id = String(command.id);
+    const patch: Record<string, unknown> = {};
+    if ('name' in command) patch.name = String(command.name ?? '').trim() || null;
+    if ('text' in command) patch.text = String(command.text ?? '').trim() || null;
+    store.patch('useCases', useCase.id, {
+      scenarios: scenarios.some((s) => s.id === id) ? scenarios.map((s) => (s.id === id ? { ...s, ...patch } : s)) : [...scenarios, { id, ...patch }],
+    });
+  },
+
+  'remove-use-case-scenario': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    store.patch('useCases', useCase.id, { scenarios: nested(useCase.scenarios).filter((s) => s.id !== command.id) });
+  },
+
   /** Order is meaningful within a use case: move a step up (-1) or down (+1). */
   'move-use-case-step': (store, command) => {
     const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');

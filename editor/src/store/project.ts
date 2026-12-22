@@ -317,6 +317,7 @@ function useCase(uc: Element): UseCaseRef {
       modelMappingId: str(s.modelMappingId),
       intent: str(s.intent),
     })),
+    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({ id: s.id, name: str(s.name), text: str(s.text) })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),
     exposedAsRest: uc.exposedAsRest === true,

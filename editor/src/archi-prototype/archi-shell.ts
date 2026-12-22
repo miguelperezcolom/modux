@@ -23,7 +23,7 @@ import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, layerName, type LayerKey } from
 import { validRelations, canDraw, REL_NOTATION, REL_TYPES, relLabel, type RelOption } from './magic.js';
 import { connectionOptions, type GestureHost } from '../gestures.js';
 import type { ModuxCommand } from '../commands.js';
-import { fieldsPanel, mappingPanel, resultMapping, specificProps, type PropsHost } from './element-props.js';
+import { fieldsPanel, mappingPanel, resultMapping, scenariosPanel, specificProps, type PropsHost } from './element-props.js';
 import { viewConnections } from './view-connect.js';
 import { lineRemoval } from './view-lines.js';
 import { LanguageController, language, t, type MessageKey } from '../i18n/index.js';
@@ -1559,7 +1559,8 @@ export class ArchiShell extends LitElement {
           @change=${(e: Event) => this.cmd({ kind: 'set-use-case-step-intent', useCaseId: id, stepId: st.id, intent: (e.target as HTMLTextAreaElement).value })}></textarea>` : nothing}
       </div>`)}
       ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}
-      ${resultMapping(this.propsHost(), uc)}`;
+      ${resultMapping(this.propsHost(), uc)}
+      ${scenariosPanel(this.propsHost(), uc)}`;
   }
   /** Bound mode, Appearance: the fill this view gives the element (presentation only). */
   private renderBoundAppearance(id: string | null) {

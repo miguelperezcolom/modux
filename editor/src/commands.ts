@@ -774,6 +774,8 @@ export type ModuxCommand =
       cronExpression: string;
     }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
+  | { kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string }
+  | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
   | {
       /** What a use case takes and returns, and whether it answers over REST. */

@@ -30,6 +30,14 @@ public class AiCompleteMojo extends AbstractMojo {
     @Parameter(property = "modux.ai.build", defaultValue = "mvn -q compile -DskipTests")
     private String buildCommand;
 
+    /** How the tests written from the scenarios are compiled. */
+    @Parameter(property = "modux.ai.testBuild", defaultValue = "mvn -q test-compile")
+    private String testBuildCommand;
+
+    /** How they are run, to say which hold; {@code -Dtest=} is added to it. */
+    @Parameter(property = "modux.ai.test", defaultValue = "mvn -q test -Dsurefire.failIfNoSpecifiedTests=false")
+    private String testCommand;
+
     @Parameter(property = "modux.ai.timeoutMinutes", defaultValue = "15")
     private long timeoutMinutes;
 
@@ -40,7 +48,8 @@ public class AiCompleteMojo extends AbstractMojo {
             var output = outputPath != null && !outputPath.isBlank()
                     ? outputPath : model.projectString("outputPath").orElse("generated");
             var implementer = new HookImplementer(
-                    new HookImplementer.Settings(words(aiCommand), words(buildCommand), timeoutMinutes),
+                    new HookImplementer.Settings(words(aiCommand), words(buildCommand), timeoutMinutes,
+                            words(testBuildCommand), words(testCommand)),
                     getLog()::info);
             var written = implementer.implementAll(Path.of(output).toAbsolutePath());
             getLog().info("Modux: " + written.size() + " file(s) written to the custom zone. Review them before committing.");

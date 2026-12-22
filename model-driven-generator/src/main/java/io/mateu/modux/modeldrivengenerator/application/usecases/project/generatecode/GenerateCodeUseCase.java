@@ -656,11 +656,12 @@ public class GenerateCodeUseCase {
                             + toTypeName(boundedContext.name()) + "Menu.java");
         }
 
-        // BDD runner (once per boundedContext)
-        Map<String, Object> bddModel = buildBaseModel(project, service, boundedContext);
-        createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/bdd");
-        createFile(boundedContextDir, bddModel, "bdd-runner.ftl",
-                "src/test/java/" + boundedContextPackageDir + "/bdd/CucumberRunner.java");
+        // the scenarios of the context: pending tests of the custom zone, as those of its use cases
+        for (var scenario : boundedContext.bddScenarios() == null
+                ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BddScenarioEntity>of() : boundedContext.bddScenarios()) {
+            generateScenarioTest(project, service, boundedContext.id(), boundedContext.name(), toTypeName(boundedContext.name()),
+                    scenario.id(), scenario.name(), scenario.steps());
+        }
 
         // Domain events
         if (boundedContext.domainEventIds() != null) {
@@ -1393,15 +1394,6 @@ public class GenerateCodeUseCase {
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName
                         + "/delete/Delete" + aggregate.name() + "UseCaseTest.java");
 
-        // ─── BDD ─────────────────────────────────────────────────────────────────
-        createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/bdd");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "bdd-steps.ftl",
-                "src/test/java/" + boundedContextPackageDir + "/bdd/" + aggregate.name() + "Steps.java");
-
-        createDir(boundedContextDir, "src/test/resources/features/" + boundedContextSlug(boundedContext.name()));
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "bdd-feature.ftl",
-                "src/test/resources/features/" + boundedContextSlug(boundedContext.name()) + "/" + aggregate.name() + ".feature");
-
         // E2E test (it drives the aggregate's CRUD pages)
         if (crudPages) {
             var e2eModel = aggregateModel(project, service, boundedContext, aggregate);
@@ -1567,6 +1559,40 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
+        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+            generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(), scenario.text());
+        }
+    }
+
+    /**
+     * A scenario becomes a red test in the custom zone, once: from then on it is the developer's.
+     * When the scenario changes later the test is not touched; the generation says they differ.
+     */
+    private void generateScenarioTest(ProjectEntity project, ServiceEntity service, String ownerId, String owner, String ownerClass,
+                                      String id, String name, String text) {
+        if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
+        var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
+        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var title = name == null || name.isBlank() ? id : name;
+        var key = ownerId + "/" + id;
+        var written = ScenarioTests.find(testRoot, key);
+        if (written.isPresent()) {
+            if (!ScenarioTests.quotes(written.get(), text)) {
+                log.warn("The scenario «{}» of {} says something else now; its test was left as it is, review it: {}",
+                        title, owner, written.get());
+            }
+            return;
+        }
+        var packageDir = "src/test/java/" + project.packageName().replace(".", "/") + "/custom/";
+        var base = ownerClass + toTypeName(title);
+        var className = base + "Test";
+        for (var n = 2; new File(customDir + "/" + packageDir + className + ".java").exists(); n++) className = base + n + "Test";
+        Map<String, Object> model = new HashMap<>();
+        model.put("project", projectToMap(project));
+        model.put("scenario", Map.of("owner", owner, "key", key, "name", title, "text", text.strip(),
+                "lines", ScenarioTests.lines(text), "className", className,
+                "method", JavaNames.safe(java.beans.Introspector.decapitalize(toTypeName(title)))));
+        createCustomFile(customDir, model, "scenario-test.ftl", packageDir + className + ".java");
     }
 
     /**

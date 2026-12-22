@@ -49,6 +49,8 @@ export interface UseCaseRef {
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
+  /** What it must do in concrete cases, in plain words: each one is a test. */
+  scenarios?: { id: string; name?: string; text?: string }[];
   /** The request/command model this use case receives. */
   inputModelId?: string;
   /** The result model it returns. */
