@@ -4,7 +4,7 @@
 #   docker build -t modux:dev .
 #
 # (install.sh --docker hace ambas cosas.)
-FROM eclipse-temurin:21-jre
+FROM eclipse-temurin:21-jre@sha256:29a28010cbba870b62ada5c495c258393aef8476c9ba886059de4901024bbd6b
 LABEL org.opencontainers.image.title="modux" \
       org.opencontainers.image.description="Model-driven editor & generator — la spec YAML que se convierte en código"
 # git: los repositorios de tipo GIT se clonan dentro del contenedor
