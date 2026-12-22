@@ -11,25 +11,26 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.function.Function;
 
 /**
- * Points a host at an address with the DNS provider that serves its zone. The credentials come
+ * The DNS providers modux writes to, one record at a time ({@link DnsZone}). The credentials come
  * from the environment, never from the model: NETLIFY_AUTH_TOKEN, CLOUDFLARE_API_TOKEN,
  * HCLOUD_TOKEN (Hetzner, the Cloud API that now hosts its DNS), GODADDY_API_KEY + GODADDY_API_SECRET.
- * An IP address becomes an A record (AAAA for IPv6); a host name, a CNAME.
  */
 public final class DnsProviders {
 
+    /** Short, so a change is seen soon. */
+    private static final int TTL = 300;
+
     private DnsProviders() {}
 
-    /** What every provider does: make {@code host} resolve to {@code address}, idempotently. */
+    /** Finds the zone that serves a host. */
     public interface DnsProvider {
-        /** @return what it did, in a line for the log */
-        String upsert(String host, String address) throws IOException, InterruptedException;
+        DnsZone zoneOf(String host) throws IOException, InterruptedException;
     }
 
     /** The provider named in the model, or empty with the reason when it cannot work here. */
@@ -101,6 +102,13 @@ public final class DnsProviders {
             return response.body().isBlank() ? JSON.nullNode() : JSON.readTree(response.body());
         }
 
+        /** A call whose 404 is a failure, not «there is none». */
+        JsonNode must(String method, String path, Object body) throws IOException, InterruptedException {
+            var answer = call(method, path, body);
+            if (answer == null) throw new IOException(method + " " + path + " → 404");
+            return answer;
+        }
+
         static String enc(String value) {
             return URLEncoder.encode(value, StandardCharsets.UTF_8);
         }
@@ -121,27 +129,45 @@ public final class DnsProviders {
         }
 
         @Override
-        public String upsert(String host, String address) throws IOException, InterruptedException {
-            var type = recordType(address);
-            var zones = call("GET", "/dns_zones", null);
-            JsonNode zone = null;
+        public DnsZone zoneOf(String host) throws IOException, InterruptedException {
+            var zones = must("GET", "/dns_zones", null);
             for (var candidate : candidateZones(host)) {
                 for (var z : zones) {
-                    if (candidate.equals(z.path("name").asText())) { zone = z; break; }
+                    if (candidate.equals(z.path("name").asText())) return zone(candidate, "/dns_zones/" + z.path("id").asText() + "/dns_records");
                 }
-                if (zone != null) break;
             }
-            if (zone == null) throw new IOException("No Netlify zone serves " + host);
-            var zoneId = zone.path("id").asText();
-            for (var r : call("GET", "/dns_zones/" + zoneId + "/dns_records", null)) {
-                if (!host.equals(r.path("hostname").asText()) || !type.equals(r.path("type").asText())) continue;
-                if (address.equals(r.path("value").asText())) return host + " already points to " + address + " (Netlify)";
-                // Netlify has no update: the old record goes, the new one comes
-                call("DELETE", "/dns_zones/" + zoneId + "/dns_records/" + r.path("id").asText(), null);
-            }
-            call("POST", "/dns_zones/" + zoneId + "/dns_records",
-                    Map.of("type", type, "hostname", host, "value", address, "ttl", 300));
-            return host + " → " + address + " (" + type + ", Netlify, zone " + zone.path("name").asText() + ")";
+            throw new IOException("No Netlify zone serves " + host);
+        }
+
+        private DnsZone zone(String zone, String path) {
+            return new DnsZone() {
+                @Override
+                public String name() {
+                    return zone;
+                }
+
+                @Override
+                public List<DnsRecord> at(String name) throws IOException, InterruptedException {
+                    var out = new ArrayList<DnsRecord>();
+                    for (var r : must("GET", path, null)) {
+                        if (!name.equalsIgnoreCase(r.path("hostname").asText())) continue;
+                        out.add(DnsRecord.read(name, r.path("type").asText(), prioritized(r, r.path("value").asText()), r.path("id").asText()));
+                    }
+                    return out;
+                }
+
+                @Override
+                public void add(DnsRecord r) throws IOException, InterruptedException {
+                    var body = new HashMap<String, Object>(Map.of("type", r.type(), "hostname", r.name(), "value", r.target(), "ttl", TTL));
+                    if ("MX".equals(r.type())) body.put("priority", r.priority());
+                    must("POST", path, body);
+                }
+
+                @Override
+                public void remove(DnsRecord r) throws IOException, InterruptedException {
+                    must("DELETE", path + "/" + r.id(), null);
+                }
+            };
         }
     }
 
@@ -160,29 +186,46 @@ public final class DnsProviders {
         }
 
         @Override
-        public String upsert(String host, String address) throws IOException, InterruptedException {
-            var type = recordType(address);
-            String zoneId = null;
-            String zoneName = null;
+        public DnsZone zoneOf(String host) throws IOException, InterruptedException {
             for (var candidate : candidateZones(host)) {
                 var found = call("GET", "/zones?name=" + enc(candidate), null);
                 if (found != null && found.path("result").size() > 0) {
-                    zoneId = found.path("result").get(0).path("id").asText();
-                    zoneName = candidate;
-                    break;
+                    return zone(candidate, "/zones/" + found.path("result").get(0).path("id").asText() + "/dns_records");
                 }
             }
-            if (zoneId == null) throw new IOException("No Cloudflare zone serves " + host);
-            var body = Map.of("type", type, "name", host, "content", address, "ttl", 300, "proxied", false);
-            var existing = call("GET", "/zones/" + zoneId + "/dns_records?type=" + type + "&name=" + enc(host), null);
-            if (existing != null && existing.path("result").size() > 0) {
-                var record = existing.path("result").get(0);
-                if (address.equals(record.path("content").asText())) return host + " already points to " + address + " (Cloudflare)";
-                call("PUT", "/zones/" + zoneId + "/dns_records/" + record.path("id").asText(), body);
-            } else {
-                call("POST", "/zones/" + zoneId + "/dns_records", body);
-            }
-            return host + " → " + address + " (" + type + ", Cloudflare, zone " + zoneName + ")";
+            throw new IOException("No Cloudflare zone serves " + host);
+        }
+
+        private DnsZone zone(String zone, String path) {
+            return new DnsZone() {
+                @Override
+                public String name() {
+                    return zone;
+                }
+
+                @Override
+                public List<DnsRecord> at(String name) throws IOException, InterruptedException {
+                    var out = new ArrayList<DnsRecord>();
+                    for (var r : must("GET", path + "?name=" + enc(name) + "&per_page=100", null).path("result")) {
+                        out.add(DnsRecord.read(name, r.path("type").asText(), prioritized(r, r.path("content").asText()), r.path("id").asText()));
+                    }
+                    return out;
+                }
+
+                @Override
+                public void add(DnsRecord r) throws IOException, InterruptedException {
+                    var body = new HashMap<String, Object>(Map.of("type", r.type(), "name", r.name(), "ttl", TTL,
+                            "content", "TXT".equals(r.type()) ? DnsRecord.quoted(r.value()) : r.target()));
+                    if ("MX".equals(r.type())) body.put("priority", r.priority());
+                    if ("address".equals(r.purpose())) body.put("proxied", false);
+                    must("POST", path, body);
+                }
+
+                @Override
+                public void remove(DnsRecord r) throws IOException, InterruptedException {
+                    must("DELETE", path + "/" + r.id(), null);
+                }
+            };
         }
     }
 
@@ -201,33 +244,66 @@ public final class DnsProviders {
         }
 
         @Override
-        public String upsert(String host, String address) throws IOException, InterruptedException {
-            var type = recordType(address);
-            String zone = null;
+        public DnsZone zoneOf(String host) throws IOException, InterruptedException {
             for (var candidate : candidateZones(host)) {
-                if (call("GET", "/zones/" + enc(candidate), null) != null) { zone = candidate; break; }
+                if (call("GET", "/zones/" + enc(candidate), null) != null) return zone(candidate, "/zones/" + enc(candidate) + "/rrsets");
             }
-            if (zone == null) throw new IOException("No Hetzner zone serves " + host);
-            var name = relative(host, zone);
-            var value = "CNAME".equals(type) ? address.replaceAll("\\.?$", ".") : address;
-            var records = List.of(Map.of("value", value));
-            var rrset = call("GET", "/zones/" + enc(zone) + "/rrsets/" + enc(name) + "/" + type, null);
-            if (rrset == null) {
-                call("POST", "/zones/" + enc(zone) + "/rrsets", Map.of("name", name, "type", type, "ttl", 300, "records", records));
-            } else {
-                var current = rrset.path("rrset").path("records");
-                if (current.size() == 1 && value.equals(current.get(0).path("value").asText())) {
-                    return host + " already points to " + address + " (Hetzner)";
+            throw new IOException("No Hetzner zone serves " + host);
+        }
+
+        private DnsZone zone(String zone, String path) {
+            return new DnsZone() {
+                @Override
+                public String name() {
+                    return zone;
                 }
-                call("POST", "/zones/" + enc(zone) + "/rrsets/" + enc(name) + "/" + type + "/actions/set_records",
-                        Map.of("records", records));
-            }
-            return host + " → " + address + " (" + type + ", Hetzner, zone " + zone + ")";
+
+                @Override
+                public List<DnsRecord> at(String name) throws IOException, InterruptedException {
+                    var out = new ArrayList<DnsRecord>();
+                    for (var set : must("GET", path + "?name=" + enc(relative(name, zone)) + "&per_page=50", null).path("rrsets")) {
+                        for (var r : set.path("records")) out.add(DnsRecord.read(name, set.path("type").asText(), r.path("value").asText(), null));
+                    }
+                    return out;
+                }
+
+                /** The records of a name and type are one set: added to it, or the first of a new one. */
+                @Override
+                public void add(DnsRecord r) throws IOException, InterruptedException {
+                    var records = List.of(Map.of("value", written(r)));
+                    if (at(r.name()).stream().anyMatch(e -> e.type().equals(r.type()))) {
+                        must("POST", set(r) + "/actions/add_records", Map.of("records", records));
+                    } else {
+                        must("POST", path, Map.of("name", relative(r.name(), zone), "type", r.type(), "ttl", TTL, "records", records));
+                    }
+                }
+
+                @Override
+                public void remove(DnsRecord r) throws IOException, InterruptedException {
+                    must("POST", set(r) + "/actions/remove_records", Map.of("records", List.of(Map.of("value", r.raw()))));
+                }
+
+                private String set(DnsRecord r) {
+                    return path + "/" + enc(relative(r.name(), zone)) + "/" + r.type();
+                }
+
+                private String written(DnsRecord r) {
+                    return switch (r.type()) {
+                        case "TXT" -> DnsRecord.quoted(r.value());
+                        case "CNAME", "MX" -> r.value() + ".";
+                        default -> r.value();
+                    };
+                }
+            };
         }
     }
 
-    /** GoDaddy: a PUT on the name and type replaces its records. */
+    /**
+     * GoDaddy adds one record, but it only removes or rewrites all those of a name and type at once.
+     * So one that has neighbours stays; only modux's own marks are rewritten.
+     */
     static final class GoDaddy extends Api {
+        private static final List<String> TYPES = List.of("A", "AAAA", "CNAME", "MX", "TXT");
         private final String key;
         private final String secret;
 
@@ -243,21 +319,74 @@ public final class DnsProviders {
         }
 
         @Override
-        public String upsert(String host, String address) throws IOException, InterruptedException {
-            var type = recordType(address);
-            Optional<String> domain = Optional.empty();
+        public DnsZone zoneOf(String host) throws IOException, InterruptedException {
             for (var candidate : candidateZones(host)) {
-                if (call("GET", "/domains/" + enc(candidate), null) != null) { domain = Optional.of(candidate); break; }
+                if (call("GET", "/domains/" + enc(candidate), null) != null) return zone(candidate, "/domains/" + enc(candidate) + "/records");
             }
-            var zone = domain.orElseThrow(() -> new IOException("No GoDaddy domain serves " + host));
-            var name = relative(host, zone);
-            var current = call("GET", "/domains/" + enc(zone) + "/records/" + type + "/" + enc(name), null);
-            if (current != null && current.size() == 1 && address.equals(current.get(0).path("data").asText())) {
-                return host + " already points to " + address + " (GoDaddy)";
-            }
-            call("PUT", "/domains/" + enc(zone) + "/records/" + type + "/" + enc(name),
-                    List.of(Map.of("data", address, "ttl", 600)));
-            return host + " → " + address + " (" + type + ", GoDaddy, domain " + zone + ")";
+            throw new IOException("No GoDaddy domain serves " + host);
         }
+
+        private DnsZone zone(String zone, String path) {
+            return new DnsZone() {
+                @Override
+                public String name() {
+                    return zone;
+                }
+
+                @Override
+                public List<DnsRecord> at(String name) throws IOException, InterruptedException {
+                    var out = new ArrayList<DnsRecord>();
+                    for (var type : TYPES) {
+                        var found = call("GET", path + "/" + type + "/" + enc(relative(name, zone)), null);
+                        if (found == null) continue;
+                        // what a parked domain answers: relative to the domain when it is just «@»
+                        for (var r : found) {
+                            var data = r.path("data").asText();
+                            out.add(DnsRecord.read(name, type, prioritized(type, r, "CNAME".equals(type) && "@".equals(data) ? zone : data), null));
+                        }
+                    }
+                    return out;
+                }
+
+                @Override
+                public void add(DnsRecord r) throws IOException, InterruptedException {
+                    var body = new HashMap<String, Object>(Map.of("type", r.type(), "name", relative(r.name(), zone), "data", r.target(), "ttl", 600));
+                    if ("MX".equals(r.type())) body.put("priority", r.priority());
+                    must("PATCH", path, List.of(body));
+                }
+
+                @Override
+                public boolean removable(DnsRecord r, List<DnsRecord> neighbours) {
+                    return neighbours.stream().filter(n -> n.type().equals(r.type())).count() <= 1;
+                }
+
+                @Override
+                public void remove(DnsRecord r) throws IOException, InterruptedException {
+                    var set = path + "/" + r.type() + "/" + enc(relative(r.name(), zone));
+                    var now = must("GET", set, null);
+                    var rest = new ArrayList<JsonNode>();
+                    now.forEach(n -> {
+                        if (!r.raw().equals(prioritized(r.type(), n, n.path("data").asText()))) rest.add(n);
+                    });
+                    if (rest.size() == now.size()) return; // gone already
+                    if (rest.isEmpty()) {
+                        must("DELETE", set, null);
+                    } else if (r.name().equals(DnsPlan.ledger(this))) {
+                        must("PUT", set, rest);
+                    } else {
+                        throw new IOException(r + " has neighbours that are not modux's: remove it by hand");
+                    }
+                }
+            };
+        }
+    }
+
+    /** The priority of an MX comes apart from its host. */
+    private static String prioritized(JsonNode record, String value) {
+        return prioritized(record.path("type").asText(), record, value);
+    }
+
+    private static String prioritized(String type, JsonNode record, String value) {
+        return "MX".equals(type) ? record.path("priority").asInt() + " " + value : value;
     }
 }

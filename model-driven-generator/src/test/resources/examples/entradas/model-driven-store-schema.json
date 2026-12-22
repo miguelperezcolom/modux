@@ -1515,6 +1515,32 @@
       },
       "additionalProperties" : false
     },
+    "DnsProviderType" : {
+      "type" : "string",
+      "enum" : [ "NETLIFY", "CLOUDFLARE", "HETZNER", "GODADDY" ]
+    },
+    "DnsRecordEntity" : {
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string"
+        },
+        "purpose" : {
+          "type" : "string"
+        },
+        "type" : {
+          "$ref" : "#/$defs/DnsRecordType"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "DnsRecordType" : {
+      "type" : "string",
+      "enum" : [ "A", "AAAA", "CNAME", "MX", "TXT" ]
+    },
     "DocumentEntity" : {
       "type" : "object",
       "properties" : {
@@ -1559,6 +1585,38 @@
         },
         "templateUri" : {
           "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "DomainEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/DnsProviderType"
+        },
+        "records" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/DnsRecordEntity"
+          }
         }
       },
       "required" : [ "id" ],
@@ -6266,6 +6324,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/DomainServiceEntity"
+      }
+    },
+    "domains" : {
+      "description" : "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/DomainEntity"
       }
     },
     "entities" : {

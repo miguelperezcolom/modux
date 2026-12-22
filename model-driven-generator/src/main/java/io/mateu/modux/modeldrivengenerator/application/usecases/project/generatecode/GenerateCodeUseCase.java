@@ -52,6 +52,7 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.Subscripti
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.IdentityProviderEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiAdapterEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UrlEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEnvironmentConfigEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiMenuItemEntity;
@@ -6498,9 +6499,32 @@ public class GenerateCodeUseCase {
         }
         Map<String, Object> model = new HashMap<>();
         model.put("json", toPrettyJson(Map.of("project", projectSlug,
+                        // who modux's marks in a DNS zone belong to; a digest, because a zone is public
+                        "dnsOwner", dnsOwner(project),
+                        "domains", domainsOf(project),
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+    }
+
+    private static String dnsOwner(ProjectEntity project) {
+        return java.util.UUID.nameUUIDFromBytes((project.id() + "|" + project.packageName())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().replace("-", "").substring(0, 12);
+    }
+
+    /** The domains of the project, as {@code modux:dns} and the deploy read them. */
+    private List<Map<String, Object>> domainsOf(ProjectEntity project) {
+        return repository.findAllOfType(DomainEntity.class).stream()
+                .filter(d -> d.name() != null && (d.projectId() == null || d.projectId().equals(project.id())))
+                .map(d -> {
+                    var map = new java.util.LinkedHashMap<String, Object>();
+                    map.put("name", d.name());
+                    if (d.provider() != null) map.put("provider", d.provider().name());
+                    map.put("records", d.records().stream().filter(r -> r.type() != null && r.value() != null)
+                            .map(r -> Map.of("name", r.name() == null || r.name().isBlank() ? "@" : r.name(),
+                                    "type", r.type().name(), "value", r.value())).toList());
+                    return (Map<String, Object>) map;
+                }).toList();
     }
 
     /** A URL belongs to an environment when it names it, or names none and lives in its domain. */

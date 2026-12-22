@@ -102,6 +102,19 @@ class DeployerTest {
     }
 
     @Test
+    void a_host_somebody_else_pointed_is_left_alone_and_said() throws Exception {
+        targets("kind-lab");
+        var file = output.resolve("deploy/targets.json");
+        Files.writeString(file, Files.readString(file).replace("\"hosts\": []", "\"dnsProvider\": \"NETLIFY\", \"hosts\": [\"tienda.invalid\", \"nueva.invalid\"]"));
+        var zone = new DnsTest.Memory().with("tienda.invalid", "A", "198.51.100.9");
+        Deployer.Shell shell = (command, dir, stdin) -> String.join(" ", command).contains("get ingress") ? "192.0.2.5" : "";
+        new Deployer(shell, logs::add, name -> null, provider -> host -> zone)
+                .deploy(output, new Deployer.Settings("dev", "t", false, "linux/amd64"));
+        assertEquals(List.of("nueva.invalid A 192.0.2.5", "tienda.invalid A 198.51.100.9"), zone.visible());
+        assertTrue(logs.stream().anyMatch(l -> l.contains("WARNING: DNS tienda.invalid is left alone")), logs.toString());
+    }
+
+    @Test
     void local_is_the_compose() throws Exception {
         targets("kind-lab");
         var urls = deployer(true).deploy(output, new Deployer.Settings("local", "t3", false, "linux/amd64"));
