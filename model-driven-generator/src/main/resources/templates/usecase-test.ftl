@@ -65,6 +65,38 @@ class ${usecase.className}UseCaseTest {
 </#if>
 </#list>
 </#if>
+<#list usecase.steps![] as step>
+<#if step.type == "ApplyModelMapping" && step.mapper?? && !declaredMocks?seq_contains(step.mapper.mapperClass + "Mapper")>
+<#assign declaredMocks = declaredMocks + [step.mapper.mapperClass + "Mapper"]>
+    // the real mapper (its rules are the model's): a bare mock would map to null
+    @org.mockito.Spy
+    ${project.packageName}.${module.slug}.application.mappers.${step.mapper.mapperClass}Mapper ${step.mapper.mapperClass?uncap_first}Mapper =
+            new ${project.packageName}.${module.slug}.application.mappers.${step.mapper.mapperClass}Mapper(<#if step.mapper.hasCustomPart!false>(source, mapped) -> mapped</#if>);
+
+</#if>
+<#if step.type == "SaveAggregate" && step.aggregate?? && (step.aggregate.invariants![])?has_content && (step.aggregateLoaded!false) && !declaredMocks?seq_contains(step.aggregate.name + "Invariants")>
+<#assign declaredMocks = declaredMocks + [step.aggregate.name + "Invariants"]>
+    @Mock
+    ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Invariants ${step.aggregate.name?uncap_first}Invariants;
+
+</#if>
+<#if step.operationCall?? && !declaredMocks?seq_contains(step.operationClass)>
+<#assign declaredMocks = declaredMocks + [step.operationClass]>
+    @Mock
+    ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass} ${step.operationClass?uncap_first};
+
+</#if>
+</#list>
+<#if usecase.usesSequences!false>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.Sequences sequences;
+
+</#if>
+<#if usecase.usesCurrentUser!false>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.CurrentUser currentUser;
+
+</#if>
 <#if usecase.steps?has_content && usecase.steps?filter(s -> s.type == "Custom")?has_content>
     @Mock
     ${usecase.className}Steps steps;
