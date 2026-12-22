@@ -253,7 +253,7 @@ Pasos:
       búsqueda; JSON como fuente, app Mateu navegable, exportación a Backstage. Diseño y fases:
       [`idp-catalog.md`](./idp-catalog.md). v1: agregados + invariantes + ciclo de vida + comandos +
       eventos + APIs + grafo de dependencias. ✅ v1 (2026-12-22): `docs/catalog.json`/`.md` ampliados
-      (#152) y la app Mateu `catalog/` (PR_APP). Siguiente: v2 (workflows al detalle, read models,
+      (#152) y la app Mateu `catalog/` (#153). Siguiente: v2 (workflows al detalle, read models,
       externos y ACLs, tablas de códigos, Backstage).
 
 ### 3.5 IA gobernada con ai-baton

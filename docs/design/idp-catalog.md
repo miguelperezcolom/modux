@@ -1,6 +1,6 @@
 # Catálogo IDP: el sistema descrito por su propio modelo
 
-> Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu `catalog/` (este PR). v2 y v3 pendientes. Relacionado:
+> Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu `catalog/` (#153). v2 y v3 pendientes. Relacionado:
 > [`ipaas-idp-plan.md`](./ipaas-idp-plan.md) (el IDP como proyecciones del modelo),
 > [`catalog-and-views.md`](./catalog-and-views.md) (el catálogo **del modelo** y sus vistas, para
 > trabajar con modelos grandes), [`model-evolution.md`](./model-evolution.md) (el diff entre versiones
