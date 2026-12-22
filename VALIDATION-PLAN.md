@@ -18,7 +18,8 @@ enterprise systems mostly from the spec, and find what is missing.
    stop sales, transfer calendar. Built by hand first as the reference, then redone from a spec and compared.
 3. A travel product/booking platform of the same family, same approach.
 4. Then smaller, simpler use cases, to check Modux does not impose complexity where none is needed (time to a
-   working app, size of a minimal spec).
+   working app, size of a minimal spec): a hello world, a calculator, a task manager, then small apps such as
+   restaurant bookings, a sports club, a small CRM, an issue tracker.
 
 The systems themselves are private exercises; what ships is the improvements to the tools.
 
