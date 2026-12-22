@@ -249,6 +249,17 @@ Key architectural concepts to respect:
 - Publishing to Maven Central is wired in the POM (`central-publishing-maven-plugin`
   + GPG signing at `verify`), intended for releases only.
 
+### What CI downloads from Maven
+
+Maven Central answers `429 Too Many Requests` to GitHub's runners, which share their addresses with everybody else's.
+`.github/actions/maven` makes CI ask Google's mirror of it first, Central for what the mirror does not have yet, and wait
+and retry on a 429. The self-hosted runners also keep their local repository between runs. There is nothing of our own to
+keep running.
+
+- A new job that runs Maven adds `- uses: ./.github/actions/maven` after `setup-java`.
+- If the mirror is down or closed, delete its profile from `.github/actions/maven/settings.xml`.
+- Builds on a developer's machine are not affected.
+
 ## Security considerations
 
 The secure development lifecycle is described for users in `SECURITY.md` and on the documentation site under **Security** (`doc/src/content/docs/reference/security.md`, `secure-development-lifecycle.md`, `generated-app-security.md`). The working plan (SSDF/SAMM mapping, maturity, backlog, the
