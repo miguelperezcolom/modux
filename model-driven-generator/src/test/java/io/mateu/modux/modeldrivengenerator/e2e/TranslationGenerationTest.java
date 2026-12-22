@@ -214,9 +214,9 @@ class TranslationGenerationTest {
 
     @Test
     void a_command_takes_a_list_as_a_list_or_as_its_text(@TempDir Path out) throws Exception {
-        generate(out);
+        compile(out);
 
-        assertThat(file(out, "ApuntarEntradaCommand.java")).contains("usecases.LenientJsonText.class) String lineas");
+        assertThat(file(out, "ApuntarEntradaCommand.java")).containsPattern("LenientJsonText\\.class\\)\\s+String lineas");
         assertThat(file(out, "application/usecases/LenientJsonText.java")).contains("context.readTree(parser).toString()");
     }
 
