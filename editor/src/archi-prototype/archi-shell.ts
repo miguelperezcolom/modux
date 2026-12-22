@@ -13,11 +13,12 @@ import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
 import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
+import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
 import { snapValue } from '../snap.js';
 
 /** SPIKE: a free-form view is just which model elements it shows and where. */
-type ViewMembers = { members: { id: string; x: number; y: number; w: number; h: number; fill?: string }[] };
+type ViewMembers = { members: { id: string; x: number; y: number; w: number; h: number; fill?: string; /** Shows its detail (fields, menu, steps). */ open?: boolean }[] };
 import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, layerName, type LayerKey } from './example-scene.js';
 import { validRelations, canDraw, REL_NOTATION, REL_TYPES, relLabel, type RelOption } from './magic.js';
 import { connectionOptions, type GestureHost } from '../gestures.js';
@@ -303,7 +304,6 @@ export class ArchiShell extends LitElement {
   /** Escena = miembros de la vista (resueltos contra el modelo) + relaciones entre ellos. */
   private buildViewScene(): Scene {
     const m = this.model!;
-    const ids = new Set(this.view.members.map((x) => x.id));
     const nodes: SceneNode[] = [];
     for (const mem of this.view.members) {
       const el = this.resolveElement(mem.id); if (!el) continue;
@@ -311,36 +311,10 @@ export class ArchiShell extends LitElement {
         id: mem.id, label: el.label, kind: el.kind, symbol: ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
         x: mem.x, y: mem.y, w: mem.w, h: mem.h,
         fill: mem.fill ?? LAYER[kindLayer(el.kind)].fill, stroke: '#5C5C5C',
+        ...(mem.open ? { details: detailRows(m, mem.id) } : {}),
       });
     }
-    const edges: SceneEdge[] = [];
-    // A child drawn inside its owner needs no composition line: the nesting already says it (as in
-    // ArchiMate). The line only shows when the two are apart on the canvas.
-    const box = new Map(this.view.members.map((x) => [x.id, x]));
-    const nestedIn = (childId: string, ownerId: string) => {
-      const c = box.get(childId), o = box.get(ownerId);
-      return !!c && !!o && Math.abs(c.x - o.x) < o.w / 2 && Math.abs(c.y - o.y) < o.h / 2;
-    };
-    for (const r of m.relations ?? []) if (ids.has(r.sourceId) && ids.has(r.targetId))
-      edges.push({ id: `rel:${r.sourceId}->${r.targetId}`, sourceId: r.sourceId, targetId: r.targetId, kind: 'association', markerEnd: 'open-arrow', label: r.type ?? undefined });
-    for (const a of m.aggregates ?? []) if (a.boundedContextId && ids.has(a.id) && ids.has(a.boundedContextId) && !nestedIn(a.id, a.boundedContextId))
-      edges.push({ id: `agg-ctx:${a.id}`, sourceId: a.boundedContextId, targetId: a.id, kind: 'composition', markerStart: 'diamond' });
-    for (const e of m.entities ?? []) if (e.aggregateId && ids.has(e.id) && ids.has(e.aggregateId))
-      edges.push({ id: `ent-agg:${e.id}`, sourceId: e.aggregateId, targetId: e.id, kind: 'composition', markerStart: 'diamond' });
-    for (const v of m.valueObjects ?? []) if (v.aggregateId && ids.has(v.id) && ids.has(v.aggregateId))
-      edges.push({ id: `vo-agg:${v.id}`, sourceId: v.aggregateId, targetId: v.id, kind: 'composition', markerStart: 'diamond' });
-    // What else a context nests (use cases, events, read models, query services…): composed by it too.
-    for (const e of catalogEntries(m)) if (e.ownerId && e.kind !== 'aggregate' && ids.has(e.id) && ids.has(e.ownerId) && !nestedIn(e.id, e.ownerId))
-      edges.push({ id: `nest-ctx:${e.id}`, sourceId: e.ownerId, targetId: e.id, kind: 'composition', markerStart: 'diamond' });
-    // Hand-drawn ArchiMate relations, in their notation.
-    for (const r of m.archimateRelations ?? []) if (ids.has(r.sourceId) && ids.has(r.targetId))
-      edges.push({ id: `ar:${r.id}`, sourceId: r.sourceId, targetId: r.targetId, kind: r.type, label: r.label, ...(REL_NOTATION[r.type] ?? {}) } as SceneEdge);
-    // A UI app serves the actors that open it.
-    for (const u of m.actorAppUses ?? []) if (ids.has(u.appId) && ids.has(u.actorId))
-      edges.push({ id: `actor-app:${u.actorId}->${u.appId}`, sourceId: u.appId, targetId: u.actorId, kind: 'serving', markerEnd: 'open-arrow' });
-    // A projection writes its read model.
-    for (const p of m.projections ?? []) if (p.readModelId && ids.has(p.id) && ids.has(p.readModelId))
-      edges.push({ id: `proj-rm:${p.id}`, sourceId: p.id, targetId: p.readModelId, kind: 'access', markerEnd: 'open-arrow', dashed: true, dashArray: '2 3' });
+    const edges = viewEdges(m, new Map(this.view.members.map((x) => [x.id, x])));
     return { nodes, edges };
   }
   @state() private selectedId: string | null = null;
@@ -850,6 +824,69 @@ export class ArchiShell extends LitElement {
     this.select(id);
     const c = this.canvasEl; c?.focus();
     requestAnimationFrame(() => c?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, composed: true })));
+  }
+  /** What the element is related to in the model and this view does not show yet. */
+  private missingRelated(id: string): { sources: string[]; targets: string[] } {
+    if (!this.model) return { sources: [], targets: [] };
+    const here = new Set(this.view.members.map((m) => m.id));
+    const { sources, targets } = relatedTo(this.model, id);
+    return { sources: sources.filter((x) => !here.has(x)), targets: targets.filter((x) => !here.has(x)) };
+  }
+  /** Brings them in as references: what leads to the element on its left, what it leads to on its right. */
+  private ctxAddRelated() {
+    const id = this.ctx?.id; this.ctx = null;
+    const from = this.view.members.find((m) => m.id === id); if (!id || !from) return;
+    const { sources, targets } = this.missingRelated(id);
+    const members = [...this.view.members];
+    const column = (ids: string[], side: -1 | 1) => {
+      const GAP_X = 130, GAP_Y = 60;
+      const boxes = ids.map((x) => ({ id: x, ...defaultSize(this.resolveElement(x)?.kind ?? '') }));
+      let top = from.y - (boxes.reduce((sum, b) => sum + b.h, 0) + GAP_Y * (boxes.length - 1)) / 2;
+      for (const { id: x, w, h } of boxes) {
+        const at = { x: snapValue(from.x + side * ((from.w + w) / 2 + GAP_X)), y: snapValue(top + h / 2) };
+        members.push({ id: x, x: at.x, y: freeInColumn({ ...at, w, h }, members), w, h });
+        top += h + GAP_Y;
+      }
+    };
+    column(sources, -1); column(targets, 1);
+    this.view = { members };
+    this.emit('view-changed', { view: this.view });
+    this.selectedIds = [id, ...sources, ...targets]; this.selectedId = id;
+    void this.showSelection();
+  }
+  /** Frames the selection when part of it fell outside the canvas; otherwise the view stays put. */
+  private async showSelection() {
+    await this.updateComplete;
+    const c = this.canvasEl; if (!c) return;
+    await c.updateComplete;
+    const r = c.getBoundingClientRect();
+    const a = c.sceneFromClient(r.left, r.top), b = c.sceneFromClient(r.right, r.bottom);
+    const out = this.view.members.some((m) => this.selectedIds.includes(m.id)
+      && (m.x - m.w / 2 < a.x || m.x + m.w / 2 > b.x || m.y - m.h / 2 < a.y || m.y + m.h / 2 > b.y));
+    if (out) c.fit();
+  }
+  /** Opens the box to list its detail, or folds it back to the size it is dropped at. */
+  private ctxToggleDetail() {
+    const id = this.ctx?.id; this.ctx = null; if (!id || !this.model) return;
+    const rows = detailRows(this.model, id);
+    this.view = { members: this.view.members.map((m) => {
+      if (m.id !== id) return m;
+      const { open, ...rest } = m;
+      if (!open) return { ...rest, ...openBox(m, rows), open: true };
+      const { w, h } = defaultSize(this.resolveElement(id)?.kind ?? '');
+      return { ...rest, ...resizeFromCorner(m, w, h) };
+    }) };
+    this.emit('view-changed', { view: this.view });
+  }
+  /** The context-menu entries that only make sense on a view of the model. */
+  private renderModelContextItems(id: string) {
+    if (!this.model) return nothing;
+    const { sources, targets } = this.missingRelated(id);
+    const count = sources.length + targets.length;
+    const open = this.view.members.find((m) => m.id === id)?.open;
+    return html`
+      ${count ? html`<div class="mi" @click=${() => this.ctxAddRelated()}>${t('archi.context.addRelated', { count })}</div>` : nothing}
+      ${open || detailRows(this.model, id).length ? html`<div class="mi" @click=${() => this.ctxToggleDetail()}>${t(open ? 'archi.context.hideDetail' : 'archi.context.showDetail')}</div>` : nothing}`;
   }
   private ctxDelete() { const id = this.ctx?.id; this.ctx = null; if (id) this.removeElements([id]); }
   private ctxUnnest() { const id = this.ctx?.id; this.ctx = null; if (!id) return; this.commit(); this.setParentId(id, undefined); }
@@ -1738,6 +1775,7 @@ export class ArchiShell extends LitElement {
         <div class="menu" style="left:${this.ctx.x}px;top:${this.ctx.y}px">
           <div class="mi" @click=${() => this.ctxRename()}>${t('archi.context.rename')} <span class="rev">F2</span></div>
           ${this.node(this.ctx.id)?.parentId ? html`<div class="mi" @click=${() => this.ctxUnnest()}>${t('archi.context.unnest')}</div>` : nothing}
+          ${this.renderModelContextItems(this.ctx.id)}
           <div class="mi" @click=${() => this.ctxDelete()}>${t('archi.context.delete')} <span class="rev">${t('archi.context.deleteKey')}</span></div>
         </div>` : nothing}
       ${this.toast ? html`<div class="toast">${this.toast}</div>` : nothing}

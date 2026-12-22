@@ -44,6 +44,8 @@ export interface SceneNode {
   diffKind?: 'ADDED' | 'MODIFIED';
   /** Born as a machine-made stub (actor/page derivation), not declared by hand. */
   derived?: boolean;
+  /** Lines of text listed under the name (ArchiMate canvas): fields of a model, menu of an app… */
+  details?: string[];
   /** The node can fold/unfold its children (containers). */
   collapsible?: boolean;
   /** Folded by hand: rendered compact, children hidden. */
@@ -160,7 +162,7 @@ export interface SceneEdge {
   dashed?: boolean;
   arrow?: boolean;
   /** Explicit marker names (ArchiMate notation) — override kind/arrow defaults. */
-  markerStart?: 'diamond' | 'diamond-hollow' | 'ball';
+  markerStart?: 'diamond' | 'diamond-hollow' | 'ball' | 'open-arrow';
   markerEnd?: 'arrow' | 'open-arrow' | 'hollow-triangle';
   /** Explicit dash pattern (e.g. '2 3' dotted) — overrides the dashed flag. */
   dashArray?: string;
