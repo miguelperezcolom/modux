@@ -1,7 +1,7 @@
 # Plan: modux como iPaaS e IDP
 
 > Estado: **en curso** (iniciado 2026-12-06; ciclo completo v1 verde el 2026-12-08;
-> revisado el 2026-12-21: **lo pendiente, por orden, está en 3.6**, en espera de Mateu y EC). Documento de trabajo para retomar si se interrumpe:
+> revisado el 2026-12-21: **lo pendiente, por orden, está en 3.6**, en espera de Mateu y EC; el plan de código generado seguro, en 3.7). Documento de trabajo para retomar si se interrumpe:
 > qué se decidió, qué está hecho, qué falta y cómo comprobarlo. Actualízalo al cerrar cada paso.
 
 ## 1. La idea
@@ -45,7 +45,7 @@ sagas/procesos, DEC-02 quién emite un DomainEvent).
 | **Hueco 2 — G-EV**: el evento lo registra una operación del agregado (paso `PublishDomainEvent`); el caso de uso lo despacha tras el `SaveAggregate` de ese agregado. Una operación **CREATE** es la factoría del agregado | ídem (`registeredEvents`, `eventsRegisteredBy`) | `feat/huecos-ipaas` |
 | El patrón iPaaS sin zona custom (0 hooks) | `sample/patterns/ipaas/model-driven-store.yaml`, `e2e.sh` | `feat/huecos-ipaas` |
 
-## 3. Pasos (3.1–3.5, historia; 3.6, lo pendiente)
+## 3. Pasos (3.1–3.5, historia; 3.6 y 3.7, lo pendiente)
 
 ### 3.1 Cerrar `feat/huecos-ipaas` ✅
 - [x] e2e del iPaaS verde desde cero con los huecos 1 y 2 (`sample/patterns/ipaas/e2e.sh`), 2026-12-06.
@@ -344,6 +344,114 @@ Lo que sigue sale de contrastar el plan con el código.
 **Aplazado**: multi-tenant, CDC, grandes volúmenes, más inversión en gRPC / SOAP expuesto / Avro (Avro
 no sirve para eventos que escucha un workflow) y la comparación de líneas con ec-demo1.
 
+### 3.7 Código generado seguro y conforme a estándares (plan; sin implementar)
+
+> **Orden**: empieza cuando estén cerrados los huecos de la fase 1 de modux en curso y haya salido la
+> versión de seguridad pendiente (la que se prepara en un advisory privado, según `SECURITY.md`). No
+> reordena 3.6: se intercala con él, y B1.4 (lint de secretos) se comparte. Todo es sobre lo que modux
+> **genera** (código, contratos, CI, imágenes, manifiestos), no sobre modux en sí, que ya tiene su CodeQL,
+> ZAP y Scorecard (`.github/workflows`).
+
+Principio: cada comprobación tiene **dos sitios**. (1) En el **CI generado** (`ci-workflow.ftl`, hoy solo
+`mvn verify`), con umbrales que rompen el build y un informe en formato máquina (SARIF, JSON o CycloneDX).
+(2) En el **CI de modux**: se generan los modelos de `sample/` y `sample/patterns/*` y se pasan las mismas
+herramientas sobre lo generado, para que una plantilla que empeora algo se pare en la PR de modux y no en
+los proyectos de los usuarios. Los resultados alimentan las **scorecards del catálogo IDP** (3.4, v3): una
+fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
+
+**S1 — Calidad de las APIs y de los eventos**
+- [ ] **S1.1 Lint de contratos.** Spectral con un ruleset de modux (nombres, versiones, errores RFC 9457,
+      paginación, ids, ejemplos) más el ruleset OWASP API Security (`spectral-owasp-ruleset`) sobre las
+      OpenAPI/AsyncAPI **generadas** (`docs/openapi/`, `docs/asyncapi/`) y sobre las **importadas** (aviso
+      al importar, no bloqueo: la spec es de otro).
+      *Hecho*: el CI generado corre Spectral con 0 errores en los ejemplos; una regla OWASP violada a
+      propósito en un modelo de prueba rompe el CI de modux; los hallazgos salen en la scorecard.
+- [ ] **S1.2 Cambios incompatibles.** `oasdiff breaking` (OpenAPI) contra la línea base publicada
+      (`docs/catalog.baseline.json` / último tag, la misma del registro de cambios del catálogo) y la
+      comprobación equivalente para AsyncAPI/Avro (ya existe la de Avro).
+      *Hecho*: quitar un campo obligatorio de una respuesta rompe el CI generado con el informe de oasdiff;
+      un cambio compatible pasa; el catálogo muestra el mismo veredicto que oasdiff.
+- [ ] **S1.3 SDKs de consumidores (opcional).** OpenAPI Generator para TS, Java, Python, Go y C#, activado
+      por servicio en el modelo; los SDK se compilan en el CI generado y se publican como artefactos.
+      *Hecho*: con la opción activada, los cinco SDK compilan y un test de humo de cada uno llama al
+      servicio generado arrancado en CI.
+- [ ] **S1.4 Mocks y tests de contrato.** Prism (OpenAPI) y/o Microcks (OpenAPI + AsyncAPI) como dobles
+      **para los consumidores** del servicio, al lado de los dobles WireMock de los externos (3.4); Microcks
+      o Prism en modo validación contra el servicio real arrancado en CI.
+      *Hecho*: el CI generado valida el servicio arrancado contra su propia OpenAPI (0 desviaciones) y un
+      consumidor de ejemplo pasa sus tests contra el mock.
+- [ ] **S1.5 Documentación en el catálogo.** Redocly o Scalar renderiza cada OpenAPI en la app del
+      catálogo IDP (y en Backstage, vía `catalog-info.yaml`).
+      *Hecho*: cada API del catálogo abre su referencia navegable, generada en el build, sin red.
+
+**S2 — Seguridad de las aplicaciones generadas**
+- [ ] **S2.1 Mapa OWASP ASVS (nivel 1–2).** Un documento en el sitio de docs, por control ASVS 4/5:
+      *garantizado por el generador* (con la plantilla y el test que lo prueban), *configurable* (con la
+      clave del modelo) o *responsabilidad del equipo* (zona custom, despliegue). Se revisa en cada versión
+      menor.
+      *Hecho*: todos los controles de nivel 1 y 2 aparecen con una de las tres clases; cada «garantizado»
+      enlaza un test que falla si la plantilla deja de cumplirlo.
+- [ ] **S2.2 OWASP API Security Top 10 (2023).** Tabla de cobertura API1–API10 (autorización por objeto
+      y por propiedad, autenticación, consumo de recursos, SSRF en gateways, inventario = catálogo…), con
+      la misma forma que S2.1.
+      *Hecho*: los diez riesgos con estado y prueba; los que dependen de S2.4 (límites) cerrados con él.
+- [ ] **S2.3 Escaneo en el CI generado.**
+      - SAST: CodeQL (Java y, si hay, TS) o Semgrep con reglas de Java/Spring; SARIF a code scanning.
+      - SCA: OWASP Dependency-Check o Trivy (fs) sobre las dependencias; umbral: ningún CVSS ≥ 7 sin
+        excepción registrada.
+      - Secretos: gitleaks sobre el repo generado (y sobre el modelo, enlazado con B1.4).
+      - Contenedor e IaC: Trivy sobre la imagen (`dockerfile.ftl`), el compose y los manifiestos k8s.
+      - SBOM: CycloneDX por servicio (Maven plugin), adjunto a la release y enlazado en el catálogo.
+      - DAST: OWASP ZAP baseline + API scan (con la OpenAPI generada) contra la app arrancada en CI
+        (compose), con un fichero de reglas aceptadas y su motivo, como el `.zap/rules.tsv` de modux.
+      *Hecho*: un proyecto recién generado desde cada ejemplo pasa los seis pasos sin excepciones; una
+      dependencia vulnerable, un secreto o una cabecera quitada a propósito rompen el paso correspondiente.
+- [ ] **S2.4 Valores seguros por defecto.** Cabeceras (CSP, HSTS, `X-Content-Type-Options`,
+      `Referrer-Policy`, `frame-ancestors`), CORS cerrado salvo orígenes declarados en el modelo, límites de
+      peticiones por cliente y tamaño máximo de cuerpo, errores sin trazas, actuator restringido.
+      *Hecho*: ZAP baseline sin avisos de cabeceras; un origen no declarado recibe el CORS denegado; superar
+      el límite devuelve 429; tests generados para cada uno.
+- [ ] **S2.5 Modelos hostiles.** La batería de modelos adversarios (nombres y textos que se leen como
+      código en Java, SQL, YAML, HTML) que ya existe o se completa con la versión de seguridad pendiente
+      pasa a correr en cada PR del generador, y crece con cada plantilla nueva.
+      *Hecho*: cada plantilla tiene al menos un caso hostil; el job falla si una plantilla nueva no lo tiene.
+- [ ] **S2.6 Revisión periódica de las plantillas.** Cada trimestre (y antes de cada versión mayor):
+      revisión de seguridad de las plantillas cambiadas desde la anterior, con el resultado en la tabla de
+      la página del ciclo de desarrollo seguro.
+      *Hecho*: la fila «Templates» del SDL deja de decir «Not reviewed yet» y lleva la fecha de la última
+      revisión.
+
+**S3 — Análisis estático de calidad del código generado** (además del SAST de S2.3)
+- [ ] **S3.1 Puerta de calidad Sonar.** SonarQube/SonarCloud en el CI generado: bugs, code smells,
+      cobertura (JaCoCo) y duplicación, con una puerta propia de modux (p. ej. 0 bugs nuevos, cobertura
+      ≥ 80 % del código generado, duplicación ≤ 3 %). El código generado y la zona custom se miden por
+      separado: el umbral de la zona custom lo fija el equipo.
+      *Hecho*: los ejemplos pasan la puerta; la scorecard muestra los cuatro valores por servicio.
+- [ ] **S3.2 Java: Error Prone y/o SpotBugs (+ Find Security Bugs), PMD y Checkstyle.** Configuración
+      de modux en el pom generado, sin supresiones en el código generado (si una regla no aplica, se
+      quita del ruleset con su motivo).
+      *Hecho*: 0 hallazgos en lo generado de todos los ejemplos; introducir un patrón prohibido en una
+      plantilla rompe el CI de modux.
+- [ ] **S3.3 ArchUnit generado desde el modelo.** Tests que salen de los bounded contexts, los módulos y
+      las capas (hexagonal: dominio sin dependencias de infraestructura, solo los ACLs hablan con los
+      gateways, ningún contexto usa clases de otro salvo por su API o sus eventos, la zona custom solo
+      implementa los puertos que le tocan).
+      *Hecho*: un import prohibido metido a mano en un proyecto generado rompe su build con el nombre de
+      la regla y del bounded context.
+- [ ] **S3.4 TypeScript.** Para todo TS generado: `strict: true` y ESLint (typescript-eslint
+      recommended + reglas de seguridad) sin avisos.
+      *Hecho*: `tsc --noEmit` y ESLint pasan con 0 avisos en lo generado de los ejemplos.
+
+**S4 — Cierre en modux**
+- [ ] **S4.1 Job «generated-quality» en el CI de modux.** Genera todos los ejemplos y corre S1–S3 sobre
+      el resultado (los pasos con servicio arrancado, en el runner autohospedado), con los mismos umbrales
+      que el CI generado.
+      *Hecho*: el job es obligatorio en las PRs que tocan plantillas o el generador, y una regresión
+      deliberada en una plantilla lo pone en rojo.
+- [ ] **S4.2 Scorecards.** Las filas de S1–S3 entran en las scorecards del catálogo (calidad del
+      contrato, seguridad, calidad del código, arquitectura) con su umbral; un servicio por debajo se ve
+      en rojo en la app del catálogo y en Backstage.
+      *Hecho*: el catálogo de un ejemplo muestra las cuatro familias con datos reales del último build.
 
 ## 4. Cómo comprobar
 
