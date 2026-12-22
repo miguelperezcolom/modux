@@ -8,7 +8,7 @@ export default defineConfig({
 	integrations: [
 		starlight({
 			title: 'Modux',
-			description: 'Model-driven code generation framework for enterprise information systems built with DDD',
+			description: 'Model-driven system designer: describe your domain once and get Spring Boot services, Mateu UIs, EventConductor workflows, an API and event catalogue, and deployment',
 			social: [
 				{ icon: 'github', label: 'GitHub', href: 'https://github.com/miguelperezcolom/modux' },
 			],
