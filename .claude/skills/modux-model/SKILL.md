@@ -107,6 +107,9 @@ The schema guards shape. These are the ones that break a model while still valid
    `scope.globalAggregateIds`. Do not add `branchId` to every model by hand. Which rows a user may
    see beyond that is an `accessPolicies` entry on the context
    (`resource.deskUser == subject.username or subject.hasRole('MANAGER')`): it is generated.
+   Event-sourced aggregates and child rows follow too. A read model is scoped only when its
+   model declares the scope field, so declare it there (the projection fills it in). The app's
+   header gets the scope selector for free.
 
 10. **A period is one `dateRange` field, not two dates.** `validity: dateRange` becomes
    `validityFrom`/`validityTo` columns, a `DateRange` value, a from ≤ to check and
@@ -157,7 +160,8 @@ The schema guards shape. These are the ones that break a model while still valid
 - **A list of codes is a code table, not an aggregate.** `codeTables/{id}.yaml` with `name`,
   `boundedContextId`, optional `scoped: true` and extra `fields`: code, description, active,
   sequence (+ `scopeId`), a unique code, its CRUD screen and `GET /lov/{name}`. Reference it with
-  `referenceAggregateId: <code table id>`.
+  `referenceAggregateId: <code table id>`. Descriptions users read in their own language: `translatable: true`
+  (translations edited per code, `/lov` answers by `?locale=` / `Accept-Language`).
 - **Fields several models share go in a mixin**: a model listed in `mixinModelIds` adds its fields
   before the model's own (audit fields, a scope). Never copy them into every model.
 - **A code unique within a scope is a unique key**, not a hook: `uniqueKeys: [[region, code]]` on

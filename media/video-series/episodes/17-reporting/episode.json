@@ -1,0 +1,122 @@
+{
+  "number": 17,
+  "languages": [
+    "en"
+  ],
+  "slug": "reporting",
+  "series": "modux in N minutes",
+  "title": {
+    "en": "Reporting a vulnerability",
+    "es": "Informar de una vulnerabilidad"
+  },
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.4
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "min": 3.6,
+      "title": "Reporting<br>a vulnerability",
+      "subtitle": "In private. Assessed. Fixed. Then disclosed."
+    },
+    {
+      "id": "where",
+      "kind": "terminal",
+      "cwd": "~/modux",
+      "title": "terminal — modux",
+      "command": "sed -n '/^## Reporting a vulnerability/,/^We acknowledge/p' SECURITY.md",
+      "lines": "@lines:real/where.txt",
+      "box": {
+        "x": 120,
+        "y": 140,
+        "w": 1680,
+        "h": 720
+      },
+      "size": 24,
+      "perLine": 0.25,
+      "narration": {
+        "en": "Found a security problem in modux? Please don't open a public issue. Report it privately, through GitHub's private vulnerability reporting, with the component, how to reproduce it, the version and the impact you see. Generated code is in scope too.",
+        "es": "¿Has encontrado un problema de seguridad en modux? Por favor, no abras una issue pública. Infórmalo en privado, con el informe privado de vulnerabilidades de GitHub, con el componente, cómo reproducirlo, la versión y el impacto que ves. El código generado también entra."
+      }
+    },
+    {
+      "id": "targets",
+      "kind": "terminal",
+      "cwd": "~/modux",
+      "title": "terminal — modux",
+      "command": "sed -n '/^We acknowledge/,/^$/p' SECURITY.md",
+      "lines": "@lines:real/targets.txt",
+      "box": {
+        "x": 120,
+        "y": 240,
+        "w": 1680,
+        "h": 520
+      },
+      "size": 24,
+      "perLine": 0.3,
+      "narration": {
+        "en": "We acknowledge it within seventy-two hours and rate it with CVSS. A fixed release in seven days if it is critical, thirty if high, ninety if medium.",
+        "es": "Acusamos recibo en setenta y dos horas y lo puntuamos con CVSS. Una release con el arreglo en siete días si es crítico, treinta si es alto, noventa si es medio."
+      }
+    },
+    {
+      "id": "flow",
+      "kind": "cards",
+      "title": "From report to advisory",
+      "cols": 3,
+      "step": 0.5,
+      "cards": [
+        {
+          "n": "1",
+          "t": "Private report",
+          "d": "only the maintainers and you"
+        },
+        {
+          "n": "2",
+          "t": "Fixed in private",
+          "d": "with a regression test"
+        },
+        {
+          "n": "3",
+          "t": "Released",
+          "d": "commit messages reveal no exploit"
+        },
+        {
+          "n": "4",
+          "t": "Advisory",
+          "d": "what is affected, the fixed version, no recipe"
+        },
+        {
+          "n": "5",
+          "t": "CVE",
+          "d": "requested, so scanners can warn you"
+        },
+        {
+          "n": "6",
+          "t": "Regenerate",
+          "d": "a template fix reaches your app when you upgrade and regenerate"
+        }
+      ],
+      "narration": {
+        "en": "Then: the fix is made in private, with a regression test, and released; its commit messages don't explain how to exploit it. Only then is the advisory published, without a recipe, and a CVE requested. And because modux generates code, a fix to a template reaches your application when you upgrade modux and regenerate.",
+        "es": "Después: el arreglo se hace en privado, con un test de regresión, y se publica; sus mensajes de commit no explican cómo explotarlo. Solo entonces se publica el aviso, sin receta, y se pide un CVE. Y como modux genera código, un arreglo en una plantilla llega a tu aplicación cuando actualizas modux y regeneras."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "Tell us privately.<br>We fix it, then we tell everyone.",
+      "min": 5,
+      "lines": [
+        "Only the latest release gets fixes",
+        "modux.mateu.io/reference/security"
+      ],
+      "narration": {
+        "en": "Only the latest release gets security fixes, so stay on it, and regenerate. Tell us privately; we fix it, and then we tell everyone.",
+        "es": "Solo la última release recibe arreglos de seguridad, así que quédate en ella, y regenera. Cuéntanoslo en privado; lo arreglamos, y luego lo contamos."
+      }
+    }
+  ]
+}

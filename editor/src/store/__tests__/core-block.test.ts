@@ -31,24 +31,24 @@ describe('systems (C4 grouping)', () => {
   it('creates a system, nests a context and a subsystem, and refuses to leave while occupied', () => {
     const store = model();
     applyAll(store, [
-      { kind: 'add-system', id: 'sys-riu', name: 'RIU' },
+      { kind: 'add-system', id: 'sys-mirador', name: 'Mirador' },
       { kind: 'add-system', id: 'sys-net', name: 'RumboNet' },
-      { kind: 'set-system-parent', id: 'sys-net', parentSystemId: 'sys-riu' },
-      { kind: 'set-context-system', id: 'bc-res', parentSystemId: 'sys-riu' },
+      { kind: 'set-system-parent', id: 'sys-net', parentSystemId: 'sys-mirador' },
+      { kind: 'set-context-system', id: 'bc-res', parentSystemId: 'sys-mirador' },
     ] as never);
-    expect(store.get('systems', 'sys-net')?.parentSystemId).toBe('sys-riu');
-    expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBe('sys-riu');
+    expect(store.get('systems', 'sys-net')?.parentSystemId).toBe('sys-mirador');
+    expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBe('sys-mirador');
 
     // a system does not leave while it still groups contexts / subsystems
-    expect(() => apply(store, { kind: 'remove-system', id: 'sys-riu' } as never)).toThrow(CommandError);
+    expect(() => apply(store, { kind: 'remove-system', id: 'sys-mirador' } as never)).toThrow(CommandError);
 
     // detach both, then it goes
     applyAll(store, [
       { kind: 'set-system-parent', id: 'sys-net', parentSystemId: null },
       { kind: 'set-context-system', id: 'bc-res', parentSystemId: null },
-      { kind: 'remove-system', id: 'sys-riu' },
+      { kind: 'remove-system', id: 'sys-mirador' },
     ] as never);
-    expect(store.has('systems', 'sys-riu')).toBe(false);
+    expect(store.has('systems', 'sys-mirador')).toBe(false);
     expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBeFalsy(); // detached
   });
 

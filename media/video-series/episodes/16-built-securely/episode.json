@@ -1,0 +1,131 @@
+{
+  "number": 16,
+  "languages": [
+    "en"
+  ],
+  "slug": "built-securely",
+  "series": "modux in N minutes",
+  "title": {
+    "en": "How modux is built securely",
+    "es": "Cómo se construye modux con seguridad"
+  },
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.4
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "min": 3.6,
+      "title": "How modux is<br>built securely",
+      "subtitle": "The tool, and the lifecycle around it."
+    },
+    {
+      "id": "why",
+      "kind": "statement",
+      "kicker": "Why it matters",
+      "lines": [
+        "A model is input.",
+        "Generated code is <b>your</b> code."
+      ],
+      "narration": {
+        "en": "modux reads a model and writes a whole system. So a model is input, and everything modux generates becomes your code. Security has to cover both: the tool on your machine, and what it writes.",
+        "es": "modux lee un modelo y escribe un sistema entero. Así que un modelo es una entrada, y todo lo que modux genera se convierte en tu código. La seguridad tiene que cubrir las dos cosas: la herramienta en tu máquina, y lo que escribe."
+      }
+    },
+    {
+      "id": "rules",
+      "kind": "cards",
+      "title": "Three requirements",
+      "cols": 3,
+      "step": 0.6,
+      "cards": [
+        {
+          "t": "The model is untrusted",
+          "d": "names and texts end up in Java, SQL, YAML and HTML: emitted as identifiers or escaped literals"
+        },
+        {
+          "t": "The tool runs as you",
+          "d": "the generator binds to 127.0.0.1, and its editor API needs a session token"
+        },
+        {
+          "t": "Secure by default",
+          "d": "a generated application must not come out open"
+        }
+      ],
+      "narration": {
+        "en": "Three requirements. Everything in a model is untrusted input. The tools run with your permissions, so the generator server listens only on your machine, and its editor API needs a session token. And a generated application must not come out open by default.",
+        "es": "Tres requisitos. Todo lo que hay en un modelo es una entrada no fiable. Las herramientas corren con tus permisos, así que el servidor generador solo escucha en tu máquina, y su API del editor pide un token de sesión. Y una aplicación generada no puede salir abierta por defecto."
+      }
+    },
+    {
+      "id": "ci",
+      "kind": "terminal",
+      "cwd": "~/modux",
+      "title": "terminal — modux",
+      "command": "grep -H -m1 '^name:' .github/workflows/{codeql,dependency-review,scorecard,zap-baseline,release}.yml",
+      "lines": "@lines:real/workflows.txt",
+      "box": {
+        "x": 120,
+        "y": 300,
+        "w": 1680,
+        "h": 380
+      },
+      "size": 24,
+      "perLine": 0.35,
+      "caption": "Pull requests, every week, every release.",
+      "narration": {
+        "en": "CodeQL and a dependency review on every pull request. OpenSSF Scorecard, and an OWASP ZAP scan of the generator server, every week. And the release workflow, which attaches an SBOM and records build provenance.",
+        "es": "CodeQL y una revisión de dependencias en cada pull request. OpenSSF Scorecard, y un análisis de OWASP ZAP del servidor generador, cada semana. Y el flujo de release, que adjunta un SBOM y registra la procedencia de la build."
+      }
+    },
+    {
+      "id": "ssdf",
+      "kind": "cards",
+      "title": "NIST SSDF · done, and next",
+      "cols": 2,
+      "step": 0.7,
+      "cards": [
+        {
+          "t": "Prepare",
+          "tag": "PO",
+          "d": "policy, threat model, review questions ✓ · next: security notes for coding agents"
+        },
+        {
+          "t": "Protect",
+          "tag": "PS",
+          "d": "pinned actions, SBOM, provenance ✓ · next: container scanning of the image"
+        },
+        {
+          "t": "Produce",
+          "tag": "PW",
+          "d": "CodeQL, dependency review ✓ · next: adversarial models, fuzzing the importers, more static analysis"
+        },
+        {
+          "t": "Respond",
+          "tag": "RV",
+          "d": "private reports, response targets ✓ · next: a written incident runbook"
+        }
+      ],
+      "narration": {
+        "en": "Against NIST's Secure Software Development Framework, honestly: the policy, the threat model and signed provenance are in place. Next: a test suite of adversarial models, fuzzing the importers, more static analysis, container scanning, and a written incident runbook.",
+        "es": "Frente al marco de desarrollo seguro del NIST, con honestidad: la política, el modelo de amenazas y la procedencia firmada están en su sitio. Lo siguiente: una batería de modelos adversarios, fuzzing de los importadores, más análisis estático, análisis de la imagen del contenedor y un procedimiento de incidentes por escrito."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "The tool, and what it writes.",
+      "min": 5,
+      "lines": [
+        "Next: reporting a vulnerability",
+        "modux.mateu.io/reference/security"
+      ],
+      "narration": {
+        "en": "The tool, and what it writes: both are covered, and both are written down. Next: how to report a vulnerability.",
+        "es": "La herramienta, y lo que escribe: las dos cosas están cubiertas, y por escrito. En el siguiente: cómo informar de una vulnerabilidad."
+      }
+    }
+  ]
+}

@@ -38,6 +38,7 @@ fields:
 | `boundedContextId` | The bounded context it belongs to (and is generated with) |
 | `title` | Optional human title for the screen |
 | `scoped` | `true`: a `scopeId` column, and codes unique per scope instead of globally |
+| `translatable` | `true`: the description has translations per language (see below) |
 | `fields` | Extra columns, written like a model's fields |
 | `mixinModelIds` | Shared field sets its rows also have |
 
@@ -56,6 +57,29 @@ A field references a code table like an aggregate, with its id:
 `{name: genre, basicType: true, type: string, referenceAggregateId: ct-genre}` — the form picks
 one from a searchable list and listings show its label. A menu item can name it too
 (`aggregateId: ct-genre`).
+
+### Descriptions in each user's language
+
+With `translatable: true`, every code has its translations: a grid of **language** and
+**description** in the code's form, stored as child rows of the code (`genre_translation`).
+
+```yaml
+# codeTables/ct-genre.yaml
+id: ct-genre
+name: Genre
+boundedContextId: bc-catalogue
+translatable: true
+```
+
+The list of values then answers each description in the caller's language: `?locale=fr`, else the
+`Accept-Language` header, in order of preference. A translation for the language alone (`fr`)
+also serves its regions (`fr-CA`). A code with no translation for any of them keeps its own
+description. `GET /lov/genre` with `Accept-Language: fr-CA,fr;q=0.8` answers
+`[{code: NOV, description: Roman}, {code: POE, description: Poetry}]` when only the novel has a
+French description.
+
+Only code tables have translatable descriptions so far. The CRUD screen and the labels of
+lookups still show the code's own description.
 
 Under the hood a code table is an aggregate with the code table's id, built when the code is
 generated and never written to the model.

@@ -11,12 +11,12 @@ import type { ModuxModel } from '../../model.js';
 const grouped = (): ModuxModel =>
   baseModel({
     systems: [
-      { id: 'sys-riu', name: 'RIU' },
+      { id: 'sys-mirador', name: 'Mirador' },
       { id: 'sys-third', name: 'Tercero' },
     ],
     boundedContexts: [
-      { id: 'bc-net', name: 'RumboNet', parentSystemId: 'sys-riu', domainServices: [{ id: 'ds-res', name: 'Reservas' }] } as never,
-      { id: 'bc-rumbo', name: 'Rumbo', parentSystemId: 'sys-riu' } as never,
+      { id: 'bc-net', name: 'RumboNet', parentSystemId: 'sys-mirador', domainServices: [{ id: 'ds-res', name: 'Reservas' }] } as never,
+      { id: 'bc-rumbo', name: 'Rumbo', parentSystemId: 'sys-mirador' } as never,
       { id: 'bc-far', name: 'Lejano', parentSystemId: 'sys-third' } as never,
     ],
     apis: [{ id: 'api-jdbc', name: 'JDBC', operations: [] }] as never,
@@ -26,28 +26,28 @@ const grouped = (): ModuxModel =>
 
 describe('system grouping element', () => {
   it('renders a system as one collapsed node, its contexts hidden from the top level', () => {
-    const scene = contextMapScene(grouped(), { 'sys-riu': { x: 0, y: 0 }, 'sys-third': { x: 400, y: 0 } });
-    expect(scene.nodes.find((n) => n.id === 'sys-riu')?.kind).toBe('system');
+    const scene = contextMapScene(grouped(), { 'sys-mirador': { x: 0, y: 0 }, 'sys-third': { x: 400, y: 0 } });
+    expect(scene.nodes.find((n) => n.id === 'sys-mirador')?.kind).toBe('system');
     // grouped contexts do NOT appear top-level while the system is collapsed
     expect(scene.nodes.find((n) => n.id === 'bc-net')).toBeUndefined();
   });
 
   it('nests its contexts as container children when expanded', () => {
-    const scene = contextMapScene(grouped(), { 'sys-riu': { x: 0, y: 0 } }, {}, new Set(['sys-riu']));
+    const scene = contextMapScene(grouped(), { 'sys-mirador': { x: 0, y: 0 } }, {}, new Set(['sys-mirador']));
     const ctx = scene.nodes.find((n) => n.id === 'bc-net');
     expect(ctx?.kind).toBe('boundedContext');
     expect(ctx?.resizable).toBe(true);
-    expect(scene.edges.some((e) => e.kind === 'contains' && e.sourceId === 'sys-riu' && e.targetId === 'bc-net')).toBe(true);
+    expect(scene.edges.some((e) => e.kind === 'contains' && e.sourceId === 'sys-mirador' && e.targetId === 'bc-net')).toBe(true);
   });
 
   it('still shows grouped contexts top-level in the distribution lens', () => {
     const scene = distributionScene(grouped(), { 'bc-net': { x: 0, y: 0 } });
     expect(scene.nodes.find((n) => n.id === 'bc-net')?.kind).toBe('boundedContext');
-    expect(scene.nodes.find((n) => n.id === 'sys-riu')).toBeUndefined();
+    expect(scene.nodes.find((n) => n.id === 'sys-mirador')).toBeUndefined();
   });
 
   it('homes a context in its system for roll-up', () => {
-    expect(rollupOwnershipIndex(grouped()).get('bc-net')).toBe('sys-riu');
+    expect(rollupOwnershipIndex(grouped()).get('bc-net')).toBe('sys-mirador');
   });
 
   it('rolls a deep cross-system coupling up to a system→system edge at the landscape level', () => {
@@ -55,14 +55,14 @@ describe('system grouping element', () => {
     const scoped: ModuxModel = { ...grouped(), apis: [] };
     const scene = contextMapScene(
       scoped,
-      { 'sys-riu': { x: 0, y: 0 }, 'sys-third': { x: 400, y: 0 } },
+      { 'sys-mirador': { x: 0, y: 0 }, 'sys-third': { x: 400, y: 0 } },
       {},
       new Set(),
       false,
       rollupOwnershipIndex(grouped()),
     );
     const edge = scene.edges.find(
-      (e) => e.kind === 'archimate-relation' && e.sourceId === 'sys-third' && e.targetId === 'sys-riu',
+      (e) => e.kind === 'archimate-relation' && e.sourceId === 'sys-third' && e.targetId === 'sys-mirador',
     );
     expect(edge).toBeTruthy();
   });

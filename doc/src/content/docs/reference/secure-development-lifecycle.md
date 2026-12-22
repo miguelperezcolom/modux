@@ -6,6 +6,8 @@ description: "How Modux handles security: requirements, threat model, the checks
 This page describes how security is handled while Modux is developed. It is a working document:
 a pull request that changes a threat or a mitigation updates it in the same pull request. How to
 report a vulnerability is in [`SECURITY.md`](https://github.com/miguelperezcolom/modux/blob/main/SECURITY.md).
+Everything security-related in one page is [Security](/reference/security/). What generated applications get,
+mapped to OWASP ASVS and the API Security Top 10, is [Security of generated applications](/reference/generated-app-security/).
 
 ## Requirements
 
@@ -31,7 +33,7 @@ report a vulnerability is in [`SECURITY.md`](https://github.com/miguelperezcolom
 | Editor and IntelliJ plugin webviews | Stored XSS from model content rendered in the editor | — | Not reviewed yet: start with the two `innerHTML` uses in `editor/src` |
 | Maven plugin | A malicious model makes the build write outside the project | — | Not reviewed yet: generated file names should be normalised and kept under the output directory |
 | Supply chain | A compromised dependency or action | Dependabot updates and alerts, dependency review on pull requests, CodeQL, actions pinned by SHA, OpenSSF Scorecard | — |
-| Supply chain | A tampered release artifact | Built only by the release workflow; Maven Central artifacts GPG-signed; SLSA build provenance and a CycloneDX SBOM per release | — |
+| Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | These are wired in `release.yml` but no published release carries them yet: the latest release (0.6.8) predates them, and Modux is not yet on Maven Central |
 
 ## Implementation
 
@@ -64,11 +66,12 @@ Releases are cut by pushing a `vX.Y.Z` tag. Before tagging:
       left without a written decision.
 - [ ] This page matches the release.
 
-The release workflow attaches a CycloneDX SBOM of the generator and the Maven plugin to the GitHub
-Release, and records SLSA build provenance for the jars and the IntelliJ plugin zip. Maven Central
-artifacts carry the project's GPG signature, and the JetBrains Marketplace signs the plugin it
-distributes. An author signature on the plugin (`signPlugin`) needs a certificate the project does
-not hold yet; the provenance attestation covers the zip attached to the GitHub Release. To verify one:
+The release workflow is set up to attach a CycloneDX SBOM of the generator and the Maven plugin to the
+GitHub Release, to record SLSA build provenance for the jars and the IntelliJ plugin zip, and to GPG-sign
+the artifacts it publishes to Maven Central. **None of this is on a published release yet**: the latest
+release (0.6.8) predates it, and Modux is not yet published on Maven Central. The next release is the first
+to carry them. The JetBrains Marketplace signs the plugin it distributes. An author signature on the plugin
+(`signPlugin`) needs a certificate the project does not hold yet. From the next release on, to verify one:
 
 ```bash
 gh attestation verify modux-intellij-plugin-1.2.3.zip --repo miguelperezcolom/modux
@@ -78,3 +81,35 @@ gh attestation verify modux-intellij-plugin-1.2.3.zip --repo miguelperezcolom/mo
 
 Reports arrive through GitHub private vulnerability reporting. Response targets are in `SECURITY.md`.
 Every fixed vulnerability gets a regression test and an update to this page.
+
+## Practice map (NIST SSDF)
+
+How the practices above line up with the [NIST Secure Software Development Framework (SP 800-218)](https://csrc.nist.gov/pubs/sp/800/218/final),
+with an honest status for each. **Done** is in place and enforced or routinely followed. **Partial** exists but
+has a known gap. **Planned** is not there yet. The maintainers' working plan behind this table is
+[`docs/design/secure-development-lifecycle.md`](https://github.com/miguelperezcolom/modux/blob/main/docs/design/secure-development-lifecycle.md).
+It is a companion to the plan shared with Mateu and EventConductor. What the **generated** applications get is
+mapped separately to OWASP ASVS and the API Security Top 10 in
+[Security of generated applications](/reference/generated-app-security/).
+
+| SSDF practice | What Modux does | Status |
+|---|---|---|
+| **PO.1** Security requirements | The requirements above, for the tool | Partial: security requirements for generated applications (ASVS level 1 by default, level 2 opt-in) are being defined |
+| **PO.2** Roles and training | One maintainer reviews and releases; AI agents work under written security rules in `AGENTS.md` | Partial: roles are not yet written down |
+| **PO.3** Toolchains | CodeQL, dependency review, Dependabot, secret scanning, Scorecard, ZAP baseline | Partial: Trivy for the Dockerfile and the Helm chart, and a second analyser, are planned |
+| **PO.4** Criteria for checks | Release checklist above | Planned: required checks on `main` |
+| **PO.5** Secure environments | Actions pinned by SHA; least-privilege workflow permissions; self-hosted runner only for the repository's own events, never for releases; fork pull requests need approval | Done |
+| **PS.1** Protect the code | Secret scanning with push protection | Planned: branch protection on `main` |
+| **PS.2** Release integrity | GPG signing and SLSA build provenance for the jars and the IntelliJ plugin zip, wired in the release workflow | Partial: not yet on a published release; `SHA256SUMS` and an author signature on the plugin are planned |
+| **PS.3** Archive and SBOM | CycloneDX SBOM of the generator and the Maven plugin, wired in the release workflow | Partial: not yet on a published release; SBOMs for the IntelliJ plugin and the editor are planned |
+| **PW.1** Threat modelling | The threat model above, for the tool | Partial: three rows are not reviewed yet, and a threat model of the generated applications is planned |
+| **PW.2** Design review | The review questions above, answered in pull request descriptions | Partial |
+| **PW.4** Dependencies | Dependabot; dependency review with a licence allow-list | Done |
+| **PW.5** Secure coding | Processes started with argument lists; values validated and placed after `--` | Partial: a context-escaping rule for every template is planned |
+| **PW.6** Build configuration | Builds only by the release workflow | Planned: compiler and bug-pattern gates |
+| **PW.7** Code review and analysis | CodeQL on every pull request | Partial |
+| **PW.8** Testing | Unit and end-to-end tests; ZAP baseline against the generator server; a first security review (December 2026) | Partial: an adversarial suite of hostile models and fuzzing of the model loader and importers are planned |
+| **PW.9** Secure defaults | The generator server binds to loopback and requires a session token | Partial: the defaults of generated applications are under review ([status](/reference/generated-app-security/)) |
+| **RV.1** Find vulnerabilities | Private vulnerability reporting; Dependabot; CodeQL; the security review | Done |
+| **RV.2** Fix and disclose | Targets in `SECURITY.md`; private fixes, then advisories ([Security](/reference/security/#how-a-vulnerability-is-handled)) | Partial: written down, and not yet exercised |
+| **RV.3** Root causes | A regression test per fix | Partial: the variant search is not yet recorded per fix |

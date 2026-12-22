@@ -251,17 +251,41 @@ Key architectural concepts to respect:
 
 ## Security considerations
 
-- AI agents author the model by editing its files (skill
-  `.claude/skills/modux-model/SKILL.md`); modux exposes no MCP server or in-app chat.
-  `mvn modux:ai-complete` runs the developer's local `claude` CLI (no API key) and writes
-  only under `{service}-custom/src/main/java`.
-- The server's REST API (`/modux/editor/commands`) mutates the model and has no
-  authentication: it is a local-dev host for the editor, not something to expose.
-- DB credentials are passed only via environment (`MODUX_DB_USER`,
-  `MODUX_DB_PASSWORD`) or embedded in the JDBC URL — never commit them. The Helm
-  chart ships default `modux/modux` PostgreSQL credentials; override them for real
-  deployments.
-- GIT-type repositories are cloned from arbitrary URLs and, in Docker, inside the
-  container — treat repository URLs as untrusted input.
-- Do not read or copy files outside the working directory; `~/.modux` and `~/.m2`
-  are the app's runtime data, not project sources.
+The secure development lifecycle is described for users in `SECURITY.md` and on the documentation site under **Security** (`doc/src/content/docs/reference/security.md`, `secure-development-lifecycle.md`, `generated-app-security.md`). The working plan (SSDF/SAMM mapping, maturity, backlog, the
+embargo procedure and the incident runbook) is in `docs/design/secure-development-lifecycle.md`, a companion to the canonical plan in the Mateu repository (`mateu/design/secure-development-lifecycle.md`). The generated-code plan is in `plan.md`, *Secure and standard-compliant generated code*. When you change security-relevant code, follow these rules:
+
+- **Embargo.** A vulnerability you find or fix that a released version is exposed to stays private. Do not put it in a public
+  branch, PR, issue, commit message, CHANGELOG entry, design note or chat channel until its fixed release is out. Keep it in a
+  local branch or the advisory's private fork, and tell the maintainer. Commit messages and PR texts describe the behaviour, never
+  the attack. Advisories never contain an exploit recipe. Publishing a release, an advisory or a post is the owner's decision.
+- **No names.** Never write customer names, vendor product names from private work, or personal data into this public
+  repository.
+- **No secrets.** Never commit credentials, tokens, keys or real `.env` files. Test fixtures use obviously fake values. Push
+  protection is on: do not bypass it.
+- **Closed by default.** A new setting that opens access defaults to closed and is documented on the secure-defaults page.
+- **Untrusted input.** Treat every value from a browser, a definition or model, a webhook, an event or an LLM as hostile. It
+  never selects a class, method, file path, URL host, shell argument or query fragment without an allow-list. Escape it for the
+  context it lands in.
+- **Tests for mitigations.** Every mitigation and every security fix comes with a test that fails without it. After a fix, look for
+  the same bug class elsewhere (variant analysis).
+- **Threat model.** A design note that adds or changes a trust boundary includes a STRIDE section (template: `docs/design/threat-model-template.md`). The
+  public SDL page's threat model is updated in the same PR.
+- **CI.** Pin new actions by full commit SHA. Give every workflow a top-level `permissions:` block with the least it needs. Never
+  check out or run PR code under `pull_request_target`. Self-hosted runners serve same-repository events only and never publish.
+
+Modux-specific:
+
+- **Generated code is the highest bar.** A template defect ships in every generated application. Model strings (names,
+  descriptions, expressions) are untrusted. Templates emit them as validated identifiers or as literals escaped for their
+  context (Java, SQL, YAML, HTML), never as raw code. Generated file paths stay under the output directory.
+- **The generator server is a local tool.** It binds `127.0.0.1` by default (`MODUX_BIND_ADDRESS`), and `EditorApiGuard`
+  requires the `X-Modux-Token` session token (`MODUX_EDITOR_TOKEN`, or a random one per start in
+  `<modux.home>/editor.token`) and checks `Origin` and `Host`. Do not weaken these defaults.
+- AI agents author the model by editing its files (skill `.claude/skills/modux-model/SKILL.md`). Modux exposes no MCP server
+  or in-app chat. `mvn modux:ai-complete` runs the developer's local `claude` CLI and writes only under
+  `{service}-custom/src/main/java`. Its prompt contains model text, so treat its output like any unreviewed code.
+- DB credentials come only from the environment (`MODUX_DB_USER`, `MODUX_DB_PASSWORD`) or the JDBC URL, and are never committed.
+  Override the Helm chart's default PostgreSQL credentials in any real deployment.
+- GIT-type repositories are cloned from user-supplied URLs: treat URLs and branches as untrusted (option injection is guarded in
+  `RepositoryStoreOpener`; keep it that way).
+- Do not read or copy files outside the working directory. `~/.modux` and `~/.m2` are runtime data, not project sources.

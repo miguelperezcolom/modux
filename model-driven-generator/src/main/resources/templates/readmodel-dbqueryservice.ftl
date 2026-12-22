@@ -15,6 +15,12 @@ import ${project.packageName}.${module.slug}.application.query.${className}Query
 import ${project.packageName}.${module.slug}.application.query.readmodel.${className};
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+<#assign scopedRows = scopeField??>
+<#macro scopeFilter><#if scopedRows>.filter(row -> scopes.canSee(row.${scopeField}()))</#if></#macro>
+<#macro scopeDependency><#if scopedRows>
+    /** Only the rows of the scope the caller works in (its ${scopeField}). */
+    final ${project.packageName}.${module.slug}.application.out.ScopeContext scopes;
+</#if></#macro>
 <#if dataAccess == "JPA">
 
 import java.util.List;
@@ -25,15 +31,16 @@ import java.util.Optional;
 public class ${className}DBQueryService implements ${className}QueryService {
 
     final ${className}EntityRepository repository;
+<@scopeDependency/>
 
     @Override
     public Optional<${className}> getById(String id) {
-        return repository.findById(id).map(this::toDto);
+        return repository.findById(id).map(this::toDto)<@scopeFilter/>;
     }
 
     @Override
     public List<${className}> findAll() {
-        return repository.findAll().stream().map(this::toDto).toList();
+        return repository.findAll().stream().map(this::toDto)<@scopeFilter/>.toList();
     }
 
     private ${className} toDto(${className}Entity entity) {
@@ -63,17 +70,19 @@ import java.util.Optional;
 public class ${className}DBQueryService implements ${className}QueryService {
 
     final JdbcTemplate jdbc;
+<@scopeDependency/>
 
     @Override
     public Optional<${className}> getById(String id) {
         var rows = jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName} WHERE id = ?",
                 (rs, n) -> toDto(rs), id);
-        return rows.stream().findFirst();
+        return rows.stream()<@scopeFilter/>.findFirst();
     }
 
     @Override
     public List<${className}> findAll() {
-        return jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName}", (rs, n) -> toDto(rs));
+        return jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName}", (rs, n) -> toDto(rs))<#if scopedRows>
+                .stream()<@scopeFilter/>.toList()</#if>;
     }
 
     private ${className} toDto(ResultSet rs) throws SQLException {
