@@ -69,6 +69,9 @@ jobs:
           mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml install
           mvn -B -Dgpg.skip=true -f plugin/pom.xml install
 
+      # the committed gradle-wrapper.jar must match one of Gradle's published checksums before it runs
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
       - name: Plugin de IntelliJ
         working-directory: intellij-plugin
         run: ./gradlew --no-daemon buildPlugin
