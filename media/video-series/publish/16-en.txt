@@ -1,0 +1,12 @@
+How modux is built securely. modux reads a model and writes a whole system, so a model is untrusted input and everything modux generates becomes your code. The three requirements every change keeps (model text emitted only as identifiers or escaped literals, a generator that listens only on your machine with a session token for its editor API, generated applications that do not come out open), the security workflows with their real names (CodeQL, dependency review, Semgrep, Trivy, OpenSSF Scorecard, OWASP ZAP, and a release workflow that attaches an SBOM and records build provenance), and an honest map against the NIST SSDF: what is done and what comes next.
+
+Everything on screen is real: the workflow names are read from the repository. What the video shows is on main and arrives with the first release after 0.6.8.
+
+0:00 A model is input; generated code is your code
+0:24 Three requirements
+0:45 The checks: pull requests, every week, every release
+1:09 NIST SSDF: done, and next
+
+Docs (security): https://modux.mateu.io/reference/security/
+Code: https://github.com/miguelperezcolom/modux (MIT)
+Series: modux in N minutes — one aspect of modux per episode.

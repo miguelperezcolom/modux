@@ -86,7 +86,7 @@ Duraciones orientativas: salen de la narración (≈150 palabras/min en EN).
 | 16 | Cómo se construye modux con seguridad | 2' | Requisitos (el modelo es entrada no fiable, la herramienta corre como tú, seguro por defecto), los workflows de seguridad (salida real), mapa NIST SSDF honesto (hecho / siguiente). Sin enseñar filas del modelo de amenazas | `reference/security` |
 | 17 | Informar de una vulnerabilidad | 2' | `SECURITY.md` real (informe privado, 72 h, CVSS, 7/30/90), del informe al aviso (arreglo privado, commits neutros, aviso sin receta, CVE), regenerar para recibir un arreglo de plantilla | `reference/security` |
 | 18 | Verificar una release | 2' | **PENDIENTE**: `gh attestation verify` + SBOM sobre la primera release hecha con el `release.yml` actual (la v0.6.8 no tiene ni procedencia ni SBOM, y modux aún no está en Maven Central); `capture.sh` lo graba | `reference/security` |
-| 19 | Qué seguridad trae tu aplicación generada | 3' | Objetivo ASVS L1 (L2 opcional), no certificado; roles en el backend, scopes en la consulta con parámetros, OIDC con PKCE (plantillas reales); el CI generado solo compila y prueba (escáneres planificados); estados del mapeo ASVS / API Top 10; lo que sigue siendo tuyo | `reference/generated-app-security` |
+| 19 | Qué seguridad trae tu aplicación generada | 3' | Objetivo ASVS L1 (L2 opcional), no certificado; roles en el backend cuando el caso de uso los declara, scopes en la consulta con parámetros (en main, próxima release), OIDC con PKCE (plantillas reales); el CI generado solo compila y prueba (escáneres planificados); estados del mapeo ASVS / API Top 10; lo que sigue siendo tuyo | `reference/generated-app-security` |
 
 Orden: 1 y 2 como pilotos (fijan estilo, voz y ritmo); luego 3, 4, 5 (el núcleo) y el resto en orden.
 Antes del 2 hay que reescribir el quick start; antes del 12, decidir qué se hace con Figma.
@@ -260,11 +260,11 @@ El plan de más idiomas tras la serie queda en suspenso.
 
 Del trabajo del ciclo de desarrollo seguro (`docs/design/secure-development-lifecycle.md`). En inglés (narración ES escrita
 también en `episode.json`), sin sistema en marcha: terminales con salida real capturada por `capture.sh`, plantillas reales por
-ruta (`@file:`), tarjetas. Cada episodio lleva `FACTS.md` y `linkedin.md` con los **borradores** del post en EN y ES (ningún
+ruta (`@file:`), tarjetas. Cada episodio lleva `FACTS.md`, `linkedin.md` con los **borradores** del post en EN y ES, y sus textos de YouTube en `publish/NN-{en,es}.txt` (título en `episode.json`) (ningún
 agente publica; lo hace el coordinador cuando el vídeo es público). Nada del informe de seguridad privado aparece: el 19 dice
 solo que la primera revisión del código generado sigue abierta, con los mismos estados que la página de la documentación.
 
 | # | Estado (2026-12-22) |
 |---|---|
-| 16, 17, 19 | renderizados en EN (`build/<episodio>/modux-NN-…-en.mp4`), revisados fotograma a fotograma; NO subidos |
+| 16, 17, 19 | **por renderizar después de la próxima release**: guiones corregidos (2026-12-22, tras revisión), pero describen cosas que solo están en main (SBOM, procedencia, acceso por filas, `SECURITY.md`, los workflows de seguridad, el bind a 127.0.0.1) y las tarjetas finales apuntan a páginas de la documentación aún sin publicar. Al salir la release: `capture.sh`, render, recalcular los tiempos de capítulo de `publish/NN-*.txt` con la duración real |
 | 18 | **por grabar**: necesita una release con SBOM y procedencia |

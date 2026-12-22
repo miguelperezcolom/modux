@@ -30,9 +30,10 @@
         "Generated code is <b>your</b> code."
       ],
       "narration": {
-        "en": "modux reads a model and writes a whole system. So a model is input, and everything modux generates becomes your code. Security has to cover both: the tool on your machine, and what it writes.",
-        "es": "modux lee un modelo y escribe un sistema entero. Así que un modelo es una entrada, y todo lo que modux genera se convierte en tu código. La seguridad tiene que cubrir las dos cosas: la herramienta en tu máquina, y lo que escribe."
-      }
+        "en": "modux reads a model and writes a whole system. So a model is input, and everything modux generates becomes your code. Security has to cover both: the tool on your machine, and what it writes. A note first: what you see here is on main today, and arrives with the first release after 0.6.8.",
+        "es": "modux lee un modelo y escribe un sistema entero. Así que un modelo es una entrada, y todo lo que modux genera se convierte en tu código. La seguridad tiene que cubrir las dos cosas: la herramienta en tu máquina y lo que escribe. Una nota antes: lo que ves aquí está hoy en main, y llega con la primera release después de la 0.6.8."
+      },
+      "lead": "On main today · released after 0.6.8"
     },
     {
       "id": "rules",
@@ -64,7 +65,7 @@
       "kind": "terminal",
       "cwd": "~/modux",
       "title": "terminal — modux",
-      "command": "grep -H -m1 '^name:' .github/workflows/{codeql,dependency-review,scorecard,zap-baseline,release}.yml",
+      "command": "grep -H -m1 '^name:' .github/workflows/{codeql,dependency-review,static-analysis,trivy,scorecard,zap-baseline,release}.yml",
       "lines": "@lines:real/workflows.txt",
       "box": {
         "x": 120,
@@ -76,8 +77,8 @@
       "perLine": 0.35,
       "caption": "Pull requests, every week, every release.",
       "narration": {
-        "en": "CodeQL and a dependency review on every pull request. OpenSSF Scorecard, and an OWASP ZAP scan of the generator server, every week. And the release workflow, which attaches an SBOM and records build provenance.",
-        "es": "CodeQL y una revisión de dependencias en cada pull request. OpenSSF Scorecard, y un análisis de OWASP ZAP del servidor generador, cada semana. Y el flujo de release, que adjunta un SBOM y registra la procedencia de la build."
+        "en": "CodeQL, a dependency review and Semgrep on every pull request; Trivy on the Dockerfile, the chart and the lock files. OpenSSF Scorecard, and an OWASP ZAP scan of the generator server, every week. And the release workflow, which, from the next release on, attaches an SBOM and records build provenance.",
+        "es": "CodeQL, una revisión de dependencias y Semgrep en cada pull request; Trivy sobre el Dockerfile, el chart y los ficheros de dependencias. OpenSSF Scorecard, y un análisis de OWASP ZAP del servidor del generador, cada semana. Y el workflow de release, que desde la próxima release adjunta un SBOM y registra la procedencia de la build."
       }
     },
     {
@@ -90,27 +91,27 @@
         {
           "t": "Prepare",
           "tag": "PO",
-          "d": "policy, threat model, review questions ✓ · next: security notes for coding agents"
+          "d": "policy, threat model, review questions, rules for coding agents ✓"
         },
         {
           "t": "Protect",
           "tag": "PS",
-          "d": "pinned actions, SBOM, provenance ✓ · next: container scanning of the image"
+          "d": "pinned actions, Trivy on config ✓ · SBOM, provenance from the next release · next: scan and sign the image"
         },
         {
           "t": "Produce",
           "tag": "PW",
-          "d": "CodeQL, dependency review ✓ · next: adversarial models, fuzzing the importers, more static analysis"
+          "d": "CodeQL, dependency review, Semgrep + SpotBugs (report-only) ✓ · next: gating, adversarial models, fuzzing the importers"
         },
         {
           "t": "Respond",
           "tag": "RV",
-          "d": "private reports, response targets ✓ · next: a written incident runbook"
+          "d": "private reports, response targets ✓ · next: the incident runbook, public"
         }
       ],
       "narration": {
-        "en": "Against NIST's Secure Software Development Framework, honestly: the policy, the threat model and signed provenance are in place. Next: a test suite of adversarial models, fuzzing the importers, more static analysis, container scanning, and a written incident runbook.",
-        "es": "Frente al marco de desarrollo seguro del NIST, con honestidad: la política, el modelo de amenazas y la procedencia firmada están en su sitio. Lo siguiente: una batería de modelos adversarios, fuzzing de los importadores, más análisis estático, análisis de la imagen del contenedor y un procedimiento de incidentes por escrito."
+        "en": "Against NIST's Secure Software Development Framework, honestly: the policy, the threat model and the rules for coding agents are in place, and provenance is ready for the next release. Semgrep and SpotBugs run, report-only for now. Next: making them gate, a test suite of adversarial models, fuzzing the importers, scanning and signing the image, and publishing the incident runbook.",
+        "es": "Frente al marco de desarrollo seguro del NIST, con honestidad: la política, el modelo de amenazas y las reglas para los agentes están en su sitio, y la procedencia está lista para la próxima release. Semgrep y SpotBugs se ejecutan, de momento solo informativos. Lo siguiente: que bloqueen, una batería de modelos adversarios, fuzzing de los importadores, analizar y firmar la imagen, y publicar el procedimiento de incidentes."
       }
     },
     {

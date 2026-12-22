@@ -1,0 +1,12 @@
+Cómo se construye modux con seguridad. modux lee un modelo y escribe un sistema entero, así que un modelo es una entrada no fiable y todo lo que modux genera se convierte en tu código. Los tres requisitos que cumple cada cambio (el texto del modelo sale solo como identificadores o literales escapados, el generador solo escucha en tu máquina y su API del editor pide un token de sesión, las aplicaciones generadas no salen abiertas), los workflows de seguridad con sus nombres reales (CodeQL, revisión de dependencias, Semgrep, Trivy, OpenSSF Scorecard, OWASP ZAP, y un workflow de release que adjunta un SBOM y registra la procedencia de la build) y un mapa honesto frente al NIST SSDF: lo hecho y lo siguiente.
+
+Todo lo que sale es real: los nombres de los workflows se leen del repositorio. Lo que enseña el vídeo está en main y llega con la primera release después de la 0.6.8.
+
+0:00 Un modelo es una entrada; el código generado es tu código
+0:24 Tres requisitos
+0:45 Las comprobaciones: pull requests, cada semana, cada release
+1:09 NIST SSDF: lo hecho y lo siguiente
+
+Documentación (seguridad): https://modux.mateu.io/reference/security/
+Código: https://github.com/miguelperezcolom/modux (MIT)
+Serie: modux en N minutos, un aspecto de modux por capítulo.
