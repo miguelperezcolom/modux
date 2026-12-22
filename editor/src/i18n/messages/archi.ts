@@ -131,6 +131,8 @@ export const en = {
   'archi.zoom.fit': 'Fit: the selection if there is one, otherwise the whole view',
 
   // Model tree
+  'archi.tree.minimize': 'Minimize the catalog',
+  'archi.tree.expand': 'Show the catalog',
   'archi.tree.catalog': 'Catalog',
   'archi.tree.model': 'Model',
   'archi.tree.searchPlaceholder': 'Search…',
@@ -370,6 +372,8 @@ export const es: Record<keyof typeof en, string> = {
   'archi.zoom.out': 'Alejar',
   'archi.zoom.fit': 'Encuadrar: la selección si hay alguna; si no, toda la vista',
 
+  'archi.tree.minimize': 'Minimizar el catálogo',
+  'archi.tree.expand': 'Mostrar el catálogo',
   'archi.tree.catalog': 'Catálogo',
   'archi.tree.model': 'Modelo',
   'archi.tree.searchPlaceholder': 'Buscar…',

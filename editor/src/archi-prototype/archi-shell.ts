@@ -262,6 +262,9 @@ type Tool =
   | { kind: 'place'; el: ElementTool }
   | { kind: 'connect'; rel: string | null }; // rel null = magic connector
 
+const TREE_MIN_KEY = 'modux-archi-tree-min';
+const readTreeMin = () => { try { return localStorage.getItem(TREE_MIN_KEY) === '1'; } catch { return false; } };
+
 @customElement('archi-shell')
 export class ArchiShell extends LitElement {
   readonly _i18n = new LanguageController(this, { root: true });
@@ -349,6 +352,8 @@ export class ArchiShell extends LitElement {
   @state() private collapsed = new Set<string>();
   @state() private tab: 'main' | 'appearance' | 'properties' = 'main';
   @state() private treeQuery = '';
+  /** The catalog is minimised to a strip. A preference of the person, so it holds across views. */
+  @state() private treeMin = readTreeMin();
   @state() private paletteWidth = 236;
 
   @state() private tool: Tool = { kind: 'select' };
@@ -373,8 +378,10 @@ export class ArchiShell extends LitElement {
   private seq = 0;
   private toastTimer = 0;
 
-  connectedCallback() { super.connectedCallback(); window.addEventListener('keydown', this.onKey); }
-  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener('keydown', this.onKey); }
+  connectedCallback() { super.connectedCallback(); window.addEventListener('keydown', this.onKey);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, this.onPress, true); }
+  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener('keydown', this.onKey);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, this.onPress, true); }
   private onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { this.resetTool(); return; }
     const path = e.composedPath();
@@ -391,9 +398,11 @@ export class ArchiShell extends LitElement {
   };
 
   static styles = css`
-    :host { display: grid; grid-template-columns: 264px 1fr var(--pal-w, 236px); grid-template-rows: 40px 1fr 224px;
+    :host { display: grid; grid-template-columns: var(--tree-w, 264px) 1fr var(--pal-w, 236px); grid-template-rows: 40px 1fr 224px;
       grid-template-areas: 'toolbar toolbar toolbar' 'tree canvas palette' 'tree props palette';
       height: 100vh; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: #1e293b; background: #eef1f5; }
+    /* nothing selected: no properties, and the canvas takes their place */
+    :host([noprops]) { grid-template-rows: 40px 1fr 0; }
     .toolbar { grid-area: toolbar; display: flex; align-items: center; gap: 12px; padding: 0 14px;
       background: linear-gradient(#fbfcfe, #eef1f5); border-bottom: 1px solid #cbd5e1; }
     .toolbar .brand { font-weight: 700; color: #0f172a; }
@@ -415,6 +424,12 @@ export class ArchiShell extends LitElement {
     .panel > .body { flex: 1; overflow: auto; }
 
     .tree { grid-area: tree; border-right: 1px solid #cbd5e1; }
+    .tree header { display: flex; align-items: center; justify-content: space-between; }
+    .treetoggle { border: 0; background: none; color: #64748b; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+    .treetoggle:hover { background: #dbe3ee; color: #0f172a; }
+    .treetoggle:focus-visible { outline: 2px solid #2563eb; }
+    .tree.min { align-items: center; padding-top: 6px; gap: 8px; }
+    .tree.min span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; cursor: pointer; }
     .tree .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
@@ -827,7 +842,31 @@ export class ArchiShell extends LitElement {
     this.selectedId = additions[0]?.id ?? null;
   }
 
-  protected updated() { this.style.setProperty('--pal-w', this.paletteWidth + 'px'); }
+  private toggleTree() {
+    this.treeMin = !this.treeMin;
+    try { localStorage.setItem(TREE_MIN_KEY, this.treeMin ? '1' : ''); } catch { /* no storage: it lasts what the view does */ }
+  }
+  /** Whether what is selected has properties to show: the panel is only there when it does. */
+  private get hasProps(): boolean {
+    if (!this.selectedId) return false;
+    if (this.bound) return this.catalogById().has(this.selectedId);
+    return !!this.selectedNode() || !!this.selectedEdge();
+  }
+  protected updated() {
+    this.style.setProperty('--pal-w', this.paletteWidth + 'px');
+    this.style.setProperty('--tree-w', this.treeMin ? '30px' : '264px');
+    const appeared = this.hasProps && this.hasAttribute('noprops');
+    this.toggleAttribute('noprops', !this.hasProps);
+    if (appeared) this.revealSelected();
+  }
+  /** The panel takes its room from the canvas: do not let it cover what was just selected. */
+  private revealSelected() {
+    const reveal = () => requestAnimationFrame(() => { if (this.selectedId) this.canvasEl?.reveal(this.selectedId); });
+    // selecting starts with the button down, maybe a drag: moving the canvas then would drag the node
+    if (this.pressing) window.addEventListener('pointerup', reveal, { once: true }); else reveal();
+  }
+  private pressing = false;
+  private onPress = (e: PointerEvent) => { this.pressing = e.type === 'pointerdown'; };
   private startPaletteResize = (e: PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX, startW = this.paletteWidth;
@@ -1680,12 +1719,15 @@ export class ArchiShell extends LitElement {
         <button class=${tool.kind === 'connect' && tool.rel === null ? 'on' : ''} @click=${() => (this.tool = { kind: 'connect', rel: null })}>${t('archi.tool.magicConnector')}</button>
       </div>
 
-      <div class="panel tree">
-        <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}</header>
+      ${this.treeMin ? html`<div class="panel tree min">
+        <button class="treetoggle" aria-expanded="false" title=${t('archi.tree.expand')} aria-label=${t('archi.tree.expand')} @click=${() => this.toggleTree()}>»</button>
+        <span @click=${() => this.toggleTree()}>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}</span>
+      </div>` : html`<div class="panel tree">
+        <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}<button class="treetoggle" aria-expanded="true" title=${t('archi.tree.minimize')} aria-label=${t('archi.tree.minimize')} @click=${() => this.toggleTree()}>«</button></header>
         <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
         <div class="body">${this.renderTree()}</div>
-      </div>
+      </div>`}
 
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
@@ -1726,11 +1768,11 @@ export class ArchiShell extends LitElement {
         <header>${t('archi.palette.title')}</header><div class="body">${this.renderPalette()}</div>
       </div>
 
-      <div class="panel props">
+      ${this.hasProps ? html`<div class="panel props">
         <div class="tabs">${(this.bound ? ['main', 'appearance'] as const : ['main', 'appearance', 'properties'] as const).map((tb) => html`
           <button class=${this.tab === tb ? 'on' : ''} @click=${() => (this.tab = tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
         <div class="body">${this.renderProps()}</div>
-      </div>
+      </div>` : nothing}
 
       ${this.renderMenu()}${this.renderConnectMenu()}${this.renderCreateMenu()}
       ${this.ctx ? html`
