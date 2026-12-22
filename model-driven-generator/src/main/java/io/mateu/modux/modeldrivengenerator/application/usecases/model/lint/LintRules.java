@@ -832,7 +832,7 @@ public final class LintRules {
     /** A policy without an expression grants nothing and protects nothing. */
     static class AccessPolicyExpression implements LintRule {
         public String id() { return "access-policy-expression"; }
-        public String description() { return "Access policies must have an expression"; }
+        public String description() { return "Access policies must have an expression the generator understands"; }
         public List<LintFinding> apply(ModelSnapshot m) {
             var findings = new ArrayList<LintFinding>();
             for (var mod : m.boundedContexts()) {
@@ -840,6 +840,22 @@ public final class LintRules {
                     if (p.expression() == null || p.expression().isBlank()) {
                         findings.add(new LintFinding(id(), LintSeverity.WARNING, "BoundedContext", mod.id(), mod.name(),
                                 "Access policy '" + p.name() + "' has no expression."));
+                        continue;
+                    }
+                    // on an aggregate it is generated: an expression the generator cannot read denies every row
+                    var aggregate = m.aggregates().stream().filter(a -> a.id().equals(p.appliesToId())).findFirst().orElse(null);
+                    if (aggregate == null) continue;
+                    var getters = new java.util.HashMap<String, String>();
+                    m.models().stream().filter(md -> md.id().equals(aggregate.modelId())).findFirst()
+                            .ifPresent(md -> (md.fields() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>of() : md.fields())
+                                    .forEach(f -> getters.put(f.name(), "e." + f.name())));
+                    m.projects().stream().map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity::scope)
+                            .filter(java.util.Objects::nonNull).forEach(sc -> getters.putIfAbsent(sc.fieldOrDefault(), "e.scope"));
+                    if (io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.AccessPolicyExpression
+                            .toJava(p.expression(), getters).isEmpty()) {
+                        findings.add(new LintFinding(id(), LintSeverity.ERROR, "BoundedContext", mod.id(), mod.name(),
+                                "Access policy '" + p.name() + "' (" + p.expression() + ") is not understood: the generated "
+                                        + aggregate.name() + " denies every row until it is rewritten."));
                     }
                 }
             }

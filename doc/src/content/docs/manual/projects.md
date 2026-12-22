@@ -21,6 +21,13 @@ A repository holds exactly one project: `modux/projects/{id}.yaml`, with `packag
 | **Git repository** | Optional remote repository URL |
 | **Version** | Project version (e.g. `0.1.0-SNAPSHOT`) |
 
+### Scope (tenancy)
+
+`tenancyStrategy: SHARED_SCHEMA` and an optional `scope` (`field`, `label`, `claim`, `header`,
+`allScopesRoles`, `globalAggregateIds`) make every aggregate's rows belong to a tenant, a branch or a
+company: the column is added, stamped from the caller and enforced in every read and write. See
+[Scopes & Row-Level Access](/manual/scopes/).
+
 ### Environments
 
 You can define one entry per environment (`DEV`, `STAGING`, `PROD`). Each entry holds all the environment-specific connection values while provider and type choices (IAM provider, cache type, etc.) remain global at the project level.

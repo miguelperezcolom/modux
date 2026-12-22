@@ -3641,6 +3641,9 @@
         "packageName" : {
           "type" : "string"
         },
+        "scope" : {
+          "$ref" : "#/$defs/ScopeEntity"
+        },
         "secretsProvider" : {
           "$ref" : "#/$defs/SecretsProvider"
         },
@@ -4441,6 +4444,38 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "ScopeEntity" : {
+      "type" : "object",
+      "properties" : {
+        "allScopesRoles" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "claim" : {
+          "type" : "string"
+        },
+        "field" : {
+          "type" : "string"
+        },
+        "globalAggregateIds" : {
+          "description" : "References to existing 'globalAggregate' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "header" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "SecretsProvider" : {

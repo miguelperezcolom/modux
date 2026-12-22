@@ -25,7 +25,10 @@ import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Row;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-<#if dataAccess == "JPA">
+<#assign guarded = aggregate.guarded!false>
+<#-- an access policy is a Java predicate over the row: those listings read the rows through JPA -->
+<#assign jpaReads = dataAccess == "JPA" || (aggregate.accessPolicies![])?has_content>
+<#if jpaReads>
 
 import java.util.Optional;
 
@@ -34,6 +37,10 @@ import java.util.Optional;
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
     final ${aggregate.name}EntityRepository repository;
+<#if guarded>
+    /** Which rows the caller may see (its scope, the access policies). */
+    final ${aggregate.name}Access access;
+</#if>
 <#list (rowLookups!{})?keys as f>
     /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
@@ -41,7 +48,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 
     @Override
     public String getLabel(String id) {
-        return repository.findById(Long.valueOf(id))
+        return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>
 <#if firstStringField?is_hash>
                 .map(e -> e.get${firstStringField.name?cap_first}())
 <#elseif columnFields?has_content>
@@ -54,7 +61,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
-        return repository.findById(Long.valueOf(id)).map(this::toDto);
+        return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>.map(this::toDto);
     }
 
     private ${aggregate.name}Dto toDto(${aggregate.name}Entity entity) {
@@ -131,6 +138,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
         var allEntities = repository.findAll();
         var filtered = allEntities.stream()
+<#if guarded>
+                .filter(access::visible)
+</#if>
                 .filter(e -> searchText == null || searchText.isBlank() || matchesSearch(e, searchText))
                 .toList();
         var total = filtered.size();
@@ -175,6 +185,10 @@ import java.util.Optional;
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
     final JdbcTemplate jdbc;
+<#if guarded>
+    /** Which rows the caller may see: its scope, as a condition of the SQL. */
+    final ${aggregate.name}Access access;
+</#if>
 <#list childFields as field>
     final ${field.childClass}Repository ${field.name}Rows;
 </#list>
@@ -185,17 +199,27 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 
     @Override
     public String getLabel(String id) {
+<#if guarded>
+        var where = new StringBuilder(" WHERE id = ?");
+        var params = new ArrayList<Object>(java.util.List.of(Long.valueOf(id)));
+        scopeCondition(where, params);
+</#if>
         var rows = jdbc.query(
-                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName} WHERE id = ?",
-                (rs, n) -> rs.getString(1), Long.valueOf(id));
+                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                (rs, n) -> rs.getString(1), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst().orElse("Unknown");
     }
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
+<#if guarded>
+        var where = new StringBuilder(" WHERE id = ?");
+        var params = new ArrayList<Object>(java.util.List.of(Long.valueOf(id)));
+        scopeCondition(where, params);
+</#if>
         var rows = jdbc.query(
-                "SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} WHERE id = ?",
-                (rs, n) -> toDto(rs), Long.valueOf(id));
+                "SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                (rs, n) -> toDto(rs), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst();
     }
 
@@ -282,7 +306,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         var params = new ArrayList<Object>();
         if (searchText != null && !searchText.isBlank()) {
 <#if searchFields?has_content>
-            where.append(" WHERE <#list searchFields as f>lower(CAST(${f.columnName} AS varchar)) LIKE ?<#sep> OR </#sep></#list>");
+            where.append(" WHERE (<#list searchFields as f>lower(CAST(${f.columnName} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
 <#list searchFields as f>
             params.add("%" + searchText.toLowerCase() + "%");
 </#list>
@@ -291,6 +315,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
             params.add("%" + searchText.toLowerCase() + "%");
 </#if>
         }
+<#if guarded>
+        scopeCondition(where, params);
+</#if>
         var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${aggregate.tableName}" + where,
                 Integer.class, params.toArray());
         params.add(pageable.size());
@@ -307,5 +334,25 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         ));
     }
 
+<#if guarded>
+
+    /**
+     * Only the rows of the caller's scope: the one it selected, else every one it is granted (none:
+     * no row). The system identity with none selected sees them all.
+     */
+    private void scopeCondition(StringBuilder where, java.util.List<Object> params) {
+        var scopes = access.scopes;
+        if (scopes.current() == null && scopes.all()) return;
+        var visible = scopes.visible();
+        where.append(where.length() == 0 ? " WHERE " : " AND ");
+        if (visible.isEmpty()) {
+            where.append("1 = 0");
+            return;
+        }
+        where.append("${aggregate.scope.column} IN (")
+                .append(String.join(", ", java.util.Collections.nCopies(visible.size(), "?"))).append(")");
+        params.addAll(visible);
+    }
+</#if>
 }
 </#if>

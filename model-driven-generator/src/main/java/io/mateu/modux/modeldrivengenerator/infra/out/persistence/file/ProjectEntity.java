@@ -92,7 +92,13 @@ public record ProjectEntity(
          * (binary, schemas in an Apicurio registry). An event's own {@code serializationFormat}
          * overrides it.
          */
-        String eventFormat) implements Identifiable {
+        String eventFormat,
+        /**
+         * Multi-scope data (tenancy with a shared schema): the dimension every row belongs to and
+         * how the caller's scope is known. Null with {@code tenancyStrategy: SHARED_SCHEMA} means a
+         * {@code tenantId} scope with the defaults; null otherwise means no scoping.
+         */
+        ScopeEntity scope) implements Identifiable {
 
     public ProjectEntity {
         if (serviceIds == null) serviceIds = List.of();

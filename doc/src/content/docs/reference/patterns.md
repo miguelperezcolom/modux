@@ -278,7 +278,7 @@ Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* autho
 
 - **PII**: model fields carry a `piiClassification` (`PII`, `SENSITIVE`) and an `anonymizationStrategy` (`MASK`, `HASH`, `ERASE`, `CRYPTO_SHRED` — the event-sourcing-safe one: encrypt per subject, forget by destroying the key). The linter warns when PII crosses a context boundary through a flow.
 - **Audit**: aggregates can be marked `audited` (who/what/when trail). Tip: with event sourcing, the event log *is* the audit trail.
-- **Multi-tenancy**: the project declares a `tenancyStrategy` (`NONE`, `SHARED_SCHEMA`, `SCHEMA_PER_TENANT`, `DATABASE_PER_TENANT`) so the tenant dimension is a generation concern instead of a painful retrofit.
+- **Multi-tenancy**: the project declares a `tenancyStrategy` (`NONE`, `SHARED_SCHEMA`, `SCHEMA_PER_TENANT`, `DATABASE_PER_TENANT`) so the tenant dimension is a generation concern instead of a painful retrofit. `SHARED_SCHEMA` (with the project's `scope`) is generated: a scope column on every aggregate, stamped from the caller and enforced in every read and write — see [Scopes & Row-Level Access](/manual/scopes/).
 
 ---
 
