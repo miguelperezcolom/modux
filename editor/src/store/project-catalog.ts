@@ -96,6 +96,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     })),
 
     subscriptions: store.all('subscriptions').map((s) => ({
+      boundedContextId: store.findByListMember('boundedContexts', 'subscriptionIds', s.id)?.id,
       id: s.id,
       name: name(s),
       eventName: str(s.eventName),
@@ -128,7 +129,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     })),
 
     /** Legacy sagas awaiting their fusion into workflows — the migrate button counts them. */
-    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s) })),
+    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s), boundedContextId: store.findByListMember('boundedContexts', 'sagaIds', s.id)?.id })),
 
     // Data types and outbound gateways: nothing draws them as edges, but a view can show them.
     enums: store.all('enums').map((e) => ({

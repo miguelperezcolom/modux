@@ -73,7 +73,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('reacts', event, f.targetUseCaseId, 'triggering', { remove });
   }
   for (const s of m.subscriptions ?? []) {
-    line('subscribes', s.eventName ? eventByName.get(s.eventName) : undefined, s.id, 'triggering');
+    line('subscribes', s.eventName ? eventByName.get(s.eventName) : undefined, s.id, 'triggering', { remove: { kind: 'set-element-field', type: 'subscriptions', id: s.id, path: ['eventName'], value: undefined } });
     for (const a of s.actions ?? []) line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering');
   }
   for (const p of m.projections ?? []) {
@@ -182,6 +182,10 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const a of m.aiAgents ?? []) line('agent-answer', a.id, a.outputModelId, 'access', { label: t('archi.edge.output'), remove: clear('aiAgents', a.id, 'outputModelId') });
   for (const bc of m.boundedContexts) {
     for (const e of bc.domainEvents ?? []) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
+    for (const e of bc.integrationEvents ?? []) {
+      line('published-as', e.sourceDomainEventId, e.id, 'triggering', { label: t('archi.edge.publishedAs'), remove: clear('integrationEvents', e.id, 'sourceDomainEventId') });
+      line('carries', e.id, e.payloadModelId, 'access', { reads: true, remove: clear('integrationEvents', e.id, 'payloadModelId') });
+    }
     // a query reads whatever has the shape of its rows: a read model, or the aggregate itself
     for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) {
       const set = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: q.id, path: ['operations', o.id, field], value: undefined });

@@ -30,6 +30,8 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     queryOperation: contexts.flatMap((c) => c.queryServices ?? []).flatMap((q) => q.operations ?? []),
     apiOperation: (m.apis ?? []).flatMap((a) => a.operations),
     agent: m.aiAgents, workflow: m.workflows, step: (m.workflows ?? []).flatMap((w) => w.steps ?? []),
+    subscription: m.subscriptions, saga: m.sagas,
+    integrationEvent: catalogEntries(m).filter((e) => e.renameType === 'integration-event'),
     // whether a context has them yet or not
     domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
     readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
@@ -110,6 +112,13 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   }
   const set = (type: string, id: string, field: string, value: string): ModuxCommand => ({ kind: 'set-element-field', type, id, path: [field], value });
   if ((p = pair('domainEvent', 'model'))) offer('event-model', 'archi.connect.carries', p[0], p[1], set('domainEvents', p[0].id, 'modelId', p[1].id));
+  // what leaves the context, and who listens to it
+  if ((p = pair('domainEvent', 'integrationEvent'))) offer('publish-as', 'archi.connect.publishedAs', p[0], p[1], set('integrationEvents', p[1].id, 'sourceDomainEventId', p[0].id));
+  if ((p = pair('integrationEvent', 'model'))) offer('event-model', 'archi.connect.carries', p[0], p[1], set('integrationEvents', p[0].id, 'payloadModelId', p[1].id));
+  for (const kind of ['integrationEvent', 'domainEvent']) if ((p = pair(kind, 'subscription')))
+    offer('subscribe', 'archi.connect.listens', p[1], p[0], { kind: 'set-subscription-event', id: p[1].id, eventId: p[0].id });
+  for (const kind of ['useCase', 'saga', 'projection']) if ((p = pair('subscription', kind)))
+    offer('subscription-action', 'archi.connect.fires', p[0], p[1], { kind: 'add-subscription-action', id: p[0].id, targetId: p[1].id });
   if ((p = pair('readModel', 'model'))) offer('read-model-model', 'archi.connect.shapedBy', p[0], p[1], set('readModels', p[0].id, 'modelId', p[1].id));
   // a query is asked with a model, and its rows have the shape of what it reads
   const ofQuery = (q: string, field: string, value: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: serviceOf(q), path: ['operations', q, field], value });

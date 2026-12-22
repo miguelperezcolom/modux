@@ -103,6 +103,32 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
     store.addToList('boundedContexts', owner.id, 'projectionIds', id);
   },
 
+  /** What a subscription listens to: the event by its name, with what it carries and the topic it travels by. */
+  'set-subscription-event': (store, command) => {
+    const id = String(command.id), eventId = String(command.eventId);
+    if (!store.has('subscriptions', id)) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
+    const event = ['integrationEvents', 'domainEvents'].map((type) => store.get(type, eventId)).find(Boolean);
+    if (!event) throw new CommandError(t('store.unknown.domainEvent', { id: eventId }));
+    store.patch('subscriptions', id, {
+      eventName: event.name,
+      inputModelId: event.payloadModelId ?? event.modelId ?? null,
+      topicName: event.topicName ?? null,
+    });
+  },
+
+  /** What it does when the event arrives. */
+  'add-subscription-action': (store, command) => {
+    const id = String(command.id), targetId = String(command.targetId);
+    const subscription = store.get('subscriptions', id);
+    if (!subscription) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
+    const kinds = [['useCases', 'CallUseCase', 'useCaseId'], ['sagas', 'StartSaga', 'sagaId'], ['projections', 'UpdateProjection', 'projectionId']] as const;
+    const kind = kinds.find(([type]) => store.has(type, targetId));
+    if (!kind) throw new CommandError(t('store.unknown.element', { id: targetId }));
+    const [type, action, field] = kind, actions = nested(subscription.actions);
+    if (actions.some((a) => a[field] === targetId)) return;
+    store.patch('subscriptions', id, { actions: [...actions, { id: `${id}-${targetId}`, name: store.get(type, targetId)!.name, type: action, [field]: targetId }] });
+  },
+
   /** The projection reacts to an event: one handler per event. */
   'add-projection-event': (store, command) => {
     const id = String(command.id), eventId = String(command.eventId);

@@ -272,7 +272,8 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
     useCases: store.all('useCases').filter(owns).map(useCase),
     domainEvents: store.all('domainEvents').filter(owns).map(domainEvent),
     applicationEvents: store.all('applicationEvents').filter(owns).map(named) as ApplicationEventRef[],
-    integrationEvents: store.all('integrationEvents').filter(owns).map(named) as ApplicationEventRef[],
+    integrationEvents: store.all('integrationEvents').filter(owns)
+      .map((e) => ({ ...named(e), sourceDomainEventId: str(e.sourceDomainEventId), payloadModelId: str(e.payloadModelId) })) as ApplicationEventRef[],
     domainServices: store.all('domainServices').filter(owns).map(named) as DomainServiceRef[],
     readModels: store.all('readModels').filter(owns).map((rm) => ({
       id: rm.id,

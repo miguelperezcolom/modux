@@ -91,7 +91,7 @@ export interface CatalogEntry {
 
 /** Projection list → store type, for the elements a bounded context can own. */
 const CONTEXT_TYPE_OF: Record<string, string> = {
-  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections',
+  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections', sagas: 'sagas', subscriptions: 'subscriptions',
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
   scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
@@ -135,7 +135,8 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
       put({ id: el.id, kind: field === 'looseUseCases' ? useCaseKind(el, kind) : kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[field], contextType: CONTEXT_TYPE_OF[field] });
   }
   const own = (id: string, contextId?: string) => { const e = byId.get(id); if (e && contextId) e.ownerId = contextId; };
-  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? [])]) own(a.id, a.boundedContextId);
+  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? []),
+    ...(m.projections ?? []), ...(m.sagas ?? []), ...(m.subscriptions ?? [])]) own(a.id, a.boundedContextId);
   for (const d of [...(m.documents ?? []), ...(m.notifications ?? []), ...(m.processes ?? []), ...(m.etlFlows ?? [])]) own(d.id, d.ownerBoundedContextId);
   for (const bc of m.boundedContexts ?? []) for (const id of bc.uiAppIds ?? []) own(id, bc.id);
   for (const bc of m.boundedContexts ?? []) {

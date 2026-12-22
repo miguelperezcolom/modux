@@ -71,6 +71,9 @@ export interface DomainEventRef {
 export interface ApplicationEventRef {
   id: string;
   name: string;
+  /** An integration event: the domain event it publishes outside, and the model it carries. */
+  sourceDomainEventId?: string;
+  payloadModelId?: string;
 }
 
 export interface DomainServiceRef {
@@ -597,6 +600,8 @@ export interface SubscriptionActionRef {
 export interface SubscriptionRef {
   id: string;
   name: string;
+  /** The context it belongs to. */
+  boundedContextId?: string;
   eventName?: string;
   consumerGroup?: string;
   actions?: SubscriptionActionRef[];
@@ -989,7 +994,7 @@ export interface ModuxModel {
     customCodeId?: string;
   }[];
   /** Legacy sagas awaiting their fusion into workflows (the migrate button counts them). */
-  sagas?: { id: string; name: string }[];
+  sagas?: { id: string; name: string; boundedContextId?: string }[];
   /** Enumerations: data types, like models. */
   enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */

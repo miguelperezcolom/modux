@@ -931,6 +931,8 @@ export type ModuxCommand =
     }
   | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
   | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }
+  | { kind: 'set-subscription-event'; id: string; eventId: string }
+  | { kind: 'add-subscription-action'; id: string; targetId: string }
   | { kind: 'add-projection-event'; id: string; eventId: string }
   | {
       kind: 'remove-element';

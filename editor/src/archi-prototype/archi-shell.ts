@@ -94,6 +94,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'api-operation', defaultName: 'Operación API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'proxy-api', defaultName: 'Proxy API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'integration-event', defaultName: 'Evento integración', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'subscription', defaultName: 'Suscripción', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'notification', defaultName: 'Notificación', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'external-system', defaultName: 'Sistema externo', layer: 'external', w: 220, h: 120, container: true, group: 'external' },
   { kind: 'identity-provider', defaultName: 'IdP', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'external' },
@@ -136,7 +137,7 @@ const EXTRA_TOOLS: ElementTool[] = [
 /** Palette kind → the message key of its palette label. */
 const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   component: 'archi.element.context', aggregate: 'archi.element.aggregate', entity: 'archi.element.entity',
-  'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', operation: 'archi.element.operation', 'query-operation': 'archi.element.queryOperation', enum: 'archi.kind.enum', 'read-model': 'archi.element.readModel',
+  'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', operation: 'archi.element.operation', 'query-operation': 'archi.element.queryOperation', enum: 'archi.kind.enum', subscription: 'archi.kind.subscription', 'read-model': 'archi.element.readModel',
   policy: 'archi.element.policy', event: 'archi.element.event', usecase: 'archi.element.useCase',
   service: 'archi.element.service', person: 'archi.element.actor', workflow: 'archi.element.workflow',
   'workflow-step': 'archi.element.workflowStep', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
@@ -240,6 +241,7 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   operation: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'operation' }),
   enum: (id, name) => ({ kind: 'add-element', type: 'enums', id, name }),
   projector: (id, name) => ({ kind: 'add-element', type: 'projections', id, name }),
+  subscription: (id, name) => ({ kind: 'add-element', type: 'subscriptions', id, name }),
   saga: (id, name) => ({ kind: 'add-element', type: 'sagas', id, name }),
   'read-model': (id, name) => ({ kind: 'add-element', type: 'readModels', id, name }),
   'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
@@ -279,7 +281,7 @@ function catalogKindLabel(kind: string): string {
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
   aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
   scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
-  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections',
+  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections', saga: 'sagas', subscription: 'subscriptions',
 };
 
 /**

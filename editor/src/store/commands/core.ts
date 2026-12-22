@@ -70,6 +70,8 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string; field?: string }> = {
   domainServices: { list: 'domainServiceIds' },
   readModels: { list: 'readModelIds' },
   projections: { list: 'projectionIds' },
+  sagas: { list: 'sagaIds' },
+  subscriptions: { list: 'subscriptionIds' },
   integrationEvents: {},
   queryServices: {},
   scheduledTriggers: { list: 'scheduledTriggerIds' },

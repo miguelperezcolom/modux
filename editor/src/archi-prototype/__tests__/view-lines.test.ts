@@ -191,6 +191,21 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     expect(between(project(s), 'read', 'agent')).toEqual([]);
   });
 
+  it('an integration event: what it publishes, what it carries, who listens and what that does', () => {
+    const s = shop();
+    run(s, { kind: 'add-element', type: 'integrationEvents', id: 'ie', name: 'OrderPaid' }, { kind: 'add-element', type: 'subscriptions', id: 'sub', name: 'OnPaid' },
+      { kind: 'set-element-context', type: 'integrationEvents', id: 'ie', boundedContextId: 'sales' }, { kind: 'set-element-context', type: 'subscriptions', id: 'sub', boundedContextId: 'stock' });
+    trace(s, 'paid', 'ie', 'publish-as');
+    trace(s, 'ie', 'm-pay', 'event-model');
+    trace(s, 'ie', 'sub', 'subscribe');
+    trace(s, 'sub', 'list', 'subscription-action');
+    expect(s.get('integrationEvents', 'ie')).toMatchObject({ sourceDomainEventId: 'paid', payloadModelId: 'm-pay' });
+    expect(s.get('subscriptions', 'sub')).toMatchObject({ eventName: 'OrderPaid', inputModelId: 'm-pay', actions: [{ type: 'CallUseCase', useCaseId: 'list' }] });
+    expect(s.get('boundedContexts', 'stock')!.subscriptionIds).toEqual(['sub']);
+    const m = project(s);
+    for (const [a, b] of [['paid', 'ie'], ['ie', 'm-pay'], ['ie', 'sub'], ['sub', 'list'], ['stock', 'sub']]) expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
+  });
+
   it('an app lists and edits an aggregate from its menu', () => {
     const s = shop();
     trace(s, 'app', 'order', 'menu-aggregate');
