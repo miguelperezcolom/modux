@@ -21,3 +21,5 @@ enterprise systems mostly from the spec, and find what is missing.
    working app, size of a minimal spec).
 
 The systems themselves are private exercises; what ships is the improvements to the tools.
+
+The vision this plan validates is described in the docs: [Vision — one model, every projection](doc/src/content/docs/getting-started/vision.md).

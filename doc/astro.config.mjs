@@ -17,6 +17,7 @@ export default defineConfig({
 					label: 'Getting Started',
 					items: [
 						{ label: 'Introduction', slug: 'getting-started/introduction' },
+						{ label: 'Vision', slug: 'getting-started/vision' },
 						{ label: 'Spec-Driven Development', slug: 'getting-started/spec-driven-development' },
 						{ label: 'The Authoring Path', slug: 'getting-started/authoring-path' },
 						{ label: 'Enterprise Information Systems', slug: 'getting-started/enterprise-systems' },
