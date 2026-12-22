@@ -126,6 +126,12 @@ The schema guards shape. These are the ones that break a model while still valid
    repository updates the read model in the saving transaction (old contribution out, new in,
    locked rows), `{ReadModel}Counts.find(key…, from, to)` reads it, `rebuild()` recounts.
    The read model must be in the aggregate's context.
+13. **A file is a content, not a URL in a text field.** Contract PDFs, photos, videos: a
+   `contentTypes/` element (`boundedContextId`, `accept`, `maxBytes`, `access`, `sharing`) and a
+   `type: file` field with its `contentTypeId`. Without it the field is a plain text. Who sees it is
+   whoever reaches the row and matches `access`; per-file lists and links that expire are runtime
+   data within `sharing`'s limits, not model. Where it is kept is a `contentStores/` name, bound in
+   each environment's `contentStores` (S3-compatible). Never write its keys in the model.
 
 ## Fields that become selectors on a screen
 
