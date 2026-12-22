@@ -301,6 +301,15 @@ Generation has two zones (see `docs/design/two-zone-codegen.md`):
 
 If you want different generated code, change the model or the template — not the output.
 
+## The catalogue reads the model
+
+Generation writes the system's IDP catalogue (`docs/catalog.json`, `docs/catalog.md`; design in
+`docs/design/idp-catalog.md`): services, aggregates with their invariants, lifecycle and commands,
+workflows and who depends on whom. Nothing in it is written by hand, so what it shows is only as
+good as the model: give services an `owner` and a `description`, aggregates and operations a
+`description`, invariant conditions an `errorMessage`, and personal-data fields their
+`piiClassification` (`PII` or `SENSITIVE`) — the catalogue shows them, and shows the gaps empty.
+
 ## Conventions that keep diffs small
 
 - **File names come from ids**, sanitized (`[^A-Za-z0-9._-]` → `_`). Two ids differing only by

@@ -5216,17 +5216,19 @@ public class GenerateCodeUseCase {
             topic.ifPresent(t -> consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
                     "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId).orElse(null))));
         }
-        if (apis.isEmpty() && published.isEmpty() && consumed.isEmpty()) return;
         var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
                 project.name(), apis, published, consumed);
+        var systemCatalog = systemCatalog(project, services, inventory);
+        if (apis.isEmpty() && published.isEmpty() && consumed.isEmpty() && systemCatalog.isEmpty()) return;
         java.util.function.Function<String, ModelEntity> models = id -> repository.findById(id, ModelEntity.class).orElse(null);
         createDir(project.outputPath(), "docs");
         createFile(project.outputPath(), Map.of("definition",
-                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.markdown(inventory)),
+                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.markdown(inventory)
+                        + "\n" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogMarkdown.markdown(systemCatalog)),
                 "workflow-definition-json.ftl", "docs/catalog.md");
         createFile(project.outputPath(), Map.of("definition", new com.fasterxml.jackson.databind.ObjectMapper()
                         .writerWithDefaultPrettyPrinter().writeValueAsString(
-                                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.json(inventory))),
+                                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogMarkdown.json(inventory, systemCatalog))),
                 "workflow-definition-json.ftl", "docs/catalog.json");
         var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
         var withEvents = new java.util.TreeSet<String>();
@@ -5239,6 +5241,20 @@ public class GenerateCodeUseCase {
                                     .asyncApi(inventory, service, models))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
+    }
+
+    /** The IDP catalogue (docs/design/idp-catalog.md): services, aggregates, workflows and the dependency graph. */
+    private io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalog systemCatalog(
+            ProjectEntity project, List<ServiceEntity> services,
+            io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory inventory) {
+        var lookup = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder.Lookup() {
+            @Override public <T> java.util.Optional<T> byId(String id, Class<T> type) { return repository.findById(id, type); }
+            @Override public <T> List<T> all(Class<T> type) { return repository.findAllOfType(type); }
+        };
+        var workflows = repository.findAllOfType(WorkflowEntity.class).stream()
+                .filter(w -> inScope(w.id()) && inProject(w.projectId(), project)).toList();
+        return new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder(
+                lookup, this::deployedUnits).build(project.name(), services, inventory, workflows);
     }
 
     /**
