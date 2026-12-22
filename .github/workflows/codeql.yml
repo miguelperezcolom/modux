@@ -50,7 +50,7 @@ jobs:
     needs: changes
     if: needs.changes.outputs.code == 'true'
     name: Analyze (${{ matrix.language }})
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     permissions:
       security-events: write
       contents: read
@@ -63,13 +63,19 @@ jobs:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
           persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
       - uses: github/codeql-action/init@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
+          # self-hosted: CodeQL sizes itself from the host's memory, not the runner's MemoryMax
+          ram: ${{ runner.environment == 'self-hosted' && '4096' || '' }}
           languages: ${{ matrix.language }}
           config-file: ./.github/codeql/codeql-config.yml
           build-mode: none
       - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
+          # self-hosted: CodeQL sizes itself from the host's memory, not the runner's MemoryMax
+          ram: ${{ runner.environment == 'self-hosted' && '4096' || '' }}
           category: /language:${{ matrix.language }}
 
   # The one check to require: green when the analysis of every language passed, or when the pull request is docs-only
