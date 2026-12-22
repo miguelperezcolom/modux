@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 /** The catalogue's home: one menu entry per listing. */
 @Service
 @Scope("prototype")
-@UI("")
+@UI("${uiPath}")
 @Title("${project.name?j_string} — catalogue")
 @PageTitle("${project.name?j_string} — catalogue")
 @FavIcon("/images/logo.svg")

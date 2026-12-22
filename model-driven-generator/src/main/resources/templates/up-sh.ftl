@@ -70,6 +70,14 @@ fi
 java -jar ${sh.slug}/target/${sh.slug}-0.0.1-SNAPSHOT.jar > .up-${sh.slug}.log 2>&1 &
 
 </#list>
+<#if catalogApp??>
+echo "==> <#if uiEs>catálogo IDP<#else>IDP catalogue</#if> (:${catalogApp.port?c})"
+if [ ! -f ${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar ]; then
+  (cd ${catalogApp.dir} && mvn -q -DskipTests package > /dev/null)
+fi
+java -jar ${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar > .up-${catalogApp.dir}.log 2>&1 &
+
+</#if>
 <#if shells?has_content>
 echo "==> api gateway (:8088)"
 if [ ! -f gateway/target/${r"${PRE}"}-api-gateway-1.0.0.jar ]; then
@@ -96,6 +104,9 @@ wait_started ${s.name}
 <#list shells as sh>
 wait_started ${sh.slug}
 </#list>
+<#if catalogApp??>
+wait_started ${catalogApp.dir}
+</#if>
 <#if shells?has_content>
 wait_started gateway
 </#if>
@@ -109,6 +120,9 @@ cat <<EOF
 <#list shells as sh>
   ${sh.slug} (shell) → http://localhost:8100
 </#list>
+<#if catalogApp??>
+  <#if uiEs>catálogo IDP<#else>IDP catalogue</#if> → http://localhost:${catalogApp.port?c}/${catalogApp.dir}<#if shells?has_content> (<#if uiEs>y en el menú de la shell<#else>and in the shell's menu</#if>)</#if>
+</#if>
 <#if shells?has_content>
   api gateway → http://localhost:8088 (<#if uiEs>la shell y los menús remotos se usan desde aquí<#else>use the shell and its remote menus from here</#if>)
 </#if>

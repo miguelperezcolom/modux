@@ -39,7 +39,8 @@ class IpaasPatternGenerationTest {
     @Test
     void aNewAggregateIsBornFromThePipelineAndItsEventGoesOutAfterTheSave(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");
-        repository.loadFrom(MODEL.toAbsolutePath().normalize().toString());
+        // a copy: loading a store refreshes the schema next to it, and the sample must stay as it is
+        repository.loadFrom(SampleModels.copyOf(MODEL, tmp).toString());
 
         generateCode.handle(new GenerateCodeCommand("ipaas-reservas", output.toString(), null, false));
 

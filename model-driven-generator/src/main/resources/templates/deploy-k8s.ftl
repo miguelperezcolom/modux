@@ -178,6 +178,9 @@ spec:
 <#list runnables?filter(x -> x.kind == "shell") as s>
             - {name: SHELL_URL, value: "http://${s.name}:${s.port?c}"}
 </#list>
+<#list runnables?filter(x -> x.kind == "catalog") as c>
+            - {name: ${c.name?upper_case?replace("-","_")}_URL, value: "http://${c.name}:${c.port?c}"}
+</#list>
 <#elseif r.kind == "shell">
             # the shell asks the remote apps for their menus through the gateway
             - {name: MATEU_SELF_BASE_URL, value: "http://gateway:8088"}

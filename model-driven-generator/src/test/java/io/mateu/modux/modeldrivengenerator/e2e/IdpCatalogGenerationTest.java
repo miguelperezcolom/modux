@@ -34,8 +34,9 @@ class IdpCatalogGenerationTest {
         return keep == null || keep.isBlank() ? tmp.resolve(name) : Path.of(keep, name);
     }
 
-    private JsonNode generate(String model, String projectId, Path output) throws Exception {
-        repository.loadFrom(Path.of(model).toAbsolutePath().normalize().toString());
+    private JsonNode generate(String model, String projectId, Path output, Path tmp) throws Exception {
+        // a copy: loading a store refreshes the schema next to it, and the sample must stay as it is
+        repository.loadFrom(SampleModels.copyOf(Path.of(model), tmp).toString());
         generateCode.handle(new GenerateCodeCommand(projectId, output.toString(), null, false));
         return new ObjectMapper().readTree(output.resolve("docs/catalog.json").toFile());
     }
@@ -49,16 +50,7 @@ class IdpCatalogGenerationTest {
     @Test
     void theLibraryCatalogueListsItsAggregatesWithTheirRulesAndWhoDependsOnWhom(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "biblioteca");
-        // a copy: loading a store refreshes the schema next to it, and the sample must stay as it is
-        var model = tmp.resolve("model/.modux");
-        try (var files = Files.walk(Path.of("../sample/biblioteca/.modux"))) {
-            for (var f : (Iterable<Path>) files::iterator) {
-                var target = model.resolve(Path.of("../sample/biblioteca/.modux").relativize(f).toString());
-                if (Files.isDirectory(f)) Files.createDirectories(target);
-                else Files.copy(f, target);
-            }
-        }
-        var catalog = generate(model.toString(), "biblioteca", output);
+        var catalog = generate("../sample/biblioteca/.modux", "biblioteca", output, tmp);
 
         // the keys of #121 are still there, the catalogue's next to them
         assertThat(catalog.has("apis")).isTrue();
@@ -86,10 +78,10 @@ class IdpCatalogGenerationTest {
         assertThat(md).contains("## Services", "## Aggregates", "**Invariants**", "## Dependencies", "flowchart LR");
 
         // the browsable catalogue: a Mateu app with one listing per table, rows as TSV resources
-        var app = output.resolve("catalog");
+        var app = output.resolve("idp-catalog");
         assertThat(app.resolve("pom.xml")).exists();
         var ui = app.resolve("src/main/java/es/biblioteca/catalog/infra/in/ui");
-        assertThat(Files.readString(ui.resolve("CatalogHome.java"))).contains("@UI(\"\")", "AggregatesListing aggregates;");
+        assertThat(Files.readString(ui.resolve("CatalogHome.java"))).contains("@UI(\"/idp-catalog\")", "AggregatesListing aggregates;");
         assertThat(Files.readString(ui.resolve("InvariantsListing.java"))).contains("extends Crud<", "CatalogData.rows(\"invariants\", 5)");
         assertThat(Files.readString(app.resolve("src/main/resources/catalog/invariants.tsv"))).contains("IsbnObligatorio");
     }
@@ -97,7 +89,7 @@ class IdpCatalogGenerationTest {
     @Test
     void theIpaasCatalogueShowsTheWorkflowAndTheExternalSystems(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "ipaas");
-        var catalog = generate("../sample/patterns/ipaas/model-driven-store.yaml", "ipaas-reservas", output);
+        var catalog = generate("../sample/patterns/ipaas/model-driven-store.yaml", "ipaas-reservas", output, tmp);
 
         assertThat(catalog.path("workflows").size()).isPositive();
         var kinds = new ArrayList<String>();
@@ -108,7 +100,7 @@ class IdpCatalogGenerationTest {
     @Test
     void anAggregateWithALifecycleGetsItsStateMachineAndTheCommandsThatMoveIt(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "hla-booking");
-        var catalog = generate("../sample/hla-booking/model-driven-store.yaml", "booking", output);
+        var catalog = generate("../sample/hla-booking/model-driven-store.yaml", "booking", output, tmp);
 
         JsonNode reserva = null;
         for (var a : catalog.path("aggregates")) if (a.path("name").asText().equals("Reserva")) reserva = a;

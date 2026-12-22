@@ -12,6 +12,9 @@ pkill -f "${s.name}-app-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
 <#list shells as sh>
 pkill -f "${sh.slug}-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
 </#list>
+<#if catalogApp??>
+pkill -f "${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
+</#if>
 <#if shells?has_content>
 pkill -f "api-gateway-1.0.0.jar" 2>/dev/null || true
 </#if>

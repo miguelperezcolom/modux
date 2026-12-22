@@ -292,6 +292,10 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "dev.yaml").contains("host: editorial-dev.lab.local"), "a URL that names its environment");
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"name\" : \"local\"") && targets.contains("\"context\" : \"kind-lab\""), targets);
+        // the IDP catalogue is one more runnable: its image, and (no shell) a host of its own
+        assertTrue(prod.contains("image: docker.io/acme/editorial-idp-catalog:__TAG__"), prod);
+        assertTrue(prod.contains("host: idp-catalog.ec1.acme.io"), prod);
+        assertTrue(targets.contains("\"idp-catalog\""), targets);
     }
 
     @Test
@@ -306,7 +310,7 @@ class CrudPagesByConsumerTest {
                 "named after the project, not after the folder: " + read(out, "docker-compose.yml"));
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"composeProject\" : \"editorial\""), targets);
-        assertTrue(targets.contains("\"urls\" : [ \"http://localhost:8091/library\" ]"), targets);
+        assertTrue(targets.contains("\"urls\" : [ \"http://localhost:8091/library\", \"http://localhost:8099/idp-catalog\" ]"), targets);
         assertFalse(targets.contains("8088"), "there is no gateway: " + targets);
 
         // with a shell, the gateway is the front door
@@ -315,8 +319,20 @@ class CrudPagesByConsumerTest {
                 uiShells:
                 - {id: "sh-portal", name: "Portal", title: "Portal", serviceIds: ["svc-editorial"]}
                 """);
-        var withShell = read(generateAll(store.toString()), "targets.json");
+        var shellOut = generateAll(store.toString());
+        var withShell = read(shellOut, "targets.json");
         assertTrue(withShell.contains("\"urls\" : [ \"http://localhost:8088\" ]"), withShell);
+
+        // and the IDP catalogue is one of the shell's menus, through the gateway, in the compose stack
+        var home = read(shellOut, "PortalHome.java");
+        assertTrue(home.contains("new RemoteMenu(\"/_idp-catalog\").withLabel(") && home.contains(".withPath(\"/idp-catalog\")"), home);
+        var gateway = Files.readString(shellOut.resolve("gateway/src/main/resources/application.yaml"));
+        assertTrue(gateway.contains("Path=/_idp-catalog/**") && gateway.contains("${IDP_CATALOG_URL:http://localhost:8099}"), gateway);
+        var compose = read(shellOut, "docker-compose.yml");
+        assertTrue(compose.contains("IDP_CATALOG_URL: http://idp-catalog:8099") && compose.contains("context: ./idp-catalog"), compose);
+        assertFalse(compose.contains("\"8099:8099\""), "behind the gateway, like the services: " + compose);
+        assertTrue(Files.exists(shellOut.resolve("idp-catalog/Dockerfile")));
+        assertTrue(Files.readString(shellOut.resolve("up.sh")).contains("idp-catalog/target/editorial-catalog-0.0.1-SNAPSHOT.jar"));
     }
 
     @Test

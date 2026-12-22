@@ -153,15 +153,28 @@ a graph (Mermaid, which GitHub renders).
 
 #### The browsable catalogue
 
-`catalog/` is a small standalone Mateu app (no database, no Kafka) over the same catalogue: one
+`idp-catalog/` is a small standalone Mateu app (no database, no Kafka) over the same catalogue: one
 read-only listing per table — services, APIs, events, aggregates, fields, invariants, commands,
 lifecycles, workflows, dependencies — and a **Search** listing that holds every row of all of them,
 so one text box finds an event, a field, a role or a rule. Its rows are resources
 (`src/main/resources/catalog/*.tsv`) written with the rest, so it is regenerated with the system:
 
 ```bash
-cd catalog && mvn spring-boot:run      # http://localhost:8099 (CATALOG_PORT to change it)
+cd idp-catalog && mvn spring-boot:run      # http://localhost:8099/idp-catalog (CATALOG_PORT to change it)
 ```
+
+(The folder is `idp-catalog`, not `catalog`, so that it never collides with a service of that name.)
+
+It is deployed with the system:
+
+- **shell**: when the model has a `uiShell`, the catalogue is one more entry of its menu
+  (**Catalogue**, or **Catálogo** in Spanish), a remote app reached through the API gateway at
+  `/_idp-catalog` — like any other app of the system;
+- **Docker Compose**: an `idp-catalog` service built from `./idp-catalog` (its own `Dockerfile`);
+  behind the gateway when there is a shell, on port 8099 when there is not;
+- **Kubernetes** (`deploy/k8s/<env>.yaml`): one more Deployment and Service; without a shell it gets
+  its own host in the environment's domain (`idp-catalog.<domain>`);
+- `up.sh` / `down.sh` start and stop it, and the generated CI builds it.
 
 It has no sign-in of its own: deploy it where the people who may read the system's design can reach
 it. The design and what comes next — read models, external systems, code tables, change log,
