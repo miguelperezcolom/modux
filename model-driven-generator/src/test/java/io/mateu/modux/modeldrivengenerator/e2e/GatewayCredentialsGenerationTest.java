@@ -38,9 +38,9 @@ class GatewayCredentialsGenerationTest {
                 services:
                 - {id: svc, name: integraciones, port: 8082, moduleIds: [mod], gatewayIds: [gw]}
                 boundedContexts:
-                - {id: bc, name: AclOpera, useCaseIds: [uc]}
+                - {id: bc, name: AclPms, useCaseIds: [uc]}
                 modules:
-                - {id: mod, name: AclOpera, boundedContextId: bc, main: true}
+                - {id: mod, name: AclPms, boundedContextId: bc, main: true}
                 models:
                 - id: m-in
                   name: Peticion
@@ -55,11 +55,11 @@ class GatewayCredentialsGenerationTest {
                   - {id: s1, name: Llamar, type: CallGateway, gatewayId: gw, gatewayOperationId: op}
                 gateways:
                 - id: gw
-                  name: Opera
-                  baseUrl: https://opera.example
+                  name: Pms
+                  baseUrl: https://pms.example
                   authType: OAuth2ClientCredentials
-                  authOAuth2TokenUrl: https://opera.example/oauth/v1/tokens
-                  authOAuth2Scopes: urn:opc:hgbu:ws:__myscopes__
+                  authOAuth2TokenUrl: https://pms.example/oauth/v1/tokens
+                  authOAuth2Scopes: reservations:write
                   authApiKeyHeaderName: x-app-key
                   operations:
                   - {id: op, name: crear, httpMethod: POST, path: /reservations, inputModelId: m-in}
@@ -70,25 +70,25 @@ class GatewayCredentialsGenerationTest {
 
         String impl;
         try (Stream<Path> walk = Files.walk(output)) {
-            impl = Files.readString(walk.filter(p -> p.getFileName().toString().equals("OperaGatewayImpl.java"))
+            impl = Files.readString(walk.filter(p -> p.getFileName().toString().equals("PmsGatewayImpl.java"))
                     .findFirst().orElseThrow());
         }
-        assertThat(impl).contains("modux.gateway.opera.", "setting(\"client-id\", \"\")", "setting(\"client-secret\", \"\")",
+        assertThat(impl).contains("modux.gateway.pms.", "setting(\"client-id\", \"\")", "setting(\"client-secret\", \"\")",
                 "headers.setBearerAuth(token())", "accessTokenExpiry", "\"grant_type\", \"client_credentials\"",
-                "setting(\"token-url\", \"https://opera.example/oauth/v1/tokens\")", "headers.set(\"x-app-key\", apiKey)");
+                "setting(\"token-url\", \"https://pms.example/oauth/v1/tokens\")", "headers.set(\"x-app-key\", apiKey)");
         assertThat(impl).doesNotContain("TODO");
 
         // and its consumer contract test: the adapter against the double, token URL into it
         String contract;
         try (Stream<Path> walk = Files.walk(output)) {
-            contract = Files.readString(walk.filter(p -> p.getFileName().toString().equals("OperaGatewayContractTest.java"))
+            contract = Files.readString(walk.filter(p -> p.getFileName().toString().equals("PmsGatewayContractTest.java"))
                     .findFirst().orElseThrow());
         }
-        assertThat(contract).contains("usingFilesUnderClasspath(\"contract/opera\")",
-                "\"modux.gateway.opera.token-url\", url + \"/opera/oauth/v1/tokens\"",
+        assertThat(contract).contains("usingFilesUnderClasspath(\"contract/pms\")",
+                "\"modux.gateway.pms.token-url\", url + \"/pms/oauth/v1/tokens\"",
                 "void crearMatchesTheContract()", "gateway.crear(");
         try (Stream<Path> walk = Files.walk(output)) {
-            assertThat(walk.anyMatch(p -> p.toString().endsWith("contract/opera/mappings/opera.json"))).isTrue();
+            assertThat(walk.anyMatch(p -> p.toString().endsWith("contract/pms/mappings/pms.json"))).isTrue();
         }
     }
 }

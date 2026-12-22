@@ -40,7 +40,7 @@ class ReimportMergesOperationsTest {
 
     @Test
     void aSharedModelKeepsTheFieldsOfTheOtherSpec() {
-        // OHIP's companyType: crm has longAccountName, rsv does not — importing rsv must not drop it
+        // a PMS's companyType: crm has longAccountName, rsv does not — importing rsv must not drop it
         var field = (java.util.function.BiFunction<String, String, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>)
                 (id, name) -> new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity(id, name, true,
                         io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType.string, null, false, null, List.of());

@@ -292,7 +292,7 @@ class OpenApiGatewayMapperTest {
         assertTrue(error.getMessage().contains("putReservation"));
     }
 
-    /** The shape of Oracle Hospitality's specs (Swagger 2): what a real spec does that a tidy one does not. */
+    /** The shape of a hotel PMS vendor's published specs (Swagger 2): what a real spec does that a tidy one does not. */
     @Test
     void a_real_spec_wraps_references_shares_parameters_and_hides_its_credentials_in_headers() {
         var spec = """
@@ -396,7 +396,7 @@ class OpenApiGatewayMapperTest {
 
     @Test
     void an_object_declared_in_place_becomes_a_model_of_its_own() {
-        // OHIP: hotelReservationType.reservationProfiles is {type: object, properties: {reservationProfile: [...]}}
+        // a PMS spec: hotelReservationType.reservationProfiles is {type: object, properties: {reservationProfile: [...]}}
         var spec = """
                 openapi: 3.0.0
                 info: { title: Rsv, version: 1.0.0 }

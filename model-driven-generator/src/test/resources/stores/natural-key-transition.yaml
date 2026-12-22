@@ -43,7 +43,7 @@ models:
   fields:
   - {id: "f-est-localizador", name: "localizador", basicType: true, type: "string", identifier: true}
   - {id: "f-est-hotel", name: "hotelCodigo", basicType: true, type: "string"}
-  - {id: "f-est-opera", name: "operaId", basicType: true, type: "string"}
+  - {id: "f-est-pms", name: "pmsId", basicType: true, type: "string"}
   - {id: "f-est-estado", name: "estado", basicType: true, type: "string", readOnly: true}
 - id: "model-anular-estancia"
   name: "AnularEstancia"
@@ -54,7 +54,7 @@ models:
   fields:
   - {id: "f-an-localizador", name: "localizador", basicType: true, type: "string"}
   - {id: "f-an-hotel", name: "hotelCodigo", basicType: true, type: "string"}
-  - {id: "f-an-opera", name: "operaId", basicType: true, type: "string"}
+  - {id: "f-an-pms", name: "pmsId", basicType: true, type: "string"}
 useCases:
 - id: "uc-anular-estancia"
   name: "AnularEstancia"
