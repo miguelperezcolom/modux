@@ -1340,7 +1340,7 @@ public class GenerateCodeUseCase {
         model.put("usecase", usecaseMap);
         if (useCase.inputModelId() != null && !useCase.inputModelId().isBlank()) {
             var inputModel = repository.findById(useCase.inputModelId(), ModelEntity.class).orElse(null);
-            model.put("inputModel", inputModel != null ? fromJson(toJson(inputModel)) : null);
+            model.put("inputModel", inputModel != null ? withConstraints(inputModel) : null);
         }
         if (useCase.outputModelId() != null && !useCase.outputModelId().isBlank()) {
             var outputModel = repository.findById(useCase.outputModelId(), ModelEntity.class).orElse(null);
@@ -4398,7 +4398,10 @@ public class GenerateCodeUseCase {
                 // a list of value objects is kept as JSON: unbounded text, never varchar(255)
                 var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()
                         && f.type() == FieldDataType.array;
+                var maxLength = f.basicType() && !f.longText() && "string".equals(mapFieldDataType(f.type()))
+                        ? FieldConstraints.maxLength(f) : null;
                 var type = f.longText() ? "text"
+                        : maxLength != null ? "varchar(" + maxLength + ")"
                         : f.basicType() ? sqlTypeForPrimitive(mapFieldDataType(f.type()))
                         : jsonList ? "text" : "varchar(255)";
                 columns.add(column(snakeCase("col_" + f.name()), type, false));
@@ -6775,6 +6778,46 @@ public class GenerateCodeUseCase {
         return checks;
     }
 
+    /** A model as the templates read it, each field with the jakarta annotations of its validations (X-13). */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> withConstraints(ModelEntity model) {
+        var map = fromJson(toJson(model));
+        if (map.get("fields") instanceof List<?> fields && model.fields() != null) {
+            for (int i = 0; i < fields.size() && i < model.fields().size(); i++) {
+                if (fields.get(i) instanceof Map<?, ?> fm) {
+                    ((Map<String, Object>) fm).put("constraints", FieldConstraints.annotations(model.fields().get(i)));
+                }
+            }
+        }
+        return map;
+    }
+
+    /**
+     * The checks the domain runs besides its invariants (X-13): each field's validations (length,
+     * range, pattern, sign, digits, dates) and the model's cross-field validations written as
+     * comparisons ({@code validTo >= validFrom}). They answer 400 with their message.
+     */
+    private List<Map<String, Object>> validationChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
+        var checks = new ArrayList<Map<String, Object>>();
+        var model = aggregate.modelId() == null ? null : repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        if (model == null) return checks;
+        for (var f : model.fields() != null ? model.fields() : List.<ModelFieldEntity>of()) {
+            if ("id".equals(f.name()) || !f.basicType() || f.type() == FieldDataType.array) continue;
+            checks.addAll(FieldConstraints.checks(f, mapFieldDataType(f.type())));
+        }
+        var types = plainFieldTypesOf(aggregateMap);
+        for (var v : model.validations() != null ? model.validations() : List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelValidationEntity>of()) {
+            if (v == null || v.condition() == null) continue;
+            InvariantExpression.toJava(v.condition(), types).ifPresentOrElse(java -> {
+                var message = v.message() != null && !v.message().isBlank() ? v.message() : v.condition();
+                checks.add(Map.of("java", java, "expression", v.condition(),
+                        "message", message.replace("\\", "\\\\").replace("\"", "\\\"")));
+            }, () -> log.warn("Validation «{}» of model {} is not a comparison over its plain fields; not generated",
+                    v.condition(), model.name()));
+        }
+        return checks;
+    }
+
     /** The aggregate's plain fields and their primitive types: what a modeled condition may name. */
     @SuppressWarnings("unchecked")
     private static Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
@@ -6834,7 +6877,9 @@ public class GenerateCodeUseCase {
         var aggregateMap = aggregateToMap(aggregate);
         model.put("aggregate", aggregateMap);
         var today = businessDateCall(boundedContext, "today");
-        model.put("modeledChecks", modeledChecks(aggregate, aggregateMap, today));
+        var checks = new ArrayList<Map<String, Object>>(validationChecks(aggregate, aggregateMap));
+        checks.addAll(modeledChecks(aggregate, aggregateMap, today));
+        model.put("modeledChecks", checks);
         model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap, today));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change
@@ -7081,6 +7126,10 @@ public class GenerateCodeUseCase {
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
                             // how Mateu shows it (richText, html, markdown, textarea…)
                             fieldMap.put("stereotype", f.stereotype() != null ? f.stereotype().name() : null);
+                            // validations beyond required (X-13): annotations for the form, a length for the column
+                            fieldMap.put("constraints", f.basicType() ? FieldConstraints.annotations(f) : List.of());
+                            var maxLength = f.basicType() && !f.longText() ? FieldConstraints.maxLength(f) : null;
+                            if (maxLength != null) fieldMap.put("maxLength", maxLength);
                             // a list of another model has no class of its own: the aggregate keeps it as JSON,
                             // which is what the form's inline grid hands the command
                             var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()

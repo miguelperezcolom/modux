@@ -27,11 +27,51 @@ Fields define the data held by the aggregate. Each field has:
 | **Name** | Field name (camelCase) |
 | **Type** | Java type: `String`, `Integer`, `Long`, `Boolean`, `LocalDate`, `LocalDateTime`, `BigDecimal`, `Enum`, `ValueObject`, or another aggregate ID |
 | **Required** | Whether the field is mandatory |
-| **Constraints** | Validation rules (e.g. min length, max length, regex, range) |
+| **Constraints** (`validations`) | Validation rules (length, pattern, range, sign, digits, e-mail, dates) — see [Validations](#validations) |
 | **Stereotype** | How Mateu shows it: `richText`, `html`, `markdown`, `textarea`… A formatted text is edited with an editor, shown rendered, and stored as `text` (no length limit) |
 | **Date range** (`type: dateRange`) | A period of days, both ends included, an empty end open: stored and edited as two dates (`validityFrom`, `validityTo`), read as a `DateRange` value (`getValidity()`), checked to end on or after it starts, and queried by overlap. See [Business Date & Date Ranges](/manual/business-date/#date-ranges) |
 | **Read-only** (`readOnly`) | Kept by the system, not typed by a person — a state, a number assigned on publishing, who asked for it. The form shows it read-only and the generic edit keeps the stored value whatever the command says |
 | **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `NOW`, `TODAY` / `BUSINESS_DATE` (the [business date](/manual/business-date/)), `BUSINESS_NOW` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
+
+### Validations
+
+A field's `validations` say what a valid value is. `NotNull` / `NotEmpty` / `NotBlank` make it
+required on screen; the rest are checked by the form (Mateu reads them as jakarta annotations)
+**and** by the generated domain on every create, edit and operation, answering 400 with a message
+(«code: at most 10 characters»). An empty value always passes them: whether it is required is the
+required validation's business.
+
+| `type` | `params` | Applies to |
+|---|---|---|
+| `Size` | `max=20`, `min=2,max=20`, `2..20` or a bare maximum | text (the maximum is also the column's length: `varchar(20)`) |
+| `Min`, `Max` | a whole number | integer |
+| `DecimalMin`, `DecimalMax` | a number (`0.01`) | integer, number, money |
+| `Digits` | `integer=7,fraction=2` or `7,2` | integer, number, money |
+| `Pattern` | the regular expression (`[A-Z0-9-]+`, the whole value must match) | text |
+| `Email` | — | text |
+| `Positive`, `PositiveOrZero`, `Negative`, `NegativeOrZero` | — | integer, number, money |
+| `Future`, `Past`, `FutureOrPresent`, `PastOrPresent` | — | date, date-time, time |
+
+```yaml
+- id: f-o-code
+  name: code
+  basicType: true
+  type: string
+  validations:
+  - {id: v-o-code-req, type: NotEmpty}
+  - {id: v-o-code-size, type: Size, params: "max=10"}
+  - {id: v-o-code-pat, type: Pattern, params: "[A-Z0-9-]+"}
+```
+
+A rule across fields goes in the model's own `validations`, written in the comparison language of
+the [invariants](#invariants); it becomes a domain check with its message:
+
+```yaml
+validations:
+- {id: v-o-dates, condition: "validTo >= validFrom", message: "The offer ends after it starts"}
+```
+
+A use case's form gets the same annotations from its input model's fields.
 
 ### References to other aggregates
 

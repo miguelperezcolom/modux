@@ -150,6 +150,15 @@
         "title" : {
           "type" : "string"
         },
+        "uniqueKeys" : {
+          "type" : "array",
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
         "valueObjectIds" : {
           "description" : "References to existing 'valueObject' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -934,6 +943,54 @@
     "CacheProvider" : {
       "type" : "string",
       "enum" : [ "Redis", "Hazelcast", "Caffeine", "Custom" ]
+    },
+    "CodeTableEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "fields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ModelFieldEntity"
+          }
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "scoped" : {
+          "type" : "boolean"
+        },
+        "title" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
     },
     "ComponentEntity" : {
       "type" : "object",
@@ -2581,6 +2638,14 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
         "name" : {
           "type" : "string"
         },
@@ -2651,6 +2716,11 @@
         },
         "readOnly" : {
           "type" : "boolean"
+        },
+        "referenceAggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'referenceAggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "stereotype" : {
           "$ref" : "#/$defs/FieldStereotype"
@@ -3641,6 +3711,9 @@
         "packageName" : {
           "type" : "string"
         },
+        "scope" : {
+          "$ref" : "#/$defs/ScopeEntity"
+        },
         "secretsProvider" : {
           "$ref" : "#/$defs/SecretsProvider"
         },
@@ -4443,6 +4516,38 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "ScopeEntity" : {
+      "type" : "object",
+      "properties" : {
+        "allScopesRoles" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "claim" : {
+          "type" : "string"
+        },
+        "field" : {
+          "type" : "string"
+        },
+        "globalAggregateIds" : {
+          "description" : "References to existing 'globalAggregate' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "header" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "SecretsProvider" : {
       "type" : "string",
       "enum" : [ "Vault", "AWSSecretsManager", "AzureKeyVault", "GCPSecretManager", "Custom" ]
@@ -5116,6 +5221,9 @@
           "description" : "Reference to an existing 'cdnSite' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "density" : {
+          "type" : "string"
+        },
         "deploymentServiceId" : {
           "type" : "string",
           "description" : "Reference to an existing 'deploymentService' id (referential integrity is checked by the linter).",
@@ -5579,6 +5687,30 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "WorkflowForEachEntity" : {
+      "type" : "object",
+      "properties" : {
+        "as" : {
+          "type" : "string"
+        },
+        "items" : {
+          "type" : "string"
+        },
+        "maxConcurrency" : {
+          "type" : "integer"
+        },
+        "mode" : {
+          "type" : "string"
+        },
+        "onIterationFailure" : {
+          "type" : "string"
+        },
+        "output" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "WorkflowGatewayEntity" : {
       "type" : "object",
       "properties" : {
@@ -5665,6 +5797,9 @@
           "description" : "Reference to an existing 'escalationRole' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "forEach" : {
+          "$ref" : "#/$defs/WorkflowForEachEntity"
+        },
         "formPageId" : {
           "type" : "string",
           "description" : "Reference to an existing 'formPage' id (referential integrity is checked by the linter).",
@@ -5701,10 +5836,37 @@
           "description" : "Reference to an existing 'timeoutStep' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "timer" : {
+          "$ref" : "#/$defs/WorkflowTimerEntity"
+        },
         "type" : {
           "type" : "string"
         },
         "whenNotFound" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "WorkflowTimerEntity" : {
+      "type" : "object",
+      "properties" : {
+        "at" : {
+          "type" : "string"
+        },
+        "date" : {
+          "type" : "string"
+        },
+        "duration" : {
+          "type" : "string"
+        },
+        "ifPast" : {
+          "type" : "string"
+        },
+        "offset" : {
+          "type" : "string"
+        },
+        "zone" : {
           "type" : "string"
         }
       },
@@ -5781,6 +5943,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ButtonGroupEntity"
+      }
+    },
+    "codeTables" : {
+      "description" : "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/CodeTableEntity"
       }
     },
     "components" : {

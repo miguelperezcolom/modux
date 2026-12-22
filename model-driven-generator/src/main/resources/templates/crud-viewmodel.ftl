@@ -57,6 +57,9 @@ public class ${aggregate.name}ViewModel implements Identifiable {
     <#if field.mandatory>
     <#if !field.isEnum && (field.type == "Entity" || field.type == "ValueObject" || (field.primitiveType!"string") == "string")>@NotEmpty<#else>@NotNull</#if>
     </#if>
+    <#list field.constraints![] as constraint>
+    ${constraint}
+    </#list>
     <#if field.label?has_content>
     @io.mateu.uidl.annotations.Label("${field.label}")
     </#if>
