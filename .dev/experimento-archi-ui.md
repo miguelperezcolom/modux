@@ -32,7 +32,6 @@ El editor `editor/` es un web component en Lit, y ya cubre buena parte del "chro
 | Gestos de conexión        | `gestures.ts` (ya hay `archimateOptions`)            |
 | Theming                   | `theme.ts` (`MODUX_THEME`)                            |
 | Undo/redo                 | `undo.ts` + comandos                                 |
-| Tier ArchiMate (draw.io)  | `src/drawio/*` — puente XML↔DSL, solo tier estratégico|
 
 Conclusión: **no partimos de cero**. Partimos de un reskin + añadidos, no de una reescritura.
 

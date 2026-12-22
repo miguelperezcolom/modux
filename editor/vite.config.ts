@@ -8,13 +8,7 @@ export default defineConfig(({ command }) => ({
     command === 'build'
       ? {
           lib: {
-            // Two hosts, one bundle: the modux canvas (index.ts) and the draw.io host (host.ts),
-            // which share the store/model code as split chunks. The plugin serves both from the
-            // same `/modux-editor` classpath.
-            entry: {
-              'modux-editor': 'src/index.ts',
-              'drawio-host': 'src/drawio/host.ts',
-            },
+            entry: { 'modux-editor': 'src/index.ts' },
             formats: ['es'],
             fileName: (_format, entryName) => `${entryName}.js`,
           },
