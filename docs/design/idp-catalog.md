@@ -100,7 +100,9 @@ Tres candidatas:
 | Sitio de documentación de modux (`doc/`) | ya existe, estático | es la documentación **de modux**, no la de cada sistema generado: mezclaría catálogos de clientes con el manual |
 | HTML estático generado | se abre sin nada | otra UI a mantener (JS a mano), justo lo que modux evita |
 
-**Decisión: app Mateu generada.** Es lo que pedía el dueño, y es el argumento de modux en pequeño: la
+**Decisión: app Mateu generada** (confirmada por el dueño el 2026-12-22: **todas las UIs se hacen con
+Mateu**, también los portales del IDP; que modux quitara en su día su propia UI Mateu no cambia esto
+para lo que se genera). Es el argumento de modux en pequeño: la
 UI sale del modelo (aquí, del modelo del catálogo). Es una app independiente, sin base de datos ni
 Kafka (como el shell): lee `catalog.json` empaquetado como recurso y ofrece listados de solo lectura
 (servicios, APIs, eventos, agregados, invariantes, comandos, transiciones, dependencias) con búsqueda
