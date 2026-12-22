@@ -51,7 +51,7 @@ public final class DrawioBridge implements Disposable {
         this.project = project;
         this.viewFile = viewFile;
         this.files = catalogRoot != null ? new ModelFiles(project, catalogRoot) : null;
-        this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(false).build();
+        this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(EditorBridge.OFF_SCREEN).build();
         this.query = JBCefJSQuery.create((com.intellij.ui.jcef.JBCefBrowserBase) browser);
 
         query.addHandler(this::handle);
