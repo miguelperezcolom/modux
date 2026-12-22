@@ -74,18 +74,18 @@ and digits only:
 
 With OAuth2 the adapter asks for a token, reuses it and asks again a minute before it expires. Any
 auth type also sends `api-key` in `authApiKeyHeaderName` when both are set (an application key next to
-the token, as Oracle Hospitality's APIs want), and fixed headers from `modux.gateway.{gateway}.headers`
+the token, as some hotel PMS APIs want), and fixed headers from `modux.gateway.{gateway}.headers`
 (every call) and `.token-headers` (the token request):
 
 ```yaml
 modux:
   gateway:
-    opera:
-      client-id: ${OPERA_CLIENT_ID}
-      client-secret: ${OPERA_CLIENT_SECRET}
-      api-key: ${OPERA_APP_KEY}
+    pms:
+      client-id: ${PMS_CLIENT_ID}
+      client-secret: ${PMS_CLIENT_SECRET}
+      api-key: ${PMS_APP_KEY}
       token-headers:
-        enterpriseId: ${OPERA_ENTERPRISE_ID}
+        accountId: ${PMS_ACCOUNT_ID}
 ```
 
 ## Importing from OpenAPI
@@ -138,7 +138,7 @@ A sample is enough to wire things up; a test usually needs a **specific answer**
 
 ```yaml
 testDouble:
-  - {operation: upsertContact, whenBodyContains: falla, status: 503, body: Salesforce no disponible}
+  - {operation: upsertContact, whenBodyContains: falla, status: 503, body: CRM no disponible}
   - {operation: upsertContact, status: 201, body: '{"id": "003E2E000001", "success": true, "created": true}'}
 ```
 

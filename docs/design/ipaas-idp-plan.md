@@ -63,7 +63,7 @@ generador traduce a cada lenguaje:
 - fechas: `formatDate(pattern)`, `parseDate(pattern)`;
 - números: `scale(n)` / céntimos, redondeo;
 - texto: `template("Reserva {localizador} confirmada")`, mayúsculas/minúsculas, `concat`;
-- valores: `constant`, `default`, tabla de códigos (`lookup`: el diccionario de códigos CRS → Opera de
+- valores: `constant`, `default`, tabla de códigos (`lookup`: el diccionario de códigos CRS → PMS de
   ec-demo1 es exactamente esto).
 
 `outputExpression` queda como escape **marcado** (lint WARNING: código incrustado). Migrar el iPaaS al
@@ -76,59 +76,56 @@ LOOKUP, UPPER, LOWER, TRIM) + `argument` en `ModelMappingExpressionEntity`; trad
 en el ciclo completo la tabla de códigos debería ser un dato gobernado (con aprobación, como el
 `mapping-service` de ec-demo1), no una lista fija en el modelo; y `inputExpression` neutro (condiciones).
 
-### 3.3 Ciclo completo: CRS (Estec) – CRM (Salesforce) – PMS (Opera Cloud) + frontoffice
-Referencia: `~/IdeaProjects/ec-demo1`, que ya hace esta integración **a mano** (`crs-integration-service`,
-`pms-integration-service`, `mapping-service`, `systems/front-office`, `systems/pms/opera-mock`; procesos
-en `ec-definitions`: `proyectar-reserva`, `proyectar-cancelacion`, `proyectar-interlocutor`,
-`registrar-no-show`, …; guion en `docs/poc-acl/demo.md`). Rehacerla con modux da la comparación
-«a mano frente a generado».
+### 3.3 Ciclo completo: CRS – CRM – PMS + frontoffice
+Referencia: `ec-demo1` (github.com/miguelperezcolom/ec-demo1), que ya hace esta integración **a mano**
+(`crs-integration-service`, `pms-integration-service`, `mapping-service`, `systems/front-office`, el
+simulador del PMS; procesos en `ec-definitions`: `proyectar-reserva`, `proyectar-cancelacion`,
+`proyectar-interlocutor`, `registrar-no-show`, …; guion en `docs/poc-acl/demo.md`). Rehacerla con modux
+da la comparación «a mano frente a generado».
 
 Decisiones tomadas (2026-12-06):
-- **CRS = el sistema de Estec**. No tiene spec: se escribe una OpenAPI a partir de `~/IdeaProjects/estec-ng`
-  (reescritura spec-first sobre la misma BD; `docs/specs`). **No copiar nada de `estec-legacy`**: tiene
-  secretos en claro.
-- **Salesforce y Opera Cloud simulados** (WireMock) a partir de sus specs oficiales; el e2e corre sin
-  credenciales.
+- **CRS = un sistema de reservas (booking engine) sin spec**: se escribe su OpenAPI a partir del modelo
+  de datos del sistema existente (spec-first sobre la misma BD). No se copia nada del código ni de los
+  datos del sistema de origen.
+- **CRM y PMS simulados** (WireMock) a partir de sus specs públicas; el e2e corre sin credenciales.
 - **Frontoffice**: el de ec-demo1 (`systems/front-office`).
 
-Inventario de ec-demo1 y estec-ng (2026-12-06), lo que importa para el diseño:
+Inventario (2026-12-06), lo que importa para el diseño:
 - ec-demo1 lee el CRS con eventos **finos** en Kafka (`crs-bookings`: `booking-created|modified|cancelled`
   con `bookingId, hotelCode, version, occurredAt`) y **relee** la reserva por REST (`GET /bookings/{id}`):
   cabecera, titular, `rooms[]{roomTypeCode, ratePlanCode, boardCode, adults, childrenAges, guests[],
   nightlyRates[]}`, pagos, cancelación. Esquemas en `ec-demo1/contracts/schemas/*/v1.schema.json`.
-- OHIP: token `POST /oauth/v1/tokens` (client credentials, Basic + `x-app-key` + `enterpriseId`); cada
+- PMS: token `POST /oauth/v1/tokens` (client credentials, Basic + `x-app-key` + id de la cuenta); cada
   llamada con `Bearer`, `x-app-key`, `x-hotelid`. Reservas: `GET|POST /rsv/v1/hotels/{h}/reservations`,
-  `PUT /{id}`, `POST /{id}/cancellations`; perfiles `/crm/v1/profiles`. Specs oficiales:
-  github.com/oracle/hospitality-api-docs (no están en ec-demo1).
-- Salesforce: token `POST /services/oauth2/token` (client credentials); upsert de Contact por id externo
-  `PATCH /services/data/{v}/sobjects/Contact/MDM_Id__c/{id}`.
+  `PUT /{id}`, `POST /{id}/cancellations`; perfiles `/crm/v1/profiles`. Specs públicas del fabricante
+  (no están en ec-demo1).
+- CRM: token `POST /oauth2/token` (client credentials); upsert de Contact por id externo
+  (`PATCH /contacts/{externalId}`).
 - Tabla de códigos (`mapping-service`): `mapping_entry{type, hotelCode, sourceCode, targetCode, status
   PROPOSED→APPROVED…}`; un hueco abre una «causa» y el proceso espera; un agente (MCP) propone y una
   persona aprueba.
-- estec-ng: la reserva es `Basket` (`vu_basket`: `bktlocator`, agencia `bktidcus`, titular, estado OK/
-  CANCELLED, `bktfrom/bktto`, importes), con servicios de hotel (`vu_servicebooking`: hotel `hbkidest`,
-  régimen `hbkbtycode`, estado OK/OR/REJECTED/CANCELLED), líneas (`vu_serviceline`: habitaciones,
-  adultos, niños y edades, `hblroomcode`) y pasajeros (`vu_passenger`; el primero es el titular). Su única
-  API es el puerto SOAP CAVAL (`getAvailableHotels`); no hay REST: la spec del CRS hay que escribirla.
+- CRS: la reserva es una cesta (localizador, agencia, titular, estado OK/CANCELLED, fechas, importes)
+  con servicios de hotel (hotel, régimen, estado), líneas (habitaciones, adultos, niños y edades) y
+  pasajeros (el primero es el titular). No tiene REST: la spec del CRS hay que escribirla.
 
 **Alcance v1** (de punta a punta con lo esencial; lo demás de ec-demo1 —alta de integración, check-in,
 cargos, folios, interlocutores— queda para después):
-- **CRS (Estec)**: OpenAPI `GET /bookings/{locator}` (vista del `Basket`) + eventos finos
+- **CRS**: OpenAPI `GET /bookings/{locator}` (vista de la cesta) + eventos finos
   `booking-created` / `booking-cancelled` en Kafka (AsyncAPI). Doble: WireMock + un productor en el e2e.
-- **Salesforce**: upsert del Contact del titular por `MDM_Id__c` (OAuth2 client credentials).
-- **Opera Cloud**: crear y cancelar la reserva (OAuth2 + `x-app-key` + `x-hotelid`).
+- **CRM**: upsert del Contact del titular por su id externo (OAuth2 client credentials).
+- **PMS**: crear y cancelar la reserva (OAuth2 + `x-app-key` + `x-hotelid`).
 - **Frontoffice generado con modux**: servicio con el agregado `Estancia` y su UI Mateu (no el de ec-demo1).
-- **Workflows de EC**: `ProyectarReserva` (CRS → Contact en Salesforce → reserva en Opera → estancia en el
-  frontoffice, compensando la reserva de Opera si falla lo siguiente) y `ProyectarCancelacion`.
-- **Códigos CRS → Opera**: transformación `LOOKUP` en el mapeo (v1, estática). v2: dato gobernado con
+- **Workflows de EC**: `ProyectarReserva` (CRS → Contact en el CRM → reserva en el PMS → estancia en el
+  frontoffice, compensando la reserva del PMS si falla lo siguiente) y `ProyectarCancelacion`.
+- **Códigos CRS → PMS**: transformación `LOOKUP` en el mapeo (v1, estática). v2: dato gobernado con
   aprobación y agente de Baton que propone (3.5).
-- Un repositorio aparte (no dentro de modux): `~/IdeaProjects/crs-pms-crm` con el modelo en `modux/`,
+- Un repositorio aparte (no dentro de modux), `crs-pms-crm`, con el modelo en `modux/`,
   como lo usaría un cliente; en modux, como mucho, un enlace desde la documentación.
 
 **Huecos del generador que el ciclo destapa** (antes de modelar; en este orden):
 - [x] **A. Estructuras anidadas en los gateways.** El importador convierte un array de `$ref` en un
       `String` sin tipo de elemento, y la firma del gateway pasa los campos anidados como `String xId`.
-      OHIP envía y recibe cuerpos anidados (`reservations.reservation[].roomStay…`). Arreglo: arrays de
+      El PMS envía y recibe cuerpos anidados (`reservations.reservation[].roomStay…`). Arreglo: arrays de
       `$ref` → lista tipada (`basicType: false`, `type: array`, `modelId`); DTOs y firmas con
       `List<Item>` / el record anidado.
 - [x] **B. Mapeos con rutas.** Una regla une campos de primer nivel. Arreglo: `sourcePath` /
@@ -139,18 +136,18 @@ cargos, folios, interlocutores— queda para después):
       `""` con un TODO, y OAuth2 client credentials no existe. Arreglo: todo por propiedades/entorno
       (`MODUX_GATEWAY_{NOMBRE}_…`), OAuth2 con token cacheado y renovado, cabeceras fijas extra
       (`x-app-key`) por configuración.
-- [x] **D. Importar solo las operaciones elegidas.** `rsv.json` de OHIP pesa 1,9 MB. Arreglo: lista de
+- [x] **D. Importar solo las operaciones elegidas.** La spec de reservas del PMS pesa 1,9 MB. Arreglo: lista de
       operaciones (`operationId` o `MÉTODO /ruta`) en `import-openapi`, y solo los modelos que alcanzan.
 
-- [x] **E. Lo que destapó la spec real de OHIP** (`rsv.json`, Swagger 2.0, 742 esquemas): `allOf` que
+- [x] **E. Lo que destapó la spec real del PMS** (la de reservas, Swagger 2.0, 742 esquemas): `allOf` que
       envuelve un `$ref`, varios media types (uno vacío), parámetros compartidos (`$ref`), credenciales
       como cabeceras, definiciones que son solo una lista, campos que son palabras reservadas (`package`),
       campos sin tipo, nulos en el cuerpo, parámetros de ruta/cabecera de la llamada. Arreglado; probado
-      de verdad: servicio generado contra un Opera simulado (WireMock) — token OAuth2 reutilizado,
-      cabeceras, cuerpo anidado con `LOOKUP`, respuesta con campos desconocidos → `operaId`.
+      de verdad: servicio generado contra un PMS simulado (WireMock) — token OAuth2 reutilizado,
+      cabeceras, cuerpo anidado con `LOOKUP`, respuesta con campos desconocidos → `pmsId`.
 - [x] Un código sin equivalente (`LOOKUP`) es un error de negocio del servicio (400, con el código), no un 500.
 - [x] **F. Lo que destapó el e2e del ciclo** (2026-12-08): el `RestTemplate` generado iba sobre
-      `HttpURLConnection`, que rechaza PATCH (el upsert de Salesforce) → `JdkClientHttpRequestFactory`,
+      `HttpURLConnection`, que rechaza PATCH (el upsert del CRM) → `JdkClientHttpRequestFactory`,
       fijado a HTTP/1.1 (sobre http plano el cliente del JDK intenta subir a h2c y WireMock corta el
       stream); Kafka del compose con `restart: on-failure` (si ZooKeeper tarda, el broker salía y todo lo
       demás esperaba para siempre).
@@ -175,7 +172,7 @@ cargos, folios, interlocutores— queda para después):
       todos los YAML (adiós comentarios). Arreglo (#117): las operaciones se fusionan por nombre (id y
       resiliencia se conservan), un import acotado suma, el base URL configurado se queda, y el almacén
       granular solo escribe lo que cambió.
-- [x] **K. Los enums con nombre eran modelos vacíos.** OHIP referencia enums por `$ref`
+- [x] **K. Los enums con nombre eran modelos vacíos.** La spec del PMS referencia enums por `$ref`
       (`profileType: profileTypeType`); el importador hacía un record vacío que no puede llevar
       `Company`. Arreglo (#118): un esquema escalar con nombre es un campo básico de su tipo.
 - [x] **L. Fechas con zona.** `date-time` es RFC 3339 (`…T09:00:00Z`); suscripciones y proyecciones
@@ -183,46 +180,46 @@ cargos, folios, interlocutores— queda para después):
       sin zona). Arreglo (#119): `ISO_DATE_TIME`.
 
 Pasos:
-1. ✅ Spec del CRS de Estec (OpenAPI + AsyncAPI), escrita a partir de estec-ng.
-2. ✅ Importar las specs (CRS, Salesforce, OHIP con solo las operaciones elegidas, eventos del CRS como
+1. ✅ Spec del CRS (OpenAPI + AsyncAPI), escrita a partir de su modelo de datos.
+2. ✅ Importar las specs (CRS, CRM, PMS con solo las operaciones elegidas, eventos del CRS como
    consumidor). Los huecos que aparecieron son A–E.
 3. ✅ (v1) Modelo canónico + un ACL por sistema + mapeos + workflow `ProyectarReserva` con compensación +
    frontoffice. ✅ `ProyectarCancelacion` (2026-12-17): `booking-cancelled` → el ACL del CRS publica
    `ReservaAnulada` → EventConductor: el frontoffice busca la estancia por su localizador, la pasa a
-   `Anulada` y devuelve el id de Opera que guardó; el ACL de Opera la cancela con su propio motivo
-   (`uc-cancelar-en-opera`, distinto de deshacer). Destapó G y H. ✅ Bordes (2026-12-17, hueco I):
+   `Anulada` y devuelve el id del PMS que guardó; el ACL del PMS la cancela con su propio motivo
+   (`uc-cancelar-en-pms`, distinto de deshacer). Destapó G y H. ✅ Bordes (2026-12-17, hueco I):
    - **Cancelar algo que nunca se proyectó** no es un error: no hay nada que cancelar. El paso que
      busca la estancia lleva `whenNotFound: END`: el 404 de su caso de uso es una respuesta (sin
      reintentos), un `CHOICE` sigue solo si la encontró y si no, un `END` propio («Nada que hacer»):
-     el proceso acaba `COMPLETED` y a Opera no le llega nada. Decisión: no crear un incidente, porque
+     el proceso acaba `COMPLETED` y al PMS no le llega nada. Decisión: no crear un incidente, porque
      no hay nada que un operador pueda arreglar (el CRS cancela reservas que el ACL descartó o que
-     nunca llegaron a un hotel con Opera).
-   - **Opera rechaza la cancelación** (409, p. ej. ya hizo check-in): el paso de la estancia tiene
+     nunca llegaron a un hotel con ese PMS).
+   - **El PMS rechaza la cancelación** (409, p. ej. ya hizo check-in): el paso de la estancia tiene
      `compensationUseCaseId: uc-reactivar-estancia` (transición `Anulada → Activa`): EventConductor
      compensa, la estancia vuelve a `Activa` y el proceso acaba `COMPENSATED` — lo que se ve en la
      consola para que alguien hable con el hotel.
    ✅ **No-show** (2026-12-17, decisión de Miguel: un endpoint/evento del CRS con cargo, como
    ec-demo1): `POST /bookings/{locator}/no-show` + `booking-no-show` en el CRS; el ACL relee la
    reserva (`noShow.chargeAmount/chargeCurrency`) y publica `NoShowRegistrado`; `RegistrarNoShow`:
-   estancia → `NoShow` (transición pura, `whenNotFound: END`) y comentario con el cargo en Opera
-   (`putReservation`: OHIP no tiene llamada «No Show»).
-   ✅ **Interlocutor** (decisión de Miguel: las agencias de Estec son perfiles de empresa en Opera):
-   `GET /agencies/{code}` + `agency-changed` en el CRS (a partir de `master-data.md` de estec-ng);
+   estancia → `NoShow` (transición pura, `whenNotFound: END`) y comentario con el cargo en el PMS
+   (`putReservation`: el PMS no tiene llamada «No Show»).
+   ✅ **Interlocutor** (decisión de Miguel: las agencias del CRS son perfiles de empresa en el PMS):
+   `GET /agencies/{code}` + `agency-changed` en el CRS (a partir de sus datos maestros);
    `ProyectarInterlocutor`: perfil `Company` con el código de la agencia como `CorporateId`
-   (`crm.json` `postProfile`). v1 solo da de alta; v2: buscar por CorporateId y actualizar, y enlazar
+   (`postProfile` de la API de perfiles del PMS). v1 solo da de alta; v2: buscar por CorporateId y actualizar, y enlazar
    las reservas de la agencia con su perfil. Destaparon J, K y L.
-4. ✅ (parcial) Dobles generados (#120): Salesforce ya es el doble que genera modux, con su 503
-   declarado (`testDouble`). CRS y Opera siguen a mano: sus respuestas llevan intención (el id de
-   Opera hecho con el localizador, la reserva E2E-NS con cargo); se pueden declarar con cuerpos con
+4. ✅ (parcial) Dobles generados (#120): El CRM ya es el doble que genera modux, con su 503
+   declarado (`testDouble`). CRS y PMS siguen a mano: sus respuestas llevan intención (el id del
+   PMS hecho con el localizador, la reserva E2E-NS con cargo); se pueden declarar con cuerpos con
    plantilla — siguiente paso.
-5. ✅ e2e del ciclo verde (2026-12-08; cancelación 2026-12-17): `~/IdeaProjects/crs-pms-crm/e2e/e2e.sh` —
-   camino feliz (CRS → Opera, Salesforce, frontoffice), compensación (Salesforce cae → se cancela en
-   Opera), cancelación (booking-cancelled → estancia Anulada + cancelada en Opera), cancelación de
-   algo nunca proyectado (COMPLETED, nada a Opera), rechazo de Opera (COMPENSATED, estancia Activa),
-   no-show (estancia NoShow + comentario con cargo en Opera) e interlocutor (perfil Company). Cero líneas en
+5. ✅ e2e del ciclo verde (2026-12-08; cancelación 2026-12-17): `crs-pms-crm/e2e/e2e.sh` —
+   camino feliz (CRS → PMS, CRM, frontoffice), compensación (el CRM cae → se cancela en
+   el PMS), cancelación (booking-cancelled → estancia Anulada + cancelada en el PMS), cancelación de
+   algo nunca proyectado (COMPLETED, nada al PMS), rechazo del PMS (COMPENSATED, estancia Activa),
+   no-show (estancia NoShow + comentario con cargo en el PMS) e interlocutor (perfil Company). Cero líneas en
    las zonas custom. Repo local `crs-pms-crm`, primer commit `ab3bae8` (sin remoto todavía).
 6. ✅ (primera cifra) Comparación con ec-demo1. crs-pms-crm: 421 líneas de YAML propio + 339 modelos
-   importados de la spec de OHIP + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano
+   importados de la spec del PMS + 214 de e2e/stubs → 7.111 líneas de Java generado. ec-demo1, a mano
    (main/test): `crs-integration-service` 1.628/975, `pms-integration-service` 6.798/4.039,
    `mapping-service` 5.118/2.721, `customer-mdm-service` 8.776/3.621. **No es la misma superficie**:
    ec-demo1 hace además alta de integración, check-in, cargos, folios, interlocutores y la tabla de códigos
@@ -243,7 +240,7 @@ Pasos:
       (#121): `docs/catalog.md` + `docs/catalog.json`.
 - [x] Tests de contrato generados (#127): `<Gateway>GatewayContractTest` llama a cada operación con
       el adaptador generado contra su doble (WireMock en proceso) y lee la respuesta en los DTOs.
-      crs-pms-crm: el e2e ya corre solo con dobles generados (CRS/Opera con `testDouble`).
+      crs-pms-crm: el e2e ya corre solo con dobles generados (CRS/PMS con `testDouble`).
 - [x] Interlocutor v2 (crs-pms-crm): buscar el perfil por CorporateId y actualizarlo (PUT) o darlo
       de alta — `whenNotFound: <paso>` en workflows, `notFoundWhenEmpty` en casos de uso,
       `whenQueryIs` en dobles, la query del gateway solo con los parámetros con valor.
@@ -261,7 +258,7 @@ Pasos:
       `docs/catalog.baseline.json` o el último tag, y scorecards del lint por servicio, en la app.
 
 ### 3.5 IA gobernada con ai-baton
-`~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
+`ai-baton` (Baton, github.com/miguelperezcolom/ai-baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
 servidores MCP, APIs (OpenAPI/WSDL) expuestas como herramientas MCP, RAG, agentes, rutas y presupuestos;
 GitOps en YAML; paso `AGENT` de EventConductor con salida estructurada. Los sistemas definidos con modux
 deberían usarla (decisión de Miguel, 2026-12-06):
@@ -272,7 +269,7 @@ deberían usarla (decisión de Miguel, 2026-12-06):
       paso `AGENT` de EventConductor ejecutado por el worker de Baton. → `agent-<nombre>.yaml` (outputSchema
       desde `outputModelId`); `agentId` en el paso → `AGENT`; lint `agent-step`. Probado contra el stack de
       Baton (GitOps + EC + worker + Ollama): proceso COMPLETED con la respuesta del agente.
-- [ ] En el ciclo completo (3.3): un agente útil de verdad, p. ej. el de la tabla de códigos CRS → Opera
+- [ ] En el ciclo completo (3.3): un agente útil de verdad, p. ej. el de la tabla de códigos CRS → PMS
       (en ec-demo1 lo hace `mapping-service` con un agente vía MCP). → Pasa a 3.6, B4.1.
 
 ### 3.6 De la demo al iPaaS operable (revisión del 2026-12-21)
@@ -281,7 +278,7 @@ deberían usarla (decisión de Miguel, 2026-12-06):
 > EventConductor (decisión de Miguel, 2026-12-21). Este es el orden vigente de lo pendiente.
 
 Lo anterior demuestra que modux **genera** las integraciones; falta lo que permite **operarlas** en
-producción. Todo está probado con dobles y en docker-compose, nunca contra un Salesforce u Opera reales.
+producción. Todo está probado con dobles y en docker-compose, nunca contra un CRM o un PMS reales.
 Lo que sigue sale de contrastar el plan con el código.
 
 **Bloque 1 — fiabilidad, solo en modux**
@@ -320,7 +317,7 @@ Lo que sigue sale de contrastar el plan con el código.
       *Hecho*: un ejemplo de cada uno en `sample/patterns`, sin zona custom.
 - [ ] **B2.4 Conectores reutilizables.** Publicar un ACL (gateway + modelos + mapeos) como artefacto
       versionado e importarlo en otro modelo. Requiere diseño previo.
-      *Hecho*: dos modelos usan la misma versión del ACL de OHIP y uno sube de versión sin el otro.
+      *Hecho*: dos modelos usan la misma versión del ACL del PMS y uno sube de versión sin el otro.
 
 **Bloque 3 — con EventConductor**
 - [ ] **B3.1 Idempotencia y política de reintentos por paso**, según B1.5.
@@ -334,18 +331,19 @@ Lo que sigue sale de contrastar el plan con el código.
       *Hecho*: un operador reprocesa un mensaje y un proceso sin tocar Kafka ni la base de datos.
 
 **Bloque 4 — después**
-- [ ] **B4.1 Tabla de códigos gobernada** (CRS → Opera): un código sin equivalente deja el proceso en
+- [ ] **B4.1 Tabla de códigos gobernada** (CRS → PMS): un código sin equivalente deja el proceso en
       espera, un agente de Baton propone y una persona aprueba. Es lo pendiente de 3.5 y la v2 del
       `LOOKUP`; toca EC, Mateu y Baton.
       *Hecho*: e2e con un código desconocido que termina tras la aprobación.
 - [ ] **B4.2 `inputExpression` neutro**: condiciones de los mapeos sin código incrustado (resto de 3.2).
       *Hecho*: el lint `mapping-embedded-code` no tiene excepciones en los ejemplos.
-- [ ] **B4.3 Sistemas reales**: probar contra un sandbox de Salesforce y de OHIP. Los tests de contrato
+- [ ] **B4.3 Sistemas reales**: probar contra un sandbox del CRM y del PMS. Los tests de contrato
       generados usan un doble salido de la misma spec: comprueban coherencia, no el sistema real.
       *Hecho*: el camino feliz y la cancelación pasan contra los sandboxes.
 
 **Aplazado**: multi-tenant, CDC, grandes volúmenes, más inversión en gRPC / SOAP expuesto / Avro (Avro
 no sirve para eventos que escucha un workflow) y la comparación de líneas con ec-demo1.
+
 
 ## 4. Cómo comprobar
 
@@ -356,5 +354,5 @@ sample/patterns/ipaas/e2e.sh                                     # ~10-15 min (E
 # puertos ocupados: PUERTO_RESERVAS=28081 PUERTO_INTEGRACIONES=28082; KEEP=1 deja el stack levantado
 ```
 
-`EventConductorSchemaDriftTest` compara con `~/IdeaProjects/eventconductor`: si falla, copiar el esquema
+`EventConductorSchemaDriftTest` compara con un checkout hermano de `eventconductor`: si falla, copiar el esquema
 que indica y revisar que el cambio no afecte a lo generado.

@@ -43,7 +43,7 @@ When no expressions are defined for a rule, Modux generates a direct assignment 
 
 ### Paths into nested models
 
-Real APIs nest: Oracle Hospitality wants `{reservations: [{roomStay: {arrivalDate…}}]}`. A rule then
+Real APIs nest: a hotel PMS may want `{reservations: [{roomStay: {arrivalDate…}}]}`. A rule then
 names its field by path instead of id — `sourcePath`, `targetPath` — each segment a field of the model
 the previous one leads to, and `[]` a list:
 
@@ -51,7 +51,7 @@ the previous one leads to, and `[]` a list:
 rules:
   - {id: r-in,  sourceFieldId: f-entrada, targetPath: "reservations[].roomStay.arrivalDate"}
   - {id: r-loc, sourceFieldId: f-loc,     targetPath: "reservations[].externalReference"}
-  - {id: r-id,  sourcePath: "reservationIdList[].id", targetFieldId: f-opera-id}
+  - {id: r-id,  sourcePath: "reservationIdList[].id", targetFieldId: f-pms-id}
 ```
 
 Written, the mapper builds the tree of records the paths go through (a list of one where there is

@@ -47,7 +47,7 @@ class GenerateHlaTest {
         // §3 structural view: services as subgraphs, external systems, relations
         assertTrue(md.contains("flowchart LR"));
         assertTrue(md.contains("OPEN_HOST_SERVICE"));
-        assertTrue(md.contains("rumbo · PMS (Oracle)"));
+        assertTrue(md.contains("rumbo · PMS legacy"));
         // §5 the booking process becomes a sequence diagram with its steps
         assertTrue(md.contains("sequenceDiagram"));
         assertTrue(md.contains("BookFolio"));

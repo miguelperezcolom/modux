@@ -56,12 +56,12 @@ They write into the project's model: `modux/` (or `.modux/` when there is no `mo
 `serviceId` is optional. When provided, the gateway is automatically added to the service's `gatewayIds` list.
 
 `operations` imports only the operations an integration uses — by `operationId` or as `METHOD /path`,
-separated by commas — and only the models they reach, nested ones included. Big specs need it: Oracle
-Hospitality's reservation API alone has hundreds of operations. A name that matches no operation fails
+separated by commas — and only the models they reach, nested ones included. Big specs need it: a hotel PMS's
+reservation API alone can have hundreds of operations. A name that matches no operation fails
 the import.
 
 ```bash
-mvn modux:import-openapi -Dmodux.filePath=apis/opera-rsv.json \
+mvn modux:import-openapi -Dmodux.filePath=apis/pms-reservations.json \
   -Dmodux.operations="postReservation,DELETE /hotels/{hotelId}/reservations/{reservationId}"
 ```
 The gateway is written to the repository's model (`modux/`, or `.modux/` when there is no
@@ -101,7 +101,7 @@ reach into them with paths.
 
 ### Real-world specs
 
-Published specs are rarely tidy; the importer reads them as they are (Oracle Hospitality's, Swagger 2.0
+Published specs are rarely tidy; the importer reads them as they are (a hotel PMS's reservation API, Swagger 2.0
 with hundreds of schemas, imports and generates without touching it):
 
 - A reference wrapped in `allOf` to attach an example is the reference.
@@ -138,7 +138,7 @@ The gateway's `authType` is inferred from the OpenAPI `securitySchemes`:
 
 Fill in the actual credentials (keys, tokens, client secret) after import.
 
-A schema that is only a named value — an enum such as OHIP's `profileTypeType: {type: string, enum: [Guest, Company, …]}`, or a constrained string or number — is not a model: a field that references it is a **basic field** of that type (so a mapping can set `profileType` to `Company`).
+A schema that is only a named value — an enum such as a PMS's `profileTypeType: {type: string, enum: [Guest, Company, …]}`, or a constrained string or number — is not a model: a field that references it is a **basic field** of that type (so a mapping can set `profileType` to `Company`).
 
 ### Re-importing
 
@@ -260,7 +260,7 @@ mvn modux:generate
 `items` is such an object) become models of their own, named after where they are
 (`hotelReservationTypeReservationProfiles`), so their fields are typed instead of JSON text.
 
-**Schemas shared by two specs** of one vendor (OHIP's `companyType` in the reservation and the CRM
+**Schemas shared by two specs** of one vendor (a PMS's `companyType` in its reservation and its profile
 APIs) land on the same model: importing one keeps the fields only the other has, so a mapping that
 writes them does not break.
 

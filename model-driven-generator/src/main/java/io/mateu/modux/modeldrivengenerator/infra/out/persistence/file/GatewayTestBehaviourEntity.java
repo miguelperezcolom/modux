@@ -9,8 +9,8 @@ package io.mateu.modux.modeldrivengenerator.infra.out.persistence.file;
  *
  * <pre>
  * testDouble:
- *   - {operation: upsertContact, status: 201, body: '{"id": "003E2E000001", "success": true}'}
- *   - {operation: upsertContact, whenBodyContains: falla, status: 503, body: Salesforce no disponible}
+ *   - {operation: upsertContact, status: 201, body: '{"id": "c-e2e-0001", "success": true}'}
+ *   - {operation: upsertContact, whenBodyContains: falla, status: 503, body: CRM no disponible}
  * </pre>
  */
 @lombok.Builder(toBuilder = true)

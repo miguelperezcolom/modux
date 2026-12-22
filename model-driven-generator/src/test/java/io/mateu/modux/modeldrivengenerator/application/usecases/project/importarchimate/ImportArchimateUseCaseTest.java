@@ -36,7 +36,7 @@ class ImportArchimateUseCaseTest {
                   <documentation>Reservas del hotel</documentation>
                   <property key="subdomain" value="core"/>
                 </element>
-                <element xsi:type="archimate:ApplicationComponent" name="Opera PMS" id="id-opera">
+                <element xsi:type="archimate:ApplicationComponent" name="Hotel PMS" id="id-pms">
                   <property key="modux" value="external"/>
                 </element>
                 <element xsi:type="archimate:ApplicationEvent" name="Reserva confirmada" id="id-ev"/>
@@ -47,7 +47,7 @@ class ImportArchimateUseCaseTest {
               <folder name="Relations" id="f3" type="relations">
                 <element xsi:type="archimate:TriggeringRelationship" id="r1" source="id-res" target="id-ev"/>
                 <element xsi:type="archimate:ServingRelationship" id="r2" source="id-res" target="id-actor"/>
-                <element xsi:type="archimate:FlowRelationship" name="reservas" id="r3" source="id-res" target="id-opera"/>
+                <element xsi:type="archimate:FlowRelationship" name="reservas" id="r3" source="id-res" target="id-pms"/>
               </folder>
               <folder name="Views" id="f4" type="diagrams">
                 <element xsi:type="archimate:ArchimateDiagramModel" name="Default View" id="v1"/>
@@ -66,8 +66,8 @@ class ImportArchimateUseCaseTest {
                   <documentation xml:lang="es">Reservas del hotel</documentation>
                   <properties><property propertyDefinitionRef="pd1"><value xml:lang="es">CORE</value></property></properties>
                 </element>
-                <element identifier="id-opera" xsi:type="ApplicationComponent">
-                  <name xml:lang="es">Opera PMS</name>
+                <element identifier="id-pms" xsi:type="ApplicationComponent">
+                  <name xml:lang="es">Hotel PMS</name>
                   <properties><property propertyDefinitionRef="pd2"><value>external</value></property></properties>
                 </element>
                 <element identifier="id-ev" xsi:type="ApplicationEvent"><name xml:lang="es">Reserva confirmada</name></element>
@@ -76,7 +76,7 @@ class ImportArchimateUseCaseTest {
               <relationships>
                 <relationship identifier="r1" source="id-res" target="id-ev" xsi:type="Triggering"/>
                 <relationship identifier="r2" source="id-res" target="id-actor" xsi:type="Serving"/>
-                <relationship identifier="r3" source="id-res" target="id-opera" xsi:type="Flow"><name xml:lang="es">reservas</name></relationship>
+                <relationship identifier="r3" source="id-res" target="id-pms" xsi:type="Flow"><name xml:lang="es">reservas</name></relationship>
               </relationships>
               <propertyDefinitions>
                 <propertyDefinition identifier="pd1" type="string"><name>subdomain</name></propertyDefinition>
@@ -125,11 +125,11 @@ class ImportArchimateUseCaseTest {
         assertThat(reservas.description()).isEqualTo("Reservas del hotel");
         assertThat(reservas.domainEventIds()).containsExactly("ev-am-id-ev");
         assertThat(repository.findById("ev-am-id-ev", DomainEventEntity.class).orElseThrow().name()).isEqualTo("ReservaConfirmada");
-        assertThat(repository.findById("ext-am-id-opera", ExternalSystemEntity.class).orElseThrow().name()).isEqualTo("Opera PMS");
+        assertThat(repository.findById("ext-am-id-pms", ExternalSystemEntity.class).orElseThrow().name()).isEqualTo("Hotel PMS");
         assertThat(repository.findById("am-id-actor", ArchimateElementEntity.class).orElseThrow().concept()).isEqualTo("BusinessActor");
         var flow = repository.findById("amr-r3", ArchimateRelationEntity.class).orElseThrow();
         assertThat(flow.sourceId()).isEqualTo("bc-am-id-res");
-        assertThat(flow.targetId()).isEqualTo("ext-am-id-opera");
+        assertThat(flow.targetId()).isEqualTo("ext-am-id-pms");
         assertThat(flow.type()).isEqualTo("flow");
         assertThat(flow.label()).isEqualTo("reservas");
         // the triggering that made the event the context's is structure now, not a drawn relation

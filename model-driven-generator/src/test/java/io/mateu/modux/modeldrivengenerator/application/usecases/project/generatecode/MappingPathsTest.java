@@ -16,7 +16,7 @@ import static io.mateu.modux.modeldrivengenerator.application.usecases.project.g
 import static io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.MappingTransformsTest.rec;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Mapping rules that read and write through nested models — the shape of real APIs (OHIP). */
+/** Mapping rules that read and write through nested models — the shape of real APIs (a hotel PMS). */
 class MappingPathsTest {
 
     static ModelFieldEntity nested(String id, String name, String modelId, boolean list) {
@@ -28,7 +28,7 @@ class MappingPathsTest {
         return rec(ModelEntity.class, Map.of("id", id, "name", name, "fields", List.of(fields)));
     }
 
-    // canonical (flat) → Opera-like (nested): {reservations: [{roomStay: {arrivalDate, roomType}, comment}]}
+    // canonical (flat) → PMS-like (nested): {reservations: [{roomStay: {arrivalDate, roomType}, comment}]}
     final ModelEntity reserva = model("reserva", "Reserva",
             field("r-loc", "localizador", FieldDataType.string),
             field("r-in", "entrada", FieldDataType.date),
@@ -46,7 +46,7 @@ class MappingPathsTest {
 
     @Test
     void aNestedTargetIsBuiltAsATreeOfRecordsAndAListOfOne() {
-        var mapping = rec(ModelMappingEntity.class, Map.of("id", "mm", "name", "ReservaAOpera",
+        var mapping = rec(ModelMappingEntity.class, Map.of("id", "mm", "name", "ReservaAPms",
                 "sourceModelId", "reserva", "targetModelId", "body", "rules", List.of(
                         new ModelMappingRuleEntity("r1", "r-in", null, null, null, "reservations[].roomStay.arrivalDate"),
                         new ModelMappingRuleEntity("r2", "r-hab", null, List.of(new ModelMappingExpressionEntity("x", null, null,
@@ -68,7 +68,7 @@ class MappingPathsTest {
                         + ".map(v -> v.roomStay()).map(v -> v.arrivalDate()).orElse(null)");
         assertThat(MappingPaths.read("source", "localizador")).isEqualTo("source.localizador()");
 
-        var mapping = rec(ModelMappingEntity.class, Map.of("id", "mm", "name", "OperaAReserva",
+        var mapping = rec(ModelMappingEntity.class, Map.of("id", "mm", "name", "PmsAReserva",
                 "sourceModelId", "body", "targetModelId", "reserva", "rules", List.of(
                         new ModelMappingRuleEntity("r1", null, "r-loc", null, "reservations[].externalReference", null))));
         var assignments = GenerateCodeUseCase.mapperAssignments(mapping, body, reserva, models, types);
