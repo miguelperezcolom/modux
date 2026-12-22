@@ -34,7 +34,11 @@ public record ModelFieldEntity(
         String valueObjectId,
         /** When set, the field is typed by a child ENTITY (has identity), by its id. */
         String entityId,
-        /** Multiplicity: true = a COLLECTION of the type (List/Set), false/null = a single value. */
+        /**
+         * Multiplicity: true = a COLLECTION of the type (List/Set), false/null = a single value. With
+         * {@code entityId} it is a child collection: rows of a child table with a foreign key to the
+         * aggregate, queryable by any column, edited as an inline grid.
+         */
         Boolean collection,
         /**
          * How it is shown, in Mateu's words (richText, html, markdown, textarea…): a text with

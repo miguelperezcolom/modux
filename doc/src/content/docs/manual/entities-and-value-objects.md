@@ -27,6 +27,45 @@ For each entity:
 - `{Entity}Id.java` — typed identity value object
 - Foreign key constraint script for the entity's database table
 
+### Child collections: rows of a child table
+
+The lines of an order, the dated prices of a price list, the cells of an allocation: a collection
+of an entity that belongs to the aggregate and has to be **queried on its own** (by date, by
+code) is a *child collection*. Declare the entity with its `parentAggregateId` and
+`isCollection: true`, and give the aggregate's model a field that names it with `entityId` and
+`collection: true`:
+
+```yaml
+# entities/ent-price.yaml
+id: ent-price
+name: Price
+modelId: model-price            # sku, validFrom (date), validTo (date), amount (money)
+parentAggregateId: agg-price-list
+isCollection: true
+# models/model-price-list.yaml (part)
+- {id: f-pl-prices, name: prices, basicType: false, entityId: ent-price, collection: true}
+```
+
+What it generates:
+
+| Piece | What it is |
+|---|---|
+| The table | `price`: its own `id`, `parent_id` (a foreign key to the aggregate's table, `ON DELETE CASCADE`), `line_no` (the row's position) and one column per field of the entity's model, plus an index on `(parent_id, line_no)`. The aggregate's table has no column for the collection |
+| `PriceEntity` | The JPA entity of a row. `PriceListEntity` owns the rows: `@OneToMany(cascade = ALL, orphanRemoval = true)` with a join column and an order column, so they are written, reordered and deleted with their aggregate |
+| `PriceEntityRepository` | Spring Data queries: by parent, by any column (`findBySku…`), and by range for dates, times and numbers (`findByValidFromBetween…`, also within one parent) |
+| `PriceQueryService` + `PriceDto` | A port in `application/query` (implemented by `PriceDBQueryService`) for use cases and hooks: «every price valid in January», across every price list |
+| `Price` | A plain record in the domain package, the shape of one row |
+| The form | An inline grid (`@InlineEditing`) with a column per field of the entity's model, as for a list of a model |
+
+The aggregate, its commands and the form carry the collection as JSON (the same contract as a
+`type: array` list of a model); the persistence adapter turns it into rows and back. Saving the
+aggregate replaces its rows. Both read strategies work: with `dataAccess: JDBC` or
+`STORED_PROCEDURE` the rows are read from the child table apart from the aggregate's row.
+
+A list of a model (`type: array` + `modelId`, no entity) is still the cheap option: one JSON
+column, edited the same way, but not queryable by its fields. An event-sourced aggregate keeps a
+child collection as JSON too: its events, not its tables, are the source of truth.
+
 ---
 
 ## Value Objects

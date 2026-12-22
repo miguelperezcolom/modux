@@ -1,5 +1,8 @@
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.persistence;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- a child collection has no column: its rows live in their own table -->
+<#assign columnFields = safeFields?filter(f -> !(f.children!false))>
+<#assign childFields = safeFields?filter(f -> f.children!false)>
 <#assign visibleFields = safeFields?filter(f -> f.searchable || f.visible)>
 <#assign enumPackage = project.packageName + "." + module.name?lower_case?replace("[^a-z0-9]","",'r') + ".domain.aggregates." + aggregate.name?lower_case + ".vo.">
 <#assign rowEnums = visibleFields?filter(f -> (f.isEnum!false) && f.type != "Entity")>
@@ -41,8 +44,8 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         return repository.findById(Long.valueOf(id))
 <#if firstStringField?is_hash>
                 .map(e -> e.get${firstStringField.name?cap_first}())
-<#elseif safeFields?has_content>
-                .map(e -> String.valueOf(e.get${safeFields?first.name?cap_first}()))
+<#elseif columnFields?has_content>
+                .map(e -> String.valueOf(e.get${columnFields?first.name?cap_first}()))
 <#else>
                 .map(e -> e.getId().toString())
 </#if>
@@ -62,6 +65,8 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     <#elseif field.type == "Entity">
                 entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.children!false>
+                ${field.childClass}.toJson(entity.get${field.name?cap_first}())<#sep>,</#sep>
     <#else>
         <#-- Pass native type directly — Dto has the correct type already -->
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
@@ -170,6 +175,9 @@ import java.util.Optional;
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
     final JdbcTemplate jdbc;
+<#list childFields as field>
+    final ${field.childClass}Repository ${field.name}Rows;
+</#list>
 <#list (rowLookups!{})?keys as f>
     /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
@@ -178,7 +186,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     @Override
     public String getLabel(String id) {
         var rows = jdbc.query(
-                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (safeFields?has_content)?then(safeFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName} WHERE id = ?",
+                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName} WHERE id = ?",
                 (rs, n) -> rs.getString(1), Long.valueOf(id));
         return rows.stream().findFirst().orElse("Unknown");
     }
@@ -186,7 +194,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
         var rows = jdbc.query(
-                "SELECT id${selectColumns(safeFields)} FROM ${aggregate.tableName} WHERE id = ?",
+                "SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} WHERE id = ?",
                 (rs, n) -> toDto(rs), Long.valueOf(id));
         return rows.stream().findFirst();
     }
@@ -195,7 +203,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         return new ${aggregate.name}Dto(
                 String.valueOf(rs.getLong("id"))<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
-    <#if field.type == "Wrapper" && field.primitiveType == "integer">
+    <#if field.children!false>
+                ${field.childClass}.toJson(${field.name}Rows.findByParentIdOrderByLineNoAsc(rs.getLong("id")))<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
                 rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
                 rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>

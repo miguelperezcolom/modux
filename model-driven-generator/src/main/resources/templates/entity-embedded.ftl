@@ -1,12 +1,13 @@
 package ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case};
 
-<#if entity.isCollection>
+<#assign jpaEntity = entity.isCollection && !(childCollection!false)>
+<#if jpaEntity>
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-<#else>
+<#elseif !(childCollection!false)>
 import jakarta.persistence.Embeddable;
 </#if>
 <#if entityModel?? && entityModel.fields?has_content>
@@ -25,7 +26,7 @@ import jakarta.persistence.Embeddable;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
 </#if>
 </#if>
-<#if entity.isCollection>
+<#if jpaEntity>
 @Entity
 @Table(name = "${entity.name?lower_case?replace("[^a-z0-9]","_",'r')}")
 public class ${entity.name?cap_first} {
@@ -62,7 +63,15 @@ public class ${entity.name?cap_first} {
 
 }
 <#else>
+<#if childCollection!false>
+/**
+ * One row of ${aggregate.name}'s collection, as the domain sees it. It is stored in its own table
+ * (a child of ${aggregate.name}'s, see the persistence adapter) and queried with
+ * ${entity.name?cap_first}QueryService.
+ */
+<#else>
 @Embeddable
+</#if>
 public record ${entity.name?cap_first}(
 <#if entityModel?? && entityModel.fields?has_content>
 <#list entityModel.fields as field>

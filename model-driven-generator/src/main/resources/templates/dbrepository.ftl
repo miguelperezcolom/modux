@@ -1,5 +1,8 @@
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.persistence;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- a child collection has no column: its rows live in their own table -->
+<#assign columnFields = safeFields?filter(f -> !(f.children!false))>
+<#assign childFields = safeFields?filter(f -> f.children!false)>
 <#function selectColumns fields>
   <#assign cols = "">
   <#list fields as f>
@@ -53,6 +56,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#if>
 <#if dataAccess != "JPA">
     final JdbcTemplate jdbc;
+<#list childFields as field>
+    final ${field.childClass}Repository ${field.name}Rows;
+</#list>
 </#if>
 <#if dataAccess == "STORED_PROCEDURE">
     final ObjectMapper mapper;
@@ -73,15 +79,25 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#else>
     @Override
     public Optional<${aggregate.name}> findById(${aggregate.name}Id id) {
-        return findEntityById(id.value()).map(this::toDomain);
+        return findEntityById(id.value())<#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain);
     }
 
     @Override
     public List<${aggregate.name}> findAll() {
-        return jdbc.query("SELECT id${selectColumns(safeFields)} FROM ${aggregate.tableName} ORDER BY id",
+        return jdbc.query("SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} ORDER BY id",
                         (rs, n) -> toEntity(rs))
-                .stream().map(this::toDomain).toList();
+                .stream()<#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain).toList();
     }
+<#if childFields?has_content>
+
+    /** The child collections are read from their own tables, not from the aggregate's row. */
+    private ${aggregate.name}Entity withChildren(${aggregate.name}Entity entity) {
+<#list childFields as field>
+        entity.set${field.name?cap_first}(new java.util.ArrayList<>(${field.name}Rows.findByParentIdOrderByLineNoAsc(entity.getId())));
+</#list>
+        return entity;
+    }
+</#if>
 
     private Optional<${aggregate.name}Entity> findEntityById(Long id) {
 <#if dataAccess == "STORED_PROCEDURE">
@@ -99,7 +115,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
             }
         }
 </#if>
-        var rows = jdbc.query("SELECT id${selectColumns(safeFields)} FROM ${aggregate.tableName} WHERE id = ?",
+        var rows = jdbc.query("SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName} WHERE id = ?",
                 (rs, n) -> toEntity(rs), id);
         return rows.stream().findFirst();
     }
@@ -108,7 +124,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         return new ${aggregate.name}Entity(
                 rs.getLong("id")<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
-    <#if field.type == "Wrapper" && field.primitiveType == "integer">
+    <#if field.children!false>
+                new java.util.ArrayList<>()<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
                 rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
                 rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>
@@ -147,6 +165,8 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         </#if>
     <#elseif field.type == "Entity">
                 entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.children!false>
+                ${field.childClass}.toJson(entity.get${field.name?cap_first}())<#sep>,</#sep>
     <#else>
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
@@ -166,6 +186,8 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         </#if>
     <#elseif field.type == "Entity">
                 domain.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.children!false>
+                ${field.childClass}.fromJson(domain.get${field.name?cap_first}())<#sep>,</#sep>
     <#else>
                 domain.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>

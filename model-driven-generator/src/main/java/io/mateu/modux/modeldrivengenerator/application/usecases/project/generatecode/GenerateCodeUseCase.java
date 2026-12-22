@@ -1112,6 +1112,7 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBQueryService.java");
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "entityrepository.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EntityRepository.java");
+        generateChildCollections(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, aggregate);
 
         // Event-sourced aggregates also get an append-only event store (entity + repository + appender).
         // The aggregate's current-state JPA persistence above stays for now; making the event store the
@@ -3388,13 +3389,39 @@ public class GenerateCodeUseCase {
         return map;
     }
 
+    // ─── Child collections (X-10) ─────────────────────────────────────────────
+
+    /**
+     * Per child collection of the aggregate: the child table's JPA entity, its Spring Data
+     * repository (queries by parent and by any column), and a query port with its DTO, so a use
+     * case or a hook can ask for the rows of a date range across every aggregate.
+     */
+    private void generateChildCollections(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                          String boundedContextDir, String boundedContextPackageDir, AggregateEntity aggregate) {
+        for (var child : childCollectionsOf(aggregate)) {
+            var model = aggregateModel(project, service, boundedContext, aggregate);
+            model.put("child", child);
+            var name = String.valueOf(child.get("name"));
+            createFile(boundedContextDir, model, "child-dbentity.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + name + "Entity.java");
+            createFile(boundedContextDir, model, "child-entityrepository.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + name + "EntityRepository.java");
+            createFile(boundedContextDir, model, "child-dto.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + name + "Dto.java");
+            createFile(boundedContextDir, model, "child-queryservice.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/application/query/" + name + "QueryService.java");
+            createFile(boundedContextDir, model, "child-dbqueryservice.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + name + "DBQueryService.java");
+        }
+    }
+
     // ─── Entity (embedded/child) ──────────────────────────────────────────────
 
     private void generateEntity(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
                                 String boundedContextDir, String boundedContextPackageDir, EntityEntity entity) {
         var parentAggregate = entity.parentAggregateId() != null
                 ? repository.findById(entity.parentAggregateId(), AggregateEntity.class).orElse(null)
-                : null;
+                : childOwnerOf(entity).orElse(null);
 
         var aggregatePackageName = parentAggregate != null
                 ? parentAggregate.name().toLowerCase()
@@ -3405,6 +3432,8 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = buildBaseModel(project, service, boundedContext);
         model.put("entity", fromJson(toJson(entity)));
         model.put("aggregate", parentAggregate != null ? aggregateToMap(parentAggregate) : Map.of("name", aggregatePackageName));
+        // a child collection is persisted by the aggregate's child table: the domain gets a plain record
+        model.put("childCollection", isChildCollection(entity));
 
         if (entity.modelId() != null && !entity.modelId().isBlank()) {
             var entityModel = repository.findById(entity.modelId(), ModelEntity.class).orElse(null);
@@ -3783,11 +3812,18 @@ public class GenerateCodeUseCase {
                 if (isEventSourced(agg)) {
                     tables.add(eventStoreTable(agg));
                 }
+                for (var childCollection : childCollectionsOf(agg)) {
+                    tables.add(childTable(agg, childCollection));
+                }
             }
+            var childTables = tables.stream().map(t -> String.valueOf(t.get("name"))).collect(java.util.stream.Collectors.toSet());
             for (var entId : (boundedContext.entityIds() != null ? boundedContext.entityIds() : List.<String>of())) {
                 if (!inScope(entId)) continue;
                 var ent = repository.findById(entId, EntityEntity.class).orElse(null);
-                if (ent != null && ent.isCollection()) tables.add(collectionEntityTable(ent));
+                if (ent != null && ent.isCollection() && !isChildCollection(ent)) {
+                    var table = collectionEntityTable(ent);
+                    if (!childTables.contains(String.valueOf(table.get("name")))) tables.add(table);
+                }
             }
             // read models are discovered by boundedContextId (the same way generateBoundedContext does), so
             // flow-materialized read models are included too
@@ -3883,7 +3919,9 @@ public class GenerateCodeUseCase {
         var addedColumns = asList(diff.get("addedColumns"));
         var widenedColumns = asList(diff.get("widenedColumns"));
         var review = asList(diff.get("review"));
-        if (newTables.isEmpty() && addedColumns.isEmpty() && widenedColumns.isEmpty() && review.isEmpty()) {
+        var addedIndexes = asList(diff.get("addedIndexes"));
+        if (newTables.isEmpty() && addedColumns.isEmpty() && widenedColumns.isEmpty() && review.isEmpty()
+                && addedIndexes.isEmpty()) {
             return;   // no schema change → no new migration
         }
 
@@ -3895,6 +3933,7 @@ public class GenerateCodeUseCase {
         model.put("newTables", newTables);
         model.put("addedColumns", addedColumns);
         model.put("widenedColumns", widenedColumns);
+        model.put("addedIndexes", addedIndexes);
         model.put("review", review);
         // each incremental migration is immutable once applied
         createCustomFile(appDir, model, "flyway-migration.ftl",
@@ -3962,6 +4001,7 @@ public class GenerateCodeUseCase {
         var newTables = new ArrayList<Object>();
         var addedColumns = new ArrayList<Object>();
         var widenedColumns = new ArrayList<Object>();
+        var addedIndexes = new ArrayList<Object>();
         var review = new ArrayList<Object>();
 
         for (var curTable : current) {
@@ -3998,6 +4038,14 @@ public class GenerateCodeUseCase {
                     review.add("ALTER TABLE " + name + " DROP COLUMN " + prevColName + ";");
                 }
             }
+            // indexes (unique keys, child-table lookups) added to a table that already exists
+            var prevIndexes = new HashSet<String>();
+            for (var i : asList(prevTable.get("indexes"))) {
+                if (i instanceof Map<?, ?> im) prevIndexes.add(String.valueOf(im.get("name")));
+            }
+            for (var i : asList(curTable.get("indexes"))) {
+                if (i instanceof Map<?, ?> im && !prevIndexes.contains(String.valueOf(im.get("name")))) addedIndexes.add(im);
+            }
         }
         for (var prevName : prevByName.keySet()) {
             if (!curByName.containsKey(prevName)) {
@@ -4009,6 +4057,7 @@ public class GenerateCodeUseCase {
         diff.put("newTables", newTables);
         diff.put("addedColumns", addedColumns);
         diff.put("widenedColumns", widenedColumns);
+        diff.put("addedIndexes", addedIndexes);
         diff.put("review", review);
         return diff;
     }
@@ -4046,6 +4095,8 @@ public class GenerateCodeUseCase {
         if (modelEntity != null && modelEntity.fields() != null) {
             for (var f : modelEntity.fields()) {
                 if ("id".equals(f.name())) continue;
+                // a child collection lives in its own table, with a foreign key to this one
+                if (childEntityOf(aggregate, f).isPresent()) continue;
                 // a list of value objects is kept as JSON: unbounded text, never varchar(255)
                 var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()
                         && f.type() == FieldDataType.array;
@@ -4100,6 +4151,119 @@ public class GenerateCodeUseCase {
         table.put("name", snakeCase(className + "Entity"));
         table.put("columns", columns);
         table.put("sequence", null);
+        return table;
+    }
+
+    /**
+     * The child entity a field of the aggregate's model holds a collection of (X-10): a field with
+     * {@code entityId} naming an entity, marked {@code collection: true} or naming a collection
+     * entity. Its rows live in a child table with a foreign key to the aggregate. An event-sourced
+     * aggregate keeps it as JSON (its events, not its tables, are the source of truth).
+     */
+    private java.util.Optional<EntityEntity> childEntityOf(AggregateEntity aggregate, ModelFieldEntity field) {
+        if (field == null || field.entityId() == null || field.entityId().isBlank() || isEventSourced(aggregate)) {
+            return java.util.Optional.empty();
+        }
+        return repository.findById(field.entityId(), EntityEntity.class)
+                .filter(e -> Boolean.TRUE.equals(field.collection()) || e.isCollection())
+                .filter(e -> e.modelId() != null && !e.modelId().isBlank());
+    }
+
+    /** Whether some aggregate's model holds this entity as a child collection. */
+    private boolean isChildCollection(EntityEntity entity) {
+        return repository.findAllOfType(AggregateEntity.class).stream()
+                .anyMatch(agg -> agg.modelId() != null && repository.findById(agg.modelId(), ModelEntity.class)
+                        .map(m -> m.fields() != null && m.fields().stream()
+                                .anyMatch(f -> entity.id().equals(f.entityId()) && childEntityOf(agg, f).isPresent()))
+                        .orElse(false));
+    }
+
+    /** The aggregate this entity is a child collection of, if any. */
+    private java.util.Optional<AggregateEntity> childOwnerOf(EntityEntity entity) {
+        return repository.findAllOfType(AggregateEntity.class).stream()
+                .filter(agg -> childCollectionsOf(agg).stream().anyMatch(c -> entity.id().equals(c.get("entityId"))))
+                .findFirst();
+    }
+
+    /**
+     * The aggregate's child collections, as the templates need them: the field, the child's JPA
+     * class and table, and its columns (with the Java type and whether a range query fits it).
+     */
+    private List<Map<String, Object>> childCollectionsOf(AggregateEntity aggregate) {
+        if (aggregate.modelId() == null || aggregate.modelId().isBlank()) return List.of();
+        var model = repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        if (model == null || model.fields() == null) return List.of();
+        var result = new ArrayList<Map<String, Object>>();
+        for (var f : model.fields()) {
+            var child = childEntityOf(aggregate, f).orElse(null);
+            if (child == null) continue;
+            var childModel = repository.findById(child.modelId(), ModelEntity.class).orElse(null);
+            var columns = new ArrayList<Map<String, Object>>();
+            for (var cf : childModel != null && childModel.fields() != null ? childModel.fields() : List.<ModelFieldEntity>of()) {
+                if (List.of("id", "parentId", "lineNo").contains(cf.name())) continue;
+                var primitive = cf.basicType() ? mapFieldDataType(cf.type()) : "string";
+                var column = new HashMap<String, Object>();
+                column.put("name", cf.name());
+                column.put("columnName", snakeCase("col_" + cf.name()));
+                column.put("javaType", javaTypeOfPrimitive(primitive));
+                column.put("sqlType", cf.longText() ? "text" : sqlTypeForPrimitive(primitive));
+                // dates, times and numbers are searched by range; the rest by value
+                column.put("range", List.of("integer", "decimal", "date", "time", "datetime").contains(primitive));
+                column.put("label", cf.label());
+                columns.add(column);
+            }
+            var c = new HashMap<String, Object>();
+            c.put("field", f.name());
+            c.put("entityId", child.id());
+            c.put("name", toTypeName(child.name()));
+            c.put("className", toTypeName(child.name()) + "Entity");
+            c.put("table", childTableName(child));
+            c.put("columns", columns);
+            result.add(c);
+        }
+        return result;
+    }
+
+    /** The table of a child collection entity: the snake_case of its name. */
+    private String childTableName(EntityEntity entity) {
+        return snakeCase(toTypeName(entity.name()));
+    }
+
+    /** The Java type of a resolved primitive type (output of mapFieldDataType). */
+    private String javaTypeOfPrimitive(String primitive) {
+        return switch (primitive == null ? "string" : primitive) {
+            case "integer" -> "Integer";
+            case "decimal" -> "java.math.BigDecimal";
+            case "bool" -> "Boolean";
+            case "date" -> "java.time.LocalDate";
+            case "time" -> "java.time.LocalTime";
+            case "datetime" -> "java.time.LocalDateTime";
+            default -> "String";
+        };
+    }
+
+    /**
+     * The table of a child collection: its own id, the parent's id (a foreign key that deletes the
+     * rows with their aggregate), the row's position in the collection and the child's columns.
+     */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> childTable(AggregateEntity aggregate, Map<String, Object> childCollection) {
+        var tableName = String.valueOf(childCollection.get("table"));
+        var columns = new ArrayList<Map<String, Object>>();
+        columns.add(column("id", "bigint", true));
+        columns.add(column("parent_id", "bigint", false));
+        columns.add(column("line_no", "integer", false));
+        for (var c : (List<Map<String, Object>>) childCollection.get("columns")) {
+            columns.add(column(String.valueOf(c.get("columnName")), String.valueOf(c.get("sqlType")), false));
+        }
+        var table = new HashMap<String, Object>();
+        table.put("name", tableName);
+        table.put("columns", columns);
+        table.put("sequence", tableName + "_sequence");
+        table.put("constraints", List.of("CONSTRAINT fk_" + tableName + "_parent FOREIGN KEY (parent_id) REFERENCES "
+                + aggregateTableName(aggregate) + " (id) ON DELETE CASCADE"));
+        table.put("indexes", List.of(Map.of("name", "ix_" + tableName + "_parent",
+                "sql", "CREATE INDEX IF NOT EXISTS ix_" + tableName + "_parent ON " + tableName + " (parent_id, line_no)")));
         return table;
     }
 
@@ -6567,7 +6731,23 @@ public class GenerateCodeUseCase {
                             // which is what the form's inline grid hands the command
                             var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()
                                     && f.type() == FieldDataType.array;
-                            if (f.basicType() || jsonList) {
+                            // a collection of a child entity: the same JSON for the domain, the command and
+                            // the form's inline grid, but stored as rows of a child table (X-10)
+                            var child = childEntityOf(aggregate, f).orElse(null);
+                            if (child != null) {
+                                fieldMap.put("type", "Wrapper");
+                                fieldMap.put("primitiveType", "json");
+                                fieldMap.put("children", true);
+                                fieldMap.put("childClass", toTypeName(child.name()) + "Entity");
+                                fieldMap.put("money", false);
+                                // a listing row has no room for a collection, nor can a text search match it
+                                fieldMap.put("searchable", false);
+                                fieldMap.put("visible", false);
+                                repository.findById(child.modelId(), ModelEntity.class).ifPresent(gm -> {
+                                    fieldMap.put("modelId", gm.id());
+                                    fieldMap.put("gridClass", toTypeName(gm.name()) + "Fila");
+                                });
+                            } else if (f.basicType() || jsonList) {
                                 fieldMap.put("type", "Wrapper");
                                 fieldMap.put("primitiveType", jsonList ? "json" : mapFieldDataType(f.type()));
                                 if (jsonList) {
@@ -6589,6 +6769,7 @@ public class GenerateCodeUseCase {
                         .toList();
                 map.put("fields", fields);
                 map.put("naturalKeys", naturalKeysOf(aggregate));
+                map.put("childCollections", childCollectionsOf(aggregate));
             } else {
                 map.put("fields", List.of());
             }
@@ -6596,6 +6777,7 @@ public class GenerateCodeUseCase {
             map.put("fields", List.of());
         }
         map.putIfAbsent("naturalKeys", List.of());
+        map.putIfAbsent("childCollections", List.of());
 
         // the screens' create/update/delete honour the roles modelled on the aggregate's CRUD use cases
         var crudIds = io.mateu.modux.modeldrivengenerator.application.usecases.aggregate.scaffold.CrudUseCases.idsOf(aggregate.id());

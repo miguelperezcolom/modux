@@ -4,7 +4,7 @@
 -- plain select when the function is absent, e.g. local H2). Tune at will (indexes,
 -- security definer): CREATE OR REPLACE survives every re-application.
 <#list procs as p>
-<#assign safeFields = p.fields?filter(f -> f.name != "id")>
+<#assign safeFields = p.fields?filter(f -> f.name != "id" && !(f.children!false))>
 CREATE OR REPLACE FUNCTION ${p.name?lower_case}_get(p_id bigint) RETURNS jsonb
 LANGUAGE sql STABLE AS $$
   SELECT to_jsonb(t) FROM (
