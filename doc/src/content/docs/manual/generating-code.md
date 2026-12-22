@@ -149,9 +149,23 @@ platform — derived from the model on every generation, never maintained by han
 
 The existing keys (`project`, `apis`, `topics`) keep their shape; the new ones come next to them,
 with `catalogVersion`. The Markdown draws each lifecycle as a state diagram and the dependencies as
-a graph (Mermaid, which GitHub renders). The design and what comes next — read models, external
-systems, code tables, change log, scorecards, a browsable app — are in
-`docs/design/idp-catalog.md`.
+a graph (Mermaid, which GitHub renders).
+
+#### The browsable catalogue
+
+`catalog/` is a small standalone Mateu app (no database, no Kafka) over the same catalogue: one
+read-only listing per table — services, APIs, events, aggregates, fields, invariants, commands,
+lifecycles, workflows, dependencies — and a **Search** listing that holds every row of all of them,
+so one text box finds an event, a field, a role or a rule. Its rows are resources
+(`src/main/resources/catalog/*.tsv`) written with the rest, so it is regenerated with the system:
+
+```bash
+cd catalog && mvn spring-boot:run      # http://localhost:8099 (CATALOG_PORT to change it)
+```
+
+It has no sign-in of its own: deploy it where the people who may read the system's design can reach
+it. The design and what comes next — read models, external systems, code tables, change log,
+scorecards, Backstage export — are in `docs/design/idp-catalog.md`.
 
 ## Test doubles
 
