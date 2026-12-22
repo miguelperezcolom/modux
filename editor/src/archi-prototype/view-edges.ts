@@ -81,6 +81,19 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
     if (output && both(uc.id, output)) edges.push(access(output, 'out'));
   }
 
+  // A file field holds contents of a type: its model does, or the aggregate that model belongs to when
+  // the model itself is not on the view. And a type of content is kept in a store.
+  for (const model of m.models ?? []) {
+    const byType = new Map<string, string[]>();
+    for (const f of model.fields ?? []) if (f.contentTypeId) byType.set(f.contentTypeId, [...(byType.get(f.contentTypeId) ?? []), f.name]);
+    if (!byType.size) continue;
+    const holders = shown.has(model.id) ? [model.id] : (m.aggregates ?? []).filter((a) => a.modelId === model.id).map((a) => a.id);
+    for (const [typeId, names] of byType) for (const holder of holders) if (both(holder, typeId))
+      edges.push({ id: `content:${holder}->${typeId}`, sourceId: holder, targetId: typeId, kind: 'association', markerEnd: 'open-arrow', label: names.join(', ') });
+  }
+  for (const c of m.contentTypes ?? []) if (both(c.id, c.contentStoreId))
+    edges.push({ id: `content-store:${c.id}`, sourceId: c.id, targetId: c.contentStoreId!, kind: 'association', markerEnd: 'open-arrow', label: t('archi.edge.keptIn') });
+
   // A mapping turns one model into another. It is a line, not a box: that is all it is.
   for (const mm of m.modelMappings ?? []) if (mm.sourceModelId !== mm.targetModelId && both(mm.sourceModelId, mm.targetModelId))
     edges.push({ id: `mapping:${mm.id}`, sourceId: mm.sourceModelId!, targetId: mm.targetModelId!, kind: 'association', markerEnd: 'open-arrow', label: mm.name || mm.id });

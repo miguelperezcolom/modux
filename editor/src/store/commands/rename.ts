@@ -62,6 +62,8 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'saga': { type: 'sagas' },
   'model': { type: 'models' },
   'enum': { type: 'enums' },
+  'content-type': { type: 'contentTypes' },
+  'content-store': { type: 'contentStores' },
   'gateway': { type: 'gateways' },
   'subscription': { type: 'subscriptions' },
   'notification': { type: 'notifications' },

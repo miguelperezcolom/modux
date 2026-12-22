@@ -83,6 +83,7 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   adapter: 'plug', saga: 'process', projector: 'readmodel', scheduler: 'clock',
   // Catalog-only kinds: no palette tool (they are reached from the catalog tree), but a view can show them.
   'query-service': 'am-service', model: 'am-object', system: 'am-component',
+  'content-type': 'am-object', 'content-store': 'am-deployment',
   gateway: 'am-gateway', subscription: 'plug', notification: 'am-event', process: 'process',
   // ArchiMate elements with no modux concept: `am:<Concept>` → its type icon.
   ...Object.fromEntries(ARCHIMATE_CONCEPTS.map((c) => [archimateKind(c.concept), c.symbol])),

@@ -27,6 +27,24 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
   'add-model': add({ type: 'models', init: () => ({ fields: [], validations: [] }) }),
 
   /** The model goes, and whoever used it as a viewmodel stops claiming to. */
+  'add-content-type': add({ type: 'contentTypes', init: (c) => ({ boundedContextId: c.boundedContextId ?? null, accept: [] }) }),
+  /** The type goes, and the fields that held it become plain ones. */
+  'remove-content-type': (store, command) => {
+    const id = String(command.id);
+    for (const model of store.all('models')) {
+      const fields = Array.isArray(model.fields) ? (model.fields as Element[]) : [];
+      if (fields.some((f) => f.contentTypeId === id))
+        store.patch('models', model.id, { fields: fields.map((f) => (f.contentTypeId === id ? { ...f, contentTypeId: null } : f)) });
+    }
+    store.remove('contentTypes', id);
+  },
+  'add-content-store': add({ type: 'contentStores' }),
+  /** The store goes, and what was kept in it goes to the default one. */
+  'remove-content-store': (store, command) => {
+    const id = String(command.id);
+    for (const type of store.all('contentTypes')) if (type.contentStoreId === id) store.patch('contentTypes', type.id, { contentStoreId: null });
+    store.remove('contentStores', id);
+  },
   'remove-model': (store, command) => {
     const id = String(command.id);
     for (const page of store.all('pages')) {

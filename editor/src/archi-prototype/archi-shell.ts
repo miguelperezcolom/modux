@@ -61,6 +61,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'value-object', defaultName: 'Value object', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'invariant', defaultName: 'Invariante', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'read-model', defaultName: 'Read model', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'content-type', defaultName: 'Tipo de contenido', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'policy', defaultName: 'Policy', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'event', defaultName: 'Evento', layer: 'event', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'usecase', defaultName: 'Caso de uso', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
@@ -82,6 +83,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'page', defaultName: 'Página', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
   { kind: 'menu-item', defaultName: 'Menú', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
   { kind: 'deployment', defaultName: 'Servicio (despliegue)', layer: 'tech', w: 280, h: 170, container: true, group: 'deployment' },
+  { kind: 'content-store', defaultName: 'Almacén de contenidos', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'deployment' },
   { kind: 'module', defaultName: 'Módulo', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
   { kind: 'bff', defaultName: 'BFF', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
   { kind: 'acl', defaultName: 'ACL', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
@@ -119,6 +121,7 @@ const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   module: 'archi.element.module', bff: 'archi.element.bff', acl: 'archi.element.acl',
   'api-gateway': 'archi.element.apiGateway', adapter: 'archi.element.adapter', saga: 'archi.element.saga',
   projector: 'archi.element.projector', scheduler: 'archi.element.scheduler', junction: 'archi.element.junction',
+  'content-type': 'archi.element.contentType', 'content-store': 'archi.element.contentStore',
   group: 'archi.element.group', note: 'archi.element.note',
 };
 /** What the palette (and the hints and menus) call a tool, in the current language. */
@@ -138,7 +141,7 @@ const KIND_LAYER: Record<string, LayerKey> = {
   'external-system': 'external', 'identity-provider': 'external',
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
   'ui-app': 'ui', page: 'ui', 'menu-item': 'ui',
-  deployment: 'tech', module: 'tech', bff: 'tech', acl: 'tech', 'api-gateway': 'tech', adapter: 'tech', saga: 'tech', projector: 'tech', scheduler: 'tech',
+  deployment: 'tech', module: 'tech', bff: 'tech', acl: 'tech', 'api-gateway': 'tech', adapter: 'tech', saga: 'tech', projector: 'tech', scheduler: 'tech', 'content-store': 'tech',
 };
 function kindLayer(kind: string): LayerKey {
   const am = archimateConcept(kind);
@@ -175,6 +178,8 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   'ai-agent': (id, name) => ({ kind: 'add-ai-agent', id, name }),
   'mcp-gateway': (id, name) => ({ kind: 'add-mcp-gateway', id, name }),
   rag: (id, name) => ({ kind: 'add-rag', id, name }),
+  'content-type': (id, name) => ({ kind: 'add-content-type', id, name }),
+  'content-store': (id, name) => ({ kind: 'add-content-store', id, name }),
   'ui-app': (id, name) => ({ kind: 'create-ui-app', id, name }),
   page: (id, name) => ({ kind: 'create-ui-page', id, name }),
   deployment: (id, name) => ({ kind: 'add-service', id, name }),
@@ -235,6 +240,7 @@ const RENAME_TYPE: Record<string, string> = {
   'external-system': 'external-system', 'ai-agent': 'ai-agent', 'mcp-gateway': 'mcp-gateway', rag: 'rag',
   'ui-app': 'ui-app', page: 'page', 'read-model': 'read-model', 'integration-event': 'integration-event',
   event: 'domain-event', policy: 'use-case', scheduler: 'scheduled-trigger',
+  'content-type': 'content-type', 'content-store': 'content-store',
 };
 
 /**

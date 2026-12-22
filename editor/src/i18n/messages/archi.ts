@@ -90,6 +90,8 @@ export const en = {
   'archi.element.adapter': 'Adapter',
   'archi.element.saga': 'Saga',
   'archi.element.projector': 'Projector',
+  'archi.element.contentType': 'Content type',
+  'archi.element.contentStore': 'Content store',
   'archi.element.scheduler': 'Scheduler',
   'archi.element.junction': 'Junction',
   'archi.element.group': 'Group',
@@ -228,6 +230,7 @@ export const en = {
   'archi.edge.input': 'input',
   'archi.edge.output': 'output',
   'archi.edge.inputOutput': 'input / output',
+  'archi.edge.keptIn': 'kept in',
   'archi.context.delete': 'Delete',
   'archi.context.deleteKey': 'Del',
 
@@ -338,6 +341,8 @@ export const es: Record<keyof typeof en, string> = {
   'archi.element.adapter': 'Adaptador',
   'archi.element.saga': 'Saga',
   'archi.element.projector': 'Projector',
+  'archi.element.contentType': 'Tipo de contenido',
+  'archi.element.contentStore': 'Almacén de contenidos',
   'archi.element.scheduler': 'Scheduler',
   'archi.element.junction': 'Junction',
   'archi.element.group': 'Grupo',
@@ -469,6 +474,7 @@ export const es: Record<keyof typeof en, string> = {
   'archi.edge.input': 'entrada',
   'archi.edge.output': 'salida',
   'archi.edge.inputOutput': 'entrada / salida',
+  'archi.edge.keptIn': 'se guarda en',
   'archi.context.delete': 'Borrar',
   'archi.context.deleteKey': 'Supr',
 

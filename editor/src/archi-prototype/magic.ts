@@ -59,6 +59,8 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   system: 'ApplicationComponent',
   'query-service': 'ApplicationService',
   model: 'DataObject',
+  'content-type': 'DataObject',
+  'content-store': 'SystemSoftware',
   notification: 'ApplicationEvent',
   process: 'BusinessProcess',
 };

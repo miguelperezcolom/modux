@@ -73,6 +73,7 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string }> = {
   integrationEvents: {},
   queryServices: {},
   scheduledTriggers: { list: 'scheduledTriggerIds' },
+  contentTypes: {},
 };
 
 export const CORE_COMMANDS: Record<string, Handler> = {

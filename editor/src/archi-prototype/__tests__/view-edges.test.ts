@@ -58,6 +58,28 @@ describe('the lines a view derives from the model', () => {
   });
 });
 
+describe('contents', () => {
+  const contract = () => project(ModelStore.from({
+    boundedContexts: [{ id: 'bc', name: 'Fleet', aggregateIds: ['agg'] }],
+    aggregates: [{ id: 'agg', name: 'Contract', modelId: 'm' }],
+    models: [{ id: 'm', name: 'Contract', fields: [
+      { id: 'f1', name: 'signed', type: 'file', contentTypeId: 'ct' }, { id: 'f2', name: 'annex', type: 'file', contentTypeId: 'ct' },
+      { id: 'f3', name: 'number', type: 'string' }] }],
+    contentTypes: [{ id: 'ct', name: 'Signed contract', boundedContextId: 'bc', contentStoreId: 'cs' }],
+    contentStores: [{ id: 'cs', name: 'Documents' }],
+  } as never));
+  it('go from the model that holds them to the store that keeps them', () => {
+    expect(viewEdges(contract(), shown('m', 'ct', 'cs'))).toMatchObject([
+      { sourceId: 'm', targetId: 'ct', label: 'signed, annex' }, { sourceId: 'ct', targetId: 'cs' }]);
+  });
+  it('go from the aggregate when its model is not on the view', () => {
+    expect(viewEdges(contract(), shown('agg', 'ct'))).toMatchObject([{ sourceId: 'agg', targetId: 'ct' }]);
+  });
+  it('are composed by their context', () => {
+    expect(viewEdges(contract(), shown('bc', 'ct'))).toMatchObject([{ sourceId: 'bc', targetId: 'ct', kind: 'composition' }]);
+  });
+});
+
 describe('what an element is related to', () => {
   it('tells what leads to it from what it leads to', () => {
     const { sources, targets } = relatedTo(greeting(), 'uc');

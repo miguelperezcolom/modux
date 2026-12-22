@@ -1142,6 +1142,21 @@ export type ModuxCommand =
     }
   | { kind: 'remove-model'; id: string }
   | {
+      /** A kind of content (a signed contract, a photo): who sees it and how it is shared. */
+      kind: 'add-content-type';
+      id: string;
+      name: string;
+      boundedContextId?: string;
+    }
+  | { kind: 'remove-content-type'; id: string }
+  | {
+      /** Where contents are kept, by name; each environment says what is behind it. */
+      kind: 'add-content-store';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-content-store'; id: string }
+  | {
       /** A declarative mapping between two models (rules grow in its form). */
       kind: 'add-model-mapping';
       id: string;

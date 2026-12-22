@@ -903,7 +903,11 @@ export interface ModuxModel {
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
-  models?: { id: string; name: string; fields?: { id: string; name: string; type?: string }[] }[];
+  models?: { id: string; name: string; fields?: { id: string; name: string; type?: string; contentTypeId?: string }[] }[];
+  /** Kinds of content (a signed contract, a photo, a video) the `file` fields hold. */
+  contentTypes?: { id: string; name: string; boundedContextId?: string; contentStoreId?: string }[];
+  /** Where contents are kept; each environment says what is behind the name. */
+  contentStores?: { id: string; name: string }[];
   modelMappings?: {
     id: string;
     name: string;

@@ -36,6 +36,8 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'systems', kind: 'system' },
   { field: 'models', kind: 'model' },
   { field: 'enums', kind: 'model' },
+  { field: 'contentTypes', kind: 'content-type' },
+  { field: 'contentStores', kind: 'content-store' },
   { field: 'gateways', kind: 'gateway' },
   { field: 'subscriptions', kind: 'subscription' },
   { field: 'notifications', kind: 'notification' },
@@ -80,7 +82,7 @@ const CONTEXT_TYPE_OF: Record<string, string> = {
   aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections',
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
-  scheduledTriggers: 'scheduledTriggers',
+  scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
 };
 
 /**
@@ -97,7 +99,7 @@ const RENAME_TYPE_OF: Record<string, string> = {
   notifications: 'notification', processes: 'process',
   domainEvents: 'domain-event', applicationEvents: 'application-event', integrationEvents: 'integration-event',
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
-  scheduledTriggers: 'scheduled-trigger',
+  scheduledTriggers: 'scheduled-trigger', contentTypes: 'content-type', contentStores: 'content-store',
 };
 
 /**
@@ -117,7 +119,7 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
     for (const el of (m[field] as { id: string; name?: string; policy?: boolean }[] | undefined) ?? [])
       put({ id: el.id, kind: field === 'looseUseCases' ? useCaseKind(el, kind) : kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[field], contextType: CONTEXT_TYPE_OF[field] });
   }
-  for (const a of m.aggregates ?? []) {
+  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? [])]) {
     const e = byId.get(a.id);
     if (e && a.boundedContextId) e.ownerId = a.boundedContextId;
   }
