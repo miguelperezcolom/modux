@@ -1,0 +1,4 @@
+id: uc-greet
+name: Greet
+exposedAsUi: true
+projectId: hello

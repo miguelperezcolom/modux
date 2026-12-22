@@ -1,0 +1,9 @@
+viewId: hello
+memberIds:
+  - ui-hello
+  - uc-greet
+geometry:
+  nodes:
+    ui-hello: { x: 300, y: 180 }
+    uc-greet: { x: 660, y: 168 }
+  edges: {}

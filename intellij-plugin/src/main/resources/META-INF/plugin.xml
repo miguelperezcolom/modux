@@ -10,7 +10,7 @@
         generates. This plugin edits those files — nothing else. Code generation is the
         <code>modux-maven-plugin</code>, and there is no server to run.
       </p>
-      <p>Open a model by opening its <code>index.yaml</code>.</p>
+      <p>Open a view (<code>*.modux-view.yaml</code>) to edit the model on it, or create one with <i>New → Modux View</i>.</p>
     ]]></description>
 
     <depends>com.intellij.modules.platform</depends>
