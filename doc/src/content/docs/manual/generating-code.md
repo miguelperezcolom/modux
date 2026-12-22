@@ -66,6 +66,7 @@ For each aggregate, Modux:
 ├── README.md
 ├── .gitignore                       # build output, .env, IDE files (never the *-custom modules)
 ├── docker-compose.yml               # every service + PostgreSQL + Kafka
+├── docker-compose.host-ports.yml    # optional: publishes PostgreSQL and Kafka on your machine
 ├── up.sh / down.sh                  # the same, without compose
 ├── deploy/targets.json              # what mvn modux:deploy can target
 ├── terraform/main.tf

@@ -121,7 +121,7 @@ spring:
                     auto-create-topics: true
 
     kafka:
-        # Host-run default: the compose kafka publishes its host listener on 29092.
+        # Host-run default: kafka's host listener, which docker-compose.host-ports.yml publishes on 29092.
         bootstrap-servers: localhost:29092
         consumer:
             group-id: ${service.name?lower_case?replace(" ","-")}-group

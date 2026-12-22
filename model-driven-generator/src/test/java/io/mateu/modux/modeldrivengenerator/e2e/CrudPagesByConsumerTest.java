@@ -308,6 +308,13 @@ class CrudPagesByConsumerTest {
         var out = generateAll(store.toString());
         assertTrue(read(out, "docker-compose.yml").contains("\nname: editorial\n"),
                 "named after the project, not after the folder: " + read(out, "docker-compose.yml"));
+        // what people enter by is published; the infrastructure only when asked for
+        assertTrue(read(out, "docker-compose.yml").contains("- \"8091:8091\""));
+        assertFalse(read(out, "docker-compose.yml").contains("5432:5432"));
+        assertFalse(read(out, "docker-compose.yml").contains("29092:29092"));
+        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"5432:5432\""));
+        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"29092:29092\""));
+        assertFalse(read(out, "docker-compose.host-ports.yml").contains("mailpit"), "this system sends no email");
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"composeProject\" : \"editorial\""), targets);
         assertTrue(targets.contains("\"urls\" : [ \"http://localhost:8091/library\", \"http://localhost:8099/idp-catalog\" ]"), targets);
