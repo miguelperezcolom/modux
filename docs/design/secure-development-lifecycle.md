@@ -54,7 +54,7 @@ Numbers in brackets refer to the canonical top 10.
 |---|---|---|---|---|
 | M1 | P0 | Close the December 2026 review privately: fixes, patch release, advisories without recipes, CVE requests [1] | us + owner (publish) | Release out, advisories published, the SDL page's threat model updated |
 | M2 | P0 | Protect `main` with a ruleset: required `CI`, CodeQL and dependency review; no force push; linear history [2] | owner | `gh api repos/miguelperezcolom/modux/branches/main/protection` returns the rules |
-| M3 | P0 | `release.yml`: move `contents: write` to the job that uploads assets [3] | us | Workflow-level `contents: read` |
+| M3 ✅ | P0 | `release.yml`: move `contents: write` to the job that uploads assets [3] | us | Workflow-level `contents: read` |
 | M4 | P0 | Resolve the three "not reviewed yet" rows of the threat model (template output, webview rendering, file names written by the Maven plugin) with tests that fail without the mitigation | us | Rows show a mitigation and a test |
 | M5 | P1 | Trivy `config` and `fs` scans on PRs (Dockerfile, Helm chart, Compose and Terraform templates); image scan gate and cosign signature for the published image [7] | us | Required check; `cosign verify` documented |
 | M6 | P1 | Adversarial-model test suite: models whose names, texts and expressions read as Java, SQL, YAML, HTML or paths; generated output must compile and stay inert | us | Suite in CI; part of the generated-code plan |
@@ -73,3 +73,24 @@ The plan for **secure and standard-compliant generated code** is the section of 
 defaults in the templates, scanners and pinned actions in the generated CI, signed images and an SBOM for what
 users ship, and the generated-app threat model. The public mapping, with the honest status of each chapter,
 is [Security of generated applications](https://modux.mateu.io/reference/generated-app-security/).
+
+## 5. Progress
+
+Status of the items above as they land (newest last).
+
+- **2026-12-22 — repository settings (owner).** A `main protection` ruleset requires a pull request (no approvals
+  yet), blocks force pushes and deletion, and requires `Dependency review`. Actions must be pinned by SHA; tag
+  rulesets block deleting or moving `v*` and `plugins-v*` tags. Secret scanning for non-provider patterns and
+  validity checks **cannot be enabled on this repository's plan** (the API accepts the request and ignores it):
+  blocked by the plan, not done.
+- **2026-12-22 — M3 done.** `release.yml` is read-only at workflow level; its single job keeps
+  `contents: write`, `id-token: write` and `attestations: write`. `dependency-review.yml` grants
+  `pull-requests: write` on its job only.
+- **2026-12-22 — gates that can be required (M2).** `ci.yml` and `codeql.yml` no longer use `paths-ignore`
+  (a skipped workflow reports no check, so it could never be required). Each has a `changes` job and an
+  always-running gate: **`ci-ok`** (the build) and **`codeql-ok`** (both CodeQL languages). A gate passes when
+  its jobs passed, or when the pull request is docs-only; anything else fails it. These are the names to add to
+  the ruleset.
+- **2026-12-22 — workflow lint.** `workflow-lint.yml`: actionlint (shellcheck not enabled yet) and
+  `.github/scripts/check-workflow-permissions.sh`, which fails when a workflow has no top-level `permissions:`.
+
