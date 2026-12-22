@@ -16,6 +16,9 @@ ruleset, with its reason next to it.
 | `lint-contracts.sh [OUT]` | Spectral on every generated OpenAPI and AsyncAPI with `spectral/modux.spectral.yaml` (`spectral:oas`, `spectral:asyncapi`, OWASP API Security Top 10 2023, modux's rules); then a contract that breaks the ruleset on purpose (`spectral/fixtures/`) must fail | errors fail; warnings are listed |
 | `oasdiff-check.sh [WORK]` | Generates the ipaas example and two edited versions of its model: a compatible edit must pass `oasdiff breaking`, a breaking one must be reported | both outcomes |
 | `client-roundtrip.sh [OUT]` | OpenAPI Generator writes a Java client from each generated OpenAPI, and Maven compiles it | any failure |
+| `sbom.sh [OUT]` | A CycloneDX SBOM (JSON) for every generated project, with the CycloneDX Maven plugin named on the command line | a missing or empty SBOM |
+| `security/scan.sh [OUT]` | gitleaks (`security/gitleaks.toml`) on every generated tree, then a planted token it must catch; Trivy config (Dockerfiles, Compose, Kubernetes, Terraform) and Trivy fs (dependencies); scanners in containers pinned by digest; `ONLY=secrets\|config\|dependencies` | secrets: any; config: HIGH/CRITICAL; dependencies: fixable HIGH/CRITICAL |
+| `security/zap.sh [OUT]` | Boots the generated `ipaas/reservas` (local profile) and runs the ZAP baseline and the ZAP API scan from its generated OpenAPI; accepted findings in `security/zap-rules.tsv` | a FAIL |
 | `static-analysis.sh [OUT]` | Builds every generated project and runs SpotBugs (`java/spotbugs-exclude.xml`), Checkstyle (`java/checkstyle.xml`) and PMD 7 (`java/pmd-ruleset.xml`) on the Java the templates wrote; ArchUnit (`java/ArchitectureCheck.java`) on the compiled classes, then on a forbidden dependency added on purpose | SpotBugs, Checkstyle, PMD: no count above `java/baseline.json`; ArchUnit: no violation |
 
 ## Run it locally
@@ -64,3 +67,13 @@ PMD from its own launcher, ArchUnit as a single-file Java program.
   a separate pass, switched on after the pending security release, as plan §3.7 orders.
 - **Left out**: projects that do not compile on `main` today (the `SKIP` list in the workflow), until
   their generator bug is fixed; code that protoc or annotation processors write.
+
+## Supply chain and security
+
+- **SBOM** and **secrets** run on every pull request (job *SBOM and secrets of the generated projects*).
+  gitleaks allow-lists only the two-zone manifest (`.modux/generated-manifest.json`, file hashes that look
+  like keys) and build output.
+- **Trivy config, Trivy fs and ZAP** are wired in the job *Security scans of the generated projects*,
+  which stays off until the repository variable `GENERATED_SECURITY_SCANS` is `true`: plan §3.7 switches
+  them on after the pending security release. They run locally the same way (`security/scan.sh`,
+  `security/zap.sh`; on Docker Desktop set `ZAP_HOST=host.docker.internal`).
