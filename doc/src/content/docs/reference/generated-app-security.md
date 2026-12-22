@@ -113,5 +113,26 @@ Whatever Modux generates, these belong to the people who run the system:
   audit retention.
 - **Assurance**: a penetration test or review before production, and your own ASVS level decision.
 
-The plan behind this page is the *Secure and standard-compliant generated code* section of the Modux
-[plan](https://github.com/miguelperezcolom/modux/blob/main/plan.md).
+## How Modux checks what it generates
+
+Every pull request to Modux generates its example systems and runs these on the result
+([`generated-quality/`](https://github.com/miguelperezcolom/modux/tree/main/generated-quality)):
+
+| What | Tools | Gate |
+|---|---|---|
+| API contracts | Spectral (OpenAPI, AsyncAPI, OWASP API Security ruleset, Modux's rules); a contract that breaks the rules on purpose must fail | yes: 0 errors |
+| Compatibility | oasdiff on a compatible and a breaking change to an example model | yes: the breaking change must be caught |
+| Clients | OpenAPI Generator writes a Java client from every contract, and it must compile | yes |
+| Reproducibility | the contracts generated twice must be identical | yes |
+| Architecture | the ArchUnit rules of [the generated CI](#the-generated-ci), plus a forbidden dependency added on purpose that they must catch | yes: 0 violations |
+| Code | SpotBugs, Checkstyle and PMD, counted per rule against a recorded baseline | yes: no count may go up; the baseline only goes down |
+| Supply chain | a CycloneDX SBOM per generated project; gitleaks on every generated tree, plus a token planted on purpose that it must catch; actionlint on every generated CI workflow | yes |
+| Security scans | Trivy (configuration and dependencies), OWASP ZAP (baseline and API scan against a booted service), the security rules of SpotBugs (Find Security Bugs) | wired, switched on after the pending security release |
+
+What this does **not** tell you: the static-analysis baseline is not zero yet. The findings it counts are fixed in the
+templates rule by rule, and the count can only go down. The security scans above do not run on every pull request
+yet. A clean contract lint is not an authorization review either: API1, API3 and API5 above depend on what your
+model declares.
+
+The plan behind this page is §3.7 of the Modux
+[iPaaS and IDP plan](https://github.com/miguelperezcolom/modux/blob/main/docs/design/ipaas-idp-plan.md).

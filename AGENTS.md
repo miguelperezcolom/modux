@@ -59,6 +59,7 @@ There is **no root Maven aggregator POM**; each module is built separately.
 | `media/` | Example systems behind the videos (`promo-video/`, `video-series/`): model + pom + custom zones; generated code git-ignored. |
 | `sample/biblioteca/` | A system built end to end with the IntelliJ plugin (model in `.modux/`, view, custom zone; two services). Versioned without its generated code. |
 | `sample/hotel-checkin/` | Generated sample application (multi-module). **Not versioned** — `sample/*` is git-ignored except `sample/hla-booking/`, `sample/patterns/` and `sample/biblioteca/`. |
+| `generated-quality/` | The checks Modux's CI runs on what it generates from the examples: API contracts (Spectral, oasdiff, OpenAPI Generator), Java (ArchUnit, SpotBugs, Checkstyle, PMD against `java/baseline.json`), SBOM and secrets, and the security scans switched on after the pending security release. See its README. |
 | `doc/` | Astro Starlight documentation site (npm). |
 | `docs/design/` | Design RFCs (Spanish), e.g. `two-zone-codegen.md`, `storage-ports.md`. |
 | `docs/specs/` | Business specs used as examples (Spanish). |
@@ -154,6 +155,12 @@ npm run build  # astro build
   (`mvn test` in each directory).
 - When changing generation behavior, prefer extending an existing e2e test or
   example store YAML over adding ad-hoc fixtures.
+- A template change is also checked by the *Generated quality* workflow, which generates every example and runs
+  `generated-quality/` on the output. Run the same scripts locally (`generated-quality/README.md`). Fix a finding
+  in the template, never in the output. A static-analysis count may only go down: when it does, lower
+  `generated-quality/java/baseline.json` (`python3 generated-quality/java/baseline.py <OUT> generated-quality/java/baseline.json --write`).
+  The files generated projects get for their own CI (`model-driven-generator/src/main/resources/quality/`) are
+  copies of the ones in `generated-quality/`; `GeneratedCiTest` fails until both are changed.
 
 ## Code organization (model-driven-generator)
 
@@ -245,7 +252,8 @@ Key architectural concepts to respect:
   every PR and push to `main` (e2e excluded).
 - `.github/workflows/release.yml` publishes a version when a `vX.Y.Z` tag is pushed (see the file for the secrets each channel needs); the
   generated projects include their own GitHub Actions workflow
-  (`templates/ci-workflow.ftl`).
+  (`templates/ci-workflow.ftl`, with the quality checks of `model-driven-generator/src/main/resources/quality/`).
+  Every action is pinned by commit and the token only reads.
 - Publishing to Maven Central is wired in the POM (`central-publishing-maven-plugin`
   + GPG signing at `verify`), intended for releases only.
 
@@ -263,7 +271,7 @@ keep running.
 ## Security considerations
 
 The secure development lifecycle is described for users in `SECURITY.md` and on the documentation site under **Security** (`doc/src/content/docs/reference/security.md`, `secure-development-lifecycle.md`, `generated-app-security.md`). The working plan (SSDF/SAMM mapping, maturity, backlog, the
-embargo procedure and the incident runbook) is in `docs/design/secure-development-lifecycle.md`, a companion to the canonical plan in the Mateu repository (`mateu/design/secure-development-lifecycle.md`). The generated-code plan is in `plan.md`, *Secure and standard-compliant generated code*. When you change security-relevant code, follow these rules:
+embargo procedure and the incident runbook) is in `docs/design/secure-development-lifecycle.md`, a companion to the canonical plan in the Mateu repository (`mateu/design/secure-development-lifecycle.md`). The generated-code plan is §3.7 of `docs/design/ipaas-idp-plan.md`. When you change security-relevant code, follow these rules:
 
 - **Embargo.** A vulnerability you find or fix that a released version is exposed to stays private. Do not put it in a public
   branch, PR, issue, commit message, CHANGELOG entry, design note or chat channel until its fixed release is out. Keep it in a
