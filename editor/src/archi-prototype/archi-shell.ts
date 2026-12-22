@@ -1344,7 +1344,7 @@ export class ArchiShell extends LitElement {
       <span class="twisty"></span>
       <span class="swatch" style="background:${sw.fill};border-color:${sw.stroke}"></span>
       <span class="lbl">${e.label}</span><span class="kindtag">${catalogKindLabel(e.kind)}</span>
-      ${inView ? nothing : html`<span class="add">＋</span>`}</div>`;
+      ${inView ? nothing : html`<span class="add">+</span>`}</div>`;
   }
   /** Pointer-based, like the palette drag — native DnD hangs inside JCEF. */
   private beginCatalogDrag(entry: CatalogEntry, inView: boolean, e: PointerEvent) {
@@ -1922,7 +1922,7 @@ export class ArchiShell extends LitElement {
         <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
-          <option value="">＋ ${t('archi.tree.newElement')}</option>
+          <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
             .map(({ type, name }) => html`<option value=${type}>${name}</option>`)}</select>` : nothing}
         <div class="body">${this.renderTree()}</div>

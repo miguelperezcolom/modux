@@ -32,6 +32,16 @@ class InvariantExpressionTest {
     }
 
     @Test
+    void emptinessAsJavaSaysIt() {
+        assertThat(java("motivo != null && !motivo.isBlank()"))
+                .isEqualTo("(this.motivo != null) && !((this.motivo == null || this.motivo.isBlank()))");
+        assertThat(java("motivo.isEmpty() || vip")).isEqualTo("(this.motivo == null || this.motivo.isEmpty()) || Boolean.TRUE.equals(this.vip)");
+        assertThat(java("adultos.isBlank()")).isNull();                   // not a text
+        assertThat(java("motivo.isBlank")).isNull();                      // not a call
+        assertThat(java("motivo.trim() == ''")).isNull();                 // any other function
+    }
+
+    @Test
     void whatItCannotSayStaysForTheHook() {
         assertThat(java("the guest must be an adult")).isNull();          // prose
         assertThat(java("habitacion.capacidad >= adultos")).isNull();     // not a plain field

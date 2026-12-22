@@ -1153,9 +1153,16 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-context.ftl",
                     aggDir + "/" + aggregate.name() + "Context.java");
             var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-            createCustomFile(customDir, project, service, boundedContext, aggregate, "aggregate-invariants-default.ftl",
-                    "src/main/java/" + project.packageName().replace(".", "/")
-                            + "/custom/Default" + aggregate.name() + "Invariants.java");
+            var hook = "src/main/java/" + project.packageName().replace(".", "/")
+                    + "/custom/Default" + aggregate.name() + "Invariants.java";
+            // said once, when the hook is scaffolded: from then on it is the developer's
+            if (!java.nio.file.Files.exists(java.nio.file.Path.of(customDir, hook))) {
+                for (var pending : pendingInvariants(aggregate, modeledChecks(aggregate, aggregateToMap(aggregate), "today"))) {
+                    log.warn("Invariant '{}' of {}: '{}' is not enforced until it is written in Default{}Invariants",
+                            pending.get("name"), aggregate.name(), pending.get("text"), aggregate.name());
+                }
+            }
+            createCustomFile(customDir, project, service, boundedContext, aggregate, "aggregate-invariants-default.ftl", hook);
         }
 
         createDir(boundedContextDir,
@@ -7640,6 +7647,22 @@ public class GenerateCodeUseCase {
         return checks;
     }
 
+    /** The conditions nothing generated checks: what the developer's hook has to do (name, text, message). */
+    private static List<Map<String, Object>> pendingInvariants(AggregateEntity aggregate, List<Map<String, Object>> checks) {
+        var checked = checks.stream().map(c -> c.get("expression")).collect(java.util.stream.Collectors.toSet());
+        var pending = new ArrayList<Map<String, Object>>();
+        for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
+            for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
+                if (!c.custom() && c.expression() != null
+                        && (checked.contains(c.expression()) || DateRanges.noOverlap(c.expression()).isPresent())) continue;
+                var text = c.description() != null && !c.description().isBlank() ? c.description() : c.expression();
+                pending.add(Map.of("name", String.valueOf(inv.name()), "text", text == null ? "" : text,
+                        "message", c.errorMessage() == null ? "" : c.errorMessage()));
+            }
+        }
+        return pending;
+    }
+
     /** A model as the templates read it, each field with the jakarta annotations of its validations (X-13). */
     @SuppressWarnings("unchecked")
     private Map<String, Object> withConstraints(ModelEntity model) {
@@ -7742,6 +7765,7 @@ public class GenerateCodeUseCase {
         var checks = new ArrayList<Map<String, Object>>(validationChecks(aggregate, aggregateMap));
         checks.addAll(modeledChecks(aggregate, aggregateMap, today));
         model.put("modeledChecks", checks);
+        model.put("pendingInvariants", pendingInvariants(aggregate, checks));
         model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap, today));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change

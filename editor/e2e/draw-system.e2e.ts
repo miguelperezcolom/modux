@@ -3,6 +3,7 @@
  * (`sample/biblioteca`), so at the end there is something to compare with: every element, every
  * field and every reference must be the same. The result is left in `e2e/.out/<system>`.
  */
+import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Browsing, SAMPLES, readSystem } from './editor.js';
@@ -54,6 +55,8 @@ it('the library, drawn: boxes from the palette and lines between them; the panel
     await editor.leave('library-drawn');
     await editor.complete(LIBRARY);
     console.log(`written in the panel: ${editor.written.length}`);
+    // what the drawing does not give yet: pieces and lines, not texts
+    writeFileSync(join(import.meta.dirname, '.out/library-drawn.in-the-panel.json'), JSON.stringify(editor.structure(), null, 1));
     expect(await editor.expectSame(LIBRARY)).toEqual([]);
   } finally { await editor.leave('library-drawn'); }
 });

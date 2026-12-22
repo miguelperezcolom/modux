@@ -22,6 +22,10 @@ export function fieldLabel(name: string): string {
 /** `ModelFieldEntity` → `Model field`. */
 export const typeLabel = (def: DefName): string => fieldLabel(def.replace(/Entity$/, '').replace(/^./, (c) => c.toLowerCase()));
 
+/** The value of an enumeration is called in the code by its id, so there it is what the person writes. */
+const VALUE = 'EnumValueEntity';
+const constant = (name: string) => name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '').toUpperCase();
+
 const lines = (text: string) => text.split('\n').map((x) => x.trim()).filter(Boolean);
 const target = (e: Event) => e.target as HTMLInputElement;
 
@@ -84,7 +88,7 @@ export class AllFields extends LitElement {
 
   private piece(def: DefName, value: Piece | undefined, path: Path, save: (path: Path, v: unknown) => void, at: Located, set: (path: Path, v: unknown) => ModuxCommand): TemplateResult {
     const q = path.length ? '' : this.query.trim().toLowerCase();
-    const fields = fieldsOf(def).filter((f) => f.name !== 'id'
+    const fields = fieldsOf(def).filter((f) => (f.name !== 'id' || def === VALUE)
       && (!q || f.name.toLowerCase().includes(q) || fieldLabel(f.name).toLowerCase().includes(q))
       && (!this.onlyFilled || isPresent(value?.[f.name])));
     return html`<div class="fields">${fields.map((f) => this.field(f, def, value?.[f.name], [...path, f.name], save, at, set))}
@@ -196,7 +200,7 @@ export class AllFields extends LitElement {
     const stepOf = (item: Piece, i: number): string | number => (typeof item.id === 'string' ? item.id : i);
     const add = () => {
       // what has no id is nothing until something is written in it: it waits here
-      const id = `${typeLabel(f.of!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
+      const id = f.of === VALUE ? `VALUE_${items.length + 1}` : `${typeLabel(f.of!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
       this.open = new Set([...this.open, `${key}/${hasId ? id : items.length}`]);
       if (hasId) save(path, [...items, { id }]);
       else this.drafts = new Set([...this.drafts, `${key}/${items.length}`]);
@@ -206,16 +210,24 @@ export class AllFields extends LitElement {
       next.splice(i + by, 0, ...next.splice(i, 1));
       save(path, next);
     };
+    /** The id of a value goes after its name until it is given one of its own. */
+    const saveValue = (i: number) => (p: Path, v: unknown) => {
+      const item = items[i], next = { ...item, [p.at(-1)!]: v };
+      if (p.at(-1) === 'name' && (/^VALUE_\d+$/.test(String(item.id)) || item.id === constant(String(item.name ?? '')))) next.id = constant(String(v ?? '')) || item.id;
+      if (!next.id || items.some((x, j) => j !== i && x.id === next.id)) return this.requestUpdate(); // two with the same id
+      this.open = new Set([...this.open, `${key}/${String(next.id)}`]);
+      save(path, items.map((x, j) => (j === i ? next : x)));
+    };
     const draft = this.drafts.has(`${key}/${items.length}`);
     return html`<div class="bar list"><span class=${items.length ? 'filled' : ''} title=${f.doc ?? f.name}>${fieldLabel(f.name)}${items.length ? ` (${items.length})` : ''}</span>
-        <button class="more" @click=${add} ?disabled=${draft}>＋ ${typeLabel(f.of!)}</button></div>
+        <button class="more" @click=${add} ?disabled=${draft}>+ ${typeLabel(f.of!)}</button></div>
       ${[...items, ...(draft ? [{} as Piece] : [])].map((item, i) => {
         const step = stepOf(item, i), isDraft = i === items.length;
         return this.fold(`${key}/${step}`, this.summary(f.of!, item, i), isDraft ? nothing : html`<span class="tools">
             <button title=${t('archi.all.up')} ?disabled=${i === 0} @click=${() => move(i, -1)}>↑</button>
             <button title=${t('archi.all.down')} ?disabled=${i === items.length - 1} @click=${() => move(i, 1)}>↓</button>
             <button title=${t('archi.all.remove')} @click=${() => save(path, items.filter((_, j) => j !== i))}>✕</button></span>`,
-          () => this.piece(f.of!, item, [...path, step], save, at, set));
+          () => this.piece(f.of!, item, [...path, step], f.of === VALUE ? saveValue(i) : save, at, set));
       })}`;
   }
   /** What to call an item: its name or, without one, the first things it says. */

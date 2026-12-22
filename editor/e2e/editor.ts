@@ -53,6 +53,12 @@ export class Editor {
   readonly ids = new Map<string, string>();
   /** How many values were written in the panel, and which: what a drawing does not say. */
   written: string[] = [];
+  /** What the panel had to say that is not a text or a number: pieces and lines a drawing should give. */
+  structure(): Record<string, number> {
+    const count: Record<string, number> = {};
+    for (const w of this.written) if (/^[+\-^→] /.test(w)) count[w] = (count[w] ?? 0) + 1;
+    return Object.fromEntries(Object.entries(count).sort((a, b) => b[1] - a[1]));
+  }
 
   constructor(readonly page: Page) {
     page.on('pageerror', (e) => this.errors.push(e.message));
@@ -153,6 +159,7 @@ export class Editor {
   private async piece(def: DefName, want: Piece, have: Piece, path: string, pass: Pass) {
     for (const f of fieldsOf(def)) {
       const v = want[f.name], now = have[f.name], at = path ? `${path}/${f.name}` : f.name;
+      // the editor gives the ids; the one of a value of an enumeration comes from its name
       if (v === undefined || f.name === 'id') continue;
       if (f.kind === 'ref' || f.kind === 'refs') {
         if (pass !== 'content') await this.refer(f, def, v, now, at);
@@ -175,7 +182,7 @@ export class Editor {
     const wanted = f.kind === 'refs' ? (v as string[]).map(target) : [target(v as string)];
     const present = f.kind === 'refs' ? (now as string[] | undefined) ?? [] : [now as string];
     for (const id of wanted) if (!present.includes(id)) {
-      this.written.push(`${def}.${f.name}`);
+      this.written.push(`→ ${def}.${f.name}`);
       await this.field(at).locator('select').selectOption(id);
     }
     // the drawing may have said more: a new service deploys every module nobody deploys
@@ -210,10 +217,10 @@ export class Editor {
         await expect.poll(() => children.count()).toBe(i + 1);
       }
       const key = (await children.nth(i).getAttribute('data-piece'))!;
-      order.push(key);
       if (typeof item.id === 'string') this.ids.set(item.id, key.slice(at.length + 1));
       await this.unfold(key);
       await this.piece(f.of!, item, twin >= 0 ? have[twin] : {}, key, hasId ? pass : 'both');
+      order.push((await children.nth(i).getAttribute('data-piece'))!);
     }
     if (!hasId || pass === 'references') return;
     // and what the drawing said that the original does not
@@ -338,7 +345,7 @@ function alike(copy: unknown, original: unknown, project: unknown, def: DefName,
   if (!copy || !original || typeof copy !== 'object' || typeof original !== 'object') return copy;
   return Object.fromEntries(Object.entries(copy)
     // what refers to a piece is compared, so its own id says nothing more (`step-save` is in every use case)
-    .filter(([k, v]) => (k === 'id' ? !nested : k in original || !(k === 'projectId' && v === project)))
+    .filter(([k, v]) => (k === 'id' ? !nested || def === 'EnumValueEntity' : k in original || !(k === 'projectId' && v === project)))
     .map(([k, v]) => {
       const f = fieldsOf(def).find((x) => x.name === k), o = (original as Piece)[k];
       if (f?.kind === 'refs') return [k, [...v as string[]].sort()];

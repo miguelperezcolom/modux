@@ -14,6 +14,7 @@ import java.util.Optional;
  *   salida &gt; entrada            adultos &gt;= 1 and adultos &lt;= 4
  *   importe &gt; 0                 estado != 'ANULADA' or motivo is not empty
  *   email is not empty           not (vip and descuento &gt; 50)
+ *   isbn != null &amp;&amp; !isbn.isBlank()   (the same, as Java says it)
  * </pre>
  *
  * Operands are the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time, time),
@@ -172,6 +173,14 @@ public final class InvariantExpression {
                 int bar = declared == null ? -1 : declared.indexOf('|');
                 if (bar < 0) throw new IllegalArgumentException("unknown feature " + key.substring(1));
                 return new Term(declared.substring(bar + 1), declared.substring(0, bar), false, null);
+            }
+            // Java's way of saying «is empty»: isbn.isBlank(), nombre.isEmpty()
+            int dot = t.lastIndexOf('.');
+            if (dot > 0 && List.of("isBlank", "isEmpty").contains(t.substring(dot + 1)) && accept("(")) {
+                var field = t.substring(0, dot);
+                if (!accept(")") || !"string".equals(fields.get(field))) throw new IllegalArgumentException("not a text: " + t);
+                var code = "this." + field;
+                return bool("(" + code + " == null || " + code + (t.endsWith("isBlank") ? ".isBlank())" : ".isEmpty())"));
             }
             var type = fields.get(t);
             if (type == null && (t.equalsIgnoreCase("today") || t.equalsIgnoreCase("businessDate"))) {
