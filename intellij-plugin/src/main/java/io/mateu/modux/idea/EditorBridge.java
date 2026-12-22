@@ -344,6 +344,13 @@ public final class EditorBridge implements Disposable {
         return JsonNull.INSTANCE;
     }
 
+    /** What changed since the last release: Maven tells, and the answer goes to the editor when it ends. */
+    private com.google.gson.JsonElement changes(JsonObject request) {
+        ModuxRunner.changes(project, catalogRoot, request, report -> browser.getCefBrowser().executeJavaScript(
+                "window.__moduxChanges && window.__moduxChanges(" + (report == null ? "null" : report) + ");", browser.getCefBrowser().getURL(), 0));
+        return JsonNull.INSTANCE;
+    }
+
     /** The webview reports whether a text field is focused, so the clipboard keys stay native there. */
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
@@ -386,6 +393,7 @@ public final class EditorBridge implements Disposable {
                 case "setModified" -> setModified(request);
                 case "setTextFocus" -> setTextFocus(request);
                 case "run" -> run(request);
+                case "changes" -> changes(request);
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();

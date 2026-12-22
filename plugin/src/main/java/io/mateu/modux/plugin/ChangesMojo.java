@@ -44,6 +44,7 @@ public class ChangesMojo extends AbstractMojo {
             var changes = Changes.of(Files.isDirectory(located) ? located : located.getParent(), output);
             var report = output.resolve("docs/changes.md");
             Files.writeString(report, changes.markdown(null));
+            Files.writeString(output.resolve("docs/changes.json"), changes.json());   // what the editor shows
             if (changes.baseline() == null) getLog().info("Modux: nothing released yet; -Dmodux.changes.release=<version> closes the first one");
             for (var item : changes.items()) {
                 var line = "Modux: " + item.change().level() + " " + item.key()
@@ -63,6 +64,9 @@ public class ChangesMojo extends AbstractMojo {
                         + " modux:changes -Dmodux.changes.record=<name> and fill in why and approvedBy");
             }
             if (release != null && !release.isBlank()) getLog().info("Modux: released " + release + ": " + changes.release(release));
+            // compared with what was just released, nothing has changed
+            if (release != null && !release.isBlank())
+                Files.writeString(output.resolve("docs/changes.json"), Changes.of(Files.isDirectory(located) ? located : located.getParent(), output).json());
         } catch (Exception e) {
             throw new MojoExecutionException("Changes: " + e.getMessage(), e);
         }

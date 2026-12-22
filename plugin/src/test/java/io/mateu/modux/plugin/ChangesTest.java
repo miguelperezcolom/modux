@@ -50,6 +50,7 @@ class ChangesTest {
         changes().release("1.0");
         assertTrue(Files.exists(model.resolve("schemas/avro/Sold.avsc")));
         assertEquals(List.of(), changes().items());
+        assertEquals("1.0", changes().baseline());
 
         // the event is gone, with its consumer; the path moved
         catalog(CATALOG.replaceAll("\"topics\":\\{.*?]}}", "\"topics\":{}").replace("/v1/sell", "/v2/sell"));
@@ -64,6 +65,10 @@ class ChangesTest {
         assertEquals(2, changes().pending().size());
         Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: \"Billing | reads v2\"").replace("approvedBy: []", "approvedBy: [Team B]"));
         assertEquals(List.of(), changes().pending());
+        // what the editor shows
+        var told = new com.fasterxml.jackson.databind.ObjectMapper().readTree(changes().json());
+        assertEquals("new-api.yaml", told.at("/items/0/acceptedIn").asText());
+        assertEquals("Billing (Team B)", told.at("/items/0/affects/0").asText());
         assertThrows(java.nio.file.FileAlreadyExistsException.class, () -> changes().record("new-api"));
 
         var released = changes().release("2.0");

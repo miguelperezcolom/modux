@@ -55,6 +55,15 @@ let view = localStorage.getItem(VK)
       case 'openView': console.info(`harness: open ${String(req.path)}`); return null;
       case 'writeView': view = req.content as string; localStorage.setItem(VK, view); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
+      case 'changes': {
+        // as the IDE does: the answer comes later; what `changes/` accepts is accepted
+        const accepted = Object.keys(c).filter((p) => p.startsWith('changes/'));
+        const items = req.release ? [] : [
+          { level: 'BREAKING', key: 'event Paid: payload: field amount removed', affects: ['Billing (Team B)'], acceptedIn: accepted.find((p) => c[p].includes('field amount removed'))?.slice(8) ?? null },
+          { level: 'SAFE', key: 'api Shop: operation added', affects: [], acceptedIn: null }];
+        setTimeout(() => (window as unknown as { __moduxChanges(r: unknown): void }).__moduxChanges({ baseline: req.release ?? '1.0', items }), 50);
+        return null;
+      }
       case 'setModified': return null;
       case 'setTextFocus': return null; // the IDE uses it to route copy/paste keys; nothing to do here
       default: throw new Error(`unknown op: ${op}`);

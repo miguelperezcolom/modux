@@ -47,6 +47,13 @@ what breaks.
 
 4. **Release** the next version. Its records and its list of changes move to `changes/released/2.0/`.
 
+### From the editor
+
+In IntelliJ, **Changes** in the toolbar of a view does the same: it generates, compares and shows what
+breaks and for whom. Tick what you accept, say why and who agreed, and the record is written. With
+nothing left to accept, it closes the version. The project needs a `pom.xml` with the
+`modux-maven-plugin`, as for **Run**.
+
 Commit `changes/` with the model. The record is in the same pull request as the change, so whoever
 reviews one reviews the other. `approvedBy` says who agreed; the approval that git can prove is the
 pull request's.

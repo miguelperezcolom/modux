@@ -161,4 +161,11 @@ describe('incremental writes', () => {
     expect(writes).toEqual([]);
     expect(deletes).toEqual([]);
   });
+
+  it('does not take the records of the changes for elements', async () => {
+    const { fs } = await seeded();
+    const before = (await loadTree(fs, 'modux')).types();
+    await fs.write('modux/changes/by-number.yaml', 'title: by number\nwhy: because\n');
+    expect((await loadTree(fs, 'modux')).types()).toEqual(before);
+  });
 });

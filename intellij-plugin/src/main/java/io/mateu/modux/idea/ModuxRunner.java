@@ -78,6 +78,45 @@ final class ModuxRunner {
      * shown in the editor's banner.
      */
     static void start(Project project, @Nullable VirtualFile catalog, JsonObject request) {
+        var dir = projectDir(catalog);
+        var targets = targets(request);
+        var output = dir.resolve(request.has("outputPath") ? request.get("outputPath").getAsString() : "generated");
+        ApplicationManager.getApplication().invokeLater(() -> choose(project, dir, output, targets), project.getDisposed());
+    }
+
+    /**
+     * What changed since the last release, or the release of a version; {@code done} gets what
+     * {@code docs/changes.json} says, or null when it failed. The changes nobody accepted do not
+     * make it fail: they are what the editor is going to show.
+     */
+    static void changes(Project project, @Nullable VirtualFile catalog, JsonObject request, java.util.function.Consumer<String> done) {
+        var dir = projectDir(catalog);
+        var report = dir.resolve(request.has("outputPath") ? request.get("outputPath").getAsString() : "generated").resolve("docs/changes.json");
+        var command = changesCommand(dir, string(request, "release"));
+        ApplicationManager.getApplication().invokeLater(() -> {
+            FileDocumentManager.getInstance().saveAllDocuments();
+            run(project, tr("Modux: changes", "Modux: cambios"), command, () -> changes(project, catalog, request, done), urls -> {
+                try {
+                    done.accept(Files.readString(report));
+                } catch (java.io.IOException e) {
+                    tell(project, tr("There is no ", "No está ") + report, NotificationType.ERROR, Set.of());
+                    done.accept(null);
+                }
+            }, () -> done.accept(null));
+        }, project.getDisposed());
+    }
+
+    static GeneralCommandLine changesCommand(Path dir, @Nullable String release) {
+        var command = new ArrayList<>(List.of(maven(dir), "-B", "modux:generate", "modux:changes", "-Dmodux.changes.fail=false"));
+        if (release != null) {
+            if (!release.matches("[A-Za-z0-9][A-Za-z0-9._-]*")) throw new IllegalArgumentException("'" + release + "' is not a version");
+            command.add("-Dmodux.changes.release=" + release);
+        }
+        return commandLine(dir, command.toArray(String[]::new));
+    }
+
+    /** Where Maven runs: next to the model, with its pom. */
+    private static Path projectDir(@Nullable VirtualFile catalog) {
         if (catalog == null) {
             throw new IllegalStateException(tr("There is no modux/ (or .modux/) model above this view",
                     "No hay un modelo modux/ (ni .modux/) por encima de esta vista"));
@@ -87,9 +126,12 @@ final class ModuxRunner {
             throw new IllegalStateException(tr("To run it, " + dir + " needs a pom.xml with the modux-maven-plugin",
                     "Para ejecutarlo, " + dir + " necesita un pom.xml con el modux-maven-plugin"));
         }
-        var targets = targets(request);
-        var output = dir.resolve(request.has("outputPath") ? request.get("outputPath").getAsString() : "generated");
-        ApplicationManager.getApplication().invokeLater(() -> choose(project, dir, output, targets), project.getDisposed());
+        return dir;
+    }
+
+    private static String maven(Path dir) {
+        var wrapper = dir.resolve(SystemInfo.isWindows ? "mvnw.cmd" : "mvnw");
+        return Files.isExecutable(wrapper) ? wrapper.toString() : SystemInfo.isWindows ? "mvn.cmd" : "mvn";
     }
 
     /** Local, always there, then what the model declares. */
@@ -163,9 +205,7 @@ final class ModuxRunner {
 
     /** One Maven run, so a model that does not validate never gets deployed. */
     static GeneralCommandLine deployCommand(Path dir, String environment) {
-        var wrapper = dir.resolve(SystemInfo.isWindows ? "mvnw.cmd" : "mvnw");
-        var maven = Files.isExecutable(wrapper) ? wrapper.toString() : SystemInfo.isWindows ? "mvn.cmd" : "mvn";
-        return commandLine(dir, maven, "-B", "modux:validate", "modux:generate", "modux:deploy", "-Dmodux.env=" + environment);
+        return commandLine(dir, maven(dir), "-B", "modux:validate", "modux:generate", "modux:deploy", "-Dmodux.env=" + environment);
     }
 
     /** {@code stop}, not {@code down}: containers and volumes stay, and the next ▶ finds its data. */
@@ -183,12 +223,18 @@ final class ModuxRunner {
 
     private static void run(Project project, String title, GeneralCommandLine command, Runnable again,
                             java.util.function.Consumer<Set<String>> onSuccess) {
+        run(project, title, command, again, onSuccess, () -> {});
+    }
+
+    private static void run(Project project, String title, GeneralCommandLine command, Runnable again,
+                            java.util.function.Consumer<Set<String>> onSuccess, Runnable onFailure) {
         OSProcessHandler process;
         try {
             process = new ColoredProcessHandler(command);
         } catch (ExecutionException e) {
             tell(project, tr("Could not start " + command.getExePath() + ": ", "No se pudo arrancar " + command.getExePath() + ": ")
                     + e.getMessage(), NotificationType.ERROR, Set.of());
+            onFailure.run();
             return;
         }
         project.putUserData(RUNNING, process);
@@ -203,8 +249,11 @@ final class ModuxRunner {
             @Override
             public void processTerminated(@NotNull ProcessEvent event) {
                 if (event.getExitCode() == 0) onSuccess.accept(urls(text.toString()));
-                else tell(project, tr("It failed: the reason is in the Run window.",
-                        "Ha fallado: el motivo está en la ventana Run."), NotificationType.ERROR, Set.of());
+                else {
+                    tell(project, tr("It failed: the reason is in the Run window.",
+                            "Ha fallado: el motivo está en la ventana Run."), NotificationType.ERROR, Set.of());
+                    onFailure.run();
+                }
             }
         });
         new RunContentExecutor(project, process)

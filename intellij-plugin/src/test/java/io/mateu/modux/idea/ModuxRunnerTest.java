@@ -39,6 +39,15 @@ public class ModuxRunnerTest extends BasePlatformTestCase {
                 command.getParametersList().getList());
     }
 
+    public void testTheChangesAreToldEvenWhenNobodyAcceptedThem() throws Exception {
+        var dir = Files.createTempDirectory("modux");
+
+        assertEquals(List.of("-B", "modux:generate", "modux:changes", "-Dmodux.changes.fail=false"),
+                ModuxRunner.changesCommand(dir, null).getParametersList().getList());
+        assertTrue(ModuxRunner.changesCommand(dir, "1.0").getParametersList().getList().contains("-Dmodux.changes.release=1.0"));
+        assertThrows(IllegalArgumentException.class, () -> ModuxRunner.changesCommand(dir, "1.0 -Dx=y"));
+    }
+
     public void testReadsTheUrlsTheDeployPrints() {
         var output = "[INFO] Modux: deployed 'local' (20261222-130000)\n"
                 + "[INFO] Modux:   http://localhost:8091/hola\r\n"

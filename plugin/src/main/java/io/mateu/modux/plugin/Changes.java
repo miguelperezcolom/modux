@@ -150,7 +150,8 @@ final class Changes {
         Files.createDirectories(target);
         Files.writeString(target.resolve("changes.md"), markdown(version));
         for (var name : entries.keySet()) Files.move(records.resolve(name), target.resolve(name));
-        Files.copy(system.resolve("docs/catalog.json"), system.resolve(CatalogBaseline.FILE), StandardCopyOption.REPLACE_EXISTING);
+        var catalog = (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(system.resolve("docs/catalog.json").toFile());
+        JSON.writerWithDefaultPrettyPrinter().writeValue(system.resolve(CatalogBaseline.FILE).toFile(), catalog.put("release", version));
         // the released schemas of the AVRO events, which the lint compares with
         var schemas = system.resolve("docs/avro");
         if (Files.isDirectory(schemas)) {
@@ -167,6 +168,20 @@ final class Changes {
     private static String valid(String name) {
         if (!name.matches(NAME)) throw new IllegalArgumentException("'" + name + "' is not a name for a file: letters, digits, '.', '_' and '-'");
         return name;
+    }
+
+    String json() throws IOException {
+        var out = new java.util.LinkedHashMap<String, Object>();
+        out.put("baseline", baseline);
+        out.put("items", items.stream().map(i -> {
+            var item = new java.util.LinkedHashMap<String, Object>();
+            item.put("level", i.change().level());
+            item.put("key", i.key());
+            item.put("affects", i.affects());
+            item.put("acceptedIn", i.acceptedIn());
+            return item;
+        }).toList());
+        return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(out);
     }
 
     String markdown(String version) {

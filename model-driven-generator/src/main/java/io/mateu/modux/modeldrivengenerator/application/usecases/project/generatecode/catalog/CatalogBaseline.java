@@ -22,7 +22,7 @@ public final class CatalogBaseline {
     /** The baseline file, relative to the generated system. */
     public static final String FILE = "docs/catalog.baseline.json";
 
-    /** Where it came from ({@link #FILE} or {@code git tag <name>}) and the catalogue. */
+    /** What it is (the release it says it is, else {@link #FILE} or {@code git tag <name>}) and the catalogue. */
     public record Baseline(String label, JsonNode catalog) {}
 
     private CatalogBaseline() {
@@ -32,7 +32,10 @@ public final class CatalogBaseline {
         var mapper = new ObjectMapper();
         try {
             var file = system.resolve(FILE);
-            if (Files.isRegularFile(file)) return Optional.of(new Baseline(FILE, mapper.readTree(file.toFile())));
+            if (Files.isRegularFile(file)) {
+                var catalog = mapper.readTree(file.toFile());
+                return Optional.of(new Baseline(catalog.path("release").asText(FILE), catalog));
+            }
             if (!Files.isDirectory(system)) return Optional.empty();
             var tag = git(system, "describe", "--tags", "--abbrev=0");
             if (tag == null || tag.isBlank()) return Optional.empty();

@@ -25,6 +25,8 @@ import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
 import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
+import '../archi-prototype/changes-panel.js';
+import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
@@ -70,6 +72,8 @@ export class ModuxArchiIde extends LitElement {
   @state() private model: ModuxModel | null = null;
   @state() private members: ViewMember[] = [];
   @state() private error: string | null = null;
+  /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
+  @state() private changes: ChangesReport | null | undefined;
 
   private store = new ModelStore();
   private fs: IdeFileSystem | null = null;
@@ -113,6 +117,7 @@ export class ModuxArchiIde extends LitElement {
       // Another view saved a catalog change: re-read the model from disk so this view reflects it
       // (the plugin calls this after any OTHER editor on the same catalog flushes).
       w.__moduxReload = () => void this.reloadFromDisk();
+      (window as { __moduxChanges?: unknown }).__moduxChanges = (report: ChangesReport | null) => { this.changes = report ?? undefined; };
       // Tell the host when a text field is focused so it lets native copy/paste through there
       // instead of routing the clipboard keys to the canvas.
       document.addEventListener('focusin', this.onFocusChange, true);
@@ -292,9 +297,34 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
-  /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
   private readonly loadViews = async () => { const bridge = hostBridge(); return bridge ? listViews(bridge) : []; };
 
+  /** What changed since the last release, or the release of a version: Maven's work, in the Run window. It answers in `__moduxChanges`. */
+  private async askChanges(release?: string): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    this.changes = null;
+    try {
+      await bridge({ op: 'changes', ...runRequest(this.store), ...(release ? { release } : {}) });
+      this.error = null;
+    } catch (e) {
+      this.changes = undefined;
+      this.error = message(e);
+    }
+  }
+
+  /** The record goes next to the model, in the same commit as the change. */
+  private async acceptChanges({ name, ...record }: Acceptance): Promise<void> {
+    try {
+      await hostBridge()?.({ op: 'flush', writes: [{ path: `changes/${name}.yaml`, content: stringify(record) }], deletes: [] });
+      await this.askChanges();
+    } catch (e) { this.error = message(e); }
+  }
+
+  /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
   private async onRun(): Promise<void> {
     const bridge = hostBridge();
     if (!bridge) return;
@@ -374,7 +404,12 @@ export class ModuxArchiIde extends LitElement {
         .loadViews=${this.loadViews}
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
+        @changes-requested=${() => this.askChanges()}
       ></archi-shell>
+      ${this.changes === undefined ? nothing : html`<modux-changes .report=${this.changes}
+        @changes-closed=${() => (this.changes = undefined)}
+        @changes-accepted=${(e: CustomEvent<Acceptance>) => this.acceptChanges(e.detail)}
+        @changes-released=${(e: CustomEvent<string>) => this.askChanges(e.detail)}></modux-changes>`}
     `;
   }
 }
