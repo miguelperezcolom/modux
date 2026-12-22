@@ -108,7 +108,11 @@ export interface QueryServiceRef {
   name: string;
   /** Born as a machine-made stub (a listing's derived query service). */
   derived?: boolean;
-  operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[];
+  operations?: {
+    id: string; name: string; inputModelId?: string; outputModelId?: string;
+    /** Where its text search looks: names of fields of its rows. */
+    searchFields?: { field: string; weight?: 'HIGH' | 'MEDIUM' | 'LOW' }[];
+  }[];
 }
 
 /** Use case A consumes query service B (a CallQueryService step in A). */

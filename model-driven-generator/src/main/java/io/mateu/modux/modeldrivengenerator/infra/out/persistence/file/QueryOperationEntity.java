@@ -16,12 +16,26 @@ public record QueryOperationEntity(
          */
         String groupBy,
         /** Only the rows where {@code field=value} (several joined by {@code ,}), e.g. {@code estado=CONFIRMADA}. */
-        String filter
+        String filter,
+        /**
+         * Where its text search looks, and how much each field counts. Every word has to be found,
+         * whatever its accents and its ending, and the best matches come first. Without it, the
+         * listing keeps the rows that contain the text as it is written.
+         */
+        java.util.List<SearchFieldEntity> searchFields,
+        /** The language of the texts it searches; without it, the one of the project. */
+        SearchLanguage searchLanguage
 ) {
+
+    /** Backward-compatible constructor (pre-search callers and stores). */
+    public QueryOperationEntity(String id, String name, String description, String inputModelId,
+                                String outputModelId, QueryCardinality cardinality, String groupBy, String filter) {
+        this(id, name, description, inputModelId, outputModelId, cardinality, groupBy, filter, null, null);
+    }
 
     /** Backward-compatible constructor (pre-groupBy callers and stores). */
     public QueryOperationEntity(String id, String name, String description, String inputModelId,
                                 String outputModelId, QueryCardinality cardinality) {
-        this(id, name, description, inputModelId, outputModelId, cardinality, null, null);
+        this(id, name, description, inputModelId, outputModelId, cardinality, null, null, null, null);
     }
 }

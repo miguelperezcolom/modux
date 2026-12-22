@@ -29,6 +29,12 @@ import org.springframework.stereotype.Service;
 <#assign guarded = aggregate.guarded!false>
 <#-- an access policy is a Java predicate over the row: those listings read the rows through JPA -->
 <#assign jpaReads = dataAccess == "JPA" || (aggregate.accessPolicies![])?has_content>
+<#macro searchConstant><#if search??><#assign s = search>
+    private static final TextSearch SEARCH = new TextSearch("${s.language}",
+            "${s.document}",
+            <#list s.fields as f>new TextSearch.Field("${f.column}", ${f.weight})<#sep>, </#sep></#list>);
+
+</#if></#macro>
 <#if jpaReads>
 
 import java.util.Optional;
@@ -37,7 +43,10 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
-    final ${aggregate.name}EntityRepository repository;
+<@searchConstant/>    final ${aggregate.name}EntityRepository repository;
+<#if search??>
+    final org.springframework.jdbc.core.JdbcTemplate jdbc;
+</#if>
 <#if guarded>
     /** Which rows the caller may see (its scope, the access policies). */
     final ${aggregate.name}Access access;
@@ -138,12 +147,18 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
+<#if search??>
+        var allEntities = searchText == null || searchText.isBlank() ? repository.findAll() : found(searchText);
+<#else>
         var allEntities = repository.findAll();
+</#if>
         var filtered = allEntities.stream()
 <#if guarded>
                 .filter(access::visible)
 </#if>
+<#if !search??>
                 .filter(e -> searchText == null || searchText.isBlank() || matchesSearch(e, searchText))
+</#if>
                 .toList();
         var total = filtered.size();
         var paged = filtered.stream()
@@ -160,12 +175,26 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         ));
     }
 
+<#if search??>
+    /** The rows where every word of the text is, the best matches first. */
+    private java.util.List<${aggregate.name}Entity> found(String text) {
+        var match = SEARCH.match(jdbc, text);
+        var params = new java.util.ArrayList<>(match.whereParams());
+        params.addAll(match.orderParams());
+        var ids = jdbc.queryForList("SELECT id FROM ${aggregate.tableName} WHERE " + match.where() + " ORDER BY " + match.orderBy(),
+                Long.class, params.toArray());
+        var rows = new java.util.HashMap<Long, ${aggregate.name}Entity>();
+        repository.findAllById(ids).forEach(e -> rows.put(e.getId(), e));
+        return ids.stream().map(rows::get).filter(java.util.Objects::nonNull).toList();
+    }
+<#else>
     private boolean matchesSearch(${aggregate.name}Entity entity, String searchText) {
         var lower = searchText.toLowerCase();
         return <#if searchFields?has_content><#list searchFields as f>(entity.get${f.name?cap_first}() != null
                 && entity.get${f.name?cap_first}().toLowerCase().contains(lower))<#sep>
                 || </#sep></#list><#else>entity.getId().toString().contains(lower)</#if>;
     }
+</#if>
 
 }
 <#else>
@@ -186,7 +215,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
-    final JdbcTemplate jdbc;
+<@searchConstant/>    final JdbcTemplate jdbc;
 <#if guarded>
     /** Which rows the caller may see: its scope, as a condition of the SQL. */
     final ${aggregate.name}Access access;
@@ -307,8 +336,18 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
         var where = new StringBuilder();
         var params = new ArrayList<Object>();
+<#if search??>
+        var orderBy = "id";
+        var orderParams = java.util.List.<Object>of();
+</#if>
         if (searchText != null && !searchText.isBlank()) {
-<#if searchFields?has_content>
+<#if search??>
+            var match = SEARCH.match(jdbc, searchText);
+            where.append(" WHERE ").append(match.where());
+            params.addAll(match.whereParams());
+            orderBy = match.orderBy();
+            orderParams = match.orderParams();
+<#elseif searchFields?has_content>
             where.append(" WHERE (<#list searchFields as f>lower(CAST(${f.columnName} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
 <#list searchFields as f>
             params.add("%" + searchText.toLowerCase() + "%");
@@ -323,10 +362,13 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 </#if>
         var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${aggregate.tableName}" + where,
                 Integer.class, params.toArray());
+<#if search??>
+        params.addAll(orderParams);
+</#if>
         params.add(pageable.size());
         params.add((long) pageable.page() * pageable.size());
         var rows = jdbc.query(
-                "SELECT id${selectColumns(visibleFields)} FROM ${aggregate.tableName}" + where + " ORDER BY id LIMIT ? OFFSET ?",
+                "SELECT id${selectColumns(visibleFields)} FROM ${aggregate.tableName}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
                 (rs, n) -> toRow(rs), params.toArray());
         return new ListingData<>(new Page<>(
                 searchText,

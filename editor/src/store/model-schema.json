@@ -4475,6 +4475,15 @@
           "type" : "string",
           "description" : "Reference to an existing 'outputModel' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "searchFields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SearchFieldEntity"
+          }
+        },
+        "searchLanguage" : {
+          "$ref" : "#/$defs/SearchLanguage"
         }
       },
       "additionalProperties" : false
@@ -4943,6 +4952,22 @@
         }
       },
       "additionalProperties" : false
+    },
+    "SearchFieldEntity" : {
+      "type" : "object",
+      "properties" : {
+        "field" : {
+          "type" : "string"
+        },
+        "weight" : {
+          "$ref" : "#/$defs/Weight"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "SearchLanguage" : {
+      "type" : "string",
+      "enum" : [ "SPANISH", "ENGLISH", "CATALAN", "FRENCH", "GERMAN", "ITALIAN", "PORTUGUESE", "DUTCH", "SIMPLE" ]
     },
     "SecretsProvider" : {
       "type" : "string",
@@ -6042,6 +6067,10 @@
       },
       "required" : [ "id" ],
       "additionalProperties" : false
+    },
+    "Weight" : {
+      "type" : "string",
+      "enum" : [ "HIGH", "MEDIUM", "LOW" ]
     },
     "WorkflowEntity" : {
       "type" : "object",

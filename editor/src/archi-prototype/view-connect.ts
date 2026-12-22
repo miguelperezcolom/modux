@@ -4,7 +4,7 @@
  * each other, and what is deployed with where it answers. Testable without a DOM.
  */
 import type { ModuxCommand } from '../commands.js';
-import type { ModuxModel } from '../model.js';
+import type { ModelFieldRef, ModuxModel } from '../model.js';
 import { catalogEntries } from './catalog.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import { fireFrom, listFrom, screenFor, showModel } from './page-content.js';
@@ -12,6 +12,9 @@ import { flatMenu } from './view-lines.js';
 
 export interface ConnectChoice { id: string; label: string; hint: string; apply(): void }
 export interface ConnectEnd { id: string; label: string }
+
+/** What a text search can look in: a value kept as text in its row. */
+const isTextField = (f: ModelFieldRef) => !f.ref && !['integer', 'number', 'money', 'date', 'time', 'dateTime', 'bool', 'file', 'array'].includes(f.type ?? 'string');
 
 export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd, run: (c: ModuxCommand) => void,
   newId: (prefix: string) => string = (p) => `${p}-${Date.now()}`): ConnectChoice[] {
@@ -129,6 +132,12 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   if ((p = pair('queryOperation', 'model'))) {
     offer('query-output', 'archi.connect.output', p[0], p[1], ofQuery(p[0].id, 'outputModelId', p[1].id));
     offer('query-input', 'archi.connect.input', p[0], p[1], ofQuery(p[0].id, 'inputModelId', p[1].id));
+  }
+  if ((p = pair('queryOperation', 'field'))) {
+    const query = contexts.flatMap((c) => c.queryServices ?? []).flatMap((q) => q.operations ?? []).find((o) => o.id === p![0].id)!;
+    const field = m.models?.find((x) => x.id === query.outputModelId)?.fields?.find((f) => f.id === p![1].id);
+    if (field && isTextField(field)) offer('search-in', 'archi.connect.searchesIn', p[0], p[1],
+      { kind: 'set-query-search-field', queryServiceId: serviceOf(p[0].id), id: p[0].id, field: field.name, on: true });
   }
   for (const kind of ['readModel', 'aggregate']) if ((p = pair('queryOperation', kind))) {
     const from = [...contexts.flatMap((c) => c.readModels ?? []), ...(m.aggregates ?? [])].find((x) => x.id === p![1].id);

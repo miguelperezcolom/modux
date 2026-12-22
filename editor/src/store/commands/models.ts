@@ -139,6 +139,15 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
    * their own commands, and clearing them here would silently undo them.
    */
   'set-model-field': (store, command) => {
+    // a text search names the fields it looks in: it follows them
+    const before = nested(store.get('models', String(command.modelId))?.fields).find((f) => f.id === command.fieldId)?.name;
+    if (before && !blank(command.name) && command.name !== before)
+      for (const q of store.all('queryServices')) {
+        const operations = nested(q.operations);
+        const looks = (o: (typeof operations)[number]) => o.outputModelId === command.modelId && nested(o.searchFields).some((x) => x.field === before);
+        if (operations.some(looks)) store.patch('queryServices', q.id, { operations: operations.map((o) =>
+          looks(o) ? { ...o, searchFields: nested(o.searchFields).map((x) => (x.field === before ? { ...x, field: command.name } : x)) } : o) });
+      }
     patchField(store, command, (field) => ({
       name: blank(command.name) ? field.name : command.name,
       type: blank(command.type) ? field.type : command.type,

@@ -287,7 +287,8 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
       id: qs.id,
       name: name(qs),
       operations: (Array.isArray(qs.operations) ? (qs.operations as Element[]) : [])
-        .map((o) => ({ id: o.id, name: name(o), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId) })),
+        .map((o) => ({ id: o.id, name: name(o), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId),
+          ...(Array.isArray(o.searchFields) ? { searchFields: o.searchFields as { field: string; weight?: 'HIGH' | 'MEDIUM' | 'LOW' }[] } : {}) })),
     })),
     scheduledTriggers: store.all('scheduledTriggers').filter(owns).map((t) => ({
       id: t.id,

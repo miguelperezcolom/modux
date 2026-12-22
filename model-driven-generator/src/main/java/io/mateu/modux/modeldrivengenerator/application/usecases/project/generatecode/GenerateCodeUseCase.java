@@ -1303,6 +1303,10 @@ public class GenerateCodeUseCase {
         }
         var queryModel = aggregateModel(project, service, boundedContext, aggregate);
         queryModel.put("rowLookups", rowLookupsOf(project, boundedContext, aggregate));
+        searchOf(aggregate, boundedContext).ifPresent(op -> {
+            queryModel.put("search", searchModel(project, aggregateTableName(aggregate), op));
+            createTextSearch(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        });
         createFile(boundedContextDir, queryModel, "dbqueryservice.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBQueryService.java");
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "entityrepository.ftl",
@@ -1822,6 +1826,69 @@ public class GenerateCodeUseCase {
                 .flatMap(qs -> qs.operations() == null ? java.util.Optional.empty() : qs.operations().stream()
                         .filter(op -> item.queryOperationId() == null || item.queryOperationId().equals(op.id()))
                         .findFirst());
+    }
+
+    private static boolean searches(QueryOperationEntity op) {
+        return op.searchFields() != null && !op.searchFields().isEmpty();
+    }
+
+    /** The name of the method of a read model's query service that runs this query's text search. */
+    private String searchMethodOf(QueryOperationEntity op) {
+        return "search" + toTypeName(op.name() == null || op.name().isBlank() ? op.id() : op.name());
+    }
+
+    /** The queries of a context that search text in the rows of a read model. */
+    private List<QueryOperationEntity> searchesOf(ReadModelEntity readModel) {
+        return searchesOf(readModel.boundedContextId()).filter(op -> readModelOf(op).filter(rm -> rm.id().equals(readModel.id())).isPresent()).toList();
+    }
+
+    /** The query that says how an aggregate's rows are searched (its listing has one search box). */
+    private java.util.Optional<QueryOperationEntity> searchOf(AggregateEntity aggregate, BoundedContextEntity context) {
+        return searchesOf(context.id()).filter(op -> aggregate.modelId() != null && aggregate.modelId().equals(op.outputModelId()))
+                .filter(op -> readModelOf(op).isEmpty()).findFirst();
+    }
+
+    private java.util.stream.Stream<QueryOperationEntity> searchesOf(String contextId) {
+        return repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> contextId != null && contextId.equals(qs.boundedContextId()) && qs.operations() != null)
+                .flatMap(qs -> qs.operations().stream()).filter(GenerateCodeUseCase::searches);
+    }
+
+    /** What the templates need of a text search: its method, its fields, and the document Postgres indexes. */
+    private Map<String, Object> searchModel(ProjectEntity project, String table, QueryOperationEntity op) {
+        var fields = fieldsOf(op.outputModelId());
+        var language = op.searchLanguage() != null ? op.searchLanguage()
+                : io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SearchLanguage.of(
+                        project.defaultLocale() != null && !project.defaultLocale().isBlank() ? project.defaultLocale()
+                                : project.locales() != null && !project.locales().isEmpty() ? project.locales().get(0) : "");
+        var columns = op.searchFields().stream().map(s -> {
+            fields.stream().filter(f -> f.name().equals(s.field()) && isText(f)).findFirst().orElseThrow(() -> new IllegalArgumentException(
+                    "Query '" + op.name() + "': it searches in '" + s.field() + "', which is not a text field of its rows"));
+            var weight = s.weight() == null ? "B" : switch (s.weight()) { case HIGH -> "A"; case MEDIUM -> "B"; case LOW -> "C"; };
+            return new TextSearchSql.Column(snakeCase("col_" + s.field()), weight);
+        }).toList();
+        var name = language.name().toLowerCase();
+        return Map.of("method", searchMethodOf(op), "language", name, "table", table,
+                "document", TextSearchSql.vector(name, columns),
+                "index", TextSearchSql.indexName(table, snakeCase(toTypeName(op.name() == null || op.name().isBlank() ? op.id() : op.name()))),
+                "fields", columns.stream().map(c -> Map.of("column", c.name(),
+                        "weight", switch (c.weight()) { case "A" -> "1.0"; case "B" -> "0.4"; default -> "0.2"; })).toList());
+    }
+
+    /** A field a text search can look in: kept in its row, as text. */
+    public static boolean isText(ModelFieldEntity f) {
+        return f.basicType() && (f.type() == null || switch (f.type()) {
+            case integer, number, money, date, time, dateTime, bool, file, array -> false;
+            default -> true;
+        });
+    }
+
+    private void createTextSearch(ProjectEntity project, ServiceEntity service, BoundedContextEntity context, String dir, String packageDir) {
+        var model = buildBaseModel(project, service, context);
+        model.put("marked", TextSearchSql.MARKED);
+        model.put("plain", TextSearchSql.PLAIN);
+        createDir(dir, "src/main/java/" + packageDir + "/infra/out/persistence");
+        createFile(dir, model, "text-search.ftl", "src/main/java/" + packageDir + "/infra/out/persistence/TextSearch.java");
     }
 
     /** {@code estado=CONFIRMADA,tipo=X}: the read model's accessor and the text it has to equal. */
@@ -3872,6 +3939,10 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, model, "read-model.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/query/readmodel/" + className + ".java");
 
+        var searches = searchesOf(readModel).stream().map(op -> searchModel(project, snakeCase(className + "Entity"), op)).toList();
+        model.put("searches", searches);
+        if (!searches.isEmpty()) createTextSearch(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+
         // JPA persistence
         createFile(boundedContextDir, model, "readmodel-entity.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "Entity.java");
@@ -4153,6 +4224,7 @@ public class GenerateCodeUseCase {
             var fields = readModel.modelId() == null ? List.<ModelFieldEntity>of()
                     : repository.findById(readModel.modelId(), ModelEntity.class).map(ModelEntity::fields).orElse(List.of());
             map.put("source", "readModel");
+            if (searches(query)) map.put("search", searchMethodOf(query));
             map.put("service", pkg + ".application.query." + className + "QueryService");
             map.put("row", pkg + ".application.query.readmodel." + className);
             map.put("filters", query.filter() == null || query.filter().isBlank() ? List.of() : filtersOf(query.filter(), fields));
@@ -4925,6 +4997,26 @@ public class GenerateCodeUseCase {
             procModel.put("procs", procs);
             createFile(appDir, procModel, "get-procs.ftl",
                     "src/main/resources/db/migration-pg/R__get_procs.sql");
+        }
+        // the indexes of the text searches: only Postgres has them. Once written the file stays, even
+        // empty: Flyway stops when a migration it applied is gone
+        var searches = new ArrayList<Map<String, Object>>();
+        for (var unit : deployedUnits(service)) {
+            repository.findAllOfType(ReadModelEntity.class).stream()
+                    .filter(rm -> unit.id().equals(rm.boundedContextId()) && inScope(rm.id())).forEach(rm -> {
+                        var typeName = toTypeName(rm.name());
+                        var table = snakeCase((typeName.endsWith("ReadModel") ? typeName : typeName + "ReadModel") + "Entity");
+                        searchesOf(rm).forEach(op -> searches.add(searchModel(project, table, op)));
+                    });
+            (unit.aggregateIds() != null ? unit.aggregateIds() : List.<String>of()).stream().filter(this::inScope)
+                    .map(id -> repository.findById(id, AggregateEntity.class).orElse(null)).filter(java.util.Objects::nonNull)
+                    .forEach(a -> searchOf(a, unit).ifPresent(op -> searches.add(searchModel(project, aggregateTableName(a), op))));
+        }
+        var searchIndexes = "src/main/resources/db/migration-pg/R__search_indexes.sql";
+        if (!searches.isEmpty() || Files.exists(Path.of(appDir, searchIndexes))) {
+            Map<String, Object> searchesModel = new HashMap<>();
+            searchesModel.put("searches", searches);
+            createFile(appDir, searchesModel, "search-indexes.ftl", searchIndexes);
         }
         var previous = readSchemaSnapshot(snapshotPath);
 
@@ -5905,6 +5997,7 @@ public class GenerateCodeUseCase {
                         return rf;
                     }).toList());
                     queryOperationOfMenuItem(item).ifPresent(op -> {
+                        if (searches(op)) listingModel.put("search", searchMethodOf(op));
                         if (op.filter() != null && !op.filter().isBlank()) listingModel.put("filters", filtersOf(op.filter(), rmFields));
                         if (op.groupBy() != null && !op.groupBy().isBlank())
                             listingModel.put("grouping", groupingOf(project, service, rm, op.groupBy(), rmFields));

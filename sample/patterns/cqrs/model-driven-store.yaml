@@ -206,6 +206,11 @@ queryServices:
     inputModelId: "model-filtro-pedidos"
     outputModelId: "model-pedidos-view"
     cardinality: "Page"
+    # se busca por palabras, sin importar acentos ni terminaciones; lo mejor, primero
+    searchLanguage: "SPANISH"
+    searchFields:
+    - {field: "localizador", weight: "HIGH"}
+    - {field: "estado", weight: "LOW"}
 # Una API propia: cada operación ejecuta un caso de uso o responde con una consulta, y la sirve
 # el contexto que tiene esa pieza (las escrituras, el write side; las lecturas, el read side)
 apis:

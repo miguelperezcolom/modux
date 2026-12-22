@@ -206,6 +206,27 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     for (const [a, b] of [['paid', 'ie'], ['ie', 'm-pay'], ['ie', 'sub'], ['sub', 'list'], ['stock', 'sub']]) expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
   });
 
+  it('a query searches text in the fields of its rows, and follows them when they are renamed', () => {
+    const s = shop();
+    run(s, { kind: 'add-element', type: 'models', id: 'm-book', name: 'Book' }, { kind: 'add-model-field', modelId: 'm-book', fieldId: 'title', name: 'title', type: 'string' } as ModuxCommand,
+      { kind: 'add-model-field', modelId: 'm-book', fieldId: 'pages', name: 'pages', type: 'integer' } as ModuxCommand,
+      { kind: 'add-element', type: 'queryServices', id: 'qs', name: 'Books' }, { kind: 'set-element-context', type: 'queryServices', id: 'qs', boundedContextId: 'sales' },
+      { kind: 'add-query-operation', queryServiceId: 'qs', id: 'find', name: 'find' } as ModuxCommand);
+    trace(s, 'find', 'm-book', 'query-output');
+    trace(s, 'find', 'title', 'search-in');
+    const offered: string[] = [];
+    const ends = catalogEntries(project(s));
+    const end = (id: string) => ends.find((e) => e.id === id)!;
+    viewConnections(project(s), end('find'), end('pages'), () => {}).forEach((c) => offered.push(c.id));
+    expect(offered, 'a number is not searched').not.toContain('search-in');
+    run(s, { kind: 'set-model-field', modelId: 'm-book', fieldId: 'title', name: 'heading' } as ModuxCommand);
+    expect(s.get('queryServices', 'qs')!.operations).toMatchObject([{ searchFields: [{ field: 'heading' }] }]);
+    const drawn = between(project(s), 'find', 'title');
+    expect(drawn).toHaveLength(1);
+    lineRemoval(project(s), drawn[0].id)!.forEach((c) => apply(s, c));
+    expect((s.get('queryServices', 'qs')!.operations as object[])[0]).not.toHaveProperty('searchFields');
+  });
+
   it('an app lists and edits an aggregate from its menu', () => {
     const s = shop();
     trace(s, 'app', 'order', 'menu-aggregate');

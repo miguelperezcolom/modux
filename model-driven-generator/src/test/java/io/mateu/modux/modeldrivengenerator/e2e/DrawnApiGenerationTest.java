@@ -50,6 +50,22 @@ class DrawnApiGenerationTest {
     }
 
     @Test
+    void a_query_searches_text_with_an_index_that_says_the_same(@TempDir Path out) throws Exception {
+        repository.loadFrom(MODEL.toString());
+        generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+
+        assertThat(controller(out, "ventasread")).contains("QueryService.searchPaginarPedidos(search).stream()");
+        try (var files = Files.walk(out)) {
+            var all = files.filter(Files::isRegularFile).toList();
+            var sql = Files.readString(all.stream().filter(f -> f.endsWith("R__search_indexes.sql")).findFirst().orElseThrow());
+            var java = Files.readString(all.stream().filter(f -> f.endsWith("PedidosViewReadModelDBQueryService.java")).findFirst().orElseThrow());
+            assertThat(sql).contains("USING gin ((", "'spanish'");
+            var document = sql.substring(sql.indexOf("gin ((") + 6, sql.lastIndexOf("));"));
+            assertThat(java).contains("\"" + document + "\"");
+        }
+    }
+
+    @Test
     void two_versions_live_side_by_side_and_the_old_one_says_when_it_goes(@TempDir Path out, @TempDir Path dir) throws Exception {
         var text = Files.readString(MODEL);
         var api = text.substring(text.indexOf("- id: \"api-pedidos\""));

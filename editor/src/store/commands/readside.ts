@@ -20,6 +20,19 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
   }),
 
   /** One question the service answers: a page of rows until it is told otherwise. */
+  /** The text search of a query looks in a field of its rows, or no longer does. */
+  'set-query-search-field': (store, { queryServiceId, id, field, on }) => {
+    const service = store.get('queryServices', String(queryServiceId));
+    if (!service) throw new CommandError(t('store.error.unknownKind', { kind: 'queryServices', id: String(queryServiceId) }));
+    store.patch('queryServices', service.id, { operations: ((service.operations ?? []) as Element[]).map((o) => {
+      if (o.id !== id) return o;
+      const { searchFields, ...rest } = o as Element & { searchFields?: { field: string }[] };
+      const others = (searchFields ?? []).filter((x) => x.field !== field);
+      const next = !on ? others : others.length === searchFields?.length || !searchFields ? [...others, { field }] : searchFields;
+      return next.length ? { ...rest, searchFields: next } : rest;
+    }) });
+  },
+
   'add-query-operation': (store, command) => {
     const service = store.get('queryServices', String(command.queryServiceId));
     if (!service) throw new CommandError(t('store.error.unknownKind', { kind: 'queryServices', id: String(command.queryServiceId) }));

@@ -21,6 +21,11 @@ import org.springframework.stereotype.Service;
     /** Only the rows of the scope the caller works in (its ${scopeField}). */
     final ${project.packageName}.${module.slug}.application.out.ScopeContext scopes;
 </#if></#macro>
+<#macro searchConstants><#list searches![] as s>
+    private static final TextSearch ${s.method?upper_case} = new TextSearch("${s.language}",
+            "${s.document}",
+            <#list s.fields as f>new TextSearch.Field("${f.column}", ${f.weight})<#sep>, </#sep></#list>);
+</#list></#macro>
 <#if dataAccess == "JPA">
 
 import java.util.List;
@@ -30,7 +35,11 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ${className}DBQueryService implements ${className}QueryService {
 
+<@searchConstants/>
     final ${className}EntityRepository repository;
+<#if (searches![])?has_content>
+    final org.springframework.jdbc.core.JdbcTemplate jdbc;
+</#if>
 <@scopeDependency/>
 
     @Override
@@ -42,6 +51,21 @@ public class ${className}DBQueryService implements ${className}QueryService {
     public List<${className}> findAll() {
         return repository.findAll().stream().map(this::toDto)<@scopeFilter/>.toList();
     }
+<#list searches![] as s>
+
+    @Override
+    public List<${className}> ${s.method}(String text) {
+        if (text == null || text.isBlank()) return findAll();
+        var match = ${s.method?upper_case}.match(jdbc, text);
+        var params = new java.util.ArrayList<>(match.whereParams());
+        params.addAll(match.orderParams());
+        var ids = jdbc.queryForList("SELECT id FROM ${tableName} WHERE " + match.where() + " ORDER BY " + match.orderBy(),
+                String.class, params.toArray());
+        var rows = new java.util.HashMap<String, ${className}Entity>();
+        repository.findAllById(ids).forEach(e -> rows.put(e.getId(), e));
+        return ids.stream().map(rows::get).filter(java.util.Objects::nonNull).map(this::toDto)<@scopeFilter/>.toList();
+    }
+</#list>
 
     private ${className} toDto(${className}Entity entity) {
         return new ${className}(<#if !declaresId>entity.getId()<#if model?? && model.fields?has_content>,</#if></#if><#if model?? && model.fields?has_content>
@@ -69,6 +93,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ${className}DBQueryService implements ${className}QueryService {
 
+<@searchConstants/>
     final JdbcTemplate jdbc;
 <@scopeDependency/>
 
@@ -84,6 +109,19 @@ public class ${className}DBQueryService implements ${className}QueryService {
         return jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName}", (rs, n) -> toDto(rs))<#if scopedRows>
                 .stream()<@scopeFilter/>.toList()</#if>;
     }
+<#list searches![] as s>
+
+    @Override
+    public List<${className}> ${s.method}(String text) {
+        if (text == null || text.isBlank()) return findAll();
+        var match = ${s.method?upper_case}.match(jdbc, text);
+        var params = new java.util.ArrayList<>(match.whereParams());
+        params.addAll(match.orderParams());
+        return jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName} WHERE " + match.where()
+                + " ORDER BY " + match.orderBy(), (rs, n) -> toDto(rs), params.toArray())<#if scopedRows>
+                .stream()<@scopeFilter/>.toList()</#if>;
+    }
+</#list>
 
     private ${className} toDto(ResultSet rs) throws SQLException {
         return new ${className}(<#if !declaresId>rs.getString("id")<#if jdbcFields?? && jdbcFields?has_content>,</#if></#if><#if jdbcFields?? && jdbcFields?has_content>

@@ -217,6 +217,8 @@ export function modelLines(m: ModuxModel): ModelLine[] {
       const set = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: q.id, path: ['operations', o.id, field], value: undefined });
       line('query-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: set('inputModelId') });
       line('query-out', o.id, o.outputModelId, 'access', { label: t('archi.edge.output'), remove: set('outputModelId') });
+      for (const s of o.searchFields ?? []) line('search-in', o.id, m.models?.find((x) => x.id === o.outputModelId)?.fields?.find((f) => f.name === s.field)?.id, 'access', {
+        reads: true, label: t(`archi.edge.searches.${s.weight ?? 'MEDIUM'}`), remove: { kind: 'set-query-search-field', queryServiceId: q.id, id: o.id, field: s.field, on: false } });
       if (o.outputModelId) for (const from of [...m.boundedContexts.flatMap((c) => c.readModels ?? []), ...(m.aggregates ?? [])])
         if (from.modelId === o.outputModelId) line('query-reads', o.id, from.id, 'access', { reads: true, remove: set('outputModelId') });
     }

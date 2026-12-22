@@ -73,12 +73,18 @@ public class ${api.className}Controller {
         return ResponseEntity.ok(${op.field}.findAll(search, null, new Pageable(0, Integer.MAX_VALUE, List.of())).page().content());
 </#if>
 <#else>
+<#if op.search??>
+        var rows = ${op.field}.${op.search}(search).stream()
+<#else>
         var text = search == null ? "" : search.toLowerCase();
         var rows = ${op.field}.findAll().stream()
+</#if>
 <#list op.filters as f>
                 .filter(row -> "${f.value?j_string}".equals(String.valueOf(row.${f.accessor}())))
 </#list>
+<#if !op.search??>
                 .filter(row -> row.toString().toLowerCase().contains(text))
+</#if>
                 .toList();
 <#if paged>
         return ResponseEntity.ok(new ListingData<>(new Page<>(search, size, page, rows.size(),

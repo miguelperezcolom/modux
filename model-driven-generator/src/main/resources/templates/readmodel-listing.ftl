@@ -36,8 +36,10 @@ public class ${className}Listing extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if !search??>
         var text = request.searchText().toLowerCase();
-        var groups = queries.findAll().stream()
+</#if>
+        var groups = queries.<#if search??>${search}(request.searchText())<#else>findAll()</#if>.stream()
 <#if filters??><#list filters as f>
                 .filter(rm -> "${f.value?j_string}".equals(String.valueOf(rm.${f.accessor}())))
 </#list></#if>
@@ -45,7 +47,9 @@ public class ${className}Listing extends Crud<
                         rm -> String.valueOf(rm.${grouping.keyAccessor}()), java.util.TreeMap::new, java.util.stream.Collectors.toList()));
         return ListingData.of(groups.entrySet().stream()
                 .map(e -> row(e.getKey(), e.getValue()))
+<#if !search??>
                 .filter(row -> row.toString().toLowerCase().contains(text))
+</#if>
                 .toList());
     }
 
@@ -96,13 +100,17 @@ public class ${className}Listing extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if !search??>
         var text = request.searchText().toLowerCase();
-        return ListingData.of(queries.findAll().stream()
+</#if>
+        return ListingData.of(queries.<#if search??>${search}(request.searchText())<#else>findAll()</#if>.stream()
 <#if filters??><#list filters as f>
                 .filter(rm -> "${f.value?j_string}".equals(String.valueOf(rm.${f.accessor}())))
 </#list></#if>
                 .map(Row::of)
+<#if !search??>
                 .filter(row -> row.toString().toLowerCase().contains(text))
+</#if>
                 .toList());
     }
 </#if>
