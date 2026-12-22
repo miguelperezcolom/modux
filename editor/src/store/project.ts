@@ -278,11 +278,13 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
       id: rm.id,
       name: name(rm),
       aggregateId: str(rm.aggregateId),
+      modelId: str(rm.modelId),
     })) as ReadModelRef[],
     queryServices: store.all('queryServices').filter(owns).map((qs) => ({
       id: qs.id,
       name: name(qs),
-      operations: nestedNamed(qs.operations),
+      operations: (Array.isArray(qs.operations) ? (qs.operations as Element[]) : [])
+        .map((o) => ({ id: o.id, name: name(o), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId) })),
     })),
     scheduledTriggers: store.all('scheduledTriggers').filter(owns).map((t) => ({
       id: t.id,
@@ -324,7 +326,7 @@ function useCase(uc: Element): UseCaseRef {
   };
 }
 
-const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event) });
+const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event), modelId: str(event.modelId) });
 
 const aggregate = (agg: Element, owner: OwnerIndex): AggregateRef => ({
   id: agg.id,

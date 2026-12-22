@@ -20,6 +20,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   'value-object': 'DataObject',
   'read-model': 'DataObject',
   invariant: 'Constraint',
+  operation: 'BusinessFunction',
   policy: 'ApplicationFunction',
   event: 'ApplicationEvent',
   'integration-event': 'ApplicationEvent',
@@ -59,6 +60,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   // modux kinds reached from the catalog
   system: 'ApplicationComponent',
   'query-service': 'ApplicationService',
+  'query-operation': 'ApplicationService',
   model: 'DataObject',
   'content-type': 'DataObject',
   enum: 'DataObject',

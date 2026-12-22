@@ -19,6 +19,15 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
     init: (c) => ({ boundedContextId: c.boundedContextId, operations: [] }),
   }),
 
+  /** One question the service answers: a page of rows until it is told otherwise. */
+  'add-query-operation': (store, command) => {
+    const service = store.get('queryServices', String(command.queryServiceId));
+    if (!service) throw new CommandError(t('store.error.unknownKind', { kind: 'queryServices', id: String(command.queryServiceId) }));
+    const operations = nested(service.operations), id = String(command.id);
+    if (operations.some((o) => o.id === id)) return;
+    store.patch('queryServices', service.id, { operations: [...operations, { id, name: command.name, cardinality: 'Page' }] });
+  },
+
   'remove-query-service': (store, command) => {
     const id = String(command.id);
     const consumed = store.all('useCases').some((uc) =>
@@ -92,6 +101,18 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
       sourceExternalTableId: command.externalTableId ?? null,
     });
     store.addToList('boundedContexts', owner.id, 'projectionIds', id);
+  },
+
+  /** The projection reacts to an event: one handler per event. */
+  'add-projection-event': (store, command) => {
+    const id = String(command.id), eventId = String(command.eventId);
+    const projection = store.get('projections', id);
+    if (!projection) throw new CommandError(t('store.error.unknownKind', { kind: 'projections', id }));
+    const event = store.get('domainEvents', eventId);
+    if (!event) throw new CommandError(t('store.unknown.domainEvent', { id: eventId }));
+    const handlers = nested(projection.handlers);
+    if (handlers.some((h) => h.domainEventId === eventId)) return;
+    store.patch('projections', id, { handlers: [...handlers, { id: `on-${eventId}`, name: `on${event.name ?? eventId}`, type: 'Upsert', domainEventId: eventId }] });
   },
 
   'remove-projection': (store, command) => {

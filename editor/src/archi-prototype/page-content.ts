@@ -65,9 +65,9 @@ export function fireFrom(m: ModuxModel, page: UiPageRef, useCaseId: string): Mod
 /** The page shows a model in a form, or a query service in a list. */
 export const showModel = (page: UiPageRef, modelId: string): ModuxCommand[] =>
   (page.content?.length ? place(page.id, 'form', { modelId }) : [{ kind: 'set-page-model', pageId: page.id, modelId }]);
-export function listFrom(m: ModuxModel, page: UiPageRef, queryServiceId: string): ModuxCommand[] {
+export function listFrom(m: ModuxModel, page: UiPageRef, queryServiceId: string, queryOperationId?: string): ModuxCommand[] {
   if (page.type === 'CRUD') return [{ kind: 'set-page-listing', pageId: page.id, queryServiceId }];
-  const operation = m.boundedContexts.flatMap((c) => c.queryServices ?? []).find((q) => q.id === queryServiceId)?.operations?.[0]?.id;
+  const operation = queryOperationId ?? m.boundedContexts.flatMap((c) => c.queryServices ?? []).find((q) => q.id === queryServiceId)?.operations?.[0]?.id;
   return [...intoContent(m, page), ...place(page.id, 'listing', { queryServiceId, queryOperationId: operation ?? null })];
 }
 

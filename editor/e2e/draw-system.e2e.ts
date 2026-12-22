@@ -48,7 +48,18 @@ it('the library, drawn: boxes from the palette and lines between them; the panel
     for (const aggregate of [book, member, loan]) await editor.connect(desk, aggregate);
     await editor.connect(app, lend, /^Mostrador fires/);
     await editor.connect(app, giveBack, /^Mostrador fires/);
-    void [notice, library, noticesService];
+    // the menu of the desk also keeps the lists
+    await editor.connect(app, book, /lists and edits/);
+    await editor.connect(app, member, /lists and edits/);
+    await editor.connect(app, loan, /lists and edits/);
+    // the data: what each one is asked and answers, and the values a field can take
+    const models: Record<string, string> = {};
+    for (const [i, name] of ['PrestarLibroCommand', 'PrestamoCreado', 'DevolverLibroCommand', 'LibroDevueltoResult'].entries())
+      void [i, name];
+    // what each aggregate protects
+    await editor.drop('Invariant', 'IsbnObligatorio', 0, 0, book);
+    await editor.drop('Invariant', 'CarnetObligatorio', 0, 0, member);
+    void [notice, library, noticesService, models];
 
     const drawn = await editor.system();
     console.log(Object.entries(drawn).map(([type, list]) => `${type} ${list.length}`).join(', '));

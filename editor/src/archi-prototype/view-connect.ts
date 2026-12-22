@@ -5,6 +5,7 @@
  */
 import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel } from '../model.js';
+import { catalogEntries } from './catalog.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import { fireFrom, listFrom, screenFor, showModel } from './page-content.js';
 import { flatMenu } from './view-lines.js';
@@ -25,6 +26,12 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     useCase: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])],
     query: contexts.flatMap((c) => c.queryServices ?? []),
     event: contexts.flatMap((c) => [...(c.domainEvents ?? []), ...(c.applicationEvents ?? [])]),
+    aggregate: m.aggregates, projection: m.projections,
+    queryOperation: contexts.flatMap((c) => c.queryServices ?? []).flatMap((q) => q.operations ?? []),
+    apiOperation: (m.apis ?? []).flatMap((a) => a.operations),
+    // whether a context has them yet or not
+    domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
+    readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
   } as Record<string, { id: string }[] | undefined>;
   const is = (kind: string, id: string) => (sets[kind] ?? []).some((x) => x.id === id);
   /** The pair in either direction: who is `a` and who is `b`, however it was traced. */
@@ -65,10 +72,25 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     offer('menu-screen', 'archi.connect.screen', app, uc, ...screenFor(m, uc.id, app.id, item).commands);
     if (!item) offer('menu-use-case', 'archi.connect.fires', app, uc, ...entry(app, uc, (itemId) => ({ kind: 'set-menu-use-case', appId: app.id, itemId, useCaseId: uc.id })));
   }
+  // its listing and its forms
+  if ((p = pair('app', 'aggregate'))) {
+    const [app, agg] = p;
+    offer('menu-aggregate', 'archi.connect.manages', app, agg, ...entry(app, agg, (itemId) => ({ kind: 'set-menu-aggregate', appId: app.id, itemId, aggregateId: agg.id }) as ModuxCommand));
+  }
   if ((p = pair('page', 'useCase'))) offer('page-button', 'archi.connect.fires', p[0], p[1], ...fireFrom(m, m.pages!.find((x) => x.id === p![0].id)!, p[1].id));
   if ((p = pair('page', 'model'))) offer('page-model', 'archi.connect.shows', p[0], p[1], ...showModel(m.pages!.find((x) => x.id === p![0].id)!, p[1].id));
   if ((p = pair('app', 'model'))) offer('app-model', 'archi.connect.shows', p[0], p[1], { kind: 'set-app-model', appId: p[0].id, modelId: p[1].id });
   if ((p = pair('query', 'page'))) offer('page-listing', 'archi.connect.lists', p[0], p[1], ...listFrom(m, m.pages!.find((x) => x.id === p![1].id)!, p[0].id));
+  // one query in particular: in a page, in the menu, behind an operation of an API
+  const serviceOf = (operationId: string) => contexts.flatMap((c) => c.queryServices ?? []).find((q) => (q.operations ?? []).some((o) => o.id === operationId))!.id;
+  if ((p = pair('queryOperation', 'page')))
+    offer('page-listing', 'archi.connect.lists', p[0], p[1], ...listFrom(m, m.pages!.find((x) => x.id === p![1].id)!, serviceOf(p[0].id), p[0].id));
+  if ((p = pair('app', 'queryOperation'))) {
+    const [app, q] = p;
+    offer('menu-query', 'archi.connect.shows', app, q, ...entry(app, q, (itemId) => ({ kind: 'set-menu-query-operation', appId: app.id, itemId, queryServiceId: serviceOf(q.id), queryOperationId: q.id }) as ModuxCommand));
+  }
+  if ((p = pair('apiOperation', 'queryOperation')))
+    offer('api-query', 'archi.connect.answersWith', p[0], p[1], { kind: 'set-api-operation-query', apiId: m.apis!.find((a) => a.operations.some((o) => o.id === p![0].id))!.id, id: p[0].id, queryOperationId: p[1].id });
   if ((p = pair('mockup', 'page'))) offer('mockup-page', 'archi.connect.mockupOf', p[0], p[1], { kind: 'set-mockup-page', id: p[0].id, pageId: p[1].id });
   if ((p = pair('page', 'group'))) offer('page-group', 'archi.connect.shows', p[0], p[1], { kind: 'add-page-bar-group', pageId: p[0].id, id: p[1].id, bar: 'toolbar' } as ModuxCommand);
   if ((p = pair('group', 'useCase'))) {
@@ -85,6 +107,23 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     offer('uc-input', 'archi.connect.input', p[0], p[1], { kind: 'set-use-case-contract', id: p[0].id, inputModelId: p[1].id });
     offer('uc-output', 'archi.connect.output', p[0], p[1], { kind: 'set-use-case-contract', id: p[0].id, outputModelId: p[1].id });
   }
+  const set = (type: string, id: string, field: string, value: string): ModuxCommand => ({ kind: 'set-element-field', type, id, path: [field], value });
+  if ((p = pair('domainEvent', 'model'))) offer('event-model', 'archi.connect.carries', p[0], p[1], set('domainEvents', p[0].id, 'modelId', p[1].id));
+  if ((p = pair('readModel', 'model'))) offer('read-model-model', 'archi.connect.shapedBy', p[0], p[1], set('readModels', p[0].id, 'modelId', p[1].id));
+  // a query is asked with a model, and its rows have the shape of what it reads
+  const ofQuery = (q: string, field: string, value: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: serviceOf(q), path: ['operations', q, field], value });
+  if ((p = pair('queryOperation', 'model'))) {
+    offer('query-output', 'archi.connect.output', p[0], p[1], ofQuery(p[0].id, 'outputModelId', p[1].id));
+    offer('query-input', 'archi.connect.input', p[0], p[1], ofQuery(p[0].id, 'inputModelId', p[1].id));
+  }
+  for (const kind of ['readModel', 'aggregate']) if ((p = pair('queryOperation', kind))) {
+    const from = [...contexts.flatMap((c) => c.readModels ?? []), ...(m.aggregates ?? [])].find((x) => x.id === p![1].id);
+    if (from?.modelId) offer('query-reads', 'archi.connect.reads', p[0], p[1], ofQuery(p[0].id, 'outputModelId', from.modelId));
+  }
+  // a projection reads events or the state of an aggregate, and writes a read model
+  if ((p = pair('projection', 'readModel'))) offer('projection-writes', 'archi.connect.writes', p[0], p[1], set('projections', p[0].id, 'readModelId', p[1].id));
+  if ((p = pair('projection', 'aggregate'))) offer('projection-reads', 'archi.connect.reads', p[0], p[1], set('projections', p[0].id, 'sourceAggregateId', p[1].id));
+  if ((p = pair('domainEvent', 'projection'))) offer('projection-event', 'archi.connect.updates', p[0], p[1], { kind: 'add-projection-event', id: p[1].id, eventId: p[0].id });
   const field = (type: string) => {
     const fieldId = newId('f');
     const name = tgt.label.charAt(0).toLowerCase() + tgt.label.slice(1).replace(/\s+/g, '');

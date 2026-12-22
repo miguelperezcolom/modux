@@ -123,3 +123,59 @@ describe('the domain an address hangs from', () => {
     expect(hostOf('HTTPS://Shop.Acme.com:8443/x?y')).toBe('shop.acme.com');
   });
 });
+
+describe('what is inside an aggregate, and what is read from it, is drawn too', () => {
+  const run = (s: ModelStore, ...commands: ModuxCommand[]) => commands.forEach((c) => apply(s, c));
+
+  it('an invariant and an operation are boxes of their own, composed by their aggregate', () => {
+    const s = shop();
+    run(s, { kind: 'add-loose-element', id: 'inv', name: 'Paid once', elementType: 'invariant' }, { kind: 'adopt-loose-element', id: 'inv', ownerId: 'order' });
+    const m = project(s);
+    expect(catalogEntries(m).filter((e) => e.ownerId === 'order').map((e) => `${e.kind} ${e.label}`)).toEqual(['invariant Paid once', 'operation pay']);
+    for (const id of ['inv', 'op']) expect(between(m, 'order', id)).toMatchObject([{ sourceId: 'order', targetId: id, kind: 'composition' }]);
+    run(s, { kind: 'rename-element', type: 'invariant', id: 'inv', name: 'Never twice' });
+    expect(s.get('aggregates', 'order')!.invariants).toMatchObject([{ id: 'inv', name: 'Never twice' }]);
+  });
+
+  it('a projection: the event it reacts to, the aggregate it reads and the read model it writes', () => {
+    const s = shop();
+    run(s, { kind: 'add-element', type: 'projections', id: 'proj', name: 'Orders' }, { kind: 'add-element', type: 'readModels', id: 'rm', name: 'OrderView' },
+      { kind: 'set-element-context', type: 'readModels', id: 'rm', boundedContextId: 'sales' });
+    trace(s, 'paid', 'proj', 'projection-event');
+    trace(s, 'proj', 'order', 'projection-reads');
+    trace(s, 'proj', 'rm', 'projection-writes');
+    trace(s, 'rm', 'm-line', 'read-model-model');
+    trace(s, 'paid', 'm-pay', 'event-model');
+    expect(s.get('projections', 'proj')).toMatchObject({ sourceAggregateId: 'order', readModelId: 'rm', handlers: [{ domainEventId: 'paid' }] });
+    const m = project(s);
+    for (const [a, b] of [['paid', 'proj'], ['proj', 'order'], ['proj', 'rm'], ['rm', 'm-line'], ['paid', 'm-pay']])
+      expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
+    lineRemoval(m, between(m, 'paid', 'm-pay')[0].id)!.forEach((c) => apply(s, c));
+    expect(between(project(s), 'paid', 'm-pay')).toEqual([]);
+  });
+
+  it('a query: what it reads, and the page, the menu and the API that answer with it', () => {
+    const s = shop();
+    run(s, { kind: 'add-query-service', id: 'qs', name: 'Queries', boundedContextId: 'sales' }, { kind: 'add-query-operation', queryServiceId: 'qs', id: 'q', name: 'pending' },
+      { kind: 'add-api', id: 'api', name: 'Api' }, { kind: 'add-api-operation', apiId: 'api', id: 'aop', name: 'PendingOrders' });
+    trace(s, 'q', 'order', 'query-reads');
+    trace(s, 'q', 'm-pay', 'query-input');
+    trace(s, 'q', 'orders', 'page-listing');
+    trace(s, 'app', 'q', 'menu-query');
+    trace(s, 'aop', 'q', 'api-query');
+    expect(s.get('queryServices', 'qs')!.operations).toEqual([{ id: 'q', name: 'pending', cardinality: 'Page', inputModelId: 'm-pay', outputModelId: 'm-order' }]);
+    expect(s.get('apis', 'api')!.operations).toMatchObject([{ targetQueryServiceId: 'qs', targetQueryOperationId: 'q', httpMethod: 'GET', path: '/pending-orders', responseModelId: 'm-order' }]);
+    const m = project(s);
+    expect(catalogEntries(m).find((e) => e.id === 'q')).toMatchObject({ kind: 'query-operation', ownerId: 'qs' });
+    for (const other of ['order', 'm-pay', 'orders', 'app', 'aop']) expect(between(m, 'q', other), other).toHaveLength(1);
+    expect(between(m, 'qs', 'aop'), 'through its service when it is not on the view').toHaveLength(1);
+    lineRemoval(m, between(m, 'q', 'aop')[0].id)!.forEach((c) => apply(s, c));
+    expect(between(project(s), 'q', 'aop')).toEqual([]);
+  });
+
+  it('an app lists and edits an aggregate from its menu', () => {
+    const s = shop();
+    trace(s, 'app', 'order', 'menu-aggregate');
+    expect(s.get('uiAdapters', 'app')!.menuItems).toMatchObject([{ label: 'Orders' }, { label: 'Order', aggregateId: 'order' }]);
+  });
+});

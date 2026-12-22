@@ -153,6 +153,14 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   // API operations: owned by their API (drawn composed by it when both are on the view).
   for (const api of m.apis ?? [])
     for (const op of api.operations ?? []) put({ id: op.id, kind: 'api-operation', label: op.name || op.id, ownerId: api.id });
+  // What an aggregate protects and what it does live inside it, and are drawn composed by it.
+  for (const { kind, owners } of [
+    { kind: 'invariant', owners: [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])] },
+    { kind: 'operation', owners: m.aggregates ?? [] },
+    { kind: 'query-operation', owners: m.boundedContexts.flatMap((bc) => bc.queryServices ?? []) },
+  ] as { kind: string; owners: { id: string }[] }[]) for (const owner of owners)
+    for (const el of (kind === 'invariant' ? (owner as { invariants?: { id: string; name: string }[] }).invariants : (owner as { operations?: { id: string; name: string }[] }).operations) ?? [])
+      put({ id: el.id, kind, label: el.name || el.id, ownerId: owner.id, renameType: kind });
   // ArchiMate elements with no modux concept: drawn as `am:<concept>`, so the relation matrix applies.
   for (const ae of m.archimateElements ?? [])
     put({ id: ae.id, kind: `am:${ae.concept}`, label: ae.name || ae.id, renameType: 'archimate-element' });

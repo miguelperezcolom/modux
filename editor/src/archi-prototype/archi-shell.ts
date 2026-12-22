@@ -70,6 +70,8 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'entity', defaultName: 'Entidad', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'value-object', defaultName: 'Value object', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'invariant', defaultName: 'Invariante', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'operation', defaultName: 'Operación', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'enum', defaultName: 'Enumerado', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'read-model', defaultName: 'Read model', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'model', defaultName: 'Modelo', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'code-table', defaultName: 'Tabla de códigos', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
@@ -80,6 +82,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'event', defaultName: 'Evento', layer: 'event', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'usecase', defaultName: 'Caso de uso', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
   { kind: 'query-service', defaultName: 'Query service', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'query-operation', defaultName: 'Consulta', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
   { kind: 'transformation', defaultName: 'Transformación', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
   { kind: 'custom-code', defaultName: 'Código propio', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
   { kind: 'service', defaultName: 'Servicio', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
@@ -133,7 +136,7 @@ const EXTRA_TOOLS: ElementTool[] = [
 /** Palette kind → the message key of its palette label. */
 const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   component: 'archi.element.context', aggregate: 'archi.element.aggregate', entity: 'archi.element.entity',
-  'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', 'read-model': 'archi.element.readModel',
+  'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', operation: 'archi.element.operation', 'query-operation': 'archi.element.queryOperation', enum: 'archi.kind.enum', 'read-model': 'archi.element.readModel',
   policy: 'archi.element.policy', event: 'archi.element.event', usecase: 'archi.element.useCase',
   service: 'archi.element.service', person: 'archi.element.actor', workflow: 'archi.element.workflow',
   'workflow-step': 'archi.element.workflowStep', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
@@ -162,7 +165,7 @@ function toolLabel(el: ElementTool): string {
 const KIND_LAYER: Record<string, LayerKey> = {
   component: 'context', area: 'context', system: 'context',
   event: 'event',
-  usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
+  operation: 'behavior', 'query-operation': 'behavior', usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
   workflow: 'orchestration', 'workflow-step': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
   api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', notification: 'api',
   gateway: 'external',
@@ -232,10 +235,22 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   // to explain, not to build
   note: (id, name) => ({ kind: 'add-note', id, name }),
   group: (id, name) => ({ kind: 'add-area', id, name }),
-  // It lives nested inside a parent: created loose (top-level) and adopted later by a composition edge.
+  // They live inside a parent: dropped on it (BOUND_NEST), or created loose and adopted later by a line.
   invariant: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'invariant' }),
+  operation: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'operation' }),
+  enum: (id, name) => ({ kind: 'add-element', type: 'enums', id, name }),
+  projector: (id, name) => ({ kind: 'add-element', type: 'projections', id, name }),
+  saga: (id, name) => ({ kind: 'add-element', type: 'sagas', id, name }),
   'read-model': (id, name) => ({ kind: 'add-element', type: 'readModels', id, name }),
   'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
+};
+
+/** Kinds that live inside another element: dropped on its box, they are born there, and drawn below it. */
+const BOUND_NEST: Partial<Record<string, { in: string[]; add(id: string, name: string, ownerId: string): Record<string, unknown> }>> = {
+  'api-operation': { in: ['api'], add: (id, name, apiId) => ({ kind: 'add-api-operation', apiId, id, name }) },
+  invariant: { in: ['aggregate', 'entity', 'value-object'], add: (id, name, ownerId) => ({ kind: 'add-invariant', ownerId, id, name }) },
+  'query-operation': { in: ['query-service'], add: (id, name, queryServiceId) => ({ kind: 'add-query-operation', queryServiceId, id, name }) },
+  operation: { in: ['aggregate'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
 };
 
 /** Kinds the model has no place for outside a bounded context: they are minted where they are dropped. */
@@ -263,7 +278,7 @@ function catalogKindLabel(kind: string): string {
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
   aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
   scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
-  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents',
+  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections',
 };
 
 /**
@@ -1193,16 +1208,18 @@ export class ArchiShell extends LitElement {
       // the default name follows the UI language (the user renames it anyway)
       const name = toolLabel(el);
       const concept = conceptOfKind(el.kind);
-      // An API operation only exists inside its API: dropped on an API box, it is added to it.
-      if (el.kind === 'api-operation') {
-        const api = this.scene.nodes.find((n) => n.kind === 'api' && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8);
-        if (!api) {
-          this.flash(t('archi.toast.dropOperationOnApi'));
-          return { id, label: toolLabel(el), kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
-        }
-        const name = toolLabel(el);
-        this.emit('modux-command', { command: { kind: 'add-api-operation', apiId: api.id, id, name } });
-        const at = { x: api.x, y: api.y + api.h / 2 + el.h / 2 + 30 };
+      const nest = BOUND_NEST[el.kind];
+      const parent = nest && this.scene.nodes.find((n) => nest.in.includes(n.kind) && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8);
+      // an API operation cannot wait for its API; an invariant or an operation can
+      if (!parent && nest && !BOUND_CREATE[el.kind]) {
+        this.flash(t(el.kind === 'api-operation' ? 'archi.toast.dropOperationOnApi' : 'archi.toast.dropQueryOnService'));
+        return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
+      }
+      if (nest && parent) {
+        this.emit('modux-command', { command: nest.add(id, name, parent.id) });
+        const wanted = { x: parent.x, y: parent.y + parent.h / 2 + el.h / 2 + 30, w: el.w, h: el.h };
+        // containers are around it, not in its way
+        const at = { x: wanted.x, y: freeInColumn(wanted, this.scene.nodes.filter((n) => !n.container), 10) };
         this.view = { members: [...this.view.members, { id, ...at, w: el.w, h: el.h }] };
         this.emit('view-changed', { view: this.view });
         this.pendingKinds.set(id, el.kind);
@@ -1501,7 +1518,7 @@ export class ArchiShell extends LitElement {
   /** What the palette offers to build with: over a real model, only what can actually be created on its own. */
   private paletteTools(): ElementTool[] {
     return ELEMENT_TOOLS.filter((el) => !conceptOfKind(el.kind)
-      && (!this.bound || el.kind === 'api-operation' || !!BOUND_CREATE[el.kind] || !!BOUND_CREATE_IN_CONTEXT[el.kind]));
+      && (!this.bound || !!BOUND_NEST[el.kind] || !!BOUND_CREATE[el.kind] || !!BOUND_CREATE_IN_CONTEXT[el.kind]));
   }
   private renderPalette() {
     const magicOn = this.tool.kind === 'connect' && this.tool.rel === null;

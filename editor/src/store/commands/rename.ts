@@ -94,6 +94,8 @@ const COMPANIONS: Record<string, (store: ModelStore, el: Element) => { type: str
 
 const NESTED: Record<string, Nested> = {
   'operation': { owners: ['aggregates'], list: 'operations' },
+  'query-operation': { owners: ['queryServices'], list: 'operations' },
+  'invariant': { owners: ['aggregates', 'valueObjects', 'entities'], list: 'invariants' },
   'api-operation': { owners: ['apis'], list: 'operations' },
   'external-table': { owners: ['externalSystems'], list: 'tables' },
   'mcp-server': { owners: ['externalSystems'], list: 'mcpServers' },

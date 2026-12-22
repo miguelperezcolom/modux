@@ -109,7 +109,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('published', a.publishedByExternalSystemId, a.id, 'composition');
     for (const o of a.operations ?? []) {
       line('op-impl', o.targetUseCaseId, o.id, 'realization', { remove: { kind: 'set-api-operation-target', apiId: a.id, id: o.id } });
-      line('op-query', o.targetQueryServiceId, o.id, 'realization');
+      line('op-query', o.targetQueryOperationId ?? o.targetQueryServiceId, o.id, 'realization', { remove: { kind: 'set-api-operation-query', apiId: a.id, id: o.id, queryOperationId: null } });
       if (!o.targetUseCaseId) line('op-ctx', o.targetBoundedContextId, o.id, 'realization', { remove: { kind: 'set-api-operation-target', apiId: a.id, id: o.id } });
     }
   }
@@ -172,6 +172,19 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   }
 
   // --- data -------------------------------------------------------------------------------------
+  const clear = (type: string, id: string): ModuxCommand => ({ kind: 'set-element-field', type, id, path: ['modelId'], value: undefined });
+  for (const bc of m.boundedContexts) {
+    for (const e of bc.domainEvents ?? []) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
+    // a query reads whatever has the shape of its rows: a read model, or the aggregate itself
+    for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) {
+      const set = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: q.id, path: ['operations', o.id, field], value: undefined });
+      line('query-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: set('inputModelId') });
+      line('query-out', o.id, o.outputModelId, 'access', { label: t('archi.edge.output'), remove: set('outputModelId') });
+      if (o.outputModelId) for (const from of [...m.boundedContexts.flatMap((c) => c.readModels ?? []), ...(m.aggregates ?? [])])
+        if (from.modelId === o.outputModelId) line('query-reads', o.id, from.id, 'access', { reads: true, remove: set('outputModelId') });
+    }
+    for (const r of bc.readModels ?? []) line('shaped-by', r.id, r.modelId, 'association', { label: t('archi.edge.state'), remove: clear('readModels', r.id) });
+  }
   // An aggregate IS its state model as far as the reader goes: what the model refers to, it refers to.
   for (const a of m.aggregates ?? []) line('state', a.id, a.modelId, 'association', { label: t('archi.edge.state') });
   for (const e of m.entities ?? []) line('state', e.id, e.modelId, 'association', { label: t('archi.edge.state') });
@@ -194,7 +207,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const app of m.uiApps ?? []) {
     for (const { item } of flatMenu(app.menuItems)) {
       const drop = { kind: 'remove-menu-item', appId: app.id, itemId: item.id, label: item.label } as ModuxCommand;
-      for (const id of [item.pageId, item.uiAdapterId, item.aggregateId, item.queryServiceId]) line('opens', app.id, id, 'association', { label: item.label, remove: drop });
+      for (const id of [item.pageId, item.uiAdapterId, item.aggregateId, item.queryOperationId ?? item.queryServiceId]) line('opens', app.id, id, 'association', { label: item.label, remove: drop });
     }
     line('opens', app.id, app.homePageId ?? app.homeAppId, 'association', { label: t('archi.edge.home'), remove: { kind: 'set-app-home-page', appId: app.id, pageId: null } });
     line('opens', app.id, app.headerPageId, 'association', { label: t('archi.edge.header'), remove: { kind: 'set-app-header-page', appId: app.id, pageId: null } });
@@ -215,7 +228,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     for (const n of flatContent(p.content)) {
       const set = (patch: Parameters<typeof setNode>[2]) => setNode({ pageId: p.id }, n, patch);
       line('shows', p.id, n.modelId, 'access', { reads: true, remove: set({ modelId: null }) });
-      line('lists', n.queryServiceId, p.id, 'serving', { label: t('archi.edge.lists'), remove: set({ queryServiceId: null, queryOperationId: null }) });
+      line('lists', n.queryOperationId ?? n.queryServiceId, p.id, 'serving', { label: t('archi.edge.lists'), remove: set({ queryServiceId: null, queryOperationId: null }) });
       line('opens', p.id, n.detailPageId, 'association', { label: t('archi.edge.detail'), remove: set({ detailPageId: null }) });
     }
   }
@@ -256,6 +269,7 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   const out = new Map<string, string>();
   for (const x of m.externalSystems) for (const el of [...(x.useCases ?? []), ...(x.tables ?? []), ...(x.mcpServers ?? [])]) out.set(el.id, x.id);
   for (const a of m.apis ?? []) for (const o of a.operations ?? []) out.set(o.id, a.id);
+  for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
   return out;
 }
 

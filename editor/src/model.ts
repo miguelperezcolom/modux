@@ -62,6 +62,8 @@ export interface UseCaseRef {
 export interface DomainEventRef {
   id: string;
   name: string;
+  /** The model it carries. */
+  modelId?: string;
   /** Born as a machine-made stub (a CRUD lifecycle event). */
   derived?: boolean;
 }
@@ -79,6 +81,8 @@ export interface DomainServiceRef {
 export interface ReadModelRef {
   id: string;
   name: string;
+  /** The model with its fields. */
+  modelId?: string;
   /** The aggregate this read model is a view of (optional). */
   aggregateId?: string;
 }
@@ -100,7 +104,7 @@ export interface QueryServiceRef {
   name: string;
   /** Born as a machine-made stub (a listing's derived query service). */
   derived?: boolean;
-  operations?: { id: string; name: string }[];
+  operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[];
 }
 
 /** Use case A consumes query service B (a CallQueryService step in A). */
