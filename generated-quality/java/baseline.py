@@ -4,44 +4,63 @@ can be lowered. Reads the reports the Maven plugins write in each module's targe
 
 Usage: python3 -I baseline.py OUT BASELINE [--write]   (--write records the current counts)
 """
+import html
 import json
 import pathlib
+import re
 import sys
-import xml.etree.ElementTree as ET
 from collections import Counter
 
 
 GENERATED_BY_OTHERS = "/target/generated-sources/"  # protoc, annotation processors: not templates
+
+# The reports are flat machine output (no DTD, no entities but the five predefined ones), so they are read
+# tag by tag instead of with an XML library: nothing in them is ever resolved or expanded.
+TAG = re.compile(r"""<(/?)([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(/?)>""")
+ATTR = re.compile(r"""([\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')""")
+
+
+def tags(report):
+    """(closing, local name, attributes) for every tag of an XML report; a DTD is refused."""
+    text = pathlib.Path(report).read_text(encoding="utf-8")
+    if "<!DOCTYPE" in text or "<!ENTITY" in text:
+        raise ValueError(f"{report}: unexpected DTD in a static-analysis report")
+    for m in TAG.finditer(text):
+        yield m.group(1) == "/", m.group(2).split(":")[-1], {k: html.unescape(d or q) for k, d, q in ATTR.findall(m.group(3))}
 
 
 def counts(out):
     found = Counter()
     where = {}
     for report in sorted(pathlib.Path(out).glob("*/out/*/**/target/spotbugsXml.xml")):
-        for bug in ET.parse(report).getroot().iter("BugInstance"):
-            key = "spotbugs:" + bug.get("type")
-            found[key] += 1
-            cls = bug.find("Class")
-            where.setdefault(key, cls.get("classname") if cls is not None else str(report))
+        key = None
+        for closing, name, attrs in tags(report):
+            if name == "BugInstance" and not closing:
+                key = "spotbugs:" + attrs["type"]
+                found[key] += 1
+            elif name == "BugInstance":
+                key = None
+            elif name == "Class" and not closing and key is not None:
+                where.setdefault(key, attrs.get("classname", str(report)))
     for report in sorted(pathlib.Path(out).glob("*/out/*/**/target/checkstyle-result.xml")):
-        for f in ET.parse(report).getroot().iter("file"):
-            if GENERATED_BY_OTHERS in f.get("name"):
-                continue
-            for error in f.iter("error"):
-                key = "checkstyle:" + error.get("source").rsplit(".", 1)[-1].removesuffix("Check")
-                found[key] += 1
-                where.setdefault(key, f.get("name").split("/src/main/java/")[-1] + ":" + error.get("line", "?"))
+        for key, location in file_violations(report, "error", lambda a: "checkstyle:" + a["source"].rsplit(".", 1)[-1].removesuffix("Check"), "line"):
+            found[key] += 1
+            where.setdefault(key, location)
     for report in sorted(pathlib.Path(out).glob("reports/static/*.pmd.xml")):
-        root = ET.parse(report).getroot()
-        ns = root.tag[: root.tag.index("}") + 1] if root.tag.startswith("{") else ""
-        for f in root.iter(ns + "file"):
-            if GENERATED_BY_OTHERS in f.get("name"):
-                continue
-            for v in f.iter(ns + "violation"):
-                key = "pmd:" + v.get("rule")
-                found[key] += 1
-                where.setdefault(key, f.get("name").split("/src/main/java/")[-1] + ":" + v.get("beginline", "?"))
+        for key, location in file_violations(report, "violation", lambda a: "pmd:" + a["rule"], "beginline"):
+            found[key] += 1
+            where.setdefault(key, location)
     return found, where
+
+
+def file_violations(report, element, key_of, line_attr):
+    """(rule key, file:line) for each <element> inside a <file name=...> of a Checkstyle or PMD report."""
+    current = None
+    for closing, name, attrs in tags(report):
+        if name == "file":
+            current = None if closing else attrs.get("name", "")
+        elif name == element and not closing and current is not None and GENERATED_BY_OTHERS not in current:
+            yield key_of(attrs), current.split("/src/main/java/")[-1] + ":" + attrs.get(line_attr, "?")
 
 
 def main():
