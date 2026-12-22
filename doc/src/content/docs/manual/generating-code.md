@@ -129,6 +129,30 @@ Generation also writes what the system **offers and exchanges**, from the same m
 
 They are regenerated with the code, so they cannot drift from it.
 
+### The IDP catalogue
+
+`docs/catalog.json` and `docs/catalog.md` also describe the system for an internal developer
+platform — derived from the model on every generation, never maintained by hand:
+
+- **services**: their owner (`owner`), description, port and the bounded contexts they deploy (with
+  the subdomain type);
+- **aggregates**: their fields (type, required, identifier, collection and data classification —
+  `PII`/`SENSITIVE` from `piiClassification`), invariants (of the aggregate and of its entities, with
+  the condition and the error message), lifecycle (state field, initial state, states and the
+  transitions with the command that makes each one), commands (the aggregate's operations: type,
+  input, output, the domain events they register) and the events they register;
+- **workflows**: the event or use case that starts them and the use cases they run;
+- **dependencies**: who depends on whom — `calls` (a use case calls another service's), `uses` (an
+  external system, through a gateway or an external use case), `consumes` (a subscription to a topic
+  another service publishes), `orchestrates` and `triggered-by` (a workflow and the services it runs
+  and starts from) and `context-map` (the relations of the context map).
+
+The existing keys (`project`, `apis`, `topics`) keep their shape; the new ones come next to them,
+with `catalogVersion`. The Markdown draws each lifecycle as a state diagram and the dependencies as
+a graph (Mermaid, which GitHub renders). The design and what comes next — read models, external
+systems, code tables, change log, scorecards, a browsable app — are in
+`docs/design/idp-catalog.md`.
+
 ## Test doubles
 
 `doubles/` holds a WireMock double per gateway (see [Gateways → Test doubles](/manual/gateways/#test-doubles)).
