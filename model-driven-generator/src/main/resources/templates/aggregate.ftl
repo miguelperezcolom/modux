@@ -13,6 +13,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 </#if><#if hasTime>import java.time.LocalTime;
 </#if><#if hasDateTime>import java.time.LocalDateTime;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
+</#if><#if (aggregate.dateRanges![])?has_content>import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.DateRange;
 </#if>import io.mateu.workflow.ddd.AggregateRoot;
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case}.vo.${aggregate.name}Id;
 <#list safeFields as field><#if field.type == "ValueObject">import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case}.vo.${field.name?cap_first};
@@ -184,6 +185,13 @@ checkInvariants();
     </#if>
     </#list>
     }
+
+</#list>
+<#list (aggregate.dateRanges![]) as range>
+/** «${range.label}» as one value: from ${range.name}From to ${range.name}To, both included. */
+public DateRange get${range.Name}() {
+    return DateRange.of(${range.name}From, ${range.name}To);
+}
 
 </#list>
 private void checkInvariants() {

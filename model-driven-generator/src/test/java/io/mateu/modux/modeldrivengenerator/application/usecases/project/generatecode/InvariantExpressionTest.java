@@ -40,4 +40,18 @@ class InvariantExpressionTest {
         assertThat(java("salida > entrada and")).isNull();                // incomplete
         assertThat(java("")).isNull();
     }
+
+    @Test
+    void todayIsTheBusinessDate() {
+        assertThat(InvariantExpression.toJava("entrada >= today", FIELDS, "BusinessDate.today()").orElse(null))
+                .isEqualTo("(this.entrada == null || this.entrada.compareTo(BusinessDate.today()) >= 0)");
+        assertThat(InvariantExpression.toJava("businessDate < salida", FIELDS, "BusinessDate.today()").orElse(null))
+                .isEqualTo("(this.salida == null || BusinessDate.today().compareTo(this.salida) < 0)");
+        // without a calendar: the server's date
+        assertThat(java("entrada >= today")).contains("java.time.LocalDate.now()");
+        // a field named today is that field
+        assertThat(InvariantExpression.toJava("entrada >= today", Map.of("entrada", "date", "today", "date"), "X").orElse(null))
+                .isEqualTo("(this.entrada == null || this.today == null || this.entrada.compareTo(this.today) >= 0)");
+        assertThat(java("adultos > today")).isNull();                     // types do not match
+    }
 }

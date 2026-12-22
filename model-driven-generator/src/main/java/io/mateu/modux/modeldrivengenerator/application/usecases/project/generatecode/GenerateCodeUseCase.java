@@ -87,7 +87,14 @@ import static io.mateu.modux.modeldrivengenerator.domain.shared.Json.*;
 @Slf4j
 public class GenerateCodeUseCase {
 
-    final ModelStore repository;
+    /** The model as stored. */
+    final ModelStore store;
+    /** The model as the generator sees it: a dateRange field is its two dates (X-09). */
+    private final ModelStore repository = DateRanges.expanding(this::rawStore);
+
+    private ModelStore rawStore() {
+        return store;
+    }
     final io.mateu.modux.modeldrivengenerator.application.usecases.project.registry.ImageRegistryResolver imageRegistryResolver;
     final FlowStoreMaterializer flowStoreMaterializer;
     final io.mateu.modux.modeldrivengenerator.application.usecases.model.view.ResolveViewClosureUseCase resolveViewClosureUseCase;
@@ -461,6 +468,37 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + bcPackageDir + "/application/out/ScopeContext.java");
                 createFile(boundedContextDir, scopeModel, "scope-context-request.ftl",
                         "src/main/java/" + bcPackageDir + "/infra/out/security/RequestScopeContext.java");
+            }
+        }
+        if (usesBusinessDate(boundedContext) || usesDateRanges(boundedContext)) {
+            var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
+            createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/domain/shared");
+            if (usesDateRanges(boundedContext)) {
+                createFile(boundedContextDir, boundedContextModel, "date-range.ftl",
+                        "src/main/java/" + bcPackageDir + "/domain/shared/DateRange.java");
+            }
+            if (usesBusinessDate(boundedContext)) {
+                // the date the business is on, per scope: TODAY, BUSINESS_DATE and «today» in rules (X-08)
+                var bdModel = new HashMap<String, Object>(boundedContextModel);
+                bdModel.put("scoped", needsScopeContext(boundedContext));
+                var prefix = capitalize(boundedContextSlug(boundedContext.name()));
+                bdModel.put("prefix", prefix);
+                createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/application/out");
+                createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/infra/out/persistence");
+                createFile(boundedContextDir, bdModel, "business-calendar.ftl",
+                        "src/main/java/" + bcPackageDir + "/domain/shared/BusinessCalendar.java");
+                createFile(boundedContextDir, bdModel, "business-date.ftl",
+                        "src/main/java/" + bcPackageDir + "/domain/shared/BusinessDate.java");
+                createFile(boundedContextDir, bdModel, "business-dates.ftl",
+                        "src/main/java/" + bcPackageDir + "/application/out/BusinessDates.java");
+                createFile(boundedContextDir, bdModel, "business-date-rolled.ftl",
+                        "src/main/java/" + bcPackageDir + "/application/out/BusinessDateRolled.java");
+                createFile(boundedContextDir, bdModel, "business-dates-stored.ftl",
+                        "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + prefix + "StoredBusinessDates.java");
+                createFile(boundedContextDir, bdModel, "business-date-entity.ftl",
+                        "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + prefix + "BusinessDateEntity.java");
+                createFile(boundedContextDir, bdModel, "business-date-repository.ftl",
+                        "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + prefix + "BusinessDateRepository.java");
             }
         }
         if (usesSequences(boundedContext)) {
@@ -1903,7 +1941,8 @@ public class GenerateCodeUseCase {
                                 switch (systemValue) {
                                     case "CURRENT_USER" -> { inputArgs.add("currentUser.username()"); usesCurrentUser = true; }
                                     case "NOW" -> inputArgs.add("java.time.LocalDateTime.now()");
-                                    case "TODAY" -> inputArgs.add("java.time.LocalDate.now()");
+                                    case "TODAY", "BUSINESS_DATE" -> inputArgs.add(businessDateCall(contextOfAggregate(step.aggregateId()), "today"));
+                                    case "BUSINESS_NOW" -> inputArgs.add(businessDateCall(contextOfAggregate(step.aggregateId()), "now"));
                                     case "SEQUENCE" -> {
                                         // one series per aggregate and field: «Numero.numero»
                                         var next = "sequences.next(\"" + callAgg.get("name") + "." + name + "\")";
@@ -2284,6 +2323,99 @@ public class GenerateCodeUseCase {
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
                 .flatMap(m -> m.fields() == null ? java.util.stream.Stream.empty() : m.fields().stream())
                 .anyMatch(f -> "SEQUENCE".equals(f.systemValue()));
+    }
+
+    private static final java.util.regex.Pattern TODAY_WORD = java.util.regex.Pattern.compile("(?i)\\b(today|businessDate)\\b");
+    private static final java.util.Set<String> BUSINESS_DATE_VALUES = java.util.Set.of("TODAY", "BUSINESS_DATE", "BUSINESS_NOW");
+
+    /**
+     * Whether the context needs the business date (X-08): an operation input with systemValue TODAY,
+     * BUSINESS_DATE or BUSINESS_NOW, or an invariant or precondition that says {@code today}.
+     */
+    private boolean usesBusinessDate(BoundedContextEntity boundedContext) {
+        var aggregates = (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
+                .flatMap(id -> repository.findById(id, AggregateEntity.class).stream()).toList();
+        var inRules = aggregates.stream().anyMatch(a ->
+                (a.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : a.invariants()).stream()
+                        .flatMap(i -> i.conditions() == null ? java.util.stream.Stream.empty() : i.conditions().stream())
+                        .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
+                || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
+                        .anyMatch(o -> o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()));
+        return inRules || aggregates.stream()
+                .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
+                .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
+                .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
+                .flatMap(m -> m.fields() == null ? java.util.stream.Stream.empty() : m.fields().stream())
+                .anyMatch(f -> f.systemValue() != null && BUSINESS_DATE_VALUES.contains(f.systemValue()));
+    }
+
+    /** The bounded context that owns the aggregate. */
+    private BoundedContextEntity contextOfAggregate(String aggregateId) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream()
+                .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregateId))
+                .findFirst().orElseThrow(() -> new IllegalStateException("No bounded context lists " + aggregateId));
+    }
+
+    /** {@code pkg.ctx.domain.shared.BusinessDate.today()} (or {@code now()}) of the context. */
+    private String businessDateCall(BoundedContextEntity boundedContext, String method) {
+        var project = currentProject;
+        var pkg = project == null ? "" : project.packageName() + ".";
+        return pkg + boundedContextSlug(boundedContext.name()) + ".domain.shared.BusinessDate." + method + "()";
+    }
+
+    /** Whether one of the context's aggregates has a dateRange field (X-09). */
+    private boolean usesDateRanges(BoundedContextEntity boundedContext) {
+        return (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
+                .flatMap(id -> store.findById(id, AggregateEntity.class).stream())
+                .anyMatch(a -> !rangesOf(a).isEmpty());
+    }
+
+    /** The aggregate's dateRange fields, as its model declares them. */
+    private List<ModelFieldEntity> rangesOf(AggregateEntity aggregate) {
+        if (aggregate == null || aggregate.modelId() == null) return List.of();
+        return DateRanges.rangesOf(store.findById(aggregate.modelId(), ModelEntity.class).orElse(null));
+    }
+
+    /**
+     * The aggregate's date ranges ({@code dateRanges}: name, Name, label) and the no-overlap rules
+     * among its invariants ({@code noOverlaps}: range, Range, within [{name, Name}], message).
+     */
+    private void putDateRanges(AggregateEntity aggregate, Map<String, Object> map) {
+        var ranges = new ArrayList<Map<String, Object>>();
+        for (var r : rangesOf(aggregate)) {
+            ranges.add(Map.of("name", r.name(), "Name", capitalize(r.name()),
+                    "label", r.label() == null || r.label().isBlank() ? r.name() : r.label()));
+        }
+        map.put("dateRanges", ranges);
+        // the overlap queries and rules live in the persistence adapter: not for an event-sourced one
+        map.put("rangeQueries", isEventSourced(aggregate) ? List.of() : ranges);
+        var names = ranges.stream().map(r -> (String) r.get("name")).collect(java.util.stream.Collectors.toSet());
+        var fieldNames = new java.util.HashSet<String>();
+        if (map.get("fields") instanceof List<?> fields) {
+            for (var f : fields) if (f instanceof Map<?, ?> fm) fieldNames.add(String.valueOf(fm.get("name")));
+        }
+        var rules = new ArrayList<Map<String, Object>>();
+        for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
+            for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
+                if (c.custom()) continue;
+                var rule = DateRanges.noOverlap(c.expression()).orElse(null);
+                if (rule == null) continue;
+                if (!names.contains(rule.range()) || !fieldNames.containsAll(rule.within())) {
+                    log.warn("Invariant '{}' of {}: '{}' names a range or a field the aggregate does not have; not generated",
+                            inv.name(), aggregate.name(), c.expression());
+                    continue;
+                }
+                var message = c.errorMessage() != null && !c.errorMessage().isBlank() ? c.errorMessage() : inv.name() + ": " + c.expression();
+                rules.add(Map.of("range", rule.range(), "Range", capitalize(rule.range()),
+                        "within", rule.within().stream().map(w -> Map.of("name", w, "Name", capitalize(w))).toList(),
+                        "message", message.replace("\\", "\\\\").replace("\"", "\\\"")));
+            }
+        }
+        if (isEventSourced(aggregate) && !rules.isEmpty()) {
+            log.warn("{} is event-sourced: its no-overlap rules are not generated", aggregate.name());
+            rules.clear();
+        }
+        map.put("noOverlaps", rules);
     }
 
     /** Whether the deployment declares an email provider: then the services can send email (MailSender). */
@@ -3995,6 +4127,16 @@ public class GenerateCodeUseCase {
                 seqTable.put("name", boundedContext.name().toLowerCase().replaceAll("[^a-z0-9]", "") + "_sequence");
                 seqTable.put("columns", seqColumns);
                 tables.add(seqTable);
+            }
+            // the business date of each scope (X-08), when the context reads it
+            if (usesBusinessDate(boundedContext)) {
+                var bdColumns = new ArrayList<Map<String, Object>>();
+                bdColumns.add(column("scope", "varchar(255)", true));
+                bdColumns.add(column("business_date", "date", false));
+                var bdTable = new HashMap<String, Object>();
+                bdTable.put("name", boundedContextSlug(boundedContext.name()) + "_business_date");
+                bdTable.put("columns", bdColumns);
+                tables.add(bdTable);
             }
         }
 
@@ -6573,13 +6715,22 @@ public class GenerateCodeUseCase {
      * The invariant conditions written as comparisons (option A, spec-driven completion): checked by
      * the generated aggregate itself. The rest stay for the developer's hook.
      */
-    private List<Map<String, Object>> modeledChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
+    private List<Map<String, Object>> modeledChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap, String today) {
         var types = plainFieldTypesOf(aggregateMap);
         var checks = new java.util.ArrayList<Map<String, Object>>();
+        // a date range ends on or after it starts (either side may be open)
+        for (var range : rangesOf(aggregate)) {
+            var from = "this." + range.name() + DateRanges.FROM;
+            var to = "this." + range.name() + DateRanges.TO;
+            var label = range.label() == null || range.label().isBlank() ? range.name() : range.label();
+            checks.add(Map.of("java", "(" + from + " == null || " + to + " == null || !" + to + ".isBefore(" + from + "))",
+                    "expression", range.name() + " ends on or after it starts",
+                    "message", (label + ": the end is before the start").replace("\\", "\\\\").replace("\"", "\\\"")));
+        }
         for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
             for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
                 if (c.custom()) continue;
-                InvariantExpression.toJava(c.expression(), types).ifPresent(java -> {
+                InvariantExpression.toJava(c.expression(), types, today).ifPresent(java -> {
                     var message = c.errorMessage() != null && !c.errorMessage().isBlank() ? c.errorMessage()
                             : inv.name() + ": " + c.expression();
                     checks.add(Map.of("java", java, "expression", c.expression(),
@@ -6609,7 +6760,7 @@ public class GenerateCodeUseCase {
      * Option A for operations: per operation name, its preconditions; those written as comparisons
      * over the aggregate's fields carry their Java check ({@code java}), the rest stay TODOs.
      */
-    private Map<String, List<Map<String, Object>>> modeledPreconditions(AggregateEntity aggregate, Map<String, Object> aggregateMap) {
+    private Map<String, List<Map<String, Object>>> modeledPreconditions(AggregateEntity aggregate, Map<String, Object> aggregateMap, String today) {
         var types = plainFieldTypesOf(aggregateMap);
         var out = new HashMap<String, List<Map<String, Object>>>();
         for (var op : aggregate.operations() == null ? List.<OperationEntity>of() : aggregate.operations()) {
@@ -6620,7 +6771,7 @@ public class GenerateCodeUseCase {
                 if (text.isEmpty()) continue;
                 var entry = new HashMap<String, Object>();
                 entry.put("text", text.replace("\n", " "));
-                InvariantExpression.toJava(text, types).ifPresent(java -> {
+                InvariantExpression.toJava(text, types, today).ifPresent(java -> {
                     entry.put("java", java);
                     entry.put("message", (op.name() + ": " + text).replace("\\", "\\\\").replace("\"", "\\\""));
                 });
@@ -6648,8 +6799,9 @@ public class GenerateCodeUseCase {
         model.put("module", boundedContextToMap(boundedContext));
         var aggregateMap = aggregateToMap(aggregate);
         model.put("aggregate", aggregateMap);
-        model.put("modeledChecks", modeledChecks(aggregate, aggregateMap));
-        model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap));
+        var today = businessDateCall(boundedContext, "today");
+        model.put("modeledChecks", modeledChecks(aggregate, aggregateMap, today));
+        model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap, today));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change
         if (flowStoreMaterializer.stateProjections().isStateSource(aggregate.id())) {
@@ -6968,6 +7120,7 @@ public class GenerateCodeUseCase {
                 "slug", useCase.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));
         map.put("tableName", aggregateTableName(aggregate));
         putAccess(aggregate, map);
+        putDateRanges(aggregate, map);
 
         return map;
     }

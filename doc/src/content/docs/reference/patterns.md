@@ -270,7 +270,7 @@ Beyond answering when called, an agent can **react**: dragging a domain or appli
 
 ## Authorization: roles and access policies
 
-Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* authorization — which rows a subject may see — bounded contexts declare **access policies** (ABAC-lite): a boolean expression over `subject.*` (token claims) and `resource.*` (row fields), e.g. `subject.hotelId == resource.hotelId`. This is the row-level security that enterprise apps otherwise hand-roll.
+Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* authorization — which rows a subject may see — bounded contexts declare **access policies** (ABAC-lite): a boolean expression over `subject.*` (token claims) and `resource.*` (row fields), e.g. `subject.branchId == resource.branchId`. This is the row-level security that enterprise apps otherwise hand-roll.
 
 ---
 

@@ -221,19 +221,43 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         );
     }
 
+<#list (aggregate.rangeQueries![]) as range>
+    @Override
+    public List<${aggregate.name}> findOverlapping${range.Name}(java.time.LocalDate from, java.time.LocalDate to) {
+        return overlapping${range.Name}(from, to).stream()<#if guarded>.filter(access::visible)</#if><#if dataAccess != "JPA" && childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain).toList();
+    }
+
+    /** An open end reaches as far as a database date goes. */
+    private List<${aggregate.name}Entity> overlapping${range.Name}(java.time.LocalDate from, java.time.LocalDate to) {
+        return repository.findOverlapping${range.Name}(from != null ? from : java.time.LocalDate.of(1, 1, 1),
+                to != null ? to : java.time.LocalDate.of(9999, 12, 31));
+    }
+
+</#list>
     @Override
     public ${aggregate.name}Id save(${aggregate.name} domain) {
-<#if guarded>
+<#if guarded || (aggregate.noOverlaps![])?has_content>
         var entity = toEntity(domain);
+</#if>
+<#if guarded>
         // an existing row keeps its scope and must be within reach; a new one gets the caller's
         access.prepare(entity, entity.getId() == null ? null : repository.findById(entity.getId()).orElse(null));
 </#if>
+<#list (aggregate.noOverlaps![]) as rule>
+        // invariant: no two rows<#list rule.within as w><#if w?is_first> of the same </#if>${w.name}<#sep>, </#list><#if guarded> in the same scope</#if> overlap in ${rule.range}
+        if (overlapping${rule.Range}(entity.get${rule.Range}From(), entity.get${rule.Range}To()).stream()
+                .anyMatch(other -> !java.util.Objects.equals(other.getId(), entity.getId())<#list rule.within as w>
+                        && java.util.Objects.equals(other.get${w.Name}(), entity.get${w.Name}())</#list><#if guarded>
+                        && java.util.Objects.equals(other.scope(), entity.scope())</#if>)) {
+            throw ${project.packageName}.application.BusinessRuleException.conflict("${rule.message}");
+        }
+</#list>
 <#if dataAccess == "JPA">
-        var saved = repository.save(<#if guarded>entity<#else>toEntity(domain)</#if>);
+        var saved = repository.save(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
 <#else>
         // reads go through JDBC, not the persistence context: flush now, so a read later in this
         // same transaction (save, then findById) sees what was just written
-        var saved = repository.saveAndFlush(<#if guarded>entity<#else>toEntity(domain)</#if>);
+        var saved = repository.saveAndFlush(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
 </#if>
         var id = new ${aggregate.name}Id(saved.getId());
 <#if stateTopic??>

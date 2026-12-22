@@ -79,7 +79,7 @@ subject may see or act on — ABAC-lite, declared as a boolean expression over s
 and resource attributes:
 
 ```
-subject.hotelId == resource.hotelId
+subject.branchId == resource.branchId
 ```
 
 On an aggregate (`appliesToId`) it is compiled into the predicate every read and write of
