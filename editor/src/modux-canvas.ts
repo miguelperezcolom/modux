@@ -836,6 +836,26 @@ export class ModuxCanvas extends LitElement {
     this._zoomBehavior.scaleBy(select(svgEl), factor);
   }
 
+  /**
+   * Pan just enough for a node to be in sight, keeping the zoom — for when the canvas shrinks under
+   * it. A node already in sight, or larger than the canvas, moves nothing.
+   */
+  reveal(id: string, margin = 16): void {
+    const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
+    const node = this.scene.nodes.find((n) => n.id === id);
+    if (!svgEl || !node || !this._zoomBehavior) return;
+    const rect = this.getBoundingClientRect();
+    const { x: tx, y: ty, k } = this._t;
+    const shift = (centre: number, size: number, available: number) => {
+      const lo = centre - (size * k) / 2 - margin, hi = centre + (size * k) / 2 + margin;
+      if (hi - lo > available) return 0;
+      return lo < 0 ? -lo : hi > available ? available - hi : 0;
+    };
+    const dx = shift(tx + k * node.x, node.w, rect.width);
+    const dy = shift(ty + k * node.y, node.h, rect.height);
+    if (dx || dy) select(svgEl).call(this._zoomBehavior.transform, zoomIdentity.translate(tx + dx, ty + dy).scale(k));
+  }
+
   /** Client coordinates → scene coordinates (undo pan/zoom). */
   private toScene(e: PointerEvent | MouseEvent): { x: number; y: number } {
     const rect = this.getBoundingClientRect();
