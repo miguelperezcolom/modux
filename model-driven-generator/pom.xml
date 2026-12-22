@@ -39,6 +39,8 @@
     </developers>
 
     <properties>
+        <!-- JaCoCo puts its agent here when it runs; the surefire configurations below include it -->
+        <argLine/>
         <java.version>21</java.version>
     </properties>
     <dependencyManagement>
@@ -172,6 +174,7 @@
                     <excludedGroups>e2e</excludedGroups>
                     <!-- google-java-format needs access to jdk.compiler internals -->
                     <argLine>
+                        @{argLine}
                         --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
                         --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
                         --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
@@ -329,6 +332,7 @@
                             <excludedGroups>none</excludedGroups>
                             <groups>e2e</groups>
                             <argLine>
+                                @{argLine}
                                 --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
                                 --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
                                 --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
