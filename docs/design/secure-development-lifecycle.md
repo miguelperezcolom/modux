@@ -27,7 +27,7 @@ What users read: [Security](https://modux.mateu.io/reference/security/),
 | SCA | `dependabot.yml` (maven, npm, gradle, actions); `dependency-review.yml` (high+, licence allow-list) |
 | Secrets | Secret scanning + push protection on |
 | Containers / IaC | `Dockerfile`, `deploy/chart/modux` (Helm) — **not scanned** |
-| Release integrity | GPG on Maven Central; CycloneDX SBOM of the generator and the Maven plugin; `actions/attest-build-provenance` for the jars and the IntelliJ plugin zip (`release.yml`); no `SHA256SUMS`; IntelliJ plugin not author-signed |
+| Release integrity | `release.yml` is wired for GPG signing on Maven Central, a CycloneDX SBOM of the generator and the Maven plugin, and `actions/attest-build-provenance` for the jars and the IntelliJ plugin zip — **but no published release carries them** (v0.6.8 has only the plugin zip) and Modux is not on Central yet; no `SHA256SUMS`; IntelliJ plugin not author-signed |
 | Workflow hygiene | All actions pinned by SHA; all workflows declare a top-level `permissions:`; `release.yml` grants `contents: write` at workflow level; repository default token read-only |
 | Repository | **`main` is not protected** (no required checks, force push possible); no CODEOWNERS |
 | Runners | One self-hosted Hetzner runner for same-repository events only (`ci.yml` routes forks to `ubuntu-latest`); fork PRs need approval |
@@ -40,7 +40,7 @@ What users read: [Security](https://modux.mateu.io/reference/security/),
 
 | PO.1 | PO.2 | PO.3 | PO.4 | PO.5 | PS.1 | PS.2 | PS.3 | PW.1 | PW.2 | PW.4 | PW.5 | PW.6 | PW.7 | PW.8 | PW.9 | RV.1 | RV.2 | RV.3 | Mean |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| 1 | 1 | 2 | 1 | 2 | 1 | 2 | 2 | 1 | 1 | 2 | 1 | 1 | 2 | 1 | 1 | 2 | 1 | 1 | **1.4** |
+| 1 | 1 | 2 | 1 | 2 | 1 | 1 | 1 | 1 | 1 | 2 | 1 | 1 | 2 | 1 | 1 | 2 | 1 | 1 | **1.3** |
 
 Modux scores lowest of the three for two reasons. Its repository is unprotected, and it has no security
 requirements or threat model for what it generates. A template defect is copied into every generated
@@ -60,7 +60,7 @@ Numbers in brackets refer to the canonical top 10.
 | M6 | P1 | Adversarial-model test suite: models whose names, texts and expressions read as Java, SQL, YAML, HTML or paths; generated output must compile and stay inert | us | Suite in CI; part of the generated-code plan |
 | M7 | P1 | Fuzzing: the model loader (YAML), the importers (OpenAPI, AsyncAPI and the others in `manual/importers`), and the expression compilers, with Jazzer [10] | us | Nightly targets, corpus in repo |
 | M8 | P1 | Semgrep + SpotBugs/FindSecBugs, report-only then gate [6] | us | SARIF in code scanning |
-| M9 | P1 | `SHA256SUMS` on releases; SBOM for the IntelliJ plugin and the editor bundle | us | Release assets |
+| M9 | P1 | Cut a release with the current `release.yml` and publish to Maven Central, so signatures, SBOM and provenance exist on a published version; then `SHA256SUMS` and SBOMs for the IntelliJ plugin and the editor bundle | us + owner (Central secrets) | `gh attestation verify` passes on the release assets |
 | M10 | P1 | Threat model per feature (template: [`threat-model-template.md`](threat-model-template.md)); a threat model of the generated applications in the SDL page [5] | us | Section in the SDL page |
 | M11 | P1 | Stored-XSS browser test for the editor (model content rendered in the graphical editor and webviews) | us | Playwright journey with a control |
 | M12 | P2 | IntelliJ plugin author signature | owner (certificate) | `verifyPluginSignature` in release |

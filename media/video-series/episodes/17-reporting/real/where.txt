@@ -1,0 +1,9 @@
+## Reporting a vulnerability
+
+Please **do not open a public issue**. Report it privately through GitHub's private
+vulnerability reporting:
+<https://github.com/miguelperezcolom/modux/security/advisories/new>
+
+Include the affected component (generator server, Maven plugin, IntelliJ plugin, editor,
+generated code), steps to reproduce, the version or commit, and your view of the impact.
+

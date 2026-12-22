@@ -40,8 +40,8 @@ security of generated code, and what to check after regenerating.
    vulnerability appears in a public branch, issue or chat before the fixed release is out.
 2. **Neutral changes.** The fix reaches the public repository in a release pull request. Its commit
    messages describe the new behaviour, not the attack.
-3. **Release, then advisory.** The fixed version is published (Maven Central and the JetBrains
-   Marketplace). Then a GitHub security advisory is published. It names the affected and fixed versions, the
+3. **Release, then advisory.** The fixed version is published (the GitHub release and the JetBrains
+   Marketplace, and Maven Central once Modux is published there). Then a GitHub security advisory is published. It names the affected and fixed versions, the
    impact, the CVSS score, what to do (for generated code: upgrade and regenerate, or a manual change for code
    you cannot regenerate yet) and the reporter's credit. A CVE is requested for it. Advisories never contain an exploit recipe.
 4. **Learn from it.** Each fixed vulnerability gets a regression test. For a template, that is a test over a model that
@@ -64,12 +64,15 @@ Published advisories are listed at
 
 ## Verify what you download
 
-Releases are built only by the release workflow, from a `vX.Y.Z` tag:
+Releases are built only by the release workflow, from a `vX.Y.Z` tag. That workflow is set up to sign and
+attest what it publishes, but **no published release carries these yet**. The latest release (0.6.8)
+predates them, and Modux is not yet published on Maven Central. From the next release:
 
-- **Maven Central** artifacts carry the project's GPG signature.
-- **Build provenance**: the jars and the IntelliJ plugin zip attached to the GitHub release have SLSA
+- **Maven Central** artifacts will carry the project's GPG signature.
+- **Build provenance**: the jars and the IntelliJ plugin zip attached to the GitHub release will have SLSA
   build-provenance attestations. Check one with `gh attestation verify <file> --repo miguelperezcolom/modux`.
-- **SBOM**: a CycloneDX SBOM of the generator and the Maven plugin is attached to each GitHub release.
-- The **JetBrains Marketplace** signs the plugin it distributes. An author signature from the project is planned.
+- **SBOM**: a CycloneDX SBOM of the generator and the Maven plugin will be attached to each GitHub release.
+
+The **JetBrains Marketplace** signs the plugin it distributes today. An author signature from the project is planned.
 
 More detail: [Secure development lifecycle › Release](/reference/secure-development-lifecycle/#release).

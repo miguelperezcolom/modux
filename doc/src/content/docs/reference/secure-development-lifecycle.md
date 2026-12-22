@@ -33,7 +33,7 @@ mapped to OWASP ASVS and the API Security Top 10, is [Security of generated appl
 | Editor and IntelliJ plugin webviews | Stored XSS from model content rendered in the editor | — | Not reviewed yet: start with the two `innerHTML` uses in `editor/src` |
 | Maven plugin | A malicious model makes the build write outside the project | — | Not reviewed yet: generated file names should be normalised and kept under the output directory |
 | Supply chain | A compromised dependency or action | Dependabot updates and alerts, dependency review on pull requests, CodeQL, actions pinned by SHA, OpenSSF Scorecard | — |
-| Supply chain | A tampered release artifact | Built only by the release workflow; Maven Central artifacts GPG-signed; SLSA build provenance and a CycloneDX SBOM per release | — |
+| Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | These are wired in `release.yml` but no published release carries them yet: the latest release (0.6.8) predates them, and Modux is not yet on Maven Central |
 
 ## Implementation
 
@@ -66,11 +66,12 @@ Releases are cut by pushing a `vX.Y.Z` tag. Before tagging:
       left without a written decision.
 - [ ] This page matches the release.
 
-The release workflow attaches a CycloneDX SBOM of the generator and the Maven plugin to the GitHub
-Release, and records SLSA build provenance for the jars and the IntelliJ plugin zip. Maven Central
-artifacts carry the project's GPG signature, and the JetBrains Marketplace signs the plugin it
-distributes. An author signature on the plugin (`signPlugin`) needs a certificate the project does
-not hold yet; the provenance attestation covers the zip attached to the GitHub Release. To verify one:
+The release workflow is set up to attach a CycloneDX SBOM of the generator and the Maven plugin to the
+GitHub Release, to record SLSA build provenance for the jars and the IntelliJ plugin zip, and to GPG-sign
+the artifacts it publishes to Maven Central. **None of this is on a published release yet**: the latest
+release (0.6.8) predates it, and Modux is not yet published on Maven Central. The next release is the first
+to carry them. The JetBrains Marketplace signs the plugin it distributes. An author signature on the plugin
+(`signPlugin`) needs a certificate the project does not hold yet. From the next release on, to verify one:
 
 ```bash
 gh attestation verify modux-intellij-plugin-1.2.3.zip --repo miguelperezcolom/modux
@@ -99,8 +100,8 @@ mapped separately to OWASP ASVS and the API Security Top 10 in
 | **PO.4** Criteria for checks | Release checklist above | Planned: required checks on `main` |
 | **PO.5** Secure environments | Actions pinned by SHA; least-privilege workflow permissions; self-hosted runner only for the repository's own events, never for releases; fork pull requests need approval | Done |
 | **PS.1** Protect the code | Secret scanning with push protection | Planned: branch protection on `main` |
-| **PS.2** Release integrity | GPG on Maven Central; SLSA build provenance for the jars and the IntelliJ plugin zip | Partial: `SHA256SUMS` and an author signature on the plugin are planned |
-| **PS.3** Archive and SBOM | CycloneDX SBOM of the generator and the Maven plugin on every release | Partial: SBOMs for the IntelliJ plugin and the editor are planned |
+| **PS.2** Release integrity | GPG signing and SLSA build provenance for the jars and the IntelliJ plugin zip, wired in the release workflow | Partial: not yet on a published release; `SHA256SUMS` and an author signature on the plugin are planned |
+| **PS.3** Archive and SBOM | CycloneDX SBOM of the generator and the Maven plugin, wired in the release workflow | Partial: not yet on a published release; SBOMs for the IntelliJ plugin and the editor are planned |
 | **PW.1** Threat modelling | The threat model above, for the tool | Partial: three rows are not reviewed yet, and a threat model of the generated applications is planned |
 | **PW.2** Design review | The review questions above, answered in pull request descriptions | Partial |
 | **PW.4** Dependencies | Dependabot; dependency review with a licence allow-list | Done |
