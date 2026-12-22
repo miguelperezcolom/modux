@@ -50,7 +50,6 @@ boundedContexts:
   subdomainType: "SUPPORTING"
   projectionIds: ["proj-pedidos-view"]
   readModelIds: ["pedidos-view"]
-  queryServiceIds: ["qs-pedidos"]
 # Agregado del write side: máquina de estados mínima del pedido
 aggregates:
 - id: "pedido"

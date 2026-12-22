@@ -36,7 +36,10 @@ export class Browsing {
   }
 }
 
+/** A model: a folder with one file per element, or a single file with all of them. */
 export function readSystem(dir: string): System {
+  if (dir.endsWith('.yaml'))
+    return Object.fromEntries(Object.entries(parse(readFileSync(dir, 'utf8')) as Record<string, Piece[]>).map(([type, list]) => [type, list.map(normalize)]));
   const system: System = {};
   for (const type of readdirSync(dir, { withFileTypes: true })) {
     if (!type.isDirectory()) continue;
@@ -321,14 +324,16 @@ export class Editor {
     expect(this.errors).toEqual([]);
     const have = await this.system(), old = new Map([...this.ids].map(([a, b]) => [b, a]));
     const translated = (v: unknown): unknown => (Array.isArray(v) ? v.map(translated)
-      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, translated(x)]))
+      : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'name' ? x : translated(x)]))
       : typeof v === 'string' ? old.get(v) ?? v : v);
     const project = want.projects?.[0]?.id;
     const known = new Set<unknown>();
     for (const [type, list] of Object.entries(want)) for (const e of list) {
       const id = this.ids.get(e.id as string);
       known.add(id);
-      const twin = have[type]?.find((x) => x.id === id);
+      const found = have[type]?.find((x) => x.id === id);
+      // the editor names everything; an original without a name has nothing to compare there
+      const twin = found && e.name === undefined ? { ...found, name: undefined } : found;
       expect(alike(translated(twin), e, project, rootDef(type)!), `${type}/${e.id as string}`).toEqual(alike(e, e, project, rootDef(type)!));
     }
     return Object.entries(have).flatMap(([type, list]) => list.filter((e) => !known.has(e.id)).map((e) => `${type}/${String(e.name ?? e.id)}`));

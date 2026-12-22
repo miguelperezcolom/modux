@@ -3432,7 +3432,7 @@
         },
         "type" : {
           "type" : "string",
-          "examples" : [ "CUSTOM", "AUTO" ]
+          "examples" : [ "CUSTOM", "AUTO", "CREATE" ]
         }
       },
       "required" : [ "id" ],
