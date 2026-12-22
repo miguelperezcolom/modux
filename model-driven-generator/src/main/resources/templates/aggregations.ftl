@@ -1,28 +1,16 @@
 package ${project.packageName}.${module.slug}.infra.in.aggregation;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import ${project.packageName}.${module.slug}.application.mappers.Payloads;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.expression.EvaluationContext;
-import org.springframework.expression.PropertyAccessor;
-import org.springframework.expression.TypedValue;
-import org.springframework.expression.spel.SpelEvaluationException;
-import org.springframework.expression.spel.SpelMessage;
-import org.springframework.expression.spel.standard.SpelExpressionParser;
-import org.springframework.expression.spel.support.SimpleEvaluationContext;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
-import java.math.BigDecimal;
 import java.sql.Timestamp;
 import java.time.Instant;
-import java.time.LocalDate;
-import java.time.LocalDateTime;
-import java.time.LocalTime;
-import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +18,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /**
  * Joins what arrives separately, and in any order, into one event. What has arrived of each key is kept
@@ -57,6 +46,8 @@ public class Aggregations {
     }
 
     private record Group(Instant startedAt, Instant changedAt, Instant doneAt, String outcome, String published, boolean live, Instant dueAt) {}
+
+    private static final Set<String> UNKNOWN = ConcurrentHashMap.newKeySet();
 
     private record Item(String source, String content, boolean live) {}
 
@@ -116,12 +107,21 @@ public class Aggregations {
         });
     }
 
-    /** What time alone decides: those that have been quiet for long enough, and those that did not make it. */
-    public void onTime(Definition definition, Publication publication) {
+    /**
+     * What time alone decides: those that have been quiet for long enough, and those that did not make it.
+     *
+     * @param read whether everything published until a moment has been read: until then what is missing, or
+     *             the change that breaks the quiet, may be there already (after a stop, with a queue to go through)
+     */
+    public void onTime(Definition definition, Predicate<Instant> read, Publication publication) {
         var now = Instant.now();
-        var due = jdbc.queryForList("select group_key from modux_aggregation where aggregation = ? and due_at <= ? order by due_at limit 200",
-                String.class, definition.name(), Timestamp.from(now));
-        for (var key : due) {
+        var due = jdbc.query("select group_key, due_at from modux_aggregation where aggregation = ? and due_at <= ? order by due_at limit 200",
+                (rs, i) -> Map.entry(rs.getString(1), rs.getTimestamp(2).toInstant()), definition.name(), Timestamp.from(now));
+        if (due.isEmpty()) return;
+        var all = read.test(now);
+        for (var one : due) {
+            if (!all && !read.test(one.getValue())) return; // nor the ones that come after it
+            var key = one.getKey();
             try {
                 transaction.executeWithoutResult(tx -> {
                     var group = lock(definition, key, now);
@@ -234,25 +234,15 @@ public class Aggregations {
             var there = joined.get(source.name());
             if (source.required() && (there == null || there instanceof List<?> l && l.isEmpty())) return false;
         }
-        return definition.completeWhen() == null || Boolean.TRUE.equals(value(definition.completeWhen(), joined));
+        return definition.completeWhen() == null || Boolean.TRUE.equals(Payloads.value(definition.completeWhen(), joined));
     }
 
     // ---- what conditions and values say ----------------------------------------------
 
-    /** What an expression is worth; null when it asks something of a source that has nothing. */
-    public static Object value(String expression, Map<String, Object> joined) {
-        try {
-            return PARSER.parseExpression(expression).getValue(CONTEXT, joined);
-        } catch (SpelEvaluationException e) {
-            if (e.getMessageCode() == SpelMessage.PROPERTY_OR_FIELD_NOT_READABLE_ON_NULL || e.getMessageCode() == SpelMessage.METHOD_CALL_ON_NULL_OBJECT_NOT_ALLOWED) return null;
-            throw new IllegalStateException("«" + expression + "» cannot be worked out: " + e.getMessage(), e);
-        }
-    }
-
     /** The column of that name, in the first source that has one of those that are one per key. */
     public static Object find(String aggregation, String field, Map<String, Object> joined) {
         for (var source : joined.values()) {
-            if (source instanceof Map<?, ?> row && has(row, field)) return get(row, field);
+            if (source instanceof Map<?, ?> row && Payloads.has(row, field)) return Payloads.get(row, field);
         }
         if (joined.values().stream().allMatch(Objects::nonNull) && UNKNOWN.add(aggregation + "." + field)) {
             log.warn("{}: no source has a column for the field {} of the event; say where it comes from", aggregation, field);
@@ -268,126 +258,19 @@ public class Aggregations {
             var out = new LinkedHashMap<String, Object>();
             fields.forEach(f -> {
                 var name = f.substring(0, f.indexOf(':'));
-                var value = get(row, name);
+                var value = Payloads.get(row, name);
                 out.put(name, switch (f.substring(name.length() + 1)) {
-                    case "integer" -> integer(value);
-                    case "num" -> num(value);
-                    case "bool" -> bool(value);
-                    case "date" -> date(value);
-                    case "time" -> time(value);
-                    case "dateTime" -> dateTime(value);
-                    default -> text(value);
+                    case "integer" -> Payloads.integer(value);
+                    case "num" -> Payloads.num(value);
+                    case "bool" -> Payloads.bool(value);
+                    case "date" -> Payloads.date(value);
+                    case "time" -> Payloads.time(value);
+                    case "dateTime" -> Payloads.dateTime(value);
+                    default -> Payloads.text(value);
                 });
             });
             return out;
         }).toList());
-    }
-
-    /** {@code #num(x)}: what a database sends as text, as the number it is. */
-    public static BigDecimal num(Object value) {
-        return value == null || String.valueOf(value).isBlank() ? null : new BigDecimal(String.valueOf(value));
-    }
-
-    /** {@code #sum(lineas, 'importe')}. */
-    public static BigDecimal sum(Object rows, String field) {
-        return ((List<?>) rows).stream().map(r -> num(get((Map<?, ?>) r, field))).filter(Objects::nonNull).reduce(BigDecimal.ZERO, BigDecimal::add);
-    }
-
-    private static final SpelExpressionParser PARSER = new SpelExpressionParser();
-    private static final EvaluationContext CONTEXT = context();
-    private static final Set<String> UNKNOWN = ConcurrentHashMap.newKeySet();
-
-    /** Only data can be read from an expression: no classes, beans or constructors. */
-    private static EvaluationContext context() {
-        try {
-            var context = SimpleEvaluationContext.forPropertyAccessors(new Columns()).withInstanceMethods().build();
-            context.setVariable("num", Aggregations.class.getMethod("num", Object.class));
-            context.setVariable("sum", Aggregations.class.getMethod("sum", Object.class, String.class));
-            return context;
-        } catch (NoSuchMethodException e) {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** {@code pedido.num_lineas}, {@code pedido.numLineas} and {@code pedido.NUM_LINEAS} are the same column. */
-    private static final class Columns implements PropertyAccessor {
-        @Override
-        public Class<?>[] getSpecificTargetClasses() {
-            return new Class<?>[]{Map.class};
-        }
-
-        @Override
-        public boolean canRead(EvaluationContext context, Object target, String name) {
-            return target instanceof Map<?, ?> row && has(row, name);
-        }
-
-        @Override
-        public TypedValue read(EvaluationContext context, Object target, String name) {
-            return new TypedValue(get((Map<?, ?>) target, name));
-        }
-
-        @Override
-        public boolean canWrite(EvaluationContext context, Object target, String name) {
-            return false;
-        }
-
-        @Override
-        public void write(EvaluationContext context, Object target, String name, Object value) {
-            throw new UnsupportedOperationException();
-        }
-    }
-
-    private static boolean has(Map<?, ?> row, String name) {
-        return row.keySet().stream().anyMatch(k -> plain(k).equals(plain(name)));
-    }
-
-    /** The row's value for a field: same name ignoring case and underscores. */
-    public static Object get(Map<?, ?> row, String name) {
-        for (var e : row.entrySet()) if (plain(e.getKey()).equals(plain(name))) return e.getValue();
-        return null;
-    }
-
-    private static String plain(Object name) {
-        return String.valueOf(name).replace("_", "").toLowerCase();
-    }
-
-    // ---- values as the event has them ------------------------------------------------
-
-    public static String text(Object value) {
-        return value == null ? null : String.valueOf(value);
-    }
-
-    public static Integer integer(Object value) {
-        return value == null ? null : num(value).intValue();
-    }
-
-    public static Boolean bool(Object value) {
-        return value == null ? null : value instanceof Number n ? n.intValue() != 0 : Boolean.valueOf(text(value));
-    }
-
-    public static LocalDate date(Object value) {
-        return value == null ? null : moment(value, true).toLocalDate();
-    }
-
-    public static LocalDateTime dateTime(Object value) {
-        return value == null ? null : moment(value, false);
-    }
-
-    public static LocalTime time(Object value) {
-        return value == null ? null : value instanceof Number n ? LocalTime.ofNanoOfDay(n.longValue() * 1_000_000)
-                : LocalTime.parse(text(value).replaceAll("(Z|[+-]\\d\\d:\\d\\d)$", ""));
-    }
-
-    /** A captured day comes as days since 1970, a moment as milliseconds; one with a time zone, as text. */
-    private static LocalDateTime moment(Object value, boolean day) {
-        if (value instanceof Number n) {
-            return day && Math.abs(n.longValue()) < 5_000_000 ? LocalDate.ofEpochDay(n.longValue()).atStartOfDay()
-                    : LocalDateTime.ofInstant(Instant.ofEpochMilli(n.longValue()), ZoneOffset.UTC);
-        }
-        var text = String.valueOf(value).replace(' ', 'T');
-        return text.length() == 10 ? LocalDate.parse(text).atStartOfDay()
-                : text.matches(".*(Z|[+-]\\d\\d:\\d\\d)$") ? OffsetDateTime.parse(text).atZoneSameInstant(ZoneOffset.UTC).toLocalDateTime()
-                : LocalDateTime.parse(text);
     }
 
     // ---- json ------------------------------------------------------------------------

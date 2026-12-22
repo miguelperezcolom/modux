@@ -29,10 +29,11 @@ externalSystems:
 services:
 - {id: "svc-pedidos", name: "Pedidos", port: 8095, moduleIds: ["mod-pedidos"], outboxEnabled: true}
 modules:
-- {id: "mod-pedidos", name: "Pedidos", boundedContextId: "pedidos"}
+- {id: "mod-pedidos", name: "Pedidos", boundedContextId: "pedidos", main: true}
 boundedContexts:
 - id: "pedidos"
   name: "Pedidos"
+  subdomainType: "GENERIC"
   description: "Lo que el resto del sistema necesita saber de los pedidos del ERP."
 
 eventAggregations:

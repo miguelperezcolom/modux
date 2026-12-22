@@ -39,7 +39,8 @@ public class ${className}Entity {
     String id;
 
 <#if model?? && model.fields?has_content>
-<#list model.fields as field>
+<#-- the id the model declares is the one above -->
+<#list model.fields?filter(f -> f.name != "id") as field>
     <#if field.basicType>
         <#if field.type == "string" || field.type == "json">
     @Column(name = "${col(field.name)}")

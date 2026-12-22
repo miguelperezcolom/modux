@@ -17,6 +17,11 @@ public record EventAggregationSourceEntity(
         /** Many per key (the lines), as opposed to one (the order). */
         boolean many,
         /** It can be complete without any. */
-        boolean optional
+        boolean optional,
+        /**
+         * The mapping from what each one is to what the event says: to the model of the event, or to that
+         * of the elements of its list when they are many.
+         */
+        String modelMappingId
 ) implements Identifiable {
 }

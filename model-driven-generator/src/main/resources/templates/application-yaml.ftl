@@ -122,6 +122,10 @@ spring:
                             # what fails three times waits in this topic instead of being lost
                             enable-dlq: true
                             dlq-name: ${c.dlq}
+                            dlq-producer-properties:
+                                configuration:
+                                    # keys are read as text: with the default (bytes) one that has a key could not be put aside
+                                    key.serializer: org.apache.kafka.common.serialization.StringSerializer
 </#list>
 </#if>
                 binder:
@@ -129,6 +133,9 @@ spring:
                     # spring.kafka.bootstrap-servers via env and the binder follows it.
                     brokers: ${r"${spring.kafka.bootstrap-servers}"}
                     auto-create-topics: true
+                    consumer-properties:
+                        # as they come: an event may be Avro, and what fails is put aside exactly as it was
+                        value.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
 
     kafka:
         # Host-run default: kafka's host listener, which docker-compose.host-ports.yml publishes on 29092.

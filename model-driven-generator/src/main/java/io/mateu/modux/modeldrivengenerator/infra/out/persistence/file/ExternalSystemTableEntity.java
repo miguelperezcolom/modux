@@ -15,12 +15,19 @@ public record ExternalSystemTableEntity(
          * update and delete reaches the projections that read the table as it happens. Without it,
          * they read the whole table every minute.
          */
-        ChangeCapture changeCapture
+        ChangeCapture changeCapture,
+        /** What a row of it is: its columns, as the fields of a model. With it, it is translated like any other model. */
+        String modelId
 ) {
     public enum ChangeCapture { POSTGRES, MYSQL, MARIADB, SQLSERVER, ORACLE }
 
     /** Backward-compatible constructor (pre-CDC callers and stores). */
     public ExternalSystemTableEntity(String id, String name, String description) {
-        this(id, name, description, null);
+        this(id, name, description, null, null);
+    }
+
+    /** Backward-compatible constructor (pre-modelId callers and stores). */
+    public ExternalSystemTableEntity(String id, String name, String description, ChangeCapture changeCapture) {
+        this(id, name, description, changeCapture, null);
     }
 }

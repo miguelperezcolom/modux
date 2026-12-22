@@ -1,5 +1,6 @@
 package ${project.packageName}.${module.slug}.infra.in.projection;
 
+import ${project.packageName}.${module.slug}.application.mappers.Payloads;
 import ${project.packageName}.${module.slug}.infra.out.persistence.${readModel.entityClassName};
 import ${project.packageName}.${module.slug}.infra.out.persistence.${readModel.className}EntityRepository;
 import java.util.ArrayList;
@@ -30,6 +31,9 @@ public class ${className} {
     private static final Logger log = LoggerFactory.getLogger(${className}.class);
 
     final ${readModel.className}EntityRepository repository;
+<#list mappers as m>
+    final ${m.mapperType} ${m.var};
+</#list>
 
     /** When the source last answered (null until it does): what «data as of» shows. */
     private volatile java.time.LocalDateTime lastSuccess;
@@ -71,31 +75,19 @@ public class ${className} {
         }
         var seen = new HashSet<String>();
         for (var row : rows) {
-            var id = value(row, "id");
+<#if translate??>
+            var said = ${translate?replace("$", "row")};
+<#else>
+            var said = row;
+</#if>
+            var id = Payloads.text(Payloads.get(said, "id"));
             if (id == null) continue;
-            seen.add(String.valueOf(id));
-            var entity = repository.findById(String.valueOf(id)).orElseGet(${readModel.entityClassName}::new);
-            entity.setId(String.valueOf(id));
+            seen.add(id);
+            var entity = repository.findById(id).orElseGet(${readModel.entityClassName}::new);
+            entity.setId(id);
 <#list fields as f>
 <#if f.name != "id">
-<#if !f.basicType>
-            entity.set${f.name?cap_first}Id(text(value(row, "${f.name}")));
-<#elseif f.type == "integer">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") == null ? null : Integer.valueOf(text(value(row, "${f.name}")).replaceAll("\\.0+$", "")));
-<#elseif f.type == "number" || f.type == "money">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") == null ? null : new java.math.BigDecimal(text(value(row, "${f.name}"))));
-<#elseif f.type == "bool">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") == null ? null : Boolean.valueOf(text(value(row, "${f.name}"))));
-<#elseif f.type == "date">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") == null ? null : java.time.LocalDate.parse(text(value(row, "${f.name}")).substring(0, 10)));
-<#elseif f.type == "dateTime">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") instanceof java.sql.Timestamp t ? t.toLocalDateTime()
-                    : value(row, "${f.name}") == null ? null : java.time.LocalDateTime.parse(text(value(row, "${f.name}")).replace(' ', 'T')));
-<#elseif f.type == "time">
-            entity.set${f.name?cap_first}(value(row, "${f.name}") == null ? null : java.time.LocalTime.parse(text(value(row, "${f.name}"))));
-<#else>
-            entity.set${f.name?cap_first}(text(value(row, "${f.name}")));
-</#if>
+            entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(said, "${f.name}")));
 </#if>
 </#list>
             repository.save(entity);
@@ -140,17 +132,4 @@ public class ${className} {
         return rows;
     }
 </#if>
-
-    /** The row's value for a field: same name ignoring case and underscores. */
-    private static Object value(Map<String, Object> row, String field) {
-        var wanted = field.replace("_", "").toLowerCase();
-        for (var e : row.entrySet()) {
-            if (e.getKey() != null && e.getKey().replace("_", "").toLowerCase().equals(wanted)) return e.getValue();
-        }
-        return null;
-    }
-
-    private static String text(Object value) {
-        return value == null ? null : String.valueOf(value);
-    }
 }

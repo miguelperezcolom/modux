@@ -2045,6 +2045,11 @@
         "many" : {
           "type" : "boolean"
         },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "name" : {
           "type" : "string"
         },
@@ -2213,6 +2218,11 @@
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "modelId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'model' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "name" : {
@@ -3089,6 +3099,10 @@
     "MetricsProvider" : {
       "type" : "string",
       "enum" : [ "Prometheus", "Datadog", "NewRelic", "CloudWatch", "Custom" ]
+    },
+    "Mode" : {
+      "type" : "string",
+      "enum" : [ "LATEST", "CONSECUTIVE" ]
     },
     "ModelEntity" : {
       "type" : "object",
@@ -4437,6 +4451,11 @@
         "maxRetries" : {
           "type" : "integer"
         },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "name" : {
           "type" : "string"
         },
@@ -5354,6 +5373,11 @@
         "eventName" : {
           "type" : "string"
         },
+        "externalTableId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'externalTable' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "filterExpression" : {
           "type" : "string"
         },
@@ -5368,6 +5392,9 @@
         "idempotencyKeyField" : {
           "type" : "string"
         },
+        "includeExisting" : {
+          "type" : "boolean"
+        },
         "inputModelId" : {
           "type" : "string",
           "description" : "Reference to an existing 'inputModel' id (referential integrity is checked by the linter).",
@@ -5378,6 +5405,9 @@
         },
         "offsetResetStrategy" : {
           "type" : "string"
+        },
+        "ordering" : {
+          "$ref" : "#/$defs/SubscriptionOrderingEntity"
         },
         "projectId" : {
           "type" : "string",
@@ -5398,6 +5428,27 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "SubscriptionOrderingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "keyField" : {
+          "type" : "string"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/Mode"
+        },
+        "sequenceField" : {
+          "type" : "string"
+        },
+        "startsAt" : {
+          "type" : "integer"
+        },
+        "waitSeconds" : {
+          "type" : "integer"
+        }
+      },
       "additionalProperties" : false
     },
     "TenancyStrategy" : {

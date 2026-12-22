@@ -160,7 +160,8 @@ public class ImportAsyncApiUseCase {
                         or(op.payloadModelId(), s.inputModelId()), op.topic(), s.consumerGroup(), s.retryCount(),
                         s.deadLetterTopic(), s.actions(), s.scalingStrategy(), s.filterExpression(), s.batchSize(),
                         s.batchTimeout(), s.offsetResetStrategy(), s.consumerTimeout(), s.idempotencyEnabled(),
-                        s.idempotencyKeyField(), or(s.projectId(), projectId), or(op.description(), s.description()));
+                        s.idempotencyKeyField(), or(s.projectId(), projectId), or(op.description(), s.description()),
+                        s.externalTableId(), s.includeExisting(), s.ordering());
         repository.save(subscription);
         return subscription;
     }

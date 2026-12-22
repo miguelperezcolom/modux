@@ -1,15 +1,22 @@
 package ${project.packageName}.${module.slug}.infra.in.aggregation;
 
+import ${project.packageName}.${module.slug}.application.mappers.Payloads;
 <#list events as e>
 import ${e.package}.${e.className};
 import ${e.package}.${e.className}Publisher;
 </#list>
+<#if waits>
+import ${project.packageName}.${module.slug}.infra.in.arrival.Arrivals;
+</#if>
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 import org.springframework.scheduling.annotation.Scheduled;
 
+<#if mappers?has_content>
+import java.util.LinkedHashMap;
+</#if>
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
@@ -29,6 +36,12 @@ public class ${className} implements Aggregations.Publication {
             ${(aggregation.includeExisting!false)?c}, ${(laterEvent??)?c}, ${laterComplete?c});
 
     final Aggregations aggregations;
+<#if waits>
+    final Arrivals arrivals;
+</#if>
+<#list mappers as m>
+    final ${m.mapperType} ${m.var};
+</#list>
 <#list events as e>
     final ${e.className}Publisher ${e.var}Publisher;
 </#list>
@@ -43,18 +56,19 @@ public class ${className} implements Aggregations.Publication {
     public Consumer<Message<<#if avro && !s.table>byte[]<#else>String</#if>>> ${s.function}() {
         return message -> {
             var row = aggregations.read(<#if avro && !s.table>eventPayloads.json(message.getPayload())<#else>message.getPayload()</#if>);
-            var key = Aggregations.text(Aggregations.get(row, ${literal(s.keyField)}));
+            var key = Payloads.text(Payloads.get(row, ${literal(s.keyField)}));
 <#if s.table>
-            var id = Aggregations.text(Aggregations.get(row, ${literal(s.idField)}));
+            var id = Payloads.text(Payloads.get(row, ${literal(s.idField)}));
             if (id == null) throw new IllegalArgumentException(${literal(s.what + " has no column " + s.idField + " to tell its rows apart")});
             var deleted = "true".equals(String.valueOf(row.remove("__deleted")));
             // «r»: it was already there the first time the table was read
             var live = !"r".equals(row.remove("__op"));
+            row.keySet().removeIf(k -> k.startsWith("__"));
             aggregations.changed(DEFINITION, ${literal(s.name)}, id, key, deleted ? null : row, live, this);
 <#else>
             if (key == null) throw new IllegalArgumentException(${literal(s.what + " came without " + s.keyField)});
 <#if s.idField?has_content>
-            var id = Aggregations.text(Aggregations.get(row, ${literal(s.idField)}));
+            var id = Payloads.text(Payloads.get(row, ${literal(s.idField)}));
             if (id == null) throw new IllegalArgumentException(${literal(s.what + " came without " + s.idField)});
 <#elseif s.many>
             // the same message twice is the same one
@@ -67,11 +81,11 @@ public class ${className} implements Aggregations.Publication {
         };
     }
 </#list>
-<#if aggregation.quietSeconds?? || aggregation.timeoutSeconds??>
+<#if waits>
 
     @Scheduled(fixedDelayString = "${r"${modux.aggregation.check-ms:1000}"}")
     void onTime() {
-        aggregations.onTime(DEFINITION, this);
+        aggregations.onTime(DEFINITION, until -> arrivals.readUntil(until, <#list sources as s>"${s.function}"<#sep>, </#sep></#list>), this);
     }
 </#if>
 <#macro fields e><#list e.fields as f>
@@ -79,7 +93,17 @@ public class ${className} implements Aggregations.Publication {
 </#list></#macro>
 
     @Override
-    public Object event(Map<String, Object> joined, boolean later) {
+    public Object event(Map<String, Object> <#if mappers?has_content>arrived<#else>joined</#if>, boolean later) {
+<#if mappers?has_content>
+        var joined = new LinkedHashMap<String, Object>(arrived);
+<#list sources?filter(s -> s.translate??) as s>
+<#if s.many>
+        joined.computeIfPresent(${literal(s.name)}, (name, rows) -> ((List<?>) rows).stream().map(row -> ${s.translate?replace("$", "row")}).toList());
+<#else>
+        joined.computeIfPresent(${literal(s.name)}, (name, row) -> ${s.translate?replace("$", "row")});
+</#if>
+</#list>
+</#if>
 <#if laterEvent?? && laterEvent.className != events[0].className>
         if (later) return new ${laterEvent.className}(
 <@fields laterEvent/>

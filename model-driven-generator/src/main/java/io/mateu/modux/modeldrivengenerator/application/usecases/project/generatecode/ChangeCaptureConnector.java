@@ -86,8 +86,8 @@ final class ChangeCaptureConnector {
         var steps = new java.util.ArrayList<String>(List.of("row"));
         c.put("transforms.row.type", "io.debezium.transforms.ExtractNewRecordState");
         c.put("transforms.row.delete.tombstone.handling.mode", "rewrite");
-        // __op: «r» for what was already there the first time
-        c.put("transforms.row.add.fields", "op");
+        // __op: «r» for what was already there the first time; __source_ts_ms: when it happened in its database
+        c.put("transforms.row.add.fields", "op,source.ts_ms");
         for (int i = 0; i < tables.size(); i++) {
             var step = "topic" + (i + 1);
             steps.add(step);

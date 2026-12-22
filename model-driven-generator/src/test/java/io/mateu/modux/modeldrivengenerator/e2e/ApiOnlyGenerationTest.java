@@ -123,7 +123,7 @@ class ApiOnlyGenerationTest {
         var event = read(out, "PrestamoRetrasado.java");
         assertTrue(event.contains("String prestamoId") && event.contains("LocalDate fechaVencimiento"), event);
         var subscription = read(out, "AvisosPrestamoRetrasadoSubscription.java");
-        assertTrue(subscription.contains("import java.time.LocalDate;"), subscription);
+        assertTrue(subscription.contains("Payloads.date(Payloads.get(row, \"fechaVencimiento\"))"), subscription);
         assertFalse(subscription.contains("TODO"), subscription);
         // nobody is signed in on a consumer: it acts as the system, and roles decide as everywhere
         var compact = subscription.replaceAll("\\s+", "");

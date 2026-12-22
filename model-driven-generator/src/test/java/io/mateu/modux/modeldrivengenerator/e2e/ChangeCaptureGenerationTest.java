@@ -43,7 +43,7 @@ class ChangeCaptureGenerationTest {
         assertThat(connector.get("database.password").asText()).as("no secret is written").isEqualTo("${env:ERP_LEGACY_DB_PASSWORD}");
         assertThat(Files.readString(out.resolve("docker-compose.yml"))).contains("connectors/erp-legacy-postgres/config", "ERP_LEGACY_DB_HOST: ${ERP_LEGACY_DB_HOST:-}")
                 .doesNotContain("ERP_LEGACY_JDBC_URL");
-        assertThat(file(out, "PedidosErpViewProjection.java")).contains("pedidosErpViewProjectionChanges()", "__deleted").doesNotContain("@Scheduled");
+        assertThat(file(out, "PedidosErpViewProjection.java")).contains("pedidosErpViewProjectionChanges()", "change.deleted()").doesNotContain("@Scheduled");
         assertThat(file(out, "application.yaml")).contains("destination: " + topic, "enable-dlq: true");
     }
 

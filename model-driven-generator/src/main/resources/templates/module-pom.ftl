@@ -93,6 +93,13 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-stream</artifactId>
         </dependency>
+<#if waits!false>
+        <!-- how far what arrives has been read, before giving up what is missing for lost (Arrivals) -->
+        <dependency>
+            <groupId>org.springframework.kafka</groupId>
+            <artifactId>spring-kafka</artifactId>
+        </dependency>
+</#if>
 <#if grpc!false>
         <!-- gRPC border of the exposedAsGrpc use cases (src/main/proto → stubs at build time) -->
         <dependency>

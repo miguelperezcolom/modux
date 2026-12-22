@@ -78,7 +78,7 @@ public class FlowExpander {
                         "act-" + base, "updateProjection", SubscriptionActionType.UpdateProjection,
                         null, null, projId, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, readModel, projection, subscription, null, null);
     }
@@ -102,7 +102,7 @@ public class FlowExpander {
         var rules = mappingRules(flow.getInputMappings(), base);
         var modelMapping = new ModelMappingEntity(
                 mappingId, eventName + "To" + capitalize(useCaseName),
-                modelId, ctx.targetUseCaseInputModelId(), true, rules);
+                modelId, ctx.targetUseCaseInputModelId(), false, rules);
 
         var subscription = new SubscriptionEntity(
                 "sub-" + base, ctx.targetBoundedContextName() + eventName,
@@ -112,7 +112,7 @@ public class FlowExpander {
                         "act-" + base, lowerFirst(useCaseName), SubscriptionActionType.CallUseCase,
                         flow.getTargetUseCaseId(), null, null, mappingId)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, modelMapping, null);
     }
@@ -165,7 +165,7 @@ public class FlowExpander {
                         "act-" + base, "start" + flow.getName().name(), SubscriptionActionType.StartSaga,
                         null, sagaId, null, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, null, saga);
     }

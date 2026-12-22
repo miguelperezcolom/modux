@@ -58,7 +58,7 @@ public class ProcessExpander {
                         "act-" + base, "start" + process.name(), SubscriptionActionType.StartSaga,
                         null, sagaId, null, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         var humanSteps = process.steps().stream().filter(s -> s.type() == ProcessStepType.HUMAN).toList();
         ModelEntity taskModel = null;

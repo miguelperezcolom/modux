@@ -51,7 +51,8 @@ public class ProjectionFileRepository implements ProjectionRepository {
                 existing != null ? existing.sourceExternalUseCaseId() : null,
                 existing != null ? existing.sourceExternalTableId() : null,
                 existing != null ? existing.projectId() : null,
-                existing != null ? existing.counter() : null));
+                existing != null ? existing.counter() : null,
+                existing != null ? existing.modelMappingId() : null));
         return entity;
     }
 

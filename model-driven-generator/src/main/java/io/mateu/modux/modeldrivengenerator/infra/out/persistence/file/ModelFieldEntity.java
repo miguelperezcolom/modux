@@ -56,7 +56,9 @@ public record ModelFieldEntity(
          * NOW (date and time of the clock), TODAY or BUSINESS_DATE (the date the business is on in the
          * caller's scope: rolled by the night audit, not the server's clock), BUSINESS_NOW (that date
          * with the time of day in the scope's zone) or SEQUENCE (the next correlative number of that field). An operation's input field with one is filled by the use case
-         * that calls it — «requested by», «approved at» — never typed nor taken from the command.
+         * that calls it — «requested by», «approved at» — never typed nor taken from the command. In the
+         * model of a row of a captured table, CHANGE_KIND (CREATED, UPDATED, DELETED, EXISTING) and
+         * CHANGED_AT (when) say of the change what its columns do not.
          */
         String systemValue,
         /**
@@ -162,7 +164,7 @@ public record ModelFieldEntity(
 
     /** The values a field can take from the system. */
     public static final java.util.Set<String> SYSTEM_VALUES = java.util.Set.of("CURRENT_USER", "NOW", "TODAY", "SEQUENCE",
-            "BUSINESS_DATE", "BUSINESS_NOW");
+            "BUSINESS_DATE", "BUSINESS_NOW", "CHANGE_KIND", "CHANGED_AT");
 
     /** Backward-compatible constructor (pre-systemValue callers and stores). */
     public ModelFieldEntity(String id, String name, boolean basicType, FieldDataType type,

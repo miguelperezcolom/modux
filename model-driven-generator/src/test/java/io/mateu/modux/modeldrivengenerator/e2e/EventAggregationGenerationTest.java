@@ -51,11 +51,11 @@ class EventAggregationGenerationTest {
 
         assertThat(file(out, "PedidoCompletoAggregation.java"))
                 .contains("pedidoCompletoPedido()", "pedidoCompletoLineas()", "pedidoCompletoPago()", "pedidoConfirmadoPublisher.publish(e)")
-                .contains("Aggregations.num(Aggregations.value(\"#sum(lineas, 'importe')\", joined))", "\"unidades:integer\"");
+                .contains("Payloads.num(Payloads.value(\"#sum(lineas, 'importe')\", joined))", "\"unidades:integer\"");
         assertThat(file(out, "application.yaml")).contains("destination: cdc.erp.lineas", "enable-dlq: true");
         assertThat(file(out, "V1__baseline.sql")).contains("modux_aggregation_item");
         var connector = new ObjectMapper().readTree(out.resolve("cdc/erp-postgres.json").toFile());
-        assertThat(connector.get("transforms.row.add.fields").asText()).as("what was already there is told apart").isEqualTo("op");
+        assertThat(connector.get("transforms.row.add.fields").asText()).as("what was already there is told apart").isEqualTo("op,source.ts_ms");
     }
 
     @Test
@@ -109,6 +109,10 @@ class EventAggregationGenerationTest {
         it.onTime();
         assertThat(it.published).isEmpty();
         it.later(31);
+        it.read = false;
+        it.onTime();
+        assertThat(it.published).as("something else of it may be still to be read").isEmpty();
+        it.read = true;
         it.onTime();
         it.onTime();
         assertThat(it.published).hasSize(1);
@@ -153,6 +157,8 @@ class EventAggregationGenerationTest {
         final JdbcTemplate jdbc;
         final Object aggregations, definition, publication;
         final Method changed, onTime;
+        /** Everything published so far has been read. */
+        boolean read = true;
 
         Running(Path dir, Integer quiet, Integer timeout, String onTimeout, boolean existing, boolean later) throws Exception {
             var out = Files.createDirectories(dir.resolve("generated"));
@@ -161,7 +167,8 @@ class EventAggregationGenerationTest {
                 generate(out);
                 Files.createDirectories(classes);
                 var source = Files.writeString(dir.resolve("Aggregations.java"), file(out, "Aggregations.java"));
-                assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, "-parameters", "-d", classes.toString(), source.toString())).isZero();
+                var payloads = Files.writeString(dir.resolve("Payloads.java"), file(out, "Payloads.java"));
+                assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, "-parameters", "-d", classes.toString(), source.toString(), payloads.toString())).isZero();
             }
             var type = new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader()).loadClass("com.ejemplos.agregacion.pedidos.infra.in.aggregation.Aggregations");
             var database = new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID() + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1;LOCK_TIMEOUT=20000");
@@ -174,7 +181,7 @@ class EventAggregationGenerationTest {
             definition = types.stream().filter(c -> c.getSimpleName().equals("Definition")).findFirst().orElseThrow().getConstructors()[0].newInstance("orders",
                     List.of(sourceType.newInstance("pedido", false, true), sourceType.newInstance("lineas", true, true), sourceType.newInstance("pago", false, true)),
                     "pedido.estado == 'CONFIRMADO' and lineas.size() == pedido.numLineas", quiet, timeout, onTimeout, existing, later, false);
-            var value = type.getMethod("value", String.class, Map.class);
+            var value = type.getClassLoader().loadClass("com.ejemplos.agregacion.pedidos.application.mappers.Payloads").getMethod("value", String.class, Map.class);
             publication = Proxy.newProxyInstance(type.getClassLoader(), new Class<?>[]{publicationType}, (proxy, method, args) -> {
                 if (method.getName().equals("event")) return ((boolean) args[1] ? "later " : "first ") + value.invoke(null, "pedido.id", args[0])
                         + " lines=" + value.invoke(null, "lineas.size()", args[0]) + " sum=" + value.invoke(null, "#sum(lineas, 'importe')", args[0]);
@@ -203,7 +210,7 @@ class EventAggregationGenerationTest {
         }
 
         void onTime() throws Exception {
-            onTime.invoke(aggregations, definition, publication);
+            onTime.invoke(aggregations, definition, (java.util.function.Predicate<java.time.Instant>) until -> read, publication);
         }
 
         /** As if that long had passed. */

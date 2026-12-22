@@ -1953,6 +1953,131 @@
       },
       "additionalProperties" : false
     },
+    "EventAggregationEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "changedEventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'changedEvent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "completeWhen" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "includeExisting" : {
+          "type" : "boolean"
+        },
+        "integrationEventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'integrationEvent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "onTimeout" : {
+          "$ref" : "#/$defs/OnTimeout"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "quietSeconds" : {
+          "type" : "integer"
+        },
+        "sources" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/EventAggregationSourceEntity"
+          }
+        },
+        "timeoutSeconds" : {
+          "type" : "integer"
+        },
+        "values" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/EventAggregationValueEntity"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "EventAggregationSourceEntity" : {
+      "type" : "object",
+      "properties" : {
+        "eventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'event' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "externalTableId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'externalTable' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "idField" : {
+          "type" : "string"
+        },
+        "keyField" : {
+          "type" : "string"
+        },
+        "many" : {
+          "type" : "boolean"
+        },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "optional" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "EventAggregationValueEntity" : {
+      "type" : "object",
+      "properties" : {
+        "field" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "ExternalApiOperationUseEntity" : {
       "type" : "object",
       "properties" : {
@@ -2093,6 +2218,11 @@
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "modelId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'model' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "name" : {
@@ -2970,6 +3100,10 @@
       "type" : "string",
       "enum" : [ "Prometheus", "Datadog", "NewRelic", "CloudWatch", "Custom" ]
     },
+    "Mode" : {
+      "type" : "string",
+      "enum" : [ "LATEST", "CONSECUTIVE" ]
+    },
     "ModelEntity" : {
       "type" : "object",
       "properties" : {
@@ -3394,6 +3528,10 @@
       },
       "required" : [ "id" ],
       "additionalProperties" : false
+    },
+    "OnTimeout" : {
+      "type" : "string",
+      "enum" : [ "WAIT", "PUBLISH", "DISCARD" ]
     },
     "OperationEntity" : {
       "type" : "object",
@@ -4313,6 +4451,11 @@
         "maxRetries" : {
           "type" : "integer"
         },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "name" : {
           "type" : "string"
         },
@@ -5230,6 +5373,11 @@
         "eventName" : {
           "type" : "string"
         },
+        "externalTableId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'externalTable' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "filterExpression" : {
           "type" : "string"
         },
@@ -5244,6 +5392,9 @@
         "idempotencyKeyField" : {
           "type" : "string"
         },
+        "includeExisting" : {
+          "type" : "boolean"
+        },
         "inputModelId" : {
           "type" : "string",
           "description" : "Reference to an existing 'inputModel' id (referential integrity is checked by the linter).",
@@ -5254,6 +5405,9 @@
         },
         "offsetResetStrategy" : {
           "type" : "string"
+        },
+        "ordering" : {
+          "$ref" : "#/$defs/SubscriptionOrderingEntity"
         },
         "projectId" : {
           "type" : "string",
@@ -5274,6 +5428,27 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "SubscriptionOrderingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "keyField" : {
+          "type" : "string"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/Mode"
+        },
+        "sequenceField" : {
+          "type" : "string"
+        },
+        "startsAt" : {
+          "type" : "integer"
+        },
+        "waitSeconds" : {
+          "type" : "integer"
+        }
+      },
       "additionalProperties" : false
     },
     "TenancyStrategy" : {
@@ -6507,6 +6682,12 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/EtlFlowEntity"
+      }
+    },
+    "eventAggregations" : {
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/EventAggregationEntity"
       }
     },
     "externalSystems" : {
