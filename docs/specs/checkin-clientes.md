@@ -65,7 +65,7 @@ El sistema se compone de varios bounded contexts:
 - **Idioma** (`{ codigo, nombre }`)
 - **Divisa** (`{ codigo, nombre }`)
 - **TipoTarjeta** (`{ codigo, nombre }`)
-- **TipoRiuClass** (`{ codigo, nombre }`)
+- **TipoClubClass** (`{ codigo, nombre }`)
 - **FormaPago** (`{ codigo, nombre }`)
 
 > Los catálogos `{ codigo, nombre }` (País, TipoDocumento, Nacionalidad, Idioma) son
@@ -83,7 +83,7 @@ El sistema se compone de varios bounded contexts:
   | población | string |
   | cp | string |
   | provincia | string |
-  | nºRiuClass | string |
+  | nºClubClass | string |
   | fechaNacimiento | date |
   | sexo | enum `Sexo` |
   | ciudadNacimiento | string |
@@ -135,10 +135,10 @@ El módulo de recepción gestiona **estancias**.
 
   | Campo | Tipo |
   |---|---|
-  | tipoRiuClass | ref → **TipoRiuClass** (master data) |
+  | tipoClubClass | ref → **TipoClubClass** (master data) |
   | ultimoHotel | ref → **Hotel** (master data) |
   | preferencias | string (texto largo) |
-  | rpc | *Riu Partner Club (tipo ??)* |
+  | rpc | *Partner Club (tipo ??)* |
   | repetido | integer |
   | tipoCliente | enum `TipoCliente` (ej. VIP) |
   | nºAtencionesHabitacion | integer |

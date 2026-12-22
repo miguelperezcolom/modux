@@ -24,7 +24,7 @@ Estado: ✅ hecho · 🟡 parcial · ⬜ pendiente · ❔ decisión de diseño
 
 modux mapea sus conceptos a figuras ArchiMate. Silueta + icono arriba-derecha.
 
-**Notación en caja (como el Archi de RIU): TODO elemento es un rectángulo con el icono de tipo arriba-derecha.**
+**Notación en caja (como en Archi): TODO elemento es un rectángulo con el icono de tipo arriba-derecha.**
 
 | Concepto modux | Figura ArchiMate | Silueta | Icono | Estado |
 |---|---|---|---|---|
