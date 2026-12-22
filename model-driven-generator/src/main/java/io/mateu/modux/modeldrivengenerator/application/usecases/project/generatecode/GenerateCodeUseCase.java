@@ -102,6 +102,8 @@ public class GenerateCodeUseCase {
     final io.mateu.modux.modeldrivengenerator.infra.out.persistence.WorkflowGatewayGraph workflowGraph;
     /** Code tables and model mixins, desugared for generation (X-03, X-04). */
     final ModelSugar modelSugar;
+    /** The model's lint: the IDP catalogue's governance scorecards (idp-catalog.md, v3). */
+    final io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService modelLintService;
 
     // when generating a view slice, only element ids in this set are emitted (null = full project)
     private java.util.Set<String> generationScope;
@@ -5350,6 +5352,18 @@ public class GenerateCodeUseCase {
         var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
                 project.name(), apis, published, consumed);
         var systemCatalog = systemCatalog(project, services, inventory);
+        // the change log: what changed since the last published catalogue, when there is one
+        var baseline = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogBaseline
+                .find(Path.of(project.outputPath()));
+        if (baseline.isPresent()) {
+            var current = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(
+                    io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogMarkdown
+                            .json(inventory, systemCatalog));
+            systemCatalog = systemCatalog.withChangeLog(new io.mateu.modux.modeldrivengenerator.application.usecases.project
+                    .generatecode.catalog.SystemCatalog.ChangeLog(baseline.get().label(),
+                    io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogDiff
+                            .diff(baseline.get().catalog(), (com.fasterxml.jackson.databind.JsonNode) current)));
+        }
         if (apis.isEmpty() && published.isEmpty() && consumed.isEmpty() && systemCatalog.isEmpty()) return;
         java.util.function.Function<String, ModelEntity> models = id -> repository.findById(id, ModelEntity.class).orElse(null);
         createDir(project.outputPath(), "docs");
@@ -5454,8 +5468,15 @@ public class GenerateCodeUseCase {
         };
         var workflows = repository.findAllOfType(WorkflowEntity.class).stream()
                 .filter(w -> inScope(w.id()) && inProject(w.projectId(), project)).toList();
+        List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding> findings;
+        try {
+            findings = modelLintService.lint();
+        } catch (RuntimeException e) {
+            log.warn("The catalogue goes without scorecards: the lint failed ({})", e.toString());
+            findings = null;
+        }
         return new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder(
-                lookup, this::deployedUnits).build(project.name(), services, inventory, workflows);
+                lookup, this::deployedUnits).build(project.name(), services, inventory, workflows, findings);
     }
 
     /**

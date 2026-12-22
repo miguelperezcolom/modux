@@ -197,6 +197,25 @@ It is deployed with the system:
 The listings of read models, query services, external systems, gateway operations, mappings, code
 tables, enumerations, code translations and personal data appear only when the system has them.
 
+#### Contracts, change log and scorecards
+
+- **contracts** (`contracts` in `catalog.json`, the **Contracts** listing): what a consumer depends
+  on — every API's request and response fields and every event's topic and payload, nested fields
+  dotted (`cliente.email`), with their type and whether they are required.
+- **change log** (`changeLog`, the **Changes** listing, a section of `catalog.md`): what changed
+  since the last published catalogue, each change classified `BREAKING` (a consumer or existing
+  data breaks: an API or event removed, a path, method or topic changed, a field a consumer reads
+  removed or retyped, a new required request field, a role that may no longer call, an aggregate
+  field, command or state removed), `NEEDS_DEFAULT` (a required field added to an aggregate: the
+  existing rows need a value) or `SAFE`. The baseline is `docs/catalog.baseline.json` when it exists
+  — copy `docs/catalog.json` there when you publish a version — or else the `docs/catalog.json` of
+  the latest git tag of the repository the system lives in; with neither, there is no change log.
+- **scorecards** (`scorecards`, the **Scorecards** and **Lint findings** listings, a section of
+  `catalog.md`): per service, the model's lint findings on its elements (by severity and rule), a
+  score — 100, minus 10 per error, 3 per warning and 1 per piece of advice — and coverage: APIs with
+  roles, events with a schema version, aggregates with invariants, personal-data fields with an
+  anonymization strategy, and whether the service declares its owner.
+
 #### Backstage and OpenAPI
 
 For whoever already runs a [Backstage](https://backstage.io), `docs/backstage/catalog-info.yaml`

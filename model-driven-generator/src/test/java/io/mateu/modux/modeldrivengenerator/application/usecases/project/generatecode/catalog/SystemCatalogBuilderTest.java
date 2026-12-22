@@ -163,7 +163,7 @@ class SystemCatalogBuilderTest {
         var json = SystemCatalogMarkdown.json(inventory, catalog);
         assertThat(json.keySet()).containsExactly("project", "apis", "topics", "catalogVersion", "services",
                 "aggregates", "workflows", "dependencies", "readModels", "queryServices", "externalSystems", "mappings",
-                "codeTables", "enums", "lookups", "personalData");
+                "codeTables", "enums", "lookups", "personalData", "contracts", "scorecards");
         assertThat(json.toString()).doesNotContain("empty=");
 
         var md = SystemCatalogMarkdown.markdown(catalog);

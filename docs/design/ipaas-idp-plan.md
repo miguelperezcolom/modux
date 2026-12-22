@@ -247,7 +247,7 @@ Pasos:
 - [x] Interlocutor v2 (crs-pms-crm): buscar el perfil por CorporateId y actualizarlo (PUT) o darlo
       de alta — `whenNotFound: <paso>` en workflows, `notFoundWhenEmpty` en casos de uso,
       `whenQueryIs` en dobles, la query del gateway solo con los parámetros con valor.
-- [ ] **Catálogo IDP completo** derivado del modelo (nunca a mano): servicios con dueño, APIs, eventos,
+- [x] **Catálogo IDP completo** derivado del modelo (nunca a mano): servicios con dueño, APIs, eventos,
       agregados (invariantes, ciclo de vida, comandos), workflows, read models, sistemas externos,
       tablas de códigos, datos personales, grafo de dependencias, registro de cambios, scorecards y
       búsqueda; JSON como fuente, app Mateu navegable, exportación a Backstage. Diseño y fases:
@@ -257,7 +257,8 @@ Pasos:
       sistema (compose, k8s, `up.sh`) (#162). ✅ v2: pasos de workflows, read models y proyecciones,
       query services, sistemas externos con sus ACLs y mapeos, tablas de códigos y traducciones LOOKUP,
       datos personales por API/evento, `docs/backstage/catalog-info.yaml` + `docs/openapi/`.
-      Siguiente: v3 (registro de cambios, scorecards).
+      ✅ v3: contratos de APIs y eventos, registro de cambios (BREAKING / NEEDS_DEFAULT / SAFE) contra
+      `docs/catalog.baseline.json` o el último tag, y scorecards del lint por servicio, en la app.
 
 ### 3.5 IA gobernada con ai-baton
 `~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
