@@ -44,8 +44,33 @@ public record AggregateEntity(
          * which states): a draft that is written freely and moves on through operations. By default
          * an aggregate with operations changes only through them.
          */
-        Boolean editable
+        Boolean editable,
+        /**
+         * Its natural keys beyond the id (X-12): each a list of field names whose values, together,
+         * no two aggregates share — {@code [[scopeId, code]]}. Each one becomes a unique index, a
+         * finder by those fields and a 409 on a create or an edit that would repeat it.
+         */
+        List<List<String>> uniqueKeys
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-uniqueKeys callers). */
+    public AggregateEntity(String id, String name, String modelId,
+            AggregatePersistenceType persistenceType, AggregateIdType idType,
+            String tableName, String tableSchema, boolean optimisticLockingEnabled,
+            boolean eventSourcingEnabled, Integer snapshotFrequency, List<OperationEntity> operations,
+            List<InvariantEntity> invariants, List<String> valueObjectIds, LifecycleEntity lifecycle,
+            boolean audited, List<String> decisionIds, String title, String projectId, String dataAccess,
+            String description, Boolean editable) {
+        this(id, name, modelId, persistenceType, idType, tableName, tableSchema,
+                optimisticLockingEnabled, eventSourcingEnabled, snapshotFrequency, operations,
+                invariants, valueObjectIds, lifecycle, audited, decisionIds, title, projectId,
+                dataAccess, description, editable, null);
+    }
+
+    /** The unique keys, never null. */
+    public List<List<String>> uniqueKeys() {
+        return uniqueKeys != null ? uniqueKeys : List.of();
+    }
 
     /** Backward-compatible constructor (pre-editable callers). */
     public AggregateEntity(String id, String name, String modelId,

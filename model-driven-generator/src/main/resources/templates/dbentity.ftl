@@ -29,7 +29,11 @@ import lombok.Setter;
 </#if>
 
 @Entity
-@Table(name = "${aggregate.tableName}")
+@Table(name = "${aggregate.tableName}"<#if (aggregate.uniqueKeyFinders![])?has_content>, uniqueConstraints = {
+<#list aggregate.uniqueKeyFinders as key>
+        @jakarta.persistence.UniqueConstraint(name = "${key.indexName}", columnNames = {<#list key.columns as c>"${c}"<#sep>, </#sep></#list>})<#sep>,</#sep>
+</#list>
+}</#if>)
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter

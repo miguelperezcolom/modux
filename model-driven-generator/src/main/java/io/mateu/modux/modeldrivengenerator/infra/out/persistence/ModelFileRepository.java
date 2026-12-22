@@ -55,7 +55,8 @@ public class ModelFileRepository implements ModelRepository {
                                     // the domain does not model the stereotype yet: carried over
                                     .withStereotype(previous != null ? previous.stereotype() : null)
                                     .withReadOnly(previous != null ? previous.readOnly() : null)
-                                    .withSystemValue(previous != null ? previous.systemValue() : null);
+                                    .withSystemValue(previous != null ? previous.systemValue() : null)
+                                    .withReferenceAggregateId(previous != null ? previous.referenceAggregateId() : null);
                         })
                         .toList();
         var validationEntities = toValidationEntities(entity.getValidations());

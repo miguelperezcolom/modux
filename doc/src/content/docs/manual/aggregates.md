@@ -32,6 +32,44 @@ Fields define the data held by the aggregate. Each field has:
 | **Read-only** (`readOnly`) | Kept by the system, not typed by a person — a state, a number assigned on publishing, who asked for it. The form shows it read-only and the generic edit keeps the stored value whatever the command says |
 | **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `NOW`, `TODAY` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
 
+### References to other aggregates
+
+A field named `{aggregate}Id` (`authorId`) is taken as a reference to that aggregate. When the
+name cannot say it — two references to the same aggregate, a self reference, a name of the
+business — declare it with `referenceAggregateId`:
+
+```yaml
+- {id: f-p-stocked, name: stockedAt, basicType: true, type: string, referenceAggregateId: agg-warehouse}
+- {id: f-p-returns, name: returnsTo, basicType: true, type: string, referenceAggregateId: agg-warehouse}
+- {id: f-p-replaced, name: replacedBy, basicType: true, type: string, referenceAggregateId: agg-product}
+```
+
+The CRUD form and a use case's form pick one from a searchable list (when the target is in the
+same bounded context and has CRUD pages), the listing shows the target's label instead of its id,
+and a `ReadAggregate` step loads the aggregate a command field references. A reference that does
+not resolve is reported by `modux:validate`. It is stored as the target's id; no foreign key is
+written.
+
+### Unique keys
+
+A natural key made of several fields — a code unique within a region, a number unique per
+year — goes in `uniqueKeys`, one list of field names per key:
+
+```yaml
+id: agg-warehouse
+name: Warehouse
+modelId: model-warehouse
+uniqueKeys:
+- [region, code]
+```
+
+Each key becomes a unique index in the migration (`ux_warehouse_entity_region_code`, which also
+stops two concurrent creates), a finder in the repository port (`findByRegionAndCode(region, code)`)
+and a check in the generated create and edit: repeating a key that another aggregate holds answers
+409 («Warehouse already exists with region north, code W1»). A key whose fields are not all
+plain values of the model is skipped with a warning. A single text field marked `identifier: true`
+is still a natural key of its own (`findBy{Field}`, and use cases load the aggregate by it).
+
 ### Persistence
 
 | Field | Description |

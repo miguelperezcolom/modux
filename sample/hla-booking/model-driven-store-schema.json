@@ -150,6 +150,15 @@
         "title" : {
           "type" : "string"
         },
+        "uniqueKeys" : {
+          "type" : "array",
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
         "valueObjectIds" : {
           "description" : "References to existing 'valueObject' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -2651,6 +2660,11 @@
         },
         "readOnly" : {
           "type" : "boolean"
+        },
+        "referenceAggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'referenceAggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "stereotype" : {
           "$ref" : "#/$defs/FieldStereotype"
