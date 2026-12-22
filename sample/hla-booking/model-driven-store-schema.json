@@ -2513,6 +2513,11 @@
     "LifecycleEntity" : {
       "type" : "object",
       "properties" : {
+        "changeOperationId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'changeOperation' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "editableStates" : {
           "type" : "array",
           "items" : {
@@ -2531,11 +2536,17 @@
             "type" : "string"
           }
         },
+        "statesFrom" : {
+          "type" : "string"
+        },
         "transitions" : {
           "type" : "array",
           "items" : {
             "$ref" : "#/$defs/LifecycleTransitionEntity"
           }
+        },
+        "transitionsFrom" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false

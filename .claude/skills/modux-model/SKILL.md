@@ -158,7 +158,12 @@ The schema guards shape. These are the ones that break a model while still valid
    `initialState`, `transitions` naming `operationId`s) the generated aggregate is born in the
    initial state, each operation runs only from the states its transitions leave and moves the
    state itself — so an operation's `intent` must NOT set the state again. Mark the state field
-   `readOnly: true`. Every `fromState`/`toState` must be one of `states`.
+   `readOnly: true`. Every `fromState`/`toState` must be one of `states`. One operation with
+   several outcomes is several transitions from the same state with a `guard` each (invariant
+   language, tried in order, 409 when none holds), not a hook that sets the state. States and
+   allowed moves that users configure go in code tables: `statesFrom` (attributes read as
+   `state.<field>` in rules), `transitionsFrom` (rows with `fromState`/`toState`), and
+   `changeOperationId` for one generic «change status» operation.
 10. **An aggregate with operations loses its generic edit** — unless `editable: true`, and then only
     in `lifecycle.editableStates` (a draft). `readOnly` fields keep their stored value on that edit.
 11. **What the caller must not give, the system supplies.** An operation's input field with

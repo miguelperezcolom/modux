@@ -1,0 +1,75 @@
+---
+# Lifecycle guards (X-16) and a status flow defined by data (X-15): a shop's orders. «confirm»
+# goes NEW → CONFIRMED when paid in full, NEW → ON_HOLD when partly paid, and is refused when
+# nothing is paid; «ship» needs the current state's allowShipping flag. The states are the codes of
+# the OrderStatus code table, the allowed moves the rows of OrderFlow, and «changeStatus» moves to
+# any state the flow allows. Pinned by StatusFlowsGenerationTest.
+projects:
+- id: "shop"
+  name: "Shop"
+  outputPath: "out"
+  packageName: "com.example.shop"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-shop"]
+services:
+- id: "svc-shop"
+  name: "Shop"
+  port: 8090
+  moduleIds: ["mod-sales"]
+boundedContexts:
+- id: "bc-sales"
+  name: "Sales"
+  aggregateIds: ["agg-order"]
+modules:
+- {id: "mod-sales", name: "Sales", boundedContextId: "bc-sales", main: true}
+codeTables:
+- id: "ct-order-status"
+  name: "OrderStatus"
+  boundedContextId: "bc-sales"
+  fields:
+  - {id: "f-os-ship", name: "allowShipping", basicType: true, type: "bool"}
+  - {id: "f-os-res", name: "reservesStock", basicType: true, type: "bool"}
+- id: "ct-order-flow"
+  name: "OrderFlow"
+  boundedContextId: "bc-sales"
+  fields:
+  - {id: "f-of-from", name: "fromState", basicType: true, type: "string"}
+  - {id: "f-of-to", name: "toState", basicType: true, type: "string"}
+aggregates:
+- id: "agg-order"
+  name: "Order"
+  modelId: "model-order"
+  persistenceType: "JPA"
+  idType: "LONG"
+  operations:
+  - {id: "op-confirm", name: "confirm", type: "CUSTOM"}
+  - {id: "op-ship", name: "ship", type: "CUSTOM"}
+  - {id: "op-change-status", name: "changeStatus", type: "CUSTOM", inputModelId: "model-change-status"}
+  lifecycle:
+    stateField: "status"
+    initialState: "NEW"
+    statesFrom: "ct-order-status"
+    transitionsFrom: "ct-order-flow"
+    changeOperationId: "op-change-status"
+    transitions:
+    - {id: "t-confirm-full", fromState: "NEW", toState: "CONFIRMED", operationId: "op-confirm", guard: "paid >= total", description: "paid in full"}
+    - {id: "t-confirm-part", fromState: "NEW", toState: "ON_HOLD", operationId: "op-confirm", guard: "paid > 0", description: "partly paid"}
+    - {id: "t-ship", fromState: "CONFIRMED", toState: "SHIPPED", operationId: "op-ship", guard: "state.allowShipping", description: "the status allows shipping"}
+  invariants:
+  - id: "inv-reserved"
+    name: "ReservedHasLines"
+    conditions:
+    - {id: "c-reserved", expression: "not state.reservesStock or lines > 0", errorMessage: "An order that reserves stock has lines"}
+models:
+- id: "model-order"
+  name: "Order"
+  fields:
+  - {id: "f-o-number", name: "number", basicType: true, type: "string"}
+  - {id: "f-o-total", name: "total", basicType: true, type: "number"}
+  - {id: "f-o-paid", name: "paid", basicType: true, type: "number"}
+  - {id: "f-o-lines", name: "lines", basicType: true, type: "integer"}
+  - {id: "f-o-status", name: "status", basicType: true, type: "string", readOnly: true, referenceAggregateId: "ct-order-status"}
+- id: "model-change-status"
+  name: "ChangeStatus"
+  fields:
+  - {id: "f-cs-target", name: "target", basicType: true, type: "string"}

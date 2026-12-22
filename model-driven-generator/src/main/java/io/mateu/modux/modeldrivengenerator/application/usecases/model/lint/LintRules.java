@@ -680,6 +680,22 @@ public final class LintRules {
             for (var a : m.aggregates()) {
                 var lc = a.lifecycle();
                 if (lc == null) continue;
+                var operationIdsOf = a.operations().stream().map(o -> o.id()).collect(HashSet::new, HashSet::add, HashSet::addAll);
+                if (lc.changeOperationId() != null && !lc.changeOperationId().isBlank() && !operationIdsOf.contains(lc.changeOperationId())) {
+                    findings.add(finding(a, LintSeverity.ERROR,
+                            "changeOperationId '" + lc.changeOperationId() + "' is not an operation of this aggregate."));
+                }
+                // states defined by data (X-15): the code table knows them, the model does not
+                if (lc.statesFrom() != null && !lc.statesFrom().isBlank()) {
+                    for (var t : lc.transitions()) {
+                        if (t.operationId() != null && !operationIdsOf.contains(t.operationId())) {
+                            findings.add(finding(a, LintSeverity.WARNING,
+                                    "Transition '" + t.id() + "' references operation '" + t.operationId()
+                                            + "', which is not an operation of this aggregate."));
+                        }
+                    }
+                    continue;
+                }
                 var states = new HashSet<>(lc.states());
                 if (lc.initialState() == null || !states.contains(lc.initialState())) {
                     findings.add(finding(a, LintSeverity.ERROR,
