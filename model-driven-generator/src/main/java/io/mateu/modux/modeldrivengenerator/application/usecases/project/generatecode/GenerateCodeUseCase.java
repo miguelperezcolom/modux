@@ -93,6 +93,8 @@ public class GenerateCodeUseCase {
     final io.mateu.modux.modeldrivengenerator.application.usecases.model.view.ResolveViewClosureUseCase resolveViewClosureUseCase;
     /** Which workflow a loose gateway belongs to — a gateway becomes a step of that definition. */
     final io.mateu.modux.modeldrivengenerator.infra.out.persistence.WorkflowGatewayGraph workflowGraph;
+    /** Code tables and model mixins, desugared for generation (X-03, X-04). */
+    final ModelSugar modelSugar;
 
     // when generating a view slice, only element ids in this set are emitted (null = full project)
     private java.util.Set<String> generationScope;
@@ -108,6 +110,7 @@ public class GenerateCodeUseCase {
         // single source of truth on disk).
         flowStoreMaterializer.materialize();
         try {
+            modelSugar.materialize();
             materializeWorkflowEvents();
             generate(command);
         } finally {
@@ -691,6 +694,28 @@ public class GenerateCodeUseCase {
         // First-class CRUD APIs implemented here: a REST controller whose write operations call the
         // CRUD use cases and whose listing reads the aggregate's query service.
         generateApiControllers(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+
+        // Code tables (X-03): one list-of-values endpoint for all of the context's
+        var codeTables = modelSugar.codeTablesOf(boundedContext.id()).stream()
+                .filter(ct -> boundedContext.aggregateIds() != null && boundedContext.aggregateIds().contains(ct.id()))
+                .filter(ct -> inScope(ct.id()))
+                .map(ct -> {
+                    var t = new HashMap<String, Object>();
+                    t.put("name", ct.name());
+                    t.put("slug", ct.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
+                    t.put("scoped", Boolean.TRUE.equals(ct.scoped()));
+                    return (Object) t;
+                })
+                .toList();
+        if (!codeTables.isEmpty()) {
+            Map<String, Object> lovModel = buildBaseModel(project, service, boundedContext);
+            lovModel.put("codeTables", codeTables);
+            lovModel.put("lovClassName", toTypeName(boundedContext.name()) + "LovController");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+            createFile(boundedContextDir, lovModel, "code-table-lov.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
+                            + toTypeName(boundedContext.name()) + "LovController.java");
+        }
 
         // Entities (embedded/child entities within aggregates)
         if (boundedContext.entityIds() != null) {
@@ -1429,7 +1454,9 @@ public class GenerateCodeUseCase {
      */
     private boolean hasCrudPages(ServiceEntity service, AggregateEntity aggregate) {
         var slug = aggregate.name().toLowerCase().replaceAll("[^a-z0-9]", "");
-        return repository.findAllOfType(UiShellEntity.class).stream()
+        // a code table always has its admin screen
+        return modelSugar.isCodeTable(aggregate.id())
+                || repository.findAllOfType(UiShellEntity.class).stream()
                         .anyMatch(sh -> sh.serviceIds() != null && sh.serviceIds().contains(service.id()))
                 || repository.findAllOfType(PageEntity.class).stream()
                         .anyMatch(p -> aggregate.id().equals(p.aggregateId()))
@@ -2625,6 +2652,9 @@ public class GenerateCodeUseCase {
             k.put("entityMethod", "findFirstBy" + suffix);
             k.put("indexName", "ux_" + table + "_" + String.join("_", key.stream().map(this::snakeCase).toList()));
             k.put("columns", keyFields.stream().map(x -> String.valueOf(x.get("columnName"))).toList());
+            // a one-field key on an identifier already has its finder (naturalKeysOf): not declared twice
+            k.put("declareFinder", !(key.size() == 1 && naturalKeysOf(aggregate).stream()
+                    .anyMatch(n -> key.get(0).equals(n.get("name")))));
             keys.add(k);
         }
         return keys;
@@ -6895,6 +6925,11 @@ public class GenerateCodeUseCase {
         map.putIfAbsent("naturalKeys", List.of());
         map.putIfAbsent("childCollections", List.of());
         map.putIfAbsent("uniqueKeyFinders", List.of());
+        // a code table (X-03): its rows are offered by GET /lov/{slug}
+        repository.findById(aggregate.id(), io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity.class)
+                .ifPresent(ct -> map.put("codeTable", Map.of(
+                        "slug", aggregate.name().toLowerCase().replaceAll("[^a-z0-9]", ""),
+                        "scoped", Boolean.TRUE.equals(ct.scoped()))));
 
         // the screens' create/update/delete honour the roles modelled on the aggregate's CRUD use cases
         var crudIds = io.mateu.modux.modeldrivengenerator.application.usecases.aggregate.scaffold.CrudUseCases.idsOf(aggregate.id());

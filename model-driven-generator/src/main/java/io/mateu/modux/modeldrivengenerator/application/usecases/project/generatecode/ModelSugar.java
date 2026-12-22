@@ -1,0 +1,161 @@
+package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
+
+import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.AggregateIdType;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.AggregatePersistenceType;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.ModelFieldValidationType;
+import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/**
+ * Compact model elements desugared, for generation only, into the pieces the generator already knows
+ * (the same doctrine as the flows: transient in the store, rolled back by the store's reload):
+ * <ul>
+ *   <li>a code table (X-03) becomes an aggregate with the code table's id, its model (code,
+ *   description, active, sequence, the scope and its extra fields) and a unique key on the code
+ *   (per scope), registered in its bounded context;</li>
+ *   <li>a model with mixins (X-04) gets their fields merged in, in order, before its own.</li>
+ * </ul>
+ */
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class ModelSugar {
+
+    final ModelStore repository;
+
+    /** The fields every code table has, before its own. */
+    public static final List<String> CODE_TABLE_FIELDS = List.of("code", "description", "active", "sequence");
+
+    public void materialize() {
+        materializeCodeTables();
+        materializeMixins();
+    }
+
+    /** Whether this aggregate id is a code table's (it has a list-of-values endpoint). */
+    public boolean isCodeTable(String aggregateId) {
+        return aggregateId != null && repository.findById(aggregateId, CodeTableEntity.class).isPresent();
+    }
+
+    /** The code tables of a bounded context. */
+    public List<CodeTableEntity> codeTablesOf(String boundedContextId) {
+        return repository.findAllOfType(CodeTableEntity.class).stream()
+                .filter(ct -> boundedContextId != null && boundedContextId.equals(ct.boundedContextId()))
+                .toList();
+    }
+
+    public static String modelIdOf(CodeTableEntity codeTable) {
+        return "model-" + codeTable.id();
+    }
+
+    private void materializeCodeTables() {
+        var byContext = new LinkedHashMap<String, List<String>>();
+        for (var ct : repository.findAllOfType(CodeTableEntity.class)) {
+            if (ct.name() == null || ct.name().isBlank()) continue;
+            if (repository.findById(ct.id(), AggregateEntity.class).isPresent()) {
+                log.warn("Code table {}: an aggregate already has its id; skipped", ct.id());
+                continue;
+            }
+            var scoped = Boolean.TRUE.equals(ct.scoped());
+            var fields = new ArrayList<ModelFieldEntity>();
+            if (scoped) fields.add(field(ct, "scopeId", FieldDataType.string, "Scope", null, true));
+            fields.add(field(ct, "code", FieldDataType.string, "Code", 1, true).withReadOnly(null));
+            fields.add(field(ct, "description", FieldDataType.string, "Description", 2, true));
+            fields.add(field(ct, "active", FieldDataType.bool, "Active", 3, false));
+            fields.add(field(ct, "sequence", FieldDataType.integer, "Sequence", 4, false));
+            var own = new HashSet<String>();
+            fields.forEach(f -> own.add(f.name()));
+            for (var extra : ct.fields()) {
+                if (extra != null && extra.name() != null && own.add(extra.name())) fields.add(extra);
+            }
+            repository.putTransient(new ModelEntity(modelIdOf(ct), ct.name(), fields, List.of(), ct.projectId(),
+                    ct.mixinModelIds()));
+            repository.putTransient(AggregateEntity.builder()
+                    .id(ct.id())
+                    .name(ct.name())
+                    .modelId(modelIdOf(ct))
+                    .persistenceType(AggregatePersistenceType.JPA)
+                    .idType(AggregateIdType.LONG)
+                    .title(ct.title())
+                    .description(ct.description())
+                    .projectId(ct.projectId())
+                    .operations(List.of())
+                    .invariants(List.of())
+                    .valueObjectIds(List.of())
+                    .decisionIds(List.of())
+                    .uniqueKeys(List.of(scoped ? List.of("scopeId", "code") : List.of("code")))
+                    .build());
+            if (ct.boundedContextId() != null) {
+                byContext.computeIfAbsent(ct.boundedContextId(), k -> new ArrayList<>()).add(ct.id());
+            } else {
+                log.warn("Code table {} has no boundedContextId: nothing generates it", ct.id());
+            }
+        }
+        byContext.forEach((bcId, ids) -> repository.findById(bcId, BoundedContextEntity.class).ifPresent(bc -> {
+            var aggregateIds = new ArrayList<>(bc.aggregateIds() != null ? bc.aggregateIds() : List.<String>of());
+            ids.stream().filter(id -> !aggregateIds.contains(id)).forEach(aggregateIds::add);
+            repository.putTransient(bc.toBuilder().aggregateIds(aggregateIds).build());
+        }));
+    }
+
+    private static ModelFieldEntity field(CodeTableEntity ct, String name, FieldDataType type, String label,
+                                          Integer priority, boolean required) {
+        var validations = required
+                ? List.of(new ModelFieldValidationEntity("v-" + ct.id() + "-" + name,
+                        type == FieldDataType.string ? ModelFieldValidationType.NotEmpty : ModelFieldValidationType.NotNull, null))
+                : List.<ModelFieldValidationEntity>of();
+        return new ModelFieldEntity("f-" + ct.id() + "-" + name, name, true, type, null, false, null, validations,
+                null, null, label, priority, "code".equals(name) && !Boolean.TRUE.equals(ct.scoped()) ? Boolean.TRUE : null,
+                null, null, null, null, null, null, null);
+    }
+
+    private void materializeMixins() {
+        var models = repository.findAllOfType(ModelEntity.class);
+        var byId = new LinkedHashMap<String, ModelEntity>();
+        models.forEach(m -> byId.put(m.id(), m));
+        for (var model : models) {
+            if (model.mixinModelIds().isEmpty()) continue;
+            var merged = mergedFields(model, byId, new HashSet<>());
+            repository.putTransient(new ModelEntity(model.id(), model.name(), merged, model.validations(),
+                    model.projectId(), model.mixinModelIds()));
+        }
+    }
+
+    /** The mixins' fields (recursively, in order) then the model's own; a name repeated later wins. */
+    private List<ModelFieldEntity> mergedFields(ModelEntity model, Map<String, ModelEntity> byId, Set<String> visiting) {
+        if (!visiting.add(model.id())) {
+            log.warn("Model {}: its mixins form a cycle; the repeated one is ignored", model.id());
+            return List.of();
+        }
+        var fields = new LinkedHashMap<String, ModelFieldEntity>();
+        for (var mixinId : model.mixinModelIds()) {
+            var mixin = byId.get(mixinId);
+            if (mixin == null) {
+                log.warn("Model {}: mixin {} does not exist", model.id(), mixinId);
+                continue;
+            }
+            for (var f : mergedFields(mixin, byId, visiting)) fields.put(f.name(), f);
+        }
+        for (var f : model.fields() != null ? model.fields() : List.<ModelFieldEntity>of()) {
+            // a field of its own replaces the mixin's in place
+            fields.put(f.name(), f);
+        }
+        visiting.remove(model.id());
+        return new ArrayList<>(fields.values());
+    }
+}

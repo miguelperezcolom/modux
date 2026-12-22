@@ -66,7 +66,9 @@ public record AllData(
         List<ArchimateElementEntity> archimateElements,
         List<UiEntity> uis,
         List<UrlEntity> urls,
-        List<InteractionEntity> interactions
+        List<InteractionEntity> interactions,
+        /** Code tables: code, description, active, sequence (and scope) in one entry each (X-03). */
+        List<CodeTableEntity> codeTables
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -141,5 +143,6 @@ public record AllData(
         uis = uis != null ? uis : List.of();
         urls = urls != null ? urls : List.of();
         interactions = interactions != null ? interactions : List.of();
+        codeTables = codeTables != null ? codeTables : List.of();
     }
 }

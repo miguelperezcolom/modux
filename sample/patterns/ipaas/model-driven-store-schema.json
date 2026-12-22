@@ -944,6 +944,54 @@
       "type" : "string",
       "enum" : [ "Redis", "Hazelcast", "Caffeine", "Custom" ]
     },
+    "CodeTableEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "fields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ModelFieldEntity"
+          }
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "scoped" : {
+          "type" : "boolean"
+        },
+        "title" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "ComponentEntity" : {
       "type" : "object",
       "properties" : {
@@ -2589,6 +2637,14 @@
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         },
         "name" : {
           "type" : "string"
@@ -5852,6 +5908,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ButtonGroupEntity"
+      }
+    },
+    "codeTables" : {
+      "description" : "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/CodeTableEntity"
       }
     },
     "components" : {
