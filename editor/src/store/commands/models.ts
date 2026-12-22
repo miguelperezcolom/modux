@@ -199,6 +199,27 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
     });
   },
 
+  /** A field of the target has one rule: this says it whole, and saying nothing takes it out. */
+  'set-mapping-field': (store, command) => {
+    const mapping = mustGet(store, 'modelMappings', command.id, 'store.kind.mapping');
+    const rules = nested(mapping.rules);
+    const old = rules.find((r) => r.targetFieldId === command.targetId);
+    if (blank(command.sourceId) && blank(command.transform)) {
+      store.patch('modelMappings', mapping.id, { rules: rules.filter((r) => r !== old) });
+      return;
+    }
+    const id = old?.id ?? freeRuleId(rules);
+    const rule = {
+      ...old, id,
+      sourceFieldId: blank(command.sourceId) ? null : command.sourceId,
+      targetFieldId: command.targetId,
+      expressions: blank(command.transform) ? [] : [{
+        id: nested(old?.expressions)[0]?.id ?? `x-${id}`, transform: command.transform, argument: command.argument ?? null,
+      }],
+    };
+    store.patch('modelMappings', mapping.id, { rules: old ? rules.map((r) => (r === old ? rule : r)) : [...rules, rule] });
+  },
+
   'remove-model-mapping-rule': (store, command) => {
     const mapping = mustGet(store, 'modelMappings', command.id, 'store.kind.mapping');
     store.patch('modelMappings', mapping.id, {

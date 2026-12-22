@@ -10,6 +10,7 @@
 import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef } from '../model.js';
 import { language, t } from '../i18n/index.js';
+import { flatContent, setNode, stopFiring } from './page-content.js';
 
 export interface ModelLine {
   id: string;
@@ -211,6 +212,12 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     for (const id of [...(p.toolbarGroupIds ?? []), ...(p.bottomBarGroupIds ?? [])])
       line('bar-group', p.id, id, 'aggregation', { remove: { kind: 'remove-page-bar-group', pageId: p.id, id } });
     line('coded', p.customCodeId, p.id, 'realization');
+    for (const n of flatContent(p.content)) {
+      const set = (patch: Parameters<typeof setNode>[2]) => setNode({ pageId: p.id }, n, patch);
+      line('shows', p.id, n.modelId, 'access', { reads: true, remove: set({ modelId: null }) });
+      line('lists', n.queryServiceId, p.id, 'serving', { label: t('archi.edge.lists'), remove: set({ queryServiceId: null, queryOperationId: null }) });
+      line('opens', p.id, n.detailPageId, 'association', { label: t('archi.edge.detail'), remove: set({ detailPageId: null }) });
+    }
   }
   for (const g of m.buttonGroups ?? []) {
     for (const b of g.buttons ?? []) line('group-fires', g.id, b.useCaseId ?? b.apiOperationId, 'triggering', { label: b.label });
@@ -266,7 +273,8 @@ export function lineRemoval(m: ModuxModel, id: string): ModuxCommand[] | undefin
     return [{ kind: 'set-use-case-contract', id: k[1], ...(k[3] !== 'out' ? { inputModelId: null } : {}), ...(k[3] !== 'in' ? { outputModelId: null } : {}) }];
   if ((k = /^ui-uc:(.+)->(.+)$/.exec(id))) {
     const [, from, useCaseId] = k;
-    if ((m.pages ?? []).some((p) => p.id === from)) return [{ kind: 'remove-page-button', pageId: from, useCaseId }];
+    const page = m.pages?.find((p) => p.id === from);
+    if (page) return stopFiring(page, useCaseId);
     const app = m.uiApps?.find((a) => a.id === from);
     return flatMenu(app?.menuItems).filter(({ item }) => item.useCaseId === useCaseId)
       .map(({ item }) => ({ kind: 'remove-menu-item', appId: from, itemId: item.id, label: item.label }));

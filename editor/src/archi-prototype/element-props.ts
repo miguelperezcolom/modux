@@ -5,9 +5,10 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { ModuxCommand } from '../commands.js';
-import type { ModuxModel, UiMenuEntryRef } from '../model.js';
+import type { ModuxModel, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
+import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
 export interface PropsHost {
   model: ModuxModel;
@@ -30,7 +31,7 @@ const field = (label: string, current: string | undefined, set: (v: string) => v
 const pick = (label: string, list: { id: string; name: string }[], current: string | undefined, set: (v: string | null) => void, none = t('archi.props.none')) => html`
   <label>${label}</label><select @change=${(e: Event) => set(value(e) || null)}>
     <option value="" ?selected=${!current}>${none}</option>${options(list, current)}</select>`;
-const useCases = (m: ModuxModel) => named([...m.boundedContexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])]);
+const useCases = (m: ModuxModel) => named(allUseCases(m));
 
 /** The basic types a field can take. A `file` holds contents, of a declared type or of any. */
 export const FIELD_TYPES = ['string', 'integer', 'number', 'money', 'bool', 'date', 'time', 'dateTime', 'file'];
@@ -72,7 +73,7 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
 }
 
 /** One entry of a menu opens or fires exactly one thing; the ones with a submenu only group. */
-function menuPanel({ model: m, run }: PropsHost, appId: string): TemplateResult {
+function menuPanel({ model: m, run, select }: PropsHost, appId: string): TemplateResult {
   const app = m.uiApps!.find((a) => a.id === appId)!;
   const rows = flatMenu(app.menuItems);
   const aim = (item: UiMenuEntryRef, v: string) => {
@@ -96,30 +97,109 @@ function menuPanel({ model: m, run }: PropsHost, appId: string): TemplateResult 
           ${group(t('archi.element.aggregate'), named(m.aggregates), now, 'agg:')}
           ${group(t('archi.element.uiApp'), named((m.uiApps ?? []).filter((a) => a.id !== appId)), now, 'app:')}
         </select>`}
-        <button title=${t('archi.props.removeEntry')} @click=${() => run({ kind: 'remove-menu-item', appId, itemId: item.id, label: item.label })}>✕</button></div>`;
+        <button title=${t('archi.props.removeEntry')} @click=${() => run({ kind: 'remove-menu-item', appId, itemId: item.id, label: item.label })}>✕</button>
+        ${item.pageId ? html`<button style="grid-column:1/-1;justify-self:start" @click=${() => select(item.pageId!)}>${t('archi.props.editPage')}</button>` : nothing}
+        ${item.useCaseId && item.id ? html`<button style="grid-column:1/-1;justify-self:start" title=${t('archi.props.ownPageHint')} @click=${() => {
+          const made = screenFor(m, item.useCaseId!, appId, item.id); made.commands.forEach(run); select(made.pageId);
+        }}>${t('archi.props.ownPage')}</button>` : nothing}</div>`;
     })}
     ${rows.length ? nothing : html`<div class="hintx">${t('archi.props.noMenu')}</div>`}`;
+}
+
+/** The catalog of transformations of the generator (MappingTransform). */
+const TRANSFORMS = ['TEMPLATE', 'CONSTANT', 'DEFAULT', 'LOOKUP', 'FORMAT_DATE', 'PARSE_DATE', 'SCALE', 'UPPER', 'LOWER', 'TRIM'];
+const NO_ARGUMENT = ['UPPER', 'LOWER', 'TRIM'], NO_SOURCE = ['TEMPLATE', 'CONSTANT'];
+
+/** A mapping, field by field of what it makes: where each one comes from and what is done to it. */
+export function mappingPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
+  const mapping = m.modelMappings?.find((x) => x.id === id);
+  if (!mapping) return nothing;
+  const source = m.models?.find((x) => x.id === mapping.sourceModelId), target = m.models?.find((x) => x.id === mapping.targetModelId);
+  return html`<div class="sec"><span>${source?.name ?? '—'} → ${target?.name ?? '—'}</span></div>
+    ${(target?.fields ?? []).map((f) => {
+      const rule = mapping.rules?.find((r) => r.targetFieldId === f.id);
+      if (rule?.complex) return html`<div class="rowx" style="grid-template-columns:1fr 2fr"><div class="ro">${f.name}</div><div class="ro">${t('archi.props.ruleInYaml')}</div></div>`;
+      const set = (patch: { sourceId?: string | null; transform?: string | null; argument?: string | null }) =>
+        run({ kind: 'set-mapping-field', id, targetId: f.id, sourceId: rule?.sourceFieldId ?? null, transform: rule?.transform ?? null, argument: rule?.argument ?? null, ...patch });
+      const how = rule?.transform;
+      return html`<div class="rowx" style="grid-template-columns:1fr 1fr 1fr">
+        <div class="ro">${f.name}</div>
+        <select title=${t('archi.props.comesFrom')} @change=${(e: Event) => set({ sourceId: value(e) || null })}>
+          <option value="" ?selected=${!rule?.sourceFieldId}>${how && NO_SOURCE.includes(how) ? '—' : t('archi.props.notFilled')}</option>${options(source?.fields ?? [], rule?.sourceFieldId)}</select>
+        <select title=${t('archi.props.transform')} @change=${(e: Event) => { const v = value(e) || null; set({ transform: v, argument: v === null || NO_ARGUMENT.includes(v) ? null : v === 'TEMPLATE' && source?.fields?.length ? `{${source.fields[0].name}}` : '' }); }}>
+          <option value="" ?selected=${!how}>${t('archi.props.asIs')}</option>${TRANSFORMS.map((x) => html`<option value=${x} ?selected=${x === how}>${t(`archi.transform.${x}` as 'archi.transform.TEMPLATE')}</option>`)}</select>
+        ${how && !NO_ARGUMENT.includes(how) ? html`<input style="grid-column:2/-1" placeholder=${t(`archi.transformHint.${how}` as 'archi.transformHint.TEMPLATE')} .value=${rule?.argument ?? ''} @keydown=${keys} @change=${(e: Event) => set({ argument: value(e) })} />` : nothing}</div>`;
+    })}`;
+}
+
+/** The mapping that takes one model to another, to pick, to make or to edit in place. */
+function mappingBetween(host: PropsHost, from: string | undefined, to: string | undefined, current: string | undefined, set: (id: string | null) => void): TemplateResult | typeof nothing {
+  const { model: m, run } = host;
+  if (!from || !to || (from === to && !current)) return nothing;
+  const fits = (m.modelMappings ?? []).filter((x) => (x.sourceModelId === from && x.targetModelId === to) || x.id === current);
+  const make = () => {
+    const id = `mapping-${Date.now()}`, name = (x: string) => m.models?.find((y) => y.id === x)?.name ?? x;
+    run({ kind: 'add-model-mapping', id, name: `${name(from)}To${name(to)}`, sourceId: from, targetId: to });
+    set(id);
+  };
+  return html`<div class="rowx" style="grid-template-columns:1fr auto"><select @change=${(e: Event) => set(value(e) || null)}>
+      <option value="" ?selected=${!current}>${t('archi.props.byName')}</option>${options(named(fits), current)}</select>
+      <button @click=${make}>${t('archi.props.newMapping')}</button></div>
+    ${current ? mappingPanel(host, current) : nothing}`;
+}
+
+/** How a use case makes its result out of its input, when a mapping is all it takes. */
+export function resultMapping(host: PropsHost, uc: UseCaseRef): TemplateResult | typeof nothing {
+  const mine = (uc.steps ?? []).filter((s) => s.modelMappingId);
+  if (mine.length) return html`${mine.map((s) => mappingPanel(host, s.modelMappingId!))}`;
+  if (!uc.inputModelId || !uc.outputModelId || uc.inputModelId === uc.outputModelId) return nothing;
+  return html`<div class="sec"><span>${t('archi.props.resultFromInput')}</span></div>
+    ${mappingBetween(host, uc.inputModelId, uc.outputModelId, undefined, (mappingId) => {
+      if (mappingId) host.run({ kind: 'add-mapping-step', useCaseId: uc.id, id: `step-${Date.now()}`, mappingId });
+    })}`;
 }
 
 const PAGE_TYPES = ['PAGE', 'CRUD', 'FORM', 'DASHBOARD', 'WIZARD'];
 function pagePanel(host: PropsHost, id: string): TemplateResult {
   const { model: m, run } = host;
   const page = m.pages!.find((p) => p.id === id)!;
-  const free = useCases(m).filter((u) => !(page.buttons ?? []).some((b) => b.useCaseId === u.id));
+  const nodes = flatContent(page.content);
+  const wired = nodes.filter((n) => FIRES.includes(n.kind) || LISTS.includes(n.kind));
+  const barred = (page.buttons ?? []).filter((b) => b.useCaseId);
+  const free = useCases(m).filter((u) => !barred.some((b) => b.useCaseId === u.id) && !nodes.some((n) => n.useCaseId === u.id));
+  const queries = named(m.boundedContexts.flatMap((c) => c.queryServices ?? []));
+  const formModel = formModelOf(page);
   return html`
     <label>${t('archi.props.pageType')}</label><select @change=${(e: Event) => run({ kind: 'set-page-type', pageId: id, pageType: value(e) })}>
       ${PAGE_TYPES.map((x) => html`<option value=${x} ?selected=${x === (page.type ?? 'PAGE')}>${x}</option>`)}</select>
     ${field(t('archi.props.path'), page.route, (path) => run({ kind: 'set-page-route', pageId: id, path }))}
     ${pick(t('archi.props.viewModel'), named(m.models), page.modelId, (modelId) => run({ kind: 'set-page-model', pageId: id, modelId }))}
-    <div class="sec"><span>${t('archi.props.buttons')}</span></div>
-    ${(page.buttons ?? []).filter((b) => b.useCaseId).map((b) => html`<div class="rowx" style="grid-template-columns:1fr auto">
-      <input .value=${b.label} @keydown=${keys} @change=${(e: Event) => run({ kind: 'set-page-button', pageId: id, useCaseId: b.useCaseId, label: value(e), mappingId: b.mappingId } as ModuxCommand)} />
-      <button title=${t('archi.props.removeButton')} @click=${() => run({ kind: 'remove-page-button', pageId: id, useCaseId: b.useCaseId! })}>✕</button></div>`)}
+    <div class="sec"><span>${t('archi.props.pageContent')}</span></div>
+    ${wired.map((n) => {
+      const set = (patch: Parameters<typeof setNode>[2]) => run(setNode({ pageId: id }, n, patch));
+      const lists = LISTS.includes(n.kind), isForm = n.kind === 'form';
+      const uc = allUseCases(m).find((u) => u.id === n.useCaseId);
+      const operations = queries.find((q) => q.id === n.queryServiceId)?.operations ?? [];
+      return html`<div class="rowx" style="grid-template-columns:1fr 1fr auto">
+        <input placeholder=${t(isForm ? 'archi.props.form' : lists ? 'archi.props.list' : 'archi.props.button')} .value=${(isForm || lists ? n.title : n.label) ?? ''} @keydown=${keys} @change=${(e: Event) => set(isForm || lists ? { title: value(e) || null } : { label: value(e) || null })} />
+        ${isForm ? html`<select @change=${(e: Event) => set({ modelId: value(e) || null })}><option value="" ?selected=${!n.modelId}>${t('archi.props.noModel')}</option>${options(named(m.models), n.modelId)}</select>`
+          : lists ? html`<select @change=${(e: Event) => { const q = queries.find((x) => x.id === value(e)); set({ queryServiceId: q?.id ?? null, queryOperationId: q?.operations?.[0]?.id ?? null }); }}><option value="" ?selected=${!n.queryServiceId}>${t('archi.props.noQuery')}</option>${options(queries, n.queryServiceId)}</select>`
+          : html`<select @change=${(e: Event) => set({ useCaseId: value(e) || null, mappingId: null })}><option value="" ?selected=${!n.useCaseId}>${t('archi.props.firesNothing')}</option>${options(useCases(m), n.useCaseId)}</select>`}
+        <button title=${t('archi.props.removePiece')} @click=${() => run({ kind: 'remove-page-component', pageId: id, componentId: n.id })}>✕</button>
+        ${lists && operations.length > 1 ? html`<select style="grid-column:2" @change=${(e: Event) => set({ queryOperationId: value(e) || null })}>${options(operations, n.queryOperationId)}</select>` : nothing}</div>
+        ${uc ? mappingBetween(host, isForm ? n.modelId : formModel, uc.inputModelId, n.mappingId, (mappingId) => set({ mappingId })) : nothing}`;
+    })}
+    ${wired.length ? nothing : html`<div class="hintx">${t(page.modelId ? 'archi.props.contentInferred' : 'archi.props.contentEmpty')}</div>`}
+    ${nodes.length > wired.length ? html`<div class="hintx">${t('archi.props.otherPieces', { n: nodes.length - wired.length })}</div>` : nothing}
+    ${barred.map((b) => html`<div class="rowx" style="grid-template-columns:1fr auto"><div class="ro">${b.label}</div>
+      <button title=${t('archi.props.removeButton')} @click=${() => stopFiring({ ...page, content: [] }, b.useCaseId!).forEach(run)}>✕</button></div>`)}
+    ${barred.length ? html`<div class="hintx">${t('archi.props.barsNotGenerated')}</div>
+      <div class="rowx" style="grid-template-columns:auto 1fr"><button @click=${() => intoContent(m, page).forEach(run)}>${t('archi.props.moveIntoContent')}</button></div>` : nothing}
     ${free.length ? html`<div class="rowx" style="grid-template-columns:1fr"><select @change=${(e: Event) => {
         const useCaseId = value(e); (e.target as HTMLSelectElement).value = '';
-        if (useCaseId) run({ kind: 'add-page-button', pageId: id, useCaseId });
+        if (useCaseId) fireFrom(m, page, useCaseId).forEach(run);
       }}><option value="">${t('archi.props.addButton')}</option>${options(free)}</select></div>` : nothing}
-    ${page.modelId ? fieldsPanel(host, page.modelId) : nothing}`;
+    ${formModel ? fieldsPanel(host, formModel) : nothing}`;
 }
 
 const DNS_PROVIDERS = [['NETLIFY', 'Netlify'], ['CLOUDFLARE', 'Cloudflare'], ['HETZNER', 'Hetzner'], ['GODADDY', 'GoDaddy']].map(([id, name]) => ({ id, name }));

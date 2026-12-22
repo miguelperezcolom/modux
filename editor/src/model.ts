@@ -887,6 +887,17 @@ export interface ModelFieldRef {
   ref?: { kind: 'model' | 'enum' | 'value-object' | 'entity'; id: string };
 }
 
+/** What fills one field of the target: a field of the source, transformed or not. */
+export interface MappingRuleRef {
+  id: string;
+  sourceFieldId?: string;
+  targetFieldId?: string;
+  transform?: string;
+  argument?: string;
+  /** It goes through nested models, has conditions or code: more than a panel row can say. */
+  complex?: boolean;
+}
+
 /** One DNS record a domain needs. It has no id: it is its place in the list. */
 export interface DnsRecordRef { name?: string; type?: string; value?: string; purpose?: string }
 export interface DomainRef { id: string; name: string; provider?: string; records?: DnsRecordRef[] }
@@ -931,7 +942,7 @@ export interface ModuxModel {
     sourceModelId?: string;
     targetModelId?: string;
     /** Field-to-field rules, drawn as thin edges between the two fields. */
-    rules?: { id: string; sourceFieldId?: string; targetFieldId?: string }[];
+    rules?: MappingRuleRef[];
     /** The hand-written code this mapping delegates to. */
     customCodeId?: string;
   }[];

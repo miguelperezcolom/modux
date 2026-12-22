@@ -1211,6 +1211,17 @@ export type ModuxCommand =
     }
   | { kind: 'remove-model-mapping-rule'; id: string; itemId: string }
   | {
+      /** What fills a field of the target: its whole rule, or none when there is neither source nor transform. */
+      kind: 'set-mapping-field';
+      id: string;
+      targetId: string;
+      sourceId?: string | null;
+      transform?: string | null;
+      argument?: string | null;
+    }
+  /** The use case makes its result (or what a later step needs) with a mapping. */
+  | { kind: 'add-mapping-step'; useCaseId: string; id: string; mappingId: string }
+  | {
       /**
        * References ANOTHER modux project as an external system.
        *

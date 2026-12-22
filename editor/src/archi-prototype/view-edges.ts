@@ -3,6 +3,7 @@
  * shows, what each element is related to, and the detail an open box lists. All of it is derived,
  * nothing is stored in the view. Kept apart from the shell so it is testable without a DOM.
  */
+import { flatContent } from './page-content.js';
 import type { ModuxModel, UseCaseRef } from '../model.js';
 import type { SceneEdge } from '../scene.js';
 import { t } from '../i18n/index.js';
@@ -61,6 +62,7 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
   };
   for (const app of m.uiApps ?? []) for (const { item } of flatMenu(app.menuItems)) fire(app.id, item.useCaseId, item.label);
   for (const page of m.pages ?? []) for (const b of page.buttons ?? []) fire(page.id, b.useCaseId, b.label);
+  for (const page of m.pages ?? []) for (const n of flatContent(page.content)) fire(page.id, n.useCaseId, n.label ?? n.title ?? '');
   for (const [id, { sourceId, targetId, labels }] of fires)
     edges.push({ id, sourceId, targetId, kind: 'triggering', ...REL_NOTATION.triggering, label: labels.join(', ') || undefined });
 

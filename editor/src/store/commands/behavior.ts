@@ -217,6 +217,17 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     store.patch('useCases', useCase.id, { steps: [...steps.slice(0, at), step, ...steps.slice(at)] });
   },
 
+  'add-mapping-step': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const mapping = mustGet(store, 'modelMappings', command.mappingId, 'store.kind.mapping');
+    const steps = nested(useCase.steps);
+    if (steps.some((step) => step.modelMappingId === mapping.id)) return;
+    let at = steps.length;
+    while (at > 0 && String(steps[at - 1].type).startsWith('Publish')) at--;
+    const step = { id: String(command.id), name: mapping.name ?? mapping.id, type: 'ApplyModelMapping', modelMappingId: mapping.id };
+    store.patch('useCases', useCase.id, { steps: [...steps.slice(0, at), step, ...steps.slice(at)] });
+  },
+
   /** What a custom step has to do: the spec of its hook in the developer-owned module. */
   'set-use-case-step-intent': (store, command) => {
     const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');

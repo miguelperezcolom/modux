@@ -399,6 +399,14 @@ shown as the server sends them. Keyboard shortcuts are the same in both language
   line undoes that in the model. The few lines that follow from something else, such as the
   domain an address belongs to, say so instead.
 
+  **A page is wired from the view.** A line from an app to a use case gives it a page of its own: a
+  form for the use case's input, a button that fires it and a menu entry that opens it. The
+  properties of a page list its forms, lists and buttons, with what each one shows or fires. When the
+  form's model is not the use case's input, a mapping says field by field where each value comes
+  from: as it is, or through a [transformation](/manual/model-mappings/#transformations). The
+  mapping that makes a use case's result out of its input is edited in the use case. Buttons in a
+  page's bars generate nothing; the panel says so and moves them into the content.
+
   **The palette tells building from documenting.** *Build* has what modux generates something from.
   *Document* has what is only drawn, to explain or to communicate: notes, groups and the usual
   ArchiMate concepts around a system (a business process, a node, a database as *System

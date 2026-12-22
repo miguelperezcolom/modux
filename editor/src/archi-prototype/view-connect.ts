@@ -6,6 +6,8 @@
 import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel } from '../model.js';
 import { t, type MessageKey } from '../i18n/index.js';
+import { fireFrom, listFrom, screenFor, showModel } from './page-content.js';
+import { flatMenu } from './view-lines.js';
 
 export interface ConnectChoice { id: string; label: string; hint: string; apply(): void }
 export interface ConnectEnd { id: string; label: string }
@@ -58,12 +60,15 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     offer('menu-app', 'archi.connect.opens', src, tgt, ...entry(src, tgt, (itemId) => ({ kind: 'set-menu-app', appId: src.id, itemId, toAppId: tgt.id })));
   if ((p = pair('app', 'useCase'))) {
     const [app, uc] = p;
-    offer('menu-use-case', 'archi.connect.fires', app, uc, ...entry(app, uc, (itemId) => ({ kind: 'set-menu-use-case', appId: app.id, itemId, useCaseId: uc.id })));
+    // an entry that already fires it is the one that opens the new page
+    const item = flatMenu(m.uiApps?.find((a) => a.id === app.id)?.menuItems).find((x) => x.item.useCaseId === uc.id)?.item.id;
+    offer('menu-screen', 'archi.connect.screen', app, uc, ...screenFor(m, uc.id, app.id, item).commands);
+    if (!item) offer('menu-use-case', 'archi.connect.fires', app, uc, ...entry(app, uc, (itemId) => ({ kind: 'set-menu-use-case', appId: app.id, itemId, useCaseId: uc.id })));
   }
-  if ((p = pair('page', 'useCase'))) offer('page-button', 'archi.connect.fires', p[0], p[1], { kind: 'add-page-button', pageId: p[0].id, useCaseId: p[1].id });
-  if ((p = pair('page', 'model'))) offer('page-model', 'archi.connect.shows', p[0], p[1], { kind: 'set-page-model', pageId: p[0].id, modelId: p[1].id });
+  if ((p = pair('page', 'useCase'))) offer('page-button', 'archi.connect.fires', p[0], p[1], ...fireFrom(m, m.pages!.find((x) => x.id === p![0].id)!, p[1].id));
+  if ((p = pair('page', 'model'))) offer('page-model', 'archi.connect.shows', p[0], p[1], ...showModel(m.pages!.find((x) => x.id === p![0].id)!, p[1].id));
   if ((p = pair('app', 'model'))) offer('app-model', 'archi.connect.shows', p[0], p[1], { kind: 'set-app-model', appId: p[0].id, modelId: p[1].id });
-  if ((p = pair('query', 'page'))) offer('page-listing', 'archi.connect.lists', p[0], p[1], { kind: 'set-page-listing', pageId: p[1].id, queryServiceId: p[0].id } as ModuxCommand);
+  if ((p = pair('query', 'page'))) offer('page-listing', 'archi.connect.lists', p[0], p[1], ...listFrom(m, m.pages!.find((x) => x.id === p![1].id)!, p[0].id));
   if ((p = pair('mockup', 'page'))) offer('mockup-page', 'archi.connect.mockupOf', p[0], p[1], { kind: 'set-mockup-page', id: p[0].id, pageId: p[1].id });
   if ((p = pair('page', 'group'))) offer('page-group', 'archi.connect.shows', p[0], p[1], { kind: 'add-page-bar-group', pageId: p[0].id, id: p[1].id, bar: 'toolbar' } as ModuxCommand);
   if ((p = pair('group', 'useCase'))) {

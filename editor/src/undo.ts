@@ -105,6 +105,12 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         const mk = (host.model.mockups ?? []).find((x) => x.id === c.id);
         return mk ? [{ kind: 'set-mockup-page', id: c.id, pageId: mk.pageId ?? null }] : null;
       }
+      case 'add-mapping-step':
+        return [{ kind: 'remove-use-case-step', useCaseId: c.useCaseId, id: c.id }];
+      case 'set-mapping-field': {
+        const old = (host.model.modelMappings ?? []).find((x) => x.id === c.id)?.rules?.find((r) => r.targetFieldId === c.targetId);
+        return old?.complex ? null : [{ ...c, sourceId: old?.sourceFieldId ?? null, transform: old?.transform ?? null, argument: old?.argument ?? null }];
+      }
       case 'add-model-mapping':
         return [{ kind: 'remove-model-mapping', id: c.id }];
       case 'remove-model-mapping': {

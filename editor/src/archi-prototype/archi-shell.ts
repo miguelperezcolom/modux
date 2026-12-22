@@ -22,7 +22,8 @@ type ViewMembers = { members: { id: string; x: number; y: number; w: number; h: 
 import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, layerName, type LayerKey } from './example-scene.js';
 import { validRelations, canDraw, REL_NOTATION, REL_TYPES, relLabel, type RelOption } from './magic.js';
 import { connectionOptions, type GestureHost } from '../gestures.js';
-import { fieldsPanel, specificProps, type PropsHost } from './element-props.js';
+import type { ModuxCommand } from '../commands.js';
+import { fieldsPanel, mappingPanel, resultMapping, specificProps, type PropsHost } from './element-props.js';
 import { viewConnections } from './view-connect.js';
 import { lineRemoval } from './view-lines.js';
 import { LanguageController, language, t, type MessageKey } from '../i18n/index.js';
@@ -1087,7 +1088,7 @@ export class ArchiShell extends LitElement {
         // rules the classic canvas applies (CRUD API, use case → aggregate, emissions, flows…).
         // Past modux's own meanings, any ArchiMate relation the matrix allows: what has no meaning
         // for the generator can still be documented, so any system can be described.
-        const typed = [...viewConnections(this.model!, src, tgt, (c) => this.cmd(c)), ...connectionOptions(this.gestureHost(), src.id, tgt.id)] as ConnectOption[];
+        const typed = [...viewConnections(this.model!, src, tgt, (c) => this.cmdHere(c, [src.id, tgt.id])), ...connectionOptions(this.gestureHost(), src.id, tgt.id)] as ConnectOption[];
         const options = typed.length === 1 ? typed : [...typed, ...this.archimateConnectOptions(src, tgt)];
         if (!options.length) this.flash(t('archi.toast.cannotConnect', { source: src.label, target: tgt.label }));
         else if (options.length === 1) this.applyConnect(options[0], src, tgt);
@@ -1480,7 +1481,17 @@ export class ArchiShell extends LitElement {
       <textarea placeholder=${t('archi.props.descriptionPlaceholder')} .value=${this.model?.descriptions?.[id] ?? ''} @change=${set}></textarea>`;
   }
   private cmd(command: unknown) { this.emit('modux-command', { command }); }
-  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmd(c), select: (id) => this.select(id) }; }
+  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id) }; }
+  /** A command that may bring a page to life: it joins the view, under what it was made from. */
+  private cmdHere(c: ModuxCommand, near: string[]) {
+    this.cmd(c);
+    const by = this.view.members.filter((x) => near.includes(x.id));
+    if (c.kind !== 'create-ui-page' || !by.length || this.view.members.some((x) => x.id === c.id)) return;
+    const x = by.reduce((sum, b) => sum + b.x + (b.w ?? ARCHI_W) / 2, 0) / by.length - ARCHI_W / 2;
+    const y = Math.max(...by.map((b) => b.y + (b.h ?? ARCHI_H))) + ARCHI_H;
+    this.view = { members: [...this.view.members, { id: c.id, x: Math.round(x), y, w: ARCHI_W, h: ARCHI_H }] };
+    this.emit('view-changed', { view: this.view });
+  }
   private renderFields(modelId: string) { return fieldsPanel(this.propsHost(), modelId); }
   /** Named rules of an aggregate; their code goes in its Invariants hook (custom module). */
   private renderInvariants(aggregateId: string, invariants: { id: string; name: string }[]) {
@@ -1547,7 +1558,8 @@ export class ArchiShell extends LitElement {
         ${st.type === 'Custom' ? html`<textarea placeholder=${t('archi.useCase.stepIntentPlaceholder')} .value=${st.intent ?? ''}
           @change=${(e: Event) => this.cmd({ kind: 'set-use-case-step-intent', useCaseId: id, stepId: st.id, intent: (e.target as HTMLTextAreaElement).value })}></textarea>` : nothing}
       </div>`)}
-      ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}`;
+      ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}
+      ${resultMapping(this.propsHost(), uc)}`;
   }
   /** Bound mode, Appearance: the fill this view gives the element (presentation only). */
   private renderBoundAppearance(id: string | null) {
@@ -1645,6 +1657,7 @@ export class ArchiShell extends LitElement {
         ${entry.kind === 'usecase' || entry.kind === 'policy' ? this.renderUseCaseContract(entry.id) : nothing}
       </div>`;
     }
+    if (id?.startsWith('mapping:')) return html`<div class="form">${mappingPanel(this.propsHost(), id.slice(8))}</div>`;
     return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
   }
 

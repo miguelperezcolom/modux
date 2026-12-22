@@ -83,6 +83,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
         id: r.id,
         sourceFieldId: str(r.sourceFieldId),
         targetFieldId: str(r.targetFieldId),
+        ...ruleDetail(r),
       })),
       customCodeId: str(m.customCodeId),
     })),
@@ -189,6 +190,15 @@ function menu(items: Element[]): ModuxModel['uiApps'] extends (infer A)[]
     queryOperationId: str(item.queryOperationId),
     children: menu(nested(item.children) as Element[]),
   })) as never;
+}
+
+function ruleDetail(r: { [key: string]: unknown }) {
+  const all = nested(r.expressions), only = all[0];
+  return {
+    transform: str(only?.transform),
+    argument: only?.argument === undefined || only.argument === null ? undefined : String(only.argument),
+    complex: all.length > 1 || !!str(r.sourcePath) || !!str(r.targetPath) || !!str(only?.inputExpression) || !!str(only?.outputExpression) || undefined,
+  };
 }
 
 const buttons = (bar: Element[], where: string) => bar.map((b) => ({
