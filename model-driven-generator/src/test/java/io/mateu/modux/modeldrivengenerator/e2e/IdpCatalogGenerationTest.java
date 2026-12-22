@@ -49,7 +49,16 @@ class IdpCatalogGenerationTest {
     @Test
     void theLibraryCatalogueListsItsAggregatesWithTheirRulesAndWhoDependsOnWhom(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "biblioteca");
-        var catalog = generate("../sample/biblioteca/.modux", "biblioteca", output);
+        // a copy: loading a store refreshes the schema next to it, and the sample must stay as it is
+        var model = tmp.resolve("model/.modux");
+        try (var files = Files.walk(Path.of("../sample/biblioteca/.modux"))) {
+            for (var f : (Iterable<Path>) files::iterator) {
+                var target = model.resolve(Path.of("../sample/biblioteca/.modux").relativize(f).toString());
+                if (Files.isDirectory(f)) Files.createDirectories(target);
+                else Files.copy(f, target);
+            }
+        }
+        var catalog = generate(model.toString(), "biblioteca", output);
 
         // the keys of #121 are still there, the catalogue's next to them
         assertThat(catalog.has("apis")).isTrue();
@@ -75,6 +84,14 @@ class IdpCatalogGenerationTest {
 
         var md = Files.readString(output.resolve("docs/catalog.md"));
         assertThat(md).contains("## Services", "## Aggregates", "**Invariants**", "## Dependencies", "flowchart LR");
+
+        // the browsable catalogue: a Mateu app with one listing per table, rows as TSV resources
+        var app = output.resolve("catalog");
+        assertThat(app.resolve("pom.xml")).exists();
+        var ui = app.resolve("src/main/java/es/biblioteca/catalog/infra/in/ui");
+        assertThat(Files.readString(ui.resolve("CatalogHome.java"))).contains("@UI(\"\")", "AggregatesListing aggregates;");
+        assertThat(Files.readString(ui.resolve("InvariantsListing.java"))).contains("extends Crud<", "CatalogData.rows(\"invariants\", 5)");
+        assertThat(Files.readString(app.resolve("src/main/resources/catalog/invariants.tsv"))).contains("IsbnObligatorio");
     }
 
     @Test

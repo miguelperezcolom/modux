@@ -1,6 +1,6 @@
 # Catálogo IDP: el sistema descrito por su propio modelo
 
-> Estado: **propuesta** (2026-12-22), v1 en curso. Relacionado:
+> Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu `catalog/` (#153). v2 y v3 pendientes. Relacionado:
 > [`ipaas-idp-plan.md`](./ipaas-idp-plan.md) (el IDP como proyecciones del modelo),
 > [`catalog-and-views.md`](./catalog-and-views.md) (el catálogo **del modelo** y sus vistas, para
 > trabajar con modelos grandes), [`model-evolution.md`](./model-evolution.md) (el diff entre versiones
@@ -100,7 +100,9 @@ Tres candidatas:
 | Sitio de documentación de modux (`doc/`) | ya existe, estático | es la documentación **de modux**, no la de cada sistema generado: mezclaría catálogos de clientes con el manual |
 | HTML estático generado | se abre sin nada | otra UI a mantener (JS a mano), justo lo que modux evita |
 
-**Decisión: app Mateu generada.** Es lo que pedía el dueño, y es el argumento de modux en pequeño: la
+**Decisión: app Mateu generada** (confirmada por el dueño el 2026-12-22: **todas las UIs se hacen con
+Mateu**, también los portales del IDP; que modux quitara en su día su propia UI Mateu no cambia esto
+para lo que se genera). Es el argumento de modux en pequeño: la
 UI sale del modelo (aquí, del modelo del catálogo). Es una app independiente, sin base de datos ni
 Kafka (como el shell): lee `catalog.json` empaquetado como recurso y ofrece listados de solo lectura
 (servicios, APIs, eventos, agregados, invariantes, comandos, transiciones, dependencias) con búsqueda
@@ -119,7 +121,7 @@ principal, es una salida para no obligar a elegir.
 
 | Fase | Qué | Estado |
 |---|---|---|
-| **v1** | JSON + Markdown con **agregados** (campos con clasificación de datos, invariantes, ciclo de vida, comandos, eventos que registran), **eventos** y **APIs** (lo de #121) y el **grafo de dependencias**; servicios con su dueño; **app Mateu** navegable | en curso |
+| **v1** | JSON + Markdown con **agregados** (campos con clasificación de datos, invariantes, ciclo de vida, comandos, eventos que registran), **eventos** y **APIs** (lo de #121) y el **grafo de dependencias**; servicios con su dueño; **app Mateu** navegable | ✅ hecha |
 | v2 | workflows (pasos, quién los arranca), read models y proyecciones, sistemas externos y ACLs, tablas de códigos, clasificación de datos agregada por API/evento, exportación Backstage | — |
 | v3 | registro de cambios (diff de dos `catalog.json`: el de la última versión publicada contra el nuevo), compatibilidad de eventos en el catálogo, scorecards del lint, búsqueda global en la app | — |
 
