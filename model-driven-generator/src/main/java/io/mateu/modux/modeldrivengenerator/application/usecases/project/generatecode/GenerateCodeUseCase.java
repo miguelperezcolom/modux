@@ -2940,6 +2940,8 @@ public class GenerateCodeUseCase {
         var mapperClass = capitalize(mapping.name()).replaceAll("[^a-zA-Z0-9]", "");
         Map<String, Object> call = new HashMap<>();
         call.put("mapperClass", mapperClass);
+        // its mapper then has a dependency (the hook of the custom zone): the generated unit test builds it
+        call.put("hasCustomPart", mapping.hasCustomPart());
         call.put("sourceType", typeName(source.name()));
         call.put("sourceModelId", source.id());
         if (sourceVar != null) call.put("sourceVar", sourceVar);
