@@ -135,6 +135,18 @@ The schema guards shape. These are the ones that break a model while still valid
    invariants, preconditions and guards, and as `visibleWhen` / `requiredWhen` on a field. Values
    are set per USER → UNIT (scope) → GROUP → GLOBAL on the `feature-settings-<context id>`
    screen (put it in a menu).
+14. **A file is a content, not a URL in a text field.** Contract PDFs, photos, videos: a
+   `contentTypes/` element (`boundedContextId`, `accept`, `maxBytes`, `access`, `sharing`) and a
+   `type: file` field with its `contentTypeId`. Without it the field is a plain text. Who sees it is
+   whoever reaches the row and matches `access`; per-file lists and links that expire are runtime
+   data within `sharing`'s limits, not model. Where it is kept is a `contentStores/` name, bound in
+   each environment's `contentStores` (S3-compatible). Never write its keys in the model.
+15. **A domain is modelled when it needs more than its hosts.** Mail, SPF, DMARC, a verification:
+    `domains/` with `name`, `provider` (NETLIFY, CLOUDFLARE, HETZNER, GODADDY; none = by hand) and
+    `records` (`name` relative, `type` A/AAAA/CNAME/MX/TXT, `value`, `purpose`). The hosts of `urls/`
+    are not records: the deploy points them. `mvn modux:dns` shows the difference and only
+    `-Dmodux.apply` acts. modux never changes nor removes a record it did not create. Never write the
+    provider's token in the model.
 
 ## Fields that become selectors on a screen
 
@@ -318,6 +330,18 @@ consumer there are no pages, menu or Home, and the aggregate is reached through 
 case an external system calls through an inbound ACL gets `POST /v1/{name}`).
 
 `mvn modux:ai-complete` implements the pending hooks of the custom zone from each step's `intent`, with the local `claude` CLI. Write intents that say the rule, the outcome and where each value comes from.
+
+A page with `layoutFile: x.ui.yaml` is drawn in Mateu's visual editor (`specs/ui/x.ui.yaml` next to the model,
+created by the first generation, then the user's). `content` keeps saying what it shows and fires; the
+drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
+
+A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
+with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
+it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+
+`mvn modux:changes` fails while a change that breaks a consumer or data since the last release has no
+record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<name>`; its `why` and
+`approvedBy` are for people to give: never make them up, and never edit what is in `changes/released/`.
 
 `mvn modux:hla` writes `HLA.generated.md`, the design document derived from the model; declare
 the project's `objective` so its first section says what the system is for.

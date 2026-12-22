@@ -9,6 +9,9 @@ import io.mateu.uidl.annotations.UI;
 import io.mateu.uidl.annotations.Route;
 </#if>
 import io.mateu.uidl.annotations.Title;
+<#if layoutSpec??>
+import io.mateu.uidl.annotations.UISpec;
+</#if>
 <#if page.favicon?has_content>
 import io.mateu.uidl.annotations.FavIcon;
 </#if>
@@ -23,13 +26,15 @@ import io.mateu.uidl.fluent.Component;
 <#if actionHandler??>
 import io.mateu.uidl.interfaces.ActionHandler;
 </#if>
+<#if !(layoutSpec??) || treeNested?has_content>
 import io.mateu.uidl.interfaces.ComponentTreeSupplier;
+</#if>
 import io.mateu.uidl.interfaces.HttpRequest;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
 /**
- * Composed page: ${page.name} — generated from its designed component tree.
+ * Composed page: ${page.name} — <#if layoutSpec??>drawn in Mateu's visual editor (specs/ui/${page.layoutFile} of the model): its fields and actions bind by name.<#else>generated from its designed component tree.</#if>
  * Route: ${page.route!''}
  * Generated from PageEntity id=${page.id}
  */
@@ -40,6 +45,9 @@ import org.springframework.stereotype.Service;
 @UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${uiPath}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${ui.indexHtmlPath}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${ui.frontendComponentPath}"</#if><#else>"${uiPath}"</#if>)
 </#if>
 @Title("${page.title!page.name}")
+<#if layoutSpec??>
+@UISpec("${layoutSpec}")
+</#if>
 <#if pageRoute??>
 @Route("${pageRoute}")
 </#if>
@@ -49,7 +57,7 @@ import org.springframework.stereotype.Service;
 <#if page.style?has_content>
 @Style(StyleConstants.${page.style})
 </#if>
-public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r') + "Page")} implements ComponentTreeSupplier<#if actionHandler??>, ActionHandler</#if><#if hydration??>, PostHydrationHandler</#if> {
+public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r') + "Page")}<#assign does = (layoutSpec??)?then([], ['ComponentTreeSupplier']) + (actionHandler??)?then(['ActionHandler'], []) + (hydration??)?then(['PostHydrationHandler'], [])><#if does?has_content> implements ${does?join(', ')}</#if> {
 <#if treeFields?has_content>
 
 <#list treeFields as f>
@@ -57,10 +65,12 @@ public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r')
 </#list>
 </#if>
 
+<#if !(layoutSpec??)>
     @Override
     public Component component(HttpRequest httpRequest) {
         return ${componentTree};
     }
+</#if>
 <#if actionHandler??>
 
 ${actionHandler}

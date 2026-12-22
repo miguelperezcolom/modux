@@ -116,6 +116,109 @@ spec:
   selector: {app: kafka}
   ports: [{port: 9092}]
 </#if>
+<#if (avro!false) && !(schemaRegistryUrl??)>
+---
+# the schema registry of the AVRO events (Apicurio, Confluent-compatible API). It keeps the schemas in
+# the same Kafka as the messages that need them, and refuses one that cannot read what is there
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: schema-registry
+  namespace: ${namespace}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {app: schema-registry}
+  template:
+    metadata:
+      labels: {app: schema-registry}
+    spec:
+      enableServiceLinks: false
+      initContainers:
+        - name: wait-for-kafka
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z kafka 9092; do sleep 2; done"]
+      containers:
+        - name: schema-registry
+          image: apicurio/apicurio-registry:3.0.6
+          env:
+            - {name: APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED, value: "true"}
+            - {name: APICURIO_STORAGE_KIND, value: kafkasql}
+            - {name: APICURIO_KAFKASQL_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+            - {name: APICURIO_RULES_GLOBAL_COMPATIBILITY, value: BACKWARD}
+          ports: [{containerPort: 8080}]
+          readinessProbe:
+            httpGet: {path: /health/ready, port: 8080}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 256Mi}
+            limits: {memory: 768Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: schema-registry
+  namespace: ${namespace}
+spec:
+  selector: {app: schema-registry}
+  ports: [{port: 8080}]
+</#if>
+<#if (contentStores![])?filter(c -> c.deployed)?has_content>
+---
+# the contents (files, images, videos): SeaweedFS, S3-compatible. One node and one volume: back the
+# volume up, or let the provider keep them (environments[].contentStores with mode PROVIDED)
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: content-store
+  namespace: ${namespace}
+spec:
+  serviceName: content-store
+  replicas: 1
+  selector:
+    matchLabels: {app: content-store}
+  template:
+    metadata:
+      labels: {app: content-store}
+    spec:
+      enableServiceLinks: false
+      containers:
+        - name: content-store
+          image: chrislusf/seaweedfs:4.59
+          # only its S3 port leaves the pod: the others ask for no key
+          command: ["sh", "-c"]
+          args:
+            - |
+              printf '{"identities":[{"name":"modux","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$ACCESS_KEY" "$SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
+          env:
+            - name: ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content, key: access-key}}
+            - name: SECRET_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content, key: secret-key}}
+          ports: [{containerPort: 8333}]
+          readinessProbe:
+            tcpSocket: {port: 8333}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 128Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources: {requests: {storage: 20Gi}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: content-store
+  namespace: ${namespace}
+spec:
+  selector: {app: content-store}
+  ports: [{port: 8333}]
+</#if>
 <#list runnables as r>
 ---
 apiVersion: apps/v1
@@ -157,6 +260,28 @@ spec:
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
             - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+<#if avro!false>
+            - {name: MODUX_EVENTS_SCHEMA_REGISTRY_URL, value: "${schemaRegistryUrl!"http://schema-registry:8080/apis/ccompat/v7"}"}
+<#if schemaRegistryUrl??>
+            # if it asks for a user: kubectl create secret generic ${projectSlug}-schema-registry --from-literal=username=… --from-literal=password=…
+            - name: MODUX_EVENTS_SCHEMA_REGISTRY_USERNAME
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-schema-registry, key: username, optional: true}}
+            - name: MODUX_EVENTS_SCHEMA_REGISTRY_PASSWORD
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-schema-registry, key: password, optional: true}}
+</#if>
+</#if>
+<#list (contentStores![])?filter(c -> (r.contentStores![])?seq_contains(c.name)) as c>
+            # the content store «${c.name}»: <#if c.deployed>installed here (content-store)<#else>the provider's; its keys, in the Secret ${projectSlug}-content-${c.name}</#if>
+            - {name: ${c.env}_ENDPOINT, value: "<#if c.deployed>http://content-store:8333<#else>${c.endpoint!}</#if>"}
+            - {name: ${c.env}_PUBLIC_ENDPOINT, value: "${c.publicEndpoint!}"}
+            - {name: ${c.env}_BUCKET, value: "${c.bucket}"}
+            - {name: ${c.env}_REGION, value: "${c.region!"us-east-1"}"}
+            - {name: ${c.env}_CREATE_BUCKET, value: "${c.deployed?c}"}
+            - name: ${c.env}_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content<#if !c.deployed>-${c.name}</#if>, key: access-key}}
+            - name: ${c.env}_SECRET_KEY
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-content<#if !c.deployed>-${c.name}</#if>, key: secret-key}}
+</#list>
 <#list (r.gatewayEnvs![]) as ge>
             - {name: ${ge.envName}, value: "${ge.url?lower_case}"}
 </#list>

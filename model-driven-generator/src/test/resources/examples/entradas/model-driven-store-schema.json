@@ -1031,6 +1031,162 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "ContentAccessEntity" : {
+      "type" : "object",
+      "properties" : {
+        "groups" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "permissions" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "roleIds" : {
+          "description" : "References to existing 'role' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "scopes" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentSharingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "maxDuration" : {
+          "type" : "string"
+        },
+        "maxUses" : {
+          "type" : "integer"
+        },
+        "roleIds" : {
+          "description" : "References to existing 'role' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentStoreBindingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "bucket" : {
+          "type" : "string"
+        },
+        "contentStoreId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentStore' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "endpoint" : {
+          "type" : "string"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/ContentStoreMode"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/FileStorageProvider"
+        },
+        "publicEndpoint" : {
+          "type" : "string"
+        },
+        "region" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentStoreEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "ContentStoreMode" : {
+      "type" : "string",
+      "enum" : [ "PROVIDED", "DEPLOYED" ]
+    },
+    "ContentTypeEntity" : {
+      "type" : "object",
+      "properties" : {
+        "accept" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "access" : {
+          "$ref" : "#/$defs/ContentAccessEntity"
+        },
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "contentStoreId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentStore' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "maxBytes" : {
+          "type" : "integer"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sharing" : {
+          "$ref" : "#/$defs/ContentSharingEntity"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "ContextMapRelationEntity" : {
       "type" : "object",
       "properties" : {
@@ -1362,6 +1518,32 @@
       },
       "additionalProperties" : false
     },
+    "DnsProviderType" : {
+      "type" : "string",
+      "enum" : [ "NETLIFY", "CLOUDFLARE", "HETZNER", "GODADDY" ]
+    },
+    "DnsRecordEntity" : {
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string"
+        },
+        "purpose" : {
+          "type" : "string"
+        },
+        "type" : {
+          "$ref" : "#/$defs/DnsRecordType"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "DnsRecordType" : {
+      "type" : "string",
+      "enum" : [ "A", "AAAA", "CNAME", "MX", "TXT" ]
+    },
     "DocumentEntity" : {
       "type" : "object",
       "properties" : {
@@ -1406,6 +1588,38 @@
         },
         "templateUri" : {
           "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "DomainEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/DnsProviderType"
+        },
+        "records" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/DnsRecordEntity"
+          }
         }
       },
       "required" : [ "id" ],
@@ -2790,6 +3004,11 @@
         "collection" : {
           "type" : "boolean"
         },
+        "contentTypeId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentType' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "currencyField" : {
           "type" : "string"
         },
@@ -3442,6 +3661,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "layoutFile" : {
+          "type" : "string"
+        },
         "listingDataSourceType" : {
           "type" : "string"
         },
@@ -3903,6 +4125,12 @@
         "certIssuer" : {
           "type" : "string"
         },
+        "contentStores" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ContentStoreBindingEntity"
+          }
+        },
         "deployTarget" : {
           "type" : "string"
         },
@@ -4008,6 +4236,9 @@
           "type" : "string"
         },
         "metricsEndpoint" : {
+          "type" : "string"
+        },
+        "schemaRegistryUrl" : {
           "type" : "string"
         },
         "secretsEndpoint" : {
@@ -5579,6 +5810,12 @@
           "description" : "Reference to an existing 'rowActionForAggregate' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "scenarios" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/UseCaseScenarioEntity"
+          }
+        },
         "steps" : {
           "type" : "array",
           "items" : {
@@ -5599,6 +5836,23 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "UseCaseScenarioEntity" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "UseCaseStepEntity" : {
@@ -6066,7 +6320,7 @@
       }
     },
     "bddScenarios" : {
-      "description" : "Given/when/then scenarios attached to use cases.",
+      "description" : "Given/when/then scenarios of a bounded context: each one is a pending test of the developer-owned module.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/BddScenarioEntity"
@@ -6104,6 +6358,20 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ComponentEntity"
+      }
+    },
+    "contentStores" : {
+      "description" : "Where contents are kept, by name; each deployment environment says what stands behind it (environments[].contentStores).",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/ContentStoreEntity"
+      }
+    },
+    "contentTypes" : {
+      "description" : "Kinds of content the business keeps (a contract, a photo, a video): what is accepted, who sees it, how it may be shared. A file field holds one with contentTypeId.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/ContentTypeEntity"
       }
     },
     "contextMapRelations" : {
@@ -6154,6 +6422,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/DomainServiceEntity"
+      }
+    },
+    "domains" : {
+      "description" : "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/DomainEntity"
       }
     },
     "entities" : {

@@ -107,6 +107,17 @@ export const ARCHIMATE_CONCEPTS: ArchimateConcept[] = [
   { concept: 'Location', layer: 'other', symbol: 'amx-location', en: 'Location', es: 'Ubicación' },
 ];
 
+/**
+ * The ones worth having at hand to document or to explain a system: what surrounds it. The rest
+ * either repeat something modux builds (an application component, a data object: there the context or
+ * the model is the element to draw) or are for a full ArchiMate exercise; they are one click away.
+ */
+export const COMMON_CONCEPTS: ReadonlySet<string> = new Set([
+  'BusinessProcess', 'BusinessService', 'BusinessRole', 'BusinessObject',
+  'Node', 'SystemSoftware', 'Device', 'CommunicationNetwork', 'Location',
+  'Stakeholder', 'Goal', 'Requirement', 'Capability',
+]);
+
 const BY_CONCEPT = new Map(ARCHIMATE_CONCEPTS.map((c) => [c.concept, c]));
 
 /** The node kind an ArchiMate element is drawn as. */

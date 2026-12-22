@@ -31,10 +31,17 @@ final class HookImplementer {
     private static final Pattern FILE_BLOCK =
             Pattern.compile("===FILE: *(\\S+) *\\R(.*?)\\R===END", Pattern.DOTALL);
     private static final String CUSTOM_ROOT = "src/main/java";
+    private static final String TEST_ROOT = "src/test/java";
+    private static final Pattern SCENARIO = Pattern.compile("modux-scenario:\\S+");
     private static final int ATTEMPTS = 3;
 
     /** How to ask: the command, and how to build the code it has written. */
-    record Settings(List<String> aiCommand, List<String> buildCommand, long timeoutMinutes) {}
+    record Settings(List<String> aiCommand, List<String> buildCommand, long timeoutMinutes,
+                    List<String> testBuildCommand, List<String> testCommand) {
+        Settings(List<String> aiCommand, List<String> buildCommand, long timeoutMinutes) {
+            this(aiCommand, buildCommand, timeoutMinutes, buildCommand, buildCommand);
+        }
+    }
 
     private final Settings settings;
     private final Consumer<String> log;
@@ -49,6 +56,7 @@ final class HookImplementer {
         var written = new ArrayList<Path>();
         for (var custom : customZones(output)) {
             written.addAll(implement(custom.getParent(), custom));
+            written.addAll(writeScenarios(custom.getParent(), custom));
         }
         return written;
     }
@@ -119,6 +127,121 @@ final class HookImplementer {
         for (var original : originals.entrySet()) Files.writeString(original.getKey(), original.getValue());
         throw new IllegalStateException("Could not implement the hooks of " + service.getFileName()
                 + " after " + ATTEMPTS + " attempts; they are left as they were.\n" + feedback);
+    }
+
+    /**
+     * Writes the tests of the pending scenarios. They are checked by compiling and then run, and a
+     * test that does not hold is left red and said: neither the test nor the code is bent to agree.
+     */
+    private List<Path> writeScenarios(Path service, Path custom) throws IOException, InterruptedException {
+        var root = custom.resolve(TEST_ROOT);
+        if (!Files.isDirectory(root)) return List.of();
+        var pending = pendingScenarios(root);
+        if (pending.isEmpty()) return List.of();
+        log.accept("Modux: " + service.getFileName() + ": " + pending.size() + " scenario(s) without a test.");
+        var known = contracts(service);
+        try (Stream<Path> files = Files.walk(custom.resolve(CUSTOM_ROOT))) {
+            for (var file : files.filter(f -> f.toString().endsWith(".java")).sorted().toList()) {
+                known.put(service.relativize(file), Files.readString(file));
+            }
+        }
+        var added = new ArrayList<Path>();
+        var feedback = "";
+        for (var attempt = 1; attempt <= ATTEMPTS; attempt++) {
+            var answer = parse(ask(scenarioPrompt(root, pending, known, feedback)), root);
+            var foreign = answer.keySet().stream().filter(f -> !pending.containsKey(f) && !added.contains(f) && Files.exists(f)).toList();
+            foreign.forEach(answer::remove); // somebody's file
+            for (var file : answer.entrySet()) {
+                if (!pending.containsKey(file.getKey()) && !added.contains(file.getKey())) added.add(file.getKey());
+                Files.createDirectories(file.getKey().getParent());
+                Files.writeString(file.getKey(), file.getValue());
+            }
+            var lost = new ArrayList<String>();
+            for (var file : pending.entrySet()) {
+                var now = Files.readString(file.getKey());
+                var mark = SCENARIO.matcher(file.getValue());
+                if (PENDING.matcher(now).find() || !mark.find() || !now.contains(mark.group())) lost.add(root.relativize(file.getKey()).toString());
+            }
+            var build = run(settings.testBuildCommand(), service, null);
+            if (build.exit() == 0 && lost.isEmpty()) {
+                var written = new ArrayList<>(pending.keySet());
+                written.addAll(added);
+                sayWhichHold(service, custom, pending.keySet());
+                return written;
+            }
+            feedback = build.exit() != 0 ? "It does not compile:\n" + errorsOf(build.output())
+                    : "Still pending, or without its modux-scenario line: " + String.join(", ", lost);
+            log.accept("Modux: attempt " + attempt + " at the scenarios failed in " + service.getFileName() + ".");
+        }
+        for (var file : added) Files.deleteIfExists(file);
+        for (var file : pending.entrySet()) Files.writeString(file.getKey(), file.getValue());
+        throw new IllegalStateException("Could not write the scenarios of " + service.getFileName()
+                + " after " + ATTEMPTS + " attempts; they are left as they were.\n" + feedback);
+    }
+
+    private void sayWhichHold(Path service, Path custom, java.util.Collection<Path> tests) throws IOException, InterruptedException {
+        for (var test : tests) Files.deleteIfExists(reportOf(custom, test));
+        var command = new ArrayList<>(settings.testCommand());
+        command.add("-Dtest=" + String.join(",", tests.stream().map(t -> t.getFileName().toString().replaceFirst("\\.java$", "")).toList()));
+        run(command, service, null);
+        for (var test : tests) {
+            var states = new LinkedHashMap<String, TestReport.State>();
+            var report = reportOf(custom, test);
+            try {
+                if (Files.exists(report)) TestReport.read(report, states);
+            } catch (Exception e) {
+                log.accept("Modux: cannot read " + report + ": " + e.getMessage());
+            }
+            var state = states.values().stream().findFirst().orElse(TestReport.State.NOT_RUN);
+            log.accept("Modux: " + test.getFileName() + switch (state) {
+                case PASSES -> ": passes.";
+                case FAILS -> ": DOES NOT HOLD. Either the code or the test is wrong: review them, nothing was changed to make them agree.";
+                default -> ": could not be run.";
+            });
+        }
+    }
+
+    private static Path reportOf(Path custom, Path test) {
+        return custom.resolve("target/surefire-reports/TEST-" + TestReport.className(test) + ".xml");
+    }
+
+    private String scenarioPrompt(Path root, Map<Path, String> pending, Map<Path, String> known, String feedback) {
+        var prompt = new StringBuilder("""
+                You write the tests of a generated Java 21 Spring Boot service. Each class below is a
+                scenario: its comment says, in plain words, what the system must do in one concrete case.
+                Replace the failing body with a JUnit 5 test that checks exactly that.
+
+                Rules:
+                - The scenario is the truth. Assert what it says, with its own values, even when the code you
+                  are shown does something else: a red test is then the right answer. Never adapt what is
+                  expected to what the code does, and never weaken an assertion so that it passes.
+                - Assert the result or the effect the scenario names. A test that only checks that nothing
+                  is thrown is not acceptable, unless that is what the scenario says.
+                - Run the real use case. Build it by its constructor (it takes its final fields, in the
+                  order they are declared), with the real mappers, steps and rules of the service and
+                  Mockito mocks for what leaves it: repositories, gateways, publishers.
+                - No Spring context, database or network. JUnit 5, AssertJ and Mockito are available.
+                - Keep each class name, package, @DisplayName and the whole comment with its
+                  `modux-scenario:` line. You may add a helper class only in the same package.
+
+                Answer with nothing but the complete files, each one exactly like this, with its path relative
+                to the source root and no markdown fences:
+                ===FILE: es/acme/custom/XTest.java
+                <file content>
+                ===END
+
+                """);
+        known.forEach((path, source) -> prompt.append("--- code ").append(path).append(" ---\n").append(source).append('\n'));
+        pending.forEach((path, source) -> prompt.append("--- scenario ").append(root.relativize(path)).append(" ---\n").append(source).append('\n'));
+        if (!feedback.isBlank()) prompt.append("\nYour previous answer was rejected. ").append(feedback).append('\n');
+        return prompt.toString();
+    }
+
+    /** The scenarios nobody has written yet; a test of the developer's own is never one of them. */
+    private Map<Path, String> pendingScenarios(Path root) throws IOException {
+        var pending = pendingHooks(root);
+        pending.values().removeIf(source -> !SCENARIO.matcher(source).find());
+        return pending;
     }
 
     private Map<Path, String> pendingHooks(Path root) throws IOException {

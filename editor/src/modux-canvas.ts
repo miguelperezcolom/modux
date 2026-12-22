@@ -9,6 +9,7 @@ import { snapDragged, snapValue } from './snap.js';
 import { hasConnectHandles } from './connect-handles.js';
 import { LanguageController, t } from './i18n/index.js';
 import { archimateConcept } from './archi-prototype/archimate-concepts.js';
+import { rowsThatFit } from './archi-prototype/view-edges.js';
 
 /** Segment intersection with parameter t on (a→b); endpoints excluded. */
 function segIntersect(
@@ -816,7 +817,9 @@ export class ModuxCanvas extends LitElement {
         }
       }
     }
-    const k = Math.max(0.15, Math.min(availW / (maxX - minX), availH / (maxY - minY), 1.25));
+    // Archi never opens a view enlarged: 100% is the ceiling in its notation.
+    const maxK = this.archimate ? 1 : 1.25;
+    const k = Math.max(0.15, Math.min(availW / (maxX - minX), availH / (maxY - minY), maxK));
     const t = zoomIdentity
       .translate(
         left + availW / 2 - (k * (minX + maxX)) / 2,
@@ -1989,6 +1992,17 @@ export class ModuxCanvas extends LitElement {
     return kept;
   }
 
+  /** The rows under the name of an open box; what does not fit is told by a closing ellipsis. */
+  private renderDetails(rows: string[], w: number, h: number, stroke: string) {
+    const fit = rowsThatFit(h);
+    const shown = rows.length <= fit ? rows : [...rows.slice(0, Math.max(0, fit - 1)), ...(fit ? ['…'] : [])];
+    return svg`<g pointer-events="none">
+      <line x1=${-w / 2} y1=${-h / 2 + 26} x2=${w / 2} y2=${-h / 2 + 26} stroke=${stroke} stroke-width="1"></line>
+      ${shown.map((row, i) => svg`<text x=${-w / 2 + 8} y=${-h / 2 + 41 + i * 15} font-size="11"
+          font-family="ui-sans-serif, system-ui" style="fill: #000000">${this.fitLabel(row, w - 16, '400 11px ui-sans-serif, system-ui')}</text>`)}
+    </g>`;
+  }
+
   private renderNode(node: SceneNode): TemplateResult | typeof svg.prototype {
     const { x, y } = this.nodePos(node);
     const selected = this.selectedId === node.id || this.selectedIds.includes(node.id);
@@ -2151,10 +2165,11 @@ export class ModuxCanvas extends LitElement {
                 ? '' // a bare rectangle: its name only shows as tooltip (F2 still edits it)
                 : this.archimate
                   ? svg`<text text-anchor="middle" font-size="12" font-weight="400"
-                      font-family="ui-sans-serif, system-ui" style="fill: #000000">${this.wrapLabel(node.label, rw - 40, rh - 8).map(
+                      font-family="ui-sans-serif, system-ui" style="fill: #000000">${(node.details?.length ? [this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')] : this.wrapLabel(node.label, rw - 40, rh - 8)).map(
                         (line, i) => svg`<tspan x="0" y=${amLabelY + i * 15}>${line}</tspan>`)}</text>`
                   : svg`<text x="0" y="4" text-anchor="middle" font-size="13" font-weight="600"
                       font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${this.fitLabel(node.label, rw - 22)}</text>`}
+        ${this.archimate && node.details?.length ? this.renderDetails(node.details, rw, rh, nodeStroke) : ''}
         ${isContainer && !this.archimate
           ? svg`<line x1=${-hw + 8} y1=${-hh + 28} x2=${hw - 8} y2=${-hh + 28}
                 style="stroke: var(--modux-border, #e2e8f0)" stroke-width="1" pointer-events="none"></line>`

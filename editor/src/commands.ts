@@ -774,6 +774,8 @@ export type ModuxCommand =
       cronExpression: string;
     }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
+  | { kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string }
+  | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
   | {
       /** What a use case takes and returns, and whether it answers over REST. */
@@ -1142,6 +1144,48 @@ export type ModuxCommand =
     }
   | { kind: 'remove-model'; id: string }
   | {
+      /** A kind of content (a signed contract, a photo): who sees it and how it is shared. */
+      kind: 'add-content-type';
+      id: string;
+      name: string;
+      boundedContextId?: string;
+    }
+  | { kind: 'remove-content-type'; id: string }
+  | {
+      /** Where contents are kept, by name; each environment says what is behind it. */
+      kind: 'add-content-store';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-content-store'; id: string }
+  | { kind: 'set-content-type-store'; id: string; contentStoreId: string | null }
+  | { kind: 'rename-menu-item'; appId: string; itemId: string; name: string }
+  | { kind: 'add-ui-shell'; id: string; name: string }
+  | { kind: 'remove-ui-shell'; id: string }
+  | { kind: 'set-ui-shell'; id: string; title?: string | null; url?: string | null; designSystem?: string | null }
+  | { kind: 'add-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'remove-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'set-ui-path'; id: string; path: string }
+  | { kind: 'set-url'; id: string; uri?: string | null }
+  | {
+      /** A DNS domain. modux only ever touches the records it creates itself. */
+      kind: 'add-domain';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-domain'; id: string }
+  | { kind: 'set-domain-provider'; id: string; provider?: string | null }
+  | { kind: 'add-domain-record'; id: string; name?: string; type?: string; value?: string }
+  | { kind: 'set-domain-record'; id: string; index: number; name?: string; type?: string; value?: string; purpose?: string }
+  | { kind: 'remove-domain-record'; id: string; index: number }
+  | { kind: 'add-code-table'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-code-table'; id: string }
+  | { kind: 'add-feature-switch'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-feature-switch'; id: string }
+  | { kind: 'add-enum-value'; id: string; name: string }
+  | { kind: 'remove-enum-value'; id: string; valueId: string }
+  | { kind: 'set-model-field-content-type'; modelId: string; fieldId: string; contentTypeId?: string | null }
+  | {
       /** A declarative mapping between two models (rules grow in its form). */
       kind: 'add-model-mapping';
       id: string;
@@ -1168,6 +1212,17 @@ export type ModuxCommand =
       targetId: string;
     }
   | { kind: 'remove-model-mapping-rule'; id: string; itemId: string }
+  | {
+      /** What fills a field of the target: its whole rule, or none when there is neither source nor transform. */
+      kind: 'set-mapping-field';
+      id: string;
+      targetId: string;
+      sourceId?: string | null;
+      transform?: string | null;
+      argument?: string | null;
+    }
+  /** The use case makes its result (or what a later step needs) with a mapping. */
+  | { kind: 'add-mapping-step'; useCaseId: string; id: string; mappingId: string }
   | {
       /**
        * References ANOTHER modux project as an external system.
@@ -1466,6 +1521,7 @@ export type ModuxCommand =
   | { kind: 'rename-ui-page'; pageId: string; name: string }
   | { kind: 'set-page-type'; pageId: string; pageType: string }
   | { kind: 'set-page-route'; pageId: string; path: string }
+  | { kind: 'set-page-layout'; pageId: string; file: string | null }
   | {
       kind: 'set-page-button';
       pageId: string;

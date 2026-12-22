@@ -8,6 +8,7 @@ import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ContextM
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ProjectEnvironment;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ProjectId;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ContentStoreBindingEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ContextMapRelationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
@@ -209,9 +210,25 @@ public class ProjectFileRepository implements ProjectRepository {
                                 e.secretsToken(),
                                 e.ingressDomain(),
                                 e.ingressTlsEnabled(),
-                                e.ingressClassName(), e.deployTarget(), e.imageRegistry(), e.dnsProvider(), e.certIssuer()
+                                e.ingressClassName(), e.deployTarget(), e.imageRegistry(), e.dnsProvider(), e.certIssuer(),
+                                // the domain does not model them yet: carried over
+                                contentStoresOf(entity.getId().id(), e.environment() != null ? e.environment().name() : null),
+                                stored(entity.getId().id(), e.environment() != null ? e.environment().name() : null)
+                                        .map(ProjectEnvironmentConfigEntity::schemaRegistryUrl).orElse(null)
                         )).toList())
                 .build());
+    }
+
+    /** The stored content stores of an environment, so that saving the form keeps them. */
+    private List<ContentStoreBindingEntity> contentStoresOf(String projectId, String environment) {
+        return stored(projectId, environment).map(ProjectEnvironmentConfigEntity::contentStores).orElse(null);
+    }
+
+    private java.util.Optional<ProjectEnvironmentConfigEntity> stored(String projectId, String environment) {
+        return repository.findById(DeploymentEntity.idFor(projectId), DeploymentEntity.class).stream()
+                .flatMap(d -> d.environments().stream())
+                .filter(e -> environment != null && environment.equalsIgnoreCase(e.environment()))
+                .findFirst();
     }
 
     /**

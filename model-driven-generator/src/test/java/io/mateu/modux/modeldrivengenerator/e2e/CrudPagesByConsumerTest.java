@@ -280,6 +280,8 @@ class CrudPagesByConsumerTest {
                   environments:
                   - {environment: "DEV", kubernetesContext: "kind-lab"}
                   - {environment: "PROD", kubernetesContext: "cloud", ingressDomain: "ec1.acme.io", certIssuer: "letsencrypt", dnsProvider: "NETLIFY"}
+                domains:
+                - {id: "dom-acme", name: "acme.io", provider: "HETZNER", records: [{type: "MX", value: "10 mail.acme.io"}]}
                 """);
         var out = generateAll(store.toString());
         var prod = read(out, "prod.yaml");
@@ -292,6 +294,7 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "dev.yaml").contains("host: editorial-dev.lab.local"), "a URL that names its environment");
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"name\" : \"local\"") && targets.contains("\"context\" : \"kind-lab\""), targets);
+        assertTrue(targets.contains("\"dnsOwner\"") && targets.contains("\"10 mail.acme.io\"") && targets.contains("\"provider\" : \"HETZNER\""), targets);
         // the IDP catalogue is one more runnable: its image, and (no shell) a host of its own
         assertTrue(prod.contains("image: docker.io/acme/editorial-idp-catalog:__TAG__"), prod);
         assertTrue(prod.contains("host: idp-catalog.ec1.acme.io"), prod);

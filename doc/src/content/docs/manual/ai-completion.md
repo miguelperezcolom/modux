@@ -16,6 +16,7 @@ For each service with pending hooks, the goal:
 2. Writes the answer, only inside `{service}-custom/src/main/java`.
 3. Compiles the service. If it does not compile, it sends the errors back, up to three attempts.
 4. If it never compiles, restores the hooks as they were and fails.
+5. Writes the tests of the [scenarios](/manual/tests/) still pending, in `src/test/java`, runs them and says which hold.
 
 A hook is pending while it still says so, so hooks already implemented are never touched and running the goal twice is harmless. The exception is a hook the **model changed under it**: when the service no longer compiles because a hook was written for an older contract (a call added before it now hands it the answer, say), the goal sends that hook too, marked as outdated with the compiler's errors, and asks for it to be adapted keeping its logic. Review the result before committing it: it compiles, but only you can tell whether it does what the business needs.
 
@@ -29,5 +30,7 @@ The result is only as good as the model. State the rule and the outcome on the s
 |---|---|---|
 | `modux.ai.command` | `claude -p --output-format text` | Reads the prompt on stdin and answers on stdout |
 | `modux.ai.build` | `mvn -q compile -DskipTests` | How to check the result |
+| `modux.ai.testBuild` | `mvn -q test-compile` | How to check the tests written from the scenarios |
+| `modux.ai.test` | `mvn -q test -Dsurefire.failIfNoSpecifiedTests=false` | How to run them; `-Dtest=` is added |
 | `modux.ai.timeoutMinutes` | `15` | For each call |
 | `modux.outputPath` | The model's `outputPath` | |

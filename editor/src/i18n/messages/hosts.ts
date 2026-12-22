@@ -16,10 +16,6 @@ export const en = {
   'hosts.ide.referencedModelNotFound': 'Cannot find the model of {project}. Clone it next to this repository, or give the reference a path.',
   'hosts.ideFs.readOnlyReference': "Another project's model is read-only",
 
-  // draw.io host
-  'hosts.drawio.noBridge': 'No bridge to the IDE (window.moduxBridge missing).',
-  'hosts.drawio.openModelFailed': 'Could not open the model: {message}',
-
   // default names written into the model (in the UI language)
   'hosts.default.project': 'project',
 } satisfies Record<`hosts.${string}`, string>;
@@ -38,9 +34,6 @@ export const es: Record<keyof typeof en, string> = {
   'hosts.ide.unprojectedTypes': 'Este modelo tiene elementos que el editor todavía no dibuja: {types}. Se conservan intactos en disco.',
   'hosts.ide.referencedModelNotFound': 'No encuentro el modelo de {project}. Clónalo al lado de este repositorio, o dale un path a la referencia.',
   'hosts.ideFs.readOnlyReference': 'El modelo de otro proyecto se lee, no se escribe',
-
-  'hosts.drawio.noBridge': 'Sin puente con el IDE (window.moduxBridge ausente).',
-  'hosts.drawio.openModelFailed': 'No se pudo abrir el modelo: {message}',
 
   'hosts.default.project': 'proyecto',
 };

@@ -54,9 +54,15 @@ public class EditorResourcesTest {
      */
     @Test
     public void servesACodeSplitChunkItWasNeverToldAbout() throws IOException {
-        var resource = resources.resolve("/elk.bundled-94VUq91b.js");
+        // The name comes from the bundle that imports it: written here, it would go stale on the
+        // next build that changes the hash.
+        var chunk = java.util.regex.Pattern.compile("elk\\.bundled-[\\w-]+\\.js")
+                .matcher(read(resources.resolve("/modux-editor.js")));
+        assertTrue("the bundle no longer splits elk into its own chunk", chunk.find());
 
-        assertNotNull("the chunk name changed — resolution must not depend on knowing it", resource);
+        var resource = resources.resolve("/" + chunk.group());
+
+        assertNotNull(resource);
         assertEquals("text/javascript", resource.mimeType());
     }
 

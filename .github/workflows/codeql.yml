@@ -5,15 +5,9 @@ name: CodeQL
 # on the generator's Maven build. Part of the secure development lifecycle.
 
 on:
-  # Docs-only pull requests carry no analysable code; every push to main and the weekly run still
-  # analyse everything.
+  # Every pull request runs the workflow, so the `codeql-ok` gate always reports; docs-only pull
+  # requests skip the analysis (job `changes`). Every push to main and the weekly run analyse everything.
   pull_request:
-    paths-ignore:
-      - 'doc/**'
-      - 'docs/**'
-      - 'media/**'
-      - '**/*.md'
-      - 'LICENSE'
   push:
     branches: [main]
   schedule:
@@ -27,7 +21,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What the pull request touches: docs-only changes (the doc/ site, design notes, media, Markdown)
+  # skip the real jobs, and the gate below counts that as a pass. Pushes and other events always run.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # list the pull request's files
+    outputs:
+      code: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.code }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!doc/**'
+              - '!docs/**'
+              - '!media/**'
+              - '!**/*.md'
+              - '!LICENSE'
+
   analyze:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
     permissions:
@@ -50,3 +71,25 @@ jobs:
       - uses: github/codeql-action/analyze@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4.39.1
         with:
           category: /language:${{ matrix.language }}
+
+  # The one check to require: green when the analysis of every language passed, or when the pull request is docs-only
+  # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.
+  codeql-ok:
+    name: codeql-ok
+    if: always()
+    needs: [changes, analyze]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The analysis of every language passed (or the pull request is docs-only)
+        env:
+          RESULT: ${{ needs.analyze.result }}
+          FILTER: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          echo "analyze: $RESULT (filter: $FILTER, code changed: $CODE)"
+          [ "$RESULT" = success ] && exit 0
+          if [ "$RESULT" = skipped ] && [ "$FILTER" = success ] && [ "$CODE" = false ]; then
+            echo "skipped: docs-only pull request"; exit 0
+          fi
+          echo "::error::analyze failed, was cancelled or was skipped unexpectedly ($RESULT)"; exit 1

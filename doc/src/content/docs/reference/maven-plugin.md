@@ -108,6 +108,37 @@ attempts); a service that still does not build is left as it was.
 
 See [AI-Assisted Code Completion](/manual/ai-completion/) for the full guide.
 
+## Goal: `test-report`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Runs the tests of the generated services and writes, in `docs/` of the generated system, what they
+answered, which [scenarios](/manual/tests/) hold and how much code was run: `tests.md`, `tests.html`
+and `tests-badge.svg`. A failing test does not fail the goal.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `skipTests` | `modux.skipTests` | `false` | Only report what the last run left behind |
+| `testCommand` | `modux.test.command` | `mvn -q clean test -Dmaven.test.failure.ignore=true` | How a service is tested |
+
+## Goal: `changes`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Compares the generated system with its last release and writes `docs/changes.md`: what each change
+breaks, who depends on it and which record accepts it. Fails while something that breaks has no
+record. See [Change Management](/manual/change-management/).
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
+| `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
+| `fail` | `modux.changes.fail` | `true` | `false`: only tell |
+
 ## Goal: `deploy`
 
 **Default phase:** none (run explicitly, after `generate`)

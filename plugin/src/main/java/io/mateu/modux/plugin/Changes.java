@@ -1,0 +1,205 @@
+package io.mateu.modux.plugin;
+
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.dataformat.yaml.YAMLFactory;
+import com.fasterxml.jackson.dataformat.yaml.YAMLGenerator;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogBaseline;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogDiff;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalog;
+
+import java.io.IOException;
+import java.nio.file.FileAlreadyExistsException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeSet;
+import java.util.stream.Collectors;
+
+/**
+ * The changes of a system since its last release: what they break, who depends on it, and which
+ * record accepts each one. A record is a file of {@code changes/} next to the model: it goes in the
+ * same commit as the change, so whoever reviews one reviews the other.
+ */
+final class Changes {
+
+    static final String DIR = "changes";
+    private static final String NAME = "[A-Za-z0-9][A-Za-z0-9._-]*";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private static final ObjectMapper YAML = new ObjectMapper(new YAMLFactory()
+            .disable(YAMLGenerator.Feature.WRITE_DOC_START_MARKER).disable(YAMLGenerator.Feature.SPLIT_LINES));
+
+    /** Why a change was made, who agreed to it, and the breaking changes it answers for. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    record Entry(String title, String why, List<String> approvedBy, List<String> accepts) {
+        boolean complete() {
+            return why != null && !why.isBlank() && approvedBy != null && approvedBy.stream().anyMatch(a -> a != null && !a.isBlank());
+        }
+    }
+
+    /** A change, the services that depend on what changes (with their owner), and the record that accepts it. */
+    record Item(SystemCatalog.Change change, List<String> affects, String acceptedIn) {
+        String key() {
+            return change.area() + " " + change.element() + ": " + change.change();
+        }
+
+        boolean pending() {
+            return !CatalogDiff.SAFE.equals(change.level()) && acceptedIn == null;
+        }
+    }
+
+    private final Path records;
+    private final Path system;
+    private final String baseline;
+    private final List<Item> items = new ArrayList<>();
+    private final java.util.Map<String, Entry> entries = new java.util.TreeMap<>();
+
+    private Changes(Path modelDir, Path system, String baseline) {
+        this.records = modelDir.resolve(DIR);
+        this.system = system;
+        this.baseline = baseline;
+    }
+
+    static Changes of(Path modelDir, Path system) throws IOException {
+        var file = system.resolve("docs/catalog.json");
+        if (!Files.isRegularFile(file)) throw new IllegalStateException("No " + file + ": run modux:generate first");
+        var current = JSON.readTree(file.toFile());
+        var released = CatalogBaseline.find(system);
+        var changes = new Changes(modelDir, system, released.map(CatalogBaseline.Baseline::label).orElse(null));
+        if (Files.isDirectory(changes.records)) {
+            try (var files = Files.list(changes.records)) {
+                for (var f : files.filter(f -> f.toString().endsWith(".yaml")).sorted().toList()) {
+                    var entry = YAML.readValue(f.toFile(), Entry.class);
+                    if (entry != null) changes.entries.put(f.getFileName().toString(), entry);
+                }
+            }
+        }
+        if (released.isPresent()) {
+            for (var change : CatalogDiff.diff(released.get().catalog(), current)) {
+                var item = new Item(change, affects(change, released.get().catalog(), current), null);
+                var accepted = changes.entries.entrySet().stream()
+                        .filter(e -> e.getValue().complete() && e.getValue().accepts() != null && e.getValue().accepts().contains(item.key()))
+                        .map(java.util.Map.Entry::getKey).findFirst().orElse(null);
+                changes.items.add(new Item(change, item.affects(), accepted));
+            }
+        }
+        return changes;
+    }
+
+    /** Who depended on it when it was released, and who does now: what is gone has consumers only in the first. */
+    private static List<String> affects(SystemCatalog.Change change, JsonNode released, JsonNode current) {
+        var names = new TreeSet<String>();
+        for (var catalog : List.of(released, current)) {
+            if (change.area().equals("event")) {
+                for (var topic : catalog.path("topics")) {
+                    if (!change.element().equals(topic.path("event").asText())) continue;
+                    topic.path("consumers").forEach(c -> names.add(c.asText().replaceAll(" \\(.*", "")));
+                }
+            }
+            for (var d : catalog.path("dependencies")) {
+                if (d.path("fromKind").asText().equals("bounded-context")) continue;
+                var service = d.path("to").asText();
+                var hit = switch (change.area()) {
+                    case "service" -> service.equals(change.element());
+                    case "api" -> change.element().equals(service + " " + d.path("via").asText());
+                    case "event" -> change.element().equals(d.path("via").asText());
+                    default -> false;
+                };
+                if (hit) names.add(d.path("from").asText());
+            }
+        }
+        return names.stream().map(n -> {
+            for (var catalog : List.of(current, released)) {
+                for (var s : catalog.path("services")) {
+                    var owner = s.path("owner").asText("");
+                    if (n.equals(s.path("name").asText()) && !owner.isBlank() && !owner.equals("null")) return n + " (" + owner + ")";
+                }
+            }
+            return n;
+        }).toList();
+    }
+
+    String baseline() {
+        return baseline;
+    }
+
+    List<Item> items() {
+        return items;
+    }
+
+    List<Item> pending() {
+        return items.stream().filter(Item::pending).toList();
+    }
+
+    /** Starts the record of what is pending; somebody has to say why, and who agreed. */
+    Path record(String name) throws IOException {
+        var file = Files.createDirectories(records).resolve(valid(name) + ".yaml");
+        if (Files.exists(file)) throw new FileAlreadyExistsException(file.toString());
+        YAML.writeValue(file.toFile(), new Entry(name.replace('-', ' '), "", List.of(), pending().stream().map(Item::key).toList()));
+        return file;
+    }
+
+    /** What is there becomes what the next changes are compared with; the records move with their version. */
+    Path release(String version) throws IOException {
+        var target = records.resolve("released").resolve(valid(version));
+        if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
+        if (!pending().isEmpty()) throw new IllegalStateException("there are changes nobody accepted");
+        Files.createDirectories(target);
+        Files.writeString(target.resolve("changes.md"), markdown(version));
+        for (var name : entries.keySet()) Files.move(records.resolve(name), target.resolve(name));
+        Files.copy(system.resolve("docs/catalog.json"), system.resolve(CatalogBaseline.FILE), StandardCopyOption.REPLACE_EXISTING);
+        // the released schemas of the AVRO events, which the lint compares with
+        var schemas = system.resolve("docs/avro");
+        if (Files.isDirectory(schemas)) {
+            var avro = Files.createDirectories(records.resolveSibling("schemas").resolve("avro"));
+            try (var files = Files.list(schemas)) {
+                for (var f : files.filter(f -> f.toString().endsWith(".avsc")).toList()) {
+                    Files.copy(f, avro.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                }
+            }
+        }
+        return target;
+    }
+
+    private static String valid(String name) {
+        if (!name.matches(NAME)) throw new IllegalArgumentException("'" + name + "' is not a name for a file: letters, digits, '.', '_' and '-'");
+        return name;
+    }
+
+    String markdown(String version) {
+        var md = new StringBuilder("# Changes" + (version == null ? "" : " in " + version) + "\n\n");
+        if (baseline == null) return md.append("First release: there is nothing to compare with.\n").toString();
+        md.append("Since ").append(baseline).append(".\n");
+        if (items.isEmpty()) md.append("\nNothing its consumers or its data depend on has changed.\n");
+        for (var level : List.of(CatalogDiff.BREAKING, CatalogDiff.NEEDS_DEFAULT, CatalogDiff.SAFE)) {
+            var of = items.stream().filter(i -> level.equals(i.change().level())).toList();
+            if (of.isEmpty()) continue;
+            var safe = level.equals(CatalogDiff.SAFE);
+            md.append("\n## ").append(switch (level) {
+                case CatalogDiff.BREAKING -> "Breaks a consumer or data";
+                case CatalogDiff.NEEDS_DEFAULT -> "Existing data needs a value";
+                default -> "Safe";
+            }).append("\n\n| Change | Affects |").append(safe ? "" : " Accepted in |").append("\n|---|---|").append(safe ? "" : "---|").append('\n');
+            for (var i : of) {
+                md.append("| ").append(cell(i.key())).append(" | ").append(cell(i.affects().isEmpty() ? "—" : String.join(", ", i.affects()))).append(" |");
+                if (!safe) md.append(' ').append(i.acceptedIn() == null ? "**nobody yet**" : cell(i.acceptedIn())).append(" |");
+                md.append('\n');
+            }
+        }
+        if (!entries.isEmpty()) {
+            md.append("\n## Why\n\n");
+            entries.forEach((file, e) -> md.append("- **").append(e.title() == null ? file : e.title()).append("**: ")
+                    .append(e.why() == null || e.why().isBlank() ? "_not said_" : e.why().strip().replaceAll("\\s+", " "))
+                    .append(e.approvedBy() == null || e.approvedBy().isEmpty() ? "" : " (approved by " + e.approvedBy().stream()
+                            .collect(Collectors.joining(", ")) + ")").append('\n'));
+        }
+        return md.toString();
+    }
+
+    private static String cell(String text) {
+        return text.replace("|", "\\|").replace("\n", " ");
+    }
+}

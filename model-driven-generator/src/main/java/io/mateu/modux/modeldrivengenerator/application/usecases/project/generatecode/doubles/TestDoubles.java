@@ -135,7 +135,7 @@ public final class TestDoubles {
         return response;
     }
 
-    private static int defaultStatus(GatewayOperationEntity op) {
+    static int defaultStatus(GatewayOperationEntity op) {
         return "POST".equalsIgnoreCase(op.httpMethod()) ? 201 : 200;
     }
 

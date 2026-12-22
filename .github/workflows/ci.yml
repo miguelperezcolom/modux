@@ -3,15 +3,9 @@
 name: CI
 
 on:
-  # Docs-only pull requests (the doc/ site, design notes, media, Markdown) build nothing here: no
-  # required checks hang on this workflow, so a workflow-level filter is safe. Pushes to main always run.
+  # Every pull request runs the workflow, so the `ci-ok` gate always reports; docs-only pull requests
+  # skip the build (job `changes`) and `ci-ok` passes. Pushes to main always build.
   pull_request:
-    paths-ignore:
-      - 'doc/**'
-      - 'docs/**'
-      - 'media/**'
-      - '**/*.md'
-      - 'LICENSE'
   push:
     branches: [main]
 
@@ -24,7 +18,34 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # What the pull request touches: docs-only changes (the doc/ site, design notes, media, Markdown)
+  # skip the real jobs, and the gate below counts that as a pass. Pushes and other events always run.
+  changes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read # list the pull request's files
+    outputs:
+      code: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.code }}
+    steps:
+      - id: filter
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
+        with:
+          predicate-quantifier: every
+          filters: |
+            code:
+              - '**'
+              - '!doc/**'
+              - '!docs/**'
+              - '!media/**'
+              - '!**/*.md'
+              - '!LICENSE'
+
   build:
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
     # The Hetzner runner (self-hosted) for this repository's own pull requests and pushes; a fork's
     # pull request never reaches it.
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
@@ -41,6 +62,8 @@ jobs:
           java-version: "21"
           # the self-hosted runner keeps its own Maven repository between runs
           cache: ${{ runner.environment == 'self-hosted' && '' || 'maven' }}
+
+      - uses: ./.github/actions/maven
 
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -71,6 +94,28 @@ jobs:
           name: test-report
           path: test-report/
           retention-days: 7
+
+  # The one check to require: green when the build passed, or when the pull request is docs-only
+  # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.
+  ci-ok:
+    name: ci-ok
+    if: always()
+    needs: [changes, build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: The build passed (or the pull request is docs-only)
+        env:
+          RESULT: ${{ needs.build.result }}
+          FILTER: ${{ needs.changes.result }}
+          CODE: ${{ needs.changes.outputs.code }}
+        run: |
+          echo "build: $RESULT (filter: $FILTER, code changed: $CODE)"
+          [ "$RESULT" = success ] && exit 0
+          if [ "$RESULT" = skipped ] && [ "$FILTER" = success ] && [ "$CODE" = false ]; then
+            echo "skipped: docs-only pull request"; exit 0
+          fi
+          echo "::error::build failed, was cancelled or was skipped unexpectedly ($RESULT)"; exit 1
 
   # The report of the last green build, in the branch `test-report`: GitHub shows its README.md, and the
   # badges of the main README are its images. One commit, replaced each time.

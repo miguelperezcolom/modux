@@ -1,0 +1,18 @@
+# What every job that runs Maven does after setup-java, so that Maven Central's 429s do not fail it:
+#
+#  - asks Google's mirror first (settings.xml);
+#  - waits and retries when a server answers 429. Maven 3.10 renamed those options and ignores the old names, without a
+#    word; GitHub's runners have 3.10 and the self-hosted ones 3.9, so both are given.
+#
+# No shared cache here: the self-hosted runners keep their repository between runs, and few jobs run elsewhere.
+# AGENTS.md, "What CI downloads from Maven", explains it. MAVEN_ARGS is read by `mvn` since 3.9; a workflow that sets
+# its own in `env` would win over this one.
+name: Maven downloads
+description: A mirror before Maven Central, and retries
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        echo "MAVEN_ARGS=-gs $GITHUB_WORKSPACE/.github/actions/maven/settings.xml" \
+          -Daether.{connector,transport}.http.retryHandler.{count=8,interval=5000,intervalMax=60000} >> "$GITHUB_ENV"

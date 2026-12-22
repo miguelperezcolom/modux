@@ -52,6 +52,7 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.Subscripti
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.IdentityProviderEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiAdapterEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UrlEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEnvironmentConfigEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiMenuItemEntity;
@@ -102,6 +103,8 @@ public class GenerateCodeUseCase {
     final io.mateu.modux.modeldrivengenerator.infra.out.persistence.WorkflowGatewayGraph workflowGraph;
     /** Code tables and model mixins, desugared for generation (X-03, X-04). */
     final ModelSugar modelSugar;
+    /** Contents (files, images, videos) kept in a content store. */
+    final ContentSupport contentSupport;
     /** The model's lint: the IDP catalogue's governance scorecards (idp-catalog.md, v3). */
     final io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService modelLintService;
 
@@ -451,6 +454,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("service", serviceToMap(service));
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
         boundedContextModel.put("mail", mailEnabled(project));
+        boundedContextModel.put("contents", contentSupport.modelOf(boundedContext, needsScopeContext(boundedContext)));
         boundedContextModel.put("avro", usesAvro(project));
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
@@ -564,6 +568,9 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, boundedContextModel, "sequence-repository.ftl",
                     "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + seqPrefix + "SequenceRepository.java");
         }
+        if (contentSupport.usedBy(boundedContext)) {
+            generateContents(boundedContext, boundedContextDir, boundedContextPackageDir, boundedContextModel);
+        }
         if (mailEnabled(project)) {
             // the email port (for the custom zone and the notifications) and its SMTP adapter
             var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
@@ -649,11 +656,12 @@ public class GenerateCodeUseCase {
                             + toTypeName(boundedContext.name()) + "Menu.java");
         }
 
-        // BDD runner (once per boundedContext)
-        Map<String, Object> bddModel = buildBaseModel(project, service, boundedContext);
-        createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/bdd");
-        createFile(boundedContextDir, bddModel, "bdd-runner.ftl",
-                "src/test/java/" + boundedContextPackageDir + "/bdd/CucumberRunner.java");
+        // the scenarios of the context: pending tests of the custom zone, as those of its use cases
+        for (var scenario : boundedContext.bddScenarios() == null
+                ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BddScenarioEntity>of() : boundedContext.bddScenarios()) {
+            generateScenarioTest(project, service, boundedContext.id(), boundedContext.name(), toTypeName(boundedContext.name()),
+                    scenario.id(), scenario.name(), scenario.steps());
+        }
 
         // Domain events
         if (boundedContext.domainEventIds() != null) {
@@ -856,18 +864,20 @@ public class GenerateCodeUseCase {
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
                 .filter(p -> inScope(p.aggregateId()))
                 .forEach(pages::add);
-        repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UiEntity.class).stream()
-                .filter(u -> boundedContext.id().equals(u.boundedContextId()))
-                .flatMap(u -> java.util.stream.Stream.concat(
-                        u.pageIds().stream(),
-                        u.appIds().stream()
-                                .map(aid -> repository.findById(aid, UiAdapterEntity.class).orElse(null))
-                                .filter(java.util.Objects::nonNull)
-                                .flatMap(a -> java.util.stream.Stream.of(
-                                                menuPageIds(a.menuItems()),
-                                                java.util.stream.Stream.of(a.homePageId(), a.headerPageId(),
-                                                        a.viewPageId(), a.editPageId()))
-                                        .flatMap(x -> x))))
+        java.util.stream.Stream.concat(
+                        repository.findAllOfType(UiEntity.class).stream()
+                                .filter(u -> boundedContext.id().equals(u.boundedContextId()))
+                                .flatMap(u -> java.util.stream.Stream.concat(
+                                        u.pageIds().stream(),
+                                        u.appIds().stream()
+                                                .map(aid -> repository.findById(aid, UiAdapterEntity.class).orElse(null))
+                                                .filter(java.util.Objects::nonNull)
+                                                .flatMap(this::appPageIds))),
+                        // an app of a service that no UI declares: its pages are still its pages
+                        repository.findAllOfType(UiAdapterEntity.class).stream()
+                                .filter(a -> undeclaredAppUnit(a).filter(u -> u.id().equals(boundedContext.id())
+                                        && java.util.Objects.equals(u.name(), boundedContext.name())).isPresent())
+                                .flatMap(this::appPageIds))
                 .filter(java.util.Objects::nonNull)
                 .distinct()
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
@@ -875,6 +885,34 @@ public class GenerateCodeUseCase {
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
                 .forEach(pages::add);
         return pages;
+    }
+
+    /** Every page an app opens: from its menu, and the ones with a role (home, header, view, edit). */
+    private java.util.stream.Stream<String> appPageIds(UiAdapterEntity app) {
+        return java.util.stream.Stream.concat(menuPageIds(app.menuItems()),
+                java.util.stream.Stream.of(java.util.Optional.ofNullable(app.homePageId()), java.util.Optional.ofNullable(app.headerPageId()),
+                                java.util.Optional.ofNullable(app.viewPageId()), java.util.Optional.ofNullable(app.editPageId()))
+                        .flatMap(java.util.Optional::stream));
+    }
+
+    /**
+     * The unit that packages the pages of an app no UI declares: the one with the use cases or query
+     * services they wire, else the first the app's service deploys. Empty when a UI declares it.
+     */
+    private java.util.Optional<BoundedContextEntity> undeclaredAppUnit(UiAdapterEntity app) {
+        if (app.serviceId() == null || appPageIds(app).findAny().isEmpty()) return java.util.Optional.empty();
+        if (repository.findAllOfType(UiEntity.class).stream().anyMatch(u -> u.appIds() != null && u.appIds().contains(app.id()))) {
+            return java.util.Optional.empty();
+        }
+        var units = repository.findById(app.serviceId(), ServiceEntity.class).map(this::deployedUnits).orElse(List.of());
+        return appPageIds(app)
+                .map(id -> repository.findById(id, PageEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .flatMap(p -> flattenContent(p.content()))
+                .map(n -> ownerUnit(units, n.useCaseId(), n.queryServiceId()))
+                .flatMap(java.util.Optional::stream)
+                .findFirst()
+                .or(() -> units.stream().findFirst());
     }
 
     /**
@@ -1058,6 +1096,7 @@ public class GenerateCodeUseCase {
                     .ifPresent(c -> appModel.put("oidcClientId", c.get("clientId")));
         });
         appModel.put("mail", mailEnabled(project));
+        appModel.put("contentStores", contentSupport.localStores(contentSupport.storesOf(deployedUnits(service)), projectSlug(project)));
         if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
         appModel.put("soap", servesSoap(service));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
@@ -1358,15 +1397,6 @@ public class GenerateCodeUseCase {
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName
                         + "/delete/Delete" + aggregate.name() + "UseCaseTest.java");
 
-        // ─── BDD ─────────────────────────────────────────────────────────────────
-        createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/bdd");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "bdd-steps.ftl",
-                "src/test/java/" + boundedContextPackageDir + "/bdd/" + aggregate.name() + "Steps.java");
-
-        createDir(boundedContextDir, "src/test/resources/features/" + boundedContextSlug(boundedContext.name()));
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "bdd-feature.ftl",
-                "src/test/resources/features/" + boundedContextSlug(boundedContext.name()) + "/" + aggregate.name() + ".feature");
-
         // E2E test (it drives the aggregate's CRUD pages)
         if (crudPages) {
             var e2eModel = aggregateModel(project, service, boundedContext, aggregate);
@@ -1532,6 +1562,40 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
+        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+            generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(), scenario.text());
+        }
+    }
+
+    /**
+     * A scenario becomes a red test in the custom zone, once: from then on it is the developer's.
+     * When the scenario changes later the test is not touched; the generation says they differ.
+     */
+    private void generateScenarioTest(ProjectEntity project, ServiceEntity service, String ownerId, String owner, String ownerClass,
+                                      String id, String name, String text) {
+        if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
+        var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
+        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var title = name == null || name.isBlank() ? id : name;
+        var key = ownerId + "/" + id;
+        var written = ScenarioTests.find(testRoot, key);
+        if (written.isPresent()) {
+            if (!ScenarioTests.quotes(written.get(), text)) {
+                log.warn("The scenario «{}» of {} says something else now; its test was left as it is, review it: {}",
+                        title, owner, written.get());
+            }
+            return;
+        }
+        var packageDir = "src/test/java/" + project.packageName().replace(".", "/") + "/custom/";
+        var base = ownerClass + toTypeName(title);
+        var className = base + "Test";
+        for (var n = 2; new File(customDir + "/" + packageDir + className + ".java").exists(); n++) className = base + n + "Test";
+        Map<String, Object> model = new HashMap<>();
+        model.put("project", projectToMap(project));
+        model.put("scenario", Map.of("owner", owner, "key", key, "name", title, "text", text.strip(),
+                "lines", ScenarioTests.lines(text), "className", className,
+                "method", JavaNames.safe(java.beans.Introspector.decapitalize(toTypeName(title)))));
+        createCustomFile(customDir, model, "scenario-test.ftl", packageDir + className + ".java");
     }
 
     /**
@@ -2866,6 +2930,68 @@ public class GenerateCodeUseCase {
             rules.clear();
         }
         map.put("noOverlaps", rules);
+    }
+
+    /** The contents of a context: their records, who sees them, their links, and how they are uploaded and served. */
+    private void generateContents(BoundedContextEntity boundedContext, String boundedContextDir, String packageDir,
+                                  Map<String, Object> model) {
+        var prefix = capitalize(boundedContextSlug(boundedContext.name()));
+        var base = "src/main/java/" + packageDir + "/";
+        var files = new java.util.LinkedHashMap<String, String>();
+        files.put("content-store.ftl", "application/out/ContentStore.java");
+        files.put("content-store-s3.ftl", "infra/out/content/S3ContentStore.java");
+        files.put("content-types.ftl", "infra/out/content/" + prefix + "ContentTypes.java");
+        files.put("contents.ftl", "infra/out/content/" + prefix + "Contents.java");
+        files.put("content-caller.ftl", "infra/out/content/" + prefix + "ContentCaller.java");
+        files.put("content-access.ftl", "infra/out/content/" + prefix + "ContentAccess.java");
+        files.put("content-entity.ftl", "infra/out/persistence/" + prefix + "ContentEntity.java");
+        files.put("content-repository.ftl", "infra/out/persistence/" + prefix + "ContentRepository.java");
+        files.put("content-grant-entity.ftl", "infra/out/persistence/" + prefix + "ContentGrantEntity.java");
+        files.put("content-grant-repository.ftl", "infra/out/persistence/" + prefix + "ContentGrantRepository.java");
+        files.put("content-link-entity.ftl", "infra/out/persistence/" + prefix + "ContentLinkEntity.java");
+        files.put("content-link-repository.ftl", "infra/out/persistence/" + prefix + "ContentLinkRepository.java");
+        files.put("content-controller.ftl", "infra/in/rest/" + prefix + "ContentController.java");
+        files.put("content-uploads.ftl", "infra/in/ui/" + prefix + "ContentUploads.java");
+        files.values().stream().map(f -> base + f.substring(0, f.lastIndexOf('/'))).distinct()
+                .forEach(dir -> createDir(boundedContextDir, dir));
+        files.forEach((template, file) -> createFile(boundedContextDir, model, "content/" + template, base + file));
+    }
+
+    /** The content stores the project's services use, by name. */
+    private List<String> contentStoresOf(ProjectEntity project) {
+        return contentSupport.storesOf(effectiveServices(project).stream().flatMap(s -> deployedUnits(s).stream()).toList());
+    }
+
+    private static String projectSlug(ProjectEntity project) {
+        return project.name().toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
+    }
+
+    private List<Map<String, Object>> contentTables(BoundedContextEntity boundedContext) {
+        var slug = boundedContextSlug(boundedContext.name());
+        var text = "varchar(255)";
+        return List.of(
+                contentTable(slug + "_content", List.of(column("id", text, true), column("content_type_id", text, false),
+                        column("file_name", text, false), column("media_type", text, false), column("size_bytes", "bigint", false),
+                        column("status", text, false), column("uploaded_by", text, false), column("uploaded_at", "timestamp", false),
+                        column("owner_type", text, false), column("owner_field", text, false), column("owner_id", "bigint", false),
+                        column("owner_scope", text, false), column("own_access", "boolean", false)),
+                        "INDEX", "owner_type, owner_id"),
+                contentTable(slug + "_content_grant", List.of(column("id", text, true), column("content_id", text, false),
+                        column("kind", text, false), column("grantee", text, false)), "INDEX", "content_id"),
+                contentTable(slug + "_content_link", List.of(column("id", text, true), column("token_hash", text, false),
+                        column("content_id", text, false), column("created_by", text, false), column("created_at", "timestamp", false),
+                        column("expires_at", "timestamp", false), column("max_uses", "integer", false), column("uses", "integer", false),
+                        column("last_used_at", "timestamp", false), column("revoked_at", "timestamp", false)),
+                        "UNIQUE INDEX", "token_hash"));
+    }
+
+    private static Map<String, Object> contentTable(String name, List<Map<String, Object>> columns, String kind, String indexed) {
+        var table = new HashMap<String, Object>();
+        table.put("name", name);
+        table.put("columns", columns);
+        table.put("indexes", List.of(Map.of("name", "ix_" + name,
+                "sql", "CREATE " + kind + " IF NOT EXISTS ix_" + name + " ON " + name + " (" + indexed + ")")));
+        return table;
     }
 
     /** Whether the deployment declares an email provider: then the services can send email (MailSender). */
@@ -4596,6 +4722,8 @@ public class GenerateCodeUseCase {
                 seqTable.put("columns", seqColumns);
                 tables.add(seqTable);
             }
+            // contents (files, images, videos): their records, access lists and links
+            if (contentSupport.usedBy(boundedContext)) tables.addAll(contentTables(boundedContext));
             // the business date of each scope (X-08), when the context reads it
             if (usesBusinessDate(boundedContext)) {
                 var bdColumns = new ArrayList<Map<String, Object>>();
@@ -4869,6 +4997,7 @@ public class GenerateCodeUseCase {
                 var maxLength = f.basicType() && !f.longText() && "string".equals(mapFieldDataType(f.type()))
                         ? FieldConstraints.maxLength(f) : null;
                 var type = f.longText() ? "text"
+                        : f.holdsContent() ? "varchar(" + ContentSupport.REFERENCE_LENGTH + ")"
                         : maxLength != null ? "varchar(" + maxLength + ")"
                         : f.basicType() ? sqlTypeForPrimitive(mapFieldDataType(f.type()))
                         : jsonList ? "text" : "varchar(255)";
@@ -5252,6 +5381,7 @@ public class GenerateCodeUseCase {
                     .findFirst().orElse(null);
             var tree = ComponentTreeJava.of(page.content(), wiring, detailSource, speaksSpanish(project));
             model.put("componentTree", tree.expression());
+            layoutOf(project, service, boundedContext, boundedContextDir, page, tree).ifPresent(spec -> model.put("layoutSpec", spec));
             model.put("treeImports", tree.imports());
             model.put("treeFields", tree.classFields());
             model.put("treeNested", tree.nestedClasses());
@@ -5298,6 +5428,56 @@ public class GenerateCodeUseCase {
         }
     }
 
+    /**
+     * A page drawn in Mateu's editor: its file is created once, with the drawing modux would make,
+     * and copied next to the class that binds it. Returns where the class finds it.
+     */
+    private java.util.Optional<String> layoutOf(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                                String boundedContextDir, PageEntity page, ComponentTreeJava.Tree tree) {
+        if (page.layoutFile() == null || page.layoutFile().isBlank()) return java.util.Optional.empty();
+        if (!MateuLayout.validName(page.layoutFile())) {
+            log.warn("Page {}: '{}' is not a YAML file under specs/ui; modux draws it", page.name(), page.layoutFile());
+            return java.util.Optional.empty();
+        }
+        var context = boundedContextSlug(boundedContext.name());
+        String proposed;
+        try {
+            proposed = MateuLayout.draw(tree.expression(), project.packageName() + "." + context + ".infra.in.ui.pages."
+                    + pageSlug(page) + "." + pageClassName(page));
+        } catch (MateuLayout.NotDrawable e) {
+            log.warn("Page {}: it shows something a drawing cannot hold yet (a list, for one); modux draws it: {}", page.name(), e.getMessage());
+            return java.util.Optional.empty();
+        }
+        var store = repository.storePath().toAbsolutePath();
+        var file = (java.nio.file.Files.isDirectory(store) ? store : store.getParent()).resolve("specs/ui").resolve(page.layoutFile());
+        try {
+            if (!java.nio.file.Files.exists(file)) {
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.writeString(file, proposed);
+                log.info("Page {}: draw it in Mateu's visual editor: {}", page.name(), file);
+            }
+            var drawn = java.nio.file.Files.readString(file);
+            sayWhatDoesNotMatch(page, MateuLayout.names(drawn), MateuLayout.names(proposed));
+            // not under specs/ui there: Mateu would also serve it by its name, without its page
+            var spec = "layouts/" + context + "/" + pageSlug(page) + ".yaml";
+            createFile(boundedContextDir, Map.of("definition", drawn), "workflow-definition-json.ftl", "src/main/resources/" + spec);
+            return java.util.Optional.of(spec);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Page " + page.name() + ": cannot read its drawing " + file + ": " + e.getMessage(), e);
+        }
+    }
+
+    private void sayWhatDoesNotMatch(PageEntity page, MateuLayout.Names drawn, MateuLayout.Names known) {
+        for (var both : List.of(List.of("field", drawn.fields(), known.fields()), List.of("action", drawn.actions(), known.actions()))) {
+            @SuppressWarnings("unchecked") var here = (java.util.Set<String>) both.get(1);
+            @SuppressWarnings("unchecked") var there = (java.util.Set<String>) both.get(2);
+            here.stream().filter(n -> !there.contains(n)).forEach(n -> log.warn(
+                    "Page {}: its drawing names the {} '{}', which the page does not have: it will do nothing", page.name(), both.get(0), n));
+            there.stream().filter(n -> !here.contains(n)).forEach(n -> log.warn(
+                    "Page {}: the {} '{}' of the model is not in its drawing ({})", page.name(), both.get(0), n, page.layoutFile()));
+        }
+    }
+
     // ─── Components ───────────────────────────────────────────────────────────
 
     private void generateComponent(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
@@ -5338,6 +5518,7 @@ public class GenerateCodeUseCase {
         model.put("roles", roles.stream().map(r -> fromJson(toJson(r))).toList());
         idpFor(project).ifPresent(idp -> model.put("idp", idp));
         model.put("soap", servesSoap(service));
+        model.put("contents", !contentStoresOf(project).isEmpty());
 
         createFile(appDir, model, "role-security.ftl",
                 "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
@@ -5477,36 +5658,36 @@ public class GenerateCodeUseCase {
                 .orElse(null);
         if (realizedUi != null) {
             model.put("ui", fromJson(toJson(realizedUi)));
-            // Menu entries pointing at PAGES resolve to the page classes generated
-            // with the UI's context (aggregate-slug entries keep their own path).
-            var unitName = deployedUnits(service).stream()
-                    .filter(unit -> unit.id().equals(realizedUi.boundedContextId()))
-                    .map(BoundedContextEntity::name)
-                    .findFirst().orElse(null);
-            if (unitName != null) {
-                var moduleSlug = boundedContextSlug(unitName);
-                // The app's declared home page opens on entry: first menu entry, selected.
-                java.util.Optional.ofNullable(adapter.homePageId())
-                        .flatMap(hid -> repository.findById(hid, PageEntity.class))
-                        .ifPresent(pg -> model.put("homePage", Map.of(
-                                "className", pageClassName(pg),
-                                "field", fieldNameFromLabel(
-                                        pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
-                                        pageSlug(pg) + "Page"),
-                                "moduleSlug", moduleSlug,
-                                "pageSlug", pageSlug(pg))));
-                model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
-                        .filter(it -> it.pageId() != null && !it.pageId().isBlank())
-                        .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
-                        .filter(e -> e.getValue() != null)
-                        .map(e -> Map.of(
-                                "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
-                                "className", pageClassName(e.getValue()),
-                                "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
-                                "moduleSlug", moduleSlug,
-                                "pageSlug", pageSlug(e.getValue())))
-                        .toList());
-            }
+        }
+        // Menu entries pointing at PAGES resolve to the page classes generated
+        // with the UI's context (aggregate-slug entries keep their own path).
+        var unitName = (realizedUi == null ? undeclaredAppUnit(adapter) : deployedUnits(service).stream()
+                .filter(unit -> unit.id().equals(realizedUi.boundedContextId()))
+                .findFirst())
+                .map(BoundedContextEntity::name).orElse(null);
+        if (unitName != null) {
+            var moduleSlug = boundedContextSlug(unitName);
+            // The app's declared home page opens on entry: first menu entry, selected.
+            java.util.Optional.ofNullable(adapter.homePageId())
+                    .flatMap(hid -> repository.findById(hid, PageEntity.class))
+                    .ifPresent(pg -> model.put("homePage", Map.of(
+                            "className", pageClassName(pg),
+                            "field", fieldNameFromLabel(
+                                    pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
+                                    pageSlug(pg) + "Page"),
+                            "moduleSlug", moduleSlug,
+                            "pageSlug", pageSlug(pg))));
+            model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
+                    .filter(it -> it.pageId() != null && !it.pageId().isBlank())
+                    .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
+                    .filter(e -> e.getValue() != null)
+                    .map(e -> Map.of(
+                            "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
+                            "className", pageClassName(e.getValue()),
+                            "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
+                            "moduleSlug", moduleSlug,
+                            "pageSlug", pageSlug(e.getValue())))
+                    .toList());
         }
 
         // Menu entries targeting an AGGREGATE open its CRUD (what the app → aggregate gesture writes).
@@ -5982,6 +6163,7 @@ public class GenerateCodeUseCase {
                 .toList();
         if (gateways.isEmpty()) return;
         createDir(project.outputPath(), "doubles/mappings");
+        createDir(project.outputPath(), "docs/pacts");
         var config = new java.util.LinkedHashMap<String, Object>();
         for (var gateway : gateways) {
             var mappings = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
@@ -5989,6 +6171,13 @@ public class GenerateCodeUseCase {
             createFile(project.outputPath(), Map.of("definition", toPrettyJson(mappings)), "workflow-definition-json.ftl",
                     "doubles/mappings" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode
                             .doubles.TestDoubles.rootOf(gateway) + ".json");
+            // what we expect of that system, for whoever owns it to verify
+            var provider = repository.findAllOfType(ExternalSystemEntity.class).stream()
+                    .filter(x -> gateway.id().equals(x.gatewayId())).map(ExternalSystemEntity::name).findFirst().orElse(gateway.name());
+            createFile(project.outputPath(), Map.of("definition", toPrettyJson(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
+                            .PactFiles.pact(project.name(), provider, gateway, id -> repository.findById(id, ModelEntity.class).orElse(null)))),
+                    "workflow-definition-json.ftl", "docs/pacts/" + io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode
+                            .doubles.TestDoubles.rootOf(gateway).substring(1) + ".json");
             var one = new java.util.LinkedHashMap<String, Object>();
             one.put("base-url", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.doubles
                     .TestDoubles.baseUrlAgainst(gateway, "http://doubles:8080"));
@@ -6149,6 +6338,7 @@ public class GenerateCodeUseCase {
         // a local keycloak runs in the compose too, with the realm up.sh generation writes
         idpFor(project).filter(GenerateCodeUseCase::isLocalIdp).ifPresent(i -> model.put("localIdp", i));
         model.put("mail", mailEnabled(project));
+        model.put("contentStores", contentSupport.localStores(contentStoresOf(project), projectSlug(project)));
         // the roles some email notification goes to: whose addresses the services read (NOTIFY_<ROLE>)
         model.put("notifyRoles", services.stream().flatMap(svc -> emailNotifications(project, svc).stream())
                 .flatMap(n -> ((List<?>) n.getOrDefault("roles", List.of())).stream()).map(String::valueOf)
@@ -6590,6 +6780,7 @@ public class GenerateCodeUseCase {
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
+            r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
         }
         if (catalogApp) {
@@ -6688,6 +6879,10 @@ public class GenerateCodeUseCase {
             model.put("externalUrls", externalUrls(project).stream()
                     .map(e -> Map.of("envName", e.getKey(), "url", e.getValue())).toList());
             model.put("externalJdbcEnvs", externalJdbcEnvs());
+            var contentStores = contentSupport.storesIn(env, contentStoresOf(project), projectSlug);
+            model.put("contentStores", contentStores);
+            model.put("avro", usesAvro(project));
+            model.put("schemaRegistryUrl", env.schemaRegistryUrl() == null || env.schemaRegistryUrl().isBlank() ? null : env.schemaRegistryUrl());
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();
@@ -6698,6 +6893,11 @@ public class GenerateCodeUseCase {
             t.put("namespace", namespace);
             t.put("registry", registry);
             t.put("dbSecret", projectSlug + "-db");
+            // the keys of the content stores: the installed one's are made up on the first deploy, a
+            // provider's have to be there
+            if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
+            t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
+                    .map(c -> projectSlug + "-content-" + c.get("name")).toList());
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
             t.put("images", envRunnables.stream().map(r -> Map.of(
@@ -6706,9 +6906,32 @@ public class GenerateCodeUseCase {
         }
         Map<String, Object> model = new HashMap<>();
         model.put("json", toPrettyJson(Map.of("project", projectSlug,
+                        // who modux's marks in a DNS zone belong to; a digest, because a zone is public
+                        "dnsOwner", dnsOwner(project),
+                        "domains", domainsOf(project),
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+    }
+
+    private static String dnsOwner(ProjectEntity project) {
+        return java.util.UUID.nameUUIDFromBytes((project.id() + "|" + project.packageName())
+                .getBytes(java.nio.charset.StandardCharsets.UTF_8)).toString().replace("-", "").substring(0, 12);
+    }
+
+    /** The domains of the project, as {@code modux:dns} and the deploy read them. */
+    private List<Map<String, Object>> domainsOf(ProjectEntity project) {
+        return repository.findAllOfType(DomainEntity.class).stream()
+                .filter(d -> d.name() != null && (d.projectId() == null || d.projectId().equals(project.id())))
+                .map(d -> {
+                    var map = new java.util.LinkedHashMap<String, Object>();
+                    map.put("name", d.name());
+                    if (d.provider() != null) map.put("provider", d.provider().name());
+                    map.put("records", d.records().stream().filter(r -> r.type() != null && r.value() != null)
+                            .map(r -> Map.of("name", r.name() == null || r.name().isBlank() ? "@" : r.name(),
+                                    "type", r.type().name(), "value", r.value())).toList());
+                    return (Map<String, Object>) map;
+                }).toList();
     }
 
     /** A URL belongs to an environment when it names it, or names none and lives in its domain. */
@@ -6809,11 +7032,13 @@ public class GenerateCodeUseCase {
             realm.put("hasShell", !((List<?>) model.get("shells")).isEmpty());
             // the system's agents are governed in Baton: its clients, to act on behalf of a person
             realm.put("baton", hasInternalAgents(project));
+            realm.put("contents", !contentStoresOf(project).isEmpty());
             createDir(project.outputPath(), "keycloak");
             createFile(project.outputPath(), realm, "keycloak-realm.ftl", "keycloak/" + i.get("realm") + "-realm.json");
         });
         if (catalogApp) model.put("catalogApp", Map.of("dir", CATALOG_APP, "port", CATALOG_APP_PORT,
                 "artifactId", catalogArtifactId(project)));
+        model.put("contentStores", contentStoresOf(project));
         createFile(project.outputPath(), model, "up-sh.ftl", "up.sh");
         createFile(project.outputPath(), model, "down-sh.ftl", "down.sh");
         // run as ./up.sh, which is what their own output tells you
@@ -6832,6 +7057,11 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
         model.put("gatewayPort", 8088);
+        // where each context serves its contents: a link in a screen or in a message comes in through here
+        model.put("contents", services.stream().flatMap(sv -> deployedUnits(sv).stream()
+                .filter(contentSupport::usedBy).map(bc -> Map.of("slug", boundedContextSlug(bc.name()),
+                        "svc", serviceName(sv).toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-"),
+                        "port", sv.port() != null ? sv.port() : 8080))).toList());
         model.put("shellPort", 8100);
         model.put("services", services.stream()
                 .map(sv -> Map.of(
@@ -6986,6 +7216,7 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + packageDir + "/infra/config/SecurityConfig.java");
         if (!shellRoles.isEmpty() || idpFor(project).isPresent()) {
             model.put("securityPackage", shellPackage + ".infra.config");
+            model.put("contents", !contentStoresOf(project).isEmpty());
             createFile(shellDir, model, "auth-cookie.ftl",
                     "src/main/java/" + packageDir + "/infra/config/ModuxAuthCookie.java");
         }
@@ -7715,6 +7946,7 @@ public class GenerateCodeUseCase {
         if (aggregate.modelId() != null && !aggregate.modelId().isBlank()) {
             var modelEntity = repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
             if (modelEntity != null && modelEntity.fields() != null) {
+                var contentFields = contentSupport.fieldsOf(aggregate);
                 var fields = modelEntity.fields().stream()
                         .map(f -> {
                             var fieldMap = new HashMap<String, Object>();
@@ -7742,6 +7974,10 @@ public class GenerateCodeUseCase {
                             if (requiredWhen != null) fieldMap.put("requiredWhenJava", requiredWhen);
                             var maxLength = f.basicType() && !f.longText() ? FieldConstraints.maxLength(f) : null;
                             if (maxLength != null) fieldMap.put("maxLength", maxLength);
+                            if (contentFields.contains(f)) {
+                                fieldMap.put("content", contentSupport.uploadOf(f));
+                                fieldMap.put("maxLength", ContentSupport.REFERENCE_LENGTH);
+                            }
                             // a list of another model has no class of its own: the aggregate keeps it as JSON,
                             // which is what the form's inline grid hands the command
                             var jsonList = !f.basicType() && f.modelId() != null && !f.modelId().isBlank()
@@ -7770,6 +8006,11 @@ public class GenerateCodeUseCase {
                                     fieldMap.put("modelId", f.modelId());
                                     repository.findById(f.modelId(), ModelEntity.class).ifPresent(gm ->
                                             fieldMap.put("gridClass", toTypeName(gm.name()) + "Fila"));
+                                }
+                                if (contentFields.contains(f)) {
+                                    // a listing row has no room for a reference, nor is it a text to search
+                                    fieldMap.put("searchable", false);
+                                    fieldMap.put("visible", false);
                                 }
                                 // money and number are both decimals; a listing shows money with 2 decimals
                                 fieldMap.put("money", f.type() == FieldDataType.money);

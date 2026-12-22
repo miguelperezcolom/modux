@@ -5,6 +5,10 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#assign childFields = safeFields?filter(f -> f.children!false)>
 <#-- tenancy / access policies: every row read or written passes ${aggregate.name}Access -->
 <#assign guarded = aggregate.guarded!false>
+<#-- fields that hold a content (a file, an image, a video): checked, attached and released with the row -->
+<#assign contentFields = safeFields?filter(f -> f.content??)>
+<#assign contentsClass = module.name?lower_case?replace("[^a-z0-9]","",'r')?cap_first + "Contents">
+<#assign ownEntity = guarded || contentFields?has_content || (aggregate.noOverlaps![])?has_content>
 <#assign extraScope = aggregate.scope?? && !aggregate.scope.declared>
 <#assign scopeCols = extraScope?then(", " + (aggregate.scope.column!""), "")>
 <#function selectColumns fields>
@@ -58,6 +62,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if guarded>
     /** Which rows the caller may reach (its scope, the access policies). */
     final ${aggregate.name}Access access;
+</#if>
+<#if contentFields?has_content>
+    /** The files its rows hold. */
+    final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.content.${contentsClass} contents;
 </#if>
 <#list (aggregate.counters![]) as counter>
     /** Derived counts kept in this transaction (X-21): «${counter.projectionName}». */
@@ -244,13 +252,17 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#list>
     @Override
     public ${aggregate.name}Id save(${aggregate.name} domain) {
-<#if guarded || (aggregate.noOverlaps![])?has_content>
+<#if ownEntity>
         var entity = toEntity(domain);
 </#if>
 <#if guarded>
         // an existing row keeps its scope and must be within reach; a new one gets the caller's
         access.prepare(entity, entity.getId() == null ? null : repository.findById(entity.getId()).orElse(null));
 </#if>
+<#list contentFields as f>
+        // only a file the caller has just uploaded, or the one this row holds already
+        entity.set${f.name?cap_first}(contents.check("${f.content.typeId}", "${aggregate.name}", "${f.name}", entity.getId(), entity.get${f.name?cap_first}()));
+</#list>
 <#list (aggregate.noOverlaps![]) as rule>
         // invariant: no two rows<#list rule.within as w><#if w?is_first> of the same </#if>${w.name}<#sep>, </#list><#if guarded> in the same scope</#if> overlap in ${rule.range}
         if (overlapping${rule.Range}(entity.get${rule.Range}From(), entity.get${rule.Range}To()).stream()
@@ -265,13 +277,16 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         var countedBefore = domain.getId() == null || domain.getId().value() == null ? null : findById(domain.getId()).orElse(null);
 </#if>
 <#if dataAccess == "JPA">
-        var saved = repository.save(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
+        var saved = repository.save(<#if ownEntity>entity<#else>toEntity(domain)</#if>);
 <#else>
         // reads go through JDBC, not the persistence context: flush now, so a read later in this
         // same transaction (save, then findById) sees what was just written
-        var saved = repository.saveAndFlush(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
+        var saved = repository.saveAndFlush(<#if ownEntity>entity<#else>toEntity(domain)</#if>);
 </#if>
         var id = new ${aggregate.name}Id(saved.getId());
+<#list contentFields as f>
+        contents.attach("${aggregate.name}", "${f.name}", saved.getId(), <#if aggregate.scope??>saved.scope()<#else>null</#if>, saved.get${f.name?cap_first}());
+</#list>
 <#list (aggregate.counters![]) as counter>
         ${counter.beanName}.apply(countedBefore, domain);
 </#list>
@@ -301,6 +316,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         }
 </#if>
         repository.deleteAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList());
+<#if contentFields?has_content>
+        contents.release("${aggregate.name}", selectedIds.stream().map(${aggregate.name}Id::value).toList());
+</#if>
 <#if deletedTopic??>
         selectedIds.forEach(selected -> publishDeleted(selected.value()));
 </#if>

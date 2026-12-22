@@ -11,7 +11,6 @@
     <name>${module.name}</name>
     <properties>
         <java.version>21</java.version>
-        <cucumber.version>7.20.0</cucumber.version>
         <playwright.version>1.49.0</playwright.version>
         <e2e.excluded>e2e</e2e.excluded>
     </properties>
@@ -21,6 +20,29 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+</#if>
+<#if contents??>
+        <!-- the content store's S3 adapter (files, images, videos) -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.29.52</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>2.29.52</version>
         </dependency>
 </#if>
         <!-- use cases restricted to a role carry @PreAuthorize -->
@@ -130,31 +152,6 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <!-- JUnit Platform Suite: required by the generated Cucumber runner
-             (@Suite, @IncludeEngines, @SelectClasspathResource, @ConfigurationParameter). -->
-        <dependency>
-            <groupId>org.junit.platform</groupId>
-            <artifactId>junit-platform-suite</artifactId>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.cucumber</groupId>
-            <artifactId>cucumber-java</artifactId>
-            <version>${r"${cucumber.version}"}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.cucumber</groupId>
-            <artifactId>cucumber-junit-platform-engine</artifactId>
-            <version>${r"${cucumber.version}"}</version>
-            <scope>test</scope>
-        </dependency>
-        <dependency>
-            <groupId>io.cucumber</groupId>
-            <artifactId>cucumber-spring</artifactId>
-            <version>${r"${cucumber.version}"}</version>
             <scope>test</scope>
         </dependency>
         <dependency>

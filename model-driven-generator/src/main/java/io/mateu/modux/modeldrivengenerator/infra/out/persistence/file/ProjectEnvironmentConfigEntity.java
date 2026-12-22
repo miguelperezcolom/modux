@@ -51,5 +51,13 @@ public record ProjectEnvironmentConfigEntity(
         /** Who serves the DNS of its URLs: NETLIFY, CLOUDFLARE, HETZNER, GODADDY (token from the environment, never here). */
         String dnsProvider,
         /** cert-manager ClusterIssuer for the ingress certificates (e.g. letsencrypt). */
-        String certIssuer
+        String certIssuer,
+        /** What stands behind each content store here (see {@link ContentStoreEntity}). */
+        java.util.List<ContentStoreBindingEntity> contentStores,
+        /**
+         * The schema registry of the AVRO events, when the environment has one: its
+         * Confluent-compatible API. None: one is installed next to the system. Its user and
+         * password, if any, are in the environment's secrets.
+         */
+        String schemaRegistryUrl
 ) {}

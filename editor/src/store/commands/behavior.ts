@@ -217,6 +217,17 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     store.patch('useCases', useCase.id, { steps: [...steps.slice(0, at), step, ...steps.slice(at)] });
   },
 
+  'add-mapping-step': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const mapping = mustGet(store, 'modelMappings', command.mappingId, 'store.kind.mapping');
+    const steps = nested(useCase.steps);
+    if (steps.some((step) => step.modelMappingId === mapping.id)) return;
+    let at = steps.length;
+    while (at > 0 && String(steps[at - 1].type).startsWith('Publish')) at--;
+    const step = { id: String(command.id), name: mapping.name ?? mapping.id, type: 'ApplyModelMapping', modelMappingId: mapping.id };
+    store.patch('useCases', useCase.id, { steps: [...steps.slice(0, at), step, ...steps.slice(at)] });
+  },
+
   /** What a custom step has to do: the spec of its hook in the developer-owned module. */
   'set-use-case-step-intent': (store, command) => {
     const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
@@ -225,6 +236,24 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
       steps: nested(useCase.steps).map((step) =>
         (step.id === command.stepId ? { ...step, intent: text || null } : step)),
     });
+  },
+
+  /** What a use case must do in one concrete case. Creates it, or changes what is given. */
+  'set-use-case-scenario': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    const scenarios = nested(useCase.scenarios);
+    const id = String(command.id);
+    const patch: Record<string, unknown> = {};
+    if ('name' in command) patch.name = String(command.name ?? '').trim() || null;
+    if ('text' in command) patch.text = String(command.text ?? '').trim() || null;
+    store.patch('useCases', useCase.id, {
+      scenarios: scenarios.some((s) => s.id === id) ? scenarios.map((s) => (s.id === id ? { ...s, ...patch } : s)) : [...scenarios, { id, ...patch }],
+    });
+  },
+
+  'remove-use-case-scenario': (store, command) => {
+    const useCase = mustGet(store, 'useCases', command.useCaseId, 'store.kind.useCase');
+    store.patch('useCases', useCase.id, { scenarios: nested(useCase.scenarios).filter((s) => s.id !== command.id) });
   },
 
   /** Order is meaningful within a use case: move a step up (-1) or down (+1). */

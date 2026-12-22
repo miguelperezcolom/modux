@@ -142,6 +142,14 @@ export const APP_COMMANDS: Record<string, Handler> = {
     if (pruned) store.patch('uiAdapters', app.id, { menuItems: pruned });
   },
 
+  'rename-menu-item': (store, command) => {
+    const app = mustGet(store, 'uiAdapters', command.appId, 'store.kind.uiApp');
+    if (blank(command.name)) return;
+    store.patch('uiAdapters', app.id, {
+      menuItems: mapMenu(menuOf(app), (item) => (item.id === command.itemId ? { ...item, label: String(command.name).trim() } : item)),
+    });
+  },
+
   'set-menu-page': menuTarget('pageId', 'pageId', 'pages', 'store.kind.page'),
   'set-menu-app': menuTarget('uiAdapterId', 'toAppId', 'uiAdapters', 'store.kind.uiApp'),
   'set-menu-use-case': menuTarget('useCaseId', 'useCaseId', 'useCases', 'store.kind.useCase'),

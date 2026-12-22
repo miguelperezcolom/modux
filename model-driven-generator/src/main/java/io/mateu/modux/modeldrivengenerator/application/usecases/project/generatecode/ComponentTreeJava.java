@@ -611,19 +611,21 @@ public final class ComponentTreeJava {
                 }
             }
             use("UICommand");
+            var done = q(t(cap(useCase.name()) + " ejecutado", cap(useCase.name()) + " done"));
+            var answer = answerOf(useCase);
             cases.add("""
                                 case "%s" -> {
                                     if (%s == null) {
                                         yield Message.warning(%s);
                                     }
-                                    %s.handle(new %s(%s));
+                                    %s%s.handle(new %s(%s));
                                     // the toast, plus the event every wired listing refreshes on
                                     yield List.of(Message.success(%s), UICommand.dispatchEvent("modux-data-changed"));
                                 }""".formatted(entry.getKey(), field,
                                 q(t("No hay implementación de " + ucClass + " en este servicio",
                                         "There is no implementation of " + ucClass + " in this service")),
-                                field, cmdClass, args,
-                                q(t(cap(useCase.name()) + " ejecutado", cap(useCase.name()) + " done"))));
+                                answer == null ? "" : "var result = ", field, cmdClass, args,
+                                answer == null ? done : "result == null ? " + done + " : " + answer));
         }
         return """
                     @Override
@@ -694,6 +696,9 @@ public final class ComponentTreeJava {
             var rule = mapping.rules().stream()
                     .filter(r -> target.id().equals(r.targetFieldId()))
                     .findFirst().orElse(null);
+            if (rule != null && rule.expressions() != null && !rule.expressions().isEmpty()) {
+                return transformed(target, mapping);
+            }
             if (rule != null) {
                 var sourceModel = mapping.sourceModelId() == null || mapping.sourceModelId().isBlank()
                         ? null : wiring.modelById().apply(mapping.sourceModelId());
@@ -706,6 +711,37 @@ public final class ComponentTreeJava {
             }
         }
         return bindings.containsKey(target.name()) ? target.name() : "null";
+    }
+
+    private static final java.util.regex.Pattern SOURCE_READ = java.util.regex.Pattern.compile("\\bsource\\.(\\w+)\\(\\)");
+
+    /**
+     * A rule that transforms, as the mapper would write it, reading the page's binding fields instead
+     * of the source DTO. One that reads a field the page does not edit yields an explicit null.
+     */
+    private String transformed(ModelFieldEntity target, ModelMappingEntity mapping) {
+        var source = mapping.sourceModelId() == null ? null : wiring.modelById().apply(mapping.sourceModelId());
+        var targetModel = mapping.targetModelId() == null ? null : wiring.modelById().apply(mapping.targetModelId());
+        if (source == null || targetModel == null || targetModel.fields() == null) return "null";
+        var at = targetModel.fields().stream().map(ModelFieldEntity::id).toList().indexOf(target.id());
+        if (at < 0) return "null";
+        var expression = GenerateCodeUseCase.mapperAssignments(mapping, source, targetModel).get(at);
+        var reads = SOURCE_READ.matcher(expression).results().map(r -> r.group(1)).toList();
+        if (!bindings.keySet().containsAll(reads)) return "null";
+        return SOURCE_READ.matcher(expression).replaceAll("$1");
+    }
+
+    /** What the use case answers, as the text of the toast; null when it answers nothing to read. */
+    private String answerOf(UseCaseEntity useCase) {
+        if (useCase.outputModelId() == null || useCase.outputModelId().isBlank()) return null;
+        var output = wiring.modelById().apply(useCase.outputModelId());
+        if (output == null || output.fields() == null) return null;
+        var parts = output.fields().stream()
+                .filter(f -> f.basicType() && !Boolean.TRUE.equals(f.collection()) && f.type() != io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType.file)
+                .map(f -> q((f.label() == null || f.label().isBlank() ? cap(f.name()) : f.label()) + ": ")
+                        + " + result." + JavaNames.safe(f.name()) + "()")
+                .toList();
+        return parts.isEmpty() ? null : String.join(" + \" · \" + ", parts);
     }
 
     /** The designer left this node unconnected: say exactly what is missing. */

@@ -42,6 +42,9 @@ services:
       # the workflow engine calls the use cases as user «${project.systemUser!"sistema"}» (role SYSTEM) with this password
       MODUX_SYSTEM_PASSWORD: ${r"${"}MODUX_SYSTEM_PASSWORD:-sistema-local${r"}"}
 </#if>
+<#list contentStores![] as c>
+      ${c.env}_ENDPOINT: http://content-store:8333
+</#list>
 <#list (gatewayEnvs[svc.name]![]) as ge>
       ${ge.envName}: ${ge.url}
 </#list>
@@ -287,6 +290,24 @@ services:
       - "1025:1025"
 
 </#if>
+<#if (contentStores![])?has_content>
+  # Local content store (files, images, videos): SeaweedFS, S3-compatible, on this machine only.
+  # Everything but its S3 port stays inside the container.
+  content-store:
+    image: chrislusf/seaweedfs:4.59
+    ports:
+      - "127.0.0.1:8333:8333"
+    environment:
+      ACCESS_KEY: modux
+      SECRET_KEY: modux-local
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        printf '{"identities":[{"name":"modux","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}' "$$ACCESS_KEY" "$$SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json
+    volumes:
+      - content_data:/data
+
+</#if>
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
     environment:
@@ -294,14 +315,22 @@ services:
       ZOOKEEPER_TICK_TIME: 2000
 
 <#if avro!false>
-  # the schema registry of the AVRO events: Apicurio (Apache-2.0), in memory, Confluent-compatible API
-  # at /apis/ccompat/v7; its UI and native API at http://localhost:8085
+  # the schema registry of the AVRO events: Apicurio (Apache-2.0), Confluent-compatible API at
+  # /apis/ccompat/v7; its UI and native API at http://localhost:8085. It keeps the schemas in the
+  # same Kafka as the messages that need them, and refuses one that cannot read what is there
   schema-registry:
     image: apicurio/apicurio-registry:3.0.6
     ports:
       - "8085:8080"
     environment:
       APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED: "true"
+      APICURIO_STORAGE_KIND: kafkasql
+      APICURIO_KAFKASQL_BOOTSTRAP_SERVERS: kafka:9092
+      APICURIO_RULES_GLOBAL_COMPATIBILITY: BACKWARD
+    depends_on:
+      - kafka
+    # it exits while Kafka does not answer yet
+    restart: on-failure
 
 </#if>
   kafka:
@@ -327,4 +356,7 @@ services:
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
 
 volumes:
+<#if (contentStores![])?has_content>
+  content_data:
+</#if>
   postgres_data:
