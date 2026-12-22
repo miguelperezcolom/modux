@@ -225,6 +225,12 @@ What is generated, with [Debezium](https://debezium.io/):
 - The projection listens to `cdc.{system}.{table}`. A change that fails three times is kept in
   `cdc.{system}.{table}.dlq.{service}`.
 
+A row that is not said as the read model says it needs no code: give the table a model (`modelId`) and
+the projection a [mapping](/manual/model-mappings/) (`modelMappingId`). The key is then the field that is
+mapped to `id`. When a change has to *do* something, and not only be shown, listen to the table with a
+[subscription](/manual/subscriptions/); when several are one event, with an
+[event aggregation](/manual/event-aggregations/).
+
 What the other side has to give: a user allowed to replicate, an `id` column and, in Postgres,
 `wal_level=logical`. SQL Server needs CDC enabled on the table, and Oracle needs its driver in the
 Kafka Connect image. On Kubernetes, send the same connector to your Kafka Connect: modux does not

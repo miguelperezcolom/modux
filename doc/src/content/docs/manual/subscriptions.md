@@ -18,6 +18,8 @@ Add `modux/subscriptions/{id}.yaml` and list the id in its bounded context's `su
 
 ### Source
 
+An event, by its topic:
+
 | Field | Description |
 |---|---|
 | **Name** | Subscription name (PascalCase) |
@@ -25,13 +27,51 @@ Add `modux/subscriptions/{id}.yaml` and list the id in its bounded context's `su
 | **Event name** | Event type expected on the topic |
 | **Source service** | Service that publishes this topic |
 | **Consumer group** | Kafka consumer group ID |
-| **Input model** | Schema of the incoming event payload |
+| **Input model** | What the event says |
+
+Or the changes of a table of somebody else, when nobody publishes an event about them:
+
+| Field | Description |
+|---|---|
+| **External table** (`externalTableId`) | A table of an external system with `changeCapture` ([how it is captured](/manual/projections/#change-by-change-cdc)) |
+| **Include existing** | The rows that were already there the first time the table is read are told too. Without it, only what changes from then on |
+
+The row is a model like any other: the table says which one (`modelId`), and its fields find their
+columns whatever the case and the underscores (`codCli` is `cod_cli`). Two fields of it may say
+something that is not in the row, with `systemValue`: `CHANGE_KIND` (`CREATED`, `UPDATED`, `DELETED`,
+`EXISTING`) and `CHANGED_AT`.
+
+```yaml
+externalSystems:
+- id: "erp"
+  name: "ERP"
+  tables:
+  - {id: "tbl-customers", name: "customers", changeCapture: "POSTGRES", modelId: "model-customer-row"}
+models:
+- id: "model-customer-row"
+  name: "CustomerRow"
+  fields:
+  - {id: "c-code", name: "custCode", basicType: true, type: "string"}
+  - {id: "c-kind", name: "whatHappened", basicType: true, type: "string", systemValue: "CHANGE_KIND"}
+subscriptions:
+- id: "sub-customers"
+  name: "ErpCustomers"
+  externalTableId: "tbl-customers"
+  idempotencyEnabled: true
+  actions:
+  - {id: "act", name: "note", type: "CallUseCase", useCaseId: "uc-note", modelMappingId: "map-customer"}
+```
+
+- Without a `CHANGE_KIND` field, deletions are not told: nothing would tell them from the rest.
+- Postgres does not send a long text that did not change. A projection keeps the one it had; a
+  subscription says so in its log. To receive it always: `ALTER TABLE customers REPLICA IDENTITY FULL`,
+  which also brings the whole row, and not only its key, when it is deleted.
 
 ### Filtering
 
 | Field | Description |
 |---|---|
-| **Filter expression** | Boolean expression to process only matching messages (e.g. `event.type == 'PaymentCharged'`) |
+| **Filter expression** | Only what meets it is done, in SpEL over the fields of what arrives: `type == 'CHARGED' and #num(amount) > 100` |
 
 ### Batching
 
@@ -50,18 +90,52 @@ Add `modux/subscriptions/{id}.yaml` and list the id in its bounded context's `su
 | **Consumer timeout** | Max time to process a single message |
 | **Scaling strategy** | How consumers scale under load |
 
-### Idempotency
+A message that fails three times goes to the dead-letter topic exactly as it came, with its key; the
+next ones go on. Without a topic of its own, a subscription to a table uses
+`cdc.{system}.{table}.dlq.{service}`.
 
-Kafka delivery is **at-least-once**: retries, consumer-group rebalances and dead-letter replays can all redeliver the same message. Without deduplication, a Subscription whose action mutates state (`CallUseCase`, `StartSaga`) would apply that effect more than once. The inbox pattern guards against this.
+### Idempotency: once, whatever arrives twice
+
+Kafka delivers **at least once**: a retry, a rebalance or a replay sends the same message again. With
+`idempotencyEnabled` (on by default) the subscription keeps an **inbox**: that a message was done is
+written down in the same transaction as what it does. Either both happen or neither does, whatever the
+moment the service stops, and two copies at once wait for each other.
 
 | Field | Description |
 |---|---|
-| **Idempotency enabled** | Deduplicate redelivered messages before applying any side effect (inbox pattern). **On by default** for new subscriptions. |
-| **Idempotency key field** | Message header carrying a stable, producer-assigned id used as the dedup key (typically the source event id). When empty, the generated consumer falls back to the Kafka record key, then the message id. |
+| **Idempotency enabled** | Keeps the inbox |
+| **Idempotency key field** | The field (or header) that identifies the *event*: the same event, however many times it is published. Without it a message is known by its place in the topic, which only covers redeliveries |
 
-:::tip
-For a real at-most-once-*effect* guarantee, point **Idempotency key field** at the source event's own id rather than relying on the transport-level message id, which is not stable across redeliveries. If that id travels in the payload instead of a header, adapt the generated key extraction after deserialization.
+:::caution
+The key is the id of the event, not of what it is about. With the id of the order, its second event
+would count as repeated and would never be done. The lint warns when the field looks like one of those.
 :::
+
+What a use case does outside the database (an HTTP call, a mail) is not part of that transaction: if the
+service stops after it and before the end, it is done again.
+
+### Order
+
+Within a partition Kafka keeps the order it receives, but a producer that retries, several of them, or a
+topic whose key is another one can bring version 4 before version 3. With `ordering` the messages about
+the same thing are done by their number:
+
+```yaml
+ordering: {keyField: "warehouse", sequenceField: "number", mode: "CONSECUTIVE", waitSeconds: 60}
+```
+
+| Field | Description |
+|---|---|
+| **Key field** | What they are about: the order is kept among those of the same one |
+| **Sequence field** | Its number: a version, a sequence; with `LATEST` a moment will do |
+| **Mode** | `LATEST`: only what is newer than the last one done, for messages that say how something is now. `CONSECUTIVE`: one after another, without gaps; what comes early is kept (`modux_inbox_held`) until what is missing arrives |
+| **Starts at** | With `CONSECUTIVE`, the number of the first one; 1 without it |
+| **Wait seconds** | With `CONSECUTIVE`, how long a missing one is waited for. Then it goes on without it, and says so in the log; if it comes later, it is ignored. Without it, it waits for ever |
+
+The time that counts is that of the topic, not that of the clock: one is given up for lost when
+everything published during the wait has been read and it was not there. A service that has been stopped
+for an hour, or that has a long queue, loses nothing. One of the kept ones that keeps failing for as long
+as the wait is put aside in the same table, with its error, and the next ones go on.
 
 ## Actions — what the Subscription does with each event
 
@@ -74,7 +148,11 @@ A Subscription has one or more **actions**, each defining how the event is dispa
 | `StartSaga` | Triggers a saga to coordinate a long-running process across services | Saga orchestration |
 | `Custom` | Custom handler when none of the above fits | — |
 
-Each action can configure a `ModelMapping` to translate the incoming event payload into the input shape its target expects.
+Each action can have a [model mapping](/manual/model-mappings/) (`modelMappingId`), from what arrives to what its use case is asked. Without it, each field takes the one of the same name.
+
+:::note
+`StartSaga` and `Custom` leave a `TODO` in the generated code.
+:::
 
 ### Choosing between `CallUseCase` and `UpdateProjection`
 
@@ -87,14 +165,21 @@ See [Projections & Read Models](/manual/projections/) for the read-side pattern 
 
 ## What gets generated
 
-For a `PaymentChargedSubscription`:
+For a `PaymentCharged` subscription:
 
-- `PaymentChargedSubscription.java` — Spring Cloud Stream consumer
-- Message handler method with deserialization
-- An **inbox guard** that extracts the idempotency key and skips already-processed messages before any side effect (when idempotency is enabled), plus a `markProcessed` hook after the effects succeed
-- Dispatching code that invokes each configured action
-- Filter logic (if configured)
-- Retry and dead-letter wiring
+- `infra/in/async/PaymentChargedSubscription.java` — the consumer: it filters, translates and calls each action
+- `infra/out/inbox/Inbox.java` and its tables, when it is idempotent or ordered
+- `infra/in/arrival/Arrivals.java`, when something is waited for: how far the topic has been read
+- `application/mappers/` — the mappings of its actions, and how the fields of a payload are read
+- The binding, its consumer group and its dead-letter topic in `application.yaml`
+
+## Drawn
+
+A line from the event, or from the external table, to the subscription says what it listens to; from the
+subscription to a use case, what it does; and from a mapping to the subscription, how what arrives is
+translated. The order, the filter and the key are in the panel.
+
+There is a whole example, with a table and an ordered topic, in `sample/patterns/traduccion`.
 
 ## Next steps
 
