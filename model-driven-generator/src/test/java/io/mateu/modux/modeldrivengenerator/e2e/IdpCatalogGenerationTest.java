@@ -49,7 +49,16 @@ class IdpCatalogGenerationTest {
     @Test
     void theLibraryCatalogueListsItsAggregatesWithTheirRulesAndWhoDependsOnWhom(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "biblioteca");
-        var catalog = generate("../sample/biblioteca/.modux", "biblioteca", output);
+        // a copy: loading a store refreshes the schema next to it, and the sample must stay as it is
+        var model = tmp.resolve("model/.modux");
+        try (var files = Files.walk(Path.of("../sample/biblioteca/.modux"))) {
+            for (var f : (Iterable<Path>) files::iterator) {
+                var target = model.resolve(Path.of("../sample/biblioteca/.modux").relativize(f).toString());
+                if (Files.isDirectory(f)) Files.createDirectories(target);
+                else Files.copy(f, target);
+            }
+        }
+        var catalog = generate(model.toString(), "biblioteca", output);
 
         // the keys of #121 are still there, the catalogue's next to them
         assertThat(catalog.has("apis")).isTrue();
