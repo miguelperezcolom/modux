@@ -1,0 +1,2 @@
+# ZAP rules for the scan of a generated application (security/zap.sh): one per line, tab-separated:
+# <rule id>	<IGNORE|INFO|WARN|FAIL>	<reason>. Anything not listed is a WARN.
