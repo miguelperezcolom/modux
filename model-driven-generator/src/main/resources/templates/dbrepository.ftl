@@ -12,6 +12,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
   <#list fields as f>
     <#assign cols = cols + ', ' + f.columnName>
   </#list>
+  <#if aggregate.versioned!false><#assign cols = cols + ', row_version'></#if>
   <#return cols>
 </#function>
 
@@ -152,7 +153,8 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#list>
 <#if extraScope>
                 <#if safeFields?has_content>, </#if>rs.getString("${aggregate.scope.column}")
-</#if>
+</#if><#if aggregate.versioned!false>,
+                rs.getObject("row_version", Long.class)</#if>
         );
     }
 </#if>
@@ -193,7 +195,8 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     <#else>
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                entity.getVersion()</#if>
         );
     }
 
@@ -217,7 +220,8 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#list>
 <#if extraScope>
                 <#if safeFields?has_content>, </#if>null
-</#if>
+</#if><#if aggregate.versioned!false>,
+                domain.getVersion()</#if>
         );
     }
 

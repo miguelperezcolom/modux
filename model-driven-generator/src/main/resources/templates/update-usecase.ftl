@@ -41,6 +41,13 @@ public class Update${aggregate.name}UseCase {
                 "${aggregate.name} <#if uiEs>no se edita directamente: usa<#else>is not edited directly: use</#if> <#list aggregate.operations as op>«${op.name}»<#sep>, </#sep></#list>");
 <#else>
         var entity = repository.findById(new ${aggregate.name}Id(Long.valueOf(command.id()))).orElseThrow();
+<#if aggregate.versioned!false>
+        // optimistic locking: the edit was made on the version it sends back, or someone saved since
+        if (command.version() != null && !command.version().equals(entity.getVersion())) {
+            throw ${project.packageName}.application.BusinessRuleException.conflict(
+                    "<#if uiEs>Otra persona ha modificado ${aggregate.name} mientras lo editabas: vuelve a cargarlo<#else>${aggregate.name} was changed by someone else while you were editing it: reload it</#if>");
+        }
+</#if>
         entity.update(
 <#list safeFields as field>
     <#if field.readonly!false>

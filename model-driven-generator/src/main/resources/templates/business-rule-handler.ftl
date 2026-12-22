@@ -20,4 +20,17 @@ public class BusinessRuleExceptionHandler {
         };
         return ProblemDetail.forStatusAndDetail(status, e.getMessage());
     }
+
+    /** Two saves raced on the same version (optimistic locking): the later one loses. */
+    @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
+    public ProblemDetail stale(org.springframework.dao.OptimisticLockingFailureException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "It was changed by someone else while you were editing it: reload it");
+    }
+
+    /** A unique key repeated by two concurrent saves: the database's index says no. */
+    @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
+    public ProblemDetail duplicate(org.springframework.dao.DuplicateKeyException e) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "It already exists");
+    }
 }

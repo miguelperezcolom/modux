@@ -59,7 +59,7 @@ public class ${aggregate.name}Steps {
     @When("I update the ${aggregate.name} with id {string}")
     public void update${aggregate.name}(String id) {
         try {
-            updateUseCase.handle(new Update${aggregate.name}Command(id<#list safeFields as field>, null</#list>));
+            updateUseCase.handle(new Update${aggregate.name}Command(id<#list safeFields as field>, null</#list><#if aggregate.versioned!false>, null</#if>));
         } catch (Exception e) {
             lastException = e;
         }

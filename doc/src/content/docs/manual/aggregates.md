@@ -76,11 +76,28 @@ is still a natural key of its own (`findBy{Field}`, and use cases load the aggre
 | Field | Description |
 |---|---|
 | **Persistence type** | `JPA` (default) or `EVENT_SOURCED` |
-| **Optimistic locking** | Enable `@Version` field for optimistic concurrency control |
+| **Optimistic locking** (`optimisticLockingEnabled`) | An edit made on a stale copy fails instead of overwriting a newer one — see below |
 | **Event sourcing** | Store state as a sequence of events instead of current state |
 | **Snapshot frequency** | How often to take aggregate snapshots (for event-sourced aggregates) |
 | **Schema name** | Custom database schema |
 | **Table name** | Custom database table name |
+
+### Optimistic locking
+
+With `optimisticLockingEnabled: true` the aggregate carries a version:
+
+- its table gets `row_version bigint DEFAULT 0` (rows saved before start at 0) and its JPA entity
+  `@Version Long version`, so two saves racing on the same version cannot both win;
+- the version travels with it: the domain class, the DTO a screen or API reads, a hidden field
+  of the CRUD form and the update command (`version`, last);
+- the generated edit compares the version it was made on with the stored one and answers 409
+  («Member was changed by someone else while you were editing it: reload it»); a `null` version
+  skips that check (an API caller that does not send it), and a race the database detects is a
+  409 too.
+
+Operations load and save the aggregate with its version as well. An event-sourced aggregate does
+not get one (its event stream orders the changes), nor does a model that already has a field
+called `version`.
 
 ### Operations
 

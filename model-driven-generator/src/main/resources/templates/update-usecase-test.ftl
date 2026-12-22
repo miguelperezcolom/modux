@@ -33,7 +33,7 @@ class Update${aggregate.name}UseCaseTest {
 <#if aggregate.behavioural!false>
     @Test
     void is_refused_because_it_changes_through_its_operations() {
-        var command = new Update${aggregate.name}Command("1"<#list safeFields as field>, null</#list>);
+        var command = new Update${aggregate.name}Command("1"<#list safeFields as field>, null</#list><#if aggregate.versioned!false>, null</#if>);
         org.junit.jupiter.api.Assertions.assertThrows(
                 ${project.packageName}.application.BusinessRuleException.class, () -> useCase.handle(command));
         org.mockito.Mockito.verifyNoInteractions(repository);
@@ -43,7 +43,7 @@ class Update${aggregate.name}UseCaseTest {
     void should_update_and_persist() {
         var existing = new ${aggregate.name}();
         when(repository.findById(any(${aggregate.name}Id.class))).thenReturn(Optional.of(existing));
-        var command = new Update${aggregate.name}Command("1"<#list safeFields as field>, null</#list>);
+        var command = new Update${aggregate.name}Command("1"<#list safeFields as field>, null</#list><#if aggregate.versioned!false>, null</#if>);
         useCase.handle(command);
         verify(repository).save(existing);
     }
