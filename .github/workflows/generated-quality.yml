@@ -1,0 +1,91 @@
+# Checks what Modux GENERATES, not Modux itself: generates every versioned example (sample/hla-booking,
+# sample/patterns/*) with the generator of the pull request and runs standard tools on the result, so a
+# template that makes the generated code worse is stopped here and not in users' projects. The scripts
+# live in generated-quality/ (README there) and run the same on a laptop.
+#
+#  - API contracts: Spectral (spectral:oas, spectral:asyncapi, OWASP API Security Top 10 2023) with
+#    modux's ruleset; breaking changes between two versions of a model with oasdiff; a Java client from
+#    every OpenAPI with OpenAPI Generator, compiled.
+name: Generated quality
+
+on:
+  pull_request:
+    paths:
+      - model-driven-generator/**
+      - generated-quality/**
+      - sample/hla-booking/**
+      - sample/patterns/**
+      - .github/workflows/generated-quality.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contracts:
+    name: API contracts of the examples
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22.23"
+          cache: npm
+          cache-dependency-path: generated-quality/package-lock.json
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples
+        run: generated-quality/generate-samples.sh "$OUT"
+
+      - name: Spectral (OpenAPI, AsyncAPI, OWASP API Top 10)
+        run: |
+          (cd generated-quality && npm ci --ignore-scripts --no-audit --no-fund)
+          generated-quality/lint-contracts.sh "$OUT"
+
+      - name: oasdiff (breaking changes between model versions)
+        run: |
+          tmp=$(mktemp -d)
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$tmp/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "$OASDIFF_SHA256  $tmp/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/oasdiff.tar.gz" -C "$tmp" oasdiff
+          OASDIFF="$tmp/oasdiff" generated-quality/oasdiff-check.sh "$RUNNER_TEMP/oasdiff-check"
+
+      - name: OpenAPI Generator (a compiling Java client per contract)
+        run: generated-quality/client-roundtrip.sh "$OUT"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-contracts
+          path: |
+            target/generated-samples/reports/
+            target/generated-samples/clients/*.log
+            target/generated-samples/*/generate.log
+          if-no-files-found: ignore
+          retention-days: 14

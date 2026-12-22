@@ -158,6 +158,52 @@ public final class FieldConstraints {
         out.add(check);
     }
 
+    /**
+     * The same validations as JSON Schema keywords, for the generated OpenAPI: what the jakarta
+     * annotations of {@link #annotations} enforce at the REST border, so the contract and the code agree
+     * ({@code minLength}/{@code maxLength}, {@code pattern}, {@code format: email}, {@code minimum}/
+     * {@code maximum}). {@code text} says whether the field travels as a string.
+     */
+    public static Map<String, Object> jsonSchema(ModelFieldEntity field, boolean text) {
+        var out = new LinkedHashMap<String, Object>();
+        for (var v : validationsOf(field)) {
+            var p = v.params() == null ? "" : v.params().trim();
+            switch (String.valueOf(v.type())) {
+                case "Size" -> {
+                    var r = size(p);
+                    if (r != null && text) {
+                        if (r.min() != null) out.put("minLength", r.min());
+                        if (r.max() != null) out.put("maxLength", r.max());
+                    }
+                }
+                case "NotBlank", "NotEmpty" -> { if (text) out.putIfAbsent("minLength", 1); }
+                case "Pattern" -> { if (text && !p.isEmpty() && compiles(p)) out.put("pattern", p); }
+                case "Email" -> { if (text) out.put("format", "email"); }
+                // as annotations(): Min/Max only with a whole number
+                case "Min" -> number(p).filter(n -> !text && n.matches("-?\\d+")).ifPresent(n -> out.put("minimum", numeric(n)));
+                case "Max" -> number(p).filter(n -> !text && n.matches("-?\\d+")).ifPresent(n -> out.put("maximum", numeric(n)));
+                case "DecimalMin" -> number(p).filter(n -> !text).ifPresent(n -> out.put("minimum", numeric(n)));
+                case "DecimalMax" -> number(p).filter(n -> !text).ifPresent(n -> out.put("maximum", numeric(n)));
+                case "Positive" -> { if (!text) { out.put("minimum", 0); out.put("exclusiveMinimum", true); } }
+                case "PositiveOrZero" -> { if (!text) out.put("minimum", 0); }
+                case "Negative" -> { if (!text) { out.put("maximum", 0); out.put("exclusiveMaximum", true); } }
+                case "NegativeOrZero" -> { if (!text) out.put("maximum", 0); }
+                default -> { }
+            }
+        }
+        return out;
+    }
+
+    /** Whether a value is required: NotNull, NotEmpty or NotBlank. */
+    public static boolean required(ModelFieldEntity field) {
+        return validationsOf(field).stream().map(v -> String.valueOf(v.type()))
+                .anyMatch(t -> t.equals("NotNull") || t.equals("NotEmpty") || t.equals("NotBlank"));
+    }
+
+    private static Number numeric(String n) {
+        return n.contains(".") ? (Number) new java.math.BigDecimal(n) : (Number) Long.valueOf(n);
+    }
+
     private static List<ModelFieldValidationEntity> validationsOf(ModelFieldEntity field) {
         return field == null || field.validations() == null ? List.of()
                 : field.validations().stream().filter(v -> v != null && v.type() != null).toList();

@@ -12,3 +12,5 @@ sample/hla-booking/generated/
 model-driven-generator/src/test/resources/examples/model-driven-store-schema.json
 # local dev store — the model is read from repositories (~/.modux) now
 .dev/data/
+# the pinned tools of generated-quality/ (npm ci)
+generated-quality/node_modules/
