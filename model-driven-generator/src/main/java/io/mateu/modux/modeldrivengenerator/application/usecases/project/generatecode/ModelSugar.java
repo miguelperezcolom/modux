@@ -8,6 +8,7 @@ import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EntityEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
@@ -137,6 +138,7 @@ public class ModelSugar {
 
     private void materializeCodeTables() {
         var byContext = new LinkedHashMap<String, List<String>>();
+        var translationsByContext = new LinkedHashMap<String, List<String>>();
         for (var ct : repository.findAllOfType(CodeTableEntity.class)) {
             if (ct.name() == null || ct.name().isBlank()) continue;
             if (repository.findById(ct.id(), AggregateEntity.class).isPresent()) {
@@ -154,6 +156,26 @@ public class ModelSugar {
             fields.forEach(f -> own.add(f.name()));
             for (var extra : ct.fields()) {
                 if (extra != null && extra.name() != null && own.add(extra.name())) fields.add(extra);
+            }
+            if (Boolean.TRUE.equals(ct.translatable()) && own.add("translations")) {
+                // translatable description (X-20): its translations are child rows of each code
+                var entityId = translationsEntityIdOf(ct);
+                var translationModelId = "model-" + entityId;
+                repository.putTransient(new ModelEntity(translationModelId, ct.name() + "Translation", List.of(
+                        new ModelFieldEntity("f-" + entityId + "-locale", "locale", true, FieldDataType.string, null, false, null,
+                                List.of(new ModelFieldValidationEntity("v-" + entityId + "-locale", ModelFieldValidationType.NotEmpty, null)),
+                                null, null, "Language", 1, null, null, null, null, null, null, null, null),
+                        new ModelFieldEntity("f-" + entityId + "-description", "description", true, FieldDataType.string, null, false, null,
+                                List.of(new ModelFieldValidationEntity("v-" + entityId + "-description", ModelFieldValidationType.NotEmpty, null)),
+                                null, null, "Description", 2, null, null, null, null, null, null, null, null)),
+                        List.of(), ct.projectId()));
+                repository.putTransient(new EntityEntity(entityId, ct.name() + "Translation", translationModelId, ct.id(), true,
+                        ct.projectId(), "The descriptions of a " + ct.name() + " code in other languages."));
+                fields.add(new ModelFieldEntity("f-" + ct.id() + "-translations", "translations", false, null, null, false, null,
+                        List.of(), null, null, "Translations", 5, null, null, entityId, Boolean.TRUE, null, null, null, null));
+                if (ct.boundedContextId() != null) {
+                    translationsByContext.computeIfAbsent(ct.boundedContextId(), k -> new ArrayList<>()).add(entityId);
+                }
             }
             repository.putTransient(new ModelEntity(modelIdOf(ct), ct.name(), fields, List.of(), ct.projectId(),
                     ct.mixinModelIds()));
@@ -181,8 +203,15 @@ public class ModelSugar {
         byContext.forEach((bcId, ids) -> repository.findById(bcId, BoundedContextEntity.class).ifPresent(bc -> {
             var aggregateIds = new ArrayList<>(bc.aggregateIds() != null ? bc.aggregateIds() : List.<String>of());
             ids.stream().filter(id -> !aggregateIds.contains(id)).forEach(aggregateIds::add);
-            repository.putTransient(bc.toBuilder().aggregateIds(aggregateIds).build());
+            var entityIds = new ArrayList<>(bc.entityIds() != null ? bc.entityIds() : List.<String>of());
+            translationsByContext.getOrDefault(bcId, List.of()).stream().filter(id -> !entityIds.contains(id)).forEach(entityIds::add);
+            repository.putTransient(bc.toBuilder().aggregateIds(aggregateIds).entityIds(entityIds).build());
         }));
+    }
+
+    /** The id of the child entity holding a translatable code table's translations (X-20). */
+    public static String translationsEntityIdOf(CodeTableEntity codeTable) {
+        return "ent-" + codeTable.id() + "-translation";
     }
 
     private static ModelFieldEntity field(CodeTableEntity ct, String name, FieldDataType type, String label,

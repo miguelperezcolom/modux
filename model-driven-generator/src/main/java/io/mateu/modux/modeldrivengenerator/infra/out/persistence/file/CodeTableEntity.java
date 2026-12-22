@@ -28,8 +28,19 @@ public record CodeTableEntity(
         /** Shared field sets (see {@link ModelEntity#mixinModelIds()}) its rows also have. */
         List<String> mixinModelIds,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /**
+         * When true, the description is translatable (X-20): each code gets its translations (language,
+         * description) edited in its form, and the list of values answers in the caller's language.
+         */
+        Boolean translatable
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-X-20 callers). */
+    public CodeTableEntity(String id, String name, String boundedContextId, String title, String description,
+                           Boolean scoped, List<ModelFieldEntity> fields, List<String> mixinModelIds, String projectId) {
+        this(id, name, boundedContextId, title, description, scoped, fields, mixinModelIds, projectId, null);
+    }
 
     public List<ModelFieldEntity> fields() {
         return fields != null ? fields : List.of();

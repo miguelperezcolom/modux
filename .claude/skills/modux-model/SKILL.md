@@ -148,7 +148,8 @@ The schema guards shape. These are the ones that break a model while still valid
 - **A list of codes is a code table, not an aggregate.** `codeTables/{id}.yaml` with `name`,
   `boundedContextId`, optional `scoped: true` and extra `fields`: code, description, active,
   sequence (+ `scopeId`), a unique code, its CRUD screen and `GET /lov/{name}`. Reference it with
-  `referenceAggregateId: <code table id>`.
+  `referenceAggregateId: <code table id>`. Descriptions users read in their own language: `translatable: true`
+  (translations edited per code, `/lov` answers by `?locale=` / `Accept-Language`).
 - **Fields several models share go in a mixin**: a model listed in `mixinModelIds` adds its fields
   before the model's own (audit fields, a scope). Never copy them into every model.
 - **A code unique within a scope is a unique key**, not a hook: `uniqueKeys: [[region, code]]` on

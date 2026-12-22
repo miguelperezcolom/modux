@@ -804,6 +804,7 @@ public class GenerateCodeUseCase {
                     t.put("name", ct.name());
                     t.put("slug", ct.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     t.put("scoped", Boolean.TRUE.equals(ct.scoped()));
+                    t.put("translatable", Boolean.TRUE.equals(ct.translatable()));
                     return (Object) t;
                 })
                 .toList();
@@ -811,6 +812,7 @@ public class GenerateCodeUseCase {
             Map<String, Object> lovModel = buildBaseModel(project, service, boundedContext);
             lovModel.put("codeTables", codeTables);
             lovModel.put("lovClassName", toTypeName(boundedContext.name()) + "LovController");
+            lovModel.put("translations", codeTables.stream().anyMatch(t -> Boolean.TRUE.equals(((Map<?, ?>) t).get("translatable"))));
             createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
             createFile(boundedContextDir, lovModel, "code-table-lov.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
