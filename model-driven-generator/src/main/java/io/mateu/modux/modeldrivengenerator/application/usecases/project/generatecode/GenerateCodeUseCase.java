@@ -768,6 +768,15 @@ public class GenerateCodeUseCase {
                     .forEach(projection -> generateProjection(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, projection));
         }
 
+        // What joins several changes or events into one
+        var aggregations = aggregationsOf(boundedContext);
+        if (!aggregations.isEmpty()) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation");
+            createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "aggregations.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation/Aggregations.java");
+            aggregations.forEach(a -> generateEventAggregation(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, a));
+        }
+
         // Read models (boundedContext-level, by boundedContextId)
         repository.findAllOfType(ReadModelEntity.class).stream()
                 .filter(rm -> boundedContext.id().equals(rm.boundedContextId()))
@@ -1134,6 +1143,15 @@ public class GenerateCodeUseCase {
                     c.put("topic", event.name().toLowerCase().replaceAll("[^a-z0-9]", "-"));
                     c.put("group", serviceName + "-" + projection.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     consumers.add(c);
+                }
+            }
+        }
+        for (var bc : deployedUnits(service)) {
+            for (var aggregation : aggregationsOf(bc)) {
+                for (var source : aggregationSources(aggregation)) {
+                    var group = serviceName + "-" + aggregation.name().toLowerCase().replaceAll("[^a-z0-9]", "");
+                    consumers.add(new HashMap<>(Map.of("function", source.get("function"), "topic", source.get("topic"),
+                            "dlq", source.get("topic") + ".dlq." + group, "group", group)));
                 }
             }
         }
@@ -3327,7 +3345,9 @@ public class GenerateCodeUseCase {
      */
     private Map<String, Object> generateChangeCapture(ProjectEntity project) {
         var read = repository.findAllOfType(ProjectionEntity.class).stream().map(ProjectionEntity::sourceExternalTableId)
-                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toCollection(java.util.HashSet::new));
+        repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity.class).stream().filter(a -> a.sources() != null).flatMap(a -> a.sources().stream())
+                .map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationSourceEntity::externalTableId).filter(java.util.Objects::nonNull).forEach(read::add);
         var connectors = new ArrayList<String>();
         var envs = new java.util.LinkedHashSet<String>();
         for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
@@ -4054,6 +4074,114 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/application/query/" + className + "QueryService.java");
         createFile(boundedContextDir, model, "readmodel-dbqueryservice.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "DBQueryService.java");
+    }
+
+    // ─── Aggregation: several changes or events into one ───────────────────────
+
+    private List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity> aggregationsOf(BoundedContextEntity context) {
+        return repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity.class).stream()
+                .filter(a -> context.id().equals(a.boundedContextId()) && inScope(a.id())).toList();
+    }
+
+    /** What an aggregation joins, with where each one arrives and the function that listens. */
+    private List<Map<String, Object>> aggregationSources(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
+        var sources = new ArrayList<Map<String, Object>>();
+        for (var source : aggregation.sources() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationSourceEntity>of() : aggregation.sources()) {
+            var m = new HashMap<String, Object>();
+            m.put("name", source.name());
+            m.put("many", source.many());
+            m.put("required", !source.optional());
+            m.put("keyField", source.keyField());
+            m.put("function", uncapitalize(toTypeName(aggregation.name())) + capitalize(toTypeName(source.name())));
+            m.put("table", source.externalTableId() != null);
+            m.put("idField", source.idField() != null && !source.idField().isBlank() ? source.idField() : source.externalTableId() != null ? "id" : null);
+            if (source.externalTableId() != null) {
+                for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
+                    for (var table : system.tables() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity>of() : system.tables()) {
+                        if (!source.externalTableId().equals(table.id()) || table.changeCapture() == null) continue;
+                        m.put("topic", ChangeCaptureConnector.topic(system.name(), table));
+                        m.put("what", "the table " + table.name() + " of " + system.name());
+                    }
+                }
+            } else {
+                var integration = repository.findById(source.eventId(), IntegrationEventEntity.class);
+                var domain = repository.findById(source.eventId(), DomainEventEntity.class).filter(DomainEventEntity::publishAsIntegrationEvent);
+                m.put("topic", integration.map(IntegrationEventEntity::topicName).orElseGet(() -> domain.map(DomainEventEntity::topicName).orElse(null)));
+                m.put("what", "the event " + integration.map(IntegrationEventEntity::name).orElseGet(() -> domain.map(DomainEventEntity::name).orElse("?")));
+            }
+            if (m.get("topic") == null || String.valueOf(m.get("topic")).isBlank() || source.keyField() == null || source.keyField().isBlank()) {
+                throw new IllegalStateException("Aggregation '" + aggregation.name() + "': its source '" + source.name()
+                        + "' needs a keyField, and either a table with changeCapture or an event with a topic");
+            }
+            sources.add(m);
+        }
+        return sources;
+    }
+
+    private void generateEventAggregation(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                          String boundedContextDir, String boundedContextPackageDir, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
+        var model = buildBaseModel(project, service, boundedContext);
+        var className = toTypeName(aggregation.name()) + "Aggregation";
+        var sources = aggregationSources(aggregation);
+        var events = new ArrayList<Map<String, Object>>();
+        for (var id : java.util.stream.Stream.of(aggregation.integrationEventId(), aggregation.changedEventId())
+                .filter(x -> x != null && !x.isBlank()).distinct().toList()) {
+            var event = repository.findById(id, IntegrationEventEntity.class).orElseThrow(() ->
+                    new IllegalStateException("Aggregation '" + aggregation.name() + "': '" + id + "' is not an integration event"));
+            events.add(Map.of("id", id, "className", toTypeName(event.name()), "var", uncapitalize(toTypeName(event.name())),
+                    "package", project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.out.integration",
+                    "fields", aggregatedFields(aggregation, sources, event)));
+        }
+        if (events.isEmpty() || sources.isEmpty()) {
+            throw new IllegalStateException("Aggregation '" + aggregation.name() + "' needs something to join and an integration event to publish");
+        }
+        model.put("className", className);
+        model.put("aggregation", fromJson(toJson(aggregation)));
+        model.put("sources", sources);
+        model.put("events", events);
+        model.put("completeWhen", aggregation.completeWhen() == null || aggregation.completeWhen().isBlank() ? "null" : javaStringLiteral(aggregation.completeWhen().strip()));
+        events.stream().filter(e -> e.get("id").equals(aggregation.changedEventId())).findFirst().ifPresent(e -> model.put("laterEvent", e));
+        model.put("laterComplete", aggregation.integrationEventId() != null && aggregation.integrationEventId().equals(aggregation.changedEventId()));
+        model.put("literal", (freemarker.template.TemplateMethodModelEx) args -> javaStringLiteral(String.valueOf(args.get(0))));
+        var avro = usesAvro(project);
+        model.put("avro", avro);
+        if (avro) generateEventPayloads(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        createFile(boundedContextDir, model, "event-aggregation.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation/" + className + ".java");
+    }
+
+    /** Each field of the event: what the aggregation says, else the column of its name, else (a list) the rows of its source. */
+    private List<Map<String, Object>> aggregatedFields(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation, List<Map<String, Object>> sources, IntegrationEventEntity event) {
+        var many = sources.stream().filter(s -> Boolean.TRUE.equals(s.get("many"))).toList();
+        return fieldsOf(event.payloadModelId()).stream().map(f -> {
+            var said = (aggregation.values() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationValueEntity>of() : aggregation.values()).stream()
+                    .filter(v -> f.name().equals(v.field()) && v.value() != null && !v.value().isBlank()).findFirst().orElse(null);
+            String value;
+            if (f.type() == FieldDataType.array) {
+                var source = many.stream().filter(s -> f.name().equalsIgnoreCase(String.valueOf(s.get("name")))).findFirst()
+                        .orElse(many.size() == 1 ? many.get(0) : null);
+                var rows = said != null ? "Aggregations.value(" + javaStringLiteral(said.value()) + ", joined)"
+                        : source != null ? "joined.get(" + javaStringLiteral(String.valueOf(source.get("name"))) + ")" : "null";
+                return Map.<String, Object>of("expr", "aggregations.rows(" + rows + ", List.of(" + fieldsOf(f.modelId()).stream()
+                        .map(x -> javaStringLiteral(x.name() + ":" + aggregatedAs(x))).collect(java.util.stream.Collectors.joining(", ")) + "))");
+            }
+            value = said != null ? "Aggregations.value(" + javaStringLiteral(said.value()) + ", joined)"
+                    : "Aggregations.find(DEFINITION.name(), " + javaStringLiteral(f.name()) + ", joined)";
+            return Map.<String, Object>of("expr", "Aggregations." + aggregatedAs(f) + "(" + value + ")");
+        }).toList();
+    }
+
+    /** The conversion of {@code Aggregations} that gives a field its type. */
+    private static String aggregatedAs(ModelFieldEntity f) {
+        return !f.basicType() || f.type() == null ? "text" : switch (f.type()) {
+            case integer -> "integer";
+            case number, money -> "num";
+            case bool -> "bool";
+            case date -> "date";
+            case time -> "time";
+            case dateTime -> "dateTime";
+            default -> "text";
+        };
     }
 
     // ─── IntegrationEvents ────────────────────────────────────────────────────
@@ -5045,6 +5173,27 @@ public class GenerateCodeUseCase {
             inboxTable.put("columns", inboxColumns);
             inboxTable.put("sequence", "modux_inbox_sequence");
             tables.add(inboxTable);
+        }
+        if (deployedUnits(service).stream().anyMatch(bc -> !aggregationsOf(bc).isEmpty())) {
+            var groups = new HashMap<String, Object>();
+            groups.put("name", "modux_aggregation");
+            groups.put("columns", List.of(column("aggregation", "varchar(255) not null", false), column("group_key", "varchar(255) not null", false),
+                    column("started_at", "timestamp not null", false), column("changed_at", "timestamp not null", false), column("done_at", "timestamp", false),
+                    column("outcome", "varchar(20)", false), column("published", "text", false), column("live", "boolean not null", false),
+                    column("due_at", "timestamp", false)));
+            groups.put("constraints", List.of("PRIMARY KEY (aggregation, group_key)"));
+            groups.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_due", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_due ON modux_aggregation (aggregation, due_at)")));
+            tables.add(groups);
+            var items = new HashMap<String, Object>();
+            items.put("name", "modux_aggregation_item");
+            items.put("columns", List.of(column("aggregation", "varchar(255) not null", false), column("source", "varchar(255) not null", false),
+                    column("item_id", "varchar(255) not null", false), column("group_key", "varchar(255) not null", false), column("content", "text not null", false),
+                    column("live", "boolean not null", false), column("changed_at", "timestamp not null", false)));
+            items.put("constraints", List.of("PRIMARY KEY (aggregation, source, item_id)"));
+            items.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_item_group", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_item_group ON modux_aggregation_item (aggregation, group_key)")));
+            tables.add(items);
         }
         if (service.outboxEnabled()) {
             var outboxName = service.outboxTableName() != null && !service.outboxTableName().isBlank()
