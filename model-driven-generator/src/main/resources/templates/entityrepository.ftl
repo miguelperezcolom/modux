@@ -7,4 +7,8 @@ public interface ${aggregate.name}EntityRepository extends JpaRepository<${aggre
 
     java.util.Optional<${aggregate.name}Entity> findFirstBy${key.name?cap_first}(String ${key.name});
 </#list>
+<#list (aggregate.uniqueKeyFinders![]) as key>
+
+    java.util.Optional<${aggregate.name}Entity> ${key.entityMethod}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);
+</#list>
 }

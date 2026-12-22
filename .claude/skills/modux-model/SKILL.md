@@ -108,6 +108,10 @@ The schema guards shape. These are the ones that break a model while still valid
   each value's `id`.
 - **A field named `{aggregate}Id` picks an instance of that aggregate** (`libroId` is a Libro) when
   the aggregate is in the same context and has CRUD pages. The screen shows a searchable list.
+  Any other name references it with `referenceAggregateId` (`returnsTo` → `agg-warehouse`, a self
+  reference such as `replacedBy`): same picker, the label in listings, loaded by `ReadAggregate`.
+- **A code unique within a scope is a unique key**, not a hook: `uniqueKeys: [[region, code]]` on
+  the aggregate gives a unique index, `findByRegionAndCode` and a 409 on a repeated key.
 - **`validations` make a field required on screen**: `NotEmpty` for text, `NotNull` otherwise.
 - **Lines that must be queried on their own are a child collection, not a list.** A list of a model
   (`type: array` + `modelId`) is one JSON column. Rows to search by date or code (daily lines,

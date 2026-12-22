@@ -55,8 +55,35 @@ public record ModelFieldEntity(
          * NOW (date and time), TODAY or SEQUENCE (the next correlative number of that field). An operation's input field with one is filled by the use case
          * that calls it — «requested by», «approved at» — never typed nor taken from the command.
          */
-        String systemValue
+        String systemValue,
+        /**
+         * The aggregate this field references (X-11), whatever its name: {@code companyProfileId},
+         * {@code chargedRoomTypeId} or a self reference such as {@code baseRateId}. The form picks one
+         * of them from a searchable list and the listing shows its label. Without it, only a field
+         * named {@code {aggregate}Id} is taken as a reference.
+         */
+        String referenceAggregateId
 ) {
+
+    /** Backward-compatible constructor (pre-referenceAggregateId callers and stores). */
+    public ModelFieldEntity(String id, String name, boolean basicType, FieldDataType type,
+                            String modelId, boolean isEnum, String enumId,
+                            List<ModelFieldValidationEntity> validations,
+                            PiiClassification piiClassification, AnonymizationStrategy anonymizationStrategy,
+                            String label, Integer priority, Boolean identifier, String valueObjectId,
+                            String entityId, Boolean collection, FieldStereotype stereotype, Boolean readOnly,
+                            String systemValue) {
+        this(id, name, basicType, type, modelId, isEnum, enumId, validations, piiClassification,
+                anonymizationStrategy, label, priority, identifier, valueObjectId, entityId, collection, stereotype,
+                readOnly, systemValue, null);
+    }
+
+    /** The same field referencing that aggregate (what a save that does not model it carries over). */
+    public ModelFieldEntity withReferenceAggregateId(String referenceAggregateId) {
+        return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
+                piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
+    }
 
     /** The values a field can take from the system. */
     public static final java.util.Set<String> SYSTEM_VALUES = java.util.Set.of("CURRENT_USER", "NOW", "TODAY", "SEQUENCE");
@@ -77,7 +104,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withSystemValue(String systemValue) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
     }
 
     /** Backward-compatible constructor (pre-readOnly callers and stores). */
@@ -95,7 +122,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withReadOnly(Boolean readOnly) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
     }
 
     /** Backward-compatible constructor (pre-stereotype callers and stores). */
@@ -113,7 +140,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withStereotype(FieldStereotype stereotype) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
     }
 
     /** Whether it holds a long text (formatted or not): stored as text, never varchar(255). */

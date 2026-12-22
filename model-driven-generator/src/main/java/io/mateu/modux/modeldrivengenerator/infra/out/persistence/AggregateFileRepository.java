@@ -129,6 +129,7 @@ public class AggregateFileRepository implements AggregateRepository {
                 .projectId(existing != null ? existing.projectId() : null)
                 .description(existing != null ? existing.description() : null)
                 .editable(existing != null ? existing.editable() : null)
+                .uniqueKeys(existing != null ? existing.uniqueKeys() : null)
                 .build());
         return entity;
     }

@@ -1160,7 +1160,7 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/pages/" + aggregatePackageName
                         + "/" + aggregate.name() + "CrudOrchestrator.java");
         var viewModel = aggregateModel(project, service, boundedContext, aggregate);
-        viewModel.put("lookups", lookupsOf(project, service, boundedContext));
+        viewModel.put("lookups", lookupsOf(project, service, boundedContext, aggregate.modelId()));
         // a list of value objects is edited as an inline grid: one row class per listed model
         for (var f : (List<?>) ((Map<?, ?>) viewModel.get("aggregate")).get("fields")) {
             if (f instanceof Map<?, ?> fm && fm.get("gridClass") instanceof String gridClass) {
@@ -1221,7 +1221,7 @@ public class GenerateCodeUseCase {
         // E2E test (it drives the aggregate's CRUD pages)
         if (crudPages) {
             var e2eModel = aggregateModel(project, service, boundedContext, aggregate);
-            e2eModel.put("lookups", lookupsOf(project, service, boundedContext));
+            e2eModel.put("lookups", lookupsOf(project, service, boundedContext, aggregate.modelId()));
             e2eModel.put("e2eListUrl", crudRouteOf(aggregate));
             createFile(boundedContextDir, e2eModel, "e2e-aggregate.ftl",
                     "src/test/java/" + boundedContextPackageDir + "/e2e/" + aggregate.name() + "E2ETest.java");
@@ -1347,7 +1347,7 @@ public class GenerateCodeUseCase {
                 });
             }
             model.put("gridClasses", gridClasses);
-            var lookups = lookupsOf(project, service, boundedContext);
+            var lookups = lookupsOf(project, service, boundedContext, useCase.inputModelId());
             readModelLookupsOf(project, boundedContext, useCase, boundedContextDir, boundedContextPackageDir)
                     .forEach(lookups::putIfAbsent);
             model.put("lookups", lookups);
@@ -1418,6 +1418,33 @@ public class GenerateCodeUseCase {
      * the aggregates of this context with CRUD pages count, since those are the ones that get the
      * option and label suppliers a lookup needs. Field name → the suppliers' package and prefix.
      */
+    /**
+     * The context's lookups (by field name) plus the explicit references of one model's fields
+     * ({@code referenceAggregateId}, X-11): {@code companyProfileId} picks a Profile whatever its name.
+     * An explicit reference wins over the name.
+     */
+    private Map<String, Map<String, String>> lookupsOf(ProjectEntity project, ServiceEntity service,
+                                                       BoundedContextEntity boundedContext, String modelId) {
+        var lookups = lookupsOf(project, service, boundedContext);
+        for (var f : fieldsOf(modelId)) {
+            referencedAggregateOf(f)
+                    .filter(target -> boundedContext.aggregateIds() != null && boundedContext.aggregateIds().contains(target.id()))
+                    .filter(target -> hasCrudPages(service, target))
+                    .ifPresent(target -> lookups.put(f.name(), Map.of(
+                            "suppliers", project.packageName() + "." + boundedContext.name().toLowerCase().replaceAll("[^a-z0-9]", "")
+                                    + ".infra.in.ui.suppliers." + target.name())));
+        }
+        return lookups;
+    }
+
+    /** The aggregate a field explicitly references ({@code referenceAggregateId}), if any. */
+    private java.util.Optional<AggregateEntity> referencedAggregateOf(ModelFieldEntity field) {
+        if (field == null || field.referenceAggregateId() == null || field.referenceAggregateId().isBlank()) {
+            return java.util.Optional.empty();
+        }
+        return repository.findById(field.referenceAggregateId(), AggregateEntity.class);
+    }
+
     private Map<String, Map<String, String>> lookupsOf(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext) {
         var lookups = new HashMap<String, Map<String, String>>();
         for (var id : boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.<String>of()) {
@@ -1496,6 +1523,14 @@ public class GenerateCodeUseCase {
                     uncapitalize(other.name()) + "Id",
                     project.packageName() + "." + boundedContext.name().toLowerCase().replaceAll("[^a-z0-9]", "")
                             + ".application.query." + other.name() + "QueryService"));
+        }
+        // explicit references (X-11), self references included: the label is read lazily
+        for (var f : fieldsOf(aggregate.modelId())) {
+            referencedAggregateOf(f)
+                    .filter(target -> boundedContext.aggregateIds() != null && boundedContext.aggregateIds().contains(target.id()))
+                    .ifPresent(target -> lookups.put(f.name(),
+                            project.packageName() + "." + boundedContext.name().toLowerCase().replaceAll("[^a-z0-9]", "")
+                                    + ".application.query." + target.name() + "QueryService"));
         }
         return lookups;
     }
@@ -1754,8 +1789,12 @@ public class GenerateCodeUseCase {
                 // The aggregate to load: the command's id, or its {aggregate}Id (a lookup on screen)
                 if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> readAgg) {
                     var ref = uncapitalize((String) readAgg.get("name")) + "Id";
+                    var explicitRef = step.aggregateId() == null ? null : fieldsOf(useCase.inputModelId()).stream()
+                            .filter(f -> step.aggregateId().equals(f.referenceAggregateId()))
+                            .map(ModelFieldEntity::name).findFirst().orElse(null);
                     if (commandFieldNames.contains("id")) stepMap.put("idField", "id");
                     else if (commandFieldNames.contains(ref)) stepMap.put("idField", ref);
+                    else if (explicitRef != null) stepMap.put("idField", explicitRef);
                     else if (step.aggregateId() != null) {
                         // no id, but a natural key of the aggregate (a locator): find by it
                         var readAggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
@@ -2519,6 +2558,48 @@ public class GenerateCodeUseCase {
             if ("id".equals(f.name()) || !f.basicType() || !Boolean.TRUE.equals(f.identifier())) continue;
             if (f.type() != null && f.type() != FieldDataType.string) continue;
             keys.add(Map.of("name", f.name(), "method", "findBy" + capitalize(f.name())));
+        }
+        return keys;
+    }
+
+    /**
+     * The aggregate's composite natural keys (X-12), as the templates need them: the finder's name,
+     * each field with its Java type and column, and the unique index. A key naming a field that is
+     * not a plain value of the model (a list, a value object) is left out; an event-sourced aggregate
+     * has none (its snapshot is not the source of truth).
+     */
+    private List<Map<String, Object>> uniqueKeysOf(AggregateEntity aggregate) {
+        if (aggregate == null || isEventSourced(aggregate)) return List.of();
+        var fields = fieldsOf(aggregate.modelId());
+        var keys = new ArrayList<Map<String, Object>>();
+        for (var key : aggregate.uniqueKeys()) {
+            if (key == null || key.isEmpty()) continue;
+            var keyFields = new ArrayList<Map<String, Object>>();
+            for (var name : key) {
+                var f = fields.stream().filter(x -> x.name().equals(name)).findFirst().orElse(null);
+                if (f == null || !f.basicType() || f.type() == FieldDataType.array || childEntityOf(aggregate, f).isPresent()) {
+                    keyFields = null;
+                    break;
+                }
+                var kf = new HashMap<String, Object>();
+                kf.put("name", f.name());
+                kf.put("javaType", javaTypeOfPrimitive(mapFieldDataType(f.type())));
+                kf.put("columnName", snakeCase("col_" + f.name()));
+                keyFields.add(kf);
+            }
+            if (keyFields == null) {
+                log.warn("Unique key {} of {} skipped: every field must be a plain value of its model", key, aggregate.name());
+                continue;
+            }
+            var suffix = String.join("And", key.stream().map(this::capitalize).toList());
+            var table = aggregateTableName(aggregate);
+            var k = new HashMap<String, Object>();
+            k.put("fields", keyFields);
+            k.put("method", "findBy" + suffix);
+            k.put("entityMethod", "findFirstBy" + suffix);
+            k.put("indexName", "ux_" + table + "_" + String.join("_", key.stream().map(this::snakeCase).toList()));
+            k.put("columns", keyFields.stream().map(x -> String.valueOf(x.get("columnName"))).toList());
+            keys.add(k);
         }
         return keys;
     }
@@ -4087,6 +4168,7 @@ public class GenerateCodeUseCase {
         return (Map<String, Object>) m;
     }
 
+    @SuppressWarnings("unchecked")
     private Map<String, Object> aggregateTable(AggregateEntity aggregate) {
         var columns = new ArrayList<Map<String, Object>>();
         columns.add(column("id", "bigint", true));
@@ -4109,6 +4191,11 @@ public class GenerateCodeUseCase {
         var table = new HashMap<String, Object>();
         table.put("name", aggregateTableName(aggregate));
         table.put("columns", columns);
+        // composite natural keys (X-12): a unique index each, which also guards concurrent creates
+        table.put("indexes", uniqueKeysOf(aggregate).stream()
+                .map(k -> Map.of("name", k.get("indexName"), "sql", "CREATE UNIQUE INDEX IF NOT EXISTS " + k.get("indexName")
+                        + " ON " + aggregateTableName(aggregate) + " (" + String.join(", ", (List<String>) k.get("columns")) + ")"))
+                .toList());
         table.put("sequence", aggregate.name().toLowerCase() + "_sequence");
         return table;
     }
@@ -6770,6 +6857,7 @@ public class GenerateCodeUseCase {
                 map.put("fields", fields);
                 map.put("naturalKeys", naturalKeysOf(aggregate));
                 map.put("childCollections", childCollectionsOf(aggregate));
+                map.put("uniqueKeyFinders", uniqueKeysOf(aggregate));
             } else {
                 map.put("fields", List.of());
             }
@@ -6778,6 +6866,7 @@ public class GenerateCodeUseCase {
         }
         map.putIfAbsent("naturalKeys", List.of());
         map.putIfAbsent("childCollections", List.of());
+        map.putIfAbsent("uniqueKeyFinders", List.of());
 
         // the screens' create/update/delete honour the roles modelled on the aggregate's CRUD use cases
         var crudIds = io.mateu.modux.modeldrivengenerator.application.usecases.aggregate.scaffold.CrudUseCases.idsOf(aggregate.id());

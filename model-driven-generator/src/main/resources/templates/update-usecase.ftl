@@ -61,6 +61,17 @@ public class Update${aggregate.name}UseCase {
 <#if aggregate.invariants?has_content>
         invariants.check(new ${aggregate.name}Context(entity));
 </#if>
+<#list (aggregate.uniqueKeyFinders![]) as key>
+        // unique key (<#list key.fields as f>${f.name}<#sep>, </#sep></#list>): no other ${aggregate.name} may hold it
+        if (<#list key.fields as f>entity.get${f.name?cap_first}() != null<#sep> && </#sep></#list>) {
+            repository.${key.method}(<#list key.fields as f>entity.get${f.name?cap_first}()<#sep>, </#sep></#list>)
+                    .filter(other -> !other.getId().equals(entity.getId()))
+                    .ifPresent(other -> {
+                        throw ${project.packageName}.application.BusinessRuleException.conflict(
+                                "${aggregate.name} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${f.name} " + entity.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
+                    });
+        }
+</#list>
         repository.save(entity);
 </#if>
     }
