@@ -22,7 +22,19 @@ Everything else is optional tooling around those files.
 
 ## The Maven plugin
 
-Declare it in the `pom.xml` of the project that holds the model — see the
+**Install it from the sources first.** The plugin is not on Maven Central yet, so Maven cannot
+download it: build it into your local Maven repository (`~/.m2`) once, from the tag of the
+version you want:
+
+```bash
+git clone https://github.com/miguelperezcolom/modux.git
+cd modux
+git checkout v0.6.8          # or stay on main for the latest
+mvn -f model-driven-generator/pom.xml install -DskipTests
+mvn -f plugin/pom.xml install
+```
+
+Then declare it in the `pom.xml` of the project that holds the model — see the
 [Quick Start](/getting-started/quick-start/#1-a-maven-project-with-the-plugin):
 
 ```xml
@@ -33,23 +45,25 @@ Declare it in the `pom.xml` of the project that holds the model — see the
 </plugin>
 ```
 
-Maven resolves it like any other plugin. To use a version that is not published, or a
-build of your own, install it from the sources into your local Maven repository:
-
-```bash
-git clone https://github.com/miguelperezcolom/modux.git
-cd modux
-mvn -f model-driven-generator/pom.xml install -DskipTests
-mvn -f plugin/pom.xml install
-```
+The version must be one you installed (`ls ~/.m2/repository/io/mateu/modux/modux-maven-plugin`).
+Once releases reach Maven Central, Maven will resolve it like any other plugin and this step
+goes away. A CI runner needs the same: see [CI/CD](/getting-started/cicd/).
 
 ## The IntelliJ plugin
 
 The plugin (`Modux`) hosts the [graphical editor](/manual/graphical-editor-guide/) inside
 IntelliJ IDEA 2025.1 or later, over the model files of the open repository. Install it from
-the JetBrains Marketplace (*Settings → Plugins*, search «Modux»), or take the zip attached to
-each [GitHub release](https://github.com/miguelperezcolom/modux/releases) and use
-*Settings → Plugins → ⚙ → Install Plugin from Disk…*. To build it yourself:
+the zip attached to each [GitHub release](https://github.com/miguelperezcolom/modux/releases)
+(`modux-intellij-<version>.zip`): *Settings → Plugins → ⚙ → Install Plugin from Disk…*.
+Take the release that matches your Maven plugin.
+
+:::caution
+The JetBrains Marketplace still serves an old version of the plugin (0.1.x): it opens
+`index.yaml`, has no *New → Modux View* and does not match these docs. Use the release zip until
+the Marketplace is updated.
+:::
+
+To build it yourself:
 `cd intellij-plugin && ./gradlew buildPlugin` (the zip lands in `build/distributions/`).
 
 Then *New → Modux Model* initialises the model directory of a repository (`.modux/`) and

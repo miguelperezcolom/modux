@@ -94,6 +94,12 @@ Add `generated/` to `.gitignore` in the spec repo — generated code lives in th
 
 ## GitHub Actions
 
+:::note[The plugin is built in the job]
+`modux-maven-plugin` is not on Maven Central yet, so a fresh runner cannot download it: each
+pipeline below installs it from the sources (the tag of the version in your `pom.xml`) before
+using it. Drop that step once releases are on Central.
+:::
+
 ### `.github/workflows/generate.yml`
 
 ```yaml
@@ -116,6 +122,12 @@ jobs:
           java-version: '21'
           distribution: 'temurin'
           cache: maven
+
+      - name: Install modux-maven-plugin from the sources   # until it is on Maven Central
+        run: |
+          git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+          mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
+          mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
 
       - name: Validate the model        # gate: fails on any error
         run: mvn modux:validate --no-transfer-progress
@@ -214,7 +226,11 @@ generate:
   stage: generate
   image: maven:3.9-eclipse-temurin-21
   script:
-    - mvn modulo:generate --no-transfer-progress
+    # modux-maven-plugin from the sources, until it is on Maven Central
+    - git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+    - mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
+    - mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
+    - mvn modux:generate --no-transfer-progress
   artifacts:
     paths:
       - generated/
@@ -268,6 +284,13 @@ pipeline {
                 changeset 'modux/**'
             }
             steps {
+                // modux-maven-plugin from the sources, until it is on Maven Central
+                sh '''
+                    rm -rf /tmp/modux
+                    git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+                    mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
+                    mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
+                '''
                 sh 'mvn modux:generate --no-transfer-progress'
             }
         }
