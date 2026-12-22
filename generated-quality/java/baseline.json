@@ -1,0 +1,23 @@
+{
+  "checkstyle:IllegalInstantiation": 9,
+  "checkstyle:ModifiedControlVariable": 12,
+  "checkstyle:NeedBraces": 148,
+  "checkstyle:OneStatementPerLine": 16,
+  "checkstyle:UnusedImports": 34,
+  "pmd:BigIntegerInstantiation": 1,
+  "pmd:EmptyCatchBlock": 4,
+  "pmd:UnnecessaryImport": 34,
+  "pmd:UnusedLocalVariable": 4,
+  "pmd:UnusedPrivateMethod": 10,
+  "spotbugs:DLS_DEAD_LOCAL_STORE": 2,
+  "spotbugs:DM_CONVERT_CASE": 313,
+  "spotbugs:NP_LOAD_OF_KNOWN_NULL_VALUE": 2,
+  "spotbugs:OS_OPEN_STREAM": 10,
+  "spotbugs:RCN_REDUNDANT_NULLCHECK_OF_NULL_VALUE": 1,
+  "spotbugs:REC_CATCH_EXCEPTION": 9,
+  "spotbugs:SS_SHOULD_BE_STATIC": 22,
+  "spotbugs:THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION": 22,
+  "spotbugs:THROWS_METHOD_THROWS_RUNTIMEEXCEPTION": 9,
+  "spotbugs:UPM_UNCALLED_PRIVATE_METHOD": 10,
+  "spotbugs:URF_UNREAD_FIELD": 16
+}

@@ -6,6 +6,8 @@
 #  - API contracts: Spectral (spectral:oas, spectral:asyncapi, OWASP API Security Top 10 2023) with
 #    modux's ruleset; breaking changes between two versions of a model with oasdiff; a Java client from
 #    every OpenAPI with OpenAPI Generator, compiled.
+#  - Java: SpotBugs, Checkstyle and PMD against a baseline that may only go down, and ArchUnit rules for
+#    the layering the generator promises, with no baseline.
 name: Generated quality
 
 on:
@@ -97,5 +99,61 @@ jobs:
             target/generated-samples/reports/
             target/generated-samples/clients/*.log
             target/generated-samples/*/generate.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  java:
+    # Static analysis of the generated Java (generated-quality/static-analysis.sh): SpotBugs, Checkstyle
+    # and PMD against the counts in generated-quality/java/baseline.json (more fails, fewer asks to lower
+    # it), and ArchUnit (the hexagonal layering and the isolation of bounded contexts) with no baseline.
+    name: Static analysis of the generated Java
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+      PMD_VERSION: 7.30.0
+      PMD_SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
+      # Projects that do not compile on main today; each comes back as soon as its generator bug is fixed.
+      SKIP: saga/tienda cqrs/ventaswrite hla-booking/reservas
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples
+        run: generated-quality/generate-samples.sh "$OUT"
+
+      - name: PMD
+        run: |
+          tmp=$(mktemp -d)
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$tmp/pmd.zip" \
+            "https://github.com/pmd/pmd/releases/download/pmd_releases%2F${PMD_VERSION}/pmd-dist-${PMD_VERSION}-bin.zip"
+          echo "$PMD_SHA256  $tmp/pmd.zip" | sha256sum -c -
+          unzip -q "$tmp/pmd.zip" -d "$RUNNER_TEMP"
+          echo "PMD=$RUNNER_TEMP/pmd-bin-${PMD_VERSION}/bin/pmd" >> "$GITHUB_ENV"
+
+      - name: Build and analyse every generated project
+        run: generated-quality/static-analysis.sh "$OUT"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-java
+          path: |
+            target/generated-samples/reports/
+            target/generated-samples/*/out/**/target/spotbugsXml.xml
+            target/generated-samples/*/out/**/target/checkstyle-result.xml
           if-no-files-found: ignore
           retention-days: 14
