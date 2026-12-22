@@ -4235,6 +4235,9 @@
         "metricsEndpoint" : {
           "type" : "string"
         },
+        "schemaRegistryUrl" : {
+          "type" : "string"
+        },
         "secretsEndpoint" : {
           "type" : "string"
         },
