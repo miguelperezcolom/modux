@@ -64,8 +64,34 @@ public record ModelFieldEntity(
          * of them from a searchable list and the listing shows its label. Without it, only a field
          * named {@code {aggregate}Id} is taken as a reference.
          */
-        String referenceAggregateId
+        String referenceAggregateId,
+        /**
+         * For a {@code money} field (X-07): the field holding its currency code. A field of the model
+         * with that name is shared (several amounts in one currency); otherwise the generator adds it
+         * as a three-letter text next to the amount. Without it, the amount is in the default currency.
+         */
+        String currencyField
 ) {
+
+    /** Backward-compatible constructor (pre-currencyField callers and stores). */
+    public ModelFieldEntity(String id, String name, boolean basicType, FieldDataType type,
+                            String modelId, boolean isEnum, String enumId,
+                            List<ModelFieldValidationEntity> validations,
+                            PiiClassification piiClassification, AnonymizationStrategy anonymizationStrategy,
+                            String label, Integer priority, Boolean identifier, String valueObjectId,
+                            String entityId, Boolean collection, FieldStereotype stereotype, Boolean readOnly,
+                            String systemValue, String referenceAggregateId) {
+        this(id, name, basicType, type, modelId, isEnum, enumId, validations, piiClassification,
+                anonymizationStrategy, label, priority, identifier, valueObjectId, entityId, collection, stereotype,
+                readOnly, systemValue, referenceAggregateId, null);
+    }
+
+    /** The same field with its amount's currency in that field (what a save that does not model it carries over). */
+    public ModelFieldEntity withCurrencyField(String currencyField) {
+        return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
+                piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField);
+    }
 
     /** Backward-compatible constructor (pre-referenceAggregateId callers and stores). */
     public ModelFieldEntity(String id, String name, boolean basicType, FieldDataType type,
@@ -84,7 +110,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withReferenceAggregateId(String referenceAggregateId) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField);
     }
 
     /** The values a field can take from the system. */
@@ -107,7 +133,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withSystemValue(String systemValue) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField);
     }
 
     /** Backward-compatible constructor (pre-readOnly callers and stores). */
@@ -125,7 +151,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withReadOnly(Boolean readOnly) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField);
     }
 
     /** Backward-compatible constructor (pre-stereotype callers and stores). */
@@ -143,7 +169,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withStereotype(FieldStereotype stereotype) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField);
     }
 
     /** Whether it holds a long text (formatted or not): stored as text, never varchar(255). */

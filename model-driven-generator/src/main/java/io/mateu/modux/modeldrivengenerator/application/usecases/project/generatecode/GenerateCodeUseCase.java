@@ -501,6 +501,23 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + bcPackageDir + "/infra/out/persistence/" + prefix + "BusinessDateRepository.java");
             }
         }
+        if (usesMoney(boundedContext)) {
+            // money with currency (X-07): the Money value, the currencies' rules, the default currency per scope
+            var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
+            var moneyModel = new HashMap<String, Object>(boundedContextModel);
+            moneyModel.put("money", moneyMap(project));
+            moneyModel.put("scoped", needsScopeContext(boundedContext));
+            var prefix = capitalize(boundedContextSlug(boundedContext.name()));
+            moneyModel.put("prefix", prefix);
+            createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/domain/shared");
+            createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/infra/out/money");
+            createFile(boundedContextDir, moneyModel, "money.ftl",
+                    "src/main/java/" + bcPackageDir + "/domain/shared/Money.java");
+            createFile(boundedContextDir, moneyModel, "currencies.ftl",
+                    "src/main/java/" + bcPackageDir + "/domain/shared/Currencies.java");
+            createFile(boundedContextDir, moneyModel, "money-settings.ftl",
+                    "src/main/java/" + bcPackageDir + "/infra/out/money/" + prefix + "MoneySettings.java");
+        }
         if (usesSequences(boundedContext)) {
             // correlative numbers kept by the system (fields with systemValue SEQUENCE)
             var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
@@ -2361,6 +2378,83 @@ public class GenerateCodeUseCase {
         var project = currentProject;
         var pkg = project == null ? "" : project.packageName() + ".";
         return pkg + boundedContextSlug(boundedContext.name()) + ".domain.shared.BusinessDate." + method + "()";
+    }
+
+    // ─── Money with currency (X-07) ──────────────────────────────────────────
+
+    /** Whether the context has amounts the domain rounds: money fields with a currency, or the project's money rules. */
+    private boolean usesMoney(BoundedContextEntity boundedContext) {
+        return (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
+                .flatMap(id -> repository.findById(id, AggregateEntity.class).stream())
+                .anyMatch(a -> !moneyFieldsOf(a).isEmpty());
+    }
+
+    /**
+     * The aggregate's amounts the domain keeps rounded ({@code name}, {@code Name}, {@code label},
+     * {@code currency}: the field with the code, empty for the default currency). Without the
+     * project's {@code money}, only the amounts with a currency field: the rest stay plain decimals.
+     */
+    private List<Map<String, Object>> moneyFieldsOf(AggregateEntity aggregate) {
+        if (aggregate == null || aggregate.modelId() == null) return List.of();
+        var model = repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        if (model == null) return List.of();
+        var settings = currentProject == null ? null : currentProject.money();
+        var out = new ArrayList<Map<String, Object>>();
+        for (var f : MoneyFields.amountsOf(model)) {
+            var currency = "";
+            if (MoneyFields.hasCurrency(f)) {
+                var name = f.currencyField().trim();
+                var holder = model.fields().stream().filter(x -> name.equals(x.name())).findFirst().orElse(null);
+                if (holder != null && holder.basicType() && holder.type() == FieldDataType.string) {
+                    currency = name;
+                } else {
+                    log.warn("{}.{}: its currencyField '{}' is not a text field; the amount is in the default currency",
+                            aggregate.name(), f.name(), name);
+                }
+            }
+            if (currency.isEmpty() && settings == null) continue;
+            var m = new HashMap<String, Object>();
+            m.put("name", f.name());
+            m.put("Name", capitalize(f.name()));
+            m.put("label", (f.label() == null || f.label().isBlank() ? f.name() : f.label()).replace("\\", "\\\\").replace("\"", "\\\""));
+            m.put("currency", currency);
+            out.add(m);
+        }
+        return out;
+    }
+
+    /** The project's money rules as the templates read them (codes upper-cased, unknown rounding modes dropped). */
+    private Map<String, Object> moneyMap(ProjectEntity project) {
+        var settings = project == null ? null : project.money();
+        var map = new HashMap<String, Object>();
+        if (settings == null) return map;
+        if (settings.defaultCurrency() != null && !settings.defaultCurrency().isBlank()) {
+            map.put("defaultCurrency", settings.defaultCurrency().trim().toUpperCase());
+        }
+        var rounding = roundingModeOrNull(settings.rounding(), "money.rounding");
+        if (rounding != null) map.put("rounding", rounding);
+        var currencies = new ArrayList<Map<String, Object>>();
+        for (var c : settings.currencies()) {
+            if (c == null || c.code() == null || c.code().isBlank()) continue;
+            var cm = new HashMap<String, Object>();
+            cm.put("code", c.code().trim().toUpperCase());
+            if (c.scale() != null && c.scale() >= 0) cm.put("scale", c.scale());
+            var r = roundingModeOrNull(c.rounding(), "money.currencies." + c.code());
+            if (r != null) cm.put("rounding", r);
+            currencies.add(cm);
+        }
+        map.put("currencies", currencies);
+        return map;
+    }
+
+    private String roundingModeOrNull(String value, String where) {
+        if (value == null || value.isBlank()) return null;
+        try {
+            return java.math.RoundingMode.valueOf(value.trim().toUpperCase()).name();
+        } catch (IllegalArgumentException e) {
+            log.warn("{}: '{}' is not a rounding mode (HALF_UP, HALF_EVEN, UP, DOWN, CEILING, FLOOR…); ignored", where, value);
+            return null;
+        }
     }
 
     /** Whether one of the context's aggregates has a dateRange field (X-09). */
@@ -7248,6 +7342,9 @@ public class GenerateCodeUseCase {
         map.put("tableName", aggregateTableName(aggregate));
         putAccess(aggregate, map);
         putDateRanges(aggregate, map);
+        var amounts = moneyFieldsOf(aggregate);
+        map.put("moneyFields", amounts);
+        map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
 
         return map;
     }

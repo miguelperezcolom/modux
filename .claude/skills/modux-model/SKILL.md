@@ -113,6 +113,13 @@ The schema guards shape. These are the ones that break a model while still valid
    `findOverlappingValidity(from, to)`. «No two overlap» is an invariant condition
    `validity does not overlap within roomTypeId` (no `custom`): generated, not a hook.
 
+11. **An amount names its currency; it is not two loose fields.** `price: money` with
+   `currencyField: priceCurrency` adds that column next to it. If the model already has the field
+   (`currency`), several amounts share it. The project's `money` (`defaultCurrency`, `rounding`,
+   `currencies: [{code, scale, rounding}]`) sets the rules. The aggregate fills the default
+   currency (per scope: `modux.money.default-currency.<scope>`), refuses unknown codes and rounds
+   each amount to its currency on every change. Do not write rounding hooks.
+
 ## Fields that become selectors on a screen
 
 - **A state with fixed values is an enum**: `basicType: false` plus `enumId` naming an `enums/`

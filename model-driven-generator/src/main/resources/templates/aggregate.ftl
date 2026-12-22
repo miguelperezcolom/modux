@@ -199,7 +199,36 @@ public DateRange get${range.Name}() {
 }
 
 </#list>
+<#list (aggregate.moneyFields![]) as amount>
+/** «${amount.label}» as one value: the amount in <#if amount.currency?has_content>its currency (${amount.currency})<#else>the default currency</#if>. */
+public ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Money get${amount.Name}Money() {
+    return ${amount.name} == null ? null : ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Money.of(${amount.name}, <#if amount.currency?has_content>${amount.currency}<#else>null</#if>);
+}
+
+</#list>
+<#if (aggregate.moneyFields![])?has_content>
+/** Money (X-07): an empty currency takes the caller's default one, and every amount keeps its currency's scale. */
+private void normalizeMoney() {
+<#list (aggregate.moneyCurrencies![]) as currency>
+    if (this.${currency} == null || this.${currency}.isBlank()) {
+        this.${currency} = ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.defaultCurrency();
+    } else {
+        this.${currency} = this.${currency}.trim().toUpperCase();
+        if (!${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.isKnown(this.${currency})) {
+            throw ${project.packageName}.application.BusinessRuleException.invalid("${currency}: <#if uiEs>moneda desconocida<#else>unknown currency</#if> " + this.${currency});
+        }
+    }
+</#list>
+<#list aggregate.moneyFields as amount>
+    this.${amount.name} = ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.round(this.${amount.name}, <#if amount.currency?has_content>this.${amount.currency}<#else>null</#if>);
+</#list>
+}
+
+</#if>
 private void checkInvariants() {
+<#if (aggregate.moneyFields![])?has_content>
+    normalizeMoney();
+</#if>
 <#list modeledChecks![] as check>
     // invariant: ${check.expression?replace("\n", " ")}
     if (!(${check.java})) throw ${project.packageName}.application.BusinessRuleException.invalid("${check.message}");

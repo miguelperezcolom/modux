@@ -1067,6 +1067,21 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "CurrencyEntity" : {
+      "type" : "object",
+      "properties" : {
+        "code" : {
+          "type" : "string"
+        },
+        "rounding" : {
+          "type" : "string"
+        },
+        "scale" : {
+          "type" : "integer"
+        }
+      },
+      "additionalProperties" : false
+    },
     "CustomCodeEntity" : {
       "type" : "object",
       "properties" : {
@@ -2676,6 +2691,9 @@
         "collection" : {
           "type" : "boolean"
         },
+        "currencyField" : {
+          "type" : "string"
+        },
         "entityId" : {
           "type" : "string",
           "description" : "Reference to an existing 'entity' id (referential integrity is checked by the linter).",
@@ -2925,6 +2943,24 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "MoneySettingsEntity" : {
+      "type" : "object",
+      "properties" : {
+        "currencies" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/CurrencyEntity"
+          }
+        },
+        "defaultCurrency" : {
+          "type" : "string"
+        },
+        "rounding" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "NoteEntity" : {
@@ -3698,6 +3734,9 @@
         },
         "metricsProvider" : {
           "$ref" : "#/$defs/MetricsProvider"
+        },
+        "money" : {
+          "$ref" : "#/$defs/MoneySettingsEntity"
         },
         "name" : {
           "type" : "string"
