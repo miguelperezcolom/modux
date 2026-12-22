@@ -247,6 +247,12 @@ Pasos:
 - [x] Interlocutor v2 (crs-pms-crm): buscar el perfil por CorporateId y actualizarlo (PUT) o darlo
       de alta — `whenNotFound: <paso>` en workflows, `notFoundWhenEmpty` en casos de uso,
       `whenQueryIs` en dobles, la query del gateway solo con los parámetros con valor.
+- [ ] **Catálogo IDP completo** derivado del modelo (nunca a mano): servicios con dueño, APIs, eventos,
+      agregados (invariantes, ciclo de vida, comandos), workflows, read models, sistemas externos,
+      tablas de códigos, datos personales, grafo de dependencias, registro de cambios, scorecards y
+      búsqueda; JSON como fuente, app Mateu navegable, exportación a Backstage. Diseño y fases:
+      [`idp-catalog.md`](./idp-catalog.md). v1: agregados + invariantes + ciclo de vida + comandos +
+      eventos + APIs + grafo de dependencias.
 
 ### 3.5 IA gobernada con ai-baton
 `~/IdeaProjects/ai-baton` (Baton): plataforma para gobernar y ejecutar agentes — catálogos de modelos,
