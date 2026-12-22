@@ -12,7 +12,13 @@ public interface ${aggregate.name}EntityRepository extends JpaRepository<${aggre
     java.util.List<${aggregate.name}Entity> findAllBy${key.name?cap_first}(String ${key.name});
 </#if>
 </#list>
-<#list (aggregate.uniqueKeyFinders![]) as key>
+<#if aggregate.codeTable??>
+
+    /** The active codes, in their sequence (a row whose «active» was never set counts as active). */
+    @org.springframework.data.jpa.repository.Query("select e from ${aggregate.name}Entity e where (e.active is null or e.active = true)<#if aggregate.codeTable.scoped> and e.scopeId = :scopeId</#if> order by e.sequence asc nulls last, e.code asc")
+    java.util.List<${aggregate.name}Entity> findLov(<#if aggregate.codeTable.scoped>@org.springframework.data.repository.query.Param("scopeId") String scopeId</#if>);
+</#if>
+<#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>
 
     java.util.Optional<${aggregate.name}Entity> ${key.entityMethod}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);
 </#list>

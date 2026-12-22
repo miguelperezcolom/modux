@@ -41,6 +41,7 @@ export default defineConfig({
 						{ label: 'Aggregates', slug: 'manual/aggregates' },
 						{ label: 'Event Sourcing', slug: 'manual/event-sourcing' },
 						{ label: 'Entities & Value Objects', slug: 'manual/entities-and-value-objects' },
+						{ label: 'Code Tables & Shared Fields', slug: 'manual/code-tables' },
 						{ label: 'Operations', slug: 'manual/operations' },
 						{ label: 'Use Cases', slug: 'manual/use-cases' },
 						{ label: 'Model Mappings', slug: 'manual/model-mappings' },

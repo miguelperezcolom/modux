@@ -117,6 +117,12 @@ The schema guards shape. These are the ones that break a model while still valid
   the aggregate is in the same context and has CRUD pages. The screen shows a searchable list.
   Any other name references it with `referenceAggregateId` (`returnsTo` → `agg-warehouse`, a self
   reference such as `replacedBy`): same picker, the label in listings, loaded by `ReadAggregate`.
+- **A list of codes is a code table, not an aggregate.** `codeTables/{id}.yaml` with `name`,
+  `boundedContextId`, optional `scoped: true` and extra `fields`: code, description, active,
+  sequence (+ `scopeId`), a unique code, its CRUD screen and `GET /lov/{name}`. Reference it with
+  `referenceAggregateId: <code table id>`.
+- **Fields several models share go in a mixin**: a model listed in `mixinModelIds` adds its fields
+  before the model's own (audit fields, a scope). Never copy them into every model.
 - **A code unique within a scope is a unique key**, not a hook: `uniqueKeys: [[region, code]]` on
   the aggregate gives a unique index, `findByRegionAndCode` and a 409 on a repeated key.
 - **`validations` make a field required on screen**: `NotEmpty` for text, `NotNull` otherwise.

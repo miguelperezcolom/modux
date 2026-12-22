@@ -10,7 +10,7 @@ public interface ${aggregate.name}Repository extends Repository<${aggregate.name
     /** By its natural key «${key.name}» (marked identifier in the model). */
     java.util.Optional<${aggregate.name}> ${key.method}(String ${key.name});
 </#list>
-<#list (aggregate.uniqueKeyFinders![]) as key>
+<#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>
 
     /** By its unique key (<#list key.fields as f>${f.name}<#sep>, </#sep></#list>): no two ${aggregate.name}s share it. */
     java.util.Optional<${aggregate.name}> ${key.method}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);

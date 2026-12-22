@@ -169,7 +169,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     }
 
 </#list>
-<#list (aggregate.uniqueKeyFinders![]) as key>
+<#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>
     @Override
     public Optional<${aggregate.name}> ${key.method}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {
         return repository.${key.entityMethod}(<#list key.fields as f>${f.name}<#sep>, </#sep></#list>).map(this::toDomain);
