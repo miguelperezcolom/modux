@@ -126,13 +126,19 @@ The schema guards shape. These are the ones that break a model while still valid
    repository updates the read model in the saving transaction (old contribution out, new in,
    locked rows), `{ReadModel}Counts.find(key…, from, to)` reads it, `rebuild()` recounts.
    The read model must be in the aggregate's context.
-13. **A file is a content, not a URL in a text field.** Contract PDFs, photos, videos: a
+13. **Configuration the business changes is a feature switch, not a constant or a Setting
+   aggregate.** `featureSwitches/{id}.yaml` (`name`, `boundedContextId`, `type`
+   bool/integer/string/choice, `defaultValue`, `levels`). Read it as `feature('key')` in
+   invariants, preconditions and guards, and as `visibleWhen` / `requiredWhen` on a field. Values
+   are set per USER → UNIT (scope) → GROUP → GLOBAL on the `feature-settings-<context id>`
+   screen (put it in a menu).
+14. **A file is a content, not a URL in a text field.** Contract PDFs, photos, videos: a
    `contentTypes/` element (`boundedContextId`, `accept`, `maxBytes`, `access`, `sharing`) and a
    `type: file` field with its `contentTypeId`. Without it the field is a plain text. Who sees it is
    whoever reaches the row and matches `access`; per-file lists and links that expire are runtime
    data within `sharing`'s limits, not model. Where it is kept is a `contentStores/` name, bound in
    each environment's `contentStores` (S3-compatible). Never write its keys in the model.
-14. **A domain is modelled when it needs more than its hosts.** Mail, SPF, DMARC, a verification:
+15. **A domain is modelled when it needs more than its hosts.** Mail, SPF, DMARC, a verification:
     `domains/` with `name`, `provider` (NETLIFY, CLOUDFLARE, HETZNER, GODADDY; none = by hand) and
     `records` (`name` relative, `type` A/AAAA/CNAME/MX/TXT, `value`, `purpose`). The hosts of `urls/`
     are not records: the deploy points them. `mvn modux:dns` shows the difference and only
@@ -170,7 +176,12 @@ The schema guards shape. These are the ones that break a model while still valid
    `initialState`, `transitions` naming `operationId`s) the generated aggregate is born in the
    initial state, each operation runs only from the states its transitions leave and moves the
    state itself — so an operation's `intent` must NOT set the state again. Mark the state field
-   `readOnly: true`. Every `fromState`/`toState` must be one of `states`.
+   `readOnly: true`. Every `fromState`/`toState` must be one of `states`. One operation with
+   several outcomes is several transitions from the same state with a `guard` each (invariant
+   language, tried in order, 409 when none holds), not a hook that sets the state. States and
+   allowed moves that users configure go in code tables: `statesFrom` (attributes read as
+   `state.<field>` in rules), `transitionsFrom` (rows with `fromState`/`toState`), and
+   `changeOperationId` for one generic «change status» operation.
 10. **An aggregate with operations loses its generic edit** — unless `editable: true`, and then only
     in `lifecycle.editableStates` (a draft). `readOnly` fields keep their stored value on that edit.
 11. **What the caller must not give, the system supplies.** An operation's input field with

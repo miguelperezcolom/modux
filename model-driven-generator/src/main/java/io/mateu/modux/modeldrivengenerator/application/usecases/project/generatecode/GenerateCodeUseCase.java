@@ -538,6 +538,22 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, moneyModel, "money-settings.ftl",
                     "src/main/java/" + bcPackageDir + "/infra/out/money/" + prefix + "MoneySettings.java");
         }
+        if (!modelSugar.featuresOf(boundedContext.id()).isEmpty()) {
+            // feature switches (X-06): the domain's access and the resolver over the settings table
+            var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
+            var featureModel = new HashMap<String, Object>(boundedContextModel);
+            featureModel.put("features", featuresModel(boundedContext));
+            featureModel.put("scoped", needsScopeContext(boundedContext));
+            var prefix = capitalize(boundedContextSlug(boundedContext.name()));
+            featureModel.put("prefix", prefix);
+            featureModel.put("settingsTable", boundedContextSlug(boundedContext.name()) + "_feature_setting");
+            createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/domain/shared");
+            createDir(boundedContextDir, "src/main/java/" + bcPackageDir + "/infra/out/features");
+            createFile(boundedContextDir, featureModel, "features.ftl",
+                    "src/main/java/" + bcPackageDir + "/domain/shared/Features.java");
+            createFile(boundedContextDir, featureModel, "feature-settings.ftl",
+                    "src/main/java/" + bcPackageDir + "/infra/out/features/" + prefix + "FeatureSettings.java");
+        }
         if (usesSequences(boundedContext)) {
             // correlative numbers kept by the system (fields with systemValue SEQUENCE)
             var bcPackageDir = project.packageName().replace(".", "/") + "/" + boundedContextSlug(boundedContext.name());
@@ -1190,6 +1206,8 @@ public class GenerateCodeUseCase {
                 model.put("aggregate", aggregateToMap(aggregate));
                 model.put("operation", fromJson(toJson(operation)));
                 model.put("operationInput", operationInputOf(operationEntity.inputModelId()));
+                // the generic change of status (X-15): the aggregate moves the state, the hook has nothing to do
+                model.put("flowChange", flowChangeTarget(aggregate, operationEntity.id()) != null);
                 // The modeled body (operation-body.md), legacy fields desugared, drives the scaffold.
                 model.put("steps", operationStepsModel(operationEntity));
                 // An explicit modeled body generates executable control-flow structure with typed
@@ -1210,6 +1228,19 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + project.packageName().replace(".", "/")
                                 + "/custom/Default" + capitalize(operation.name()) + aggregate.name() + "Operation.java");
             }
+        }
+
+        // a status flow defined by data (X-15): its domain access and the adapter over the code tables
+        var statusFlow = statusFlowOf(aggregate);
+        if (statusFlow != null) {
+            var flowModel = aggregateModel(project, service, boundedContext, aggregate);
+            flowModel.put("flow", statusFlow);
+            createFile(boundedContextDir, flowModel, "status-flow.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/domain/aggregates/" + aggregatePackageName
+                            + "/" + statusFlow.get("className") + ".java");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence");
+            createFile(boundedContextDir, flowModel, "status-flow-tables.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + statusFlow.get("className") + "Tables.java");
         }
 
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate.ftl",
@@ -1552,7 +1583,7 @@ public class GenerateCodeUseCase {
     private boolean hasCrudPages(ServiceEntity service, AggregateEntity aggregate) {
         var slug = aggregate.name().toLowerCase().replaceAll("[^a-z0-9]", "");
         // a code table always has its admin screen
-        return modelSugar.isCodeTable(aggregate.id())
+        return modelSugar.isCodeTable(aggregate.id()) || modelSugar.isFeatureSettings(aggregate.id())
                 || repository.findAllOfType(UiShellEntity.class).stream()
                         .anyMatch(sh -> sh.serviceIds() != null && sh.serviceIds().contains(service.id()))
                 || repository.findAllOfType(PageEntity.class).stream()
@@ -2544,6 +2575,247 @@ public class GenerateCodeUseCase {
         plan.put("rmClassName", rmType.endsWith("ReadModel") ? rmType : rmType + "ReadModel");
         plan.put("rebuildProperty", "modux.rebuild." + projection.name().replaceAll("[^A-Za-z0-9]", "").toLowerCase());
         return plan;
+    }
+
+    // ─── Lifecycle guards (X-16) and status flows defined by data (X-15) ─────
+
+    /** The aggregate's plain field types for its rules, plus {@code state.<attribute>} of a flow's states. */
+    private Map<String, String> expressionTypesOf(AggregateEntity aggregate) {
+        var types = new HashMap<String, String>();
+        var model = aggregate.modelId() == null ? null : repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        if (model != null && model.fields() != null) {
+            for (var f : model.fields()) if (f.basicType() && f.type() != FieldDataType.array) types.put(f.name(), mapFieldDataType(f.type()));
+        }
+        return withStateAttributes(aggregate, types);
+    }
+
+    /** {@code state.<field>} for every extra field of the code table the states come from (X-15). */
+    private Map<String, String> withStateAttributes(AggregateEntity aggregate, Map<String, String> types) {
+        var withFeatures = withFeatures(aggregate, types);
+        var flow = statusFlowOf(aggregate);
+        if (flow == null || !(flow.get("attributes") instanceof List<?> attributes)) return withFeatures;
+        var out = new HashMap<>(withFeatures);
+        for (var a : attributes) {
+            var attr = (Map<?, ?>) a;
+            out.put("state." + attr.get("name"), attr.get("primitive") + "|" + attr.get("read"));
+        }
+        return out;
+    }
+
+    // ─── Feature switches (X-06) ─────────────────────────────────────────────
+
+    /** {@code feature:<key>} for every switch of the aggregate's context, as the expression parser reads them. */
+    private Map<String, String> withFeatures(AggregateEntity aggregate, Map<String, String> types) {
+        BoundedContextEntity context;
+        try {
+            context = contextOfAggregate(aggregate.id());
+        } catch (IllegalStateException e) {
+            return types;
+        }
+        var features = featureOperands(context);
+        if (features.isEmpty()) return types;
+        var out = new HashMap<>(types);
+        out.putAll(features);
+        return out;
+    }
+
+    /** The context's feature switches as derived operands: {@code feature:<key>} → {@code type|java}. */
+    private Map<String, String> featureOperands(BoundedContextEntity context) {
+        var out = new HashMap<String, String>();
+        var project = currentProject;
+        var facade = (project == null ? "" : project.packageName() + ".") + boundedContextSlug(context.name()) + ".domain.shared.Features";
+        for (var f : modelSugar.featuresOf(context.id())) {
+            var key = f.name().trim().replace("\\", "\\\\").replace("\"", "\\\"");
+            out.put("feature:" + f.name().trim(), switch (f.typeOrDefault()) {
+                case "integer" -> "integer|" + facade + ".integer(\"" + key + "\")";
+                case "string", "choice" -> "string|" + facade + ".text(\"" + key + "\")";
+                default -> "bool|" + facade + ".on(\"" + key + "\")";
+            });
+        }
+        return out;
+    }
+
+    /** A field's visibleWhen / requiredWhen in Java (features only: they are evaluated for the caller), or null. */
+    private String fieldCondition(AggregateEntity aggregate, String condition, String fieldName, String what) {
+        if (condition == null || condition.isBlank()) return null;
+        BoundedContextEntity context;
+        try {
+            context = contextOfAggregate(aggregate.id());
+        } catch (IllegalStateException e) {
+            return null;
+        }
+        var java = InvariantExpression.toJava(condition, featureOperands(context), "java.time.LocalDate.now()").orElse(null);
+        if (java == null) {
+            log.warn("{}.{}: {} '{}' is not a condition over feature switches; not generated", aggregate.name(), fieldName, what, condition);
+        }
+        return java;
+    }
+
+    /** The context's switches as the templates read them. */
+    private List<Map<String, Object>> featuresModel(BoundedContextEntity context) {
+        var out = new ArrayList<Map<String, Object>>();
+        for (var f : modelSugar.featuresOf(context.id())) {
+            var m = new HashMap<String, Object>();
+            m.put("key", f.name().trim());
+            m.put("type", f.typeOrDefault());
+            m.put("defaultValue", f.defaultValue() == null ? "" : f.defaultValue());
+            m.put("values", f.values());
+            m.put("levels", f.levels());
+            m.put("description", f.description() == null ? "" : f.description().replace("\n", " "));
+            out.add(m);
+        }
+        return out;
+    }
+
+    /**
+     * The transitions an operation makes, grouped by origin in declaration order: each origin with
+     * its targets ({@code to}, {@code guardJava} or empty, {@code guard}) and, when every target is
+     * guarded, the message of the refusal.
+     */
+    private List<Map<String, Object>> transitionsOf(AggregateEntity aggregate, String operationId, String operationName) {
+        if (aggregate.lifecycle() == null || operationId == null) return List.of();
+        var byOrigin = new java.util.LinkedHashMap<String, List<LifecycleTransitionEntity>>();
+        for (var t : aggregate.lifecycle().transitions()) {
+            if (!operationId.equals(t.operationId()) || t.toState() == null || t.toState().isBlank()
+                    || t.fromState() == null || t.fromState().isBlank()) continue;
+            byOrigin.computeIfAbsent(t.fromState(), k -> new ArrayList<>()).add(t);
+        }
+        if (byOrigin.isEmpty()) return List.of();
+        var types = expressionTypesOf(aggregate);
+        String today;
+        try {
+            today = businessDateCall(contextOfAggregate(aggregate.id()), "today");
+        } catch (IllegalStateException e) {
+            today = "java.time.LocalDate.now()";
+        }
+        var out = new ArrayList<Map<String, Object>>();
+        for (var entry : byOrigin.entrySet()) {
+            var targets = new ArrayList<Map<String, Object>>();
+            var reasons = new ArrayList<String>();
+            var open = false;
+            for (var t : entry.getValue()) {
+                var guard = t.guard() == null ? "" : t.guard().trim();
+                var java = "";
+                if (!guard.isEmpty()) {
+                    var translated = InvariantExpression.toJava(guard, types, today);
+                    if (translated.isPresent()) {
+                        java = translated.get();
+                        reasons.add(t.description() != null && !t.description().isBlank() ? t.description() : guard);
+                    } else {
+                        log.warn("{}: the guard '{}' of {} → {} ({}) is not in the comparison language of invariants; not generated",
+                                aggregate.name(), guard, t.fromState(), t.toState(), operationName);
+                    }
+                }
+                targets.add(Map.of("to", t.toState(), "guardJava", java, "guard", guard.replace("\n", " ")));
+                if (java.isEmpty()) {
+                    open = true;
+                    break; // an unguarded target always wins: the ones after it are never reached
+                }
+            }
+            var row = new HashMap<String, Object>();
+            row.put("from", entry.getKey());
+            // the first target: what a pure single transition used to read
+            row.put("to", targets.get(0).get("to"));
+            row.put("targets", targets);
+            row.put("open", open);
+            row.put("message", String.join("; ", reasons).replace("\\", "\\\\").replace("\"", "\\\""));
+            out.add(row);
+        }
+        return out;
+    }
+
+    /**
+     * The status flow of an aggregate defined by data (X-15): the code table of its states (codes,
+     * attributes) and of its allowed moves, as the templates read them; null without one, or (with a
+     * warning) when a table does not exist or lacks the fields it needs.
+     */
+    private Map<String, Object> statusFlowOf(AggregateEntity aggregate) {
+        var lc = aggregate == null ? null : aggregate.lifecycle();
+        if (lc == null || (blank(lc.statesFrom()) && blank(lc.transitionsFrom()))) return null;
+        var flow = new HashMap<String, Object>();
+        flow.put("className", aggregate.name() + "StatusFlow");
+        var stateField = blank(lc.stateField()) ? "status" : lc.stateField();
+        flow.put("stateField", stateField);
+        if (!blank(lc.statesFrom())) {
+            var table = codeTableTable(aggregate, lc.statesFrom());
+            if (table == null) return null;
+            flow.put("states", table);
+            var attributes = new ArrayList<Map<String, Object>>();
+            for (var f : codeTableExtraFields(lc.statesFrom())) {
+                var primitive = mapFieldDataType(f.type());
+                var javaType = switch (primitive) {
+                    case "bool" -> "Boolean";
+                    case "integer" -> "Integer";
+                    case "decimal" -> "java.math.BigDecimal";
+                    case "date" -> "java.time.LocalDate";
+                    default -> "String";
+                };
+                var cls = aggregate.name() + "StatusFlow";
+                var read = "bool".equals(primitive)
+                        ? cls + ".flag(this." + stateField + ", \"" + f.name() + "\")"
+                        : "((" + javaType + ") " + cls + ".attribute(this." + stateField + ", \"" + f.name() + "\"))";
+                attributes.add(Map.of("name", f.name(), "column", snakeCase("col_" + f.name()), "javaType", javaType,
+                        "primitive", primitive, "read", read));
+            }
+            flow.put("attributes", attributes);
+        }
+        if (!blank(lc.transitionsFrom())) {
+            var table = codeTableTable(aggregate, lc.transitionsFrom());
+            if (table == null) return null;
+            var names = codeTableExtraFields(lc.transitionsFrom()).stream().map(ModelFieldEntity::name).toList();
+            if (!names.contains("fromState") || !names.contains("toState")) {
+                log.warn("{}: the flow table {} needs the fields fromState and toState; the flow is not generated",
+                        aggregate.name(), lc.transitionsFrom());
+                return null;
+            }
+            table.put("fromColumn", snakeCase("col_fromState"));
+            table.put("toColumn", snakeCase("col_toState"));
+            flow.put("transitions", table);
+        }
+        return flow;
+    }
+
+    private static boolean blank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    /** A code table of the aggregate's context, as a table to read: name, code and active columns. */
+    private Map<String, Object> codeTableTable(AggregateEntity owner, String codeTableId) {
+        var table = repository.findById(codeTableId, AggregateEntity.class).orElse(null);
+        if (table == null || !modelSugar.isCodeTable(codeTableId)) {
+            log.warn("{}: {} is not a code table; the status flow is not generated", owner.name(), codeTableId);
+            return null;
+        }
+        var out = new HashMap<String, Object>();
+        out.put("table", aggregateTableName(table));
+        out.put("codeColumn", snakeCase("col_code"));
+        out.put("activeColumn", snakeCase("col_active"));
+        out.put("name", table.name());
+        return out;
+    }
+
+    private List<ModelFieldEntity> codeTableExtraFields(String codeTableId) {
+        var table = repository.findById(codeTableId, AggregateEntity.class).orElse(null);
+        var model = table == null || table.modelId() == null ? null : repository.findById(table.modelId(), ModelEntity.class).orElse(null);
+        if (model == null || model.fields() == null) return List.of();
+        return model.fields().stream()
+                .filter(f -> f.basicType() && !ModelSugar.CODE_TABLE_FIELDS.contains(f.name()) && !"scopeId".equals(f.name()))
+                .toList();
+    }
+
+    /** For the lifecycle's change operation (X-15): the input field naming the target state. */
+    private String flowChangeTarget(AggregateEntity aggregate, String operationId) {
+        var lc = aggregate.lifecycle();
+        if (lc == null || blank(lc.changeOperationId()) || !lc.changeOperationId().equals(operationId)) return null;
+        var op = aggregate.operations() == null ? null
+                : aggregate.operations().stream().filter(o -> operationId.equals(o.id())).findFirst().orElse(null);
+        var input = op == null || blank(op.inputModelId()) ? null : repository.findById(op.inputModelId(), ModelEntity.class).orElse(null);
+        if (input == null || input.fields() == null || input.fields().isEmpty()) {
+            log.warn("{}: the change operation {} needs an input with the target state; not generated", aggregate.name(), operationId);
+            return null;
+        }
+        return input.fields().stream().filter(f -> "target".equals(f.name())).findFirst()
+                .orElse(input.fields().get(0)).name();
     }
 
     /** Whether one of the context's aggregates has a dateRange field (X-09). */
@@ -7175,8 +7447,21 @@ public class GenerateCodeUseCase {
      * the generated aggregate itself. The rest stay for the developer's hook.
      */
     private List<Map<String, Object>> modeledChecks(AggregateEntity aggregate, Map<String, Object> aggregateMap, String today) {
-        var types = plainFieldTypesOf(aggregateMap);
+        var types = withStateAttributes(aggregate, plainFieldTypesOf(aggregateMap));
         var checks = new java.util.ArrayList<Map<String, Object>>();
+        // required while a feature switch says so (X-06)
+        var ownModel = aggregate.modelId() == null ? null : repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        for (var f : ownModel == null || ownModel.fields() == null ? List.<ModelFieldEntity>of() : ownModel.fields()) {
+            if (!f.basicType()) continue;
+            var when = fieldCondition(aggregate, f.requiredWhen(), f.name(), "requiredWhen");
+            if (when == null) continue;
+            var value = "this." + f.name();
+            var empty = f.type() == FieldDataType.string || f.type() == null
+                    ? "(" + value + " == null || " + value + ".isBlank())" : "(" + value + " == null)";
+            var label = f.label() == null || f.label().isBlank() ? f.name() : f.label();
+            checks.add(Map.of("java", "!(" + when + ") || !" + empty, "expression", f.name() + " required when " + f.requiredWhen(),
+                    "message", (label + ": required").replace("\\", "\\\\").replace("\"", "\\\"")));
+        }
         // a date range ends on or after it starts (either side may be open)
         for (var range : rangesOf(aggregate)) {
             var from = "this." + range.name() + DateRanges.FROM;
@@ -7260,7 +7545,7 @@ public class GenerateCodeUseCase {
      * over the aggregate's fields carry their Java check ({@code java}), the rest stay TODOs.
      */
     private Map<String, List<Map<String, Object>>> modeledPreconditions(AggregateEntity aggregate, Map<String, Object> aggregateMap, String today) {
-        var types = plainFieldTypesOf(aggregateMap);
+        var types = withStateAttributes(aggregate, plainFieldTypesOf(aggregateMap));
         var out = new HashMap<String, List<Map<String, Object>>>();
         for (var op : aggregate.operations() == null ? List.<OperationEntity>of() : aggregate.operations()) {
             if (op.name() == null) continue;
@@ -7489,17 +7774,11 @@ public class GenerateCodeUseCase {
                         opMap.put("pureTransition", aggregate.operations().stream()
                                 .anyMatch(o -> o.id() != null && o.id().equals(op.id()) && isPureTransition(o, aggregate)));
                         // the lifecycle's transitions this operation makes: from which states, to which
-                        opMap.put("transitions", aggregate.lifecycle() == null ? List.of()
-                                : aggregate.lifecycle().transitions().stream()
-                                        .filter(t -> op.id() != null && op.id().equals(t.operationId()))
-                                        .filter(t -> t.toState() != null && !t.toState().isBlank())
-                                        .filter(t -> t.fromState() != null && !t.fromState().isBlank())
-                                        // one target per origin: the first declared wins
-                                        .collect(java.util.stream.Collectors.toMap(LifecycleTransitionEntity::fromState,
-                                                LifecycleTransitionEntity::toState, (a, b) -> a, java.util.LinkedHashMap::new))
-                                        .entrySet().stream()
-                                        .map(t -> Map.of("from", t.getKey(), "to", t.getValue()))
-                                        .toList());
+                        // (several per origin, picked by their guards in order: X-16)
+                        opMap.put("transitions", transitionsOf(aggregate, op.id(), op.name()));
+                        // the generic «change status» of a flow defined by data (X-15)
+                        var flowTarget = flowChangeTarget(aggregate, op.id());
+                        if (flowTarget != null) opMap.put("flowTarget", flowTarget);
                         return opMap;
                     })
                     .toList());
@@ -7513,6 +7792,8 @@ public class GenerateCodeUseCase {
             lc.put("stateField", stateField);
             lc.put("initialState", aggregate.lifecycle().initialState());
             lc.put("editableStates", aggregate.lifecycle().editableStates());
+            var flow = statusFlowOf(aggregate);
+            if (flow != null) lc.put("flow", flow);
             map.put("lifecycle", lc);
         } else {
             map.remove("lifecycle");
@@ -7551,6 +7832,11 @@ public class GenerateCodeUseCase {
                             fieldMap.put("stereotype", f.stereotype() != null ? f.stereotype().name() : null);
                             // validations beyond required (X-13): annotations for the form, a length for the column
                             fieldMap.put("constraints", f.basicType() ? FieldConstraints.annotations(f) : List.of());
+                            // shown / required by feature switches, for the caller (X-06)
+                            var visibleWhen = fieldCondition(aggregate, f.visibleWhen(), f.name(), "visibleWhen");
+                            if (visibleWhen != null) fieldMap.put("visibleWhenJava", visibleWhen);
+                            var requiredWhen = fieldCondition(aggregate, f.requiredWhen(), f.name(), "requiredWhen");
+                            if (requiredWhen != null) fieldMap.put("requiredWhenJava", requiredWhen);
                             var maxLength = f.basicType() && !f.longText() ? FieldConstraints.maxLength(f) : null;
                             if (maxLength != null) fieldMap.put("maxLength", maxLength);
                             if (contentFields.contains(f)) {
@@ -7670,6 +7956,8 @@ public class GenerateCodeUseCase {
     private boolean isScoped(AggregateEntity aggregate) {
         var scope = scopeOf(currentProject);
         return scope != null && aggregate != null && !scope.globalAggregateIds().contains(aggregate.id())
+                // the feature settings hold every level (global, group, unit, user): not one scope's rows
+                && !modelSugar.isFeatureSettings(aggregate.id())
                 && !isEventSourced(aggregate);
     }
 

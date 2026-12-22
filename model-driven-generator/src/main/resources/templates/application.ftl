@@ -21,7 +21,7 @@ public class ${className} {
     }
 
     // Used by generated gateway adapters for synchronous outbound HTTP calls. On the JDK's HttpClient:
-    // the default (HttpURLConnection) rejects PATCH, which upserts by external id need (Salesforce).
+    // the default (HttpURLConnection) rejects PATCH, which upserts by external id need (a CRM contact, say).
     // HTTP/1.1: on plain http the client would otherwise try an h2c upgrade, which servers that do not
     // expect it answer by cutting the stream (WireMock, some proxies).
     @Bean

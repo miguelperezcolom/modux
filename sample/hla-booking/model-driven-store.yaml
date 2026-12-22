@@ -31,7 +31,7 @@ decisions:
 - id: "d4"
   name: "Escritura a rumbo vía SP idempotente"
   decision: "La escritura a rumbo va por stored procedure idempotente que encapsula el esquema legacy."
-  rationale: "La SP es la frontera transaccional en Oracle y el contrato del ACL."
+  rationale: "La SP es la frontera transaccional en la BD legacy y el contrato del ACL."
   status: "ACCEPTED"
   source: "hla_booking_v5.md §2 D4"
 - id: "d5"
@@ -101,13 +101,13 @@ projects:
   - "svc-reservas"
   - "svc-readside"
   # §1 del HLA — contexto y objetivo, en prosa (alimenta el documento generado)
-  objective: "Hoy existe el read side del CQRS: un motor de disponibilidad y precios (dispo) alimentado por CDC desde el PMS legacy Oracle. Falta cerrar el write side: grabar la reserva. Se crea un servicio de dominio reservas (system of record) y una fachada de journey (distribution, un BFF) que expone EasyTravelAPI a las agencias. El flujo de la agencia es disponibilidad → valoración → reserva; el PMS legacy (rumbo) coexiste durante la transición (strangler fig)."
+  objective: "Hoy existe el read side del CQRS: un motor de disponibilidad y precios (dispo) alimentado por CDC desde el PMS legacy. Falta cerrar el write side: grabar la reserva. Se crea un servicio de dominio reservas (system of record) y una fachada de journey (distribution, un BFF) que expone EasyTravelAPI a las agencias. El flujo de la agencia es disponibilidad → valoración → reserva; el PMS legacy (rumbo) coexiste durante la transición (strangler fig)."
   # §7 — sistema nuevo single-tenant (decisión explícita, no omisión)
   tenancyStrategy: "NONE"
   # Los socios del mapa: el PMS legacy (D1/D2) y el callback de agencias (§5.1 nota)
   externalSystems:
   - id: "ext-rumbo"
-    name: "rumbo · PMS (Oracle)"
+    name: "rumbo · PMS legacy"
     description: "PMS legacy. Autoritativo del inventario durante la transición (D2). Se escribe vía SP idempotente con ledger (D4/D5); alimenta el read side por CDC."
     protocol: "DATABASE"
     direction: "BOTH"
@@ -152,7 +152,7 @@ projects:
     description: "D9: el quote-token (stays[].rateId + suplementos) se valida re-preciando."
     decisionIds: ["d9"]
   - id: "rel-reservas-rumbowriter"
-    name: "el writer traduce dominio → Oracle"
+    name: "el writer traduce dominio → BD legacy"
     sourceBoundedContextId: "mod-reservas"
     targetBoundedContextId: "mod-rumbo-writer"
     type: "ANTI_CORRUPTION_LAYER"
@@ -268,7 +268,7 @@ boundedContexts:
   - id: "acl-rumbo"
     name: "rumbo-writer"
     externalSystem: "ext-rumbo"
-    description: "Traduce dominio ↔ Oracle. La llamada a la SP idempotente (clave reservationId:{paso}, ledger + dup_val_on_index) queda como CÓDIGO CUSTOM del desarrollador — no por gateway REST (D4/D5)."
+    description: "Traduce dominio ↔ BD legacy. La llamada a la SP idempotente (clave reservationId:{paso}, ledger + violación de clave única) queda como CÓDIGO CUSTOM del desarrollador — no por gateway REST (D4/D5)."
     direction: "OUTBOUND"
     translatedUseCaseIds:
     - "uc-bookFolio"
@@ -708,7 +708,7 @@ processes:
     name: "BookFolio"
     type: "AUTOMATED"
     useCaseId: "uc-bookFolio"
-    description: "Check de allotment + decremento + folio, atómico en Oracle (D12·A). Sin compensación — es el único paso de escritura; si falla, el pending pasa a Rejected/Failed."
+    description: "Check de allotment + decremento + folio, atómico en la BD legacy (D12·A). Sin compensación — es el único paso de escritura; si falla, el pending pasa a Rejected/Failed."
   - id: "step-confirm"
     name: "ConfirmarReserva"
     type: "AUTOMATED"

@@ -1515,6 +1515,32 @@
       },
       "additionalProperties" : false
     },
+    "DnsProviderType" : {
+      "type" : "string",
+      "enum" : [ "NETLIFY", "CLOUDFLARE", "HETZNER", "GODADDY" ]
+    },
+    "DnsRecordEntity" : {
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string"
+        },
+        "purpose" : {
+          "type" : "string"
+        },
+        "type" : {
+          "$ref" : "#/$defs/DnsRecordType"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "DnsRecordType" : {
+      "type" : "string",
+      "enum" : [ "A", "AAAA", "CNAME", "MX", "TXT" ]
+    },
     "DocumentEntity" : {
       "type" : "object",
       "properties" : {
@@ -1559,6 +1585,38 @@
         },
         "templateUri" : {
           "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "DomainEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/DnsProviderType"
+        },
+        "records" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/DnsRecordEntity"
+          }
         }
       },
       "required" : [ "id" ],
@@ -2050,6 +2108,55 @@
           "type" : "string"
         }
       },
+      "additionalProperties" : false
+    },
+    "FeatureSwitchEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "category" : {
+          "type" : "string"
+        },
+        "defaultValue" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "levels" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "type" : {
+          "type" : "string"
+        },
+        "values" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "id" ],
       "additionalProperties" : false
     },
     "FieldDataType" : {
@@ -2669,6 +2776,11 @@
     "LifecycleEntity" : {
       "type" : "object",
       "properties" : {
+        "changeOperationId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'changeOperation' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "editableStates" : {
           "type" : "array",
           "items" : {
@@ -2687,11 +2799,17 @@
             "type" : "string"
           }
         },
+        "statesFrom" : {
+          "type" : "string"
+        },
         "transitions" : {
           "type" : "array",
           "items" : {
             "$ref" : "#/$defs/LifecycleTransitionEntity"
           }
+        },
+        "transitionsFrom" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -2937,6 +3055,9 @@
           "description" : "Reference to an existing 'referenceAggregate' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "requiredWhen" : {
+          "type" : "string"
+        },
         "stereotype" : {
           "$ref" : "#/$defs/FieldStereotype"
         },
@@ -2956,6 +3077,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'valueObject' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "visibleWhen" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -6268,6 +6392,13 @@
         "$ref" : "#/$defs/DomainServiceEntity"
       }
     },
+    "domains" : {
+      "description" : "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/DomainEntity"
+      }
+    },
     "entities" : {
       "description" : "Domain entities that live inside an aggregate boundary.",
       "type" : "array",
@@ -6292,6 +6423,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ExternalSystemEntity"
+      }
+    },
+    "featureSwitches" : {
+      "description" : "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/FeatureSwitchEntity"
       }
     },
     "flows" : {

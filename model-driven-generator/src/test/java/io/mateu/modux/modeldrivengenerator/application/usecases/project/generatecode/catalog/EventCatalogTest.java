@@ -23,7 +23,7 @@ class EventCatalogTest {
                     "v1", "model-x", "model-y", List.of("SISTEMA"))),
             List.of(new EventCatalog.Published("integraciones", "ReservaAnulada", "crs.reserva-anulada", "model-anulada", "El CRS canceló")),
             List.of(new EventCatalog.Consumed("procesos", "workflow", "ProyectarCancelacion", "crs.reserva-anulada", "ReservaAnulada", "model-anulada"),
-                    new EventCatalog.Consumed("integraciones", "subscription", "BookingCancelled", "estec.booking-cancelled", "BookingCancelled", null)));
+                    new EventCatalog.Consumed("integraciones", "subscription", "BookingCancelled", "crs.booking-cancelled", "BookingCancelled", null)));
 
     @Test
     @SuppressWarnings("unchecked")
@@ -33,7 +33,7 @@ class EventCatalogTest {
         assertThat(doc).containsEntry("asyncapi", "2.6.0");
         var channels = (Map<String, Map<String, Object>>) doc.get("channels");
         assertThat(channels.get("crs.reserva-anulada")).containsKey("subscribe").doesNotContainKey("publish");
-        assertThat(channels.get("estec.booking-cancelled")).containsKey("publish");
+        assertThat(channels.get("crs.booking-cancelled")).containsKey("publish");
         var schemas = (Map<String, Object>) ((Map<String, Object>) doc.get("components")).get("schemas");
         assertThat((Map<String, Object>) schemas.get("ReservaAnulada")).containsEntry("properties", Map.of(
                 "localizador", Map.of("type", "string"),
@@ -46,6 +46,6 @@ class EventCatalogTest {
 
         assertThat(md).contains("| frontoffice | `POST /v1/anularestancia` | Anular la estancia | v1 | SISTEMA |");
         assertThat(md).contains("| `crs.reserva-anulada` | ReservaAnulada | integraciones | procesos (workflow ProyectarCancelacion) |");
-        assertThat(md).contains("| `estec.booking-cancelled` |  | (outside the system) | integraciones (subscription BookingCancelled) |");
+        assertThat(md).contains("| `crs.booking-cancelled` |  | (outside the system) | integraciones (subscription BookingCancelled) |");
     }
 }

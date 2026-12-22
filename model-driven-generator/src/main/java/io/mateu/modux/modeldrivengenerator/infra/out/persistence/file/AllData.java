@@ -74,7 +74,9 @@ public record AllData(
         /** Where contents are kept, by name; each environment says what stands behind. */
         List<ContentStoreEntity> contentStores,
         /** Domains the system lives in, with the DNS records no deploy creates. */
-        List<DomainEntity> domains
+        List<DomainEntity> domains,
+        /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
+        List<FeatureSwitchEntity> featureSwitches
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -153,5 +155,6 @@ public record AllData(
         contentTypes = contentTypes != null ? contentTypes : List.of();
         contentStores = contentStores != null ? contentStores : List.of();
         domains = domains != null ? domains : List.of();
+        featureSwitches = featureSwitches != null ? featureSwitches : List.of();
     }
 }

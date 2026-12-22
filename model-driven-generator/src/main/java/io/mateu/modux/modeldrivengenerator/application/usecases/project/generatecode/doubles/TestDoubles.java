@@ -33,7 +33,7 @@ public final class TestDoubles {
     private TestDoubles() {
     }
 
-    /** The root the double serves the gateway under: {@code /salesforcecontact}. */
+    /** The root the double serves the gateway under: {@code /crmcontact}. */
     public static String rootOf(GatewayEntity gateway) {
         return "/" + gateway.name().toLowerCase().replaceAll("[^a-z0-9]", "");
     }

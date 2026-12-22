@@ -28,7 +28,11 @@ public final class InvariantExpression {
     private InvariantExpression() {
     }
 
-    /** {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time). */
+    /**
+     * {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time).
+     * A name may also stand for a derived operand: {@code "type|javaCode"} ({@code state.deductInventory} →
+     * {@code "bool|Flow.flag(this.status, \"deductInventory\")"}); a bool one must read as a primitive.
+     */
     public static Optional<String> toJava(String expression, Map<String, String> fieldTypes) {
         return toJava(expression, fieldTypes, "java.time.LocalDate.now()");
     }
@@ -157,11 +161,26 @@ public final class InvariantExpression {
             if (t.equalsIgnoreCase("null")) return new Term("null", "null", true, t);
             if (t.equalsIgnoreCase("true") || t.equalsIgnoreCase("false")) return new Term(t.toLowerCase(Locale.ROOT), "boolLiteral", true, t);
             if (t.matches("-?\\d+(\\.\\d+)?")) return new Term(null, "number", true, t);
+            // a feature switch (X-06): feature('deposits'), declared to the parser as "feature:deposits"
+            if (t.equalsIgnoreCase("feature") && "(".equals(peek())) {
+                pos++;
+                var key = peek();
+                if (key == null || !key.startsWith("'")) throw new IllegalArgumentException("feature needs a 'key'");
+                pos++;
+                if (!accept(")")) throw new IllegalArgumentException("missing )");
+                var declared = fields.get("feature:" + key.substring(1));
+                int bar = declared == null ? -1 : declared.indexOf('|');
+                if (bar < 0) throw new IllegalArgumentException("unknown feature " + key.substring(1));
+                return new Term(declared.substring(bar + 1), declared.substring(0, bar), false, null);
+            }
             var type = fields.get(t);
             if (type == null && (t.equalsIgnoreCase("today") || t.equalsIgnoreCase("businessDate"))) {
                 return new Term(todayCode, "date", false, null);
             }
             if (type == null) throw new IllegalArgumentException("unknown field " + t);
+            // a derived operand («state.deductInventory»): its type and the Java that reads it
+            int bar = type.indexOf('|');
+            if (bar > 0) return new Term(type.substring(bar + 1), type.substring(0, bar), false, null);
             return new Term("this." + t, type, false, null);
         }
 

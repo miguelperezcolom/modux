@@ -38,7 +38,36 @@ import org.springframework.stereotype.Service;
 </#if>@Service
 @Scope("prototype")
 @RequiredArgsConstructor
-public class ${aggregate.name}ViewModel implements Identifiable {
+<#assign conditioned = safeFields?filter(f -> f.visibleWhenJava?? || f.requiredWhenJava??)>
+public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?has_content>, io.mateu.uidl.interfaces.RuleSupplier</#if> {
+<#if conditioned?has_content>
+
+    /** Fields shown or required by feature switches (X-06), decided for the caller when the form is built. */
+    @Override
+    public java.util.List<io.mateu.uidl.data.Rule> rules() {
+        var rules = new java.util.ArrayList<io.mateu.uidl.data.Rule>();
+<#list conditioned as field>
+<#if field.visibleWhenJava??>
+        rules.add(featureRule("${field.name}", io.mateu.uidl.data.RuleFieldAttribute.hidden, !(${field.visibleWhenJava})));
+</#if>
+<#if field.requiredWhenJava??>
+        rules.add(featureRule("${field.name}", io.mateu.uidl.data.RuleFieldAttribute.required, ${field.requiredWhenJava}));
+</#if>
+</#list>
+        return rules;
+    }
+
+    private static io.mateu.uidl.data.Rule featureRule(String field, io.mateu.uidl.data.RuleFieldAttribute attribute, boolean value) {
+        return io.mateu.uidl.data.Rule.builder()
+                .filter("true")
+                .action(io.mateu.uidl.data.RuleAction.SetDataValue)
+                .fieldName(field)
+                .fieldAttribute(attribute)
+                .expression(String.valueOf(value))
+                .result(io.mateu.uidl.data.RuleResult.Continue)
+                .build();
+    }
+</#if>
 
     @HiddenInCreate
     @ReadOnly

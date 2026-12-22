@@ -195,7 +195,7 @@ leave an incident nobody can fix. Give that step `whenNotFound: END`:
 steps:
   - {id: estancia, name: Anular la estancia, targetUseCaseId: uc-anular-estancia,
      whenNotFound: END, compensationUseCaseId: uc-reactivar-estancia}
-  - {id: opera, name: Cancelar en Opera, targetUseCaseId: uc-cancelar-en-opera, dependsOnStepIds: [estancia]}
+  - {id: pms, name: Cancelar en el PMS, targetUseCaseId: uc-cancelar-en-pms, dependsOnStepIds: [estancia]}
 ```
 
 The step accepts the 404 (no retries), sets `estanciaFound` (the step id + `Found`) and a
@@ -208,9 +208,9 @@ not found, that step runs **instead** of the ones that depend on the lookup.
 
 ```yaml
 steps:
-  - {id: buscar, name: Buscar el perfil, targetUseCaseId: uc-buscar-perfil-en-opera, whenNotFound: alta}
-  - {id: actualizar, name: Actualizar el perfil, targetUseCaseId: uc-actualizar-perfil-en-opera, dependsOnStepIds: [buscar]}
-  - {id: alta, name: Alta del perfil, targetUseCaseId: uc-crear-perfil-en-opera}
+  - {id: buscar, name: Buscar el perfil, targetUseCaseId: uc-buscar-perfil-en-pms, whenNotFound: alta}
+  - {id: actualizar, name: Actualizar el perfil, targetUseCaseId: uc-actualizar-perfil-en-pms, dependsOnStepIds: [buscar]}
+  - {id: alta, name: Alta del perfil, targetUseCaseId: uc-crear-perfil-en-pms}
 ```
 
 The same `CHOICE` sends `buscarFound == true` to `actualizar` and `false` to `alta` (which need

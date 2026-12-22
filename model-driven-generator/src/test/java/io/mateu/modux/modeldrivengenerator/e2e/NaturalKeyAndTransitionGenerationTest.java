@@ -15,7 +15,7 @@ import java.util.stream.Stream;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Two gaps the CRS–Opera–Salesforce cycle's cancellation uncovered (ipaas-idp-plan.md, 3.3 G and H):
+ * Two gaps the CRS–PMS–CRM cycle's cancellation uncovered (ipaas-idp-plan.md, 3.3 G and H):
  * a use case whose command carries an aggregate's natural key (a locator), not its id, loads it by
  * that key; and an operation that is only a lifecycle transition is the aggregate's own method, with
  * no operation class and no hook. The use case's result comes from the loaded aggregate.
@@ -40,7 +40,7 @@ class NaturalKeyAndTransitionGenerationTest {
                 "estanciaRepository .findByLocalizador(command.localizador())",
                 "estancia.anular();",
                 "estanciaRepository.save(estancia);",
-                "new AnularEstanciaResult(estancia.getLocalizador(), estancia.getHotelCodigo(), estancia.getOperaId())");
+                "new AnularEstanciaResult(estancia.getLocalizador(), estancia.getHotelCodigo(), estancia.getPmsId())");
         assertThat(useCase).doesNotContain("steps.", "TODO", "AnularEstanciaOperation");
 
         assertThat(read(output, "EstanciaRepository.java")).contains("Optional<Estancia> findByLocalizador(String localizador)");

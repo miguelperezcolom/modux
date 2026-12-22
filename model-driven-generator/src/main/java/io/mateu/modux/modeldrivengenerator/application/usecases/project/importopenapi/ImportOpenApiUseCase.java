@@ -32,7 +32,7 @@ public class ImportOpenApiUseCase {
 
         // upsert the typed models derived from the OpenAPI schemas (deterministic ids → re-import updates)
         // A model already there keeps the fields the import does not bring: two specs of one vendor
-        // share schema names (OHIP's companyType in rsv and in crm differ), and a mapping that writes
+        // share schema names (a PMS's companyType in its reservation and profile specs differ), and a mapping that writes
         // a field only one of them has must not break when the other is imported.
         result.models().forEach(model -> repository.save(mergeModel(
                 repository.findById(model.id(), io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity.class)

@@ -31,7 +31,10 @@ import java.util.Set;
  *   (per scope), registered in its bounded context;</li>
  *   <li>a model with mixins (X-04) gets their fields merged in, in order, before its own;</li>
  *   <li>a {@code money} field whose {@code currencyField} the model does not have (X-07) gets that
- *   field, a three-letter text, right after it.</li>
+ *   field, a three-letter text, right after it;</li>
+ *   <li>a bounded context with feature switches (X-06) gets the FeatureSetting aggregate: one row
+ *   per value set for a switch at a level (feature, level, owner, value), unique per
+ *   (feature, level, owner), with its admin screen.</li>
  * </ul>
  */
 @Service
@@ -48,6 +51,72 @@ public class ModelSugar {
         materializeCodeTables();
         materializeMixins();
         materializeCurrencies();
+        materializeFeatureSettings();
+    }
+
+    /** The id of the FeatureSetting aggregate of a bounded context (X-06). */
+    public static String featureSettingsIdOf(String boundedContextId) {
+        return "feature-settings-" + boundedContextId;
+    }
+
+    /** Whether this aggregate id is a context's FeatureSetting table. */
+    public boolean isFeatureSettings(String aggregateId) {
+        return aggregateId != null && aggregateId.startsWith("feature-settings-")
+                && repository.findById(aggregateId.substring("feature-settings-".length()), BoundedContextEntity.class).isPresent();
+    }
+
+    /** The feature switches a bounded context owns. */
+    public List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.FeatureSwitchEntity> featuresOf(String boundedContextId) {
+        return repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.FeatureSwitchEntity.class).stream()
+                .filter(f -> f.name() != null && !f.name().isBlank() && boundedContextId != null
+                        && boundedContextId.equals(f.boundedContextId()))
+                .toList();
+    }
+
+    private void materializeFeatureSettings() {
+        for (var bc : repository.findAllOfType(BoundedContextEntity.class)) {
+            if (featuresOf(bc.id()).isEmpty()) continue;
+            var id = featureSettingsIdOf(bc.id());
+            if (repository.findById(id, AggregateEntity.class).isPresent()) continue;
+            var modelId = "model-" + id;
+            var required = (java.util.function.Function<String, List<ModelFieldValidationEntity>>) name ->
+                    List.of(new ModelFieldValidationEntity("v-" + id + "-" + name, ModelFieldValidationType.NotEmpty, null));
+            var fields = List.of(
+                    setting(id, "feature", "Feature", 1, required.apply("feature")),
+                    setting(id, "level", "Level (GLOBAL, GROUP, UNIT, USER)", 2, List.of(
+                            new ModelFieldValidationEntity("v-" + id + "-level", ModelFieldValidationType.NotEmpty, null),
+                            new ModelFieldValidationEntity("v-" + id + "-level-p", ModelFieldValidationType.Pattern, "GLOBAL|GROUP|UNIT|USER"))),
+                    setting(id, "owner", "Group, unit or user", 3, List.of()),
+                    setting(id, "value", "Value", 4, List.of()));
+            repository.putTransient(new ModelEntity(modelId, "FeatureSetting", fields, List.of(), bc.projectId()));
+            var slug = bc.name() == null ? "context" : bc.name().toLowerCase().replaceAll("[^a-z0-9]", "");
+            repository.putTransient(AggregateEntity.builder()
+                    .id(id)
+                    .name("FeatureSetting")
+                    .modelId(modelId)
+                    .tableName(slug + "_feature_setting")
+                    .persistenceType(AggregatePersistenceType.JPA)
+                    .idType(AggregateIdType.LONG)
+                    .title("Feature settings")
+                    .description("The values feature switches take per level: the most specific one wins (user, unit, group, global).")
+                    .projectId(bc.projectId())
+                    .operations(List.of())
+                    .invariants(List.of())
+                    .valueObjectIds(List.of())
+                    .decisionIds(List.of())
+                    .uniqueKeys(List.of(List.of("feature", "level", "owner")))
+                    .build());
+            var aggregateIds = new ArrayList<>(bc.aggregateIds() != null ? bc.aggregateIds() : List.<String>of());
+            if (!aggregateIds.contains(id)) aggregateIds.add(id);
+            repository.putTransient(bc.toBuilder().aggregateIds(aggregateIds).build());
+        }
+    }
+
+    private static ModelFieldEntity setting(String id, String name, String label, int priority,
+                                            List<ModelFieldValidationEntity> validations) {
+        return new ModelFieldEntity("f-" + id + "-" + name, name, true, FieldDataType.string, null, false, null,
+                validations, null, null, label, priority, "feature".equals(name) ? Boolean.TRUE : null,
+                null, null, null, null, null, null, null);
     }
 
     /** Whether this aggregate id is a code table's (it has a list-of-values endpoint). */

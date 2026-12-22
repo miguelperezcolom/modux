@@ -133,7 +133,8 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("codeTables", "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}."),
             java.util.Map.entry("contentTypes", "Kinds of content the business keeps (a contract, a photo, a video): what is accepted, who sees it, how it may be shared. A file field holds one with contentTypeId."),
             java.util.Map.entry("contentStores", "Where contents are kept, by name; each deployment environment says what stands behind it (environments[].contentStores)."),
-            java.util.Map.entry("domains", "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create."));
+            java.util.Map.entry("domains", "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create."),
+            java.util.Map.entry("featureSwitches", "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen."));
 
     /** Schema for a single element type (e.g. {@link AggregateEntity}). */
     public JsonNode schemaFor(Class<?> type) {

@@ -5,6 +5,10 @@
 <#if aggregate.lifecycle??><#list safeFields as f><#if f.name == aggregate.lifecycle.stateField><#assign lcField = f></#if></#list></#if>
 <#function stateLiteral st><#if lcField?is_hash && lcField.type == "ValueObject"><#if lcField.isEnum><#return lcField.name?cap_first + "." + st><#else><#return "new " + lcField.name?cap_first + "(\"" + st + "\")"></#if><#else><#return "\"" + st + "\""></#if></#function>
 <#function stateText target><#if lcField?is_hash && lcField.type == "ValueObject"><#if lcField.isEnum><#return "(" + target + "." + lcField.name + " == null ? null : " + target + "." + lcField.name + ".name())"><#else><#return "(" + target + "." + lcField.name + " == null ? null : String.valueOf(" + target + "." + lcField.name + "))"></#if><#else><#return target + "." + lcField.name></#if></#function>
+<#-- a status flow defined by data (X-15): the states and/or the allowed moves come from code tables -->
+<#assign flow = (aggregate.lifecycle?? && aggregate.lifecycle.flow??)?then(aggregate.lifecycle.flow, "")>
+<#assign flowMoves = flow?is_hash && flow.transitions?? && lcField?is_hash>
+<#assign flowStates = flow?is_hash && flow.states?? && lcField?is_hash>
 <#assign hasDate = false><#assign hasTime = false><#assign hasDateTime = false><#assign hasBigDecimal = false>
 <#list safeFields as field><#if field.type == "Wrapper"><#if field.primitiveType == "date"><#assign hasDate = true></#if><#if field.primitiveType == "time"><#assign hasTime = true></#if><#if field.primitiveType == "datetime"><#assign hasDateTime = true></#if><#if field.primitiveType == "decimal"><#assign hasBigDecimal = true></#if></#if></#list>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case};
@@ -133,9 +137,15 @@ if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${st}"<#s
             "${aggregate.name} <#if uiEs>no se puede modificar en estado<#else>cannot be changed in state</#if> " + ${stateText("this")});
 }
 </#if>
+<#if flowMoves>
+var flowFrom = ${stateText("this")};
+</#if>
 <#list safeFields as field>
     this.${field.name}<#if field.type == "Entity">Id</#if> = ${field.name}<#if field.type == "Entity">Id</#if>;
 </#list>
+<#if flowMoves>
+checkFlow(flowFrom);
+</#if>
 checkInvariants();
 }
 </#if>
@@ -148,8 +158,10 @@ checkInvariants();
         /** «${operation.name}»: a lifecycle transition, nothing else. */
         public void ${operationName}() {
         check${operationNameCap}Preconditions();
+<@flowStart/>
 <@transitionGuard operation/>
 <@transitionMove operation/>
+<@flowEnd/>
 
         checkInvariants();
         }
@@ -158,10 +170,16 @@ checkInvariants();
         <#assign withInput = (operation.hasInput!false)>
         public void ${operationName}(${operationNameCap}${aggregate.name}Operation operation<#if withInput>, ${operationNameCap}${aggregate.name}Operation.Input input</#if>) {
         check${operationNameCap}Preconditions();
+<@flowStart/>
 <@transitionGuard operation/>
 
         operation.execute(new Default${aggregate.name}OperationContext()<#if withInput>, input</#if>);
+<#if withInput && (operation.flowTarget!"")?has_content && lcField?is_hash && lcField.type != "ValueObject">
+        // the generic change of status: to the state the input names, if the flow allows it
+        this.${lcField.name} = input.${operation.flowTarget}() == null ? null : String.valueOf(input.${operation.flowTarget}()).trim();
+</#if>
 <@transitionMove operation/>
+<@flowEnd/>
 
         checkInvariants();
         }
@@ -169,12 +187,14 @@ checkInvariants();
     <#else>
         public void ${operationName}() {
         check${operationNameCap}Preconditions();
+<@flowStart/>
 <@transitionGuard operation/>
 
         <#list operation.sets as setting>
             this.${setting.fieldName} = ${setting.value};
         </#list>
 <@transitionMove operation/>
+<@flowEnd/>
 
         checkInvariants();
         }
@@ -232,9 +252,27 @@ public boolean ${counter.countsMethod}() {
 }
 
 </#list>
+<#if flowMoves>
+/** A change of ${lcField.name} must be one of the active moves of «${flow.transitions.name}» (X-15). */
+private void checkFlow(String from) {
+    var to = ${stateText("this")};
+    if (!java.util.Objects.equals(from, to) && !${flow.className}.allowed(from, to)) {
+        throw ${project.packageName}.application.BusinessRuleException.conflict(
+                "${aggregate.name} <#if uiEs>no puede pasar de<#else>cannot go from</#if> " + from + " <#if uiEs>a<#else>to</#if> " + to);
+    }
+}
+
+</#if>
 private void checkInvariants() {
 <#if (aggregate.moneyFields![])?has_content>
     normalizeMoney();
+</#if>
+<#if flowStates>
+    // ${lcField.name} is one of the active states of «${flow.states.name}» (X-15)
+    if (${stateText("this")} != null && !${flow.className}.isState(${stateText("this")})) {
+        throw ${project.packageName}.application.BusinessRuleException.invalid(
+                "${lcField.name}: " + ${stateText("this")} + " <#if uiEs>no es un estado<#else>is not a state</#if>");
+    }
 </#if>
 <#list modeledChecks![] as check>
     // invariant: ${check.expression?replace("\n", " ")}
@@ -389,12 +427,42 @@ ${aggregate.name}.this.id = id;
 </#macro>
 <#macro transitionMove operation>
 <#if lcField?is_hash && (operation.transitions![])?has_content>
-        // lifecycle: where «${operation.name}» leaves it
+        // lifecycle: where «${operation.name}» leaves it<#if (operation.transitions?filter(t -> t.targets?size gt 1 || !t.open))?has_content> (the first transition whose guard holds)</#if>
         switch (stateBefore) {
 <#list operation.transitions as t>
+<#if t.targets?size == 1 && t.open>
             case "${t.from}" -> this.${lcField.name} = ${stateLiteral(t.to)};
+<#else>
+            case "${t.from}" -> {
+<#list t.targets as tg>
+<#if tg.guardJava?has_content>
+                <#if tg?index gt 0>} else </#if>if (${tg.guardJava}) { // guard: ${tg.guard}
+                    this.${lcField.name} = ${stateLiteral(tg.to)};
+<#else>
+                <#if tg?index gt 0>} else {<#else>{</#if>
+                    this.${lcField.name} = ${stateLiteral(tg.to)};
+</#if>
+</#list>
+<#if !t.open>
+                } else {
+                    throw ${project.packageName}.application.BusinessRuleException.conflict(
+                            "<#if uiEs>No se puede ${operation.name?uncap_first} en estado ${t.from} (requiere ${t.message?replace("; ", ", o ")})<#else>Cannot ${operation.name?uncap_first} in state ${t.from} (requires ${t.message?replace("; ", ", or ")})</#if>");
+</#if>
+                }
+            }
+</#if>
 </#list>
             default -> { }
         }
+</#if>
+</#macro>
+<#macro flowStart>
+<#if flowMoves>
+        var flowFrom = ${stateText("this")};
+</#if>
+</#macro>
+<#macro flowEnd>
+<#if flowMoves>
+        checkFlow(flowFrom);
 </#if>
 </#macro>

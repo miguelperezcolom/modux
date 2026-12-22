@@ -38,8 +38,8 @@ public final class OpenApiGatewayMapper {
 
     /**
      * Only the operations named in {@code only} — by operationId or as {@code METHOD /path} — and the
-     * models they reach (their bodies, and what those nest, transitively). Big specs (Oracle
-     * Hospitality's reservation API is ~2 MB) carry hundreds of operations an integration does not use.
+     * models they reach (their bodies, and what those nest, transitively). Big specs (a hotel PMS's
+     * reservation API can be ~2 MB) carry hundreds of operations an integration does not use.
      * Null or empty: everything. A name that matches no operation is an error, never skipped silently.
      */
     public static Result map(OpenAPI openApi, java.util.Collection<String> only) {
@@ -123,7 +123,7 @@ public final class OpenApiGatewayMapper {
             for (var prop : properties.entrySet()) {
                 var inline = inlineObject(prop.getValue());
                 if (inline != null) {
-                    // an object declared in place (OHIP: reservationProfiles: {type: object, properties: …}):
+                    // an object declared in place (a PMS spec: reservationProfiles: {type: object, properties: …}):
                     // a model of its own, named after where it is, so its fields are typed, not JSON text
                     var nested = uniqueName(name + pascalCase(prop.getKey()), nameToId);
                     nameToId.put(nested, modelId(nested));
@@ -397,7 +397,7 @@ public final class OpenApiGatewayMapper {
     }
 
     /**
-     * From the security schemes; a spec that declares none (Oracle Hospitality's) still shows its
+     * From the security schemes; a spec that declares none (some vendors' published specs) still shows its
      * credentials as headers: an {@code Authorization} header means a token, a key header is sent too.
      */
     private static AuthInfo inferAuth(OpenAPI openApi, java.util.Set<String> credentialHeaders) {

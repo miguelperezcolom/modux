@@ -1,0 +1,61 @@
+---
+# Feature switches per level (X-06): a library with branches. Deposits are asked for only where the
+# switch is on (the field shows and becomes required), the longest loan is a number per branch, a
+# renewal needs the renewals switch, and the kiosk field shows in kiosk mode. Pinned by
+# FeatureSwitchesGenerationTest.
+projects:
+- id: "library"
+  name: "Library"
+  outputPath: "out"
+  packageName: "com.example.library"
+  dbMigrationTool: Flyway
+  scope:
+    field: "branchId"
+    label: "Branch"
+  serviceIds: ["svc-library"]
+services:
+- id: "svc-library"
+  name: "Library"
+  port: 8091
+  moduleIds: ["mod-lending"]
+boundedContexts:
+- id: "bc-lending"
+  name: "Lending"
+  aggregateIds: ["agg-loan"]
+modules:
+- {id: "mod-lending", name: "Lending", boundedContextId: "bc-lending", main: true}
+featureSwitches:
+- {id: "fs-deposits", name: "deposits", boundedContextId: "bc-lending", type: "bool", defaultValue: "false", category: "Lending", description: "Ask for a deposit on every loan"}
+- {id: "fs-max-days", name: "maxLoanDays", boundedContextId: "bc-lending", type: "integer", defaultValue: "21", levels: ["GLOBAL", "UNIT"]}
+- {id: "fs-renewals", name: "renewals", boundedContextId: "bc-lending", type: "bool", defaultValue: "true"}
+- {id: "fs-mode", name: "checkoutMode", boundedContextId: "bc-lending", type: "choice", values: ["DESK", "KIOSK"], defaultValue: "DESK"}
+aggregates:
+- id: "agg-loan"
+  name: "Loan"
+  modelId: "model-loan"
+  persistenceType: "JPA"
+  idType: "LONG"
+  editable: true
+  operations:
+  - {id: "op-renew", name: "renew", type: "CUSTOM", preconditions: "feature('renewals')"}
+  invariants:
+  - id: "inv-days"
+    name: "LoanLength"
+    conditions:
+    - {id: "c-days", expression: "days <= feature('maxLoanDays')", errorMessage: "A loan is longer than this branch allows"}
+models:
+- id: "model-loan"
+  name: "Loan"
+  fields:
+  - {id: "f-l-member", name: "member", basicType: true, type: "string", validations: [{id: "v-l-member", type: "NotEmpty"}]}
+  - {id: "f-l-book", name: "bookCode", basicType: true, type: "string"}
+  - {id: "f-l-days", name: "days", basicType: true, type: "integer"}
+  - {id: "f-l-deposit", name: "deposit", basicType: true, type: "number", visibleWhen: "feature('deposits')", requiredWhen: "feature('deposits')"}
+  - {id: "f-l-kiosk", name: "kioskId", basicType: true, type: "string", visibleWhen: "feature('checkoutMode') == 'KIOSK'"}
+uiAdapters:
+- id: "app-library"
+  name: "Library"
+  title: "Library"
+  menuItems:
+  - {id: "mi-loans", label: "Loans", aggregateId: "agg-loan"}
+  - {id: "mi-settings", label: "Settings", aggregateId: "feature-settings-bc-lending"}

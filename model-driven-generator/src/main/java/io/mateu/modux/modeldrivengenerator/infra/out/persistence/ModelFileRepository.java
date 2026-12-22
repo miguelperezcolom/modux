@@ -58,7 +58,9 @@ public class ModelFileRepository implements ModelRepository {
                                     .withSystemValue(previous != null ? previous.systemValue() : null)
                                     .withReferenceAggregateId(previous != null ? previous.referenceAggregateId() : null)
                                     .withCurrencyField(previous != null ? previous.currencyField() : null)
-                                    .withContentTypeId(previous != null ? previous.contentTypeId() : null);
+                                    .withContentTypeId(previous != null ? previous.contentTypeId() : null)
+                                    .withConditions(previous != null ? previous.visibleWhen() : null,
+                                            previous != null ? previous.requiredWhen() : null);
                         })
                         .toList();
         var validationEntities = toValidationEntities(entity.getValidations());
