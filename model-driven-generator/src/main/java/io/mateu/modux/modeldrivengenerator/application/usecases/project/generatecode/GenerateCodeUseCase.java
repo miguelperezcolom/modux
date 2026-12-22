@@ -1540,6 +1540,9 @@ public class GenerateCodeUseCase {
             model.put("outputModel", outputModel != null ? fromJson(toJson(outputModel)) : null);
         }
 
+        if (fieldsOf(useCase.inputModelId()).stream().anyMatch(f -> f.type() == FieldDataType.array)) {
+            generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
         createFile(boundedContextDir, model, "usecase-command.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "Command.java");
@@ -2125,8 +2128,22 @@ public class GenerateCodeUseCase {
         model.put("trio", trioMap);
         var dir = "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug;
         createDir(boundedContextDir, dir);
+        if (((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields
+                && fields.stream().anyMatch(f -> f instanceof Map<?, ?> fm && "json".equals(fm.get("primitiveType")))) {
+            generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
         createFile(boundedContextDir, model, "crud-trio-command.ftl", dir + "/" + ucClass + "Command.java");
         createFile(boundedContextDir, model, "crud-trio-usecase.ftl", dir + "/" + ucClass + "UseCase.java");
+    }
+
+    /** What reads, in a command, a list that comes as a list or as its text. */
+    private void generateLenientJsonText(ProjectEntity project, BoundedContextEntity boundedContext,
+                                         String boundedContextDir, String boundedContextPackageDir) {
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/usecases");
+        createFile(boundedContextDir, new HashMap<>(Map.of("dtoPackage",
+                        project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.usecases")),
+                "gateway-lenient-json-text.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/application/usecases/LenientJsonText.java");
     }
 
     private Map<String, Object> enrichUseCaseMap(UseCaseEntity useCase) {
@@ -4462,6 +4479,7 @@ public class GenerateCodeUseCase {
                     continue;
                 }
                 map.put("method", "GET");
+                map.put("roles", rolesOfQuery(qs.id()));
             } else if (op.targetUseCaseId() != null && boundedContext.useCaseIds() != null
                     && boundedContext.useCaseIds().contains(op.targetUseCaseId())) {
                 var uc = repository.findById(op.targetUseCaseId(), UseCaseEntity.class).orElse(null);
@@ -4536,6 +4554,21 @@ public class GenerateCodeUseCase {
         return true;
     }
 
+    /**
+     * Who may ask for a query through an API: the roles drawn to it (nobody: it is open), and the
+     * system when an agent uses it too. It is checked at the door: a use case that reads the query on
+     * its way asks for its own roles.
+     */
+    private List<String> rolesOfQuery(String queryServiceId) {
+        var roles = new ArrayList<>(repository.findAllOfType(RoleEntity.class).stream()
+                .filter(r -> r.allowedQueryServiceIds().contains(queryServiceId) && r.name() != null && !r.name().isBlank())
+                .map(RoleEntity::name).distinct().toList());
+        if (!roles.isEmpty() && !roles.contains("SYSTEM")
+                && repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class).stream()
+                .anyMatch(a -> a.allowedQueryServiceIds().contains(queryServiceId))) roles.add("SYSTEM");
+        return roles;
+    }
+
     private void generateCrudApiController(ProjectEntity project, ServiceEntity service,
                                            BoundedContextEntity boundedContext, String boundedContextDir,
                                            String boundedContextPackageDir,
@@ -4560,6 +4593,7 @@ public class GenerateCodeUseCase {
                 read.put("qsClass", qsClass);
                 read.put("qsField", uncapitalize(qsClass));
                 read.put("rowType", rowType);
+                read.put("roles", rolesOfQuery(op.targetQueryServiceId()));
                 imports.add(pkg + "." + bcSlug + ".application.query." + qsClass);
                 imports.add(pkg + "." + bcSlug + ".application.query.dto." + rowType);
             } else if (op.targetUseCaseId() != null) {

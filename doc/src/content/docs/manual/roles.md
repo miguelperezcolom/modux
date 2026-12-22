@@ -34,6 +34,7 @@ its `allowedRoles` are written by hand, list `SYSTEM` among them.
 | **Name** | Role name (e.g. `ADMIN`, `BOOKING_MANAGER`, `READ_ONLY`) |
 | **Description** | What this role represents |
 | **Allowed use cases** | `allowedUseCaseIds`: what it may run |
+| **Allowed queries** | `allowedQueryServiceIds`: what it may ask for through an [API](/manual/apis/). A screen that lists the query does not check it |
 
 ## What gets generated
 

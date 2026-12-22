@@ -212,6 +212,14 @@ class TranslationGenerationTest {
         assertThat(findings(dir, "externalTableId: \"tbl-clientes\"", "externalTableId: \"tbl-otra\"")).anyMatch(m -> m.contains("no table 'tbl-otra'"));
     }
 
+    @Test
+    void a_command_takes_a_list_as_a_list_or_as_its_text(@TempDir Path out) throws Exception {
+        generate(out);
+
+        assertThat(file(out, "ApuntarEntradaCommand.java")).contains("usecases.LenientJsonText.class) String lineas");
+        assertThat(file(out, "application/usecases/LenientJsonText.java")).contains("context.readTree(parser).toString()");
+    }
+
     private List<String> findings(Path dir, String from, String to) throws Exception {
         var text = Files.readString(MODEL);
         assertThat(text).contains(from);

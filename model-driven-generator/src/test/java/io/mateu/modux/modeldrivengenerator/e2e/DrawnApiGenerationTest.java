@@ -50,6 +50,24 @@ class DrawnApiGenerationTest {
     }
 
     @Test
+    void a_query_only_answers_to_the_roles_drawn_to_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var text = Files.readString(MODEL);
+        var query = java.util.regex.Pattern.compile("targetQueryServiceId: \"([^\"]+)\"").matcher(text);
+        assertThat(query.find()).isTrue();
+        assertThat(text).doesNotContain("\nroles:");
+        var model = Files.writeString(dir.resolve("model.yaml"), text + "\nroles:\n- {id: \"role-ventas\", name: \"Ventas\", allowedQueryServiceIds: [\"" + query.group(1) + "\"]}\n");
+        try {
+            repository.loadFrom(model.toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+
+        assertThat(controller(out, "ventasread")).contains("PreAuthorize(\"hasAnyRole('Ventas')\")");
+        assertThat(controller(out, "ventaswrite")).doesNotContain("PreAuthorize");
+    }
+
+    @Test
     void a_query_searches_text_with_an_index_that_says_the_same(@TempDir Path out) throws Exception {
         repository.loadFrom(MODEL.toString());
         generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));

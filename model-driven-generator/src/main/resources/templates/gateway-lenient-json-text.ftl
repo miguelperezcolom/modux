@@ -1,9 +1,9 @@
 package ${dtoPackage};
 
 /**
- * Reads a text field of an external API leniently: a JSON string is its text, and anything else
- * the API sends where its spec gave no type (an object, an array) is kept as its JSON text — the
- * way modux carries values it does not model — instead of failing the whole answer.
+ * Reads a text field leniently: a JSON string is its text, and anything else that comes (an object,
+ * a list) is kept as its JSON text — the way modux carries what has no class of its own — instead of
+ * failing the whole message.
  */
 public class LenientJsonText extends tools.jackson.databind.ValueDeserializer<String> {
 

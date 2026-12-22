@@ -20,7 +20,7 @@ public record ${trio.className}Command(
 </#if>
 <#if withFields>
 <#list safeFields as field>
-    <@javaType field/> ${argName(field)}<#sep>,</#sep>
+    <#if (field.primitiveType!"") == "json">@tools.jackson.databind.annotation.JsonDeserialize(using = ${project.packageName}.${module.slug}.application.usecases.LenientJsonText.class) </#if><@javaType field/> ${argName(field)}<#sep>,</#sep>
 </#list>
 </#if>
 ) {

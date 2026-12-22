@@ -27,6 +27,9 @@ public class ${api.className}Controller {
 <#list operations as op>
 
     @${op.method?lower_case?cap_first}Mapping("${op.path}")
+<#if op.roles?has_content>
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${op.roles?map(r -> "'" + r + "'")?join(", ")})")
+</#if>
 <#if op.kind == "useCase">
 <#if op.trio == "create">
     public ResponseEntity<String> ${op.name}(@jakarta.validation.Valid @RequestBody ${op.command} command) {
