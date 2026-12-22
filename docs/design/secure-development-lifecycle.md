@@ -56,10 +56,10 @@ Numbers in brackets refer to the canonical top 10.
 | M2 | P0 | Protect `main` with a ruleset: required `CI`, CodeQL and dependency review; no force push; linear history [2] | owner | `gh api repos/miguelperezcolom/modux/branches/main/protection` returns the rules |
 | M3 ✅ | P0 | `release.yml`: move `contents: write` to the job that uploads assets [3] | us | Workflow-level `contents: read` |
 | M4 | P0 | Resolve the three "not reviewed yet" rows of the threat model (template output, webview rendering, file names written by the Maven plugin) with tests that fail without the mitigation | us | Rows show a mitigation and a test |
-| M5 | P1 | Trivy `config` and `fs` scans on PRs (Dockerfile, Helm chart, Compose and Terraform templates); image scan gate and cosign signature for the published image [7] | us | Required check; `cosign verify` documented |
+| M5 ◐ | P1 | Trivy `config` and `fs` scans on PRs (Dockerfile, Helm chart, Compose and Terraform templates); image scan gate and cosign signature for the published image [7] | us | Required check; `cosign verify` documented |
 | M6 | P1 | Adversarial-model test suite: models whose names, texts and expressions read as Java, SQL, YAML, HTML or paths; generated output must compile and stay inert | us | Suite in CI; part of the generated-code plan |
 | M7 | P1 | Fuzzing: the model loader (YAML), the importers (OpenAPI, AsyncAPI and the others in `manual/importers`), and the expression compilers, with Jazzer [10] | us | Nightly targets, corpus in repo |
-| M8 | P1 | Semgrep + SpotBugs/FindSecBugs, report-only then gate [6] | us | SARIF in code scanning |
+| M8 ◐ | P1 | Semgrep + SpotBugs/FindSecBugs, report-only then gate [6] | us | SARIF in code scanning |
 | M9 | P1 | Cut a release with the current `release.yml` and publish to Maven Central, so signatures, SBOM and provenance exist on a published version; then `SHA256SUMS` and SBOMs for the IntelliJ plugin and the editor bundle | us + owner (Central secrets) | `gh attestation verify` passes on the release assets |
 | M10 | P1 | Threat model per feature (template: [`threat-model-template.md`](threat-model-template.md)); a threat model of the generated applications in the SDL page [5] | us | Section in the SDL page |
 | M11 | P1 | Stored-XSS browser test for the editor (model content rendered in the graphical editor and webviews) | us | Playwright journey with a control |
@@ -93,4 +93,17 @@ Status of the items above as they land (newest last).
   the ruleset.
 - **2026-12-22 — workflow lint.** `workflow-lint.yml`: actionlint (shellcheck not enabled yet) and
   `.github/scripts/check-workflow-permissions.sh`, which fails when a workflow has no top-level `permissions:`.
+- **2026-12-22 — M8 and M5, report-only half.** `static-analysis.yml`: Semgrep (`p/java`, `p/owasp-top-ten`,
+  `p/secrets`) on pull requests and `main`; SpotBugs 4.10.5.0 + FindSecBugs 1.14.0 over the generator and the
+  Maven plugin on `main`, weekly and on demand (filters in `.github/spotbugs/`). `trivy.yml`: `trivy config`
+  (Dockerfile, Helm chart, Compose) and `trivy fs` (lock files, secrets; `pom.xml` skipped). SARIF to code
+  scanning; nothing gates yet. **Baseline** (local run, same versions and filters; Trivy at MEDIUM and above):
+  Semgrep **5** (Dependabot cool-down, one SHA-1 use), SpotBugs + FindSecBugs **41** (37 generator, 4 Maven plugin:
+  path and command construction, JDBC strings built from table names, regex DoS), Trivy config **0** (one LOW: no
+  `HEALTHCHECK`), Trivy fs **0**. To triage before the gate. The `Dockerfile` base image is pinned by digest and
+  Dependabot (`docker`) keeps it current; `release.yml` validates the Gradle wrapper jar before running it.
+- **2026-12-22 — code scanning (Scorecard).** Dismissed with reasons: the release job's `contents: write`, the
+  generated-project Dockerfile templates (digest pinning belongs to the generated-code plan), a sample script read as
+  download-and-run. Open and accepted for now: project-level checks (Fuzzing, CII Best Practices, Code-Review,
+  Vulnerabilities, SAST until this lands).
 
