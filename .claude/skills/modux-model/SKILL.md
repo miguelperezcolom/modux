@@ -107,6 +107,9 @@ The schema guards shape. These are the ones that break a model while still valid
    `scope.globalAggregateIds`. Do not add `branchId` to every model by hand. Which rows a user may
    see beyond that is an `accessPolicies` entry on the context
    (`resource.deskUser == subject.username or subject.hasRole('MANAGER')`): it is generated.
+   Event-sourced aggregates and child rows follow too. A read model is scoped only when its
+   model declares the scope field, so declare it there (the projection fills it in). The app's
+   header gets the scope selector for free.
 
 10. **A period is one `dateRange` field, not two dates.** `validity: dateRange` becomes
    `validityFrom`/`validityTo` columns, a `DateRange` value, a from ≤ to check and

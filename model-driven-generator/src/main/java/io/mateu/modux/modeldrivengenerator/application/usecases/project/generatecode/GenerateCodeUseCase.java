@@ -1248,7 +1248,8 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBRepository.java");
         }
         // which rows the caller may reach: its scope (tenancy) and the aggregate's access policies
-        if (!isEventSourced(aggregate) && (isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty())) {
+        // (an event-sourced one through its current-state snapshot)
+        if (isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty()) {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-access.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Access.java");
         }
@@ -3711,6 +3712,9 @@ public class GenerateCodeUseCase {
             }
         }
         model.put("dataAccess", dataAccessOf(project, null));
+        // rows of one scope (X-01): the read model declares the scope field and is not global
+        var rmScope = readModelScopeField(readModel);
+        if (rmScope != null) model.put("scopeField", rmScope);
 
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/query/readmodel");
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/query");
@@ -5615,6 +5619,8 @@ public class GenerateCodeUseCase {
             var historyModel = buildBaseModel(project, service, unit);
             historyModel.put("className", className);
             historyModel.put("aggregateName", aggregate.name());
+            // only the history of the rows the caller may reach (its scope, the access policies)
+            historyModel.put("guarded", isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty());
             historyModel.put("moduleSlug", moduleSlug);
             historyModel.put("slug", slug);
             historyModel.put("title", label);
@@ -5642,6 +5648,16 @@ public class GenerateCodeUseCase {
         // own class, so no app overwrites another.
         var homeClass = homeClassOf(service, adapter);
         model.put("homeClassName", homeClass);
+        // the scope the user works in, picked on the app's header (X-01): the scopes it is granted
+        var scopedUnit = deployedUnits(service).stream().filter(this::needsScopeContext).findFirst().orElse(null);
+        if (scopedUnit != null && scopeOf(project) != null) {
+            var selector = new HashMap<String, Object>(scopeMap(scopeOf(project)));
+            selector.put("className", homeClass + "ScopeOptions");
+            selector.put("moduleSlug", boundedContextSlug(scopedUnit.name()));
+            model.put("scopeSelector", selector);
+            createFile(appDir, model, "scope-options.ftl",
+                    "src/main/java/" + packageDir + "/infra/in/ui/" + homeClass + "ScopeOptions.java");
+        }
         createFile(appDir, model, "ui-adapter-home.ftl",
                 "src/main/java/" + packageDir + "/infra/in/ui/" + homeClass + ".java");
     }
@@ -7828,13 +7844,25 @@ public class GenerateCodeUseCase {
                 ? io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScopeEntity.builder().build() : null;
     }
 
+    /**
+     * The scope field of a read model's rows (X-01): the project's scope field when the read model
+     * declares it and is not listed as global; null when its rows are visible to every scope.
+     */
+    private String readModelScopeField(ReadModelEntity readModel) {
+        var scope = scopeOf(currentProject);
+        if (scope == null || readModel == null || scope.globalAggregateIds().contains(readModel.id())) return null;
+        var model = readModel.modelId() == null ? null : repository.findById(readModel.modelId(), ModelEntity.class).orElse(null);
+        if (model == null || model.fields() == null) return null;
+        var field = scope.fieldOrDefault();
+        return model.fields().stream().anyMatch(f -> field.equals(f.name()) && f.basicType()) ? field : null;
+    }
+
     /** Whether the aggregate's rows belong to a scope: the project has one and it is not a global table. */
     private boolean isScoped(AggregateEntity aggregate) {
         var scope = scopeOf(currentProject);
         return scope != null && aggregate != null && !scope.globalAggregateIds().contains(aggregate.id())
                 // the feature settings hold every level (global, group, unit, user): not one scope's rows
-                && !modelSugar.isFeatureSettings(aggregate.id())
-                && !isEventSourced(aggregate);
+                && !modelSugar.isFeatureSettings(aggregate.id());
     }
 
     /** The access policies declared for this aggregate, in any bounded context. */
@@ -7851,8 +7879,10 @@ public class GenerateCodeUseCase {
         return (boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.<String>of()).stream()
                 .map(id -> repository.findById(id, AggregateEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
-                .filter(a -> !isEventSourced(a))
-                .anyMatch(a -> isScoped(a) || !accessPoliciesOf(a).isEmpty());
+                .anyMatch(a -> isScoped(a) || !accessPoliciesOf(a).isEmpty())
+                || (boundedContext.readModelIds() != null ? boundedContext.readModelIds() : List.<String>of()).stream()
+                        .map(id -> repository.findById(id, ReadModelEntity.class).orElse(null))
+                        .anyMatch(rm -> rm != null && readModelScopeField(rm) != null);
     }
 
     private Map<String, Object> scopeMap(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScopeEntity scope) {
@@ -7889,8 +7919,8 @@ public class GenerateCodeUseCase {
             map.put("scope", scope);
         }
         var policies = new ArrayList<Map<String, Object>>();
-        // an event-sourced aggregate is read and written through its event store: not covered yet
-        for (var p : isEventSourced(aggregate) ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AccessPolicyEntity>of() : accessPoliciesOf(aggregate)) {
+        // an event-sourced aggregate is checked on its current-state snapshot, like any other row
+        for (var p : accessPoliciesOf(aggregate)) {
             var java = AccessPolicyExpression.toJava(p.expression(), getters);
             if (java.isEmpty()) {
                 log.warn("Access policy '{}' of {} is not understood ({}): its rows are denied until it is rewritten.",

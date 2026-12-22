@@ -36,12 +36,22 @@ public class ${className} extends Crud<
             @Label("<#if uiEs>Estado<#else>State</#if>") String state) {}
 
     final ${aggregateName}EventStore events;
+<#if guarded!false>
+    /** Only the history of the aggregates the caller may reach (its scope, the access policies). */
+    final ${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}EntityRepository current;
+    final ${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}Access access;
+</#if>
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
         var text = request.searchText() == null ? "" : request.searchText().trim();
+<#if guarded!false>
+        var reachable = current.findAll().stream().filter(access::visible)
+                .map(e -> String.valueOf(e.getId())).collect(java.util.stream.Collectors.toSet());
+</#if>
         return ListingData.of(events.findAll().stream()
-                .filter(e -> text.isEmpty() || text.equals(e.getAggregateId()))
+                .filter(e -> text.isEmpty() || text.equals(e.getAggregateId()))<#if guarded!false>
+                .filter(e -> reachable.contains(e.getAggregateId()))</#if>
                 .sorted(Comparator.comparing((${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}EventEntity e) ->
                                 parse(e.getAggregateId()))
                         .thenComparing(e -> e.getSequenceNumber()))
