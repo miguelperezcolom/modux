@@ -4072,6 +4072,11 @@ public class GenerateCodeUseCase {
                                             String boundedContextPackageDir,
                                             io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
         var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name());
+        var version = api.version() == null || api.version().isBlank() ? ""
+                : "v" + api.version().trim().toLowerCase().replaceFirst("^v", "").replaceAll("[^a-z0-9.-]", "");
+        // PedidosV2, unless its name says it already
+        var suffix = version.isEmpty() ? "" : "V" + version.substring(1).replaceAll("[^a-z0-9]", "_");
+        var apiClass = toTypeName(api.name()).endsWith(suffix) ? toTypeName(api.name()) : toTypeName(api.name()) + suffix;
         var operations = new ArrayList<Map<String, Object>>();
         var services = new java.util.LinkedHashMap<String, String>();
         var methods = new java.util.HashSet<String>();
@@ -4079,7 +4084,8 @@ public class GenerateCodeUseCase {
                 ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiOperationEntity>of() : api.operations()) {
             var map = new HashMap<String, Object>();
             var path = op.path() == null || op.path().isBlank() ? "/" + snakeCase(toTypeName(op.name())).replace('_', '-') : op.path();
-            map.put("path", path.startsWith("/") ? path : "/" + path);
+            path = path.startsWith("/") ? path : "/" + path;
+            map.put("path", version.isEmpty() || path.startsWith("/" + version + "/") ? path : "/" + version + path);
             if (op.targetQueryServiceId() != null && !op.targetQueryServiceId().isBlank()) {
                 var qs = repository.findById(op.targetQueryServiceId(), QueryServiceEntity.class).orElse(null);
                 if (qs == null || !boundedContext.id().equals(qs.boundedContextId())) continue;
@@ -4115,13 +4121,24 @@ public class GenerateCodeUseCase {
         if (operations.isEmpty()) return;
         Map<String, Object> model = buildBaseModel(project, service, boundedContext);
         // a context may serve part of an API and another one the rest, in the same service
-        model.put("api", Map.of("className", toTypeName(api.name()), "name", api.name(),
-                "bean", boundedContextSlug(boundedContext.name()) + toTypeName(api.name()) + "Controller"));
+        model.put("api", Map.of("className", apiClass, "name", api.name(),
+                "bean", boundedContextSlug(boundedContext.name()) + apiClass + "Controller", "sunset", sunsetOf(api)));
         model.put("operations", operations);
         model.put("services", services);
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
         createFile(boundedContextDir, model, "drawn-api-controller.ftl",
-                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + toTypeName(api.name()) + "Controller.java");
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + apiClass + "Controller.java");
+    }
+
+    /** When the API is withdrawn, as the Sunset header says it (RFC 8594); empty when nobody said. */
+    private String sunsetOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        if (api.sunsetDate() == null || api.sunsetDate().isBlank()) return "";
+        try {
+            return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                    java.time.LocalDate.parse(api.sunsetDate().trim()).atStartOfDay(java.time.ZoneOffset.UTC));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("API " + api.name() + ": sunsetDate '" + api.sunsetDate() + "' is not a date (2027-06-30)");
+        }
     }
 
     /** What answers a query: the read model of this context with the shape of its rows, or its aggregate. */

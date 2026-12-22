@@ -24,19 +24,26 @@ public record ApiEntity(
         List<ApiOperationImplementationEntity> operationImplementations
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /**
+         * The version it is served as ("2" or "v2"): it goes before every path, so two versions of an
+         * API (two elements) live side by side. Null = the paths as they are written.
+         */
+        String version,
+        /** The day this version stops being served (ISO date): callers are told in every answer. */
+        String sunsetDate
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-publishedByExternalSystemId callers and stores). */
     public ApiEntity(String id, String name, String description,
                      List<ApiOperationEntity> operations) {
-        this(id, name, description, operations, null, List.of(), List.of(), null);
+        this(id, name, description, operations, null, List.of(), List.of(), null, null, null);
     }
 
     /** Backward-compatible constructor (pre-implementedByBoundedContextIds callers and stores). */
     public ApiEntity(String id, String name, String description,
                      List<ApiOperationEntity> operations, String publishedByExternalSystemId) {
-        this(id, name, description, operations, publishedByExternalSystemId, List.of(), List.of(), null);
+        this(id, name, description, operations, publishedByExternalSystemId, List.of(), List.of(), null, null, null);
     }
 
     /** Backward-compatible constructor (pre-operationImplementations callers and stores). */
@@ -44,7 +51,7 @@ public record ApiEntity(
                      List<ApiOperationEntity> operations, String publishedByExternalSystemId,
                      List<String> implementedByBoundedContextIds) {
         this(id, name, description, operations, publishedByExternalSystemId,
-                implementedByBoundedContextIds, List.of(), null);
+                implementedByBoundedContextIds, List.of(), null, null, null);
     }
 
     public List<ApiOperationEntity> operations() {

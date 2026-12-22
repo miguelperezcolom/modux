@@ -49,9 +49,35 @@ class DrawnApiGenerationTest {
                         "@PathVariable(\"id\") String id", ".getById(id)");
     }
 
+    @Test
+    void two_versions_live_side_by_side_and_the_old_one_says_when_it_goes(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var text = Files.readString(MODEL);
+        var api = text.substring(text.indexOf("- id: \"api-pedidos\""));
+        var end = java.util.regex.Pattern.compile("(?m)^(#|[a-zA-Z]+:)").matcher(api);
+        if (end.find()) api = api.substring(0, end.start());
+        var name = "  name: \"PedidosAPI\"\n";
+        var v1 = api.replace(name, name + "  version: \"1\"\n  sunsetDate: \"2027-06-30\"\n");
+        var v2 = api.replace("\"api-pedidos\"", "\"api-pedidos-2\"").replace("\"aop-", "\"aop2-").replace(name, name + "  version: \"v2\"\n");
+        var model = Files.writeString(dir.resolve("model.yaml"), text.replace(api, v1 + v2));
+        try {
+            repository.loadFrom(model.toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+
+        assertThat(controller(out, "ventasread", "PedidosAPIV1")).contains("@GetMapping(\"/v1/pedidos\")", "class PedidosAPIV1Controller",
+                "response.setHeader(\"Sunset\", \"Wed, 30 Jun 2027 00:00:00 GMT\")");
+        assertThat(controller(out, "ventasread", "PedidosAPIV2")).contains("@GetMapping(\"/v2/pedidos/{id}\")").doesNotContain("Sunset");
+    }
+
     private static String controller(Path out, String context) throws Exception {
+        return controller(out, context, "PedidosAPI");
+    }
+
+    private static String controller(Path out, String context, String api) throws Exception {
         try (var files = Files.walk(out)) {
-            var file = files.filter(f -> f.endsWith("infra/in/rest/PedidosAPIController.java") && f.toString().contains("/" + context + "/"))
+            var file = files.filter(f -> f.endsWith("infra/in/rest/" + api + "Controller.java") && f.toString().contains("/" + context + "/"))
                     .findFirst().orElseThrow(() -> new AssertionError("no controller in " + context));
             return Files.readString(file);
         }

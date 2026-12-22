@@ -16,6 +16,14 @@ public class ${api.className}Controller {
 <#list services as type, field>
     final ${type} ${field};
 </#list>
+<#if api.sunset?has_content>
+
+    /** This version is going away: every answer says when. */
+    @ModelAttribute
+    void announceSunset(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Sunset", "${api.sunset}");
+    }
+</#if>
 <#list operations as op>
 
     @${op.method?lower_case?cap_first}Mapping("${op.path}")

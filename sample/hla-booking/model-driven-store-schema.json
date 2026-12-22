@@ -343,6 +343,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'publishedByExternalSystem' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sunsetDate" : {
+          "type" : "string"
+        },
+        "version" : {
+          "type" : "string"
         }
       },
       "required" : [ "id" ],
@@ -3432,7 +3438,7 @@
         },
         "type" : {
           "type" : "string",
-          "examples" : [ "CUSTOM", "AUTO" ]
+          "examples" : [ "CUSTOM", "AUTO", "CREATE" ]
         }
       },
       "required" : [ "id" ],
