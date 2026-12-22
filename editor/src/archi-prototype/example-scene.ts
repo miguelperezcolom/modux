@@ -83,7 +83,7 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   adapter: 'plug', saga: 'process', projector: 'readmodel', scheduler: 'clock',
   // Catalog-only kinds: no palette tool (they are reached from the catalog tree), but a view can show them.
   'query-service': 'am-service', model: 'am-object', system: 'am-component',
-  enum: 'am-object', 'code-table': 'am-object', document: 'am-object', transformation: 'flow', 'custom-code': 'gear',
+  enum: 'am-object', 'code-table': 'am-object', 'feature-switch': 'gear', document: 'am-object', transformation: 'flow', 'custom-code': 'gear',
   ui: 'interface', 'ui-shell': 'am-component', mockup: 'interface', 'button-group': 'field',
   url: 'interface', 'dns-domain': 'am-deployment',
   'content-type': 'am-object', 'content-store': 'am-deployment',

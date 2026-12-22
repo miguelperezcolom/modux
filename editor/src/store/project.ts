@@ -45,7 +45,7 @@ export function projectedTypes(): string[] {
     'valueObjects', 'useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
     'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'roles', 'externalSystems', 'systems', 'cdcs',
     'notes', 'areas', 'urls', 'views', 'apis', 'proxyApis', 'queryServices', 'projections',
-    'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables',
+    'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables', 'featureSwitches',
     ...UI_PROJECTED_TYPES,
     ...ORCHESTRATION_PROJECTED_TYPES,
     ...CATALOG_PROJECTED_TYPES,
@@ -147,6 +147,13 @@ export function project(store: ModelStore): ModuxModel {
       url: str(s.url),
       designSystem: str(s.designSystem),
       serviceIds: asList(s.serviceIds),
+    })),
+    featureSwitches: store.all('featureSwitches').map((f) => ({
+      id: f.id,
+      name: name(f),
+      boundedContextId: str(f.boundedContextId),
+      type: str(f.type),
+      defaultValue: f.defaultValue === undefined || f.defaultValue === null ? undefined : String(f.defaultValue),
     })),
     codeTables: store.all('codeTables').map((c) => ({
       id: c.id,

@@ -90,6 +90,9 @@ export const SURFACE_COMMANDS: Record<string, Handler> = {
   'add-code-table': add({ type: 'codeTables', init: (c) => ({ boundedContextId: c.boundedContextId ?? null, fields: [] }) }),
   'remove-code-table': remove({ type: 'codeTables' }),
 
+  'add-feature-switch': add({ type: 'featureSwitches', init: (c) => ({ boundedContextId: c.boundedContextId ?? null, type: 'bool' }) }),
+  'remove-feature-switch': remove({ type: 'featureSwitches' }),
+
   'add-enum-value': (store, command) => {
     const list = mustGet(store, 'enums', command.id, 'store.kind.enum');
     const value = text(command.name);

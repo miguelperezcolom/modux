@@ -64,6 +64,7 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'enum': { type: 'enums' },
   'ui-shell': { type: 'uiShells' },
   'dns-domain': { type: 'domains' },
+  'feature-switch': { type: 'featureSwitches' },
   'code-table': { type: 'codeTables' },
   'document': { type: 'documents' },
   'mockup': { type: 'mockups' },

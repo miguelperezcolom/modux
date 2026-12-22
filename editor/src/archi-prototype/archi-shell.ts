@@ -68,6 +68,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'read-model', defaultName: 'Read model', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'model', defaultName: 'Modelo', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'code-table', defaultName: 'Tabla de códigos', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'feature-switch', defaultName: 'Interruptor', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'document', defaultName: 'Documento', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'content-type', defaultName: 'Tipo de contenido', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'policy', defaultName: 'Policy', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
@@ -142,7 +143,7 @@ const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   'content-type': 'archi.element.contentType', 'content-store': 'archi.element.contentStore',
   model: 'archi.element.model', 'query-service': 'archi.element.queryService', ui: 'archi.element.ui', 'ui-shell': 'archi.element.uiShell',
   mockup: 'archi.element.mockup', 'button-group': 'archi.element.buttonGroup', 'custom-code': 'archi.element.customCode',
-  'code-table': 'archi.element.codeTable', document: 'archi.element.document', notification: 'archi.element.notification',
+  'code-table': 'archi.element.codeTable', 'feature-switch': 'archi.element.featureSwitch', document: 'archi.element.document', notification: 'archi.element.notification',
   transformation: 'archi.element.transformation', url: 'archi.element.url', 'dns-domain': 'archi.element.domain',
   group: 'archi.element.group', note: 'archi.element.note',
 };
@@ -212,6 +213,7 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   'custom-code': (id, name) => ({ kind: 'add-custom-code', id, name }),
   model: (id, name) => ({ kind: 'add-model', id, name }),
   transformation: (id, name) => ({ kind: 'add-transformation', id, name }),
+  'feature-switch': (id, name) => ({ kind: 'add-feature-switch', id, name }),
   'code-table': (id, name) => ({ kind: 'add-code-table', id, name }),
   service: (id, name) => ({ kind: 'add-domain-service', id, name }),
   url: (id, name) => ({ kind: 'add-url', id, name }),
@@ -255,7 +257,7 @@ function catalogKindLabel(kind: string): string {
 /** Palette kind → store type, for a freshly minted element that is not in the projection yet. */
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
   aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
-  scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'content-type': 'contentTypes',
+  scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
   ui: 'uis', 'ui-app': 'uiAdapters',
 };
 
@@ -284,7 +286,7 @@ const RENAME_TYPE: Record<string, string> = {
   event: 'domain-event', policy: 'use-case', scheduler: 'scheduled-trigger',
   'content-type': 'content-type', 'content-store': 'content-store',
   model: 'model', 'query-service': 'query-service', service: 'domain-service', ui: 'ui', 'ui-shell': 'ui-shell', mockup: 'mockup',
-  'button-group': 'button-group', 'custom-code': 'custom-code', 'code-table': 'code-table', document: 'document',
+  'button-group': 'button-group', 'custom-code': 'custom-code', 'code-table': 'code-table', 'feature-switch': 'feature-switch', document: 'document',
   notification: 'notification', note: 'note', group: 'area', area: 'area', transformation: 'transformation', url: 'url', 'dns-domain': 'dns-domain',
 };
 

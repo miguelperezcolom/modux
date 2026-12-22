@@ -991,6 +991,8 @@ export interface ModuxModel {
   domains?: DomainRef[];
   /** The page a person opens, federating the UIs of several services. */
   uiShells?: UiShellRef[];
+  /** Settings per level (everybody, a group, a unit, a user) that rules and forms read. */
+  featureSwitches?: { id: string; name: string; boundedContextId?: string; type?: string; defaultValue?: string }[];
   /** Tables of codes (countries, reasons): data somebody maintains. */
   codeTables?: { id: string; name: string; boundedContextId?: string; fields?: { id: string; name: string; type?: string }[] }[];
   relations: ContextMapRelation[];

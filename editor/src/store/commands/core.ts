@@ -76,6 +76,7 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string; field?: string }> = {
   contentTypes: {},
   uis: {},
   codeTables: {},
+  featureSwitches: {},
   uiAdapters: { list: 'uiAdapterIds' },
   documents: { field: 'ownerBoundedContextId' },
   notifications: { field: 'ownerBoundedContextId' },

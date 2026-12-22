@@ -1178,6 +1178,8 @@ export type ModuxCommand =
   | { kind: 'remove-domain-record'; id: string; index: number }
   | { kind: 'add-code-table'; id: string; name: string; boundedContextId?: string }
   | { kind: 'remove-code-table'; id: string }
+  | { kind: 'add-feature-switch'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-feature-switch'; id: string }
   | { kind: 'add-enum-value'; id: string; name: string }
   | { kind: 'remove-enum-value'; id: string; valueId: string }
   | { kind: 'set-model-field-content-type'; modelId: string; fieldId: string; contentTypeId?: string | null }

@@ -63,6 +63,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   'content-type': 'DataObject',
   enum: 'DataObject',
   'code-table': 'DataObject',
+  'feature-switch': 'DataObject',
   document: 'DataObject',
   transformation: 'ApplicationFunction',
   'custom-code': 'ApplicationFunction',

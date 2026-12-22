@@ -153,6 +153,8 @@ export function detailRows(m: ModuxModel, id: string): string[] {
   if (ent) return fieldRows(m, ent.modelId);
   const list = find(m.enums);
   if (list) return (list.values ?? []).map((v) => v.name);
+  const flag = find(m.featureSwitches);
+  if (flag) return [`${flag.type ?? 'bool'}${flag.defaultValue === undefined ? '' : ` = ${flag.defaultValue}`}`];
   const table = find(m.codeTables);
   if (table) return (table.fields ?? []).map((f) => (f.type ? `${f.name}: ${f.type}` : f.name));
   const page = find(m.pages);

@@ -37,6 +37,7 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'models', kind: 'model' },
   { field: 'enums', kind: 'enum' },
   { field: 'codeTables', kind: 'code-table' },
+  { field: 'featureSwitches', kind: 'feature-switch' },
   { field: 'transformations', kind: 'transformation' },
   { field: 'documents', kind: 'document' },
   { field: 'uis', kind: 'ui' },
@@ -94,7 +95,7 @@ const CONTEXT_TYPE_OF: Record<string, string> = {
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
   scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
-  uis: 'uis', codeTables: 'codeTables', uiApps: 'uiAdapters', documents: 'documents', notifications: 'notifications',
+  uis: 'uis', codeTables: 'codeTables', featureSwitches: 'featureSwitches', uiApps: 'uiAdapters', documents: 'documents', notifications: 'notifications',
 };
 
 /**
@@ -112,7 +113,7 @@ const RENAME_TYPE_OF: Record<string, string> = {
   domainEvents: 'domain-event', applicationEvents: 'application-event', integrationEvents: 'integration-event',
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
   scheduledTriggers: 'scheduled-trigger', contentTypes: 'content-type', contentStores: 'content-store',
-  uis: 'ui', uiShells: 'ui-shell', urls: 'url', domains: 'dns-domain', areas: 'area', codeTables: 'code-table', documents: 'document',
+  uis: 'ui', uiShells: 'ui-shell', urls: 'url', domains: 'dns-domain', areas: 'area', codeTables: 'code-table', featureSwitches: 'feature-switch', documents: 'document',
   mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation',
 };
 
@@ -134,7 +135,7 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
       put({ id: el.id, kind: field === 'looseUseCases' ? useCaseKind(el, kind) : kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[field], contextType: CONTEXT_TYPE_OF[field] });
   }
   const own = (id: string, contextId?: string) => { const e = byId.get(id); if (e && contextId) e.ownerId = contextId; };
-  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.modules ?? [])]) own(a.id, a.boundedContextId);
+  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? [])]) own(a.id, a.boundedContextId);
   for (const d of [...(m.documents ?? []), ...(m.notifications ?? []), ...(m.processes ?? []), ...(m.etlFlows ?? [])]) own(d.id, d.ownerBoundedContextId);
   for (const bc of m.boundedContexts ?? []) for (const id of bc.uiAppIds ?? []) own(id, bc.id);
   for (const bc of m.boundedContexts ?? []) {

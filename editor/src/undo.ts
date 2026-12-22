@@ -91,6 +91,8 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         return [{ kind: 'remove-ui-shell', id: c.id }];
       case 'add-domain':
         return [{ kind: 'remove-domain', id: c.id }];
+      case 'add-feature-switch':
+        return [{ kind: 'remove-feature-switch', id: c.id }];
       case 'add-code-table':
         return [{ kind: 'remove-code-table', id: c.id }];
       case 'add-mockup':
