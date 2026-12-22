@@ -1,4 +1,5 @@
 id: enum-estado-socio
+name: EstadoSocio
 values:
   - {id: ACTIVO, name: ACTIVO}
   - {id: SUSPENDIDO, name: SUSPENDIDO}

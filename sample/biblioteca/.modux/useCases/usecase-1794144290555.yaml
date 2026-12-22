@@ -3,7 +3,6 @@ name: DevolverLibro
 title: Devolver un libro
 exposedAsUi: true
 description: El socio devuelve el libro en el mostrador.
-transactional: true
 inputModelId: model-devolver-libro
 outputModelId: model-libro-devuelto
 steps:

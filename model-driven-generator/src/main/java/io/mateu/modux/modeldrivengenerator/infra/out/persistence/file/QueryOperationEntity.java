@@ -7,7 +7,8 @@ public record QueryOperationEntity(
         String name,
         String description,
         String inputModelId,
-        String outputModelId,
+        /** {@code responseModelId}: what the editor wrote in the listing of an aggregate up to 0.6.8. */
+        @com.fasterxml.jackson.annotation.JsonAlias("responseModelId") String outputModelId,
         QueryCardinality cardinality,
         /**
          * Group the rows by this field of the read model: one row per value, with how many rows it

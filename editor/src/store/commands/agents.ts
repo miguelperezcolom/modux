@@ -300,7 +300,6 @@ export const AGENT_COMMANDS: Record<string, Handler> = {
       !(w.operationId === command.operationId && w.boundedContextId === command.boundedContextId));
     store.patch('apis', api.id, {
       operationImplementations: [...kept, {
-        id: `${command.operationId}@${command.boundedContextId}`,
         operationId: command.operationId,
         boundedContextId: command.boundedContextId,
         useCaseId: command.targetUseCaseId ?? null,

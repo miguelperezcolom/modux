@@ -1,6 +1,5 @@
 id: uc-crearAggregate-1794138423702
 name: CrearLibro
-transactional: true
 inputModelId: model-aggregate-1794138423702
 steps:
   - id: step-save

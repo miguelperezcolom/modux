@@ -1,7 +1,6 @@
 id: usecase-1794145713045
 name: RegistrarAviso
 description: Cuando un préstamo se retrasa, deja constancia del aviso al socio y lo envía.
-transactional: true
 inputModelId: model-prestamo-retrasado
 steps:
   - id: step-registrar

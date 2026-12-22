@@ -14,7 +14,8 @@ public record ModelFieldEntity(
         boolean basicType,
         FieldDataType type,
         String modelId,
-        @JsonProperty("enum") boolean isEnum,
+        /** {@code isEnum}: what the editor wrote up to 0.6.8. */
+        @JsonProperty("enum") @com.fasterxml.jackson.annotation.JsonAlias("isEnum") boolean isEnum,
         String enumId,
         List<ModelFieldValidationEntity> validations,
         /** Privacy classification; null/NONE when the field carries no personal data. */

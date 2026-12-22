@@ -172,7 +172,7 @@ function viewmodelFields(store: ModelStore, page: Element): ModuxModel['pages'] 
 /** What the designer shows as a field's type: its basic type, or what kind of reference it is. */
 function fieldType(field: Element): string {
   if (field.basicType) return String(field.type ?? 'string');
-  if (field.isEnum) return 'ENUM';
+  if (field.enum || field.isEnum) return 'ENUM';
   return 'MODEL';
 }
 

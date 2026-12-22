@@ -360,6 +360,7 @@ export class ModuxArchiIde extends LitElement {
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell
         .model=${this.model}
+        .store=${this.store}
         .view=${{ members: this.members }}
         .viewId=${this.doc.viewId}
         @modux-command=${this.onCommand}

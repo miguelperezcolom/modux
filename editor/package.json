@@ -14,7 +14,8 @@
     "build": "tsc --noEmit && vitest run && vite build",
     "copy": "npm run build && mkdir -p ../model-driven-generator/src/main/resources/static/modux-editor && cp dist/*.js ../model-driven-generator/src/main/resources/static/modux-editor/ && (cp dist/*.js ../model-driven-generator/target/classes/static/modux-editor/ 2>/dev/null || true)",
     "preview": "vite preview",
-    "test": "vitest run"
+    "test": "vitest run",
+    "e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "dependencies": {
     "d3-selection": "^3.0.0",
@@ -27,6 +28,7 @@
     "@types/d3-selection": "^3.0.11",
     "@types/d3-zoom": "^3.0.8",
     "@types/node": "^22.20.1",
+    "playwright-core": "^1.66.1",
     "typescript": "^5.7.0",
     "vite": "^6.4.6",
     "vitest": "^4.1.12"

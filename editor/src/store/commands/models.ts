@@ -100,14 +100,14 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
         return {
           ...cleared,
           basicType: true,
-          isEnum: false,
+          enum: false,
           type: command.targetId ? command.targetId : (field.type ?? 'string'),
         };
       }
       return {
         ...cleared,
         basicType: false,
-        isEnum: kind === 'enum',
+        enum: kind === 'enum',
         [ref]: command.targetId ?? null,
       };
     });

@@ -915,6 +915,26 @@ export type ModuxCommand =
       name: string;
     }
   | {
+      /** Any field the model has, wherever it is (see `store/schema.ts`). `type`: the store's. */
+      kind: 'set-element-field';
+      type: string;
+      id: string;
+      path: (string | number)[];
+      value: unknown;
+    }
+  | {
+      /** Any type of element; the ones in the palette have their own command, which also wires them. */
+      kind: 'add-element';
+      type: string;
+      id: string;
+      name?: string;
+    }
+  | {
+      kind: 'remove-element';
+      type: string;
+      id: string;
+    }
+  | {
       kind: 'add-flow';
       id: string;
       name: string;

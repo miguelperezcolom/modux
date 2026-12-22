@@ -1493,18 +1493,22 @@ export class ModuxCanvas extends LitElement {
         const p = this.toScene(e);
         this._pendingLink = { sourceId: node.id, x: p.x, y: p.y };
         this.startConnectTracking();
-      } else if (node.id !== this._connectSource) {
-        const src = this.nodeById(this._connectSource)!;
-        const rel = this.tool.rel;
-        const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
-        this.emit(ok ? 'connect-committed' : 'connect-rejected', {
-          sourceId: this._connectSource, targetId: node.id, rel, x: e.clientX, y: e.clientY,
-        });
-        this.endConnectTracking();
-      }
+      } else if (node.id !== this._connectSource) this.connectTo(node, e);
       return true;
     }
     return false;
+  }
+
+  /** The line being traced ends in `node`. */
+  private connectTo(node: SceneNode, e: PointerEvent): void {
+    if (this.tool.kind !== 'connect') return;
+    const src = this.nodeById(this._connectSource)!;
+    const rel = this.tool.rel;
+    const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
+    this.emit(ok ? 'connect-committed' : 'connect-rejected', {
+      sourceId: src.id, targetId: node.id, rel, x: e.clientX, y: e.clientY,
+    });
+    this.endConnectTracking();
   }
 
   private startConnectTracking(): void {
@@ -1515,9 +1519,18 @@ export class ModuxCanvas extends LitElement {
       this._toolHover = this.nodeIdAt(ev);
     };
     window.addEventListener('pointermove', this._connectMove);
+    // click and click, or drag from one to the other: released on the source, the second click is awaited
+    this._connectUp = (ev: PointerEvent) => {
+      const node = this.nodeById(this.nodeIdAt(ev));
+      if (this._connectSource && node && node.id !== this._connectSource) this.connectTo(node, ev);
+    };
+    window.addEventListener('pointerup', this._connectUp, { once: true });
   }
+  private _connectUp?: (e: PointerEvent) => void;
 
   private endConnectTracking(): void {
+    if (this._connectUp) window.removeEventListener('pointerup', this._connectUp);
+    this._connectUp = undefined;
     if (this._connectMove) window.removeEventListener('pointermove', this._connectMove);
     this._connectMove = undefined;
     this._connectSource = null;

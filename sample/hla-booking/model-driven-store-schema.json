@@ -830,7 +830,8 @@
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "SET_FIELD_VALUE", "CALL_USE_CASE", "PUBLISH_EVENT", "CUSTOM" ]
         },
         "useCaseId" : {
           "type" : "string",
@@ -1220,7 +1221,8 @@
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "PARTNERSHIP", "SHARED_KERNEL", "CUSTOMER_SUPPLIER", "CONFORMIST", "OPEN_HOST_SERVICE", "ANTI_CORRUPTION_LAYER", "PUBLISHED_LANGUAGE", "SEPARATE_WAYS" ]
         }
       },
       "required" : [ "id" ],
@@ -1803,6 +1805,9 @@
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
         },
         "projectId" : {
           "type" : "string",
@@ -3426,7 +3431,8 @@
           }
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "CUSTOM", "AUTO" ]
         }
       },
       "required" : [ "id" ],
@@ -3765,7 +3771,8 @@
           "type" : "string"
         },
         "stereotype" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "regular", "radio", "checkbox", "textarea", "toggle", "combobox", "select", "email", "password", "richText", "listBox", "html", "markdown", "image", "icon", "link", "money", "grid", "color", "choice", "popover", "slider", "button", "stars" ]
         },
         "style" : {
           "type" : "string"
@@ -3777,7 +3784,8 @@
       "type" : "object",
       "properties" : {
         "action" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "SetAppDataValue", "SetAppStateValue", "SetDataValue", "RunAction", "RunJS", "SetAttributeValue", "SetStateValue", "SetCssClass", "SetStyle" ]
         },
         "actionId" : {
           "type" : "string",
@@ -3788,7 +3796,8 @@
           "type" : "string"
         },
         "fieldAttribute" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "required", "disabled", "hidden", "pattern", "minValue", "maxValue", "minLength", "maxLength", "css", "style", "theme", "errorMessage", "description", "none" ]
         },
         "fieldName" : {
           "type" : "string"
@@ -3797,7 +3806,8 @@
           "type" : "string"
         },
         "result" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "Continue", "Stop" ]
         },
         "value" : {
           "type" : "string"
@@ -3834,7 +3844,8 @@
           "type" : "integer"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "OnLoad", "OnSuccess", "OnError", "OnValueChange", "OnCustomEvent", "OnEnter" ]
         }
       },
       "additionalProperties" : false
@@ -4153,7 +4164,8 @@
           "type" : "string"
         },
         "environment" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "DEV", "STAGING", "PROD" ]
         },
         "fileStorageAccessKey" : {
           "type" : "string"
@@ -5800,7 +5812,8 @@
           "type" : "integer"
         },
         "restHttpMethod" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "GET", "POST", "PUT", "DELETE", "PATCH" ]
         },
         "restPath" : {
           "type" : "string"

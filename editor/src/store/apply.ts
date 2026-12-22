@@ -16,6 +16,7 @@ import { CORE_COMMANDS } from './commands/core.js';
 import { CRUD_COMMANDS } from './commands/crud.js';
 import { EXTERNAL_COMMANDS } from './commands/externals.js';
 import { FLOW_COMMANDS } from './commands/flows.js';
+import { GENERIC_COMMANDS } from './commands/generic.js';
 import { LOOSE_COMMANDS } from './commands/loose.js';
 import { MODEL_COMMANDS } from './commands/models.js';
 import { PAGE_COMMANDS } from './commands/pages.js';
@@ -54,6 +55,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...WORKFLOW_COMMANDS,
   ...AGENT_COMMANDS,
   ...LOOSE_COMMANDS,
+  ...GENERIC_COMMANDS,
 };
 
 export { CommandError };

@@ -12,6 +12,10 @@ import '../modux-canvas.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
+import './all-fields.js';
+import { typeLabel } from './all-fields.js';
+import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
+import type { ModelStore } from '../store/store.js';
 import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -228,10 +232,10 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   // to explain, not to build
   note: (id, name) => ({ kind: 'add-note', id, name }),
   group: (id, name) => ({ kind: 'add-area', id, name }),
-  // These live nested inside a parent; created loose (top-level) and adopted later by a composition edge.
+  // It lives nested inside a parent: created loose (top-level) and adopted later by a composition edge.
   invariant: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'invariant' }),
-  'read-model': (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'read-model' }),
-  'integration-event': (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'integration-event' }),
+  'read-model': (id, name) => ({ kind: 'add-element', type: 'readModels', id, name }),
+  'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
 };
 
 /** Kinds the model has no place for outside a bounded context: they are minted where they are dropped. */
@@ -259,7 +263,7 @@ function catalogKindLabel(kind: string): string {
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
   aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
   scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
-  ui: 'uis', 'ui-app': 'uiAdapters',
+  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents',
 };
 
 /**
@@ -333,6 +337,8 @@ export class ArchiShell extends LitElement {
    * incluir. La escena se resuelve: miembros de la vista → elementos del modelo.
    */
   @property({ attribute: false }) model: ModuxModel | null = null;
+  /** The elements as they are stored: with them, everything the model accepts can be seen and edited. */
+  @property({ attribute: false }) store: ModelStore | null = null;
   @property({ attribute: false }) view: ViewMembers = { members: [] };
   /** Which view this shell edits — distinguishes same-view (duplicate) from cross-view (add) paste. */
   @property() viewId?: string;
@@ -387,7 +393,7 @@ export class ArchiShell extends LitElement {
   @state() private collapsed = new Set<string>();
   /** The palette shows every ArchiMate concept, not only the usual ones. */
   @state() private allArchimate = false;
-  @state() private tab: 'main' | 'appearance' | 'properties' = 'main';
+  @state() private tab: 'main' | 'all' | 'appearance' | 'properties' = 'main';
   @state() private treeQuery = '';
   @state() private paletteQuery = '';
   /** The catalog is minimised to a strip. A preference of the person, so it holds across views. */
@@ -472,6 +478,7 @@ export class ArchiShell extends LitElement {
     .palette .pempty { padding: 14px 10px; color: #64748b; }
     .tree .treesearch, .palette .treesearch { flex: none; }
     .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
+    .newany { margin: 0 8px 6px; font: inherit; font-size: 12px; color: #2563eb; border: 1px dashed #94a3b8; border-radius: 6px; background: none; padding: 4px 6px; }
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
     .row.sel { background: #d6e4ff; box-shadow: inset 2px 0 0 #3b82f6; }
@@ -906,7 +913,7 @@ export class ArchiShell extends LitElement {
   /** Whether what is selected has properties to show: the panel is only there when it does. */
   private get hasProps(): boolean {
     if (!this.selectedId) return false;
-    if (this.bound) return this.catalogById().has(this.selectedId);
+    if (this.bound) return this.catalogById().has(this.selectedId) || !!this.stored(this.selectedId);
     return !!this.selectedNode() || !!this.selectedEdge();
   }
   protected updated() {
@@ -1303,12 +1310,34 @@ export class ArchiShell extends LitElement {
       if (!items.length) return nothing;
       const shown = items.filter((e) => here.has(e.id)).length;
       return this.folder(fk, layerName(fk), items.map((e) => this.catalogRow(e, here.has(e.id))), `${shown}/${items.length}`);
-    })}${this.renderTreeRelations(q)}`;
+    })}${this.renderOtherElements(q)}${this.renderTreeRelations(q)}`;
   }
+  /** What the model has and no view draws (mappings, rules, scenarios, projects…), by type. */
+  private renderOtherElements(q: string) {
+    if (!this.store) return nothing;
+    const drawn = this.catalogById();
+    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations'
+      && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+    if (!others.length) return nothing;
+    return this.folder('others', t('archi.tree.others'), others.map((x) => html`
+      <div class="row child ${this.selectedId === x.id ? 'sel' : ''}" data-id=${x.id} title=${x.name} @click=${() => this.select(x.id)}>
+        <span class="twisty"></span><span class="lbl">${x.name}</span><span class="kindtag">${typeLabel(x.def)}</span></div>`), others.length);
+  }
+  /** Creates an element of any type of the model, also the ones the palette does not have. */
+  private createAny = (e: Event) => {
+    const select = e.target as HTMLSelectElement, type = select.value;
+    select.value = '';
+    if (!type) return;
+    const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
+    this.cmd({ kind: 'add-element', type, id, name });
+    this.treeQuery = '';
+    this.tab = 'all';
+    this.select(id);
+  };
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {
     const sw = LAYER[kindLayer(e.kind)];
     const sel = this.selectedIds.includes(e.id) || this.selectedId === e.id;
-    return html`<div class="row child ${inView ? '' : 'absent'} ${sel ? 'sel' : ''}"
+    return html`<div class="row child ${inView ? '' : 'absent'} ${sel ? 'sel' : ''}" data-id=${e.id}
          title=${inView ? e.label : t('archi.tree.addToViewHint', { name: e.label })}
          @pointerdown=${(ev: PointerEvent) => this.beginCatalogDrag(e, inView, ev)}
          @dblclick=${() => { if (!inView) this.addCatalogMember(e); }}>
@@ -1658,8 +1687,17 @@ export class ArchiShell extends LitElement {
     this.view = { members: this.view.members.map((m) => { if (m.id !== id) return m; const { fill: _f, ...rest } = m; return rest; }) };
     this.emit('view-changed', { view: this.view });
   }
+  private stored(id: string): Located | undefined { return this.store ? locate(this.store, id) : undefined; }
+  private renderAllFields() {
+    const id = this.selectedId!;
+    // an element created on its own that only exists inside another (an invariant, an operation)
+    if (!this.stored(id)) return html`<div class="empty">${t('archi.all.attachFirst')}</div>`;
+    return html`<modux-all-fields .store=${this.store} .model=${this.model} .elementId=${id}
+      @element-chosen=${(e: CustomEvent) => this.select(e.detail.id)}></modux-all-fields>`;
+  }
   private renderBoundProps() {
     if (this.tab === 'appearance') return this.renderBoundAppearance(this.selectedId);
+    if (this.tab === 'all' && this.store) return this.renderAllFields();
     const m = this.model!, id = this.selectedId;
     const rename = (e: Event) => this.rename((e.target as HTMLInputElement).value);
     const bc = m.boundedContexts.find((x) => x.id === id);
@@ -1735,6 +1773,8 @@ export class ArchiShell extends LitElement {
       </div>`;
     }
     if (id?.startsWith('mapping:')) return html`<div class="form">${mappingPanel(this.propsHost(), id.slice(8))}</div>`;
+    // no panel of its own: everything it has
+    if (id && this.stored(id)) return this.renderAllFields();
     return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
   }
 
@@ -1881,6 +1921,10 @@ export class ArchiShell extends LitElement {
         <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}<button class="treetoggle" aria-expanded="true" title=${t('archi.tree.minimize')} aria-label=${t('archi.tree.minimize')} @click=${() => this.toggleTree()}>«</button></header>
         <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
+        ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
+          <option value="">＋ ${t('archi.tree.newElement')}</option>
+          ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
+            .map(({ type, name }) => html`<option value=${type}>${name}</option>`)}</select>` : nothing}
         <div class="body">${this.renderTree()}</div>
       </div>`}
 
@@ -1927,8 +1971,8 @@ export class ArchiShell extends LitElement {
       </div>
 
       ${this.hasProps ? html`<div class="panel props">
-        <div class="tabs">${(this.bound ? ['main', 'appearance'] as const : ['main', 'appearance', 'properties'] as const).map((tb) => html`
-          <button class=${this.tab === tb ? 'on' : ''} @click=${() => (this.tab = tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
+        <div class="tabs">${(this.bound ? (this.store ? ['main', 'all', 'appearance'] as const : ['main', 'appearance'] as const) : ['main', 'appearance', 'properties'] as const).map((tb) => html`
+          <button class=${this.tab === tb ? 'on' : ''} @click=${() => (this.tab = tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'all' ? t('archi.tab.all') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
         <div class="body">${this.renderProps()}</div>
       </div>` : nothing}
 
