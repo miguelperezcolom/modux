@@ -582,21 +582,29 @@ export class ArchiShell extends LitElement {
   private history: { scene: Scene; edgePoints: Record<string, Point[]> }[] = [];
   private future: { scene: Scene; edgePoints: Record<string, Point[]> }[] = [];
   private snap() { return { scene: structuredClone(this.scene), edgePoints: structuredClone(this.edgePoints) }; }
-  /** Call before any model mutation so it can be undone. */
-  private commit() { this.history = [...this.history, this.snap()].slice(-60); this.future = []; }
+  /**
+   * Call before any mutation of the free scene so it can be undone. On a view of the model the host
+   * keeps the history: a gesture there changes the view and the model, and only the host has both.
+   */
+  private commit() { if (this.bound) return; this.history = [...this.history, this.snap()].slice(-60); this.future = []; }
   /** The IDE host re-dispatches Cmd/Ctrl+Z here (macOS IntelliJ grabs it before the webview). */
   hostUndo() { this.undo(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
   hostCopy() { this.copy(); }
   hostPaste() { this.paste(); }
+  /** The bends the user gave the connections of a bound view: part of what the host undoes. */
+  get bends(): Record<string, Point[]> { return this.edgePoints; }
+  set bends(points: Record<string, Point[]>) { this.edgePoints = points; }
   private undo() {
+    if (this.bound) { this.emit('history-undo', null); return; }
     const prev = this.history.at(-1); if (!prev) return;
     this.future = [this.snap(), ...this.future];
     this.history = this.history.slice(0, -1);
     this.scene = prev.scene; this.edgePoints = prev.edgePoints;
   }
   private redo() {
+    if (this.bound) { this.emit('history-redo', null); return; }
     const nxt = this.future[0]; if (!nxt) return;
     this.history = [...this.history, this.snap()];
     this.future = this.future.slice(1);
@@ -777,8 +785,12 @@ export class ArchiShell extends LitElement {
       }
       // …and an element, from the VIEW (it stays in the model), like Archi.
       const set = new Set(ids);
+      const gone = this.view.members.filter((mem) => set.has(mem.id));
+      const label = gone.length === 1 ? this.node(gone[0].id)?.label ?? gone[0].id : '';
       this.view = { members: this.view.members.filter((mem) => !set.has(mem.id)) };
       this.emit('view-changed', { view: this.view });
+      if (gone.length === 1) this.flash(t('archi.toast.removedFromView', { element: label }));
+      else if (gone.length) this.flash(t('archi.toast.removedManyFromView', { count: gone.length }));
       this.selectedId = null; this.selectedIds = [];
       return;
     }
@@ -1010,7 +1022,7 @@ export class ArchiShell extends LitElement {
     if (this.bound) {
       // a colour is this view's presentation, kept in the view document — never the model
       this.view = { members: this.view.members.map((m) => (m.id === id ? { ...m, fill: v } : m)) };
-      this.emit('view-changed', { view: this.view });
+      this.emit('view-changed', { view: this.view, mergeKey: `fill:${id}` });
       return;
     }
     this.patchNodes((n) => (n.id === id ? { ...n, fill: v } : n));
@@ -1809,7 +1821,7 @@ export class ArchiShell extends LitElement {
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
           .edgePoints=${this.edgePoints}
           .tool=${this.canvasTool} .connectValidator=${this.validator}
-          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) this.commit(); this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
+          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) { this.commit(); if (this.bound) this.emit('bends-changing', null); } this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
           @element-selected=${this.onCanvasSelected}
           @element-multi-toggled=${this.onMultiToggle}
           @nodes-boxed=${this.onBoxed}
