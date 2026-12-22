@@ -206,6 +206,67 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     for (const [a, b] of [['paid', 'ie'], ['ie', 'm-pay'], ['ie', 'sub'], ['sub', 'list'], ['stock', 'sub']]) expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
   });
 
+  it('of what type a field is, from its box; without it, from its model', () => {
+    const s = shop();
+    run(s, { kind: 'add-model-field', modelId: 'm-pay', fieldId: 'of', name: 'of', type: 'string' } as ModuxCommand);
+    trace(s, 'of', 'm-line', 'field-type');
+    expect(s.get('models', 'm-pay')!.fields).toMatchObject([{ id: 'of', modelId: 'm-line' }]);
+    expect((s.get('models', 'm-pay')!.fields as { type?: string }[])[0].type ?? undefined, 'it is not a text any more').toBeUndefined();
+    expect(between(project(s), 'of', 'm-line')).toHaveLength(1);
+    expect(between(project(s), 'm-pay', 'm-line')).toMatchObject([{ label: 'of' }]);
+    expect(viewEdges(project(s), shown('of', 'm-pay', 'm-line')).filter((e) => e.targetId === 'm-line')).toMatchObject([{ sourceId: 'of' }]);
+  });
+
+  it('several changes that are one event: what is joined, how it is translated and what is published', () => {
+    const s = shop();
+    run(s, { kind: 'add-element', type: 'eventAggregations', id: 'agg', name: 'WholeOrder' }, { kind: 'add-element', type: 'integrationEvents', id: 'ie', name: 'OrderPaid' },
+      { kind: 'add-element', type: 'integrationEvents', id: 'later', name: 'OrderChanged' }, { kind: 'add-element', type: 'modelMappings', id: 'map', name: 'LineToLine' },
+      { kind: 'add-external-table', id: 'orders-t', name: 'sales.orders', boundedContextId: 'bank' }, { kind: 'add-external-table', id: 'lines-t', name: 'sales.order_lines', boundedContextId: 'bank' },
+      ...['agg', 'ie', 'later'].map((id) => ({ kind: 'set-element-context', type: id === 'agg' ? 'eventAggregations' : 'integrationEvents', id, boundedContextId: 'sales' }) as ModuxCommand));
+    trace(s, 'orders-t', 'agg', 'join-one');
+    trace(s, 'agg', 'lines-t', 'join-many');
+    trace(s, 'paid', 'agg', 'join-one');
+    trace(s, 'lines-t', 'm-line', 'table-model');
+    trace(s, 'm-line', 'map', 'mapping-from');
+    trace(s, 'map', 'agg', 'applies-agg-lines-t');
+    trace(s, 'agg', 'ie', 'aggregation-complete');
+    trace(s, 'agg', 'later', 'aggregation-changed');
+    expect(s.get('eventAggregations', 'agg')).toMatchObject({ boundedContextId: 'sales', integrationEventId: 'ie', changedEventId: 'later', sources: [
+      { name: 'orders', externalTableId: 'orders-t' }, { name: 'orderLines', externalTableId: 'lines-t', many: true, modelMappingId: 'map' }, { name: 'paid', eventId: 'paid' }] });
+    let m = project(s);
+    for (const [a, b] of [['orders-t', 'agg'], ['lines-t', 'agg'], ['paid', 'agg'], ['lines-t', 'm-line'], ['map', 'agg'], ['agg', 'ie'], ['agg', 'later'], ['sales', 'agg']]) expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
+    for (const [a, b] of [['map', 'agg'], ['lines-t', 'agg'], ['lines-t', 'm-line'], ['agg', 'later']]) {
+      lineRemoval(m, between(m, a, b)[0].id)!.forEach((c) => apply(s, c));
+      m = project(s);
+      expect(between(m, a, b), `${a} - ${b}`).toEqual([]);
+    }
+    expect((s.get('eventAggregations', 'agg')!.sources as unknown[]).length).toBe(2);
+  });
+
+  it('the changes of a table: who listens to them, and how a row turns into what is known here', () => {
+    const s = shop();
+    run(s, { kind: 'add-element', type: 'subscriptions', id: 'sub', name: 'OnInvoice' }, { kind: 'add-element', type: 'modelMappings', id: 'map', name: 'RowToPayment' },
+      { kind: 'add-element', type: 'projections', id: 'proj', name: 'Invoices' }, { kind: 'add-external-table', id: 'invoices', name: 'invoices', boundedContextId: 'bank' });
+    trace(s, 'paid', 'sub', 'subscribe');
+    trace(s, 'invoices', 'sub', 'subscribe-table');
+    expect(s.get('subscriptions', 'sub')).toMatchObject({ externalTableId: 'invoices' });
+    expect(s.get('subscriptions', 'sub')!.eventName ?? undefined, 'one thing or the other').toBeUndefined();
+    trace(s, 'sub', 'pay', 'subscription-action');
+    trace(s, 'sub', 'map', 'applies-sub-pay');
+    trace(s, 'proj', 'map', 'projection-mapping');
+    expect(s.get('subscriptions', 'sub')!.actions).toMatchObject([{ useCaseId: 'pay', modelMappingId: 'map' }]);
+    expect(s.get('projections', 'proj')!.modelMappingId).toBe('map');
+    let m = project(s);
+    for (const [a, b] of [['invoices', 'sub'], ['sub', 'pay'], ['map', 'sub'], ['map', 'proj']]) {
+      expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
+    }
+    for (const [a, b] of [['map', 'sub'], ['sub', 'pay'], ['invoices', 'sub'], ['map', 'proj']]) {
+      lineRemoval(m, between(m, a, b)[0].id)!.forEach((c) => apply(s, c));
+      m = project(s);
+      expect(between(m, a, b), `${a} - ${b}`).toEqual([]);
+    }
+  });
+
   it('a query searches text in the fields of its rows, and follows them when they are renamed', () => {
     const s = shop();
     run(s, { kind: 'add-element', type: 'models', id: 'm-book', name: 'Book' }, { kind: 'add-model-field', modelId: 'm-book', fieldId: 'title', name: 'title', type: 'string' } as ModuxCommand,

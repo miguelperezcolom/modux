@@ -73,6 +73,7 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string; field?: string }> = {
   sagas: { list: 'sagaIds' },
   subscriptions: { list: 'subscriptionIds' },
   integrationEvents: {},
+  eventAggregations: {},
   queryServices: {},
   scheduledTriggers: { list: 'scheduledTriggerIds' },
   contentTypes: {},

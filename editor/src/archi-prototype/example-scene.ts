@@ -82,12 +82,12 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   module: 'gear', bff: 'interface', acl: 'am-acl', 'api-gateway': 'am-gateway',
   adapter: 'plug', saga: 'process', projector: 'readmodel', scheduler: 'clock',
   // Catalog-only kinds: no palette tool (they are reached from the catalog tree), but a view can show them.
-  'query-service': 'am-service', model: 'am-object', system: 'am-component',
+  'query-service': 'am-service', 'query-operation': 'lens', model: 'am-object', system: 'am-component',
   enum: 'am-object', 'code-table': 'am-object', 'feature-switch': 'gear', document: 'am-object', transformation: 'flow', 'custom-code': 'gear',
   ui: 'interface', 'ui-shell': 'am-component', mockup: 'interface', 'button-group': 'field',
   url: 'interface', 'dns-domain': 'am-deployment',
   'content-type': 'am-object', 'content-store': 'am-deployment',
-  gateway: 'am-gateway', subscription: 'plug', notification: 'am-event', process: 'process',
+  gateway: 'am-gateway', subscription: 'plug', 'event-aggregation': 'flow', notification: 'am-event', process: 'process',
   // ArchiMate elements with no modux concept: `am:<Concept>` → its type icon.
   ...Object.fromEntries(ARCHIMATE_CONCEPTS.map((c) => [archimateKind(c.concept), c.symbol])),
 };

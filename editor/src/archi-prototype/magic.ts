@@ -24,6 +24,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   policy: 'ApplicationFunction',
   event: 'ApplicationEvent',
   'integration-event': 'ApplicationEvent',
+  'event-aggregation': 'ApplicationProcess',
   // Comportamiento
   usecase: 'ApplicationFunction',
   service: 'ApplicationService',

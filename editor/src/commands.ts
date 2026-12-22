@@ -930,6 +930,7 @@ export type ModuxCommand =
       name?: string;
     }
   | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
+  | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
   | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }
   | { kind: 'set-query-search-field'; queryServiceId: string; id: string; field: string; on: boolean }
   | { kind: 'set-use-case-step-target'; useCaseId: string; id: string; targetId: string | null; reads?: boolean }
@@ -938,6 +939,8 @@ export type ModuxCommand =
   | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
   | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }
   | { kind: 'set-subscription-event'; id: string; eventId: string }
+  | { kind: 'set-subscription-table'; id: string; tableId: string }
+  | { kind: 'add-aggregation-source'; id: string; targetId: string; many?: boolean }
   | { kind: 'add-subscription-action'; id: string; targetId: string }
   | { kind: 'add-projection-event'; id: string; eventId: string }
   | {

@@ -75,6 +75,7 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'content-store': { type: 'contentStores' },
   'gateway': { type: 'gateways' },
   'subscription': { type: 'subscriptions' },
+  'event-aggregation': { type: 'eventAggregations' },
   'model-mapping': { type: 'modelMappings' },
   'notification': { type: 'notifications' },
   'process': { type: 'processes' },

@@ -380,6 +380,8 @@ export interface ExternalTableRef {
   name: string;
   /** The database whose log its changes are captured from (CDC); without it, it is read whole every minute. */
   changeCapture?: string;
+  /** What a row of it is. */
+  modelId?: string;
 }
 
 /** An MCP server published by an external system — a tool surface for AI agents. */
@@ -599,10 +601,13 @@ export interface AggregateCallRef {
 }
 
 export interface SubscriptionActionRef {
+  id?: string;
+  name?: string;
   type: 'CallUseCase' | 'StartSaga' | 'UpdateProjection' | 'Custom' | string;
   useCaseId?: string;
   sagaId?: string;
   projectionId?: string;
+  modelMappingId?: string;
 }
 
 /** Event listener: reacts to a domain/integration event by name. */
@@ -613,7 +618,22 @@ export interface SubscriptionRef {
   boundedContextId?: string;
   eventName?: string;
   consumerGroup?: string;
+  /** What a message of it is. */
+  inputModelId?: string;
+  /** Instead of an event: a table of somebody else whose changes are captured. */
+  externalTableId?: string;
   actions?: SubscriptionActionRef[];
+}
+
+/** Several changes, or events, that are one for the business: joined by key and published once. */
+export interface EventAggregationRef {
+  id: string;
+  name: string;
+  boundedContextId?: string;
+  sources?: { id: string; name: string; externalTableId?: string; eventId?: string; many?: boolean; modelMappingId?: string }[];
+  /** What is published when it is complete, and when something changes afterwards. */
+  integrationEventId?: string;
+  changedEventId?: string;
 }
 
 /** Projects domain events — or an aggregate's whole state — into a read model. */
@@ -631,6 +651,8 @@ export interface ProjectionRef {
   sourceExternalUseCaseId?: string;
   /** Alternative source: a legacy/external system's table, polled. */
   sourceExternalTableId?: string;
+  /** From what a row of an external source is to what the read model shows. */
+  modelMappingId?: string;
 }
 
 export interface WorkflowStepRef {
@@ -1115,6 +1137,7 @@ export interface ModuxModel {
   /** Domain events published directly by use cases (PublishDomainEvent steps). */
   useCaseEmissions?: EmissionRef[];
   subscriptions?: SubscriptionRef[];
+  eventAggregations?: EventAggregationRef[];
   projections?: ProjectionRef[];
   /** Element id → its description, surfaced as a node's hover tooltip. */
   descriptions?: Record<string, string>;

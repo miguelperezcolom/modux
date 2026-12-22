@@ -119,6 +119,9 @@ const ALIAS: Record<string, DefName[]> = {
 /** Words shared by several types: a reference with one of them may be to any. */
 const SHARED = new Set(['Operation', 'Event', 'Step', 'Field', 'Site']);
 
+/** Words that say which end of something it is, not what it is: never those of a type that ends in one (EventAggregationSource). */
+const ROLE = new Set(['Source', 'Target']);
+
 /** What a reference may point at; empty when its name does not say. `from`: the type that has the field. */
 export function targetsOf(field: string, from: DefName): DefName[] {
   const base = field.replace(/Ids?$/, '');
@@ -127,6 +130,7 @@ export function targetsOf(field: string, from: DefName): DefName[] {
   for (let i = 0; i < words.length; i++) {
     const word = words.slice(i).join('');
     if (ALIAS[word]) return ALIAS[word];
+    if (ROLE.has(word)) return [];
     if (!SHARED.has(word) && names.includes(`${word}Entity`)) return [`${word}Entity`];
     const ending = names.filter((d) => d.endsWith(`${word}Entity`));
     if (ending.length) return ending.includes(from) ? [from] : ending;

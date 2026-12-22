@@ -109,6 +109,8 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
         basicType: false,
         enum: kind === 'enum',
         [ref]: command.targetId ?? null,
+        // what it is made of says what it is; only a list is still one
+        type: field.type === 'array' ? field.type : null,
       };
     });
   },

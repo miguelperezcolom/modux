@@ -52,6 +52,11 @@ export const GENERIC_COMMANDS: Record<string, Handler> = {
     if (!pieces.some((p) => p.id === (piece as Element).id)) store.patch(type, id, { [list]: [...pieces, piece] });
   },
 
+  'remove-piece': (store, { type, id, list, pieceId }) => {
+    const pieces = store.get(type, id)?.[list] as Element[] | undefined;
+    if (pieces?.some((p) => p.id === pieceId)) store.patch(type, id, { [list]: pieces.filter((p) => p.id !== pieceId) });
+  },
+
   /** One more in a list of references. */
   'add-reference': (store, { type, id, field, value }) => {
     const element = store.get(type, id);

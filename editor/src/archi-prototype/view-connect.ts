@@ -33,7 +33,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     queryOperation: contexts.flatMap((c) => c.queryServices ?? []).flatMap((q) => q.operations ?? []),
     apiOperation: (m.apis ?? []).flatMap((a) => a.operations),
     agent: m.aiAgents, workflow: m.workflows, step: (m.workflows ?? []).flatMap((w) => w.steps ?? []),
-    subscription: m.subscriptions, saga: m.sagas,
+    subscription: m.subscriptions, aggregation: m.eventAggregations, saga: m.sagas,
     integrationEvent: catalogEntries(m).filter((e) => e.renameType === 'integration-event'),
     ucStep: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].flatMap((u) => u.steps ?? []),
     field: (m.models ?? []).flatMap((x) => x.fields ?? []), mapping: m.modelMappings,
@@ -126,6 +126,40 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     offer('subscribe', 'archi.connect.listens', p[1], p[0], { kind: 'set-subscription-event', id: p[1].id, eventId: p[0].id });
   for (const kind of ['useCase', 'saga', 'projection']) if ((p = pair('subscription', kind)))
     offer('subscription-action', 'archi.connect.fires', p[0], p[1], { kind: 'add-subscription-action', id: p[0].id, targetId: p[1].id });
+  if ((p = pair('subscription', 'table'))) offer('subscribe-table', 'archi.connect.listensTable', p[0], p[1], { kind: 'set-subscription-table', id: p[0].id, tableId: p[1].id });
+  if ((p = pair('subscription', 'model'))) offer('subscription-model', 'archi.connect.shapedBy', p[0], p[1], set('subscriptions', p[0].id, 'inputModelId', p[1].id));
+  // several changes, or events, that are one for the business
+  if ((p = pair('aggregation', 'table'))) for (const many of [false, true])
+    offer(many ? 'join-many' : 'join-one', many ? 'archi.connect.joinsMany' : 'archi.connect.joinsOne', p[0], p[1], { kind: 'add-aggregation-source', id: p[0].id, targetId: p[1].id, many });
+  for (const kind of ['domainEvent', 'integrationEvent']) if (directed(kind, 'aggregation')) for (const many of [false, true])
+    offer(many ? 'join-many' : 'join-one', many ? 'archi.connect.joinsMany' : 'archi.connect.joinsOne', tgt, src, { kind: 'add-aggregation-source', id: tgt.id, targetId: src.id, many });
+  if (directed('aggregation', 'integrationEvent')) {
+    offer('aggregation-complete', 'archi.connect.publishesComplete', src, tgt, set('eventAggregations', src.id, 'integrationEventId', tgt.id));
+    offer('aggregation-changed', 'archi.connect.publishesChanged', src, tgt, set('eventAggregations', src.id, 'changedEventId', tgt.id));
+  }
+  if ((p = pair('table', 'model'))) {
+    const system = m.externalSystems!.find((x) => (x.tables ?? []).some((x2) => x2.id === p![0].id))!.id;
+    offer('table-model', 'archi.connect.shapedBy', p[0], p[1], { kind: 'set-element-field', type: 'externalSystems', id: system, path: ['tables', p[0].id, 'modelId'], value: p[1].id });
+  }
+  // how what arrives turns into what is known here
+  if ((p = pair('projection', 'mapping'))) offer('projection-mapping', 'archi.connect.applies', p[0], p[1], set('projections', p[0].id, 'modelMappingId', p[1].id));
+  /** The one of them the mapping starts from the shape of; without any, each of them. */
+  const arrivals = <T extends { shape?: string }>(mappingId: string, all: T[]): T[] => {
+    const from = m.modelMappings?.find((x) => x.id === mappingId)?.sourceModelId;
+    const same = all.filter((x) => from && x.shape === from);
+    return same.length ? same : all;
+  };
+  const shapeOf = (id?: string) => (m.externalSystems ?? []).flatMap((x) => x.tables ?? []).find((x) => x.id === id)?.modelId
+    ?? contexts.flatMap((c) => c.integrationEvents ?? []).find((e) => e.id === id)?.payloadModelId ?? contexts.flatMap((c) => c.domainEvents ?? []).find((e) => e.id === id)?.modelId;
+  const appliedIn = (a: ConnectEnd, b: ConnectEnd, type: string, list: string, all: { id: string; name: string; shape?: string }[]) => {
+    const some = arrivals(b.id, all);
+    for (const x of some) offer(`applies-${x.id}`, 'archi.connect.applies', some.length > 1 ? { ...a, label: `${a.label} (${x.name})` } : a, b,
+      { kind: 'set-element-field', type, id: a.id, path: [list, x.id, 'modelMappingId'], value: b.id });
+  };
+  if ((p = pair('aggregation', 'mapping')))
+    appliedIn(p[0], p[1], 'eventAggregations', 'sources', (m.eventAggregations!.find((x) => x.id === p![0].id)!.sources ?? []).map((x) => ({ ...x, shape: shapeOf(x.externalTableId ?? x.eventId) })));
+  if ((p = pair('subscription', 'mapping')))
+    appliedIn(p[0], p[1], 'subscriptions', 'actions', (m.subscriptions!.find((x) => x.id === p![0].id)!.actions ?? []).filter((a) => a.id).map((a) => ({ id: a.id!, name: a.name ?? a.id! })));
   if ((p = pair('readModel', 'model'))) offer('read-model-model', 'archi.connect.shapedBy', p[0], p[1], set('readModels', p[0].id, 'modelId', p[1].id));
   // a query is asked with a model, and its rows have the shape of what it reads
   const ofQuery = (q: string, field: string, value: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: serviceOf(q), path: ['operations', q, field], value });
@@ -162,6 +196,11 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   if (directed('model', 'enum')) field('enum');
   if (directed('model', 'valueObject')) field('value-object');
   if (directed('model', 'entity')) field('entity');
+  // of what type a field is
+  for (const [kind, type] of [['model', 'model'], ['enum', 'enum'], ['valueObject', 'value-object'], ['entity', 'entity']]) if (directed('field', kind)) {
+    const owner = m.models!.find((x) => (x.fields ?? []).some((f) => f.id === src.id))!.id;
+    if (owner !== tgt.id) offer('field-type', 'archi.connect.isOfType', src, tgt, { kind: 'set-model-field-type', modelId: owner, fieldId: src.id, type, targetId: tgt.id });
+  }
   if (directed('model', 'transformation')) offer('tr-in', 'archi.connect.input', tgt, src, { kind: 'add-transformation-input', id: tgt.id, modelId: src.id } as ModuxCommand);
   if (directed('transformation', 'model')) offer('tr-out', 'archi.connect.output', src, tgt, { kind: 'set-transformation-output', id: src.id, modelId: tgt.id });
   if ((p = pair('document', 'model'))) offer('doc-model', 'archi.connect.uses', p[0], p[1], { kind: 'set-document-model', id: p[0].id, modelId: p[1].id });

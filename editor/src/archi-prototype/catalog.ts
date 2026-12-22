@@ -53,6 +53,7 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'gateways', kind: 'gateway' },
   { field: 'modelMappings', kind: 'model-mapping' },
   { field: 'subscriptions', kind: 'subscription' },
+  { field: 'eventAggregations', kind: 'event-aggregation' },
   { field: 'notifications', kind: 'notification' },
   { field: 'processes', kind: 'process' },
 ];
@@ -92,7 +93,7 @@ export interface CatalogEntry {
 
 /** Projection list → store type, for the elements a bounded context can own. */
 const CONTEXT_TYPE_OF: Record<string, string> = {
-  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections', sagas: 'sagas', subscriptions: 'subscriptions',
+  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections', sagas: 'sagas', subscriptions: 'subscriptions', eventAggregations: 'eventAggregations',
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
   scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
@@ -109,7 +110,7 @@ const RENAME_TYPE_OF: Record<string, string> = {
   apis: 'api', proxyApis: 'proxy-api', externalSystems: 'external-system', identityProviders: 'identity-provider',
   aiAgents: 'ai-agent', mcpGateways: 'mcp-gateway', rags: 'rag', uiApps: 'ui-app', pages: 'page',
   services: 'service', modules: 'module', projections: 'projection', sagas: 'saga', systems: 'system',
-  models: 'model', enums: 'enum', gateways: 'gateway', subscriptions: 'subscription',
+  models: 'model', enums: 'enum', gateways: 'gateway', subscriptions: 'subscription', eventAggregations: 'event-aggregation',
   notifications: 'notification', processes: 'process',
   domainEvents: 'domain-event', applicationEvents: 'application-event', integrationEvents: 'integration-event',
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
@@ -137,7 +138,7 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   }
   const own = (id: string, contextId?: string) => { const e = byId.get(id); if (e && contextId) e.ownerId = contextId; };
   for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? []),
-    ...(m.projections ?? []), ...(m.sagas ?? []), ...(m.subscriptions ?? [])]) own(a.id, a.boundedContextId);
+    ...(m.projections ?? []), ...(m.sagas ?? []), ...(m.subscriptions ?? []), ...(m.eventAggregations ?? [])]) own(a.id, a.boundedContextId);
   for (const d of [...(m.documents ?? []), ...(m.notifications ?? []), ...(m.processes ?? []), ...(m.etlFlows ?? [])]) own(d.id, d.ownerBoundedContextId);
   for (const bc of m.boundedContexts ?? []) for (const id of bc.uiAppIds ?? []) own(id, bc.id);
   for (const bc of m.boundedContexts ?? []) {

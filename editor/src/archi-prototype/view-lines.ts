@@ -74,9 +74,28 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   }
   for (const s of m.subscriptions ?? []) {
     line('subscribes', s.eventName ? eventByName.get(s.eventName) : undefined, s.id, 'triggering', { remove: { kind: 'set-element-field', type: 'subscriptions', id: s.id, path: ['eventName'], value: undefined } });
-    for (const a of s.actions ?? []) line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering');
+    const clearSub = (path: string[]): ModuxCommand => ({ kind: 'set-element-field', type: 'subscriptions', id: s.id, path, value: undefined });
+    line('sub-table', s.externalTableId, s.id, 'triggering', { label: t('archi.edge.captures'), remove: clearSub(['externalTableId']) });
+    line('sub-model', s.id, s.inputModelId, 'access', { reads: true, remove: clearSub(['inputModelId']) });
+    for (const a of s.actions ?? []) {
+      line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering', a.id ? { remove: { kind: 'remove-piece', type: 'subscriptions', id: s.id, list: 'actions', pieceId: a.id } } : {});
+      line('sub-applies', a.modelMappingId, s.id, 'serving', a.id ? { remove: clearSub(['actions', a.id, 'modelMappingId']) } : {});
+    }
   }
+  // several changes that are one: what it joins, and what it publishes when it is complete
+  for (const a of m.eventAggregations ?? []) {
+    const clearAgg = (path: string[]): ModuxCommand => ({ kind: 'set-element-field', type: 'eventAggregations', id: a.id, path, value: undefined });
+    for (const x of a.sources ?? []) {
+      line('joins', x.externalTableId ?? x.eventId, a.id, 'flow', { label: x.many ? `${x.name} *` : x.name, remove: { kind: 'remove-piece', type: 'eventAggregations', id: a.id, list: 'sources', pieceId: x.id } });
+      line('agg-applies', x.modelMappingId, a.id, 'serving', { label: x.name, remove: clearAgg(['sources', x.id, 'modelMappingId']) });
+    }
+    line('agg-publishes', a.id, a.integrationEventId, 'triggering', { label: t('archi.edge.complete'), remove: clearAgg(['integrationEventId']) });
+    line('agg-publishes', a.id, a.changedEventId, 'triggering', { label: t('archi.edge.changed'), remove: clearAgg(['changedEventId']) });
+  }
+  for (const x of m.externalSystems ?? []) for (const table of x.tables ?? [])
+    line('table-model', table.id, table.modelId, 'association', { label: t('archi.edge.row'), remove: { kind: 'set-element-field', type: 'externalSystems', id: x.id, path: ['tables', table.id, 'modelId'], value: undefined } });
   for (const p of m.projections ?? []) {
+    line('proj-applies', p.modelMappingId, p.id, 'serving', { remove: { kind: 'set-element-field', type: 'projections', id: p.id, path: ['modelMappingId'], value: undefined } });
     for (const id of p.handledEventIds ?? []) line('proj-event', id, p.id, 'triggering');
     line('proj-agg', p.id, p.sourceAggregateId, 'access', { reads: true });
     const table = (m.externalSystems ?? []).flatMap((x) => x.tables ?? []).find((x) => x.id === p.sourceExternalTableId);
@@ -230,7 +249,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const a of m.aggregates ?? []) line('state', a.id, a.modelId, 'association', { label: t('archi.edge.state') });
   for (const e of m.entities ?? []) line('state', e.id, e.modelId, 'association', { label: t('archi.edge.state') });
   for (const r of m.aggregateReferences ?? []) line('agg-ref', r.sourceAggregateId, r.targetAggregateId, 'association', { label: r.label });
-  for (const model of m.models ?? []) for (const f of model.fields ?? []) line('field', model.id, f.ref?.id, 'association', { label: f.name });
+  for (const model of m.models ?? []) for (const f of model.fields ?? []) line('field', f.id, f.ref?.id, 'association', { label: f.name });
   for (const x of m.transformations ?? []) {
     for (const i of x.inputs ?? []) line('tr-in', i.modelId, x.id, 'flow', { remove: { kind: 'remove-transformation-input', id: x.id, modelId: i.modelId, fieldId: i.fieldId } as ModuxCommand });
     line('tr-out', x.id, x.output?.modelId, 'flow', { remove: { kind: 'set-transformation-output', id: x.id } });
@@ -314,6 +333,7 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
   for (const w of m.workflows ?? []) for (const s of w.steps ?? []) out.set(s.id, w.id);
   for (const g of m.gateways ?? []) for (const o of g.operations ?? []) out.set(o.id, g.id);
+  for (const x of m.models ?? []) for (const f of x.fields ?? []) out.set(f.id, x.id);
   for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) out.set(s.id, u.id);
   return out;
 }

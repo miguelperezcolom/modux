@@ -103,6 +103,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'proxy-api', defaultName: 'Proxy API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'integration-event', defaultName: 'Evento integración', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'subscription', defaultName: 'Suscripción', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'event-aggregation', defaultName: 'Agregación de eventos', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'notification', defaultName: 'Notificación', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'gateway', defaultName: 'Gateway', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'gateway-operation', defaultName: 'Operación de gateway', layer: 'external', w: ARCHI_W, h: PIECE_H, group: 'integration' },
@@ -154,7 +155,7 @@ const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   'workflow-step': 'archi.element.workflowStep', 'use-case-step': 'archi.element.useCaseStep', 'model-field': 'archi.element.modelField',
   gateway: 'archi.kind.gateway', 'gateway-operation': 'archi.element.gatewayOperation', 'model-mapping': 'archi.element.modelMapping', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
   'api-operation': 'archi.element.apiOperation', system: 'archi.kind.system', 'proxy-api': 'archi.element.proxyApi',
-  'integration-event': 'archi.element.integrationEvent', 'external-system': 'archi.element.externalSystem', 'external-table': 'archi.element.externalTable',
+  'integration-event': 'archi.element.integrationEvent', 'event-aggregation': 'archi.element.eventAggregation', 'external-system': 'archi.element.externalSystem', 'external-table': 'archi.element.externalTable',
   'identity-provider': 'archi.element.identityProvider', 'ai-agent': 'archi.element.aiAgent',
   'mcp-gateway': 'archi.element.mcpGateway', rag: 'archi.element.rag', 'ui-app': 'archi.element.uiApp',
   page: 'archi.element.page', 'menu-item': 'archi.element.menuItem', deployment: 'archi.element.deployment',
@@ -180,7 +181,7 @@ const KIND_LAYER: Record<string, LayerKey> = {
   event: 'event',
   operation: 'behavior', 'query-operation': 'behavior', usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
   workflow: 'orchestration', 'workflow-step': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
-  api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', notification: 'api',
+  api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', 'event-aggregation': 'api', notification: 'api',
   gateway: 'external', 'gateway-operation': 'external', 'use-case-step': 'behavior', 'model-field': 'domain', 'model-mapping': 'domain',
   'external-system': 'external', 'external-table': 'external', 'identity-provider': 'external',
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
@@ -256,6 +257,7 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   enum: (id, name) => ({ kind: 'add-element', type: 'enums', id, name }),
   projector: (id, name) => ({ kind: 'add-element', type: 'projections', id, name }),
   subscription: (id, name) => ({ kind: 'add-element', type: 'subscriptions', id, name }),
+  'event-aggregation': (id, name) => ({ kind: 'add-element', type: 'eventAggregations', id, name }),
   saga: (id, name) => ({ kind: 'add-element', type: 'sagas', id, name }),
   'read-model': (id, name) => ({ kind: 'add-element', type: 'readModels', id, name }),
   'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
@@ -299,7 +301,7 @@ function catalogKindLabel(kind: string): string {
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
   aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
   scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
-  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections', saga: 'sagas', subscription: 'subscriptions',
+  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections', saga: 'sagas', subscription: 'subscriptions', 'event-aggregation': 'eventAggregations',
 };
 
 /**

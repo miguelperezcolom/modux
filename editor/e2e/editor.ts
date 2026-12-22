@@ -284,6 +284,19 @@ export class Editor {
     await expect.poll(() => row.locator('.lbl').textContent()).toBe(name);
     return id;
   }
+  /** Drags an element that already exists from the catalog to the canvas, and names it. The point: from the centre of the canvas. */
+  async place(id: string, name: string, dx: number, dy: number) {
+    await this.nothingSelected();
+    const row = this.page.locator(`archi-shell .tree .row[data-id="${id}"]`);
+    await row.scrollIntoViewIfNeeded();
+    const b = (await row.boundingBox())!, c = await this.canvas();
+    await this.drag({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: c.x + dx * this.scale, y: c.y + dy * this.scale });
+    await this.node(id).first().waitFor();
+    await row.click();
+    await this.page.locator('archi-shell .props .tabs button', { hasText: 'Main' }).click();
+    await this.page.locator('archi-shell .props .form input').first().fill(name);
+    await expect.poll(() => row.locator('.lbl').textContent()).toBe(name);
+  }
   private async canvas() {
     const b = (await this.page.locator('modux-canvas').boundingBox())!;
     return { x: b.x + b.width / 2, y: b.y + b.height / 2, left: b.x, top: b.y };

@@ -111,6 +111,8 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
     const sourceId = at(l.sourceId), targetId = at(l.targetId);
     const prefix = l.id.slice(0, l.id.indexOf(':'));
     if (prefix === 'step-does' && !(shown.has(l.sourceId) && up.get(l.sourceId)) && !(shown.has(l.targetId) && up.get(l.targetId))) continue;
+    // what is said field by field is only said between fields: their models have their own line
+    if (['maps-field', 'search-in'].includes(prefix) && !both(l.sourceId, l.targetId)) continue;
     if (['uc-call', 'agg-call', 'qs-call', 'emits'].includes(prefix) && byStep.has(`${l.sourceId}->${l.targetId}`)) continue;
     if (sourceId === targetId || !both(sourceId, targetId)) continue;
     if (l.kind === 'composition' && nestedIn(targetId, sourceId)) continue;
@@ -134,6 +136,8 @@ export function relatedTo(m: ModuxModel, id: string): { sources: string[]; targe
   // what it is made of is not something else it is related to
   const pieces = new Set(catalogEntries(m).filter((e) => ['model-field', 'use-case-step', 'gateway-operation'].includes(e.kind) && e.ownerId === id).map((e) => e.id));
   for (const e of viewEdges(m, all)) {
+    // the type of one of its fields is
+    if (e.id.startsWith('field:') && pieces.has(e.sourceId)) { targets.add(e.targetId); continue; }
     if (e.sourceId === e.targetId || pieces.has(e.targetId) || pieces.has(e.sourceId)) continue;
     if (e.targetId === id) sources.add(e.sourceId);
     else if (e.sourceId === id) targets.add(e.targetId);
