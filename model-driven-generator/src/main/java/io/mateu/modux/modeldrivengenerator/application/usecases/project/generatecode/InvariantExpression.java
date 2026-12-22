@@ -28,7 +28,11 @@ public final class InvariantExpression {
     private InvariantExpression() {
     }
 
-    /** {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time). */
+    /**
+     * {@code fieldTypes}: field name → its primitive type (string, integer, decimal, bool, date, datetime, time).
+     * A name may also stand for a derived operand: {@code "type|javaCode"} ({@code state.deductInventory} →
+     * {@code "bool|Flow.flag(this.status, \"deductInventory\")"}); a bool one must read as a primitive.
+     */
     public static Optional<String> toJava(String expression, Map<String, String> fieldTypes) {
         return toJava(expression, fieldTypes, "java.time.LocalDate.now()");
     }
@@ -162,6 +166,9 @@ public final class InvariantExpression {
                 return new Term(todayCode, "date", false, null);
             }
             if (type == null) throw new IllegalArgumentException("unknown field " + t);
+            // a derived operand («state.deductInventory»): its type and the Java that reads it
+            int bar = type.indexOf('|');
+            if (bar > 0) return new Term(type.substring(bar + 1), type.substring(0, bar), false, null);
             return new Term("this." + t, type, false, null);
         }
 

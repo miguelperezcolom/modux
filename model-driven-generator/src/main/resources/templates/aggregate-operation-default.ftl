@@ -79,7 +79,10 @@ public class Default${operation.name?cap_first}${aggregate.name}Operation implem
 <#if operation.intent?? && operation.intent?has_content>
         // Intended behaviour: ${operation.intent}
 </#if>
-<#if executable?? && executable>
+<#if flowChange!false>
+        // The aggregate moves to the state the input names, checked against the status flow: nothing
+        // else is needed here. Add what else changing the status must do (a reason, a timestamp).
+<#elseif executable?? && executable>
         // Generated control-flow structure (docs/design/operation-body.md §5). The leaf logic below
         // is yours to implement — replace each hook's throw.
 <@exec executableBody.body/>

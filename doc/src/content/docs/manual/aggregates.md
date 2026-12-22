@@ -229,6 +229,53 @@ lifecycle:
   events or intent — *annul*, *archive*) is the aggregate's own method: it checks the state and moves
   it, and nothing is left for a hook in the custom zone.
 
+#### Guards: one operation, several outcomes
+
+A transition can carry a `guard`, written in the [comparison language of invariants](#invariants).
+Several transitions of the same operation from the same state are tried in order. The first whose
+guard holds wins, and a transition without a guard always holds. When every one is guarded and
+none holds, the operation is refused (`409`, with their `description`s):
+
+```yaml
+transitions:
+  - {fromState: NEW, toState: CONFIRMED, operationId: op-confirm, guard: "paid >= total", description: "paid in full"}
+  - {fromState: NEW, toState: ON_HOLD,   operationId: op-confirm, guard: "paid > 0",      description: "partly paid"}
+```
+
+Guards read the aggregate after the operation ran, so an operation can decide its own outcome
+(*pay* → `PAID` or `PARTIALLY_PAID`). As in invariants, a comparison with an empty side holds. To
+require a value, write `paid is not empty and paid >= total`. A guard outside that language is
+reported when generating and ignored.
+
+#### States and moves as configuration data
+
+When the states and the moves between them are configuration that users maintain, put them in
+[code tables](/manual/code-tables/) instead of the model:
+
+```yaml
+lifecycle:
+  stateField: status
+  initialState: NEW
+  statesFrom: ct-order-status        # its active codes are the states; extra fields are attributes
+  transitionsFrom: ct-order-flow     # rows with fromState / toState: the allowed moves
+  changeOperationId: op-change-status
+```
+
+- **`statesFrom`**: the state must be one of the table's active codes (`400` otherwise). Its extra
+  fields are the state's **attributes**, readable in guards, invariants and preconditions as
+  `state.<field>`: `guard: "state.allowShipping"`, `not state.reservesStock or lines > 0`.
+- **`transitionsFrom`**: a code table with the fields `fromState` and `toState`. Every change of the
+  state, whether by an operation, a guarded transition or an edit, must be one of its active rows
+  (`409 Order cannot go from CANCELLED to NEW`). Deactivating a row forbids that move from the next
+  operation on.
+- **`changeOperationId`**: a `CUSTOM` operation whose input names the target (a field `target`,
+  else its first field). It moves to that state if the flow allows it. Its hook in the custom zone
+  has nothing to do, so it is generated empty instead of throwing.
+
+The tables are read in the caller's transaction through `{Aggregate}StatusFlow`. A test can
+install its own lookup with `{Aggregate}StatusFlow.use(...)`. Transitions declared in the model
+still apply on top of the table.
+
 ### Editable, with operations
 
 An aggregate with operations changes only through them ([see why](/manual/operations/#an-aggregate-with-operations-has-no-generic-update)).
