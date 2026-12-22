@@ -179,8 +179,8 @@ const PAGE_TYPES = ['PAGE', 'CRUD', 'FORM', 'DASHBOARD', 'WIZARD'];
 export function layoutFileFor(m: ModuxModel, page: { id: string; name: string }): string {
   const base = page.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
   const taken = new Set((m.pages ?? []).filter((p) => p.id !== page.id).map((p) => p.layoutFile));
-  let file = `${base}.yaml`;
-  for (let n = 2; taken.has(file); n++) file = `${base}-${n}.yaml`;
+  let file = `${base}.ui.yaml`;
+  for (let n = 2; taken.has(file); n++) file = `${base}-${n}.ui.yaml`;
   return file;
 }
 

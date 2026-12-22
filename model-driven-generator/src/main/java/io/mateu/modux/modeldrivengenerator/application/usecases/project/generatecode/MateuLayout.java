@@ -64,7 +64,7 @@ final class MateuLayout {
 
     /** A file under specs/ui and nowhere else, whatever the model says. */
     static boolean validName(String file) {
-        return file != null && file.matches("[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*\\.ya?ml");
+        return file != null && file.matches("[A-Za-z0-9_-]+(/[A-Za-z0-9_-]+)*(\\.ui)?\\.ya?ml");
     }
 
     /** Reads the subset of Java {@link ComponentTreeJava} writes. */
