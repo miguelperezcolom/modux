@@ -61,6 +61,8 @@ public class AggregateStateProjections {
         return repository.findAllOfType(ProjectionEntity.class).stream()
                 .filter(p -> p.sourceAggregateId() != null && !p.sourceAggregateId().isBlank())
                 .filter(p -> p.handlers() == null || p.handlers().isEmpty())
+                // a counter (X-21) is kept in the saving transaction, not from a copy of the state
+                .filter(p -> p.counter() == null)
                 .toList();
     }
 

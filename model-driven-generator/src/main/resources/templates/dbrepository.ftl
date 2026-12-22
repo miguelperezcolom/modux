@@ -59,6 +59,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     /** Which rows the caller may reach (its scope, the access policies). */
     final ${aggregate.name}Access access;
 </#if>
+<#list (aggregate.counters![]) as counter>
+    /** Derived counts kept in this transaction (X-21): «${counter.projectionName}». */
+    final ${counter.className} ${counter.beanName};
+</#list>
 <#if stateTopic??>
     final org.springframework.cloud.stream.function.StreamOperations stateStream;
     final com.fasterxml.jackson.databind.ObjectMapper stateMapper;
@@ -256,6 +260,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
             throw ${project.packageName}.application.BusinessRuleException.conflict("${rule.message}");
         }
 </#list>
+<#if (aggregate.counters![])?has_content>
+        // what the row counted before it changes (its stored state), for the derived counts
+        var countedBefore = domain.getId() == null || domain.getId().value() == null ? null : findById(domain.getId()).orElse(null);
+</#if>
 <#if dataAccess == "JPA">
         var saved = repository.save(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
 <#else>
@@ -264,6 +272,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         var saved = repository.saveAndFlush(<#if guarded || (aggregate.noOverlaps![])?has_content>entity<#else>toEntity(domain)</#if>);
 </#if>
         var id = new ${aggregate.name}Id(saved.getId());
+<#list (aggregate.counters![]) as counter>
+        ${counter.beanName}.apply(countedBefore, domain);
+</#list>
 <#if stateTopic??>
         publishState(saved);
 </#if>
@@ -278,6 +289,16 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if guarded>
         // a row out of the caller's reach is not deleted: the whole request is refused
         repository.findAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList()).forEach(access::checkVisible);
+</#if>
+<#if (aggregate.counters![])?has_content>
+        // what the deleted rows counted goes out of the derived counts
+        for (var selected : selectedIds) {
+            findById(selected).ifPresent(gone -> {
+<#list aggregate.counters as counter>
+                ${counter.beanName}.apply(gone, null);
+</#list>
+            });
+        }
 </#if>
         repository.deleteAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList());
 <#if deletedTopic??>

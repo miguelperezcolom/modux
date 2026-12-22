@@ -51,7 +51,7 @@ Add `modux/readModels/{id}.yaml` and list the id in its bounded context's `readM
 |---|---|
 | **Name** | ReadModel name (PascalCase) |
 | **Model** | Data model that defines the ReadModel's schema |
-| **Consistency** | `Eventual` (asynchronous, via projection) or `Strong` (synchronous with the producing transaction) |
+| **Consistency** | `Eventual` (asynchronous, via projection) or `Strong` (synchronous with the producing transaction: what a [counter](#counts-kept-in-the-same-transaction) gives) |
 | **Storage type** | `Document`, `Relational`, `KeyValue`, or `InMemory` |
 
 ### What gets generated
@@ -136,6 +136,58 @@ It also gives that context's forms a **picker**. An input field named after the 
 `concertId` in a Sales use case, Concert living in Catalog — is shown as a lookup over the read
 model Sales keeps of it, each concert by its first text field (its artist), instead of an id to
 type. Inside the aggregate's own context the same field is a lookup of the aggregate itself.
+
+### Counts kept in the same transaction
+
+Some read models must never be behind. Examples: stock per item, availability per class and day,
+seats per show. A booking has to check them before it commits. A projection whose source is an
+aggregate and that declares a **`counter`** is not fed by events. The aggregate's repository
+updates it **in the transaction that saves or deletes the row**:
+
+```yaml
+projections:
+- id: proj-class-day
+  name: ClassAvailability
+  readModelId: rm-class-day          # vehicleClassId, day, booked, bookings, revenue
+  sourceAggregateId: agg-booking
+  counter:
+    key: {vehicleClassId: ""}        # read-model field: aggregate field ("" = the same name)
+    days: {field: day, from: pickUp, to: dropOff, exclusive: true}
+    measures: {booked: units, bookings: "1", revenue: amount}
+    when: "status != 'CANCELLED'"
+```
+
+- **`key`**: the read-model fields that identify a row, each filled from a field of the aggregate.
+- **`days`** (optional): one row per day of the aggregate's range, `from` to `to`. With
+  `exclusive: true` the last day does not count, as with a night or a rental returned that
+  morning. A [`dateRange`](/manual/business-date/#date-ranges) field can be named alone as `from`.
+- **`measures`**: read-model field → what one row adds to it: an integer or decimal field of the
+  aggregate, or a number (`"1"` counts rows). With `days`, the value is added on every day.
+- **`when`**: the condition under which a row counts, written in the comparison language of
+  invariants. Without it, every row counts.
+
+On every save, the repository takes the row as it was stored and the row as it is now. It
+subtracts what the old row counted and adds what the new one counts. So a creation, a change of
+dates or class, a cancellation and a deletion each move exactly the right cells. Each changed
+read-model row is locked while it is updated, in key order, so concurrent bookings of the same
+cell wait for each other instead of losing an update. If the transaction rolls back, the counts
+roll back with it.
+
+What is generated:
+
+| Piece | What it does |
+|---|---|
+| `{Aggregate}.countsIn{Projection}()` | The `when` condition, on the aggregate |
+| `infra.out.persistence.{Projection}Projection` | `apply(before, after)`, called by the repository. `rebuild()` sets this projection's measures to zero and counts every stored row again, reading every scope as the system identity. Set `modux.rebuild.{projection}=true` to rebuild on start |
+| `application.query.{ReadModel}Counts` | Reads by key. With `days`: `find(key…, from, to)`, day by day, both ends included. Without: `find(key…)` |
+| The read model's repository | `findLockedById` and the finder by key and day range |
+
+Rules: the read model must be in the **same bounded context** as the aggregate (one database, one
+transaction), and the aggregate must not be event-sourced. Several counters may write different
+measures of the same read model, for example bookings adding `booked` and a block adding `held`.
+They then need the same key. Anything that does not fit is reported when generating and the
+counter is not generated. Examples are a field that does not exist, a measure that is not a
+number, or a `when` outside the invariant language.
 
 ### An external operation or a legacy table, polled
 

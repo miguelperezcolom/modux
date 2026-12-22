@@ -1067,6 +1067,42 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "CounterDaysEntity" : {
+      "type" : "object",
+      "properties" : {
+        "exclusive" : {
+          "type" : "boolean"
+        },
+        "field" : {
+          "type" : "string"
+        },
+        "from" : {
+          "type" : "string"
+        },
+        "to" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "CounterEntity" : {
+      "type" : "object",
+      "properties" : {
+        "days" : {
+          "$ref" : "#/$defs/CounterDaysEntity"
+        },
+        "key" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
+        "measures" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
+        "when" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "CurrencyEntity" : {
       "type" : "object",
       "properties" : {
@@ -3932,6 +3968,9 @@
     "ProjectionEntity" : {
       "type" : "object",
       "properties" : {
+        "counter" : {
+          "$ref" : "#/$defs/CounterEntity"
+        },
         "errorHandlingStrategy" : {
           "type" : "string"
         },

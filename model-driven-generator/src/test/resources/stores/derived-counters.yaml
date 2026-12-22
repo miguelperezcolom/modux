@@ -1,0 +1,76 @@
+---
+# Derived read models counted in the saving transaction (X-21): a car rental. Every booking adds
+# its units to its vehicle class on each day of the rental (the drop-off day excluded) unless it is
+# cancelled, plus its amount; a second counter keeps how many bookings there are per status.
+# Pinned by DerivedCountersGenerationTest.
+projects:
+- id: "rental"
+  name: "Rental"
+  outputPath: "out"
+  packageName: "com.example.rental"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-rental"]
+services:
+- id: "svc-rental"
+  name: "Rental"
+  port: 8088
+  moduleIds: ["mod-bookings"]
+boundedContexts:
+- id: "bc-bookings"
+  name: "Bookings"
+  aggregateIds: ["agg-booking"]
+  readModelIds: ["rm-class-day", "rm-status"]
+  projectionIds: ["proj-class-day", "proj-status"]
+modules:
+- {id: "mod-bookings", name: "Bookings", boundedContextId: "bc-bookings", main: true}
+aggregates:
+- {id: "agg-booking", name: "Booking", modelId: "model-booking"}
+models:
+- id: "model-booking"
+  name: "Booking"
+  fields:
+  - {id: "f-b-class", name: "vehicleClassId", basicType: true, type: "string", validations: [{id: "v-b-class", type: "NotEmpty"}]}
+  - {id: "f-b-from", name: "pickUp", basicType: true, type: "date"}
+  - {id: "f-b-to", name: "dropOff", basicType: true, type: "date"}
+  - {id: "f-b-units", name: "units", basicType: true, type: "integer"}
+  - {id: "f-b-amount", name: "amount", basicType: true, type: "money"}
+  - {id: "f-b-status", name: "status", basicType: true, type: "string"}
+- id: "model-class-day"
+  name: "ClassDay"
+  fields:
+  - {id: "f-cd-class", name: "vehicleClassId", basicType: true, type: "string"}
+  - {id: "f-cd-day", name: "day", basicType: true, type: "date"}
+  - {id: "f-cd-booked", name: "booked", basicType: true, type: "integer"}
+  - {id: "f-cd-bookings", name: "bookings", basicType: true, type: "integer"}
+  - {id: "f-cd-revenue", name: "revenue", basicType: true, type: "money"}
+- id: "model-status"
+  name: "StatusCount"
+  fields:
+  - {id: "f-sc-status", name: "status", basicType: true, type: "string"}
+  - {id: "f-sc-bookings", name: "bookings", basicType: true, type: "integer"}
+readModels:
+- {id: "rm-class-day", name: "ClassAvailability", boundedContextId: "bc-bookings", modelId: "model-class-day", consistency: "Strong"}
+- {id: "rm-status", name: "BookingsByStatus", boundedContextId: "bc-bookings", modelId: "model-status", consistency: "Strong"}
+projections:
+- id: "proj-class-day"
+  name: "ClassAvailability"
+  readModelId: "rm-class-day"
+  sourceAggregateId: "agg-booking"
+  counter:
+    key: {vehicleClassId: ""}
+    days: {field: "day", from: "pickUp", to: "dropOff", exclusive: true}
+    measures: {booked: "units", bookings: "1", revenue: "amount"}
+    when: "status != 'CANCELLED'"
+- id: "proj-status"
+  name: "BookingsByStatus"
+  readModelId: "rm-status"
+  sourceAggregateId: "agg-booking"
+  counter:
+    key: {status: ""}
+    measures: {bookings: "1"}
+uiAdapters:
+- id: "app-rental"
+  name: "Rental"
+  title: "Rental"
+  menuItems:
+  - {id: "mi-bookings", label: "Bookings", aggregateId: "agg-booking"}

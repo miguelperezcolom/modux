@@ -2471,6 +2471,71 @@ public class GenerateCodeUseCase {
         }
     }
 
+    // ─── Derived counters (X-21) ─────────────────────────────────────────────
+
+    /** The counters this aggregate feeds, each ready for the templates. */
+    private List<Map<String, Object>> countersOf(AggregateEntity aggregate) {
+        if (aggregate == null) return List.of();
+        return repository.findAllOfType(ProjectionEntity.class).stream()
+                .filter(p -> p.counter() != null && aggregate.id().equals(p.sourceAggregateId()))
+                .filter(p -> inScope(p.id()))
+                .map(this::counterModel).filter(java.util.Objects::nonNull).toList();
+    }
+
+    /**
+     * A counter projection checked and planned (null, with a warning, when it cannot be generated):
+     * its source aggregate and its read model live in the same bounded context (one database, one
+     * transaction), the aggregate is not event-sourced, and its fields fit ({@link DerivedCounters}).
+     */
+    private Map<String, Object> counterModel(ProjectionEntity projection) {
+        var aggregate = projection.sourceAggregateId() == null ? null
+                : repository.findById(projection.sourceAggregateId(), AggregateEntity.class).orElse(null);
+        var readModel = projection.readModelId() == null ? null
+                : repository.findById(projection.readModelId(), ReadModelEntity.class).orElse(null);
+        if (aggregate == null || readModel == null) {
+            log.warn("Counter of projection {}: it needs a sourceAggregateId and a readModelId; not generated", projection.name());
+            return null;
+        }
+        if (isEventSourced(aggregate)) {
+            log.warn("Counter of projection {}: {} is event-sourced; not generated", projection.name(), aggregate.name());
+            return null;
+        }
+        var context = repository.findAllOfType(BoundedContextEntity.class).stream()
+                .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregate.id()))
+                .findFirst().orElse(null);
+        if (context == null || !context.id().equals(readModel.boundedContextId())) {
+            log.warn("Counter of projection {}: the read model {} is not in the context of {} (one transaction needs one database); not generated",
+                    projection.name(), readModel.name(), aggregate.name());
+            return null;
+        }
+        var aggregateModel = aggregate.modelId() == null ? null : repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        var rmModel = readModel.modelId() == null ? null : repository.findById(readModel.modelId(), ModelEntity.class).orElse(null);
+        if (aggregateModel == null || rmModel == null) {
+            log.warn("Counter of projection {}: the aggregate or the read model has no model; not generated", projection.name());
+            return null;
+        }
+        var types = new HashMap<String, String>();
+        for (var f : aggregateModel.fields() == null ? List.<ModelFieldEntity>of() : aggregateModel.fields()) {
+            if (f.basicType()) types.put(f.name(), mapFieldDataType(f.type()));
+        }
+        var when = projection.counter().when();
+        var whenJava = when == null || when.isBlank() ? java.util.Optional.<String>empty()
+                : InvariantExpression.toJava(when, types, businessDateCall(context, "today"));
+        var plan = DerivedCounters.plan(projection.name(), projection.counter(), aggregateModel, rmModel, whenJava, log::warn).orElse(null);
+        if (plan == null) return null;
+        var className = projectionClassName(projection);
+        var rmType = toTypeName(readModel.name());
+        plan.put("className", className);
+        plan.put("beanName", Character.toLowerCase(className.charAt(0)) + className.substring(1));
+        plan.put("countsMethod", "countsIn" + (className.endsWith("Projection") && className.length() > "Projection".length()
+                ? className.substring(0, className.length() - "Projection".length()) : className));
+        plan.put("projectionName", projection.name());
+        plan.put("aggregateName", aggregate.name());
+        plan.put("rmClassName", rmType.endsWith("ReadModel") ? rmType : rmType + "ReadModel");
+        plan.put("rebuildProperty", "modux.rebuild." + projection.name().replaceAll("[^A-Za-z0-9]", "").toLowerCase());
+        return plan;
+    }
+
     /** Whether one of the context's aggregates has a dateRange field (X-09). */
     private boolean usesDateRanges(BoundedContextEntity boundedContext) {
         return (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
@@ -3384,6 +3449,19 @@ public class GenerateCodeUseCase {
         // JPA persistence
         createFile(boundedContextDir, model, "readmodel-entity.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "Entity.java");
+
+        // counted by a derived counter (X-21): locked updates and reads by key
+        var counted = repository.findAllOfType(ProjectionEntity.class).stream()
+                .filter(p -> p.counter() != null && readModel.id().equals(p.readModelId()))
+                .map(this::counterModel).filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        if (counted != null) {
+            model.put("counter", counted);
+            createFile(boundedContextDir, model, "readmodel-counts.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/application/query/" + className + "Counts.java");
+            createFile(boundedContextDir, model, "readmodel-dbcounts.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "DBCounts.java");
+        }
+
         createFile(boundedContextDir, model, "readmodel-entityrepository.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "EntityRepository.java");
 
@@ -6639,6 +6717,18 @@ public class GenerateCodeUseCase {
             }
         }
 
+        // a derived read model counted in the saving transaction (X-21): a class the repository calls
+        if (projection.counter() != null) {
+            var counter = counterModel(projection);
+            if (counter != null) {
+                model.put("counter", counter);
+                createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence");
+                createFile(boundedContextDir, model, "projection-counter.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + ".java");
+            }
+            return;
+        }
+
         // fed from outside: an external system's operation or a legacy table, polled and mirrored
         var poll = pollSourceOf(projection);
         if (poll != null && model.get("readModel") != null && rmModelEntity != null && rmModelEntity.fields() != null) {
@@ -7406,6 +7496,7 @@ public class GenerateCodeUseCase {
         var amounts = moneyFieldsOf(aggregate);
         map.put("moneyFields", amounts);
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
+        map.put("counters", countersOf(aggregate));
 
         return map;
     }

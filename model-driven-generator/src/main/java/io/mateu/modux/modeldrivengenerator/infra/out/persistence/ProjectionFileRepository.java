@@ -47,7 +47,11 @@ public class ProjectionFileRepository implements ProjectionRepository {
                 entity.getErrorHandlingStrategy() != null ? entity.getErrorHandlingStrategy().name() : null,
                 entity.getMaxRetries(),
                 entity.isSnapshotEnabled(), entity.getSnapshotFrequency(),
-                existing != null ? existing.sourceAggregateId() : null));
+                existing != null ? existing.sourceAggregateId() : null,
+                existing != null ? existing.sourceExternalUseCaseId() : null,
+                existing != null ? existing.sourceExternalTableId() : null,
+                existing != null ? existing.projectId() : null,
+                existing != null ? existing.counter() : null));
         return entity;
     }
 
