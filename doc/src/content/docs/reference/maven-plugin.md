@@ -27,7 +27,8 @@ mvn io.mateu.modux:modux-maven-plugin:init -Dmodux.name="Biblioteca" -Dmodux.pac
 
 It writes a `pom.xml` that carries only the plugin, the model directory `modux/` with the project
 element and the JSON schema (completion and validation in any editor), and a `.gitignore` that keeps
-`generated/` out of git. Nothing that exists is overwritten. Then model in `modux/`, `mvn modux:validate`,
+the generated code in `generated/` out of git but not its `*-custom` modules, which hold your hand-written
+code (`git check-ignore -v <file>` tells which rule applies). Nothing that exists is overwritten. Then model in `modux/`, `mvn modux:validate`,
 `mvn modux:generate`.
 
 | Parameter | Default | |

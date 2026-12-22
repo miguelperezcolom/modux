@@ -18,6 +18,17 @@ repository under
 You need **Java 21+**, **Maven 3.9+** and, to run the app, **Docker** (see
 [Installation](/getting-started/installation/)).
 
+:::note[Install the plugin first]
+`modux-maven-plugin` is not on Maven Central yet: install it from the sources once
+([Installation → The Maven plugin](/getting-started/installation/#the-maven-plugin)), or the
+`pom.xml` below will not resolve it.
+
+```bash
+git clone https://github.com/miguelperezcolom/modux.git && cd modux && git checkout v0.6.8
+mvn -f model-driven-generator/pom.xml install -DskipTests && mvn -f plugin/pom.xml install
+```
+:::
+
 ## 1. A Maven project with the plugin
 
 The model lives in a Maven project. It needs no Java sources — just a `pom.xml` with the

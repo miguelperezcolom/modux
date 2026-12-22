@@ -80,6 +80,30 @@ jobs:
             gh release create "$VERSION" intellij-plugin/build/distributions/*.zip --title "$VERSION" --generate-notes
           fi
 
+      # Un canal sin secretos no se publica, pero eso no puede pasar en silencio (0.6.8 no llegó a
+      # Central ni al Marketplace y el run salió verde): aviso en el run, en su resumen y en la release.
+      - name: Canales que no se publican
+        if: env.PUBLISH_CENTRAL != 'true' || env.PUBLISH_MARKETPLACE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          missing=""
+          if [ "$PUBLISH_CENTRAL" != "true" ]; then
+            msg="Maven Central NO se publica: faltan los secretos CENTRAL_TOKEN y/o GPG_PRIVATE_KEY (y CENTRAL_USERNAME, GPG_PASSPHRASE). modux-maven-plugin $VERSION no se podrá descargar."
+            echo "::warning title=Maven Central sin publicar::$msg"
+            echo "- ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            missing="$missing\n- Not published to Maven Central: install the Maven plugin from the sources (see the Installation guide)."
+          fi
+          if [ "$PUBLISH_MARKETPLACE" != "true" ]; then
+            msg="JetBrains Marketplace NO se publica: falta el secreto JETBRAINS_TOKEN. El Marketplace sigue sirviendo la versión anterior del plugin de IntelliJ."
+            echo "::warning title=JetBrains Marketplace sin publicar::$msg"
+            echo "- ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            missing="$missing\n- Not published to the JetBrains Marketplace: install the IntelliJ plugin from the zip attached here."
+          fi
+          # que quien llegue a la release lo vea también
+          notes="$(gh release view "$VERSION" --json body --jq .body)"
+          printf '%s\n\n### Channels\n%b\n' "$notes" "$missing" | gh release edit "$VERSION" --notes-file -
+
       - name: Maven Central
         if: env.PUBLISH_CENTRAL == 'true'
         env:

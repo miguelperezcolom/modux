@@ -20,7 +20,7 @@ import java.nio.file.Path;
  * <p>Writes a {@code pom.xml} that carries only the plugin (the code is generated into
  * {@code generated/}), the model directory {@code modux/} with its project element and the JSON
  * schema (completion and validation in any editor), and a {@code .gitignore} that keeps the
- * generated system out of git. Nothing that exists is overwritten.
+ * generated system out of git (its {@code *-custom} modules in). Nothing that exists is overwritten.
  */
 @Mojo(name = "init", requiresProject = false, threadSafe = true)
 public class InitMojo extends AbstractMojo {
@@ -40,6 +40,19 @@ public class InitMojo extends AbstractMojo {
     /** Where to start it: the current directory. */
     @Parameter(property = "modux.dir", defaultValue = "${user.dir}")
     private String dir;
+
+    /**
+     * The generated system stays out of git, but not its custom zone: generated/{service}/{service}-custom
+     * is hand-written code (two-zone codegen). Git cannot re-include a file under an ignored directory,
+     * so each level is ignored by its contents and the custom modules are let back in.
+     */
+    static final String GITIGNORE = "# the generated system: regenerate it with mvn modux:generate\n"
+            + "# (but not the *-custom modules: they hold your code — commit them)\n"
+            + "generated/*\n"
+            + "!generated/*/\n"
+            + "generated/*/*\n"
+            + "!generated/*/*-custom/\n"
+            + "target/\n";
 
     @Override
     public void execute() throws MojoExecutionException {
@@ -76,9 +89,7 @@ public class InitMojo extends AbstractMojo {
             write(root.resolve(ModuxModel.DEFAULT_PATH).resolve(SchemaMojo.SCHEMA_FILE),
                     new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
                             .writeValueAsString(new ModelJsonSchemaGenerator().fullSchema()));
-            write(root.resolve(".gitignore"), "# the generated system: regenerate it with mvn modux:generate\n"
-                    + "generated/\n"
-                    + "target/\n");
+            write(root.resolve(".gitignore"), GITIGNORE);
             getLog().info("Modux: project '" + name + "' started in " + root.toAbsolutePath()
                     + ". Model it in modux/ (mvn modux:validate), then mvn modux:generate.");
         } catch (Exception e) {
