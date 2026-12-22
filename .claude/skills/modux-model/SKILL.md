@@ -327,7 +327,7 @@ case an external system calls through an inbound ACL gets `POST /v1/{name}`).
 
 `mvn modux:ai-complete` implements the pending hooks of the custom zone from each step's `intent`, with the local `claude` CLI. Write intents that say the rule, the outcome and where each value comes from.
 
-A page with `layoutFile: x.yaml` is drawn in Mateu's visual editor (`specs/ui/x.yaml` next to the model,
+A page with `layoutFile: x.ui.yaml` is drawn in Mateu's visual editor (`specs/ui/x.ui.yaml` next to the model,
 created by the first generation, then the user's). `content` keeps saying what it shows and fires; the
 drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
 

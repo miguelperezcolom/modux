@@ -80,8 +80,8 @@ describe('mapping fields', () => {
 
 describe('who draws a page', () => {
   it('names a file nobody else has, from the name of the page', () => {
-    const pages = [{ id: 'a', name: 'Saludar otra vez', layoutFile: 'saludar-otra-vez.yaml' }, { id: 'b', name: 'Saludar otra vez' }, { id: 'c', name: '¡Añadir!' }, { id: 'd', name: '…' }];
+    const pages = [{ id: 'a', name: 'Saludar otra vez', layoutFile: 'saludar-otra-vez.ui.yaml' }, { id: 'b', name: 'Saludar otra vez' }, { id: 'c', name: '¡Añadir!' }, { id: 'd', name: '…' }];
     const file = (id: string) => layoutFileFor({ boundedContexts: [], pages } as never, pages.find((p) => p.id === id)!);
-    expect(['a', 'b', 'c', 'd'].map(file)).toEqual(['saludar-otra-vez.yaml', 'saludar-otra-vez-2.yaml', 'anadir.yaml', 'page.yaml']);
+    expect(['a', 'b', 'c', 'd'].map(file)).toEqual(['saludar-otra-vez.ui.yaml', 'saludar-otra-vez-2.ui.yaml', 'anadir.ui.yaml', 'page.ui.yaml']);
   });
 });

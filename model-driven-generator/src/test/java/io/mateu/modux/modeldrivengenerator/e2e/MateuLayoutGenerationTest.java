@@ -39,7 +39,7 @@ class MateuLayoutGenerationTest {
         Files.copy(MODEL, model);
         repository.loadFrom(model.toAbsolutePath().toString());
         var useCase = repository.findAllOfType(UseCaseEntity.class).getFirst();
-        repository.save(PageEntity.builder().id("welcome").name("Welcome").type("PAGE").layoutFile("welcome.yaml").content(List.of(
+        repository.save(PageEntity.builder().id("welcome").name("Welcome").type("PAGE").layoutFile("welcome.ui.yaml").content(List.of(
                 UiComponentNodeEntity.builder().id("f").kind("form").modelId(useCase.inputModelId()).build(),
                 UiComponentNodeEntity.builder().id("b").kind("button").label("Go").useCaseId(useCase.id()).build())).build());
         repository.save(UiAdapterEntity.builder().id("app").name("App").serviceId(repository.findAllOfType(ServiceEntity.class).getFirst().id())
@@ -47,7 +47,7 @@ class MateuLayoutGenerationTest {
                         .readValue("{\"id\":\"mi\",\"label\":\"Welcome\",\"pageId\":\"welcome\"}", UiMenuItemEntity.class))).build());
 
         generate(tmp);
-        var drawing = tmp.resolve("model/specs/ui/welcome.yaml");
+        var drawing = tmp.resolve("model/specs/ui/welcome.ui.yaml");
         assertThat(Files.readString(drawing)).contains("type: FormField", "id: nombre", "actionId: run-saludar");
         var page = find(tmp, "WelcomePage.java");
         assertThat(page).contains("@UISpec(\"layouts/", "implements ActionHandler {", "String nombre;", "saludarUseCase.handle(")
