@@ -60,6 +60,12 @@ public class ${shellClassName}Home<#if idp??> implements WidgetSupplier</#if> {
     RemoteMenu tareas = new RemoteMenu("/_forms").withLabel("<#if uiEs>Tareas<#else>Tasks</#if>");
 
 </#if>
+<#if catalogApp??>
+    /** The IDP catalogue of the system (generated from the model, read-only), through the gateway. */
+    @Menu
+    RemoteMenu catalogo = new RemoteMenu("/_${catalogApp}").withLabel("<#if uiEs>Catálogo<#else>Catalogue</#if>").withPath("/${catalogApp}");
+
+</#if>
 <#else>
     // TODO: add RemoteMenu fields for each service
     // @Menu

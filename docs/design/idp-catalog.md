@@ -1,6 +1,7 @@
 # Catálogo IDP: el sistema descrito por su propio modelo
 
-> Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu `catalog/` (#153). v2 y v3 pendientes. Relacionado:
+> Estado: **v1 hecha** (2026-12-22): JSON + Markdown (#152) y app Mateu (#153), integrada en el despliegue
+> (menú del shell, docker-compose, Kubernetes, `up.sh`, CI) y movida a `idp-catalog/`. v2 y v3 pendientes. Relacionado:
 > [`ipaas-idp-plan.md`](./ipaas-idp-plan.md) (el IDP como proyecciones del modelo),
 > [`catalog-and-views.md`](./catalog-and-views.md) (el catálogo **del modelo** y sus vistas, para
 > trabajar con modelos grandes), [`model-evolution.md`](./model-evolution.md) (el diff entre versiones
@@ -96,7 +97,7 @@ Tres candidatas:
 
 | Opción | A favor | En contra |
 |---|---|---|
-| **App Mateu generada** (`catalog/` en el proyecto generado) | *dogfooding*: el catálogo del sistema se ve con la misma tecnología que sus pantallas; se despliega con el sistema y entra en el menú del shell; listados con búsqueda y filtros, detalle por agregado, sin escribir UI | hace falta una JVM para verlo |
+| **App Mateu generada** (`idp-catalog/` en el proyecto generado) | *dogfooding*: el catálogo del sistema se ve con la misma tecnología que sus pantallas; se despliega con el sistema y entra en el menú del shell; listados con búsqueda y filtros, detalle por agregado, sin escribir UI | hace falta una JVM para verlo |
 | Sitio de documentación de modux (`doc/`) | ya existe, estático | es la documentación **de modux**, no la de cada sistema generado: mezclaría catálogos de clientes con el manual |
 | HTML estático generado | se abre sin nada | otra UI a mantener (JS a mano), justo lo que modux evita |
 
@@ -139,7 +140,14 @@ principal, es una salida para no obligar a elegir.
 3. **Salidas**: `docs/catalog.json` (claves nuevas al lado de las de #121) y `docs/catalog.md` con
    secciones nuevas (servicios, agregados con su diagrama de estados en Mermaid, dependencias en
    Mermaid).
-4. **App Mateu** `catalog/` (pom, aplicación, home con menús, un listado por sección).
+4. **App Mateu** `idp-catalog/` (pom, aplicación, home con menús, un listado por sección).
+4b. **Integración** (después de #153): la carpeta es `idp-catalog/` y no `catalog/` (un servicio llamado
+   `catalog` es habitual y la pisaba); la app se sirve en `/idp-catalog` (puerto 8099). Con shell, es
+   una entrada más de su menú (`RemoteMenu("/_idp-catalog")`, «Catálogo»/«Catalogue») y el gateway la
+   enruta como a cualquier app remota (`/_idp-catalog/**` → `/idp-catalog/**`, `IDP_CATALOG_URL`). Se
+   despliega con el sistema: servicio `idp-catalog` en docker-compose (detrás del gateway si hay shell;
+   si no, en el 8099), un Deployment + Service más en `deploy/k8s/<entorno>.yaml` (sin shell, con host
+   propio `idp-catalog.<dominio>`), su `Dockerfile`, `up.sh`/`down.sh` y un paso en el CI generado.
 5. Documentación en el sitio (`manual/generating-code.md` o página propia) y en la skill del modelo.
 6. Prueba sobre los ejemplos (`sample/biblioteca`, `sample/hla-booking`, `sample/patterns/ipaas`):
    generar y revisar el catálogo.

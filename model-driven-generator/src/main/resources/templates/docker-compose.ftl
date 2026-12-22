@@ -95,6 +95,9 @@ services:
 <#list composeShells as sh>
       SHELL_URL: http://${sh}:8100
 </#list>
+<#if catalogApp??>
+      ${catalogApp.name?upper_case?replace("-","_")}_URL: http://${catalogApp.name}:${catalogApp.port?c}
+</#if>
 <#if procesos?? && procesos.formsImage??>
       FORMS_URL: http://formularios:8106
 </#if>
@@ -109,6 +112,18 @@ services:
       MODUX_IDP_BACKCHANNEL: http://keycloak:8080/realms/${localIdp.realm}
 </#if>
 </#list>
+
+</#if>
+<#if catalogApp??>
+  # The IDP catalogue: what the system offers and how it is built, read-only, from the model<#if (composeShells![])?has_content>
+  # (a menu of the shell, through the gateway)<#else> — http://localhost:${catalogApp.port?c}/${catalogApp.name}</#if>
+  ${catalogApp.name}:
+    build:
+      context: ./${catalogApp.name}
+<#if !(composeShells![])?has_content>
+    ports:
+      - "${catalogApp.port?c}:${catalogApp.port?c}"
+</#if>
 
 </#if>
 <#if procesos??>
