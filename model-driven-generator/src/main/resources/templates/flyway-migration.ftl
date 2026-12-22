@@ -12,7 +12,13 @@ CREATE TABLE IF NOT EXISTS ${table.name} (
 <#list table.columns as col>
     ${col.name} ${col.type}<#if col.pk> PRIMARY KEY</#if><#sep>,</#sep>
 </#list>
+<#list table.constraints![] as constraint>
+    , ${constraint}
+</#list>
 );
+<#list table.indexes![] as index>
+${index.sql};
+</#list>
 </#list>
 </#if>
 <#if addedColumns?has_content>
@@ -27,6 +33,13 @@ ALTER TABLE ${col.table} ADD COLUMN IF NOT EXISTS ${col.name} ${col.type};
 -- Wider columns (nothing already stored is lost)
 <#list widenedColumns as col>
 ALTER TABLE ${col.table} ALTER COLUMN ${col.name} TYPE ${col.type};  -- was ${col.was}
+</#list>
+</#if>
+<#if (addedIndexes![])?has_content>
+
+-- New indexes
+<#list addedIndexes as index>
+${index.sql};
 </#list>
 </#if>
 <#if review?has_content>

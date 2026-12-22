@@ -109,6 +109,11 @@ The schema guards shape. These are the ones that break a model while still valid
 - **A field named `{aggregate}Id` picks an instance of that aggregate** (`libroId` is a Libro) when
   the aggregate is in the same context and has CRUD pages. The screen shows a searchable list.
 - **`validations` make a field required on screen**: `NotEmpty` for text, `NotNull` otherwise.
+- **Lines that must be queried on their own are a child collection, not a list.** A list of a model
+  (`type: array` + `modelId`) is one JSON column. Rows to search by date or code (daily lines,
+  dated prices) are an entity with `parentAggregateId` + `isCollection: true`, named by a field
+  with `entityId` + `collection: true`: a child table with a foreign key, `@OneToMany`, queries by
+  parent and by any column (`{Entity}QueryService`), and the same inline grid on screen.
 
 9. **A lifecycle is enforced, not documented.** With `lifecycle` on an aggregate (`stateField`,
    `initialState`, `transitions` naming `operationId`s) the generated aggregate is born in the

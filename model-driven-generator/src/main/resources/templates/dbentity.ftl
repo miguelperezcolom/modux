@@ -19,6 +19,14 @@ import jakarta.persistence.Table;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+<#if (aggregate.childCollections![])?has_content>
+import jakarta.persistence.CascadeType;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.OneToMany;
+import jakarta.persistence.OrderColumn;
+import lombok.Setter;
+</#if>
 
 @Entity
 @Table(name = "${aggregate.tableName}")
@@ -37,7 +45,14 @@ public class ${aggregate.name}Entity {
     Long id;
 
 <#list safeFields as field>
-    <#if field.type == "Entity">
+    <#if field.children!false>
+    /** The rows of «${field.name}»: a child table, written, ordered and deleted with this row. */
+    @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
+    @JoinColumn(name = "parent_id", nullable = false)
+    @OrderColumn(name = "line_no")
+    @Setter
+    java.util.List<${field.childClass}> ${field.name} = new java.util.ArrayList<>();
+    <#elseif field.type == "Entity">
     @Column(name = "${col(field.name)}_id")
     String ${field.name}Id;
     <#elseif field.type == "ValueObject">
