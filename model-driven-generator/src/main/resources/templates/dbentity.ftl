@@ -108,5 +108,12 @@ public class ${aggregate.name}Entity {
         this.${aggregate.scope.field} = scope;
     }
 </#if>
+<#if aggregate.versioned!false>
+
+    /** Optimistic locking: an edit made on a stale copy fails instead of overwriting a newer one. */
+    @jakarta.persistence.Version
+    @Column(name = "row_version")
+    Long version;
+</#if>
 
 }

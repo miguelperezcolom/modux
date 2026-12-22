@@ -4267,6 +4267,10 @@ public class GenerateCodeUseCase {
         if (scope != null && columns.stream().noneMatch(c -> snakeCase("col_" + scope.fieldOrDefault()).equals(c.get("name")))) {
             columns.add(column(snakeCase("col_" + scope.fieldOrDefault()), "varchar(255)", false));
         }
+        if (isVersioned(aggregate)) {
+            // rows that existed before the version start at 0 (a null version would read as a new row)
+            columns.add(column("row_version", "bigint DEFAULT 0", false));
+        }
         var table = new HashMap<String, Object>();
         table.put("name", aggregateTableName(aggregate));
         table.put("columns", columns);
@@ -4500,6 +4504,20 @@ public class GenerateCodeUseCase {
             case array -> "text"; // kept as JSON
             default -> "varchar(255)";
         };
+    }
+
+    /**
+     * Whether the aggregate carries an optimistic-locking version (X-18): {@code optimisticLockingEnabled},
+     * not event-sourced (its event stream orders the changes), and no field of its own named
+     * {@code version} to clash with.
+     */
+    private boolean isVersioned(AggregateEntity aggregate) {
+        if (aggregate == null || !aggregate.optimisticLockingEnabled() || isEventSourced(aggregate)) return false;
+        if (fieldsOf(aggregate.modelId()).stream().anyMatch(f -> "version".equals(f.name()))) {
+            log.warn("{}: optimistic locking needs the name «version», which a field already has; not generated", aggregate.name());
+            return false;
+        }
+        return true;
     }
 
     /** Whether an aggregate is event-sourced (by persistence type or the explicit flag). */
@@ -6948,6 +6966,8 @@ public class GenerateCodeUseCase {
         map.putIfAbsent("naturalKeys", List.of());
         map.putIfAbsent("childCollections", List.of());
         map.putIfAbsent("uniqueKeyFinders", List.of());
+        // optimistic locking (X-18): a version that travels from the row to the form and back
+        map.put("versioned", isVersioned(aggregate));
         // a code table (X-03): its rows are offered by GET /lov/{slug}
         repository.findById(aggregate.id(), io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity.class)
                 .ifPresent(ct -> map.put("codeTable", Map.of(

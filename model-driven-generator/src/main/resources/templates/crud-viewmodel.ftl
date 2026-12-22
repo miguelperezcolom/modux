@@ -43,6 +43,12 @@ public class ${aggregate.name}ViewModel implements Identifiable {
     @HiddenInCreate
     @ReadOnly
     String id;
+<#if aggregate.versioned!false>
+
+    /** The version the form was loaded with, sent back on save (optimistic locking). */
+    @io.mateu.uidl.annotations.Hidden
+    Long version;
+</#if>
 
 <#list safeFields as field>
     <#if field.readonly>
@@ -134,7 +140,8 @@ public class ${aggregate.name}ViewModel implements Identifiable {
                 id<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
                 <@commandArg field/><#sep>,</#sep>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                version</#if>
         ));
     }
 
@@ -145,6 +152,9 @@ public class ${aggregate.name}ViewModel implements Identifiable {
 
     public ${aggregate.name}ViewModel load(${aggregate.name}Dto dto) {
         id = dto.id();
+<#if aggregate.versioned!false>
+        version = dto.version();
+</#if>
 <#list safeFields as field>
         <#if isGrid(field)>
         ${field.name} = fromJson(dto.${field.name}(), ${field.gridClass}.class);

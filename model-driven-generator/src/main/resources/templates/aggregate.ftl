@@ -52,6 +52,11 @@ ${aggregate.name}Id id;
         </#if>
     </#if>
 </#list>
+<#if aggregate.versioned!false>
+
+/** Optimistic locking: the version it was read with (null until it is first saved). */
+Long version;
+</#if>
 
 public static ${aggregate.name} of(
 <#list safeFields as field>

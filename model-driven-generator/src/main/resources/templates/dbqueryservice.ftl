@@ -16,6 +16,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
   </#list>
   <#return cols>
 </#function>
+<#assign versionColumn = (aggregate.versioned!false)?then(", row_version", "")>
 
 import io.mateu.uidl.data.ListingData;
 import io.mateu.uidl.data.Page;
@@ -78,7 +79,8 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         <#-- Pass native type directly — Dto has the correct type already -->
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                entity.getVersion()</#if>
         );
     }
 
@@ -218,7 +220,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT id${selectColumns(columnFields)} FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                "SELECT id${selectColumns(columnFields)}${versionColumn} FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
                 (rs, n) -> toDto(rs), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst();
     }
@@ -244,7 +246,8 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     <#else>
                 rs.getString("${field.columnName}")<#sep>,</#sep>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                rs.getObject("row_version", Long.class)</#if>
         );
     }
 
