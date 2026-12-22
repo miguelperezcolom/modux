@@ -245,11 +245,12 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
 };
 
-/** Kinds that live inside another element: dropped on its box, they are born there, and drawn below it. */
-const BOUND_NEST: Partial<Record<string, { in: string[]; add(id: string, name: string, ownerId: string): Record<string, unknown> }>> = {
+/** Kinds that live inside another element: dropped on its box, they are born there, and drawn below it (or where they fall, `inside` it). */
+const BOUND_NEST: Partial<Record<string, { in: string[]; inside?: boolean; add(id: string, name: string, ownerId: string): Record<string, unknown> }>> = {
   'api-operation': { in: ['api'], add: (id, name, apiId) => ({ kind: 'add-api-operation', apiId, id, name }) },
   invariant: { in: ['aggregate', 'entity', 'value-object'], add: (id, name, ownerId) => ({ kind: 'add-invariant', ownerId, id, name }) },
   'query-operation': { in: ['query-service'], add: (id, name, queryServiceId) => ({ kind: 'add-query-operation', queryServiceId, id, name }) },
+  'workflow-step': { in: ['workflow'], inside: true, add: (id, name, workflowId) => ({ kind: 'add-workflow-step', workflowId, id, name }) },
   operation: { in: ['aggregate'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
 };
 
@@ -1212,14 +1213,14 @@ export class ArchiShell extends LitElement {
       const parent = nest && this.scene.nodes.find((n) => nest.in.includes(n.kind) && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8);
       // an API operation cannot wait for its API; an invariant or an operation can
       if (!parent && nest && !BOUND_CREATE[el.kind]) {
-        this.flash(t(el.kind === 'api-operation' ? 'archi.toast.dropOperationOnApi' : 'archi.toast.dropQueryOnService'));
+        this.flash(t(el.kind === 'api-operation' ? 'archi.toast.dropOperationOnApi' : el.kind === 'workflow-step' ? 'archi.toast.dropStepOnWorkflow' : 'archi.toast.dropQueryOnService'));
         return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
       }
       if (nest && parent) {
         this.emit('modux-command', { command: nest.add(id, name, parent.id) });
         const wanted = { x: parent.x, y: parent.y + parent.h / 2 + el.h / 2 + 30, w: el.w, h: el.h };
         // containers are around it, not in its way
-        const at = { x: wanted.x, y: freeInColumn(wanted, this.scene.nodes.filter((n) => !n.container), 10) };
+        const at = nest.inside ? { x, y } : { x: wanted.x, y: freeInColumn(wanted, this.scene.nodes.filter((n) => !n.container), 10) };
         this.view = { members: [...this.view.members, { id, ...at, w: el.w, h: el.h }] };
         this.emit('view-changed', { view: this.view });
         this.pendingKinds.set(id, el.kind);

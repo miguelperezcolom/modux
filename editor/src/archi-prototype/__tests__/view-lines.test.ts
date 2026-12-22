@@ -173,6 +173,24 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     expect(between(project(s), 'q', 'aop')).toEqual([]);
   });
 
+  it('a process: its steps, their order, and the agent, the person or the use case that does each', () => {
+    const s = shop();
+    run(s, { kind: 'add-workflow', id: 'wf', name: 'Claim' } as ModuxCommand, ...['read', 'decide', 'pay-it'].map((id) => ({ kind: 'add-workflow-step', workflowId: 'wf', id, name: id }) as ModuxCommand),
+      { kind: 'add-ai-agent', id: 'agent', name: 'Reader' } as ModuxCommand, { kind: 'add-actor', id: 'boss', name: 'Boss' } as ModuxCommand);
+    trace(s, 'read', 'agent', 'step-agent');
+    trace(s, 'agent', 'm-line', 'agent-output');
+    trace(s, 'decide', 'boss', 'step-role');
+    trace(s, 'pay-it', 'pay', 'step-use-case');
+    trace(s, 'read', 'decide', 'step-order');
+    expect(s.get('workflows', 'wf')!.steps).toMatchObject([{ id: 'read', agentId: 'agent' }, { id: 'decide', roleId: 'boss', dependsOnStepIds: ['read'] }, { id: 'pay-it', targetUseCaseId: 'pay' }]);
+    expect(s.get('aiAgents', 'agent')!.outputModelId).toBe('m-line');
+    const m = project(s);
+    for (const [a, b] of [['read', 'agent'], ['agent', 'm-line'], ['decide', 'boss'], ['pay-it', 'pay'], ['read', 'decide']]) expect(between(m, a, b), `${a} - ${b}`).toHaveLength(1);
+    expect(between(m, 'wf', 'agent'), 'the workflow alone says it too').toMatchObject([{ label: 'read' }]);
+    lineRemoval(m, between(m, 'read', 'agent')[0].id)!.forEach((c) => apply(s, c));
+    expect(between(project(s), 'read', 'agent')).toEqual([]);
+  });
+
   it('an app lists and edits an aggregate from its menu', () => {
     const s = shop();
     trace(s, 'app', 'order', 'menu-aggregate');

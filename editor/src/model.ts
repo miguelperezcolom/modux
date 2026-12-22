@@ -234,6 +234,8 @@ export interface AiAgentRef {
   name: string;
   /** Someone else's agent: it enters through MCP gateways, never touching internals. */
   external?: boolean;
+  /** The model of its structured answer: without one no process can ask it anything. */
+  outputModelId?: string;
 }
 
 /** Our MCP gateway: aggregates MCPs and exposes APIs/operations/use cases/RAGs as MCP. */
@@ -630,6 +632,8 @@ export interface WorkflowStepRef {
   handoffWorkflowId?: string;
   /** HUMAN step: the role whose worklist gets the task (a step with role is human). */
   roleId?: string;
+  /** The AI agent that does the step. */
+  agentId?: string;
   /** HUMAN step: ISO-8601 duration bound (e.g. PT48H). */
   deadline?: string;
   /** Use case run to UNDO this step when the workflow compensates. */

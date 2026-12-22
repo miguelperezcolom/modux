@@ -41,7 +41,7 @@ public class ${trio.className}UseCase {
         ${builtIn?uncap_first}.handle(new ${builtIn}Command(java.util.List.of(id)));
 </#if>
 <#if trio.event??>
-        streamBridge.send("${trio.event?lower_case?replace("[^a-z0-9]","-",'r')}", new ${trio.event}Event(id));
+        streamBridge.send("${trio.event?lower_case?replace("[^a-z0-9]","-",'r')}", new ${trio.event}Event(id<#list trio.eventArgs as a>, <#if a.name == "id">id<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if></#list>));
 </#if>
         return id;
     }

@@ -1901,13 +1901,18 @@ public class GenerateCodeUseCase {
                 .flatMap(qs -> qs.operations() == null ? java.util.Optional.empty() : qs.operations().stream()
                         .filter(op -> item.queryOperationId() == null || item.queryOperationId().equals(op.id()))
                         .findFirst())
-                .flatMap(op -> repository.findAllOfType(ReadModelEntity.class).stream()
+                .flatMap(this::readModelOf);
+    }
+
+    /** The read model with the shape of a query's rows, if any. */
+    private java.util.Optional<ReadModelEntity> readModelOf(QueryOperationEntity op) {
+        return repository.findAllOfType(ReadModelEntity.class).stream()
                         .filter(rm -> rm.modelId() != null && rm.modelId().equals(op.outputModelId())
                                 // a view of an aggregate answers to the aggregate's model too (its own
                                 // shape may be derived from it, see AggregateStateProjections)
                                 || rm.aggregateId() != null && repository.findById(rm.aggregateId(), AggregateEntity.class)
                                         .map(a -> op.outputModelId() != null && op.outputModelId().equals(a.modelId())).orElse(false))
-                        .findFirst());
+                        .findFirst();
     }
 
     /** One of an aggregate's derived CRUD use cases, and which of the three it is. */
@@ -1949,14 +1954,22 @@ public class GenerateCodeUseCase {
                 .filter(st -> st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null)
                 .map(st -> repository.findById(st.domainEventId(), DomainEventEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
-                .map(DomainEventEntity::name)
                 .findFirst().orElse(null);
         var model = aggregateModel(project, service, boundedContext, trio.aggregate());
         var trioMap = new HashMap<String, Object>();
         trioMap.put("role", trio.role());
         trioMap.put("slug", ucSlug);
         trioMap.put("className", ucClass);
-        if (event != null) trioMap.put("event", event);
+        if (event != null) {
+            trioMap.put("event", event.name());
+            // what the event carries besides the id, from what the command brings
+            var brings = new java.util.HashSet<String>(Set.of("id"));
+            if (!"delete".equals(trio.role()) && ((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields) {
+                for (var f : fields) if (f instanceof Map<?, ?> fm) brings.add(fm.get("name") + ("Entity".equals(fm.get("type")) ? "Id" : ""));
+            }
+            var payload = event.modelId() == null ? null : repository.findById(event.modelId(), ModelEntity.class).orElse(null);
+            trioMap.put("eventArgs", payload == null || payload.fields() == null ? List.of() : buildArgs(payload.fields(), brings));
+        }
         model.put("trio", trioMap);
         var dir = "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug;
         createDir(boundedContextDir, dir);
@@ -4041,6 +4054,103 @@ public class GenerateCodeUseCase {
                 .filter(api -> inScope(api.id()))
                 .forEach(api -> generateCrudApiController(project, service, boundedContext,
                         boundedContextDir, boundedContextPackageDir, api));
+        repository.findAllOfType(
+                        io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class).stream()
+                .filter(api -> api.id() != null && !api.id().startsWith("api-crud-"))
+                .filter(api -> api.publishedByExternalSystemId() == null || api.publishedByExternalSystemId().isBlank())
+                .filter(api -> inScope(api.id()))
+                .forEach(api -> generateDrawnApiController(project, service, boundedContext,
+                        boundedContextDir, boundedContextPackageDir, api));
+    }
+
+    /**
+     * An API of our own, operation by operation: each one runs the use case or answers with the query
+     * it points at. Every context serves the operations whose target it owns.
+     */
+    private void generateDrawnApiController(ProjectEntity project, ServiceEntity service,
+                                            BoundedContextEntity boundedContext, String boundedContextDir,
+                                            String boundedContextPackageDir,
+                                            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name());
+        var operations = new ArrayList<Map<String, Object>>();
+        var services = new java.util.LinkedHashMap<String, String>();
+        var methods = new java.util.HashSet<String>();
+        for (var op : api.operations() == null
+                ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiOperationEntity>of() : api.operations()) {
+            var map = new HashMap<String, Object>();
+            var path = op.path() == null || op.path().isBlank() ? "/" + snakeCase(toTypeName(op.name())).replace('_', '-') : op.path();
+            map.put("path", path.startsWith("/") ? path : "/" + path);
+            if (op.targetQueryServiceId() != null && !op.targetQueryServiceId().isBlank()) {
+                var qs = repository.findById(op.targetQueryServiceId(), QueryServiceEntity.class).orElse(null);
+                if (qs == null || !boundedContext.id().equals(qs.boundedContextId())) continue;
+                var query = qs.operations() == null ? null : qs.operations().stream()
+                        .filter(q -> op.targetQueryOperationId() == null || op.targetQueryOperationId().equals(q.id())).findFirst().orElse(null);
+                if (query == null || !describeQuery(pkg, boundedContext, query, map)) {
+                    log.warn("Operation '{}' of the API {}: nothing in {} has the shape its query answers with; no endpoint is generated",
+                            op.name(), api.name(), boundedContext.name());
+                    continue;
+                }
+                map.put("method", "GET");
+            } else if (op.targetUseCaseId() != null && boundedContext.useCaseIds() != null
+                    && boundedContext.useCaseIds().contains(op.targetUseCaseId())) {
+                var uc = repository.findById(op.targetUseCaseId(), UseCaseEntity.class).orElse(null);
+                if (uc == null) continue;
+                var ucClass = toTypeName(uc.name());
+                var ucPkg = pkg + ".application.usecases." + uc.name().toLowerCase().replaceAll("[^a-z0-9]", "") + ".";
+                var trio = crudTrioOf(boundedContext, uc);
+                map.put("kind", "useCase");
+                map.put("trio", trio == null ? "" : trio.role());
+                map.put("method", op.httpMethod() == null || op.httpMethod().isBlank() ? "POST" : op.httpMethod().toUpperCase());
+                map.put("service", ucPkg + ucClass + "UseCase");
+                map.put("command", ucPkg + ucClass + "Command");
+                if (uc.outputModelId() != null && !uc.outputModelId().isBlank()) map.put("result", ucPkg + ucClass + "Result");
+            } else continue;
+            var type = (String) map.get("service");
+            map.put("field", services.computeIfAbsent(type, k -> uncapitalize(k.substring(k.lastIndexOf('.') + 1))));
+            var name = uncapitalize(toTypeName(op.name()));
+            for (int i = 2; !methods.add(name); i++) name = uncapitalize(toTypeName(op.name())) + i;
+            map.put("name", name);
+            operations.add(map);
+        }
+        if (operations.isEmpty()) return;
+        Map<String, Object> model = buildBaseModel(project, service, boundedContext);
+        // a context may serve part of an API and another one the rest, in the same service
+        model.put("api", Map.of("className", toTypeName(api.name()), "name", api.name(),
+                "bean", boundedContextSlug(boundedContext.name()) + toTypeName(api.name()) + "Controller"));
+        model.put("operations", operations);
+        model.put("services", services);
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+        createFile(boundedContextDir, model, "drawn-api-controller.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + toTypeName(api.name()) + "Controller.java");
+    }
+
+    /** What answers a query: the read model of this context with the shape of its rows, or its aggregate. */
+    private boolean describeQuery(String pkg, BoundedContextEntity boundedContext, QueryOperationEntity query, Map<String, Object> map) {
+        map.put("kind", "query");
+        map.put("cardinality", query.cardinality() == null ? "Page" : query.cardinality().name());
+        var readModel = readModelOf(query)
+                .filter(rm -> boundedContext.readModelIds() != null && boundedContext.readModelIds().contains(rm.id())).orElse(null);
+        if (query.groupBy() != null && !query.groupBy().isBlank()) return false;
+        if (readModel != null) {
+            var className = toTypeName(readModel.name()).replaceAll("ReadModel$", "") + "ReadModel";
+            var fields = readModel.modelId() == null ? List.<ModelFieldEntity>of()
+                    : repository.findById(readModel.modelId(), ModelEntity.class).map(ModelEntity::fields).orElse(List.of());
+            map.put("source", "readModel");
+            map.put("service", pkg + ".application.query." + className + "QueryService");
+            map.put("row", pkg + ".application.query.readmodel." + className);
+            map.put("filters", query.filter() == null || query.filter().isBlank() ? List.of() : filtersOf(query.filter(), fields));
+            return true;
+        }
+        var aggregate = boundedContext.aggregateIds() == null || query.outputModelId() == null ? null : boundedContext.aggregateIds().stream()
+                .map(id -> repository.findById(id, AggregateEntity.class).orElse(null))
+                .filter(a -> a != null && query.outputModelId().equals(a.modelId())).findFirst().orElse(null);
+        if (aggregate == null || query.filter() != null && !query.filter().isBlank()) return false;
+        var name = toTypeName(aggregate.name());
+        map.put("source", "aggregate");
+        map.put("service", pkg + ".application.query." + name + "QueryService");
+        map.put("row", pkg + ".application.query.dto." + name + "Row");
+        map.put("dto", pkg + ".application.query.dto." + name + "Dto");
+        return true;
     }
 
     private void generateCrudApiController(ProjectEntity project, ServiceEntity service,

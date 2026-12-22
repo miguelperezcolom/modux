@@ -148,10 +148,16 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const w of m.workflows ?? []) {
     for (const id of [w.triggerAggregateId, w.triggerDomainServiceId, w.triggerUseCaseId]) line('wf-trigger', id, w.id, 'triggering', { label: w.triggerEvent });
     for (const s of w.steps ?? []) {
-      line('wf-step', s.targetUseCaseId, w.id, 'serving', { label: s.name });
-      line('wf-form', s.formPageId, w.id, 'serving', { label: s.name });
-      line('wf-role', w.id, s.roleId, 'serving', { label: s.name });
-      line('wf-next', w.id, s.handoffWorkflowId, 'triggering', { label: s.name });
+      // a step has its own box; without it on the view, its lines leave from the workflow, with its name
+      const clearStep = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'workflows', id: w.id, path: ['steps', s.id, field], value: undefined });
+      line('wf-step', s.targetUseCaseId, s.id, 'serving', { label: s.name, remove: clearStep('targetUseCaseId') });
+      line('wf-undo', s.compensationUseCaseId, s.id, 'serving', { label: t('archi.edge.undoes'), remove: clearStep('compensationUseCaseId') });
+      line('wf-agent', s.agentId, s.id, 'serving', { label: s.name, remove: clearStep('agentId') });
+      line('wf-form', s.formPageId, s.id, 'serving', { label: s.name, remove: clearStep('formPageId') });
+      line('wf-role', s.id, s.roleId, 'serving', { label: s.name, remove: clearStep('roleId') });
+      line('wf-next', s.id, s.handoffWorkflowId, 'triggering', { label: s.name });
+      for (const before of s.dependsOnStepIds ?? [])
+        line('wf-order', before, s.id, 'triggering', { remove: { kind: 'remove-workflow-dependency', workflowId: w.id, id: s.id, dependsOnStepId: before } as ModuxCommand });
     }
   }
   for (const p of m.processes ?? []) {
@@ -172,7 +178,8 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   }
 
   // --- data -------------------------------------------------------------------------------------
-  const clear = (type: string, id: string): ModuxCommand => ({ kind: 'set-element-field', type, id, path: ['modelId'], value: undefined });
+  const clear = (type: string, id: string, field = 'modelId'): ModuxCommand => ({ kind: 'set-element-field', type, id, path: [field], value: undefined });
+  for (const a of m.aiAgents ?? []) line('agent-answer', a.id, a.outputModelId, 'access', { label: t('archi.edge.output'), remove: clear('aiAgents', a.id, 'outputModelId') });
   for (const bc of m.boundedContexts) {
     for (const e of bc.domainEvents ?? []) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
     // a query reads whatever has the shape of its rows: a read model, or the aggregate itself
@@ -270,6 +277,7 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   for (const x of m.externalSystems) for (const el of [...(x.useCases ?? []), ...(x.tables ?? []), ...(x.mcpServers ?? [])]) out.set(el.id, x.id);
   for (const a of m.apis ?? []) for (const o of a.operations ?? []) out.set(o.id, a.id);
   for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
+  for (const w of m.workflows ?? []) for (const s of w.steps ?? []) out.set(s.id, w.id);
   return out;
 }
 

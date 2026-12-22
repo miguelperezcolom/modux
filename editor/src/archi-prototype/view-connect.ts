@@ -29,6 +29,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     aggregate: m.aggregates, projection: m.projections,
     queryOperation: contexts.flatMap((c) => c.queryServices ?? []).flatMap((q) => q.operations ?? []),
     apiOperation: (m.apis ?? []).flatMap((a) => a.operations),
+    agent: m.aiAgents, workflow: m.workflows, step: (m.workflows ?? []).flatMap((w) => w.steps ?? []),
     // whether a context has them yet or not
     domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
     readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
@@ -142,6 +143,22 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   if (directed('transformation', 'model')) offer('tr-out', 'archi.connect.output', src, tgt, { kind: 'set-transformation-output', id: src.id, modelId: tgt.id });
   if ((p = pair('document', 'model'))) offer('doc-model', 'archi.connect.uses', p[0], p[1], { kind: 'set-document-model', id: p[0].id, modelId: p[1].id });
   if ((p = pair('contentType', 'contentStore'))) offer('content-store', 'archi.connect.keptIn', p[0], p[1], { kind: 'set-content-type-store', id: p[0].id, contentStoreId: p[1].id });
+
+  // --- processes: who does each step, and in which order ----------------------------------------
+  const ofStep = (stepId: string, field: string, value: string): ModuxCommand =>
+    ({ kind: 'set-element-field', type: 'workflows', id: m.workflows!.find((w) => (w.steps ?? []).some((s) => s.id === stepId))!.id, path: ['steps', stepId, field], value });
+  if (directed('step', 'step') && src.id !== tgt.id) {
+    const workflow = m.workflows!.find((w) => [src.id, tgt.id].every((id) => (w.steps ?? []).some((s) => s.id === id)));
+    if (workflow) offer('step-order', 'archi.connect.then', src, tgt, { kind: 'add-workflow-dependency', workflowId: workflow.id, id: tgt.id, dependsOnStepId: src.id });
+  }
+  if ((p = pair('step', 'useCase'))) {
+    offer('step-use-case', 'archi.connect.doneBy', p[0], p[1], ofStep(p[0].id, 'targetUseCaseId', p[1].id));
+    offer('step-undo', 'archi.connect.undoneBy', p[0], p[1], ofStep(p[0].id, 'compensationUseCaseId', p[1].id));
+  }
+  if ((p = pair('step', 'agent'))) offer('step-agent', 'archi.connect.doneBy', p[0], p[1], ofStep(p[0].id, 'agentId', p[1].id));
+  if ((p = pair('step', 'actor'))) offer('step-role', 'archi.connect.doneBy', p[0], p[1], ofStep(p[0].id, 'roleId', p[1].id));
+  if ((p = pair('step', 'page'))) offer('step-form', 'archi.connect.shows', p[0], p[1], ofStep(p[0].id, 'formPageId', p[1].id));
+  if ((p = pair('agent', 'model'))) offer('agent-output', 'archi.connect.answersWith', p[0], p[1], { kind: 'set-element-field', type: 'aiAgents', id: p[0].id, path: ['outputModelId'], value: p[1].id });
 
   // --- who is told, who signs in ----------------------------------------------------------------
   if ((p = pair('event', 'notification'))) offer('notification-event', 'archi.connect.triggers', p[0], p[1], { kind: 'set-notification-event', id: p[1].id, targetId: p[0].id });
