@@ -6,6 +6,9 @@
 name: ${composeProject}
 
 </#if>
+# Postgres and Kafka are reached inside this network only, so they never clash with what the machine
+# already runs on their ports. To reach them from the host (a service run from the IDE, a SQL client):
+#   docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d
 services:
 <#list project.services as svc>
   ${svc.name?lower_case?replace("[^a-z0-9]","-",'r')}:
@@ -253,8 +256,6 @@ services:
     environment:
       POSTGRES_USER: user_app
       POSTGRES_PASSWORD: user_password
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # One database per service, created on first boot by the generated init script.
@@ -287,7 +288,6 @@ services:
     image: axllent/mailpit:v1.21
     ports:
       - "8025:8025"
-      - "1025:1025"
 
 </#if>
 <#if (contentStores![])?has_content>
@@ -343,9 +343,7 @@ services:
     # Dual listener: services inside the compose network reach the broker at kafka:9092;
     # apps running on the host (local profile) use localhost:29092 — the advertised
     # address of each listener must be resolvable by ITS clients or they hang after the
-    # first metadata response.
-    ports:
-      - "29092:29092"
+    # first metadata response. docker-compose.host-ports.yml publishes the latter.
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181

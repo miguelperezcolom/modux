@@ -6385,6 +6385,7 @@ public class GenerateCodeUseCase {
         model.put("grpcPorts", grpcPorts);
         if (catalogApp) model.put("catalogApp", Map.of("name", CATALOG_APP, "port", CATALOG_APP_PORT));
         createFile(project.outputPath(), model, "docker-compose.ftl", "docker-compose.yml");
+        createFile(project.outputPath(), model, "docker-compose-host-ports.ftl", "docker-compose.host-ports.yml");
         createDir(project.outputPath(), "postgres-init");
         createFile(project.outputPath(), model, "postgres-init.ftl",
                 "postgres-init/create-databases.sql");
