@@ -119,6 +119,13 @@ The schema guards shape. These are the ones that break a model while still valid
    `currencies: [{code, scale, rounding}]`) sets the rules. The aggregate fills the default
    currency (per scope: `modux.money.default-currency.<scope>`), refuses unknown codes and rounds
    each amount to its currency on every change. Do not write rounding hooks.
+12. **Counts that must not lag are a `counter`, not a Custom projection handler.** Stock,
+   availability per class × day, seats: a projection with `sourceAggregateId` and
+   `counter: {key: {vehicleClassId: ""}, days: {field: day, from: pickUp, to: dropOff, exclusive: true},
+   measures: {booked: units, bookings: "1"}, when: "status != 'CANCELLED'"}`. The aggregate's
+   repository updates the read model in the saving transaction (old contribution out, new in,
+   locked rows), `{ReadModel}Counts.find(key…, from, to)` reads it, `rebuild()` recounts.
+   The read model must be in the aggregate's context.
 
 ## Fields that become selectors on a screen
 

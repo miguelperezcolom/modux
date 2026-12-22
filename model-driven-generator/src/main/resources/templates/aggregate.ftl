@@ -225,6 +225,13 @@ private void normalizeMoney() {
 }
 
 </#if>
+<#list (aggregate.counters![]) as counter>
+/** Whether this row counts in «${counter.projectionName}»<#if counter.when?has_content>: ${counter.when}</#if>. */
+public boolean ${counter.countsMethod}() {
+    return <#if counter.whenJava?has_content>${counter.whenJava}<#else>true</#if>;
+}
+
+</#list>
 private void checkInvariants() {
 <#if (aggregate.moneyFields![])?has_content>
     normalizeMoney();
