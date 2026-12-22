@@ -16,6 +16,7 @@
     <depends>com.intellij.modules.platform</depends>
 
     <extensions defaultExtensionNs="com.intellij">
+        <notificationGroup id="Modux" displayType="BALLOON"/>
         <fileEditorProvider implementation="io.mateu.modux.idea.ModuxFileEditorProvider"/>
         <fileEditorProvider implementation="io.mateu.modux.idea.DrawioFileEditorProvider"/>
     </extensions>

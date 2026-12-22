@@ -11,6 +11,11 @@ mvn modux:deploy -Dmodux.env=local   # the compose on your Docker
 mvn modux:deploy -Dmodux.env=dev     # an environment of the model, on its Kubernetes context
 ```
 
+In IntelliJ, **▶ Run** on an open view does the same: it saves, asks where — **Local** or an
+environment of the model — and runs `modux:validate modux:generate modux:deploy` there, with the
+output in the Run window. A remote environment is confirmed first. When it ends it offers the URLs to
+open; the same menu stops the local system, keeping its data.
+
 ## Environments
 
 They live in the project's deployment (`deployments/deployment-<project>.yaml`), one per

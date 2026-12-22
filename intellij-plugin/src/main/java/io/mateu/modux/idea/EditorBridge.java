@@ -326,6 +326,12 @@ public final class EditorBridge implements Disposable {
         return true;
     }
 
+    /** ▶ in the editor: ask where, then deploy and run the project there (see {@link ModuxRunner}). */
+    private com.google.gson.JsonElement run(JsonObject request) {
+        ModuxRunner.start(project, catalogRoot, request);
+        return JsonNull.INSTANCE;
+    }
+
     /** The webview reports whether a text field is focused, so the clipboard keys stay native there. */
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
@@ -365,6 +371,7 @@ public final class EditorBridge implements Disposable {
                 case "resolveProject" -> GSON.toJsonTree(resolveProject(request));
                 case "setModified" -> setModified(request);
                 case "setTextFocus" -> setTextFocus(request);
+                case "run" -> run(request);
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();

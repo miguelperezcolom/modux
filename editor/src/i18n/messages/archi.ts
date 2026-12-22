@@ -109,6 +109,8 @@ export const en = {
   'archi.kind.process': 'Process',
 
   // Toolbar and tools
+  'archi.toolbar.run': 'Run',
+  'archi.toolbar.runHint': 'Generate, deploy and run the project, locally or in one of its environments',
   'archi.toolbar.brandView': '· view',
   'archi.tool.select': 'Select',
   'archi.tool.magicConnector': 'Magic connector ✦',
@@ -349,6 +351,8 @@ export const es: Record<keyof typeof en, string> = {
   'archi.kind.notification': 'Notificación',
   'archi.kind.process': 'Proceso',
 
+  'archi.toolbar.run': 'Ejecutar',
+  'archi.toolbar.runHint': 'Generar, desplegar y ejecutar el proyecto, en local o en uno de sus entornos',
   'archi.toolbar.brandView': '· vista',
   'archi.tool.select': 'Seleccionar',
   'archi.tool.magicConnector': 'Conector mágico ✦',
