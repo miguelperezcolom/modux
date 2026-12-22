@@ -175,6 +175,15 @@ export function scenariosPanel({ run }: PropsHost, uc: UseCaseRef): TemplateResu
 }
 
 const PAGE_TYPES = ['PAGE', 'CRUD', 'FORM', 'DASHBOARD', 'WIZARD'];
+/** A file name nobody else has, from the page's name. It stays if the page is renamed later. */
+export function layoutFileFor(m: ModuxModel, page: { id: string; name: string }): string {
+  const base = page.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'page';
+  const taken = new Set((m.pages ?? []).filter((p) => p.id !== page.id).map((p) => p.layoutFile));
+  let file = `${base}.yaml`;
+  for (let n = 2; taken.has(file); n++) file = `${base}-${n}.yaml`;
+  return file;
+}
+
 function pagePanel(host: PropsHost, id: string): TemplateResult {
   const { model: m, run } = host;
   const page = m.pages!.find((p) => p.id === id)!;
@@ -189,6 +198,10 @@ function pagePanel(host: PropsHost, id: string): TemplateResult {
       ${PAGE_TYPES.map((x) => html`<option value=${x} ?selected=${x === (page.type ?? 'PAGE')}>${x}</option>`)}</select>
     ${field(t('archi.props.path'), page.route, (path) => run({ kind: 'set-page-route', pageId: id, path }))}
     ${pick(t('archi.props.viewModel'), named(m.models), page.modelId, (modelId) => run({ kind: 'set-page-model', pageId: id, modelId }))}
+    <label>${t('archi.props.drawnBy')}</label><select @change=${(e: Event) => run({ kind: 'set-page-layout', pageId: id, file: value(e) === 'mateu' ? layoutFileFor(m, page) : null })}>
+      <option value="modux" ?selected=${!page.layoutFile}>${t('archi.props.drawnByModux')}</option>
+      <option value="mateu" ?selected=${!!page.layoutFile}>${t('archi.props.drawnByMateu')}</option></select>
+    ${page.layoutFile ? html`<div class="hintx">${t(nodes.some((n) => LISTS.includes(n.kind)) ? 'archi.props.layoutNoLists' : 'archi.props.layoutFile', { file: `specs/ui/${page.layoutFile}` })}</div>` : nothing}
     <div class="sec"><span>${t('archi.props.pageContent')}</span></div>
     ${wired.map((n) => {
       const set = (patch: Parameters<typeof setNode>[2]) => run(setNode({ pageId: id }, n, patch));

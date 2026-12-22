@@ -47,6 +47,7 @@ export function projectUi(store: ModelStore): Partial<ModuxModel> {
       name: name(page),
       type: str(page.type),
       route: str(page.route),
+      layoutFile: str(page.layoutFile),
       modelId: str(page.modelId),
       modelName: str(store.get('models', str(page.modelId))?.name),
       listingQueryServiceId: str(page.listingQueryServiceId),

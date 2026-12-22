@@ -747,6 +747,8 @@ export interface MockupRef {
 
 export interface UiPageRef {
   id: string;
+  /** Drawn in Mateu's visual editor: its file under specs/ui of the model. */
+  layoutFile?: string;
   name: string;
   type?: string;
   route?: string;

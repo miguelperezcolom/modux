@@ -1521,6 +1521,7 @@ export type ModuxCommand =
   | { kind: 'rename-ui-page'; pageId: string; name: string }
   | { kind: 'set-page-type'; pageId: string; pageType: string }
   | { kind: 'set-page-route'; pageId: string; path: string }
+  | { kind: 'set-page-layout'; pageId: string; file: string | null }
   | {
       kind: 'set-page-button';
       pageId: string;

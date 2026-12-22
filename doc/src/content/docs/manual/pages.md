@@ -215,3 +215,30 @@ would close a cycle Maven refuses: only one direction gets the dependency, so ke
 A use case that **another service** packages cannot be imported: the button stays unwired and
 `modux:validate` warns (`cross-service-wiring`). Wire a use case of the same service, or reach the
 other service through a remote use case.
+
+## Drawing a page in Mateu's visual editor
+
+A page has two sides: **what it shows and fires** (its forms, buttons, use cases and mappings), which
+is the model's, and **how it looks**, which can be drawn in
+[Mateu's visual editor](https://miguelperezcolom.github.io/mateu/), the same one for every Mateu screen.
+
+In the properties of the page choose *Drawn by: Mateu's visual editor*, or in the model:
+
+```yaml
+pages:
+  - id: welcome
+    name: Welcome
+    layoutFile: welcome.yaml
+```
+
+1. `mvn modux:generate` creates `specs/ui/welcome.yaml` next to the model, with the drawing modux
+   would have made. It is created once and never overwritten.
+2. Open it: the Mateu plugin of the IDE offers its visual editor for any file under `specs/ui/`.
+3. Generate again. The page binds the drawing by name: the `id` of each field and the `actionId` of
+   each button.
+
+The generation warns when the two sides part: a button or a field of the drawing that the page does
+not have, or one of the model that is not in the drawing.
+
+A page with a list wired to a query is still drawn by modux: a list is code, and a drawing cannot hold
+it yet. The generation says so.

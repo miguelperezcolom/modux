@@ -327,6 +327,10 @@ case an external system calls through an inbound ACL gets `POST /v1/{name}`).
 
 `mvn modux:ai-complete` implements the pending hooks of the custom zone from each step's `intent`, with the local `claude` CLI. Write intents that say the rule, the outcome and where each value comes from.
 
+A page with `layoutFile: x.yaml` is drawn in Mateu's visual editor (`specs/ui/x.yaml` next to the model,
+created by the first generation, then the user's). `content` keeps saying what it shows and fires; the
+drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
+
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
 with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
 it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.

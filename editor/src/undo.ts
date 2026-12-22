@@ -285,6 +285,7 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
           { kind: 'create-ui-page', id: pg.id, name: pg.name, pageType: pg.type ?? 'FORM' },
         ];
         if (pg.route) ops.push({ kind: 'set-page-route', pageId: pg.id, path: pg.route });
+        if (pg.layoutFile) ops.push({ kind: 'set-page-layout', pageId: pg.id, file: pg.layoutFile });
         if (pg.modelId) ops.push({ kind: 'set-page-model', pageId: pg.id, modelId: pg.modelId });
         if (pg.listingQueryServiceId) {
           ops.push({ kind: 'set-page-listing', pageId: pg.id, queryServiceId: pg.listingQueryServiceId });
@@ -432,6 +433,8 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         const page = (host.model.pages ?? []).find((x) => x.id === c.pageId);
         return page ? [{ kind: 'set-page-type', pageId: c.pageId, pageType: page.type ?? 'FORM' }] : null;
       }
+      case 'set-page-layout':
+        return [{ kind: 'set-page-layout', pageId: c.pageId, file: (host.model.pages ?? []).find((x) => x.id === c.pageId)?.layoutFile ?? null }];
       case 'set-page-route': {
         const page = (host.model.pages ?? []).find((x) => x.id === c.pageId);
         return page?.route ? [{ kind: 'set-page-route', pageId: c.pageId, path: page.route }] : null;

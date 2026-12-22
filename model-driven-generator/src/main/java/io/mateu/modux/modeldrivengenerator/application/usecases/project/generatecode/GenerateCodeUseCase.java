@@ -5375,6 +5375,7 @@ public class GenerateCodeUseCase {
                     .findFirst().orElse(null);
             var tree = ComponentTreeJava.of(page.content(), wiring, detailSource, speaksSpanish(project));
             model.put("componentTree", tree.expression());
+            layoutOf(project, service, boundedContext, boundedContextDir, page, tree).ifPresent(spec -> model.put("layoutSpec", spec));
             model.put("treeImports", tree.imports());
             model.put("treeFields", tree.classFields());
             model.put("treeNested", tree.nestedClasses());
@@ -5418,6 +5419,56 @@ public class GenerateCodeUseCase {
                         "workflow-definition-json.ftl", "src/main/resources/forms/"
                                 + capitalize(page.name().replaceAll("[^a-zA-Z0-9]", "")) + ".form.json");
             }
+        }
+    }
+
+    /**
+     * A page drawn in Mateu's editor: its file is created once, with the drawing modux would make,
+     * and copied next to the class that binds it. Returns where the class finds it.
+     */
+    private java.util.Optional<String> layoutOf(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                                String boundedContextDir, PageEntity page, ComponentTreeJava.Tree tree) {
+        if (page.layoutFile() == null || page.layoutFile().isBlank()) return java.util.Optional.empty();
+        if (!MateuLayout.validName(page.layoutFile())) {
+            log.warn("Page {}: '{}' is not a YAML file under specs/ui; modux draws it", page.name(), page.layoutFile());
+            return java.util.Optional.empty();
+        }
+        var context = boundedContextSlug(boundedContext.name());
+        String proposed;
+        try {
+            proposed = MateuLayout.draw(tree.expression(), project.packageName() + "." + context + ".infra.in.ui.pages."
+                    + pageSlug(page) + "." + pageClassName(page));
+        } catch (MateuLayout.NotDrawable e) {
+            log.warn("Page {}: it shows something a drawing cannot hold yet (a list, for one); modux draws it: {}", page.name(), e.getMessage());
+            return java.util.Optional.empty();
+        }
+        var store = repository.storePath().toAbsolutePath();
+        var file = (java.nio.file.Files.isDirectory(store) ? store : store.getParent()).resolve("specs/ui").resolve(page.layoutFile());
+        try {
+            if (!java.nio.file.Files.exists(file)) {
+                java.nio.file.Files.createDirectories(file.getParent());
+                java.nio.file.Files.writeString(file, proposed);
+                log.info("Page {}: draw it in Mateu's visual editor: {}", page.name(), file);
+            }
+            var drawn = java.nio.file.Files.readString(file);
+            sayWhatDoesNotMatch(page, MateuLayout.names(drawn), MateuLayout.names(proposed));
+            // not under specs/ui there: Mateu would also serve it by its name, without its page
+            var spec = "layouts/" + context + "/" + pageSlug(page) + ".yaml";
+            createFile(boundedContextDir, Map.of("definition", drawn), "workflow-definition-json.ftl", "src/main/resources/" + spec);
+            return java.util.Optional.of(spec);
+        } catch (java.io.IOException e) {
+            throw new IllegalStateException("Page " + page.name() + ": cannot read its drawing " + file + ": " + e.getMessage(), e);
+        }
+    }
+
+    private void sayWhatDoesNotMatch(PageEntity page, MateuLayout.Names drawn, MateuLayout.Names known) {
+        for (var both : List.of(List.of("field", drawn.fields(), known.fields()), List.of("action", drawn.actions(), known.actions()))) {
+            @SuppressWarnings("unchecked") var here = (java.util.Set<String>) both.get(1);
+            @SuppressWarnings("unchecked") var there = (java.util.Set<String>) both.get(2);
+            here.stream().filter(n -> !there.contains(n)).forEach(n -> log.warn(
+                    "Page {}: its drawing names the {} '{}', which the page does not have: it will do nothing", page.name(), both.get(0), n));
+            there.stream().filter(n -> !here.contains(n)).forEach(n -> log.warn(
+                    "Page {}: the {} '{}' of the model is not in its drawing ({})", page.name(), both.get(0), n, page.layoutFile()));
         }
     }
 

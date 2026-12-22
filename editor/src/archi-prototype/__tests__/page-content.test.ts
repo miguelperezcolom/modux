@@ -4,6 +4,7 @@ import { project } from '../../store/project.js';
 import { ModelStore } from '../../store/store.js';
 import type { ModuxCommand } from '../../commands.js';
 import { fireFrom, flatContent, intoContent, screenFor } from '../page-content.js';
+import { layoutFileFor } from '../element-props.js';
 import { viewConnections } from '../view-connect.js';
 import { lineRemoval, modelLines } from '../view-lines.js';
 import { viewEdges } from '../view-edges.js';
@@ -74,5 +75,13 @@ describe('mapping fields', () => {
     const s = hello();
     run(s, [{ kind: 'add-mapping-step', useCaseId: 'greet', id: 'st', mappingId: 'mm' }, { kind: 'add-mapping-step', useCaseId: 'greet', id: 'again', mappingId: 'mm' }]);
     expect((s.get('useCases', 'greet')?.steps as { type: string }[]).map((x) => x.type)).toEqual(['ApplyModelMapping', 'PublishDomainEvent']);
+  });
+});
+
+describe('who draws a page', () => {
+  it('names a file nobody else has, from the name of the page', () => {
+    const pages = [{ id: 'a', name: 'Saludar otra vez', layoutFile: 'saludar-otra-vez.yaml' }, { id: 'b', name: 'Saludar otra vez' }, { id: 'c', name: '¡Añadir!' }, { id: 'd', name: '…' }];
+    const file = (id: string) => layoutFileFor({ boundedContexts: [], pages } as never, pages.find((p) => p.id === id)!);
+    expect(['a', 'b', 'c', 'd'].map(file)).toEqual(['saludar-otra-vez.yaml', 'saludar-otra-vez-2.yaml', 'anadir.yaml', 'page.yaml']);
   });
 });
