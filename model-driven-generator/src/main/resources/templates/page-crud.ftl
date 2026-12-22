@@ -115,6 +115,9 @@ public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r')
         final ${aggregate.name}QueryService queryService;
 
         public ListingData<${aggregate.name}Row> search(String searchText, NoFilters filters, Pageable pageable, HttpRequest httpRequest) {
+<#if (aggregate.queryRoles![])?has_content>
+            ${project.packageName}.application.Forbidden.unless(<#list aggregate.queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
             return queryService.findAll(searchText, filters, pageable);
         }
 
@@ -130,10 +133,16 @@ public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r')
         }
 
         public ${aggregate.name}ViewModel getView(String id, HttpRequest httpRequest) {
+<#if (aggregate.queryRoles![])?has_content>
+            ${project.packageName}.application.Forbidden.unless(<#list aggregate.queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
             return viewModel.load(queryService.getById(id).orElseThrow());
         }
 
         public ${aggregate.name}ViewModel getEditor(String id, HttpRequest httpRequest) {
+<#if (aggregate.queryRoles![])?has_content>
+            ${project.packageName}.application.Forbidden.unless(<#list aggregate.queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
             return viewModel.load(queryService.getById(id).orElseThrow());
         }
 

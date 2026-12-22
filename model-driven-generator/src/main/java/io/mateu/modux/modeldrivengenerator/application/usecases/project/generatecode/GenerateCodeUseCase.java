@@ -4569,6 +4569,17 @@ public class GenerateCodeUseCase {
         return roles;
     }
 
+    /** Who may see an aggregate's rows on its screens: the roles of the queries that answer with them. */
+    private List<String> rolesOfRows(AggregateEntity aggregate) {
+        if (aggregate.modelId() == null) return List.of();
+        var contexts = repository.findAllOfType(BoundedContextEntity.class).stream()
+                .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregate.id())).map(BoundedContextEntity::id).toList();
+        return repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> contexts.contains(qs.boundedContextId()) && qs.operations() != null)
+                .filter(qs -> qs.operations().stream().anyMatch(op -> aggregate.modelId().equals(op.outputModelId()) && readModelOf(op).isEmpty()))
+                .flatMap(qs -> rolesOfQuery(qs.id()).stream()).distinct().toList();
+    }
+
     private void generateCrudApiController(ProjectEntity project, ServiceEntity service,
                                            BoundedContextEntity boundedContext, String boundedContextDir,
                                            String boundedContextPackageDir,
@@ -6524,6 +6535,7 @@ public class GenerateCodeUseCase {
                             "slug", aggregate.name().toLowerCase(),
                             "moduleSlug", boundedContextSlug(unit.name()),
                             "label", it.label() != null ? it.label() : "",
+                            "roles", rolesOfRows(aggregate),
                             "field", crudMenuField(it.label(), aggregate, adapter));
                 })
                 .filter(java.util.Objects::nonNull)
@@ -6575,6 +6587,8 @@ public class GenerateCodeUseCase {
                     var listingModel = buildBaseModel(project, service, unit);
                     listingModel.put("className", className);
                     listingModel.put("title", listing.get("label"));
+                    listing.put("roles", rolesOfQuery(item.queryServiceId()));
+                    listingModel.put("queryRoles", listing.get("roles"));
                     // the row the listing shows: the model's labels, money with its two decimals
                     var rmFields = rm.modelId() == null ? List.<ModelFieldEntity>of()
                             : repository.findById(rm.modelId(), ModelEntity.class)
@@ -8981,6 +8995,7 @@ public class GenerateCodeUseCase {
                     .map(UseCaseEntity::allowedRoles).orElse(null) instanceof List<String> roles ? roles : List.of());
         }
         map.put("crudRoles", crudRoles);
+        map.put("queryRoles", rolesOfRows(aggregate));
         customDeleteOf(aggregate).ifPresent(useCase -> map.put("customDelete", Map.of(
                 "className", toTypeName(useCase.name()),
                 "slug", useCase.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));

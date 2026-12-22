@@ -34,11 +34,14 @@ its `allowedRoles` are written by hand, list `SYSTEM` among them.
 | **Name** | Role name (e.g. `ADMIN`, `BOOKING_MANAGER`, `READ_ONLY`) |
 | **Description** | What this role represents |
 | **Allowed use cases** | `allowedUseCaseIds`: what it may run |
-| **Allowed queries** | `allowedQueryServiceIds`: what it may ask for through an [API](/manual/apis/). A screen that lists the query does not check it |
+| **Allowed queries** | `allowedQueryServiceIds`: what it may ask for, through an [API](/manual/apis/) or on a screen |
 
 ## What gets generated
 
 - `@PreAuthorize` on each use case that names a role, and a 403 for whoever does not have it.
+- The screen that lists a restricted query, or an aggregate whose rows a restricted query answers with, is only in
+  the menu of those roles, and gives its rows to nobody else. The options of a field that refers to that aggregate
+  from another form are not restricted.
 - Without an identity provider in the model, one user per role to try it, whose name and password are the
   role's name in lower case (`salesmanager`). They are not for production.
 - With a local Keycloak, its realm with the roles and one user for each.

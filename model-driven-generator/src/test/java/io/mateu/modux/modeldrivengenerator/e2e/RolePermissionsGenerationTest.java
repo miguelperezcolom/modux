@@ -81,6 +81,53 @@ class RolePermissionsGenerationTest {
         assertThat(homeless(dir, text.replace("triggerEvent: \"PedidoConfirmado\"", "triggerEvent: \"OtraCosa\""))).isEqualTo(1);
     }
 
+    @Test
+    void a_screen_only_lists_a_query_to_the_roles_drawn_to_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var ventas = Files.readString(Path.of("../sample/patterns/cqrs/model-driven-store.yaml"))
+                + """
+
+                uiAdapters:
+                - {id: "app-ventas", name: "Ventas", serviceId: "svc-read", title: "Ventas", menuItems: [{id: "mi", label: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}]}
+                """;
+        var roles = "roles:\n- {id: \"role-jefe\", name: \"Jefe de ventas\", allowedQueryServiceIds: [\"%s\"]}\n";
+        var listing = "PedidosViewListing.java";
+
+        generate(dir, ventas, "cqrs", out.resolve("open"));
+        assertThat(file(out.resolve("open"), listing)).doesNotContain("Forbidden");
+
+        generate(dir, ventas + roles.formatted("qs-pedidos"), "cqrs", out.resolve("guarded"));
+        assertThat(file(out.resolve("guarded"), listing)).contains("application.Forbidden.unless(\"Jefe de ventas\");");
+        assertThat(home(out.resolve("guarded"))).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "PedidosViewListing ");
+
+        var tariffs = Files.readString(Path.of("src/test/resources/stores/money.yaml")) + """
+
+                queryServices:
+                - {id: "qs-tariffs", name: "Tariffs", boundedContextId: "%s", operations: [{id: "q-list", name: "list", outputModelId: "%s", cardinality: "List"}]}
+                """.formatted("bc-fleet", "model-tariff") + roles.formatted("qs-tariffs");
+        generate(dir, tariffs, "rental", out.resolve("crud"));
+        assertThat(file(out.resolve("crud"), "TariffCrudAdapter.java").split("Forbidden.unless", -1)).as("the list, a row and its form").hasSize(4);
+        assertThat(home(out.resolve("crud"))).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "TariffCrudOrchestrator ");
+    }
+
+    private void generate(Path dir, String model, String project, Path out) throws Exception {
+        try {
+            repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), model).toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand(project, out.toString(), null, false));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+    }
+
+    private static String home(Path out) throws Exception {
+        try (var files = Files.walk(out)) {
+            for (var f : files.filter(f -> f.toString().endsWith("Home.java")).toList()) {
+                var text = Files.readString(f);
+                if (text.contains("@Menu")) return text;
+            }
+        }
+        throw new AssertionError("no home with a menu");
+    }
+
     private long homeless(Path dir, String text) throws Exception {
         repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), text).toString());
         try {

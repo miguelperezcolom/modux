@@ -36,6 +36,9 @@ public class ${className}Listing extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if (queryRoles![])?has_content>
+        ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
 <#if !search??>
         var text = request.searchText().toLowerCase();
 </#if>
@@ -100,6 +103,9 @@ public class ${className}Listing extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if (queryRoles![])?has_content>
+        ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
 <#if !search??>
         var text = request.searchText().toLowerCase();
 </#if>
