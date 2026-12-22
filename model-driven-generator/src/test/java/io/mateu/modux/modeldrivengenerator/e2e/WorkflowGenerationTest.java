@@ -152,7 +152,7 @@ class WorkflowGenerationTest {
                 // the engine boots after the services: a new group must not skip what they published
                 "auto-offset-reset: earliest");
         var compose = Files.readString(output.resolve("docker-compose.yml"));
-        assertThat(compose).contains("image: ${EC_ORCHESTRATOR_IMAGE:-miguelperezcolom/orchestrator-standalone-app:2.38.1}",
+        assertThat(compose).contains("image: ${EC_ORCHESTRATOR_IMAGE:-miguelperezcolom/orchestrator-standalone-app:2.55.0}",
                 "WORKFLOW_DEFINITIONS_DIRS: /workflows", "./procesos/config:/config:ro",
                 "MODUX_SYSTEM_PASSWORD: ${MODUX_SYSTEM_PASSWORD:-sistema-local}", "CREATE DATABASE procesos",
                 "modux.definitions: \"");   // a changed definition recreates the engine on deploy
@@ -219,7 +219,7 @@ class WorkflowGenerationTest {
         assertThat(task.get("escalation").get(0).get("to").get("candidateGroups").toString()).contains("Jefe");
 
         var compose = Files.readString(output.resolve("docker-compose.yml"));
-        assertThat(compose).contains("formularios:", "EC_FORMS_IMAGE:-miguelperezcolom/forms-standalone-app:2.38.1",
+        assertThat(compose).contains("formularios:", "EC_FORMS_IMAGE:-miguelperezcolom/forms-standalone-app:2.55.0",
                 "FORMS_DEFINITIONS_DIRS: /forms", "WORKFLOW_SECURITY_TRUST_FORWARDED_TOKEN: \"true\"");
         var gateway = output.resolve("gateway/src/main/resources/application.yaml");
         if (Files.exists(gateway)) {

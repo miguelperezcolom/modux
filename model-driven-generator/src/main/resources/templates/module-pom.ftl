@@ -44,22 +44,22 @@
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-annotation-processor-mvc</artifactId>
-            <version>3.0-beta.68</version>
+            <version>${mateuVersion}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-mvc</artifactId>
-            <version>3.0-beta.68</version>
+            <version>${mateuVersion}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>mateu-vaadin</artifactId>
-            <version>3.0-beta.68</version>
+            <artifactId>${renderer!defaultRenderer}</artifactId>
+            <version>${mateuVersion}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu.workflow</groupId>
             <artifactId>shared</artifactId>
-            <version>1.0-SNAPSHOT</version>
+            <version>${eventConductorVersion}</version>
         </dependency>
         <!-- Messaging (event subscriptions: org.springframework.messaging.Message + functional bindings) -->
         <dependency>
@@ -173,7 +173,7 @@
                         <path>
                             <groupId>io.mateu</groupId>
                             <artifactId>mateu-annotation-processor-mvc</artifactId>
-                            <version>3.0-beta.68</version>
+                            <version>${mateuVersion}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

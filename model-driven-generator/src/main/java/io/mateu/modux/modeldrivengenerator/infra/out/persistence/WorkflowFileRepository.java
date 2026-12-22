@@ -74,13 +74,14 @@ public class WorkflowFileRepository implements WorkflowRepository {
         if (existing == null || existing.steps() == null) return steps;
         var timeouts = new java.util.HashMap<String, String>();
         existing.steps().forEach(s -> { if (s.timeoutStepId() != null) timeouts.put(s.id(), s.timeoutStepId()); });
-        // nor what else the form does not edit: whenNotFound, the agent that does the step
+        // nor what else the form does not edit: whenNotFound, the agent that does the step, timer, forEach
         var before = new java.util.HashMap<String, WorkflowStepEntity>();
         existing.steps().forEach(s -> before.put(s.id(), s));
         return steps.stream()
                 .map(s -> timeouts.containsKey(s.id()) ? s.toBuilder().timeoutStepId(timeouts.get(s.id())).build() : s)
                 .map(s -> before.containsKey(s.id()) ? s.toBuilder().whenNotFound(before.get(s.id()).whenNotFound())
-                        .agentId(before.get(s.id()).agentId()).build() : s)
+                        .agentId(before.get(s.id()).agentId())
+                        .timer(before.get(s.id()).timer()).forEach(before.get(s.id()).forEach()).build() : s)
                 .toList();
     }
 
