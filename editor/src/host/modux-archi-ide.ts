@@ -21,12 +21,16 @@ import { flush, loadTree } from '../store/tree.js';
 import {
   hostBridge, ideFileSystem, readView, writeView, type IdeFileSystem,
 } from './ide-fs.js';
+import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
 type ViewMember = { id: string; x: number; y: number; w: number; h: number; fill?: string };
+
+/** What undo restores of the view: its members, and the bends given to its connections. */
+interface ViewState { members: ViewMember[]; bends: ArchiShell['bends'] }
 
 /**
  * The view document (§12): self-contained members + geometry. The Archi shell wants members with
@@ -69,6 +73,9 @@ export class ModuxArchiIde extends LitElement {
   private fs: IdeFileSystem | null = null;
   private doc: ViewDoc = {};
 
+  /** One history for the view and the model: a gesture that changes both is undone at once. */
+  private readonly history = new EditHistory<ViewState>();
+
   /** Serializes edits: a command must land before the next one reads the store. */
   private chain: Promise<void> = Promise.resolve();
 
@@ -95,7 +102,7 @@ export class ModuxArchiIde extends LitElement {
         __moduxSave?: () => void; __moduxUndo?: () => void; __moduxRedo?: () => void;
         __moduxCopy?: () => void; __moduxPaste?: () => void; __moduxReload?: () => void;
       };
-      const shell = () => this.renderRoot.querySelector('archi-shell') as ArchiShell | null;
+      const shell = () => this.shell;
       w.__moduxSave = this.boundSave;
       w.__moduxUndo = () => shell()?.hostUndo();
       w.__moduxRedo = () => shell()?.hostRedo();
@@ -157,7 +164,49 @@ export class ModuxArchiIde extends LitElement {
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
   private onCommand(event: CustomEvent): void {
     const { command } = event.detail;
-    this.chain = this.chain.then(() => this.run(command));
+    // the name field sends one rename per keystroke: undo takes back the name, not a letter
+    const step = this.history.step(this.viewState(),
+      command.kind === 'rename-element' ? `rename:${command.type}/${command.id}` : undefined);
+    this.chain = this.chain.then(() => this.run(command, step));
+  }
+
+  private get shell(): ArchiShell | null {
+    return this.renderRoot.querySelector('archi-shell') as ArchiShell | null;
+  }
+
+  private viewState(): ViewState {
+    return { members: this.members, bends: this.shell?.bends ?? {} };
+  }
+
+  /** The user is about to bend a connection. */
+  private onBendsChanging(): void {
+    this.history.step(this.viewState());
+  }
+
+  /** Undo or redo a step, after whatever edit is still being applied. */
+  private travel(direction: 'undo' | 'redo'): void {
+    this.chain = this.chain.then(async () => {
+      if (!this.fs) return;
+      try {
+        const view = direction === 'undo'
+          ? this.history.undo(this.store, this.viewState())
+          : this.history.redo(this.store);
+        if (!view) return;
+        await flush(this.fs, ROOT, this.store);
+        this.members = view.members;
+        if (this.shell) this.shell.bends = view.bends;
+        this.error = null;
+        this.refresh();
+        this.markDirty();
+      } catch (e) {
+        if (e instanceof UndoConflict) {
+          this.history.clear();
+          this.error = t('hosts.ide.undoConflict', { element: e.message });
+        } else {
+          this.error = t('hosts.ide.applyFailed', { message: message(e) });
+        }
+      }
+    });
   }
 
   /**
@@ -165,6 +214,7 @@ export class ModuxArchiIde extends LitElement {
    * data, so this only touches the in-memory buffer; nothing hits disk until save().
    */
   private onViewChanged(event: CustomEvent): void {
+    this.history.step(this.viewState(), event.detail.mergeKey);
     this.members = (event.detail.view.members as ViewMember[]).map((m) => ({ ...m }));
     this.markDirty();
   }
@@ -187,10 +237,10 @@ export class ModuxArchiIde extends LitElement {
    * Apply and buffer — do NOT touch disk. A failed command changes nothing: applyAll rolls the
    * store back atomically, so the in-memory buffer of earlier (unsaved) work is preserved.
    */
-  private async run(command: unknown): Promise<void> {
+  private async run(command: unknown, step: Step<ViewState>): Promise<void> {
     if (!this.fs) return;
     try {
-      applyAll(this.store, [command as never]);
+      this.history.record(step, this.store, () => applyAll(this.store, [command as never]));
       await flush(this.fs, ROOT, this.store); // queues the writes; commit happens on save()
       this.error = null;
       this.refresh();
@@ -291,6 +341,9 @@ export class ModuxArchiIde extends LitElement {
         .viewId=${this.doc.viewId}
         @modux-command=${this.onCommand}
         @view-changed=${this.onViewChanged}
+        @bends-changing=${this.onBendsChanging}
+        @history-undo=${() => this.travel('undo')}
+        @history-redo=${() => this.travel('redo')}
       ></archi-shell>
     `;
   }

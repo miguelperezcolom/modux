@@ -235,6 +235,8 @@ export const en = {
   'archi.toast.relationNotValid': '“{relation}” is not valid between “{source}” and “{target}”',
   'archi.toast.cannotCreateStandalone': '“{element}” needs a container or cannot be created on its own yet',
   'archi.toast.dropOperationOnApi': 'An API operation lives in its API: drop it on an API box',
+  'archi.toast.removedFromView': '“{element}” is out of this view; it is still in the model',
+  'archi.toast.removedManyFromView': '{count} elements are out of this view; they are still in the model',
   'archi.toast.connected': '{action}: “{source}” → “{target}”',
 
   // Standalone prototype pages
@@ -469,6 +471,8 @@ export const es: Record<keyof typeof en, string> = {
   'archi.toast.relationNotValid': '«{relation}» no es válida entre «{source}» y «{target}»',
   'archi.toast.cannotCreateStandalone': '«{element}» necesita un contenedor o aún no se puede crear suelto',
   'archi.toast.dropOperationOnApi': 'Una operación de API vive en su API: suéltala sobre una caja de API',
+  'archi.toast.removedFromView': '«{element}» sale de esta vista; sigue en el modelo',
+  'archi.toast.removedManyFromView': '{count} elementos salen de esta vista; siguen en el modelo',
   'archi.toast.connected': '{action}: «{source}» → «{target}»',
 
   'archi.spike.banner': 'modelo real · vista LIBRE (tú decides qué incluye) · persiste en localStorage',
