@@ -8,6 +8,10 @@ import io.mateu.uidl.annotations.Label;
 import io.mateu.uidl.annotations.Priority;
 
 </#if>
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (aggregate.queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public record ${aggregate.name}Row(
         String id<#if visibleFields?has_content>,</#if>
 <#list visibleFields as field>

@@ -14,6 +14,12 @@ public class ${aggregate.name}IdLabelSupplier implements LookupLabelSupplier {
 
     @Override
     public String label(String fieldName, Object id, HttpRequest httpRequest) {
+<#if (aggregate.queryRoles![])?has_content>
+        // the names of restricted rows: only for whoever may read them
+        if (!${project.packageName}.application.Forbidden.allows(<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>)) {
+            return id == null ? null : String.valueOf(id);
+        }
+</#if>
         return queryService.getLabel((String) id);
     }
 

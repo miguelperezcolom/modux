@@ -36,6 +36,10 @@ import org.springframework.stereotype.Service;
 @Service
 @Scope("prototype")
 @Title("${(usecase.title!ucClass)?j_string}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${ucClass}Page extends ItemOverview implements DetailContentSupplier {
 
 <#list (inputModel.fields)![] as f>

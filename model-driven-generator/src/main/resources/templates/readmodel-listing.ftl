@@ -18,6 +18,10 @@ import org.springframework.stereotype.Service;
 @Scope("prototype")
 @RequiredArgsConstructor
 @Title("${jstr(title)}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${className}Listing extends Crud<
         ${className}ReadModel, ${className}ReadModel, ${className}ReadModel, NoFilters, ${className}Listing.Row, String> {
 

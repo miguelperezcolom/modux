@@ -42,10 +42,31 @@ its `allowedRoles` are written by hand, list `SYSTEM` among them.
 
 - `@PreAuthorize` on each use case that names a role, and a 403 for whoever does not have it.
 - The screen that lists a restricted query, or an aggregate whose rows a restricted query answers with, is only in
-  the menu of those roles, and gives its rows to nobody else. The options of a field that refers to that aggregate
-  from another form are not restricted.
-- Without an identity provider in the model, one user per role to try it, whose name and password are the
-  role's name in lower case (`salesmanager`). They are not for production.
+  the menu of those roles, and gives its rows to nobody else. An aggregate's rows are answered by the queries
+  whose operations return its model and by its own CRUD query (`qs-crud-<aggregate>`, or the one its CRUD API
+  lists with), so its list, record, edit form and, if it is event-sourced, its history all ask for the same
+  roles. So do the choices of a field that refers to that aggregate from another form, and the label
+  shown for it there: whoever may not read its rows gets no choices, and sees the id instead of the name.
+- **Reads nobody restricts are open to every signed-in user.** A query that no role lists in
+  `allowedQueryServiceIds`, and the CRUD screens of an aggregate whose rows no restricted query answers
+  with, can be read by anyone who has signed in, whatever their roles. Restrict the queries that matter:
+  once some queries of a system are restricted, `mvn modux:validate` warns about each one that is not
+  (`unrestricted-query`). A restricted query must say which model its operations return
+  (`outputModelId`) — unless it is the aggregate's own CRUD query — so that every screen showing those
+  rows asks for the same roles; one that does not is an error (`restricted-query-rows`), never ignored.
+- Every generated class a request can open — pages, CRUD orchestrators, their view models and row
+  records, listings, histories, use-case pages and their buttons — also names those roles
+  (`@EyesOnly`). That is a second line only: Mateu does not refuse a page for its class annotation, so
+  the check that protects the data is the one made before each read and each use case.
+- **Workflow tasks.** A person's task with a role is offered only to that role (its candidate
+  group), and the engine's forms app refuses to show, claim or complete it for anyone else; it learns
+  who is signed in, and their roles, from the gateway, which takes them from the signed login cookie.
+  A task with no role gets no form in the forms app, and the engine would offer it to every signed-in
+  user; validate warns about it (`workflow-task-role`).
+- **The catalogue** (IDP catalogue) only asks that you sign in: any signed-in user can browse it,
+  whatever their roles.
+- Without an identity provider in the model, one user per role to try it, whose name is the role's name in
+  lower case (`salesmanager`) and whose password is set as described below. They are not for production.
 - With a local Keycloak, its realm with the roles and one user for each.
 - `SYSTEM` never gets such a user: it only exists with the password in `MODUX_SYSTEM_PASSWORD`.
 

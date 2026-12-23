@@ -22,6 +22,12 @@ public class ${className}IdOptionsSupplier implements LookupOptionsSupplier {
 
     @Override
     public ListingData<Option> search(String fieldName, String searchText, Pageable pageable, HttpRequest httpRequest) {
+<#if (rowRoles![])?has_content>
+        // the names of restricted rows: only for whoever may read them
+        if (!${project.packageName}.application.Forbidden.allows(<#list rowRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>)) {
+            return new ListingData<>(new Page<>(searchText, 0, 0, 0, java.util.List.of()));
+        }
+</#if>
         var text = searchText == null ? "" : searchText.trim().toLowerCase(java.util.Locale.ROOT);
         var matching = queryService.findAll().stream()
                 .map(row -> new Option(row.id(), ${className}IdLabelSupplier.labelOf(row.id(), row.${labelAccessor}())))

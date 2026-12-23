@@ -39,6 +39,7 @@ public final class LintRules {
 
     public static List<LintRule> all() {
         var rules = new java.util.ArrayList<LintRule>(catalog());
+        rules.addAll(QueryAccessRules.all());
         rules.addAll(ConflictRules.all());
         return List.copyOf(rules);
     }

@@ -94,6 +94,10 @@ import java.util.List;
 @RequiredArgsConstructor
 @Title("${jstr(usecase.title!usecase.className)}")
 @Style(StyleConstants.CONTAINER)
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${ucClass}Page {
 
 <#if inputModel?? && inputModel.fields?has_content>
@@ -188,6 +192,9 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 
     @Button(buttonStyle = ButtonStyle.primary)
+<#if (pageRoles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 <#if writesJson>
     @SneakyThrows
 </#if>

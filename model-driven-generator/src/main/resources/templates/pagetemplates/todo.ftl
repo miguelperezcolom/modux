@@ -26,6 +26,10 @@ import org.springframework.stereotype.Service;
 @Scope("prototype")
 @RequiredArgsConstructor
 @Title("${(usecase.title!ucClass)?j_string}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${ucClass}Page extends TodoList<${template.rowClass}> {
 
     private final ${ucClass}UseCase useCase;

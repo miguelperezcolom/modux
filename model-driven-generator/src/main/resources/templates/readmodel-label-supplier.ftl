@@ -16,6 +16,12 @@ public class ${className}IdLabelSupplier implements LookupLabelSupplier {
     @Override
     public String label(String fieldName, Object id, HttpRequest httpRequest) {
         if (id == null) return null;
+<#if (rowRoles![])?has_content>
+        // the names of restricted rows: only for whoever may read them
+        if (!${project.packageName}.application.Forbidden.allows(<#list rowRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>)) {
+            return String.valueOf(id);
+        }
+</#if>
         return queryService.getById(String.valueOf(id))
                 .map(row -> labelOf(row.id(), row.${labelAccessor}()))
                 // not projected here (yet): the id is all there is to show

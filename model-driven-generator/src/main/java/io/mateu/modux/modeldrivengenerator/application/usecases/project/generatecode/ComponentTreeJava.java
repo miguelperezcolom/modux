@@ -45,7 +45,19 @@ public final class ComponentTreeJava {
             /** useCaseId → java package of the context that owns it. */
             Function<String, String> contextPackageByUseCaseId,
             Function<String, PageEntity> pageById,
-            Function<String, ModelMappingEntity> mappingById) {}
+            Function<String, ModelMappingEntity> mappingById,
+            /** queryServiceId → the statement refusing whoever may not read it, or null when it is open. */
+            Function<String, String> readGuard) {
+
+        public Wiring(Function<String, ModelEntity> modelById, Function<String, QueryServiceEntity> queryServiceById,
+                      Function<String, String> contextPackageByContextId, Function<String, ModelEntity> modelByFieldId,
+                      Function<String, String> typeName, Function<String, UseCaseEntity> useCaseById,
+                      Function<String, String> contextPackageByUseCaseId, Function<String, PageEntity> pageById,
+                      Function<String, ModelMappingEntity> mappingById) {
+            this(modelById, queryServiceById, contextPackageByContextId, modelByFieldId, typeName, useCaseById,
+                    contextPackageByUseCaseId, pageById, mappingById, id -> null);
+        }
+    }
 
     public record Tree(String expression, SortedSet<String> imports,
                        List<String> classFields, List<String> nestedClasses,
@@ -368,7 +380,9 @@ public final class ComponentTreeJava {
 
     /** Everything a query-wired node resolves to; null when the node is not (fully) wired. */
     private record QueryWire(QueryServiceEntity qs, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.QueryOperationEntity op,
-                             ModelEntity outModel, String qsType, String rowType, String providerField) {}
+                             ModelEntity outModel, String qsType, String rowType, String providerField,
+                             /** the statement refusing whoever may not read the query, or null. */
+                             String guard) {}
 
     /** Resolves a node's query wiring, registers imports and the injected provider. */
     private QueryWire queryWire(UiComponentNodeEntity n) {
@@ -391,7 +405,8 @@ public final class ComponentTreeJava {
         imports.add("org.springframework.beans.factory.annotation.Autowired");
         var providerField = uncap(qsType) + "Provider";
         services.putIfAbsent(providerField, "@Autowired transient ObjectProvider<" + qsType + "> " + providerField + ";");
-        return new QueryWire(qs, op, outModel, qsType, rowType, providerField);
+        var guard = wiring.readGuard() == null ? null : wiring.readGuard().apply(qs.id());
+        return new QueryWire(qs, op, outModel, qsType, rowType, providerField, guard);
     }
 
     /** The row field that identifies a record: one named «id», or the first basic field. */
@@ -406,7 +421,9 @@ public final class ComponentTreeJava {
     private static String fetchAll(QueryWire w) {
         var cardinality = w.op().cardinality() == null ? "Single" : w.op().cardinality().name();
         var opCall = "queryService." + uncap(w.op().name()) + "(null)";
-        return switch (cardinality) {
+        // the rows of a restricted query: only for whoever may read it, wherever the page reads them
+        var guard = w.guard() == null ? "" : "            " + w.guard() + "\n";
+        return guard + switch (cardinality) {
             case "List" -> "            var all = " + opCall + ";";
             case "Page" -> "            var all = " + opCall + ".getContent();";
             default -> "            var one = " + opCall + ";\n" +

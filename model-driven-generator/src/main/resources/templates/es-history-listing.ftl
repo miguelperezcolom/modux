@@ -24,6 +24,10 @@ import org.springframework.stereotype.Service;
 @Scope("prototype")
 @RequiredArgsConstructor
 @Title("${title?j_string}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${className} extends Crud<
         ${className}.Row, ${className}.Row, ${className}.Row, NoFilters, ${className}.Row, String> {
 
@@ -44,6 +48,10 @@ public class ${className} extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if (queryRoles![])?has_content>
+        // the recorded state is the aggregate's rows: only for whoever may read them
+        ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
         var text = request.searchText() == null ? "" : request.searchText().trim();
 <#if guarded!false>
         var reachable = current.findAll().stream().filter(access::visible)

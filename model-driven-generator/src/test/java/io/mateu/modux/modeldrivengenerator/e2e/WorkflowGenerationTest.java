@@ -29,6 +29,7 @@ class WorkflowGenerationTest {
 
     @Autowired CommonFileRepository repository;
     @Autowired GenerateCodeUseCase generateCode;
+    @Autowired io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService lint;
 
     /**
      * A model whose orchestration lives in a WORKFLOW — the shape a model has after the fusion.
@@ -237,6 +238,22 @@ class WorkflowGenerationTest {
     }
 
     /** The whole point: a human step reaches the engine AS a human step. */
+    /** In a system with roles, a person's task that names no role is pointed out: it would be anyone's. */
+    @Test
+    void aPersonTaskWithoutARoleIsPointedOut(@TempDir Path tmp) throws Exception {
+        var model = model(tmp, tmp.resolve("out").toString());
+        var wf = model.resolve("workflows/wf-checkin.yaml");
+        Files.writeString(wf, Files.readString(wf).replace("    roleId: act-recep\n", "    type: USER_TASK\n"));
+        repository.loadFrom(model.toString());
+        assertThat(lint.lint()).anySatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("workflow-task-role");
+            assertThat(f.elementId()).isEqualTo("wf-checkin");
+        });
+        Files.writeString(wf, Files.readString(wf).replace("    type: USER_TASK\n", "    type: USER_TASK\n    roleId: act-recep\n"));
+        repository.loadFrom(model.toString());
+        assertThat(lint.lint()).noneSatisfy(f -> assertThat(f.ruleId()).isEqualTo("workflow-task-role"));
+    }
+
     @Test
     void theHumanStepIsAUserTaskAndNotAnAction(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");

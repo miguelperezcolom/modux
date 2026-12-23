@@ -111,6 +111,122 @@ class RolePermissionsGenerationTest {
         assertThat(home(out.resolve("crud"))).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "TariffCrudOrchestrator ");
     }
 
+    @Test
+    void an_aggregates_own_crud_query_guards_its_screens_whatever_its_operations_return(@TempDir Path out, @TempDir Path dir) throws Exception {
+        // like the scaffolded qs-crud-<aggregate>: a «list» operation that does not name the aggregate's model
+        var tariffs = Files.readString(Path.of("src/test/resources/stores/money.yaml")) + """
+
+                queryServices:
+                - {id: "qs-crud-agg-tariff", name: "TariffQueries", boundedContextId: "bc-fleet", operations: [{id: "q-list", name: "list", cardinality: "Page"}]}
+                roles:
+                - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-crud-agg-tariff"]}
+                """;
+        generate(dir, tariffs, "rental", out);
+        assertThat(file(out, "TariffCrudAdapter.java").split("Forbidden.unless\\(\"Jefe de ventas\"\\)", -1)).as("the list, a row and its form").hasSize(4);
+        assertThat(home(out)).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "TariffCrudOrchestrator ");
+    }
+
+    @Test
+    void the_history_of_an_event_sourced_aggregate_asks_for_the_roles_of_its_rows(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var store = Path.of("src/test/resources/examples/entradas");
+        try (var files = Files.walk(store)) {
+            for (var f : files.toList()) {
+                var target = dir.resolve(store.relativize(f).toString());
+                if (Files.isDirectory(f)) Files.createDirectories(target); else Files.copy(f, target);
+            }
+        }
+        // DIRECCION may read Compra's own CRUD query (no outputModelId either): nobody else sees its rows
+        Files.writeString(dir.resolve("roles/role-direccion.yaml"),
+                Files.readString(dir.resolve("roles/role-direccion.yaml")) + "allowedQueryServiceIds:\n- \"qs-crud-compra\"\n");
+        try {
+            repository.loadFrom(dir.toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand("entradas", out.toString(), null, false));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+        assertThat(file(out, "CompraHistoryListing.java")).contains("application.Forbidden.unless(\"DIRECCION\");");
+        assertThat(file(out, "CompraCrudAdapter.java")).contains("application.Forbidden.unless(\"DIRECCION\");");
+        var home = file(out, "ventas-app", "Home.java");
+        assertThat(home).containsSubsequence("EyesOnly(roles = {\"DIRECCION\"})", "CompraHistoryListing ");
+    }
+
+    @Test
+    void a_drawn_page_reads_a_restricted_query_only_for_its_roles_and_says_who_may_open_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var ventas = Files.readString(Path.of("../sample/patterns/cqrs/model-driven-store.yaml")) + """
+
+                uiAdapters:
+                - {id: "app-ventas", name: "Ventas", serviceId: "svc-read", title: "Ventas", menuItems: [{id: "mi", label: "Lista", pageId: "pg-lista"}]}
+                pages:
+                - {id: "pg-lista", name: "ListaPedidos", type: "PAGE", content: [{id: "n1", kind: "listing", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}]}
+                roles:
+                - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-pedidos"]}
+                """;
+        generate(dir, ventas, "cqrs", out);
+        var page = file(out, "ListaPedidosPage.java");
+        // the read itself refuses whoever may not read the query; the class says who may open it
+        assertThat(page).containsSubsequence("application.Forbidden.unless(\"Jefe de ventas\");", "queryService.listarPedidos(null)");
+        assertThat(page).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "public class ListaPedidosPage");
+    }
+
+    @Test
+    void every_screen_class_of_restricted_rows_names_their_roles(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var tariffs = Files.readString(Path.of("src/test/resources/stores/money.yaml")) + """
+
+                queryServices:
+                - {id: "qs-tariffs", name: "Tariffs", boundedContextId: "bc-fleet", operations: [{id: "q-list", name: "list", outputModelId: "model-tariff", cardinality: "List"}]}
+                roles:
+                - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-tariffs"]}
+                """;
+        generate(dir, tariffs, "rental", out);
+        for (var cls : java.util.List.of("TariffCrudOrchestrator", "TariffViewModel", "TariffRow")) {
+            assertThat(file(out, cls + ".java")).as(cls).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", cls);
+        }
+        // the choices and labels of a field naming a tariff elsewhere: nothing for whoever may not read them
+        assertThat(file(out, "TariffIdOptionsSupplier.java")).containsSubsequence(
+                "if (!", "application.Forbidden.allows(\"Jefe de ventas\")", "List.of()", "queryService.findAll(");
+        assertThat(file(out, "TariffIdLabelSupplier.java")).containsSubsequence(
+                "application.Forbidden.allows(\"Jefe de ventas\")", "String.valueOf(id)", "queryService.getLabel(");
+    }
+
+    @Test
+    void validate_refuses_a_read_restriction_it_cannot_enforce_and_points_out_open_reads(@TempDir Path dir) throws Exception {
+        var base = Files.readString(Path.of("src/test/resources/stores/money.yaml"));
+        // a restricted query that does not say which rows it answers with: the screens could not follow it
+        var untied = base + """
+
+                queryServices:
+                - {id: "qs-tariff-list", name: "TariffList", boundedContextId: "bc-fleet", operations: [{id: "q-list", name: "list", cardinality: "Page"}]}
+                - {id: "qs-other", name: "Other", boundedContextId: "bc-fleet", operations: [{id: "q-o", name: "other", outputModelId: "model-tariff", cardinality: "List"}]}
+                roles:
+                - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-tariff-list"]}
+                """;
+        var findings = findings(dir, untied);
+        assertThat(findings).anySatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("restricted-query-rows");
+            assertThat(f.severity()).isEqualTo(io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintSeverity.ERROR);
+            assertThat(f.elementId()).isEqualTo("qs-tariff-list");
+        });
+        // some queries restricted, another open: any signed-in user reads the open one
+        assertThat(findings).anySatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("unrestricted-query");
+            assertThat(f.elementId()).isEqualTo("qs-other");
+        });
+        // the aggregate's own CRUD query is tied to its rows whatever its operations return: no error
+        var crud = untied.replace("qs-tariff-list", "qs-crud-agg-tariff");
+        assertThat(findings(dir, crud)).noneSatisfy(f -> assertThat(f.ruleId()).isEqualTo("restricted-query-rows"));
+        // nothing restricted: nothing to point out
+        assertThat(findings(dir, base)).noneSatisfy(f -> assertThat(f.ruleId()).isIn("restricted-query-rows", "unrestricted-query"));
+    }
+
+    private java.util.List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding> findings(Path dir, String text) throws Exception {
+        repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), text).toString());
+        try {
+            return lint.lint();
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+    }
+
     private void generate(Path dir, String model, String project, Path out) throws Exception {
         try {
             repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), model).toString());

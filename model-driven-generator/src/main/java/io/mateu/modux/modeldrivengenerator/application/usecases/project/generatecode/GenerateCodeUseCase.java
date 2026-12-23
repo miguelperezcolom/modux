@@ -1473,6 +1473,7 @@ public class GenerateCodeUseCase {
                     filaModel.put("rowPackage", project.packageName() + "." + boundedContext.name().toLowerCase()
                             .replaceAll("[^a-z0-9]", "") + ".infra.in.ui.pages." + aggregatePackageName);
                     filaModel.put("rowOwner", aggregate.name() + "ViewModel");
+                    filaModel.put("pageRoles", rolesOfRows(aggregate));
                     filaModel.put("gridModel", fromJson(toJson(gm)));
                     filaModel.put("gridClassName", gridClass);
                     createFile(boundedContextDir, filaModel, "usecase-page-fila.ftl",
@@ -1658,6 +1659,7 @@ public class GenerateCodeUseCase {
                                 gridClasses.put(f.modelId(), className);
                                 Map<String, Object> filaModel = buildBaseModel(project, service, boundedContext);
                                 filaModel.put("usecase", enrichUseCaseMap(useCase));
+                                filaModel.put("pageRoles", effectiveAllowedRoles(useCase));
                                 filaModel.put("gridModel", fromJson(toJson(gm)));
                                 filaModel.put("gridClassName", className);
                                 createFile(boundedContextDir, filaModel, "usecase-page-fila.ftl",
@@ -1676,6 +1678,8 @@ public class GenerateCodeUseCase {
             model.put("enumOptions", enumOptionsOf(useCase));
             model.put("heldParts", heldParts(useCase.inputModelId()));
 
+            // who may open the page: the roles of its use case (also checked when it runs)
+            model.put("pageRoles", effectiveAllowedRoles(useCase));
             var templateFile = pageTemplateFile(useCase);
             if (templateFile != null) {
                 model.put("template", pageTemplateModel(project, boundedContext, useCase, gridClasses));
@@ -1887,6 +1891,13 @@ public class GenerateCodeUseCase {
                 supplierModel.put("labelAccessor", labelAccessor);
                 supplierModel.put("aggregateName", aggregate.name());
                 supplierModel.put("readModelName", rm.name());
+                // the names of restricted rows follow their restriction
+                var rowRoles = new java.util.LinkedHashSet<>(rolesOfRows(aggregate));
+                repository.findAllOfType(QueryServiceEntity.class).stream()
+                        .filter(qs -> qs.operations() != null && qs.operations().stream()
+                                .anyMatch(op -> readModelOf(op).map(r -> r.id().equals(rm.id())).orElse(false)))
+                        .forEach(qs -> rowRoles.addAll(rolesOfQuery(qs.id())));
+                supplierModel.put("rowRoles", List.copyOf(rowRoles));
                 supplierModel.put("fieldName", field.name());
                 var dir = "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/suppliers/";
                 createDir(boundedContextDir, dir);
@@ -4830,15 +4841,58 @@ public class GenerateCodeUseCase {
         return roles;
     }
 
-    /** Who may see an aggregate's rows on its screens: the roles of the queries that answer with them. */
+    /**
+     * Who may see an aggregate's rows on its screens: the roles of the queries that answer with them —
+     * those whose operations return the aggregate's model, and its own CRUD query (qs-crud-&lt;id&gt;, or
+     * the one its CRUD API lists with), whatever its operations declare.
+     */
     private List<String> rolesOfRows(AggregateEntity aggregate) {
-        if (aggregate.modelId() == null) return List.of();
+        var crudQueries = new HashSet<String>();
+        crudQueries.add("qs-crud-" + aggregate.id());
+        repository.findById("api-crud-" + aggregate.id(), io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class)
+                .filter(api -> api.operations() != null)
+                .ifPresent(api -> api.operations().stream()
+                        .filter(op -> "GET".equalsIgnoreCase(op.httpMethod()) && op.targetQueryServiceId() != null)
+                        .forEach(op -> crudQueries.add(op.targetQueryServiceId())));
         var contexts = repository.findAllOfType(BoundedContextEntity.class).stream()
                 .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregate.id())).map(BoundedContextEntity::id).toList();
         return repository.findAllOfType(QueryServiceEntity.class).stream()
-                .filter(qs -> contexts.contains(qs.boundedContextId()) && qs.operations() != null)
-                .filter(qs -> qs.operations().stream().anyMatch(op -> aggregate.modelId().equals(op.outputModelId()) && readModelOf(op).isEmpty()))
+                .filter(qs -> crudQueries.contains(qs.id())
+                        || aggregate.modelId() != null && contexts.contains(qs.boundedContextId()) && qs.operations() != null
+                        && qs.operations().stream().anyMatch(op -> aggregate.modelId().equals(op.outputModelId()) && readModelOf(op).isEmpty()))
                 .flatMap(qs -> rolesOfQuery(qs.id()).stream()).distinct().toList();
+    }
+
+    /**
+     * Who may open a drawn page: whoever may do something on it — read its rows (its aggregate, its
+     * listings) or run its buttons' use cases. A page with anything open to every signed-in user is
+     * open; one with nothing restricted names no role. Each read and each use case still asks for its
+     * own roles: this only keeps the page from opening for whoever could do nothing on it.
+     */
+    private List<String> pageRoles(PageEntity page, String detailQueryServiceId) {
+        var sources = new ArrayList<List<String>>();
+        // a ficha: the record it opens on comes from the listing's query
+        if (detailQueryServiceId != null) sources.add(rolesOfQuery(detailQueryServiceId));
+        if (page.aggregateId() != null && !page.aggregateId().isBlank()) {
+            repository.findById(page.aggregateId(), AggregateEntity.class).ifPresent(a -> sources.add(rolesOfRows(a)));
+        }
+        if (page.listingQueryServiceId() != null && !page.listingQueryServiceId().isBlank()) sources.add(rolesOfQuery(page.listingQueryServiceId()));
+        flattenContent(page.content()).forEach(node -> {
+            if (node.queryServiceId() != null && !node.queryServiceId().isBlank()) sources.add(rolesOfQuery(node.queryServiceId()));
+            if (node.useCaseId() != null && !node.useCaseId().isBlank()) {
+                repository.findById(node.useCaseId(), UseCaseEntity.class).ifPresent(uc -> sources.add(effectiveAllowedRoles(uc)));
+            }
+        });
+        for (var buttons : java.util.Arrays.asList(page.toolbar(), page.bottomBar(), page.completionActions())) {
+            if (buttons == null) continue;
+            for (var b : buttons) {
+                if (b.useCaseId() != null && !b.useCaseId().isBlank()) {
+                    repository.findById(b.useCaseId(), UseCaseEntity.class).ifPresent(uc -> sources.add(effectiveAllowedRoles(uc)));
+                }
+            }
+        }
+        if (sources.isEmpty() || sources.stream().anyMatch(List::isEmpty)) return List.of();
+        return sources.stream().flatMap(List::stream).distinct().toList();
     }
 
     private void generateCrudApiController(ProjectEntity project, ServiceEntity service,
@@ -6407,6 +6461,7 @@ public class GenerateCodeUseCase {
         model.put("page", fromJson(toJson(page)));
         model.put("pageSlug", pageSlug);
         model.put("pageClassName", pageClassName(page));
+        model.put("pageRoles", pageRoles(page, null));
 
 
         // The ui→page assignment says the page IS the interface: the page class itself
@@ -6467,7 +6522,12 @@ public class GenerateCodeUseCase {
                             .map(ctx -> project.packageName() + "." + boundedContextSlug(ctx.name()))
                             .orElse(null),
                     id -> repository.findById(id, PageEntity.class).orElse(null),
-                    id -> repository.findById(id, ModelMappingEntity.class).orElse(null));
+                    id -> repository.findById(id, ModelMappingEntity.class).orElse(null),
+                    queryServiceId -> {
+                        var roles = rolesOfQuery(queryServiceId);
+                        return roles.isEmpty() ? null : project.packageName() + ".application.Forbidden.unless("
+                                + roles.stream().map(TemplateEscapes::javaStringLiteral).collect(java.util.stream.Collectors.joining(", ")) + ");";
+                    });
             // Is this page the ficha some crud/listing navigates to? Its query op loads the record.
             var detailSource = repository.findAllOfType(PageEntity.class).stream()
                     .filter(p -> inProject(p.projectId(), project))
@@ -6479,6 +6539,7 @@ public class GenerateCodeUseCase {
                     .filter(node -> page.id().equals(node.detailPageId()))
                     .filter(node -> node.queryServiceId() != null)
                     .findFirst().orElse(null);
+            if (detailSource != null) model.put("pageRoles", pageRoles(page, detailSource.queryServiceId()));
             var tree = ComponentTreeJava.of(page.content(), wiring, detailSource, speaksSpanish(project));
             model.put("componentTree", tree.expression());
             layoutOf(project, service, boundedContext, boundedContextDir, page, tree).ifPresent(spec -> model.put("layoutSpec", spec));
@@ -7014,6 +7075,8 @@ public class GenerateCodeUseCase {
             historyModel.put("aggregateName", aggregate.name());
             // only the history of the rows the caller may reach (its scope, the access policies)
             historyModel.put("guarded", isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty());
+            // the recorded state is the aggregate's rows: the same roles as its other screens
+            historyModel.put("queryRoles", rolesOfRows(aggregate));
             historyModel.put("moduleSlug", moduleSlug);
             historyModel.put("slug", slug);
             historyModel.put("title", label);
@@ -7027,6 +7090,7 @@ public class GenerateCodeUseCase {
             listing.put("slug", slug);
             listing.put("label", label);
             listing.put("field", slug);
+            listing.put("roles", rolesOfRows(aggregate));
             histories.add(listing);
         }
         if (!histories.isEmpty()) {
@@ -9423,6 +9487,7 @@ public class GenerateCodeUseCase {
                     action.put("fieldName", uncapitalize(capitalize(uc.name())));
                     action.put("slug", uc.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     action.put("title", uc.title() != null && !uc.title().isBlank() ? uc.title() : uc.name());
+                    action.put("roles", effectiveAllowedRoles(uc));
                     return (Object) action;
                 })
                 .toList());

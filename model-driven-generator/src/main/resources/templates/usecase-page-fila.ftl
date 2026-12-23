@@ -34,6 +34,10 @@ import java.math.BigDecimal;
 @Data
 // a row read from JSON a hook wrote may carry more than the model: only the model's fields show
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${gridClassName} {
 
 <#list gridModel.fields![] as field>
