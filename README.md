@@ -105,20 +105,23 @@ Each service is a Maven project with one module per bounded context, one that st
 │       ├── application/
 │       │   ├── usecases/{useCase}/       # Create / update / delete, and your use cases
 │       │   │   ├── {UseCase}Command.java # What is asked for
-│       │   │   ├── {UseCase}UseCase.java # Its handler: handle(command)
+│       │   │   ├── {UseCase}UseCase.java # Its handler, and the way in: handle(command)
 │       │   │   └── {UseCase}Result.java  # What it answers, when it answers something
 │       │   ├── sagas/                    # Processes that span several steps
 │       │   ├── rules/                    # Business rules that can change while it runs
 │       │   ├── mappers/                  # Conversions between models
 │       │   ├── query/                    # Reads: {Aggregate}QueryService
 │       │   │   └── dto/                  # What they return: {Aggregate}Dto, {Aggregate}Row
-│       │   └── out/                      # Ports: repositories, gateways, messaging
+│       │   └── out/                      # Outbound ports: repositories, gateways, messaging
 │       └── infra/
 │           ├── in/                       # What comes in: ui, rest, grpc, soap, mcp, async, scheduler
 │           └── out/                      # What goes out: persistence, gateway, integration, outbox
 ├── {service}-app/                        # Spring Boot application, application.yaml, migrations
 └── {service}-custom/                     # Your code: written once, never overwritten
 ```
+
+The use case is the inbound port: REST, the UI or a scheduled job call its class directly, with no interface in
+between. What goes out does have one, in `application/out/`, so that the application does not depend on `infra`.
 
 Only what the model uses is generated: a context without domain services has no `services/`.
 
