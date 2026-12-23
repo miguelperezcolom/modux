@@ -127,14 +127,25 @@ it('what two aggregates do together: a domain service, called by a use case', as
     const useCase = await editor.drop('Use case', 'StoreItem', 60, -240);
     const call = await editor.drop('Use case step', 'storeIt', 0, 0, useCase);
     await editor.connect(call, store, /calls/);
+    // which shelf: there may be two of a kind
+    const form = editor.page.locator('archi-shell .props .form');
+    await editor.nothingSelected();
+    await editor.page.locator(`archi-shell .tree .row[data-id="${room}"]`).click();
+    await form.locator('input[placeholder*="origin"]').fill('destination'); await form.locator('input[placeholder*="origin"]').blur();
+    const read = await editor.drop('Use case step', 'readShelf', 0, 0, useCase);
+    await editor.connect(read, shelf, /reads/);
+    await editor.nothingSelected();
+    await editor.page.locator(`archi-shell .tree .row[data-id="${useCase}"]`).click();
+    await form.locator(`input[data-step-as="${read}"]`).fill('destination'); await form.locator(`input[data-step-as="${read}"]`).blur();
     await editor.picture('domain-service-drawn');
 
     const drawn = await editor.system();
     expect(drawn.domainServices).toMatchObject([{ id: storage, name: 'Storage', operations: [{ id: store, steps: [
-      { type: 'CallAggregateOperation', aggregateId: shelf, operationId: take },
+      { type: 'CallAggregateOperation', aggregateId: shelf, operationId: take, as: 'destination' },
       { type: 'CallAggregateOperation', aggregateId: item, operationId: add },
     ] }] }]);
-    expect(drawn.useCases.find((u) => u.id === useCase)!.steps).toMatchObject([{ id: call, type: 'CallDomainService', domainServiceId: storage, operationId: store }]);
+    expect(drawn.useCases.find((u) => u.id === useCase)!.steps).toMatchObject([{ id: call, type: 'CallDomainService', domainServiceId: storage, operationId: store },
+      { id: read, type: 'ReadAggregate', aggregateId: shelf, as: 'destination' }]);
     expect(editor.errors).toEqual([]);
   } catch (e) { await editor.picture('domain-service-failed', true); throw e; } finally { await editor.leave('domain-service-drawn'); }
 });

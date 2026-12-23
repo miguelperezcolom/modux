@@ -69,8 +69,24 @@ public record OperationStepEntity(
         /** ForEach: steps run for each element of {@code collection}. */
         List<OperationStepEntity> body,
         /** Custom: what this step does, in natural language (two-zone hook spec). */
-        String intent
+        String intent,
+        /** Which one, when there are two aggregates of the same kind: {@code origin}, {@code destination}. */
+        String as
 ) {
+
+    /** Backward-compatible constructor (pre-as callers and stores). */
+    public OperationStepEntity(String id, String name, UseCaseStepType type, String aggregateId,
+            String operationId, String gatewayId, String gatewayOperationId, String domainEventId,
+            String useCaseId, String domainServiceId, String modelMappingId, String queryServiceId,
+            String queryOperationId, String applicationEventId, String externalUseCaseId,
+            String customCodeId, String fieldName, String value, String condition, String collection,
+            String itemVar, List<OperationStepEntity> then, List<OperationStepEntity> elseSteps,
+            List<OperationStepEntity> body, String intent) {
+        this(id, name, type, aggregateId, operationId, gatewayId, gatewayOperationId, domainEventId,
+                useCaseId, domainServiceId, modelMappingId, queryServiceId, queryOperationId,
+                applicationEventId, externalUseCaseId, customCodeId, fieldName, value, condition,
+                collection, itemVar, then, elseSteps, body, intent, null);
+    }
 
     /** Backward-compatible constructor (pre-value callers and stores). */
     public OperationStepEntity(String id, String name, UseCaseStepType type, String aggregateId,

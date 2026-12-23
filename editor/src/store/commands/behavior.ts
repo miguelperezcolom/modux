@@ -296,7 +296,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     store.patch('useCases', useCase.id, {
       steps: nested(useCase.steps).map((step) => {
         if (step.id !== command.id) return step;
-        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, domainServiceId, ...rest } = step;
+        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, domainServiceId, as, ...rest } = step;
         return { ...rest, ...does };
       }),
     });

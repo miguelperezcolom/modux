@@ -30,8 +30,22 @@ public record UseCaseStepEntity(
         /** Custom: the hand-written code this operation delegates to (CustomCodeEntity). */
         String customCodeId,
         /** CallDomainService: the domain service whose operation ({@code operationId}) this step runs. */
-        String domainServiceId
+        String domainServiceId,
+        /** Which one, when there are two aggregates of the same kind: {@code origin}, {@code destination}. */
+        String as
 ) {
+
+    /** Backward-compatible constructor (pre-as callers and stores). */
+    public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,
+                             String operationId, String gatewayId, String gatewayOperationId,
+                             String domainEventId, String useCaseId, String modelMappingId,
+                             String queryServiceId, String queryOperationId, String intent,
+                             String applicationEventId, String externalUseCaseId, String customCodeId,
+                             String domainServiceId) {
+        this(id, name, type, aggregateId, operationId, gatewayId, gatewayOperationId,
+                domainEventId, useCaseId, modelMappingId, queryServiceId, queryOperationId,
+                intent, applicationEventId, externalUseCaseId, customCodeId, domainServiceId, null);
+    }
 
     /** Backward-compatible constructor (pre-domainServiceId callers and stores). */
     public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,

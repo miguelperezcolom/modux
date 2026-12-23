@@ -1738,6 +1738,8 @@ export class ArchiShell extends LitElement {
         <button title=${t('archi.useCase.removeStep')} @click=${() => this.cmd({ kind: 'remove-use-case-step', useCaseId: id, id: st.id })}>✕</button>
         ${st.type === 'Custom' ? html`<textarea placeholder=${t('archi.useCase.stepIntentPlaceholder')} .value=${st.intent ?? ''}
           @change=${(e: Event) => this.cmd({ kind: 'set-use-case-step-intent', useCaseId: id, stepId: st.id, intent: (e.target as HTMLTextAreaElement).value })}></textarea>` : nothing}
+        ${st.aggregateId ? html`<input data-step-as=${st.id} style="grid-column:1/-1" title=${t('archi.step.as')} placeholder=${`${t('archi.step.as')}: ${t('archi.step.asPlaceholder')}`} .value=${st.as ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+          @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'useCases', id, path: ['steps', st.id, 'as'], value: (e.target as HTMLInputElement).value.trim() || undefined })} />` : nothing}
       </div>`)}
       ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}
       ${resultMapping(this.propsHost(), uc)}

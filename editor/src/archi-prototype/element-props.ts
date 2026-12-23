@@ -289,7 +289,7 @@ function operationStepPanel({ model: m, run, select }: PropsHost, id: string): T
   const all = operationSteps(m), at = all.find((x) => x.step.id === id);
   if (!at) return nothing;
   const s = at.step, kinds = ['Custom', 'CheckPrecondition', 'If', 'ForEach'];
-  const set = (patch: Partial<Record<'type' | 'intent' | 'condition' | 'collection' | 'itemVar' | 'value', string>>) => run({ kind: 'set-operation-step', id, ...patch });
+  const set = (patch: Partial<Record<'type' | 'intent' | 'condition' | 'collection' | 'itemVar' | 'value' | 'as', string>>) => run({ kind: 'set-operation-step', id, ...patch });
   const inside = (branch: 'then' | 'else' | 'body', title: string) => html`<div class="sec"><span>${title}</span>
       <button data-branch=${branch} @click=${() => run({ kind: 'add-operation-step', ownerId: id, id: `operation-step-${Date.now()}`, name: t('archi.default.stepN', { n: (s[branch]?.length ?? 0) + 1 }), ...(branch === 'else' ? { branch } : {}) })}>${t('archi.operationStep.add')}</button></div>
     ${(s[branch] ?? []).map((x) => html`<div class="rowx" style="grid-template-columns:1fr auto auto"><div class="ro">${x.name}</div><button @click=${() => select(x.id)}>→</button>
@@ -300,6 +300,7 @@ function operationStepPanel({ model: m, run, select }: PropsHost, id: string): T
       ${(['then', 'else'] as const).map((b) => html`<option value=${b} ?selected=${b === at.branch}>${t(`archi.operationStep.${b}`)}</option>`)}</select>` : nothing}
     ${s.type === 'If' || s.type === 'CheckPrecondition' ? field(t('archi.operationStep.condition'), s.condition, (condition) => set({ condition }), 'total > 100') : nothing}
     ${s.type === 'ForEach' ? html`${field(t('archi.operationStep.collection'), s.collection, (collection) => set({ collection }), 'lines')}${field(t('archi.operationStep.itemVar'), s.itemVar, (itemVar) => set({ itemVar }), 'line')}` : nothing}
+    ${s.aggregateId && !at.aggregate ? field(t('archi.step.as'), s.as, (as) => set({ as }), t('archi.step.asPlaceholder')) : nothing}
     ${s.type === 'SetField' ? field(t('archi.operationStep.value', { field: s.fieldName ?? '' }), s.value, (v) => set({ value: v })) : nothing}
     ${!s.type || s.type === 'Custom' ? html`<label>${t('archi.operationStep.intent')}</label><textarea placeholder=${t('archi.useCase.stepIntentPlaceholder')} .value=${s.intent ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()} @change=${(e: Event) => set({ intent: value(e) })}></textarea>` : nothing}
     ${s.type === 'If' ? html`${inside('then', t('archi.operationStep.then'))}${inside('else', t('archi.operationStep.else'))}` : nothing}

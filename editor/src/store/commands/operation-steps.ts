@@ -40,7 +40,7 @@ const patchStep = (store: ModelStore, id: string, patch: (step: Element) => Reco
 const all = (steps: Element[]): Element[] => steps.flatMap((s) => [s, ...BRANCHES.flatMap((b) => all(nested(s[b])))]);
 
 /** Everything a step may point at: a step does one thing. */
-const NOTHING = { aggregateId: undefined, operationId: undefined, domainEventId: undefined, modelMappingId: undefined, domainServiceId: undefined, fieldName: undefined, value: undefined };
+const NOTHING = { aggregateId: undefined, operationId: undefined, domainEventId: undefined, modelMappingId: undefined, domainServiceId: undefined, as: undefined, fieldName: undefined, value: undefined };
 
 export const OPERATION_STEP_COMMANDS: Record<string, Handler> = {
   /** One more step, at the end of an operation or inside a step that decides or repeats. */

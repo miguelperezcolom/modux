@@ -130,7 +130,10 @@ public class ${usecase.className}UseCase {
     final ${project.packageName}.${module.slug}.application.out.integration.${step.integrationClass}Publisher ${step.integrationClass?uncap_first}Publisher;
 </#list>
 <#list (usecase.steps![])?filter(s -> s.operationCall??) as step>
+<#if !addedFields?seq_contains(step.operationClass)>
+    <#assign addedFields = addedFields + [step.operationClass]>
     final ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass} ${step.operationClass?uncap_first};
+</#if>
 </#list>
 <#list (usecase.steps![])?filter(s -> s.serviceCall??) as step>
 <#if !addedFields?seq_contains(step.serviceClass)>
@@ -162,12 +165,18 @@ public class ${usecase.className}UseCase {
 <#list usecase.steps as step>
 <#if step.type == "ReadAggregate" && step.aggregate?? && step.keyField??>
         <#-- found by its natural key (the command carries the locator, not the id) -->
-        var ${step.aggregate.name?uncap_first} = ${step.aggregate.name?uncap_first}Repository
+        var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .${step.keyMethod}(command.${step.keyField}())
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
                         "${step.aggregate.name} " + command.${step.keyField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
 <#elseif step.type == "ReadAggregate" && step.aggregate??>
-        var ${step.aggregate.name?uncap_first} = ${step.aggregate.name?uncap_first}Repository
+<#if step.notThe??>
+        if (String.valueOf(command.${step.idField}()).equals(String.valueOf(command.${step.notThe.field}()))) {
+            throw ${project.packageName}.application.BusinessRuleException.conflict(
+                    "<#if uiEs>${step.notThe.at} y ${step.at?uncap_first} son el mismo ${step.aggregate.name}<#else>${step.notThe.at} and ${step.at?uncap_first} are the same ${step.aggregate.name}</#if>");
+        }
+</#if>
+        var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
                         "${step.aggregate.name} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
@@ -177,25 +186,25 @@ public class ${usecase.className}UseCase {
 <#elseif step.type == "CallAggregateOperation" && step.aggregate??>
 <#if step.plainCall??>
         <#-- a pure lifecycle transition: the aggregate guards and moves its own state -->
-        ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}();
+        ${step.at?uncap_first}.${step.operation.name?uncap_first}();
 <#elseif step.operationCall??>
-        ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}(${step.operationClass?uncap_first}<#if step.operationInputArgs??>, new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass}.Input(${step.operationInputArgs})</#if>);
+        ${step.at?uncap_first}.${step.operation.name?uncap_first}(${step.operationClass?uncap_first}<#if step.operationInputArgs??>, new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass}.Input(${step.operationInputArgs})</#if>);
 <#elseif step.operation??>
-        ${step.aggregate.name?uncap_first}.${step.operation.name?uncap_first}(/* TODO: pass operation args */);
+        ${step.at?uncap_first}.${step.operation.name?uncap_first}(/* TODO: pass operation args */);
 <#else>
-        // TODO: call operation on ${step.aggregate.name?uncap_first} (operationId not resolved)
+        // TODO: call operation on ${step.at?uncap_first} (operationId not resolved)
 </#if>
 <#elseif step.type == "SaveAggregate" && step.aggregate??>
 <#if step.create??>
         var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
 </#if>
 <#if !step.aggregateLoaded?? || !step.aggregateLoaded>
-        ${step.aggregate.name} ${step.aggregate.name?uncap_first} = null; // TODO: build ${step.aggregate.name} from command + gateway results
+        ${step.aggregate.name} ${step.at?uncap_first} = null; // TODO: build ${step.aggregate.name} from command + gateway results
 </#if>
 <#if (step.aggregate.invariants![])?has_content && (step.aggregateLoaded!false)>
-        ${step.aggregate.name?uncap_first}Invariants.check(new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Context(${step.aggregate.name?uncap_first}));
+        ${step.aggregate.name?uncap_first}Invariants.check(new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Context(${step.at?uncap_first}));
 </#if>
-        <#if step.savedIdVar??>var ${step.savedIdVar} = </#if>${step.aggregate.name?uncap_first}Repository.save(${step.aggregate.name?uncap_first});
+        <#if step.savedIdVar??>var ${step.savedIdVar} = </#if>${step.aggregate.name?uncap_first}Repository.save(${step.at?uncap_first});
 <#elseif step.type == "CallGateway" && step.gateway??>
 <#if step.gatewayOperation??>
         <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.paramArgs??><#list step.paramArgs as a>${a.expr}<#sep>, </#sep></#list><#if step.argFields?? && step.argFields?has_content>, </#if></#if><#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
