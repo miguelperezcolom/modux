@@ -491,6 +491,16 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + bcPackageDir + "/application/out/ScopeContext.java");
                 createFile(boundedContextDir, scopeModel, "scope-context-request.ftl",
                         "src/main/java/" + bcPackageDir + "/infra/out/security/RequestScopeContext.java");
+                if (triggersOf(boundedContext).anyMatch(t -> perScope(t, boundedContext))) {
+                    var values = scopeOf(project).values();
+                    if (values != null && boundedContext.aggregateIds().contains(values.aggregateId())) {
+                        var holder = repository.findById(values.aggregateId(), AggregateEntity.class).orElseThrow();
+                        scopeModel.put("scopeTable", holder.name().toLowerCase() + "_entity");
+                        scopeModel.put("scopeColumn", "id".equals(values.field()) ? "id" : snakeCase("col_" + values.field()));
+                    }
+                    createFile(boundedContextDir, scopeModel, "scopes.ftl", "src/main/java/" + bcPackageDir + "/application/out/Scopes.java");
+                    createFile(boundedContextDir, scopeModel, "scopes-kept.ftl", "src/main/java/" + bcPackageDir + "/infra/out/security/KeptScopes.java");
+                }
             }
         }
         if (usesBusinessDate(boundedContext) || usesDateRanges(boundedContext)) {
@@ -2746,6 +2756,16 @@ public class GenerateCodeUseCase {
                 .anyMatch(f -> "SEQUENCE".equals(f.systemValue()));
     }
 
+    private java.util.stream.Stream<ScheduledTriggerEntity> triggersOf(BoundedContextEntity context) {
+        return (context.scheduledTriggerIds() == null ? List.<String>of() : context.scheduledTriggerIds()).stream()
+                .flatMap(id -> repository.findById(id, ScheduledTriggerEntity.class).stream());
+    }
+
+    /** Whether it runs in one scope at a time: it says so, or it follows the business date, which each scope has. */
+    private boolean perScope(ScheduledTriggerEntity trigger, BoundedContextEntity context) {
+        return (Boolean.TRUE.equals(trigger.perScope()) || trigger.afterBusinessDate()) && scopeOf(currentProject) != null && needsScopeContext(context);
+    }
+
     private java.util.stream.Stream<AggregateEntity> aggregatesOf(BoundedContextEntity context) {
         return (context.aggregateIds() == null ? List.<String>of() : context.aggregateIds()).stream()
                 .flatMap(id -> repository.findById(id, AggregateEntity.class).stream());
@@ -2775,7 +2795,7 @@ public class GenerateCodeUseCase {
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
                         .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
-        return inRules || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
+        return inRules || triggersOf(boundedContext).anyMatch(ScheduledTriggerEntity::afterBusinessDate) || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
@@ -8992,6 +9012,12 @@ public class GenerateCodeUseCase {
         uc.put("commandArity", inputFields);
         model.put("useCase", uc);
         model.put("triggerClass", toTypeName(trigger.name()) + "Scheduler");
+        var each = perScope(trigger, boundedContext);
+        if (Boolean.TRUE.equals(trigger.perScope()) && !each) {
+            throw new IllegalStateException(trigger.name() + " runs once for each scope, and " + boundedContext.name() + " has nothing kept by scope.");
+        }
+        model.put("perScope", each);
+        model.put("afterBusinessDate", trigger.afterBusinessDate());
 
         createFile(boundedContextDir, model, "scheduled-trigger.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/scheduler/" + toTypeName(trigger.name()) + "Scheduler.java");

@@ -69,6 +69,7 @@ public class ModelLintService {
         findings.addAll(WhenNotFoundRules.check(repository.allElements()));
         findings.addAll(ComputedRules.check(repository.allElements()));
         findings.addAll(NumberingRules.check(repository.allElements()));
+        findings.addAll(JobRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));

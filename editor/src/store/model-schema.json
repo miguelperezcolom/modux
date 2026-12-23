@@ -5071,6 +5071,9 @@
     "ScheduledTriggerEntity" : {
       "type" : "object",
       "properties" : {
+        "after" : {
+          "type" : "string"
+        },
         "allowConcurrentExecution" : {
           "type" : "boolean"
         },
@@ -5107,6 +5110,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "perScope" : {
+          "type" : "boolean"
         },
         "projectId" : {
           "type" : "string",
@@ -5158,6 +5164,23 @@
           "type" : "string"
         },
         "label" : {
+          "type" : "string"
+        },
+        "values" : {
+          "$ref" : "#/$defs/ScopeValues"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ScopeValues" : {
+      "type" : "object",
+      "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "field" : {
           "type" : "string"
         }
       },

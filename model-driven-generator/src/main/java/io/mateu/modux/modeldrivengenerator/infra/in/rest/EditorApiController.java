@@ -1823,7 +1823,7 @@ public class EditorApiController {
         var boundedContext = repository.findById(command.boundedContextId(), BoundedContextEntity.class)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown boundedContext: " + command.boundedContextId()));
         repository.save(new ScheduledTriggerEntity(command.id(), command.name(),
-                command.cronExpression() != null ? command.cronExpression() : "0 0 * * *",
+                command.cronExpression() != null ? command.cronExpression() : "0 0 0 * * *",
                 null, command.targetUseCaseId(), null, null, null, null, null, null, null, false, false, null, null));
         var ids = new ArrayList<>(boundedContext.scheduledTriggerIds() == null ? List.of() : boundedContext.scheduledTriggerIds());
         ids.add(command.id());
@@ -1851,7 +1851,7 @@ public class EditorApiController {
         repository.save(new ScheduledTriggerEntity(t.id(), t.name(), t.cronExpression(), t.timezone(),
                 command.targetUseCaseId(), t.modelMappingId(), t.description(), t.executionEnvironment(),
                 t.lockProvider(), t.maxExecutionTimeMs(), t.failureNotificationEmail(), t.misfirePolicy(),
-                t.allowConcurrentExecution(), t.retryOnFailure(), t.retryCount(), null));
+                t.allowConcurrentExecution(), t.retryOnFailure(), t.retryCount(), null).runAs(t));
     }
 
     private void addQueryService(EditorCommand command) {

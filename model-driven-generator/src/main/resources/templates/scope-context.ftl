@@ -27,6 +27,13 @@ public interface ScopeContext {
     /** The values of one of the caller's token claims (empty when it has none). */
     Set<String> claim(String name);
 
+    /**
+     * Work of the system in one scope and no other (a scheduled job that runs once for each): the details of
+     * its authentication. No request can bring one.
+     */
+    record Only(String scope) {
+    }
+
     /** Whether a row of {@code scope} is within reach: the selected scope, else any granted one. */
     default boolean canSee(String scope) {
         var selected = current();
