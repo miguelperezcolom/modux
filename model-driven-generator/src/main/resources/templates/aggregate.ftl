@@ -275,6 +275,18 @@ private void checkFlow(String from) {
 }
 
 </#if>
+<#list aggregate.numbers![] as number>
+<#list safeFields?filter(f -> f.name == number.name) as f>
+/** The number the system gives it when it is saved for the first time. */
+public void take${f.name?cap_first}(<#if f.primitiveType == "integer">Integer<#else>String</#if> ${f.name}) {
+    this.${f.name} = ${f.name};
+<#if (aggregate.computedFields![])?has_content>
+    compute();
+</#if>
+}
+
+</#list>
+</#list>
 <#if (aggregate.computedFields![])?has_content>
 /** What nobody types: worked out from the rest, each one after those it needs. */
 public void compute() {

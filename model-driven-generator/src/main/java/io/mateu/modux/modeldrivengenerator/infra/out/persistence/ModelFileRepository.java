@@ -61,7 +61,8 @@ public class ModelFileRepository implements ModelRepository {
                                     .withContentTypeId(previous != null ? previous.contentTypeId() : null)
                                     .withConditions(previous != null ? previous.visibleWhen() : null,
                                             previous != null ? previous.requiredWhen() : null)
-                                    .withComputed(previous != null ? previous.computed() : null);
+                                    .withComputed(previous != null ? previous.computed() : null)
+                                    .withNumbering(previous != null ? previous.numbering() : null);
                         })
                         .toList();
         var validationEntities = toValidationEntities(entity.getValidations());

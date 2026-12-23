@@ -2736,6 +2736,7 @@ public class GenerateCodeUseCase {
      * input field with systemValue SEQUENCE.
      */
     private boolean usesSequences(BoundedContextEntity boundedContext) {
+        if (aggregatesOf(boundedContext).anyMatch(a -> !numbersOf(a).isEmpty())) return true;
         return (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
                 .flatMap(id -> repository.findById(id, AggregateEntity.class).stream())
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
@@ -2743,6 +2744,19 @@ public class GenerateCodeUseCase {
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
                 .flatMap(m -> m.fields() == null ? java.util.stream.Stream.empty() : m.fields().stream())
                 .anyMatch(f -> "SEQUENCE".equals(f.systemValue()));
+    }
+
+    private java.util.stream.Stream<AggregateEntity> aggregatesOf(BoundedContextEntity context) {
+        return (context.aggregateIds() == null ? List.<String>of() : context.aggregateIds()).stream()
+                .flatMap(id -> repository.findById(id, AggregateEntity.class).stream());
+    }
+
+    /** The fields of its rows that take a number when they are new. */
+    private List<Numbering.Numbered> numbersOf(AggregateEntity aggregate) {
+        var fields = fieldsOf(aggregate.modelId());
+        if (fields.stream().noneMatch(ModelFieldEntity::numbered)) return List.of();
+        if (isEventSourced(aggregate)) throw new IllegalStateException(aggregate.name() + " is event-sourced: its fields cannot take a number from the system when it is saved. Give it to the operation that creates it.");
+        return fields.stream().filter(ModelFieldEntity::numbered).map(f -> Numbering.of(aggregate.name(), isScoped(aggregate), fields, f)).toList();
     }
 
     private static final java.util.regex.Pattern TODAY_WORD = java.util.regex.Pattern.compile("(?i)\\b(today|businessDate)\\b");
@@ -2761,7 +2775,7 @@ public class GenerateCodeUseCase {
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
                         .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
-        return inRules || aggregates.stream()
+        return inRules || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
@@ -3689,7 +3703,7 @@ public class GenerateCodeUseCase {
             var enumerated = !f.basicType() && !blank(f.enumId()) && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection());
             var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
-            if (f.workedOut() || expr == null && f.name().equals(stateField)) expr = "null";
+            if (f.workedOut() || f.numbered() || expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
         }
@@ -9493,7 +9507,7 @@ public class GenerateCodeUseCase {
                                     .anyMatch(v -> List.of("NotNull", "NotEmpty", "NotBlank").contains(String.valueOf(v.type()))));
                             // kept by the system (a state, a number, who asked): read-only in the form,
                             // and the generic update keeps what is stored
-                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut());
+                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut() || f.numbered());
                             fieldMap.put("label", f.label());
                             fieldMap.put("priority", f.priority());
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
@@ -9609,6 +9623,12 @@ public class GenerateCodeUseCase {
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
         map.put("counters", countersOf(aggregate));
         map.put("audited", isAudited(aggregate));
+        var numbers = numbersOf(aggregate);
+        numbers.stream().filter(n -> !n.errors().isEmpty()).findFirst().ifPresent(n -> {
+            throw new IllegalStateException(aggregate.name() + ": " + String.join(" ", n.errors()));
+        });
+        map.put("numbers", numbers.stream().map(n -> Map.of("name", n.name(), "series", n.series(), "value", n.value(), "needs", n.needs(), "scoped", n.scoped())).toList());
+        if (numbers.stream().anyMatch(Numbering.Numbered::dated)) map.put("numbersDay", businessDateCall(contextOfAggregate(aggregate.id()), "today"));
         var computed = ComputedFields.of(fieldsOf(aggregate.modelId()));
         if (!computed.errors().isEmpty()) throw new IllegalStateException(aggregate.name() + ": " + String.join(" ", computed.errors()));
         map.put("computedFields", computed.fields().stream().map(c -> Map.of("name", c.name(), "expression", c.expression(), "java", c.java())).toList());

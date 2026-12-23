@@ -9,4 +9,9 @@ public interface Sequences {
 
     /** The next number of the {@code name} series (1 the first time). */
     long next(String name);
+
+    /** The next number of the {@code name} series, written that way. */
+    default <T> T numbered(String name, java.util.function.LongFunction<T> written) {
+        return written.apply(next(name));
+    }
 }

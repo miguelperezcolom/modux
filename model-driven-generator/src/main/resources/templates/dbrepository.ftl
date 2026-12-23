@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.persistence;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
 <#-- a child collection has no column: its rows live in their own table -->
@@ -8,7 +9,8 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#-- fields that hold a content (a file, an image, a video): checked, attached and released with the row -->
 <#assign contentFields = safeFields?filter(f -> f.content??)>
 <#assign contentsClass = module.name?lower_case?replace("[^a-z0-9]","",'r')?cap_first + "Contents">
-<#assign ownEntity = guarded || contentFields?has_content || (aggregate.noOverlaps![])?has_content>
+<#assign numbers = aggregate.numbers![]>
+<#assign ownEntity = guarded || numbers?has_content || contentFields?has_content || (aggregate.noOverlaps![])?has_content>
 <#assign extraScope = aggregate.scope?? && !aggregate.scope.declared>
 <#assign scopeCols = extraScope?then(", " + (aggregate.scope.column!""), "")>
 <#function selectColumns fields>
@@ -70,6 +72,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if contentFields?has_content>
     /** The files its rows hold. */
     final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.content.${contentsClass} contents;
+</#if>
+<#if numbers?has_content>
+    /** The number of each new one, taken in this transaction. */
+    final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.out.Sequences sequences;
 </#if>
 <#if aggregate.audited!false>
     /** What happens to each row, written down in this transaction. */
@@ -259,7 +265,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
 </#list>
     @Override
-<#if aggregate.audited!false>
+<#if (aggregate.audited!false) || numbers?has_content>
     @org.springframework.transaction.annotation.Transactional
 </#if>
     public ${aggregate.name}Id save(${aggregate.name} domain) {
@@ -272,6 +278,30 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if guarded>
         // an existing row keeps its scope and must be within reach; a new one gets the caller's
         access.prepare(entity, entity.getId() == null ? null : repository.findById(entity.getId()).orElse(null));
+</#if>
+<#if numbers?has_content>
+        if (entity.getId() == null) {
+<#if aggregate.numbersDay??>
+            var day = ${aggregate.numbersDay};
+</#if>
+<#list numbers as number>
+<#list number.needs as need>
+            if (entity.get${need?cap_first}() == null) {
+                throw ${project.packageName}.application.BusinessRuleException.invalid("${need}: <#if uiEs>hace falta para dar número a<#else>needed to number</#if> ${number.name}");
+            }
+</#list>
+<#if number.scoped>
+            if (entity.scope() == null) {
+                throw ${project.packageName}.application.BusinessRuleException.invalid("${number.name}: <#if uiEs>falta el ámbito en el que se numera<#else>the scope it is numbered in is missing</#if>");
+            }
+</#if>
+            domain.take${number.name?cap_first}(sequences.numbered(${number.series}, n -> ${number.value}));
+            entity.set${number.name?cap_first}(domain.get${number.name?cap_first}());
+</#list>
+<#list aggregate.computedFields![] as c>
+            entity.set${c.name?cap_first}(domain.get${c.name?cap_first}());
+</#list>
+        }
 </#if>
 <#list contentFields as f>
         // only a file the caller has just uploaded, or the one this row holds already
