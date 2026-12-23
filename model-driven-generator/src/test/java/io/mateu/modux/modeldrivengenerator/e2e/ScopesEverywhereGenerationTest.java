@@ -35,7 +35,7 @@ class ScopesEverywhereGenerationTest {
 
         var es = flat(read(output, "ContractEventSourcedRepository.java"));
         assertThat(es).contains("final ContractAccess access;",
-                "if (current.isPresent() && !access.visible(current.get())) return Optional.empty();",
+                "if (current.isPresent() && !access.visible(current.get())) { return Optional.empty(); }",
                 "access.prepare(entity,",
                 "repository.findAll().stream().filter(access::visible)",
                 ".forEach(access::checkVisible)");

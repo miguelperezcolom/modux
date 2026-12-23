@@ -17,9 +17,9 @@ public final class CatalogData {
 
     public static List<String[]> rows(String table, int columns) {
         var rows = new ArrayList<String[]>();
-        try (var in = CatalogData.class.getResourceAsStream("/catalog/" + table + ".tsv")) {
-            if (in == null) return rows;
-            var reader = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+        var file = CatalogData.class.getResource("/catalog/" + table + ".tsv");
+        if (file == null) return rows;
+        try (var reader = new BufferedReader(new InputStreamReader(file.openStream(), StandardCharsets.UTF_8))) {
             String line;
             while ((line = reader.readLine()) != null) {
                 if (line.isEmpty()) continue;
@@ -38,14 +38,15 @@ public final class CatalogData {
 
     private static String unescape(String cell) {
         var out = new StringBuilder(cell.length());
-        for (int i = 0; i < cell.length(); i++) {
-            var c = cell.charAt(i);
-            if (c == '\\' && i + 1 < cell.length()) {
-                var next = cell.charAt(++i);
-                out.append(next == 't' ? '\t' : next == 'n' ? '\n' : next);
-            } else {
+        var escaped = false;
+        for (var c : cell.toCharArray()) {
+            if (escaped) {
+                out.append(c == 't' ? '\t' : c == 'n' ? '\n' : c);
+            }
+            else if (c != '\\') {
                 out.append(c);
             }
+            escaped = !escaped && c == '\\';
         }
         return out.toString();
     }

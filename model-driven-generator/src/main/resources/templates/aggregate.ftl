@@ -245,7 +245,7 @@ private void normalizeMoney() {
     if (this.${currency} == null || this.${currency}.isBlank()) {
         this.${currency} = ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.defaultCurrency();
     } else {
-        this.${currency} = this.${currency}.trim().toUpperCase();
+        this.${currency} = this.${currency}.trim().toUpperCase(java.util.Locale.ROOT);
         if (!${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.isKnown(this.${currency})) {
             throw ${project.packageName}.application.BusinessRuleException.invalid("${currency}: <#if uiEs>moneda desconocida<#else>unknown currency</#if> " + this.${currency});
         }

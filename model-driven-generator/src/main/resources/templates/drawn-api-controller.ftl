@@ -80,14 +80,14 @@ public class ${api.className}Controller {
 <#if op.search??>
         var rows = ${op.field}.${op.search}(search).stream()
 <#else>
-        var text = search == null ? "" : search.toLowerCase();
+        var text = search == null ? "" : search.toLowerCase(java.util.Locale.ROOT);
         var rows = ${op.field}.findAll().stream()
 </#if>
 <#list op.filters as f>
                 .filter(row -> "${f.value?j_string}".equals(String.valueOf(row.${f.accessor}())))
 </#list>
 <#if !op.search??>
-                .filter(row -> row.toString().toLowerCase().contains(text))
+                .filter(row -> row.toString().toLowerCase(java.util.Locale.ROOT).contains(text))
 </#if>
                 .toList();
 <#if paged>

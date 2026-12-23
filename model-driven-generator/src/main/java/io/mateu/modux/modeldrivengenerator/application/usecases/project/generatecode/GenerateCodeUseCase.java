@@ -9555,9 +9555,15 @@ public class GenerateCodeUseCase {
     private static volatile Boolean formatterAvailable;
 
     private void formatIfJava(File file) {
-        if (Boolean.FALSE.equals(formatterAvailable) || !file.getName().endsWith(".java")) {
-            return;
+        if (!file.getName().endsWith(".java")) return;
+        try {
+            var source = Files.readString(file.toPath());
+            var tidy = JavaTidy.tidy(source);
+            if (!tidy.equals(source)) Files.writeString(file.toPath(), tidy);
+        } catch (java.io.IOException e) {
+            log.warn("Could not tidy generated file {}", file.getAbsolutePath(), e);
         }
+        if (Boolean.FALSE.equals(formatterAvailable)) return;
         try {
             var source = Files.readString(file.toPath());
             var formatted = new Formatter().formatSource(source);

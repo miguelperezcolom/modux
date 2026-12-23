@@ -113,11 +113,7 @@ public class ${subscription.name?cap_first}Subscription {
 </#if>
 
     void handle(String payload) {
-<#if table??>
-        var row = Payloads.change(payload, ${table.kindField!"null"}, ${table.atField!"null"}).row();
-<#else>
-        var row = Payloads.row(payload);
-</#if>
+<#assign work>
 <#if filter??>
         if (!Payloads.holds(${filter}, row)) return;
 </#if>
@@ -143,7 +139,15 @@ public class ${subscription.name?cap_first}Subscription {
         // TODO: custom action "${action.name}"
 </#if>
 </#list>
-    }
+</#assign>
+<#if work?matches(".*\\brow\\b.*", "s")>
+<#if table??>
+        var row = Payloads.change(payload, ${table.kindField!"null"}, ${table.atField!"null"}).row();
+<#else>
+        var row = Payloads.row(payload);
+</#if>
+</#if>
+${work}    }
 
     /**
      * Nobody is signed in here: the work acts as the system — user «${project.systemUser!"sistema"}», role

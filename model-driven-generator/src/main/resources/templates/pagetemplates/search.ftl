@@ -70,9 +70,9 @@ public class ${ucClass}Page extends SmartSearchPage<${ucClass}Page.Filtros, ${te
                 : objectMapper.readValue(json, objectMapper.getTypeFactory().constructCollectionType(List.class, ${template.rowClass}.class));
         var text = request.searchText();
         if (text != null && !text.isBlank()) {
-            var needle = text.toLowerCase();
+            var needle = text.toLowerCase(java.util.Locale.ROOT);
             rows = rows.stream().filter(row -> (""<#list rowFields as f> + " " + row.get${f.name?cap_first}()</#list>)
-                    .toLowerCase().contains(needle)).toList();
+                    .toLowerCase(java.util.Locale.ROOT).contains(needle)).toList();
         }
         return ListingData.from(rows);
     }

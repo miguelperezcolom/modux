@@ -22,7 +22,7 @@ class InvariantExpressionTest {
         assertThat(java("adultos >= 1 and adultos <= 4")).isEqualTo(
                 "(this.adultos == null || this.adultos.compareTo(Integer.valueOf(1)) >= 0)"
                         + " && (this.adultos == null || this.adultos.compareTo(Integer.valueOf(4)) <= 0)");
-        assertThat(java("importe > 0")).contains("new java.math.BigDecimal(\"0\")");
+        assertThat(java("importe > 0")).contains("compareTo(java.math.BigDecimal.ZERO) > 0");
         assertThat(java("estado != 'ANULADA' or motivo is not empty"))
                 .isEqualTo("!java.util.Objects.equals(this.estado, \"ANULADA\") || !(this.motivo == null || this.motivo.toString().isBlank())");
         assertThat(java("not (vip and importe > 50)")).isEqualTo("!((Boolean.TRUE.equals(this.vip) && (this.importe == null || this.importe.compareTo(new java.math.BigDecimal(\"50\")) > 0)))");

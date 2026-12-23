@@ -72,7 +72,7 @@ public class Arrivals implements DisposableBean {
         }
     }
 
-    private boolean readUntil(Instant then, String topic, String group) throws Exception {
+    private boolean readUntil(Instant then, String topic, String group) throws ExecutionException, InterruptedException {
         List<TopicPartition> partitions;
         try {
             partitions = admin().describeTopics(List.of(topic)).allTopicNames().get().get(topic).partitions().stream()
@@ -97,7 +97,7 @@ public class Arrivals implements DisposableBean {
         return true;
     }
 
-    private Map<TopicPartition, ListOffsetsResultInfo> offsets(List<TopicPartition> partitions, OffsetSpec which) throws Exception {
+    private Map<TopicPartition, ListOffsetsResultInfo> offsets(List<TopicPartition> partitions, OffsetSpec which) throws ExecutionException, InterruptedException {
         return admin().listOffsets(partitions.stream().collect(Collectors.toMap(p -> p, p -> which))).all().get();
     }
 

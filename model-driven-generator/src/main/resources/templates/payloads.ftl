@@ -176,7 +176,7 @@ public final class Payloads {
     }
 
     private static String plain(Object name) {
-        return String.valueOf(name).replace("_", "").toLowerCase();
+        return String.valueOf(name).replace("_", "").toLowerCase(java.util.Locale.ROOT);
     }
 
     /** As text; what has something inside, as JSON. */

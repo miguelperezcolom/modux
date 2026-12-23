@@ -60,7 +60,7 @@ final class TextSearch {
         var params = new ArrayList<Object>();
         var where = new ArrayList<String>();
         var score = new ArrayList<String>();
-        for (var word : words.stream().flatMap(w -> List.of(plain(w).trim().toLowerCase().split(" +")).stream()).toList()) {
+        for (var word : words.stream().flatMap(w -> List.of(plain(w).trim().toLowerCase(java.util.Locale.ROOT).split(" +")).stream()).toList()) {
             var root = word.length() > 4 && word.endsWith("es") ? word.substring(0, word.length() - 2)
                     : word.length() > 3 && word.endsWith("s") ? word.substring(0, word.length() - 1) : word;
             var found = fields.stream().map(f -> "lower(translate(coalesce(" + f.column() + ", ''), '" + MARKED + "', '" + PLAIN + "')) LIKE ?").toList();

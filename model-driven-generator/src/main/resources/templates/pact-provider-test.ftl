@@ -70,7 +70,7 @@ class PactProviderTest {
 
         @Bean
         @Order(0)
-        SecurityFilterChain anyCaller(HttpSecurity http) throws Exception {
+        SecurityFilterChain anyCaller(HttpSecurity http) {
             var caller = new UsernamePasswordAuthenticationToken("pact", "", AuthorityUtils.createAuthorityList(List.of(
                     "ROLE_SYSTEM"<#list roles as r>, "ROLE_${r.name?upper_case?replace("[^A-Z0-9]","_",'r')}", "ROLE_${r.name}"</#list>)));
             http.securityMatcher(request -> true).csrf(csrf -> csrf.disable())

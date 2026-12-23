@@ -26,7 +26,7 @@ public class Forbidden implements MethodAuthorizationDeniedHandler {
         throw denied();
     }
 
-    private static RuntimeException denied() {
+    private static BusinessRuleException denied() {
         return BusinessRuleException.forbidden("<#if uiEs>No tienes permiso para hacer esto.<#else>You are not allowed to do this.</#if>");
     }
 }

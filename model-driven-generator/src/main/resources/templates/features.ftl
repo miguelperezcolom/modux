@@ -45,7 +45,7 @@ public final class Features {
 
     /** Whether the switch is on for the caller (true, yes, on, 1). */
     public static boolean on(String key) {
-        var value = text(key).trim().toLowerCase();
+        var value = text(key).trim().toLowerCase(java.util.Locale.ROOT);
         return value.equals("true") || value.equals("yes") || value.equals("on") || value.equals("1") || value.equals("y")
                 || value.equals("si") || value.equals("sí");
     }

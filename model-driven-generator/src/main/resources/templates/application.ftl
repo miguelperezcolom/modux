@@ -39,10 +39,27 @@ public class ${className} {
     org.springframework.cloud.stream.function.StreamOperations localEvents() {
         var log = org.slf4j.LoggerFactory.getLogger("modux.events");
         return new org.springframework.cloud.stream.function.StreamOperations() {
-            @Override public boolean send(String to, Object data) { log.info("evento → {}: {}", to, data); return true; }
-            @Override public boolean send(String to, Object data, org.springframework.util.MimeType type) { return send(to, data); }
-            @Override public boolean send(String to, String binder, Object data) { return send(to, data); }
-            @Override public boolean send(String to, String binder, Object data, org.springframework.util.MimeType type) { return send(to, data); }
+            @Override
+            public boolean send(String to, Object data) {
+                log.info("evento → {}: {}", to, data);
+                return true;
+            }
+
+            @Override
+            public boolean send(String to, Object data, org.springframework.util.MimeType type) {
+                return send(to, data);
+            }
+
+            @Override
+            public boolean send(String to, String binder, Object data) {
+                return send(to, data);
+            }
+
+            @Override
+            public boolean send(String to, String binder, Object data, org.springframework.util.MimeType type) {
+                return send(to, data);
+            }
+
         };
     }
 

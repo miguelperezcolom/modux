@@ -290,7 +290,7 @@ public final class InvariantExpression {
                 }
                 case "decimal" -> {
                     if (!t.type().equals("number")) throw new IllegalArgumentException("number expected");
-                    yield "new java.math.BigDecimal(\"" + t.raw() + "\")";
+                    yield decimal(t.raw());
                 }
                 case "bool" -> {
                     if (!t.type().equals("boolLiteral")) throw new IllegalArgumentException("true/false expected");
@@ -303,5 +303,15 @@ public final class InvariantExpression {
                 default -> throw new IllegalArgumentException("unsupported type " + type);
             };
         }
+    }
+
+    /** A number written in a rule, as Java: the ones that have a name go by it. */
+    static String decimal(String number) {
+        return switch (number) {
+            case "0" -> "java.math.BigDecimal.ZERO";
+            case "1" -> "java.math.BigDecimal.ONE";
+            case "10" -> "java.math.BigDecimal.TEN";
+            default -> "new java.math.BigDecimal(\"" + number + "\")";
+        };
     }
 }

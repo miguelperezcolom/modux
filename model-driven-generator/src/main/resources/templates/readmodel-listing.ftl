@@ -40,7 +40,7 @@ public class ${className}Listing extends Crud<
         ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
 </#if>
 <#if !search??>
-        var text = request.searchText().toLowerCase();
+        var text = request.searchText().toLowerCase(java.util.Locale.ROOT);
 </#if>
         var groups = queries.<#if search??>${search}(request.searchText())<#else>findAll()</#if>.stream()
 <#if filters??><#list filters as f>
@@ -51,7 +51,7 @@ public class ${className}Listing extends Crud<
         return ListingData.of(groups.entrySet().stream()
                 .map(e -> row(e.getKey(), e.getValue()))
 <#if !search??>
-                .filter(row -> row.toString().toLowerCase().contains(text))
+                .filter(row -> row.toString().toLowerCase(java.util.Locale.ROOT).contains(text))
 </#if>
                 .toList());
     }
@@ -107,7 +107,7 @@ public class ${className}Listing extends Crud<
         ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
 </#if>
 <#if !search??>
-        var text = request.searchText().toLowerCase();
+        var text = request.searchText().toLowerCase(java.util.Locale.ROOT);
 </#if>
         return ListingData.of(queries.<#if search??>${search}(request.searchText())<#else>findAll()</#if>.stream()
 <#if filters??><#list filters as f>
@@ -115,7 +115,7 @@ public class ${className}Listing extends Crud<
 </#list></#if>
                 .map(Row::of)
 <#if !search??>
-                .filter(row -> row.toString().toLowerCase().contains(text))
+                .filter(row -> row.toString().toLowerCase(java.util.Locale.ROOT).contains(text))
 </#if>
                 .toList());
     }

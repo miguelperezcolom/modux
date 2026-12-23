@@ -42,7 +42,7 @@ public class SecurityConfig {
      */
     @Bean
     @org.springframework.core.annotation.Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiFilterChain(HttpSecurity http) {
         http
             .securityMatcher("/mateu/**", "/*/mateu/**", "/mcp", "/mcp/**")
             .csrf(csrf -> csrf.disable())
@@ -58,7 +58,7 @@ public class SecurityConfig {
      */
     @Bean
     @org.springframework.core.annotation.Order(2)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth
@@ -85,7 +85,7 @@ public class SecurityConfig {
      * identity provider, in the model to secure it.
      */
     @Bean
-    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain filterChain(HttpSecurity http) {
         http
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
@@ -108,7 +108,7 @@ public class SecurityConfig {
      */
     @Bean
     @org.springframework.core.annotation.Order(1)
-    public SecurityFilterChain apiFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain apiFilterChain(HttpSecurity http) {
         http
             .securityMatcher("/mateu/**", "/*/mateu/**", "/mcp", "/mcp/**")
             .csrf(csrf -> csrf.disable())
@@ -125,7 +125,7 @@ public class SecurityConfig {
      */
     @Bean
     @org.springframework.core.annotation.Order(2)
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http) {
         http
             // CSRF is disabled because the Mateu sync API is called via JSON (no CSRF token).
             .csrf(csrf -> csrf.disable())

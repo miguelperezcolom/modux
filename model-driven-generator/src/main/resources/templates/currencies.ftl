@@ -35,7 +35,7 @@ public final class Currencies {
     /** The currency of the caller (its scope's, else the model's); null when none is configured. */
     public static String defaultCurrency() {
         var code = defaults.get();
-        return code == null || code.isBlank() ? MODEL_DEFAULT : code.trim().toUpperCase();
+        return code == null || code.isBlank() ? MODEL_DEFAULT : code.trim().toUpperCase(java.util.Locale.ROOT);
     }
 
     /** Installs how the default currency is resolved (null: back to the model's). */
@@ -46,7 +46,7 @@ public final class Currencies {
     /** Whether the code is a currency: one of the model's, or an ISO 4217 one. */
     public static boolean isKnown(String code) {
         if (code == null || code.isBlank()) return false;
-        var c = code.trim().toUpperCase();
+        var c = code.trim().toUpperCase(java.util.Locale.ROOT);
         if (SCALES.containsKey(c) || ROUNDINGS.containsKey(c)) return true;
         try {
             java.util.Currency.getInstance(c);
@@ -59,7 +59,7 @@ public final class Currencies {
     /** The decimals an amount in it keeps: the model's, else the ISO ones, else 2. */
     public static int scale(String code) {
         if (code == null || code.isBlank()) return 2;
-        var c = code.trim().toUpperCase();
+        var c = code.trim().toUpperCase(java.util.Locale.ROOT);
         var own = SCALES.get(c);
         if (own != null) return own;
         try {
@@ -71,7 +71,7 @@ public final class Currencies {
     }
 
     public static RoundingMode rounding(String code) {
-        return code == null ? ROUNDING : ROUNDINGS.getOrDefault(code.trim().toUpperCase(), ROUNDING);
+        return code == null ? ROUNDING : ROUNDINGS.getOrDefault(code.trim().toUpperCase(java.util.Locale.ROOT), ROUNDING);
     }
 
     /** The amount rounded to that currency (the default one when none is given); null stays null. */

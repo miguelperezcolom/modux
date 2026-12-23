@@ -123,7 +123,15 @@ public class Inbox {
 
     /** One transaction each: what fails stays where it is, and what was done before it is done. */
     private void goOn(String subscription, Order order, String key, Consumer<String> work) {
-        while (Boolean.TRUE.equals(transaction.execute(tx -> {
+        boolean more = true;
+        while (more) {
+            more = next(subscription, order, key, work);
+        }
+    }
+
+    /** Does the one that follows the last one done, if it is there; says whether there was one. */
+    private boolean next(String subscription, Order order, String key, Consumer<String> work) {
+        return Boolean.TRUE.equals(transaction.execute(tx -> {
             var last = lock(subscription, order, key);
             jdbc.update("delete from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number <= ? and error is null", subscription, key, last);
             var next = jdbc.query("select message_id, sequence_number, payload from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ? and error is null",
@@ -133,7 +141,7 @@ public class Inbox {
             done(subscription, key, next.number());
             jdbc.update("delete from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ?", subscription, key, next.number());
             return true;
-        }))) { }
+        }));
     }
 
     /** The number of the last one done, with its row locked; the one before the first when there is none. */

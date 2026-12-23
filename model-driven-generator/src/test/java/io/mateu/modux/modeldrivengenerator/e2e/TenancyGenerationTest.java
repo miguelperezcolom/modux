@@ -50,7 +50,7 @@ class TenancyGenerationTest {
 
         // the policies, compiled; the scope check in the same place
         var vehicleAccess = flat(read(output, "VehicleAccess.java"));
-        assertThat(vehicleAccess).contains("if (!scopes.canSee(e.scope())) return false;",
+        assertThat(vehicleAccess).contains("if (!scopes.canSee(e.scope())) { return false; }",
                 "(blank(e.getRegion()) || subject(\"regions\").has(e.getRegion()))",
                 "e.assignScope(existing != null ? existing.scope() : scopeForNew(e.scope()));");
         assertThat(flat(read(output, "ContractAccess.java"))).contains(

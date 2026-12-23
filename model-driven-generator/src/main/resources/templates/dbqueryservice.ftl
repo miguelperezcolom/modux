@@ -51,9 +51,31 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     /** Which rows the caller may see (its scope, the access policies). */
     final ${aggregate.name}Access access;
 </#if>
+<#assign rowMethod>
+    private ${aggregate.name}Row toRow(${aggregate.name}Entity entity) {
+        return new ${aggregate.name}Row(
+                entity.getId().toString()<#if visibleFields?has_content>,</#if>
+<#list visibleFields as field>
+    <#if field.type == "Entity">
+                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.isEnum!false>
+                enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())<#sep>,</#sep>
+    <#elseif (rowLookups!{})[field.name]??>
+                label(${field.name}Labels, entity.get${field.name?cap_first}())<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
+                decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
+    <#else>
+                entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null<#sep>,</#sep>
+    </#if>
+</#list>
+        );
+    }
+</#assign>
 <#list (rowLookups!{})?keys as f>
+<#if rowMethod?contains("(" + f + "Labels")>
     /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
+</#if>
 </#list>
 
     @Override
@@ -93,6 +115,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         );
     }
 
+<#if rowMethod?contains(" label(")>
     /** The label of the aggregate a reference names, or the id itself when it cannot be found. */
     private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id) {
         if (id == null || id.toString().isBlank()) return null;
@@ -103,13 +126,16 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
             return id.toString();
         }
     }
+</#if>
 
+<#if rowMethod?contains(" decimal(")>
     /** A decimal as people read it: money with two decimals, anything else without trailing zeros. */
     private static String decimal(java.math.BigDecimal value, boolean money) {
         if (value == null) return null;
         return money ? value.setScale(2, java.math.RoundingMode.HALF_EVEN).toPlainString()
                 : value.stripTrailingZeros().toPlainString();
     }
+</#if>
 <#if rowEnums?has_content>
 
     /**
@@ -126,25 +152,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 </#if>
 
-    private ${aggregate.name}Row toRow(${aggregate.name}Entity entity) {
-        return new ${aggregate.name}Row(
-                entity.getId().toString()<#if visibleFields?has_content>,</#if>
-<#list visibleFields as field>
-    <#if field.type == "Entity">
-                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
-    <#elseif field.isEnum!false>
-                enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())<#sep>,</#sep>
-    <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, entity.get${field.name?cap_first}())<#sep>,</#sep>
-    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
-                decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
-    <#else>
-                entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null<#sep>,</#sep>
-    </#if>
-</#list>
-        );
-    }
-
+${rowMethod}
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
 <#if search??>
@@ -189,9 +197,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 <#else>
     private boolean matchesSearch(${aggregate.name}Entity entity, String searchText) {
-        var lower = searchText.toLowerCase();
+        var lower = searchText.toLowerCase(java.util.Locale.ROOT);
         return <#if searchFields?has_content><#list searchFields as f>(entity.get${f.name?cap_first}() != null
-                && entity.get${f.name?cap_first}().toLowerCase().contains(lower))<#sep>
+                && entity.get${f.name?cap_first}().toLowerCase(java.util.Locale.ROOT).contains(lower))<#sep>
                 || </#sep></#list><#else>entity.getId().toString().contains(lower)</#if>;
     }
 </#if>
@@ -223,9 +231,31 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 <#list childFields as field>
     final ${field.childClass}Repository ${field.name}Rows;
 </#list>
+<#assign rowMethod>
+    private ${aggregate.name}Row toRow(ResultSet rs) throws SQLException {
+        return new ${aggregate.name}Row(
+                String.valueOf(rs.getLong("id"))<#if visibleFields?has_content>,</#if>
+<#list visibleFields as field>
+    <#if field.isEnum!false>
+                enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))<#sep>,</#sep>
+    <#elseif (rowLookups!{})[field.name]??>
+                label(${field.name}Labels, rs.getObject("${field.columnName}"))<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
+                rs.getString("${field.columnName}")<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
+                decimal(rs.getBigDecimal("${field.columnName}"), ${(field.money!false)?c})<#sep>,</#sep>
+    <#else>
+                Objects.toString(rs.getObject("${field.columnName}"), null)<#sep>,</#sep>
+    </#if>
+</#list>
+        );
+    }
+</#assign>
 <#list (rowLookups!{})?keys as f>
+<#if rowMethod?contains("(" + f + "Labels")>
     /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
+</#if>
 </#list>
 
     @Override
@@ -280,6 +310,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         );
     }
 
+<#if rowMethod?contains(" label(")>
     /** The label of the aggregate a reference names, or the id itself when it cannot be found. */
     private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id) {
         if (id == null || id.toString().isBlank()) return null;
@@ -290,13 +321,16 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
             return id.toString();
         }
     }
+</#if>
 
+<#if rowMethod?contains(" decimal(")>
     /** A decimal as people read it: money with two decimals, anything else without trailing zeros. */
     private static String decimal(java.math.BigDecimal value, boolean money) {
         if (value == null) return null;
         return money ? value.setScale(2, java.math.RoundingMode.HALF_EVEN).toPlainString()
                 : value.stripTrailingZeros().toPlainString();
     }
+</#if>
 <#if rowEnums?has_content>
 
     /**
@@ -313,25 +347,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 </#if>
 
-    private ${aggregate.name}Row toRow(ResultSet rs) throws SQLException {
-        return new ${aggregate.name}Row(
-                String.valueOf(rs.getLong("id"))<#if visibleFields?has_content>,</#if>
-<#list visibleFields as field>
-    <#if field.isEnum!false>
-                enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))<#sep>,</#sep>
-    <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, rs.getObject("${field.columnName}"))<#sep>,</#sep>
-    <#elseif field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
-    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
-                decimal(rs.getBigDecimal("${field.columnName}"), ${(field.money!false)?c})<#sep>,</#sep>
-    <#else>
-                Objects.toString(rs.getObject("${field.columnName}"), null)<#sep>,</#sep>
-    </#if>
-</#list>
-        );
-    }
-
+${rowMethod}
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
         var where = new StringBuilder();
@@ -350,11 +366,11 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 <#elseif searchFields?has_content>
             where.append(" WHERE (<#list searchFields as f>lower(CAST(${f.columnName} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
 <#list searchFields as f>
-            params.add("%" + searchText.toLowerCase() + "%");
+            params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
 </#list>
 <#else>
             where.append(" WHERE lower(CAST(id AS varchar)) LIKE ?");
-            params.add("%" + searchText.toLowerCase() + "%");
+            params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
 </#if>
         }
 <#if guarded>

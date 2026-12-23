@@ -90,7 +90,7 @@ public final class FieldConstraints {
                     var op = type.endsWith("Min") ? ">=" : "<=";
                     var words = type.endsWith("Min") ? "at least " : "at most ";
                     if (integer && n.matches("-?\\d+")) add(out, x + " " + op + " " + n, x, label + ": " + words + n);
-                    else if (decimal) add(out, x + ".compareTo(new java.math.BigDecimal(\"" + n + "\")) " + op + " 0", x, label + ": " + words + n);
+                    else if (decimal) add(out, x + ".compareTo(" + InvariantExpression.decimal(n) + ") " + op + " 0", x, label + ": " + words + n);
                 });
                 case "Pattern" -> {
                     if (!p.isEmpty() && text && compiles(p)) {

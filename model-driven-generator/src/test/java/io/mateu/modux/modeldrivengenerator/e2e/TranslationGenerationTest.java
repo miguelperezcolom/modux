@@ -80,12 +80,12 @@ class TranslationGenerationTest {
         assertThat(translated.apply("u", "")).asString().contains("que=cambio");
         assertThat(translated.apply("d", ",'__deleted':'true'")).asString().contains("que=baja");
         var subscription = file(out, "ClientesDelErpSubscription.java");
-        assertThat(subscription).contains("if (change.existing()) return;", "Payloads.change(payload, \"queHaPasado\", \"cuando\")", "clienteDelErpMapper.map(")
+        assertThat(subscription).contains("if (change.existing()) {", "Payloads.change(payload, \"queHaPasado\", \"cuando\")", "clienteDelErpMapper.map(")
                 .doesNotContain("change.deleted()", "TODO");
         assertThat(file(out, "application.yaml")).contains("destination: cdc.erp.clientes", "dlq-name: almacen.recepciones.v1.dlq");
         assertThat(Files.readString(out.resolve("cdc/erp-postgres.json"))).contains("clientes", "tarifas", "op,source.ts_ms");
         // a long column that did not change is not in the log: it stays as it was
-        assertThat(file(out, "PreciosDelErpProjection.java")).contains("tarifaDelErpMapper.map(", "if (change.knows(\"obs\")) entity.setDescripcion(", "if (change.knows(\"pvp\")) entity.setCentimos(");
+        assertThat(file(out, "PreciosDelErpProjection.java")).contains("tarifaDelErpMapper.map(", "if (change.knows(\"obs\")) {", "entity.setDescripcion(", "if (change.knows(\"pvp\")) {", "entity.setCentimos(");
     }
 
     @Test

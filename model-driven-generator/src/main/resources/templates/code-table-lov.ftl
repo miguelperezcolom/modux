@@ -41,7 +41,7 @@ public class ${lovClassName} {
                                              @RequestParam(required = false) String locale,
                                              @RequestHeader(value = "Accept-Language", required = false) String acceptLanguage</#if>) {<#if translations>
         var languages = languages(locale != null && !locale.isBlank() ? locale : acceptLanguage);</#if>
-        return switch (table.toLowerCase()) {
+        return switch (table.toLowerCase(java.util.Locale.ROOT)) {
 <#list codeTables as t>
             case "${t.slug}" -> <#if t.scoped>scopeId == null || scopeId.isBlank()
                     ? ResponseEntity.badRequest().build()
@@ -59,11 +59,11 @@ public class ${lovClassName} {
         if (asked == null || asked.isBlank()) return List.of();
         try {
             return java.util.Locale.LanguageRange.parse(asked).stream()
-                    .map(r -> r.getRange().toLowerCase())
+                    .map(r -> r.getRange().toLowerCase(java.util.Locale.ROOT))
                     .filter(r -> !r.equals("*"))
                     .toList();
         } catch (IllegalArgumentException unreadable) {
-            return List.of(asked.trim().toLowerCase());
+            return List.of(asked.trim().toLowerCase(java.util.Locale.ROOT));
         }
     }
 
@@ -76,7 +76,7 @@ public class ${lovClassName} {
                 for (var t : translations) {
                     var tag = localeOf.apply(t);
                     if (tag == null || textOf.apply(t) == null || textOf.apply(t).isBlank()) continue;
-                    tag = tag.trim().toLowerCase().replace('_', '-');
+                    tag = tag.trim().toLowerCase(java.util.Locale.ROOT).replace('_', '-');
                     var wanted = exact ? language : language.split("-")[0];
                     if (tag.equals(wanted)) return textOf.apply(t);
                 }

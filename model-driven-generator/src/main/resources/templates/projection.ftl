@@ -54,9 +54,13 @@ public class ${className} {
                 if (id == null) return;
                 repository.findById(id).ifPresent(entity -> {
 <#else>
+<#if handler.idField??>
                 var entity = id != null
                         ? repository.findById(id).orElseGet(${readModel.entityClassName}::new)
                         : new ${readModel.entityClassName}();
+<#else>
+                var entity = new ${readModel.entityClassName}();
+</#if>
 </#if>
                 entity.setId(<#if appendOnly>java.util.UUID.randomUUID().toString()<#else>id</#if>);
 <#if handler.matchedFields??>
@@ -77,7 +81,7 @@ public class ${className} {
                 // TODO: no ReadModel linked to this projection
 </#if>
             } catch (Exception e) {
-                throw new RuntimeException("Error in ${className}.${handler.name}", e);
+                throw new IllegalStateException("Error in ${className}.${handler.name}", e);
             }
         };
     }

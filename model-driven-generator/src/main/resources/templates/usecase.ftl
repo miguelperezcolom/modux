@@ -150,6 +150,7 @@ public class ${usecase.className}UseCase {
 <#if outputModel??>
         ${usecase.className}Result result = null;
 </#if>
+<#assign body>
 <#if usecase.steps?has_content>
 <#list usecase.steps as step>
 <#if step.type == "ReadAggregate" && step.aggregate?? && step.keyField??>
@@ -256,6 +257,12 @@ public class ${usecase.className}UseCase {
 <#if outputModel??>
         return result;
 </#if>
-    }
+</#assign>
+<#list (usecase.steps![])?filter(s -> s.savedIdVar??) as step>
+<#if body?matches("\\b" + step.savedIdVar + "\\b")?size == 1>
+<#assign body = body?replace("var " + step.savedIdVar + " = ", "")>
+</#if>
+</#list>
+${body}    }
 
 }

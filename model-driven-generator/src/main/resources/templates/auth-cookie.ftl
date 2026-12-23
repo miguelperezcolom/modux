@@ -96,7 +96,7 @@ public final class ModuxAuthCookie extends GenericFilterBean {
                 value.substring(dot + 1).getBytes(StandardCharsets.UTF_8))) return null;
         String[] parts;
         try {
-            parts = new String(Base64.getUrlDecoder().decode(payload), StandardCharsets.UTF_8).split("\\|", -1);
+            parts = StandardCharsets.UTF_8.decode(java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(payload))).toString().split("\\|", -1);
         } catch (IllegalArgumentException e) {
             return null;
         }

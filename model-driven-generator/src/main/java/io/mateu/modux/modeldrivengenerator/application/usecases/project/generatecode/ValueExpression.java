@@ -159,7 +159,7 @@ public final class ValueExpression {
         }
 
         String as(Term t, String type) {
-            if (type.equals("decimal") && t.literal() && !t.type().equals("string")) return "new java.math.BigDecimal(\"" + t.code() + "\")";
+            if (type.equals("decimal") && t.literal() && !t.type().equals("string")) return InvariantExpression.decimal(t.code());
             if (type.equals("decimal") && t.type().equals("integer")) {
                 combined = true;
                 return "java.math.BigDecimal.valueOf(" + t.code() + ")";
