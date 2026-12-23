@@ -113,7 +113,8 @@ left as a method to write in the custom module.
 | `If` | Its `condition`, with the steps of `then` and `else`. Unlike in a rule, an ordering with an empty side does not hold: without a total, `total > 1000` goes through `else` |
 | `PublishDomainEvent` | The use case that runs the operation sends the event once the aggregate is saved. In a branch, only when the operation went through it |
 | `ForEach` | Its `body`, once per element of the list its `collection` names: a list of models of the aggregate (`lines`) or of the input (`input.lines`), or one inside the element of an outer loop. What each element has is named after `itemVar`: `line.quantity` |
-| `Custom`, `CallAggregateOperation` | A method to write; its `intent` says what it has to do |
+| `CallAggregateOperation` | The call to another operation of the same aggregate. Each thing it receives is taken by its name: from the element of the loop, from what this operation receives, or from the aggregate, in that order. If one is missing, or that operation has a step to write or moves the lifecycle, it is a method to write |
+| `Custom` | A method to write; its `intent` says what it has to do |
 
 A `value` is a literal, a field of the aggregate, `input.<field>`, `today`, a value of an enumeration
 (`SOLD_OUT`) or sums, subtractions and products of those (`price * units`, `today + 7`, `'n-' + code`).

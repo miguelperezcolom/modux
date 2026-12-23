@@ -71,6 +71,14 @@ class OperationBodiesGenerationTest {
     }
 
     @Test
+    void an_operation_runs_another_with_what_is_at_hand() throws Exception {
+        assertThat(file("ReponerArticuloOperation.java").replaceAll("\\s+", ""))
+                .as("from the element of the loop, and from what it receives").contains("newApuntarArticuloOperation(){}.execute(context,newApuntarArticuloOperation.Input(lote.integer(\"unidades\"),input.motivo()));")
+                .as("one with something by hand is not run without it").contains("archivardespues(context,input);");
+        assertThat(file("ReponerArticuloUseCase.java").replaceAll("\\s+", "")).as("what it announces goes out too").contains("if(articulo.announced(\"ArticuloRepuesto\"))");
+    }
+
+    @Test
     void what_it_does_not_say_is_a_hook() throws Exception {
         assertThat(file("ArchivarArticuloOperation.java")).contains("limpiar(context);", "default void limpiar(ArticuloOperationContext context) {");
         assertThat(file("DefaultArchivarArticuloOperation.java"))

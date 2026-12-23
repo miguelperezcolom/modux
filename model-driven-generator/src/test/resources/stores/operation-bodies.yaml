@@ -6,7 +6,7 @@ services:
 modules:
 - {id: "mod-almacen", name: "Almacen", boundedContextId: "almacen", main: true}
 boundedContexts:
-- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-recibir", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado"]}
+- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-recibir", "uc-reponer", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado", "ev-repuesto"]}
 enums:
 - {id: "estado", name: "Estado", values: [{id: "ACTIVO", name: "ACTIVO"}, {id: "BAJO", name: "BAJO"}, {id: "AGOTADO", name: "AGOTADO"}]}
 models:
@@ -34,6 +34,22 @@ models:
   fields:
   - {id: "rk-id", name: "articuloId", basicType: true, type: "string"}
   - {id: "rk-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
+- id: "m-apuntar"
+  name: "ApuntarInput"
+  fields:
+  - {id: "ap-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "ap-motivo", name: "motivo", basicType: true, type: "string"}
+- id: "m-reponer"
+  name: "ReponerInput"
+  fields:
+  - {id: "rp-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
+  - {id: "rp-motivo", name: "motivo", basicType: true, type: "string"}
+- id: "m-reponer-cmd"
+  name: "ReponerCommandModel"
+  fields:
+  - {id: "rq-id", name: "articuloId", basicType: true, type: "string"}
+  - {id: "rq-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
+  - {id: "rq-motivo", name: "motivo", basicType: true, type: "string"}
 - id: "m-retirar"
   name: "RetirarInput"
   fields:
@@ -99,6 +115,29 @@ aggregates:
       - {id: "g6", name: "sumar", type: "SetField", fieldName: "unidades", value: "unidades + lote.unidades"}
       - {id: "g7", name: "valorar", type: "SetField", fieldName: "valor", value: "valor + lote.coste * lote.unidades"}
       - {id: "g8", name: "etiquetar", type: "Custom", intent: "Imprime la etiqueta del lote"}
+  # adds up one lot; reponer runs it for each of them
+  - id: "op-apuntar"
+    name: "apuntar"
+    type: "CUSTOM"
+    inputModelId: "m-apuntar"
+    steps:
+    - {id: "p1", name: "Hay algo que apuntar", type: "CheckPrecondition", condition: "input.unidades > 0"}
+    - {id: "p2", name: "sumar", type: "SetField", fieldName: "unidades", value: "unidades + input.unidades"}
+    - {id: "p3", name: "motivo", type: "SetField", fieldName: "motivo"}
+    - {id: "p4", name: "avisar", type: "PublishDomainEvent", domainEventId: "ev-repuesto"}
+  - id: "op-reponer"
+    name: "reponer"
+    type: "CUSTOM"
+    inputModelId: "m-reponer"
+    steps:
+    - id: "q1"
+      name: "cada lote"
+      type: "ForEach"
+      collection: "input.lotes"
+      itemVar: "lote"
+      body:
+      - {id: "q2", name: "apuntarlo", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-apuntar"}
+    - {id: "q3", name: "archivar despues", type: "CallAggregateOperation", operationId: "op-archivar"}
   - id: "op-archivar"
     name: "archivar"
     type: "CUSTOM"
@@ -106,6 +145,7 @@ aggregates:
     - {id: "t1", name: "limpiar", type: "Custom", intent: "Quita del nombre lo que sobra"}
 domainEvents:
 - {id: "ev-agotado", name: "ArticuloAgotado", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
+- {id: "ev-repuesto", name: "ArticuloRepuesto", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
 - {id: "ev-retirado", name: "UnidadesRetiradas", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
 useCases:
 - id: "uc-retirar"
@@ -124,6 +164,14 @@ useCases:
   - {id: "w1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
   - {id: "w2", name: "recibir", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-recibir"}
   - {id: "w3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
+- id: "uc-reponer"
+  name: "ReponerArticulo"
+  exposedAsRest: true
+  inputModelId: "m-reponer-cmd"
+  steps:
+  - {id: "x1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "x2", name: "reponer", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-reponer"}
+  - {id: "x3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
 - id: "uc-archivar"
   name: "ArchivarArticulo"
   exposedAsRest: true
