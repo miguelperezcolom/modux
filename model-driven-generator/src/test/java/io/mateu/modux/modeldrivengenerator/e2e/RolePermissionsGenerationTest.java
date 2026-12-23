@@ -120,7 +120,7 @@ class RolePermissionsGenerationTest {
 
     private static String home(Path out) throws Exception {
         try (var files = Files.walk(out)) {
-            for (var f : files.filter(f -> f.toString().endsWith("Home.java")).toList()) {
+            for (var f : files.filter(f -> f.toString().endsWith("Home.java") && !f.toString().contains("idp-catalog")).toList()) {
                 var text = Files.readString(f);
                 if (text.contains("@Menu")) return text;
             }
