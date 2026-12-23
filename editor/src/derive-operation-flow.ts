@@ -53,6 +53,7 @@ export interface FlowNode {
 const CATEGORY: Record<string, FlowCategory> = {
   CheckPrecondition: 'guard',
   SetField: 'mutation',
+  RemoveItem: 'mutation',
   If: 'control',
   ForEach: 'control',
   PublishDomainEvent: 'event',

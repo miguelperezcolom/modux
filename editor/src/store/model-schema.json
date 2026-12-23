@@ -6183,7 +6183,7 @@
     },
     "UseCaseStepType" : {
       "type" : "string",
-      "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "CallExternalUseCase", "PublishDomainEvent", "PublishApplicationEvent", "CallUseCase", "CallQueryService", "ApplyModelMapping", "CheckPrecondition", "SetField", "CallDomainService", "If", "ForEach" ]
+      "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "CallExternalUseCase", "PublishDomainEvent", "PublishApplicationEvent", "CallUseCase", "CallQueryService", "ApplyModelMapping", "CheckPrecondition", "SetField", "RemoveItem", "CallDomainService", "If", "ForEach" ]
     },
     "ValueObjectEntity" : {
       "type" : "object",

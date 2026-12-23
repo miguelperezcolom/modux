@@ -9747,13 +9747,13 @@ public class GenerateCodeUseCase {
     /**
      * What the body of an operation can name, how each thing is read, and the date the business is on.
      * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
-     * what each element is; {@code saves}: an element that can be changed → what puts its list back.
+     * what each element is; {@code saves}: an element that can be changed → its list, and what puts it back.
      */
     private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
             String arguments, String aggregateId, Map<String, String> lists, Map<String, String> listModels, String contextPackage,
-            Map<String, String> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+            Map<String, KeptList> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
 
-        BodyScope saving(String itemVar, String save) {
+        BodyScope saving(String itemVar, KeptList save) {
             var saves = new HashMap<>(this.saves);
             if (save == null) saves.remove(itemVar);
             else saves.put(itemVar, save);
@@ -9770,6 +9770,9 @@ public class GenerateCodeUseCase {
             return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, saves, callable);
         }
     }
+
+    /** The list a loop goes through, in a variable, and the statements that keep it once it changes. */
+    private record KeptList(String items, String save) {}
 
     /** A list of models, which is kept as JSON text. */
     private static boolean isListOfModels(ModelFieldEntity f) {
@@ -10085,11 +10088,27 @@ public class GenerateCodeUseCase {
         var type = field.basicType() ? mapFieldDataType(field.type()) : "string";
         if (!java.util.Set.of("integer", "decimal", "bool", "date", "time", "datetime").contains(type)) type = "string";
         return ValueExpression.toJava(value, type, scope.operands(), scope.today())
-                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save);
+                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save.save());
+    }
+
+    /** The step takes the element of its loop out of the list: the inner one, unless it says which. */
+    private java.util.Optional<String> removal(OperationStepEntity step, List<String> loopVars, BodyScope scope) {
+        var item = !blank(step.itemVar()) ? sanitizeIdentifier(step.itemVar()) : loopVars.isEmpty() ? null : loopVars.get(loopVars.size() - 1);
+        var list = item == null ? null : scope.saves().get(item);
+        return java.util.Optional.ofNullable(list).map(kept -> kept.items() + ".removeIf(other -> other == " + item + ");\n" + kept.save());
+    }
+
+    /** Whether a loop takes out some of the elements it goes through. */
+    private boolean removesElements(List<OperationStepEntity> body, String itemVar, boolean inner) {
+        return body != null && body.stream().anyMatch(step -> step.type() == UseCaseStepType.RemoveItem
+                        && (blank(step.itemVar()) ? inner : sanitizeIdentifier(step.itemVar()).equals(itemVar))
+                || removesElements(step.then(), itemVar, inner) || removesElements(step.elseSteps(), itemVar, inner)
+                || removesElements(step.body(), itemVar, false));
     }
 
     /** Whether a loop changes the elements it goes through, or the ones inside them. */
     private boolean changesElements(List<OperationStepEntity> body, String itemVar) {
+        if (removesElements(body, itemVar, true)) return true;
         var found = new boolean[1];
         eachStep(body, step -> {
             if (step.type() == UseCaseStepType.SetField && step.fieldName() != null && step.fieldName().startsWith(itemVar + ".")) found[0] = true;
@@ -10119,7 +10138,7 @@ public class GenerateCodeUseCase {
         var dot = list.lastIndexOf('.');
         if (dot > 0) {
             var outer = scope.saves().get(list.substring(0, dot));
-            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer;
+            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer.save();
         }
         return scope.lists().get(list).startsWith("context.") ? "context." + list + "(" + scope.contextPackage() + ".domain.ListItem.json(" + items + "));" : null;
     }
@@ -10170,10 +10189,12 @@ public class GenerateCodeUseCase {
                 var items = name + "Items";
                 var save = known != null && changesElements(step.body(), itemVar) ? saveOf(list, items, step.body(), scope) : null;
                 if (save != null) node.put("items", items);
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save)));
+                if (save != null && removesElements(step.body(), itemVar, true)) node.put("removes", true);
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save == null ? null : new KeptList(items, save))));
             } else {
                 node.put("render", "call");
                 var written = type == UseCaseStepType.SetField ? setterCall(step, scope)
+                        : type == UseCaseStepType.RemoveItem ? removal(step, loopVars, scope)
                         : type == UseCaseStepType.PublishDomainEvent && step.domainEventId() != null && scope.aggregateId() != null
                         ? java.util.Optional.of("context.announce(\"" + javaText(eventNameOf(step.domainEventId())) + "\");")
                         : type == UseCaseStepType.CallAggregateOperation && scope.aggregateId() == null ? participantCall(step, loopVars, scope)
