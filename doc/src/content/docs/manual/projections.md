@@ -290,3 +290,10 @@ has no source at all: its read model would never be fed.
 
 - Use [Subscriptions](/manual/subscriptions/) when the destination is an aggregate (not a ReadModel)
 - Set up [Domain Events](/manual/domain-events/) — projections need events to consume
+
+## A list or a model inside
+
+A field of a read model that is a list, or a whole model of its own (an address), is kept in one
+column as JSON, under its own name and without a length limit. The API answers it as that JSON text,
+and a listing leaves it out: a row has no room for it. A field whose model is another aggregate's is
+a reference, and is called `<field>Id`.

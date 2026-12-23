@@ -222,7 +222,8 @@ For whoever already runs a [Backstage](https://backstage.io), `docs/backstage/ca
 holds the same catalogue as Backstage entities: a `System` (the project), a `Component` per service
 (owner, `providesApis`, `consumesApis` and `dependsOn` from the dependency graph), an `API` per
 service and kind — `openapi`, from `docs/openapi/{service}.openapi.yaml` (generated too: the use
-cases exposed over REST, their models as schemas and their roles as `x-roles`), and `asyncapi`, from
+cases exposed over REST and the operations of the APIs of the model, with what they take and answer,
+their roles as `x-roles` and, in a version that is going away, `deprecated`), and `asyncapi`, from
 `docs/asyncapi/{service}.asyncapi.yaml` — and a `Component` of type `external-system` per external
 system. Register the file as a location in Backstage; an owner the model does not declare is
 `unknown`.

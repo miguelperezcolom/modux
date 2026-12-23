@@ -60,8 +60,9 @@ public class ${api.className}Controller {
 <#elseif op.cardinality == "Single">
 <#assign answer = (op.source == "readModel")?then(op.row, op.dto!"")>
     public ResponseEntity<${answer}> ${op.name}(<#if op.path?contains("{id}")>@PathVariable("id")<#else>@RequestParam("id")</#if> String id) {
-        return ResponseEntity.of(${op.field}.getById(id)<#list op.filters![] as f>
-                .filter(row -> "${f.value?j_string}".equals(String.valueOf(row.${f.accessor}())))</#list>);
+        return ResponseEntity.ok(${op.field}.getById(id)<#list op.filters![] as f>
+                .filter(row -> "${f.value?j_string}".equals(String.valueOf(row.${f.accessor}())))</#list>
+                .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(id + " does not exist")));
     }
 <#else>
 <#assign paged = op.cardinality == "Page">

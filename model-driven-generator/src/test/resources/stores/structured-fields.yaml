@@ -12,6 +12,9 @@ boundedContexts:
   aggregateIds: ["envio", "cliente"]
   useCaseIds: ["uc-pedir", "uc-etiquetar", "uc-tarifa"]
   domainEventIds: ["ev-pedido"]
+  readModelIds: ["rm-pedido"]
+  projectionIds: ["pr-pedido"]
+  queryServiceIds: ["qs-pedidos"]
 aggregates:
 - {id: "envio", name: "Envio", modelId: "m-envio", persistenceType: "JPA", idType: "LONG"}
 - {id: "cliente", name: "Cliente", modelId: "m-cliente", persistenceType: "JPA", idType: "LONG"}
@@ -44,6 +47,35 @@ uiAdapters:
   menuItems:
   - {id: "mi-envios", label: "Envios", aggregateId: "envio"}
   - {id: "mi-pedir", label: "Pedir envio", useCaseId: "uc-pedir"}
+  - {id: "mi-pedidos", label: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "q-pedidos"}
+apis:
+- id: "api-pedidos"
+  name: "PedidosAPI"
+  version: "v1"
+  implementedByBoundedContextIds: ["envios"]
+  operations:
+  - {id: "aop-todos", name: "TodosLosPedidos", httpMethod: "GET", path: "/pedidos", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-pedidos", responseModelId: "m-visto"}
+  - {id: "aop-uno", name: "UnPedido", httpMethod: "GET", path: "/pedidos/{id}", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-pedido", responseModelId: "m-visto"}
+  - {id: "aop-paginas", name: "PaginasDeEnvios", httpMethod: "GET", path: "/envios", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-envios", responseModelId: "m-envio"}
+  - {id: "aop-envio", name: "UnEnvio", httpMethod: "GET", path: "/envios/{id}", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-envio", responseModelId: "m-envio"}
+  - {id: "aop-pedir", name: "Pedir", httpMethod: "POST", path: "/pedidos", targetUseCaseId: "uc-pedir"}
+readModels:
+- {id: "rm-pedido", name: "PedidoVisto", boundedContextId: "envios", modelId: "m-visto"}
+projections:
+- id: "pr-pedido"
+  name: "PedidosVistos"
+  readModelId: "rm-pedido"
+  handlers:
+  - {id: "h-pedido", name: "alPedir", type: "Create", domainEventId: "ev-pedido"}
+queryServices:
+- id: "qs-pedidos"
+  name: "Pedidos"
+  boundedContextId: "envios"
+  operations:
+  - {id: "q-pedidos", name: "todos", cardinality: "List", outputModelId: "m-visto"}
+  - {id: "q-pedido", name: "uno", cardinality: "Single", outputModelId: "m-visto"}
+  - {id: "q-envios", name: "envios", cardinality: "Page", outputModelId: "m-envio"}
+  - {id: "q-envio", name: "envio", cardinality: "Single", outputModelId: "m-envio"}
 externalSystems:
 - id: "ext-transportista"
   name: "Transportista"
@@ -80,4 +112,13 @@ models:
   - {id: "p-ref", name: "referencia", basicType: true, type: "string"}
   - {id: "p-dest", name: "destino", basicType: false, modelId: "m-direccion", validations: [{id: "v-dest", type: "NotNull"}]}
   - {id: "p-cli", name: "cliente", basicType: false, modelId: "m-cliente"}
+  - {id: "p-bultos", name: "bultos", basicType: false, type: "array", modelId: "m-bulto"}
+- {id: "m-bulto", name: "Bulto", fields: [{id: "b-peso", name: "peso", basicType: true, type: "number"}]}
+- id: "m-visto"
+  name: "PedidoVistoModel"
+  fields:
+  - {id: "w-ref", name: "referencia", basicType: true, type: "string"}
+  - {id: "w-dest", name: "destino", basicType: false, modelId: "m-direccion"}
+  - {id: "w-bultos", name: "bultos", basicType: false, type: "array", modelId: "m-bulto"}
+  - {id: "w-cli", name: "cliente", basicType: false, modelId: "m-cliente"}
 - {id: "m-etiqueta", name: "Etiqueta", fields: [{id: "t-codigo", name: "codigo", basicType: true, type: "string"}, {id: "t-dest", name: "destino", basicType: false, modelId: "m-direccion"}]}

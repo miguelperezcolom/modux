@@ -109,6 +109,13 @@ public record ModelFieldEntity(
                 entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
     }
 
+    /** The same field kept as the JSON text of what it has inside. */
+    public ModelFieldEntity asJsonText() {
+        return new ModelFieldEntity(id, name, true, FieldDataType.array, null, false, null, validations,
+                piiClassification, anonymizationStrategy, label, priority, identifier, null,
+                null, null, stereotype, readOnly, systemValue, null, currencyField, null, visibleWhen, requiredWhen);
+    }
+
     /** Whether it holds a content: a file kept in a content store. */
     public boolean holdsContent() {
         return contentTypeId != null && !contentTypeId.isBlank()

@@ -40,13 +40,40 @@ class DrawnApiGenerationTest {
         // the event of a creation carries what its model says, not only the id
         try (var files = Files.walk(out)) {
             assertThat(Files.readString(files.filter(f -> f.endsWith("CrearPedidoUseCase.java")).findFirst().orElseThrow()))
-                    .contains("new PedidoCreadoEvent(id, command.localizador(), command.estado(), command.total())");
+                    .contains("new PedidoCreadoEvent(id, command.localizador(), command.estado(), command.total())")
+                    .as("on the topic the event says").containsPattern("streamBridge\\.send\\(\\s*\"ventas\\.pedidos\\.pedido-creado\"");
+        }
+        try (var files = Files.walk(out)) {
+            var yaml = files.filter(f -> f.endsWith("application.yaml") && f.toString().contains("ventas")).map(DrawnApiGenerationTest::read).toList();
+            assertThat(yaml).as("and there the projection listens").anyMatch(y -> y.contains("destination: ventas.pedidos.pedido-creado\n"));
         }
 
         var read = controller(out, "ventasread");
         assertThat(read).doesNotContain("@PostMapping")
                 .contains("@GetMapping(\"/pedidos\")", "ListingData<", "@GetMapping(\"/pedidos/todos\")", "@GetMapping(\"/pedidos/{id}\")",
                         "@PathVariable(\"id\") String id", ".getById(id)");
+    }
+
+    private static String read(Path file) {
+        try {
+            return Files.readString(file);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    @Test
+    void the_contract_says_what_the_api_answers(@TempDir Path out) throws Exception {
+        repository.loadFrom(MODEL.toString());
+        generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, false));
+
+        String contract;
+        try (var files = Files.walk(out.resolve("docs/openapi"))) {
+            contract = files.filter(Files::isRegularFile).map(DrawnApiGenerationTest::read).reduce("", String::concat);
+        }
+        assertThat(contract).contains("  /pedidos:\n", "  /pedidos/{id}:\n", "  /pedidos/todos:\n", "name: \"page\"", "\"404\":",
+                "$ref: \"#/components/schemas/PedidosViewReadModel\"", "$ref: \"#/components/schemas/CrearPedidoCommand\"");
+        assertThat(Files.readString(out.resolve("docs/catalog.md"))).contains("`GET /pedidos/todos`");
     }
 
     @Test

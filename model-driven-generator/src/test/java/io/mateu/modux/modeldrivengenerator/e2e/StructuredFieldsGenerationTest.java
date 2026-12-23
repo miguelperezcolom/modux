@@ -57,13 +57,13 @@ class StructuredFieldsGenerationTest {
     void the_aggregate_keeps_what_the_command_brings() throws Exception {
         assertThat(file("PedirEnvioUseCase.java"))
                 .contains("Envio.of(command.referencia(), command.destino())")
-                .contains("(command.referencia(), command.destino(), command.clienteId())");
+                .contains("(command.referencia(), command.destino(), command.clienteId(), command.bultos())");
         assertThat(file("V1__baseline.sql")).as("no 255 characters for a whole model").contains("col_destino text");
     }
 
     @Test
     void the_event_sends_it_as_an_object_and_the_workflow_carries_it() throws Exception {
-        assertThat(file("EnvioPedidoKafkaPublisher.java")).contains("List.of(\"destino\")", "items.isContainerNode()");
+        assertThat(file("EnvioPedidoKafkaPublisher.java")).contains("List.of(\"destino\", \"bultos\")", "items.isContainerNode()");
         assertThat(Files.readString(out.resolve("procesos/workflows/HacerEtiqueta.workflow.json")))
                 .contains("\"destino\" : \"${destino}\"", "\"clienteId\" : \"${clienteId}\"", "\"destino\" : \"body.destino\"");
     }
@@ -74,6 +74,27 @@ class StructuredFieldsGenerationTest {
 
         assertThat(contract).contains("destino:\n          $ref: \"#/components/schemas/Direccion\"", "clienteId:");
         assertThat(contract).contains("    Direccion:\n");
+    }
+
+    @Test
+    void a_view_keeps_it_whole_and_hears_of_it() throws Exception {
+        assertThat(file("PedidoVistoReadModel.java")).contains("String destino, String bultos, String clienteId").doesNotContain("destinoId", "bultosId");
+        assertThat(file("PedidosVistosProjection.java")).contains("setDestino(Payloads.text(Payloads.get(payload, \"destino\")))", "setClienteId(");
+        assertThat(file("PedidoVistoListing.java")).as("a row of a listing has no room for it").contains("String referencia").doesNotContain("destino", "bultos");
+        try (var files = Files.walk(out)) {
+            assertThat(files.filter(f -> f.endsWith("application.yaml")).toList())
+                    .as("on the topic the event is written to").anyMatch(f -> f.toFile().exists() && contents(f).contains("destination: envios.pedido.v1"));
+        }
+        var contract = Files.readString(out.resolve("docs/openapi/Envios.openapi.yaml"));
+        assertThat(contract).contains("  /v1/pedidos/{id}:", "$ref: \"#/components/schemas/EnvioDto\"", "description: \"A Direccion, as JSON.\"");
+    }
+
+    private static String contents(java.nio.file.Path file) {
+        try {
+            return Files.readString(file);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     @Test

@@ -81,7 +81,7 @@ Domain events are internal implementation details — they drive projections, sa
 |---|---|
 | **Publish as integration event** | Enables publishing this event to the message broker for external consumers |
 | **Integration model** | DTO model used as the event payload. If different from the domain event's own model, a mapping is applied before publishing |
-| **Topic name** | Kafka topic where the event is published (e.g. `booking.confirmed`) |
+| **Topic name** | Kafka topic where the event is published (e.g. `booking.confirmed`), and where projections and notifications listen for it. Without one, its name in lower case |
 | **Partitions** | Number of Kafka partitions for the topic |
 | **Retention (ms)** | How long messages are kept in the topic |
 | **Serialization format** | Payload format: `JSON` or `AVRO` |

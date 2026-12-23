@@ -1145,7 +1145,7 @@ public class GenerateCodeUseCase {
                     Map<String, Object> c = new HashMap<>();
                     c.put("function", uncapitalize(projectionClassName(projection))
                             + capitalize(handler.name()).replaceAll("[^a-zA-Z0-9]", ""));
-                    c.put("topic", event.name().toLowerCase().replaceAll("[^a-z0-9]", "-"));
+                    c.put("topic", topicWrittenFor(event));
                     c.put("group", serviceName + "-" + projection.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     consumers.add(c);
                 }
@@ -2129,12 +2129,18 @@ public class GenerateCodeUseCase {
         trioMap.put("className", ucClass);
         if (event != null) {
             trioMap.put("event", event.name());
+            trioMap.put("topic", topicWrittenFor(event));
+            // through its publisher, as in any use case, when what that one sends says whose it is (or it
+            // has to be Avro); if not, the domain event goes there, which always carries the id
+            if (hasPublisher(event) && (fieldsOf(payloadModelOf(event)).stream().anyMatch(f -> "id".equals(f.name()))
+                    || io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.AVRO.equals(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.formatOf(event, project)))) trioMap.put("integrationClass", toTypeName(event.name()));
             // what the event carries besides the id, from what the command brings
             var brings = new java.util.HashSet<String>(Set.of("id"));
             if (!"delete".equals(trio.role()) && ((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields) {
                 for (var f : fields) if (f instanceof Map<?, ?> fm) brings.add(fm.get("name") + ("Entity".equals(fm.get("type")) ? "Id" : ""));
             }
-            var payload = event.modelId() == null ? null : repository.findById(event.modelId(), ModelEntity.class).orElse(null);
+            var payloadModelId = payloadModelOf(event);
+            var payload = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
             trioMap.put("eventArgs", payload == null || payload.fields() == null ? List.of() : buildArgs(payload.fields(), brings));
         }
         model.put("trio", trioMap);
@@ -2481,7 +2487,7 @@ public class GenerateCodeUseCase {
             var stepMap = pending.stepMap();
             var stepIndex = pending.index();
             var evMap = (Map<?, ?>) stepMap.get("domainEvent");
-            var modelId = (String) evMap.get("modelId");
+            var modelId = repository.findById(String.valueOf(evMap.get("id")), DomainEventEntity.class).map(this::payloadModelOf).orElse(null);
             if (modelId != null) {
                 var payloadModel = repository.findById(modelId, ModelEntity.class).orElse(null);
                 if (payloadModel != null && payloadModel.fields() != null) {
@@ -2615,15 +2621,7 @@ public class GenerateCodeUseCase {
                 log.warn("notification '{}' does not say which event sends it (eventId)", n.name());
                 continue;
             }
-            // the topic its publisher writes to: the integration topic when the event travels to other
-            // services (an integration event of its name), else the plain one a use case sends it on
-            var integrated = repository.findAllOfType(IntegrationEventEntity.class).stream()
-                    .anyMatch(integration -> event.name().equals(integration.name()));
-            var topic = !integrated ? event.name().toLowerCase().replaceAll("[^a-z0-9]", "-")
-                    : event.topicName() != null && !event.topicName().isBlank() ? event.topicName()
-                    : serviceEmitting(event.name()).map(sv -> io.mateu.modux.modeldrivengenerator.application
-                            .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event.name())).orElse(null);
-            if (topic == null) continue;
+            var topic = topicWrittenFor(event);
             var className = toTypeName(n.name()) + "Notification";
             var m = new HashMap<String, Object>();
             m.put("name", n.name());
@@ -4122,7 +4120,7 @@ public class GenerateCodeUseCase {
         model.put("className", className);
         model.put("tableName", snakeCase(className + "Entity"));
         if (readModel.modelId() != null && !readModel.modelId().isBlank()) {
-            var modelEntity = repository.findById(readModel.modelId(), ModelEntity.class).orElse(null);
+            var modelEntity = rowModelOf(readModel.modelId()).orElse(null);
             model.put("model", modelEntity != null ? fromJson(toJson(modelEntity)) : null);
             // JDBC read side: precomputed column names and primitive accessors per field.
             if (modelEntity != null && modelEntity.fields() != null) {
@@ -4419,7 +4417,7 @@ public class GenerateCodeUseCase {
             Map<String, Object> dtoModel = buildBaseModel(project, service, boundedContext);
             var dtoClassName = typeNameByModelId.get(modelId);
             dtoModel.put("className", dtoClassName);
-            dtoModel.put("model", fromJson(toJson(modelEntity)));
+            dtoModel.put("model", fromJson(toJson(rowModelOf(modelId).orElseThrow())));
             createFile(boundedContextDir, dtoModel, "query-dto.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + dtoClassName + ".java");
         }
@@ -4486,12 +4484,36 @@ public class GenerateCodeUseCase {
                                             BoundedContextEntity boundedContext, String boundedContextDir,
                                             String boundedContextPackageDir,
                                             io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
-        var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name());
-        var version = api.version() == null || api.version().isBlank() ? ""
-                : "v" + api.version().trim().toLowerCase().replaceFirst("^v", "").replaceAll("[^a-z0-9.-]", "");
+        var version = pathVersionOf(api);
         // PedidosV2, unless its name says it already
         var suffix = version.isEmpty() ? "" : "V" + version.substring(1).replaceAll("[^a-z0-9]", "_");
         var apiClass = toTypeName(api.name()).endsWith(suffix) ? toTypeName(api.name()) : toTypeName(api.name()) + suffix;
+        var operations = servedOperations(project, boundedContext, api, true);
+        if (operations.isEmpty()) return;
+        var services = new java.util.LinkedHashMap<String, String>();
+        operations.forEach(op -> services.put((String) op.get("service"), (String) op.get("field")));
+        Map<String, Object> model = buildBaseModel(project, service, boundedContext);
+        // a context may serve part of an API and another one the rest, in the same service
+        model.put("api", Map.of("className", apiClass, "name", api.name(),
+                "bean", boundedContextSlug(boundedContext.name()) + apiClass + "Controller", "sunset", sunsetOf(api)));
+        model.put("operations", operations);
+        model.put("services", services);
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+        createFile(boundedContextDir, model, "drawn-api-controller.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + apiClass + "Controller.java");
+    }
+
+    /** What goes before the paths of an API: {@code v2}, or nothing when it says no version. */
+    private static String pathVersionOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        return api.version() == null || api.version().isBlank() ? ""
+                : "v" + api.version().trim().toLowerCase().replaceFirst("^v", "").replaceAll("[^a-z0-9.-]", "");
+    }
+
+    /** The operations of an API a context serves: those whose use case or query is its own. */
+    private List<Map<String, Object>> servedOperations(ProjectEntity project, BoundedContextEntity boundedContext,
+                                                       io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api, boolean tell) {
+        var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name());
+        var version = pathVersionOf(api);
         var operations = new ArrayList<Map<String, Object>>();
         var services = new java.util.LinkedHashMap<String, String>();
         var methods = new java.util.HashSet<String>();
@@ -4507,7 +4529,7 @@ public class GenerateCodeUseCase {
                 var query = qs.operations() == null ? null : qs.operations().stream()
                         .filter(q -> op.targetQueryOperationId() == null || op.targetQueryOperationId().equals(q.id())).findFirst().orElse(null);
                 if (query == null || !describeQuery(pkg, boundedContext, query, map)) {
-                    log.warn("Operation '{}' of the API {}: nothing in {} has the shape its query answers with; no endpoint is generated",
+                    if (tell) log.warn("Operation '{}' of the API {}: nothing in {} has the shape its query answers with; no endpoint is generated",
                             op.name(), api.name(), boundedContext.name());
                     continue;
                 }
@@ -4525,6 +4547,7 @@ public class GenerateCodeUseCase {
                 map.put("method", op.httpMethod() == null || op.httpMethod().isBlank() ? "POST" : op.httpMethod().toUpperCase());
                 map.put("service", ucPkg + ucClass + "UseCase");
                 map.put("command", ucPkg + ucClass + "Command");
+                map.put("useCase", uc);
                 if (uc.outputModelId() != null && !uc.outputModelId().isBlank()) map.put("result", ucPkg + ucClass + "Result");
             } else continue;
             var type = (String) map.get("service");
@@ -4532,18 +4555,78 @@ public class GenerateCodeUseCase {
             var name = uncapitalize(toTypeName(op.name()));
             for (int i = 2; !methods.add(name); i++) name = uncapitalize(toTypeName(op.name())) + i;
             map.put("name", name);
+            map.put("operation", op);
             operations.add(map);
         }
-        if (operations.isEmpty()) return;
-        Map<String, Object> model = buildBaseModel(project, service, boundedContext);
-        // a context may serve part of an API and another one the rest, in the same service
-        model.put("api", Map.of("className", apiClass, "name", api.name(),
-                "bean", boundedContextSlug(boundedContext.name()) + apiClass + "Controller", "sunset", sunsetOf(api)));
-        model.put("operations", operations);
-        model.put("services", services);
-        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
-        createFile(boundedContextDir, model, "drawn-api-controller.ftl",
-                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + apiClass + "Controller.java");
+        return operations;
+    }
+
+    /** What the APIs of the model answer in a context, as the contracts and the catalogue tell it. */
+    private List<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api> apisServed(
+            ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext) {
+        var out = new ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        for (var api : repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class)) {
+            var crud = api.id() != null && api.id().startsWith("api-crud-");
+            if (!inScope(api.id()) || !blank(api.publishedByExternalSystemId())
+                    || crud && !api.implementedByBoundedContextIds().contains(boundedContext.id())) continue;
+            for (var map : servedOperations(project, boundedContext, api, false)) {
+                var op = (io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiOperationEntity) map.get("operation");
+                var useCase = (UseCaseEntity) map.get("useCase");
+                var trio = String.valueOf(map.get("trio"));
+                // the listing of a CRUD API is always a page
+                var kind = useCase == null ? crud ? "Page" : String.valueOf(map.get("cardinality")) : trio.isEmpty() ? "useCase" : trio;
+                var row = useCase == null ? String.valueOf(map.get("Single".equals(kind) && map.get("dto") != null ? "dto" : "row")) : null;
+                @SuppressWarnings("unchecked") var roles = useCase != null ? useCase.allowedRoles() : (List<String>) map.get("roles");
+                out.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
+                        service.name(), op.name(), op.description(), String.valueOf(map.get("method")), String.valueOf(map.get("path")),
+                        pathVersionOf(api), useCase == null ? null : useCase.inputModelId(),
+                        useCase == null ? op.responseModelId() : useCase.outputModelId(), roles,
+                        new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Served(
+                                api.name(), kind, useCase != null ? toTypeName(useCase.name()) : row.substring(row.lastIndexOf('.') + 1),
+                                row == null ? null : rowSchemaOf(map, "Single".equals(kind)), sunsetOf(api))));
+            }
+        }
+        return out;
+    }
+
+    /** The JSON a row of a query is: the read model's, or the one the queries of an aggregate give (row.ftl, dto.ftl). */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> rowSchemaOf(Map<String, Object> query, boolean single) {
+        if (query.get("rowModelId") instanceof String modelId) {
+            return io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.rowSchema(
+                    // a read model calls what is of an enumeration by its id
+                    repository.findById(modelId, ModelEntity.class).map(m -> new ModelEntity(m.id(), m.name(), fieldsOf(modelId).stream()
+                            .map(f -> f.basicType() || blank(f.enumId()) ? f : new ModelFieldEntity(f.id(), f.name() + "Id", true, FieldDataType.string, null, false, null,
+                                    null, null, null, null, null, null, null, null, null, null, null, null, null, null)).toList(), null, null)).orElse(null),
+                    id -> repository.findById(id, ModelEntity.class).orElse(null), this::holds);
+        }
+        var aggregate = (AggregateEntity) query.get("aggregate");
+        var map = aggregate == null ? Map.<String, Object>of() : aggregateToMap(aggregate);
+        var fields = new ArrayList<ModelFieldEntity>();
+        for (var o : asList(map.get("fields"))) {
+            var f = (Map<String, Object>) o;
+            if ("id".equals(f.get("name")) || !single && !Boolean.TRUE.equals(f.get("searchable")) && !Boolean.TRUE.equals(f.get("visible"))) continue;
+            var primitive = String.valueOf(f.get("primitiveType"));
+            // a row is all text; the whole one has its types
+            var type = "json".equals(primitive) ? FieldDataType.array : !single || !"Wrapper".equals(f.get("type")) ? FieldDataType.string : switch (primitive) {
+                case "integer" -> FieldDataType.integer;
+                case "decimal" -> FieldDataType.number;
+                case "bool" -> FieldDataType.bool;
+                case "date" -> FieldDataType.date;
+                case "time" -> FieldDataType.time;
+                case "datetime" -> FieldDataType.dateTime;
+                default -> FieldDataType.string;
+            };
+            var name = f.get("name") + ("Entity".equals(f.get("type")) ? "Id" : "");
+            fields.add(new ModelFieldEntity(null, name, true, type, null, false, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null));
+        }
+        var schema = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
+                .rowSchema(new ModelEntity(null, null, fields, null, null), id -> null, f -> false);
+        if (single && Boolean.TRUE.equals(map.get("versioned"))) {
+            ((Map<String, Object>) schema.get("properties")).put("version", new java.util.LinkedHashMap<>(Map.of("type", "integer", "nullable", true)));
+        }
+        return schema;
     }
 
     /** When the API is withdrawn, as the Sunset header says it (RFC 8594); empty when nobody said. */
@@ -4569,6 +4652,7 @@ public class GenerateCodeUseCase {
             var fields = readModel.modelId() == null ? List.<ModelFieldEntity>of()
                     : repository.findById(readModel.modelId(), ModelEntity.class).map(ModelEntity::fields).orElse(List.of());
             map.put("source", "readModel");
+            map.put("rowModelId", readModel.modelId());
             if (searches(query)) map.put("search", searchMethodOf(query));
             map.put("service", pkg + ".application.query." + className + "QueryService");
             map.put("row", pkg + ".application.query.readmodel." + className);
@@ -4581,6 +4665,7 @@ public class GenerateCodeUseCase {
         if (aggregate == null || query.filter() != null && !query.filter().isBlank()) return false;
         var name = toTypeName(aggregate.name());
         map.put("source", "aggregate");
+        map.put("aggregate", aggregate);
         map.put("service", pkg + ".application.query." + name + "QueryService");
         map.put("row", pkg + ".application.query.dto." + name + "Row");
         map.put("dto", pkg + ".application.query.dto." + name + "Dto");
@@ -5915,8 +6000,7 @@ public class GenerateCodeUseCase {
     private Map<String, Object> readModelTable(ReadModelEntity readModel) {
         var columns = new ArrayList<Map<String, Object>>();
         columns.add(column("id", "varchar(255)", true));
-        var modelEntity = (readModel.modelId() != null && !readModel.modelId().isBlank())
-                ? repository.findById(readModel.modelId(), ModelEntity.class).orElse(null) : null;
+        var modelEntity = rowModelOf(readModel.modelId()).orElse(null);
         if (modelEntity != null && modelEntity.fields() != null) {
             for (var f : modelEntity.fields()) {
                 if ("id".equals(f.name())) continue;
@@ -6634,7 +6718,8 @@ public class GenerateCodeUseCase {
                     var rmFields = rm.modelId() == null ? List.<ModelFieldEntity>of()
                             : repository.findById(rm.modelId(), ModelEntity.class)
                                     .map(m -> m.fields() == null ? List.<ModelFieldEntity>of() : m.fields()).orElse(List.of());
-                    listingModel.put("rowFields", rmFields.stream().map(f -> {
+                    // a row of a listing has no room for what has something inside
+                    listingModel.put("rowFields", rmFields.stream().filter(f -> f.basicType() || !isStructured(f)).map(f -> {
                         Map<String, Object> rf = new HashMap<>();
                         rf.put("name", f.name());
                         rf.put("label", f.label() != null && !f.label().isBlank() ? f.label() : humanize(f.name()));
@@ -6759,12 +6844,11 @@ public class GenerateCodeUseCase {
                             useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
                             "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), useCase.allowedRoles()));
                 }
+                apis.addAll(apisServed(project, service, bc));
                 for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
                     if (event == null) continue;
-                    var topic = event.topicName() != null && !event.topicName().isBlank() ? event.topicName()
-                            : io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowExpander.topicOf(
-                                    project.name(), service.name(), event.name());
+                    var topic = topicWrittenFor(event);
                     published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
                             service.name(), event.name(), topic, event.modelId(), event.description()));
                 }
@@ -7484,6 +7568,34 @@ public class GenerateCodeUseCase {
         return fieldsOf(modelId).stream().map(ModelFieldEntity::name).toList();
     }
 
+    /** An event that carries its own wire configuration, so it gets a publisher of its own. */
+    private boolean publishesItself(DomainEventEntity event) {
+        return event.publishAsIntegrationEvent() && !blank(event.topicName()) && repository.findAllOfType(BoundedContextEntity.class).stream()
+                .anyMatch(bc -> bc.domainEventIds() != null && bc.domainEventIds().contains(event.id()));
+    }
+
+    /** Whether an event goes out through a generated publisher: it is an integration event, or there is one of its name. */
+    private boolean hasPublisher(DomainEventEntity event) {
+        return publishesItself(event) || repository.findAllOfType(IntegrationEventEntity.class).stream().anyMatch(i -> event.name().equals(i.name()));
+    }
+
+    /**
+     * The topic an event is written to, whoever writes it and whoever listens: its publisher's, the one
+     * it says, or its own name.
+     */
+    private String topicWrittenFor(DomainEventEntity event) {
+        if (publishesItself(event)) return event.topicName();
+        return integrationEventNamed(event.name()).map(IntegrationEventEntity::topicName)
+                .orElseGet(() -> !blank(event.topicName()) ? event.topicName() : event.name().toLowerCase().replaceAll("[^a-z0-9]", "-"));
+    }
+
+    /** The model of what is sent: an integration event may say less than the domain one. */
+    private String payloadModelOf(DomainEventEntity event) {
+        if (publishesItself(event)) return !blank(event.integrationModelId()) ? event.integrationModelId() : event.modelId();
+        return repository.findAllOfType(IntegrationEventEntity.class).stream().filter(i -> event.name().equals(i.name()) && !blank(i.payloadModelId()))
+                .map(IntegrationEventEntity::payloadModelId).findFirst().orElse(event.modelId());
+    }
+
     /** The integration event with that name and a topic: what an aggregation publishes, or somebody else. */
     private java.util.Optional<IntegrationEventEntity> integrationEventNamed(String name) {
         return repository.findAllOfType(IntegrationEventEntity.class).stream()
@@ -8168,7 +8280,7 @@ public class GenerateCodeUseCase {
                 rmModel.put("entityClassName", rmClassName + "Entity");
                 rmModel.put("name", rm.name());
                 if (rm.modelId() != null && !rm.modelId().isBlank()) {
-                    rmModelEntity = repository.findById(rm.modelId(), ModelEntity.class).orElse(null);
+                    rmModelEntity = rowModelOf(rm.modelId()).orElse(null);
                     if (rmModelEntity != null && rmModelEntity.fields() != null) {
                         rmModel.put("fields", toFieldMaps(rmModelEntity.fields()));
                     }
@@ -8323,8 +8435,8 @@ public class GenerateCodeUseCase {
                         stepMap.put("domainEvent", named(fromJson(toJson(event)), event.name()));
                         // an event another service consumes travels by its integration publisher:
                         // that one writes to the topic the subscribers listen on
-                        if (repository.findAllOfType(IntegrationEventEntity.class).stream()
-                                .anyMatch(integration -> event.name().equals(integration.name()))) {
+                        stepMap.put("topic", topicWrittenFor(event));
+                        if (hasPublisher(event)) {
                             stepMap.put("integrationClass", toTypeName(event.name()));
                         }
                     }
@@ -8635,6 +8747,19 @@ public class GenerateCodeUseCase {
     /** A list or a model inside: JSON kept as text. */
     private boolean isStructured(ModelFieldEntity f) {
         return f.type() == FieldDataType.array || holds(f);
+    }
+
+    /**
+     * The fields of a read model as its table keeps them: what has something inside (a list, an
+     * address) is its JSON text under its own name; the rest are what they are.
+     */
+    private List<ModelFieldEntity> rowFieldsOf(String modelId) {
+        return fieldsOf(modelId).stream().map(f -> !f.basicType() && isStructured(f) ? f.asJsonText() : f).toList();
+    }
+
+    private java.util.Optional<ModelEntity> rowModelOf(String modelId) {
+        return blank(modelId) ? java.util.Optional.empty() : repository.findById(modelId, ModelEntity.class)
+                .map(m -> new ModelEntity(m.id(), m.name(), m.fields() == null ? null : rowFieldsOf(modelId), m.validations(), m.projectId(), m.mixinModelIds()));
     }
 
     /** The name a field has in the generated records and on the wire: a reference is its id. */

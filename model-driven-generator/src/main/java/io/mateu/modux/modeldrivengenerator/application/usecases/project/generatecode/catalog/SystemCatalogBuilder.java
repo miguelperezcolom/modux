@@ -172,7 +172,8 @@ public final class SystemCatalogBuilder {
     private List<SystemCatalog.Contract> contracts(EventCatalog.Inventory inventory) {
         var out = new ArrayList<SystemCatalog.Contract>();
         for (var api : inventory.apis()) {
-            out.add(new SystemCatalog.Contract("api", api.service() + " " + api.useCase(), api.service(), null,
+            out.add(new SystemCatalog.Contract("api", api.service() + " " + (api.served() == null ? "" : api.served().api()
+                    + (api.version().isBlank() ? "" : " " + api.version()) + " ") + api.useCase(), api.service(), null,
                     payload(api.inputModelId()), payload(api.outputModelId())));
         }
         var seen = new java.util.HashSet<String>();
