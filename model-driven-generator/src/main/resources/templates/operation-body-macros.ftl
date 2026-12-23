@@ -12,11 +12,16 @@ ${indent}} else {
 </#if>
 ${indent}}
 <#elseif s.render == "foreach">
-${indent}for (var ${s.itemVar} : ${s.java}) {
+<#if s.items??>
+${indent}var ${s.items} = ${s.java};
+</#if>
+${indent}for (var ${s.itemVar} : ${s.items!s.java}) {
 <@exec steps=(s.body![]) indent=indent + "    "/>
 ${indent}}
 <#else>
-${indent}${s.java}
+<#list s.java?split("\n") as line>
+${indent}${line}
+</#list>
 </#if>
 </#list>
 </#macro>

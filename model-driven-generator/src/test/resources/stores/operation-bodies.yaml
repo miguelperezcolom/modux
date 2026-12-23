@@ -6,7 +6,7 @@ services:
 modules:
 - {id: "mod-almacen", name: "Almacen", boundedContextId: "almacen", main: true}
 boundedContexts:
-- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo", "hueco"], domainServiceIds: ["ds-almacenaje"], useCaseIds: ["uc-retirar", "uc-guardar", "uc-mover", "uc-recibir", "uc-reponer", "uc-archivar"], domainEventIds: ["ev-hueco-libre", "ev-agotado", "ev-retirado", "ev-repuesto"]}
+- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo", "hueco"], domainServiceIds: ["ds-almacenaje"], useCaseIds: ["uc-retirar", "uc-guardar", "uc-mover", "uc-gastar", "uc-anadir", "uc-recibir", "uc-reponer", "uc-archivar"], domainEventIds: ["ev-hueco-libre", "ev-agotado", "ev-retirado", "ev-repuesto"]}
 enums:
 - {id: "estado", name: "Estado", values: [{id: "ACTIVO", name: "ACTIVO"}, {id: "BAJO", name: "BAJO"}, {id: "AGOTADO", name: "AGOTADO"}]}
 models:
@@ -28,6 +28,10 @@ models:
   - {id: "l-unidades", name: "unidades", basicType: true, type: "integer"}
   - {id: "l-coste", name: "coste", basicType: true, type: "money"}
   - {id: "l-caduca", name: "caduca", basicType: true, type: "date"}
+- {id: "m-gastar", name: "GastarInput", fields: [{id: "gs-codigo", name: "codigo", basicType: true, type: "string"}, {id: "gs-cantidad", name: "cantidad", basicType: true, type: "integer"}]}
+- {id: "m-gastar-cmd", name: "GastarCommandModel", fields: [{id: "gk-id", name: "articuloId", basicType: true, type: "string"}, {id: "gk-codigo", name: "codigo", basicType: true, type: "string"}, {id: "gk-cantidad", name: "cantidad", basicType: true, type: "integer"}]}
+- {id: "m-anadir", name: "AnadirInput", fields: [{id: "an-lote", name: "lote", modelId: "m-lote"}]}
+- {id: "m-anadir-cmd", name: "AnadirCommandModel", fields: [{id: "ak-id", name: "articuloId", basicType: true, type: "string"}, {id: "ak-lote", name: "lote", modelId: "m-lote"}]}
 - {id: "m-recibir", name: "RecibirInput", fields: [{id: "rc-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}]}
 - id: "m-recibir-cmd"
   name: "RecibirCommandModel"
@@ -136,6 +140,32 @@ aggregates:
       - {id: "g6", name: "sumar", type: "SetField", fieldName: "unidades", value: "unidades + lote.unidades"}
       - {id: "g7", name: "valorar", type: "SetField", fieldName: "valor", value: "valor + lote.coste * lote.unidades"}
       - {id: "g8", name: "etiquetar", type: "Custom", intent: "Imprime la etiqueta del lote"}
+  # one lot of the list changes, the rest stay as they were
+  - id: "op-gastar"
+    name: "gastar"
+    type: "CUSTOM"
+    inputModelId: "m-gastar"
+    steps:
+    - id: "k1"
+      name: "buscar el lote"
+      type: "ForEach"
+      collection: "lotes"
+      itemVar: "lote"
+      body:
+      - id: "k2"
+        name: "es este"
+        type: "If"
+        condition: "lote.codigo == input.codigo"
+        then:
+        - {id: "k3", name: "quedan en el lote", type: "CheckPrecondition", condition: "lote.unidades >= input.cantidad"}
+        - {id: "k4", name: "gastarlas", type: "SetField", fieldName: "lote.unidades", value: "lote.unidades - input.cantidad"}
+        - {id: "k5", name: "y del total", type: "SetField", fieldName: "unidades", value: "unidades - input.cantidad"}
+  - id: "op-anadir"
+    name: "anadir"
+    type: "CUSTOM"
+    inputModelId: "m-anadir"
+    steps:
+    - {id: "k6", name: "uno mas", type: "SetField", fieldName: "lotes", value: "lotes + input.lote"}
   # adds up one lot; reponer runs it for each of them
   - id: "op-apuntar"
     name: "apuntar"
@@ -234,6 +264,22 @@ useCases:
   - {id: "k3", name: "guardarlo", type: "CallDomainService", domainServiceId: "ds-almacenaje", operationId: "ds-guardar"}
   - {id: "k4", name: "guardar articulo", type: "SaveAggregate", aggregateId: "articulo"}
   - {id: "k5", name: "guardar hueco", type: "SaveAggregate", aggregateId: "hueco"}
+- id: "uc-gastar"
+  name: "GastarLote"
+  exposedAsRest: true
+  inputModelId: "m-gastar-cmd"
+  steps:
+  - {id: "q1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "q2", name: "gastar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-gastar"}
+  - {id: "q3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
+- id: "uc-anadir"
+  name: "AnadirLote"
+  exposedAsRest: true
+  inputModelId: "m-anadir-cmd"
+  steps:
+  - {id: "q4", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "q5", name: "anadir", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-anadir"}
+  - {id: "q6", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
 - id: "uc-mover"
   name: "MoverEntreHuecos"
   exposedAsRest: true

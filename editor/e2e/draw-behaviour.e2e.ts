@@ -149,3 +149,44 @@ it('what two aggregates do together: a domain service, called by a use case', as
     expect(editor.errors).toEqual([]);
   } catch (e) { await editor.picture('domain-service-failed', true); throw e; } finally { await editor.leave('domain-service-drawn'); }
 });
+
+it('one line of a list changes: a loop, and a step that sets a field of the element it is at', async () => {
+  const editor = await browsing.open({ width: 2400, height: 1500 });
+  const form = editor.page.locator('archi-shell .props .form');
+  const type = async (selector: string, text: string) => { const at = form.locator(selector); await at.fill(text); await at.blur(); };
+  const pick = async (id: string) => { await editor.nothingSelected(); await editor.page.locator(`archi-shell .tree .row[data-id="${id}"]`).click(); };
+  try {
+    const sales = await editor.drop('Context', 'Sales', 0, 0);
+    await editor.zoomOut(4);
+    await editor.move(sales, -900, -500);
+    await editor.grow(sales, 700, 560);
+    const order = await editor.drop('Aggregate', 'Order', -900, -330);
+    const state = (await editor.system()).aggregates.find((a) => a.id === order)!.modelId as string;
+    await editor.place(state, 'Order', 200, -500);
+    const lines = await editor.drop('Field', 'lines', 0, 0, state);
+    const line = await editor.drop('Model', 'Line', 520, -500);
+    const picked = await editor.drop('Field', 'picked', 0, 0, line);
+    await editor.connect(lines, line);
+    await pick(state);
+    await form.locator('.fieldrow').first().locator('.flags input[type=checkbox]').last().check();
+
+    const pickAll = await editor.drop('Operation', 'pickAll', 0, 0, order);
+    const each = await editor.drop('Operation step', 'eachLine', 0, 0, pickAll);
+    await form.locator('select[data-step-kind]').selectOption('ForEach');
+    await type('input[placeholder="lines"]', 'lines');
+    await type('input[placeholder="line"]', 'line');
+    const mark = await editor.drop('Operation step', 'markPicked', 0, 0, each);
+    await editor.connect(mark, picked, /sets/);
+    await pick(mark);
+    await form.locator('input').last().fill("'yes'"); await form.locator('input').last().blur();
+    await editor.picture('list-element-drawn');
+
+    const steps = async () => list(list((await editor.system()).aggregates.find((a) => a.id === order)!.operations)[0].steps);
+    expect(await steps()).toMatchObject([{ id: each, type: 'ForEach', collection: 'lines', itemVar: 'line', body: [{ id: mark, type: 'SetField', fieldName: 'line.picked', value: "'yes'" }] }]);
+    // and it follows the field when that is called something else
+    await pick(line);
+    await form.locator('.fieldrow input').first().fill('collected'); await form.locator('.fieldrow input').first().blur();
+    await expect.poll(steps).toMatchObject([{ body: [{ fieldName: 'line.collected' }] }]);
+    expect(editor.errors).toEqual([]);
+  } catch (e) { await editor.picture('list-element-failed', true); throw e; } finally { await editor.leave('list-element-drawn'); }
+});

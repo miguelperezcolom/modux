@@ -226,7 +226,10 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   const stepAt = (id: string) => placed.find((x) => x.step.id === id)!;
   if ((p = pair('opStep', 'domainEvent'))) opStep(p[0], p[1], 'archi.connect.publishes');
   if ((p = pair('opStep', 'operation')) && stepAt(p[0].id).operation.id !== p[1].id) opStep(p[0], p[1], 'archi.connect.callsIt');
-  if ((p = pair('opStep', 'field')) && m.models?.find((x) => x.id === stepAt(p![0].id).modelId)?.fields?.some((f) => f.id === p![1].id)) opStep(p[0], p[1], 'archi.connect.sets');
+  if ((p = pair('opStep', 'field'))) {
+    const at = stepAt(p[0].id), model = m.models?.find((x) => x.fields?.some((f) => f.id === p![1].id))?.id;
+    if (model && (model === at.modelId || at.items.some((i) => i.modelId === model))) opStep(p[0], p[1], 'archi.connect.sets');
+  }
   if ((p = pair('opStep', 'mapping')) && !stepAt(p[0].id).aggregate) opStep(p[0], p[1], 'archi.connect.applies');
   for (const kind of ['domainService', 'serviceOperation'])
     if ((p = pair('opStep', kind)) && !stepAt(p[0].id).aggregate && stepAt(p[0].id).operation.id !== p[1].id) opStep(p[0], p[1], 'archi.connect.callsIt');

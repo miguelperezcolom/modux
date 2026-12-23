@@ -9747,11 +9747,18 @@ public class GenerateCodeUseCase {
     /**
      * What the body of an operation can name, how each thing is read, and the date the business is on.
      * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
-     * what each element is.
+     * what each element is; {@code saves}: an element that can be changed → what puts its list back.
      */
     private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
             String arguments, String aggregateId, Map<String, String> lists, Map<String, String> listModels, String contextPackage,
-            java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+            Map<String, String> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+
+        BodyScope saving(String itemVar, String save) {
+            var saves = new HashMap<>(this.saves);
+            if (save == null) saves.remove(itemVar);
+            else saves.put(itemVar, save);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, listModels, contextPackage, saves, callable);
+        }
 
         BodyScope with(Map<String, String> moreOperands, Map<String, String> moreLists, Map<String, String> moreModels) {
             var operands = new HashMap<>(this.operands);
@@ -9760,7 +9767,7 @@ public class GenerateCodeUseCase {
             operands.putAll(moreOperands);
             lists.putAll(moreLists);
             models.putAll(moreModels);
-            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, callable);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, saves, callable);
         }
     }
 
@@ -9792,7 +9799,7 @@ public class GenerateCodeUseCase {
     }
 
     private static boolean readsLists(List<Map<String, Object>> steps) {
-        return steps.stream().anyMatch(s -> s.containsKey("readsList")
+        return steps.stream().anyMatch(s -> s.containsKey("readsList") || String.valueOf(s.get("java")).contains(".domain.ListItem.")
                 || java.util.stream.Stream.of("then", "elseBranch", "body").anyMatch(b -> s.get(b) != null && readsLists(asSteps(s.get(b)))));
     }
 
@@ -9871,6 +9878,8 @@ public class GenerateCodeUseCase {
                 listModels.put(name, f.modelId());
             }
         }
+        // one thing received whole: an element to add to a list
+        for (var f : input) if (holds(f)) listModels.put("input." + f.name(), f.modelId());
         return !input.isEmpty();
     }
 
@@ -9901,7 +9910,7 @@ public class GenerateCodeUseCase {
             listModels.put(f.name(), f.modelId());
         }
         return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input ? "context, input" : "context", aggregate.id(),
-                lists, listModels, contextPackage, callable);
+                lists, listModels, contextPackage, Map.of(), callable);
     }
 
     /**
@@ -10004,7 +10013,7 @@ public class GenerateCodeUseCase {
         if (input) arguments.add("input");
         operands.putAll(featureOperands(boundedContext));
         return new BodyScope(operands, Map.of(), Map.of(), businessDateCall(boundedContext, "today"), String.join(", ", arguments), null,
-                lists, listModels, contextPackage, step -> step.aggregateId() == null || step.operationId() == null ? java.util.Optional.empty()
+                lists, listModels, contextPackage, Map.of(), step -> step.aggregateId() == null || step.operationId() == null ? java.util.Optional.empty()
                 : operationOf(step.aggregateId(), step.operationId()));
     }
 
@@ -10033,10 +10042,86 @@ public class GenerateCodeUseCase {
                 && scope.lists().get(step.fieldName()).startsWith("context.")) {
             return java.util.Optional.of("context." + step.fieldName() + "(" + scope.lists().get(list) + ");");
         }
+        var more = blank(step.value()) ? null : LONGER_LIST.matcher(step.value().trim());
+        if (more != null && more.matches() && scope.lists().getOrDefault(step.fieldName(), "").startsWith("context.")) {
+            var model = scope.listModels().get(step.fieldName());
+            var parts = java.util.stream.Stream.of(more.group(1), more.group(2)).map(part -> elements(part, model, scope)).toList();
+            if (parts.stream().allMatch(java.util.Optional::isPresent)) {
+                return java.util.Optional.of("context." + step.fieldName() + "(" + scope.contextPackage() + ".domain.ListItem.join("
+                        + parts.get(0).get() + ", " + parts.get(1).get() + "));");
+            }
+        }
+        if (step.fieldName() != null && step.fieldName().contains(".")) return elementSetter(step, scope);
         if (type == null) return java.util.Optional.empty();
         var value = blank(step.value()) ? "input." + step.fieldName() : step.value();
         return ValueExpression.toJava(value, type, scope.operands(), scope.today())
                 .map(java -> "context." + scope.setters().get(step.fieldName()) + "(" + java + ");");
+    }
+
+    /** A list and what is added at its end: {@code lines + input.line}. */
+    private static final java.util.regex.Pattern LONGER_LIST = java.util.regex.Pattern.compile("([\\w.]+)\\s*\\+\\s*([\\w.]+)");
+
+    /** The elements something has, when they are of that model: the ones of a list, or the one it is. */
+    private java.util.Optional<String> elements(String name, String model, BodyScope scope) {
+        if (model == null || !model.equals(scope.listModels().get(name))) return java.util.Optional.empty();
+        var item = scope.contextPackage() + ".domain.ListItem";
+        if (scope.lists().containsKey(name)) return java.util.Optional.of(item + ".of(" + scope.lists().get(name) + ")");
+        return java.util.Optional.of(name.startsWith("input.") ? item + ".one(" + name + "())" : "java.util.List.of(" + name + ")");
+    }
+
+    /** A field of the element a loop is at ({@code line.picked}): it changes, and its list is kept with the change. */
+    private java.util.Optional<String> elementSetter(OperationStepEntity step, BodyScope scope) {
+        var dot = step.fieldName().lastIndexOf('.');
+        var item = step.fieldName().substring(0, dot);
+        var name = step.fieldName().substring(dot + 1);
+        var save = scope.saves().get(item);
+        if (save == null) return java.util.Optional.empty();
+        var field = fieldsOf(scope.listModels().get(item)).stream().filter(f -> name.equals(f.name()) && !isListOfModels(f)
+                && (f.basicType() || !blank(f.enumId()))).findFirst().orElse(null);
+        if (field == null) return java.util.Optional.empty();
+        var value = blank(step.value()) ? "input." + name : step.value().trim();
+        // the element keeps an enumeration as text
+        if (!field.basicType() && enumConstantsOf(field.enumId()).contains(value)) value = "'" + value + "'";
+        var type = field.basicType() ? mapFieldDataType(field.type()) : "string";
+        if (!java.util.Set.of("integer", "decimal", "bool", "date", "time", "datetime").contains(type)) type = "string";
+        return ValueExpression.toJava(value, type, scope.operands(), scope.today())
+                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save);
+    }
+
+    /** Whether a loop changes the elements it goes through, or the ones inside them. */
+    private boolean changesElements(List<OperationStepEntity> body, String itemVar) {
+        var found = new boolean[1];
+        eachStep(body, step -> {
+            if (step.type() == UseCaseStepType.SetField && step.fieldName() != null && step.fieldName().startsWith(itemVar + ".")) found[0] = true;
+            if (step.type() == UseCaseStepType.ForEach && step.collection() != null && step.collection().trim().startsWith(itemVar + ".")
+                    && !blank(step.itemVar()) && changesElements(step.body(), sanitizeIdentifier(step.itemVar()))) found[0] = true;
+        });
+        return found[0];
+    }
+
+    /** Whether some step changes that list otherwise, itself or through an operation it runs: the loop would undo it. */
+    private boolean changesList(List<OperationStepEntity> steps, String list, BodyScope scope, java.util.Set<String> seen) {
+        var found = new boolean[1];
+        eachStep(steps, step -> {
+            if (step.type() == UseCaseStepType.SetField && list.equals(step.fieldName())) found[0] = true;
+            if (step.type() == UseCaseStepType.ForEach && step.collection() != null && list.equals(step.collection().trim())
+                    && !blank(step.itemVar()) && changesElements(step.body(), sanitizeIdentifier(step.itemVar()))) found[0] = true;
+            if (step.type() == UseCaseStepType.CallAggregateOperation && step.operationId() != null && seen.add(step.operationId())) {
+                scope.callable().apply(step).ifPresent(called -> { if (changesList(called.steps(), list, scope, seen)) found[0] = true; });
+            }
+        });
+        return found[0];
+    }
+
+    /** What puts a list back once one of its elements has changed; null when it cannot be: a list received is not the aggregate's. */
+    private String saveOf(String list, String items, List<OperationStepEntity> body, BodyScope scope) {
+        if (changesList(body, list, scope, new HashSet<>())) return null;
+        var dot = list.lastIndexOf('.');
+        if (dot > 0) {
+            var outer = scope.saves().get(list.substring(0, dot));
+            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer;
+        }
+        return scope.lists().get(list).startsWith("context.") ? "context." + list + "(" + scope.contextPackage() + ".domain.ListItem.json(" + items + "));" : null;
     }
 
     private List<Map<String, Object>> executableSteps(List<OperationStepEntity> steps,
@@ -10082,7 +10167,10 @@ public class GenerateCodeUseCase {
                 if (known == null) registerHook(hooks, name, "Iterable<Object>", params, step.collection());
                 else node.put("readsList", true);
                 node.put("java", known == null ? call : scope.contextPackage() + ".domain.ListItem.of(" + known + ")");
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar)));
+                var items = name + "Items";
+                var save = known != null && changesElements(step.body(), itemVar) ? saveOf(list, items, step.body(), scope) : null;
+                if (save != null) node.put("items", items);
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save)));
             } else {
                 node.put("render", "call");
                 var written = type == UseCaseStepType.SetField ? setterCall(step, scope)

@@ -11,7 +11,7 @@ import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef } from '../model.js';
 import { language, t } from '../i18n/index.js';
 import { flatContent, setNode, stopFiring } from './page-content.js';
-import { operationSteps } from './catalog.js';
+import { fieldSetBy, operationSteps } from './catalog.js';
 
 export interface ModelLine {
   id: string;
@@ -125,13 +125,14 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('step-uses', s.gatewayOperationId, s.id, 'serving', { remove });
     line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
   }
-  for (const { step: s, modelId } of operationSteps(m)) {
+  for (const placed of operationSteps(m)) {
+    const s = placed.step;
     const remove: ModuxCommand = { kind: 'set-operation-step-target', id: s.id, targetId: null };
     line('step-does', s.id, s.domainEventId, 'triggering', { remove });
     line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
     if (!s.operationId) line('step-does', s.domainServiceId, s.id, 'serving', { remove });
     line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
-    if (s.type === 'SetField') line('step-sets', s.id, m.models?.find((x) => x.id === modelId)?.fields?.find((f) => f.name === s.fieldName)?.id, 'access', { label: t('archi.edge.sets'), remove });
+    if (s.type === 'SetField') line('step-sets', s.id, fieldSetBy(m, placed)?.id, 'access', { label: t('archi.edge.sets'), remove });
   }
   for (const g of m.gateways ?? []) for (const o of g.operations ?? []) {
     const clearOp = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'gateways', id: g.id, path: ['operations', o.id, field], value: undefined });

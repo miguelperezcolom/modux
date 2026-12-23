@@ -39,6 +39,26 @@ const patchStep = (store: ModelStore, id: string, patch: (step: Element) => Reco
 };
 const all = (steps: Element[]): Element[] => steps.flatMap((s) => [s, ...BRANCHES.flatMap((b) => all(nested(s[b])))]);
 
+interface Item { name: string; modelId: string }
+/** Every step of an operation with the elements the loops it is in give a name to, the inner one first. */
+function placed(store: ModelStore, steps: Element[], modelId: string | undefined, items: Item[] = []): { step: Element; items: Item[] }[] {
+  const listOf = (model: string | undefined, name: string) => nested(model ? store.get('models', model)?.fields : undefined).find((f) => f.name === name)?.modelId;
+  return steps.flatMap((step) => {
+    const list = String(step.collection ?? '').trim(), dot = list.lastIndexOf('.');
+    const of = listOf(dot < 0 ? modelId : items.find((i) => i.name === list.slice(0, dot))?.modelId, list.slice(dot + 1));
+    const inner = step.itemVar && of ? [{ name: String(step.itemVar), modelId: String(of) }, ...items] : items;
+    return [{ step, items }, ...placed(store, nested(step.then), modelId, items), ...placed(store, nested(step.else), modelId, items), ...placed(store, nested(step.body), modelId, inner)];
+  });
+}
+/** What a step calls a field: by its name when it is of the aggregate, `line.picked` when it is of the element of a loop. */
+function fieldNamed(store: ModelStore, stepId: string, modelId: string, name: string): string {
+  for (const a of store.all('aggregates')) for (const o of nested(a.operations)) {
+    const at = placed(store, nested(o.steps), a.modelId as string | undefined).find((x) => x.step.id === stepId);
+    if (at) { const item = a.modelId === modelId ? undefined : at.items.find((i) => i.modelId === modelId); return item ? `${item.name}.${name}` : name; }
+  }
+  return name;
+}
+
 /** Everything a step may point at: a step does one thing. */
 const NOTHING = { aggregateId: undefined, operationId: undefined, domainEventId: undefined, modelMappingId: undefined, domainServiceId: undefined, as: undefined, fieldName: undefined, value: undefined };
 
@@ -80,7 +100,7 @@ export const OPERATION_STEP_COMMANDS: Record<string, Handler> = {
     else if (store.has('domainServices', at)) does = { type: 'CallDomainService', domainServiceId: at };
     else if ((owner = store.findOwner(['aggregates'], 'operations', at))) does = { type: 'CallAggregateOperation', aggregateId: owner.element.id, operationId: at };
     else if ((owner = store.findOwner(['domainServices'], 'operations', at))) does = { type: 'CallDomainService', domainServiceId: owner.element.id, operationId: at };
-    else if ((owner = store.findOwner(['models'], 'fields', at))) does = { type: 'SetField', fieldName: nested(owner.element.fields).find((f) => f.id === at)!.name };
+    else if ((owner = store.findOwner(['models'], 'fields', at))) does = { type: 'SetField', fieldName: fieldNamed(store, String(command.id), owner.element.id, String(nested(owner.element.fields).find((f) => f.id === at)!.name)) };
     if (!does) throw new CommandError(t('store.unknown.element', { id: at }));
     patchStep(store, String(command.id), () => ({ ...NOTHING, ...does }));
   },
@@ -132,6 +152,9 @@ export function fieldRenamed(store: ModelStore, modelId: string, before: string,
     if (operations.some(looks)) store.patch('queryServices', q.id, { operations: operations.map((o) =>
       (looks(o) ? { ...o, searchFields: nested(o.searchFields).map((x) => (x.field === before ? { ...x, field: after } : x)) } : o)) });
   }
-  for (const a of store.all('aggregates')) if (a.modelId === modelId)
-    for (const s of nested(a.operations).flatMap((o) => all(nested(o.steps)))) if (s.fieldName === before) patchStep(store, s.id, () => ({ fieldName: after }));
+  for (const a of store.all('aggregates')) for (const o of nested(a.operations)) for (const { step, items } of placed(store, nested(o.steps), a.modelId as string | undefined)) {
+    if (a.modelId === modelId && step.fieldName === before) patchStep(store, step.id, () => ({ fieldName: after }));
+    const item = items.find((i) => i.modelId === modelId && step.fieldName === `${i.name}.${before}`);
+    if (item) patchStep(store, step.id, () => ({ fieldName: `${item.name}.${after}` }));
+  }
 }

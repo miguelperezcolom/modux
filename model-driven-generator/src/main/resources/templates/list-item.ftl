@@ -10,10 +10,11 @@ import java.time.LocalDateTime;
 import java.time.LocalTime;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * One element of a list the domain keeps as JSON text (the lines of an order): what an operation that
- * goes through the list reads. A value that is not there is null.
+ * goes through the list reads and changes. A value that is not there is null.
  */
 public record ListItem(Map<String, Object> values) {
 
@@ -29,6 +30,36 @@ public record ListItem(Map<String, Object> values) {
         } catch (JsonProcessingException e) {
             throw new IllegalArgumentException("Not a list: " + e.getOriginalMessage(), e);
         }
+    }
+
+    /** One element received on its own; none when there is not. */
+    public static List<ListItem> one(String json) {
+        return json == null || json.isBlank() ? List.of() : of("[" + json + "]");
+    }
+
+    /** The JSON text of a list, to keep it. */
+    public static String json(List<ListItem> items) {
+        try {
+            return JSON.writeValueAsString(items.stream().map(ListItem::values).toList());
+        } catch (JsonProcessingException e) {
+            throw new IllegalStateException("Cannot write the list", e);
+        }
+    }
+
+    /** One list after another, as JSON text. */
+    public static String join(List<ListItem> first, List<ListItem> second) {
+        return json(Stream.concat(first.stream(), second.stream()).toList());
+    }
+
+    /** Changes a value of the element. Whoever holds the list keeps the change with {@link #json}. */
+    public void set(String field, Object value) {
+        values.put(field, switch (value) {
+            case null -> null;
+            case Number number -> number;
+            case Boolean bool -> bool;
+            case List<?> items -> items.stream().map(i -> i instanceof ListItem item ? item.values() : i).toList();
+            default -> value.toString();
+        });
     }
 
     public String text(String field) {

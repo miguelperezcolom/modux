@@ -118,7 +118,8 @@ left as a method to write in the custom module.
 
 A `value` is a literal, a field of the aggregate, `input.<field>`, `today`, a value of an enumeration
 (`SOLD_OUT`) or sums, subtractions and products of those (`price * units`, `today + 7`, `'n-' + code`).
-A list of the aggregate takes a whole list of the same model (`input.lines`).
+A list of the aggregate takes a whole list of the same model (`input.lines`), or itself with something
+added at its end: `lines + input.line`, `lines + input.lines`.
 If something it uses is empty, the result is empty. A division is not translated, because how it
 rounds is a decision: that step, like any condition or value outside these languages, becomes a
 method to write.
@@ -138,6 +139,29 @@ steps:
   - {id: "s4", name: "There are units", type: CheckPrecondition, condition: "line.quantity > 0"}
   - {id: "s5", name: "add up", type: SetField, fieldName: "total", value: "total + line.price * line.quantity"}
 ```
+
+Inside the loop, a `SetField` can change **the element it is at**, and only that one: name the field
+after `itemVar`. An order with some units of one line picked:
+
+```yaml
+- id: "p1"
+  name: "find the line"
+  type: ForEach
+  collection: "lines"
+  itemVar: "line"
+  body:
+  - id: "p2"
+    name: "this one"
+    type: If
+    condition: "line.code == input.code"
+    then:
+    - {id: "p3", name: "less to pick", type: SetField, fieldName: "line.pending", value: "line.pending - input.quantity"}
+```
+
+It works on the lists of the aggregate and on the ones inside their elements. If no line has that code,
+nothing changes and nothing fails. It is left as a method to write in a loop over a list the operation
+received, or when something else in the loop also changes the list. Taking an element out of a list
+is not described this way yet.
 
 In the graphical editor, drop an **Operation step** on the operation, or on a step that decides or
 repeats to put it inside. A line to a field, to an event or to another operation says what it does.
