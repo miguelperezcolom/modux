@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.M
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.ci.GeneratedCi;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.LifecycleTransitionEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType;
@@ -121,8 +122,8 @@ public class GenerateCodeUseCase {
         // Desugar high-level flow intents into structural pieces in the store so the rest of the
         // generator picks them up like hand-declared ones; rolled back afterwards (flows stay the
         // single source of truth on disk).
-        flowStoreMaterializer.materialize();
         try {
+            flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
             generate(command);
@@ -7657,7 +7658,23 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
         if (catalogApp) model.put("catalogApp", CATALOG_APP);
+        // the checks of the generated CI and the files they run with (.modux/quality, .spectral.yaml,
+        // .gitleaks.toml): every check unless the deployment leaves it out
+        var checksOff = repository.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class)
+                .map(DeploymentEntity::ciChecksOff).orElse(List.of());
+        GeneratedCi.unknown(checksOff).forEach(id ->
+                log.warn("ciChecksOff names no CI check: {} (the checks: {})", id, GeneratedCi.CHECKS));
+        model.put("ci", GeneratedCi.model(checksOff));
+        var projectDirs = new ArrayList<String>();
+        project.serviceIds().forEach(id -> repository.findById(id, ServiceEntity.class)
+                .ifPresent(svc -> projectDirs.add(svc.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "-"))));
+        if (catalogApp) projectDirs.add(CATALOG_APP);
+        model.put("projectDirs", projectDirs);
         createFile(project.outputPath(), model, "ci-workflow.ftl", ".github/workflows/ci.yml");
+        GeneratedCi.FILES.forEach((resource, path) -> {
+            copyClasspathResource("/quality/" + resource, project.outputPath() + "/" + path);
+            recordGenerated(new File(project.outputPath() + "/" + path));
+        });
     }
 
     private void generateTerraform(ProjectEntity project) {

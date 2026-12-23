@@ -1,0 +1,49 @@
+<?xml version="1.0"?>
+<!DOCTYPE module PUBLIC "-//Checkstyle//DTD Checkstyle Configuration 1.3//EN" "https://checkstyle.org/dtds/configuration_1_3.dtd">
+<!--
+  Modux's Checkstyle configuration for the Java it generates. Layout is google-java-format's job (the
+  generator formats every file it writes), so this file checks what a formatter cannot: constructs that
+  are bugs, or hide them. Every check is an error: generated code passes with zero findings, and a
+  template that breaks one fails Modux's CI. Not here, on purpose: naming and Javadoc rules (names come
+  from the model, in the model's language) and star imports (a style choice the formatter keeps).
+-->
+<module name="Checker">
+  <property name="severity" value="error"/>
+  <property name="charset" value="UTF-8"/>
+  <module name="SuppressWarningsFilter"/>
+  <module name="TreeWalker">
+    <!-- blocks and statements that hide a mistake -->
+    <module name="EmptyCatchBlock"/>
+    <module name="EmptyStatement"/>
+    <module name="EmptyBlock">
+      <property name="option" value="text"/>
+    </module>
+    <module name="FallThrough"/>
+    <module name="InnerAssignment"/>
+    <module name="ModifiedControlVariable"/>
+    <module name="OneStatementPerLine"/>
+    <module name="MultipleVariableDeclarations"/>
+    <module name="NeedBraces"/>
+    <!-- equality and identity -->
+    <module name="EqualsHashCode"/>
+    <module name="CovariantEquals"/>
+    <module name="StringLiteralEquality"/>
+    <module name="SimplifyBooleanExpression"/>
+    <module name="SimplifyBooleanReturn"/>
+    <!-- APIs that should not be used -->
+    <module name="NoFinalizer"/>
+    <module name="IllegalImport"/>
+    <module name="IllegalInstantiation">
+      <property name="classes" value="java.lang.Boolean, java.lang.Integer, java.lang.Long, java.lang.String"/>
+    </module>
+    <module name="UpperEll"/>
+    <module name="ArrayTypeStyle"/>
+    <!-- imports and files -->
+    <module name="RedundantImport"/>
+    <module name="UnusedImports"/>
+    <module name="OuterTypeFilename"/>
+    <module name="OneTopLevelClass"/>
+    <module name="PackageDeclaration"/>
+    <module name="SuppressWarningsHolder"/>
+  </module>
+</module>

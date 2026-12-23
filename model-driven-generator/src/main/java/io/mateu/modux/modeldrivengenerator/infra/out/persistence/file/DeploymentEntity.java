@@ -54,11 +54,19 @@ public record DeploymentEntity(
         String dockerRegistry,
         List<ProjectEnvironmentConfigEntity> environments,
         /** How the system isolates tenants; NONE/null for single-tenant. */
-        TenancyStrategy tenancyStrategy
+        TenancyStrategy tenancyStrategy,
+        /**
+         * Checks of the generated CI workflow ({@code .github/workflows/ci.yml}) to leave out, by id:
+         * {@code contracts}, {@code breaking-changes}, {@code architecture}, {@code static-analysis},
+         * {@code sbom}, {@code secrets}. Empty (the default): every check runs. The build and tests always
+         * run.
+         */
+        List<String> ciChecksOff
 ) implements Identifiable {
 
     public DeploymentEntity {
         if (environments == null) environments = List.of();
+        if (ciChecksOff == null) ciChecksOff = List.of();
     }
 
     /** The id of a project's deployment element. */
