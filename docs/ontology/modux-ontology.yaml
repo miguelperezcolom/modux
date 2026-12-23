@@ -71,6 +71,7 @@ concepts:
     attributes:
       - { name: "id", type: "string", cardinality: "1", rules: ["único en todo el modelo; ^[A-Za-z0-9][A-Za-z0-9._-]*$"] }
       - { name: "cacheProvider", type: "enum(Redis|Hazelcast|Caffeine|Custom)", cardinality: "0..1" }
+      - { name: "ciChecksOff", type: "enum(contracts|breaking-changes|architecture|static-analysis|sbom|secrets)", cardinality: "0..*", rules: ["checks del CI generado (.github/workflows/ci.yml) que no se ejecutan; vacío = todos"] }
       - { name: "cicdProvider", type: "string", cardinality: "0..1" }
       - { name: "database", type: "string", cardinality: "0..1" }
       - { name: "dbMigrationTool", type: "enum(Flyway|Liquibase|None)", cardinality: "0..1" }

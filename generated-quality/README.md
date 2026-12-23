@@ -76,3 +76,11 @@ PMD from its own launcher, ArchUnit as a single-file Java program.
   which stays off until the repository variable `GENERATED_SECURITY_SCANS` is `true`: plan §3.7 switches
   them on after the pending security release. They run locally the same way (`security/scan.sh`,
   `security/zap.sh`; on Docker Desktop set `ZAP_HOST=host.docker.internal`).
+
+## The same checks in generated projects
+
+The generator copies the configuration files here into every project it generates
+(`model-driven-generator/src/main/resources/quality/` → `.modux/quality/`, `.spectral.yaml`, `.gitleaks.toml`), and
+the project's own CI workflow runs them through `.modux/quality/check.sh` (template `ci-workflow.ftl`). The two copies
+must stay equal: `GeneratedCiTest` fails until both are changed. A model leaves a check out with `ciChecksOff` in its
+deployment. User documentation: `doc/src/content/docs/reference/generated-app-security.md`.

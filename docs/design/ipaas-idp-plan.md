@@ -344,7 +344,14 @@ Lo que sigue sale de contrastar el plan con el código.
 **Aplazado**: multi-tenant, CDC, grandes volúmenes, más inversión en gRPC / SOAP expuesto / Avro (Avro
 no sirve para eventos que escucha un workflow) y la comparación de líneas con ec-demo1.
 
-### 3.7 Código generado seguro y conforme a estándares (plan; sin implementar)
+### 3.7 Código generado seguro y conforme a estándares (en curso)
+
+> **Estado (2026-12-22)**: hecho en cinco PRs («Generated quality 1/5…5/5»). En el CI de modux, el workflow
+> *Generated quality* genera los ejemplos y pasa `generated-quality/` (contratos, Java, SBOM y secretos; los
+> escaneos de seguridad, cableados y apagados hasta la versión de seguridad pendiente, con la variable
+> `GENERATED_SECURITY_SCANS`). En el CI generado, `ci-workflow.ftl` con acciones fijadas por SHA, token de solo
+> lectura y los checks de `.modux/quality/check.sh`, que se quitan uno a uno con `ciChecksOff` del deployment.
+> Página de usuario: `doc/src/content/docs/reference/generated-app-security.md`. Debajo, *Estado* en cada punto.
 
 > **Orden**: empieza cuando estén cerrados los huecos de la fase 1 de modux en curso y haya salido la
 > versión de seguridad pendiente (la que se prepara en un advisory privado, según `SECURITY.md`). No
@@ -366,15 +373,23 @@ fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
       al importar, no bloqueo: la spec es de otro).
       *Hecho*: el CI generado corre Spectral con 0 errores en los ejemplos; una regla OWASP violada a
       propósito en un modelo de prueba rompe el CI de modux; los hallazgos salen en la scorecard.
+      *Estado*: hecho salvo las specs importadas y la scorecard. Ruleset `generated-quality/spectral/`, que el
+      generador copia como `.spectral.yaml`; 0 errores en los 23 contratos de los ejemplos; el fixture
+      `violates-owasp.openapi.yaml` tiene que fallar.
 - [ ] **S1.2 Cambios incompatibles.** `oasdiff breaking` (OpenAPI) contra la línea base publicada
       (`docs/catalog.baseline.json` / último tag, la misma del registro de cambios del catálogo) y la
       comprobación equivalente para AsyncAPI/Avro (ya existe la de Avro).
       *Hecho*: quitar un campo obligatorio de una respuesta rompe el CI generado con el informe de oasdiff;
       un cambio compatible pasa; el catálogo muestra el mismo veredicto que oasdiff.
+      *Estado*: el CI generado compara, en cada PR, las OpenAPI con las de la rama destino (no con la línea
+      base del catálogo); el de modux comprueba un cambio compatible y uno incompatible sobre ipaas. Falta
+      AsyncAPI y que el catálogo muestre el veredicto.
 - [ ] **S1.3 SDKs de consumidores (opcional).** OpenAPI Generator para TS, Java, Python, Go y C#, activado
       por servicio en el modelo; los SDK se compilan en el CI generado y se publican como artefactos.
       *Hecho*: con la opción activada, los cinco SDK compilan y un test de humo de cada uno llama al
       servicio generado arrancado en CI.
+      *Estado*: solo la ida y vuelta en el CI de modux: un cliente Java por contrato, que compila. Falta el
+      resto.
 - [ ] **S1.4 Mocks y tests de contrato.** Prism (OpenAPI) y/o Microcks (OpenAPI + AsyncAPI) como dobles
       **para los consumidores** del servicio, al lado de los dobles WireMock de los externos (3.4); Microcks
       o Prism en modo validación contra el servicio real arrancado en CI.
@@ -391,10 +406,13 @@ fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
       menor.
       *Hecho*: todos los controles de nivel 1 y 2 aparecen con una de las tres clases; cada «garantizado»
       enlaza un test que falla si la plantilla deja de cumplirlo.
+      *Estado*: la página existe por capítulos de ASVS 5.0 y dice qué es del equipo; falta bajar a controles
+      y enlazar los tests, y cerrar los «Under review» cuando salga la versión de seguridad.
 - [ ] **S2.2 OWASP API Security Top 10 (2023).** Tabla de cobertura API1–API10 (autorización por objeto
       y por propiedad, autenticación, consumo de recursos, SSRF en gateways, inventario = catálogo…), con
       la misma forma que S2.1.
       *Hecho*: los diez riesgos con estado y prueba; los que dependen de S2.4 (límites) cerrados con él.
+      *Estado*: la tabla está, con estado; faltan las pruebas enlazadas.
 - [ ] **S2.3 Escaneo en el CI generado.**
       - SAST: CodeQL (Java y, si hay, TS) o Semgrep con reglas de Java/Spring; SARIF a code scanning.
       - SCA: OWASP Dependency-Check o Trivy (fs) sobre las dependencias; umbral: ningún CVSS ≥ 7 sin
@@ -406,6 +424,10 @@ fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
         (compose), con un fichero de reglas aceptadas y su motivo, como el `.zap/rules.tsv` de modux.
       *Hecho*: un proyecto recién generado desde cada ejemplo pasa los seis pasos sin excepciones; una
       dependencia vulnerable, un secreto o una cabecera quitada a propósito rompen el paso correspondiente.
+      *Estado*: SBOM y gitleaks, hechos en los dos sitios (gitleaks con un secreto plantado que tiene que
+      cazar). Trivy (config y fs) y ZAP (baseline + API scan contra `ipaas/reservas` arrancado):
+      `generated-quality/security/`, en un job apagado hasta la versión de seguridad; luego, al CI generado.
+      SAST (CodeQL/Semgrep) en el CI generado: pendiente.
 - [ ] **S2.4 Valores seguros por defecto.** Cabeceras (CSP, HSTS, `X-Content-Type-Options`,
       `Referrer-Policy`, `frame-ancestors`), CORS cerrado salvo orígenes declarados en el modelo, límites de
       peticiones por cliente y tamaño máximo de cuerpo, errores sin trazas, actuator restringido.
@@ -432,12 +454,20 @@ fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
       quita del ruleset con su motivo).
       *Hecho*: 0 hallazgos en lo generado de todos los ejemplos; introducir un patrón prohibido en una
       plantilla rompe el CI de modux.
+      *Estado*: SpotBugs, Checkstyle y PMD desde la línea de comandos (sin tocar los pom generados) con una
+      línea base por regla que solo baja (`generated-quality/java/baseline.json`, 688 al empezar): subir
+      cualquier cuenta rompe el CI de modux. Falta bajarla a 0, Error Prone, y la pasada de seguridad (Find
+      Security Bugs, reglas de seguridad de PMD) tras la versión de seguridad. En el CI generado, SpotBugs y
+      Checkstyle informan sin romper.
 - [ ] **S3.3 ArchUnit generado desde el modelo.** Tests que salen de los bounded contexts, los módulos y
       las capas (hexagonal: dominio sin dependencias de infraestructura, solo los ACLs hablan con los
       gateways, ningún contexto usa clases de otro salvo por su API o sus eventos, la zona custom solo
       implementa los puertos que le tocan).
       *Hecho*: un import prohibido metido a mano en un proyecto generado rompe su build con el nombre de
       la regla y del bounded context.
+      *Estado*: hecho, como programa de un fichero (`ArchitectureCheck.java`) que lee los contextos de los
+      paquetes, no del modelo; rompe el CI (no el `mvn verify`) con regla y contexto; 0 violaciones en los
+      ejemplos y una prueba con una dependencia prohibida que tiene que cazar.
 - [ ] **S3.4 TypeScript.** Para todo TS generado: `strict: true` y ESLint (typescript-eslint
       recommended + reglas de seguridad) sin avisos.
       *Hecho*: `tsc --noEmit` y ESLint pasan con 0 avisos en lo generado de los ejemplos.
@@ -448,6 +478,9 @@ fila por herramienta y servicio, con el valor, el umbral y el enlace al informe.
       que el CI generado.
       *Hecho*: el job es obligatorio en las PRs que tocan plantillas o el generador, y una regresión
       deliberada en una plantilla lo pone en rojo.
+      *Estado*: el workflow existe y corre en cada PR. Hacerlo obligatorio (protección de rama) es cosa del
+      dueño. Tres ejemplos que hoy no compilan (`saga/tienda`, `cqrs/ventaswrite`, `hla-booking/reservas`)
+      quedan fuera del análisis Java hasta que se arreglen.
 - [ ] **S4.2 Scorecards.** Las filas de S1–S3 entran en las scorecards del catálogo (calidad del
       contrato, seguridad, calidad del código, arquitectura) con su umbral; un servicio por debajo se ve
       en rojo en la app del catálogo y en Backstage.
