@@ -103,11 +103,15 @@ Each service is a Maven project with one module per bounded context, one that st
 │       │   ├── vo/                       # Value objects shared by the context
 │       │   └── shared/                   # Money, date ranges, business date
 │       ├── application/
-│       │   ├── usecases/                 # Create / update / delete, and your use cases
+│       │   ├── usecases/{useCase}/       # Create / update / delete, and your use cases
+│       │   │   ├── {UseCase}Command.java # What is asked for
+│       │   │   ├── {UseCase}UseCase.java # Its handler: handle(command)
+│       │   │   └── {UseCase}Result.java  # What it answers, when it answers something
 │       │   ├── sagas/                    # Processes that span several steps
 │       │   ├── rules/                    # Business rules that can change while it runs
 │       │   ├── mappers/                  # Conversions between models
-│       │   ├── query/                    # Query services and DTOs
+│       │   ├── query/                    # Reads: {Aggregate}QueryService
+│       │   │   └── dto/                  # What they return: {Aggregate}Dto, {Aggregate}Row
 │       │   └── out/                      # Ports: repositories, gateways, messaging
 │       └── infra/
 │           ├── in/                       # What comes in: ui, rest, grpc, soap, mcp, async, scheduler
