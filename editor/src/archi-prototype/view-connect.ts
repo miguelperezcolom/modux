@@ -5,7 +5,7 @@
  */
 import type { ModuxCommand } from '../commands.js';
 import type { ModelFieldRef, ModuxModel } from '../model.js';
-import { catalogEntries } from './catalog.js';
+import { catalogEntries, operationSteps } from './catalog.js';
 import { t, type MessageKey } from '../i18n/index.js';
 import { fireFrom, listFrom, screenFor, showModel } from './page-content.js';
 import { flatMenu } from './view-lines.js';
@@ -19,7 +19,7 @@ const isTextField = (f: ModelFieldRef) => !f.ref && !['integer', 'number', 'mone
 export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd, run: (c: ModuxCommand) => void,
   newId: (prefix: string) => string = (p) => `${p}-${Date.now()}`): ConnectChoice[] {
   const out: ConnectChoice[] = [];
-  const contexts = m.boundedContexts;
+  const contexts = m.boundedContexts, placed = operationSteps(m);
   const sets = {
     model: m.models, enum: m.enums, app: m.uiApps, page: m.pages, mockup: m.mockups, shell: m.uiShells, service: m.services,
     url: m.urls, module: m.modules, contentType: m.contentTypes, contentStore: m.contentStores, group: m.buttonGroups, code: m.customCodes,
@@ -38,7 +38,8 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     ucStep: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].flatMap((u) => u.steps ?? []),
     field: (m.models ?? []).flatMap((x) => x.fields ?? []), mapping: m.modelMappings,
     gateway: m.gateways, gatewayOperation: (m.gateways ?? []).flatMap((g) => g.operations ?? []),
-    operation: (m.aggregates ?? []).flatMap((a) => a.operations ?? []), external: m.externalSystems, table: (m.externalSystems ?? []).flatMap((x) => x.tables ?? []),
+    operation: (m.aggregates ?? []).flatMap((a) => a.operations ?? []), opStep: placed.map((x) => x.step), workflowGateway: m.workflowGateways,
+    domainService: contexts.flatMap((c) => c.domainServices ?? []), serviceOperation: contexts.flatMap((c) => c.domainServices ?? []).flatMap((d) => d.operations ?? []), external: m.externalSystems, table: (m.externalSystems ?? []).flatMap((x) => x.tables ?? []),
     // whether a context has them yet or not
     domainEvent: catalogEntries(m).filter((e) => e.renameType === 'domain-event'),
     readModel: catalogEntries(m).filter((e) => e.renameType === 'read-model'),
@@ -219,6 +220,22 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   }
   if (directed('ucStep', 'ucStep') && src.id !== tgt.id && useCaseOf(src.id) === useCaseOf(tgt.id))
     offer('step-order', 'archi.connect.then', src, tgt, { kind: 'order-use-case-step', useCaseId: useCaseOf(src.id), id: tgt.id, afterId: src.id });
+  // what an operation does: an aggregate only touches what is its own, a domain service has no state
+  const opStep = (step: ConnectEnd, target: ConnectEnd, key: MessageKey, id = 'step-target', reads?: boolean) =>
+    offer(id, key, step, target, { kind: 'set-operation-step-target', id: step.id, targetId: target.id, ...(reads ? { reads } : {}) });
+  const stepAt = (id: string) => placed.find((x) => x.step.id === id)!;
+  if ((p = pair('opStep', 'domainEvent'))) opStep(p[0], p[1], 'archi.connect.publishes');
+  if ((p = pair('opStep', 'operation')) && stepAt(p[0].id).operation.id !== p[1].id) opStep(p[0], p[1], 'archi.connect.callsIt');
+  if ((p = pair('opStep', 'field')) && m.models?.find((x) => x.id === stepAt(p![0].id).modelId)?.fields?.some((f) => f.id === p![1].id)) opStep(p[0], p[1], 'archi.connect.sets');
+  if ((p = pair('opStep', 'mapping')) && !stepAt(p[0].id).aggregate) opStep(p[0], p[1], 'archi.connect.applies');
+  for (const kind of ['domainService', 'serviceOperation'])
+    if ((p = pair('opStep', kind)) && !stepAt(p[0].id).aggregate && stepAt(p[0].id).operation.id !== p[1].id) opStep(p[0], p[1], 'archi.connect.callsIt');
+  if ((p = pair('opStep', 'aggregate')) && !stepAt(p[0].id).aggregate) {
+    opStep(p[0], p[1], 'archi.connect.saves');
+    opStep(p[0], p[1], 'archi.connect.reads', 'step-reads', true);
+  }
+  if (directed('opStep', 'opStep') && src.id !== tgt.id && stepAt(src.id).ownerId === stepAt(tgt.id).ownerId && stepAt(src.id).branch === stepAt(tgt.id).branch)
+    offer('step-order', 'archi.connect.then', src, tgt, { kind: 'order-operation-step', id: tgt.id, afterId: src.id });
   if (directed('field', 'field') && src.id !== tgt.id) offer('map-field', 'archi.connect.maps', src, tgt, { kind: 'map-field', sourceId: src.id, targetId: tgt.id, mappingId: newId('mapping') });
   if (directed('model', 'mapping')) offer('mapping-from', 'archi.connect.input', tgt, src, set('modelMappings', tgt.id, 'sourceModelId', src.id));
   if (directed('mapping', 'model')) offer('mapping-to', 'archi.connect.output', src, tgt, set('modelMappings', src.id, 'targetModelId', tgt.id));
@@ -251,6 +268,8 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     const workflow = m.workflows!.find((w) => [src.id, tgt.id].every((id) => (w.steps ?? []).some((s) => s.id === id)));
     if (workflow) offer('step-order', 'archi.connect.then', src, tgt, { kind: 'add-workflow-dependency', workflowId: workflow.id, id: tgt.id, dependsOnStepId: src.id });
   }
+  if (src.id !== tgt.id && (directed('step', 'workflowGateway') || directed('workflowGateway', 'step') || directed('workflowGateway', 'workflowGateway') || directed('workflowGateway', 'workflow')))
+    offer('step-order', 'archi.connect.then', src, tgt, { kind: 'add-workflow-link', sourceId: src.id, targetId: tgt.id });
   if ((p = pair('step', 'useCase'))) {
     offer('step-use-case', 'archi.connect.doneBy', p[0], p[1], ofStep(p[0].id, 'targetUseCaseId', p[1].id));
     offer('step-undo', 'archi.connect.undoneBy', p[0], p[1], ofStep(p[0].id, 'compensationUseCaseId', p[1].id));

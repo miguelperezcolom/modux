@@ -9,6 +9,7 @@
  */
 
 import { nested, type Element, type ModelStore } from '../store.js';
+import { OPERATION_OWNERS } from './operation-steps.js';
 import { CommandError, type Handler } from '../spec.js';
 import { t, type MessageKey } from '../../i18n/index.js';
 
@@ -17,11 +18,13 @@ const AGGREGATE_STEPS = ['CallAggregateOperation', 'SaveAggregate'];
 
 export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
   'add-operation': (store, command) => {
-    const aggregate = mustGet(store, 'aggregates', command.aggregateId, 'store.kind.aggregate');
+    // a domain service has them too
+    const type = OPERATION_OWNERS.find((x) => store.has(x, String(command.aggregateId))) ?? 'aggregates';
+    const owner = mustGet(store, type, command.aggregateId, 'store.kind.aggregate');
     const id = String(command.id);
-    const operations = nested(aggregate.operations);
+    const operations = nested(owner.operations);
     if (operations.some((o) => o.id === id)) return;
-    store.patch('aggregates', aggregate.id, {
+    store.patch(type, owner.id, {
       operations: [...operations, { id, name: command.name, type: 'CUSTOM' }],
     });
   },
@@ -29,7 +32,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
   /** What a custom operation does: the spec of its hook in the developer-owned module. */
   'set-operation-intent': (store, command) => {
     const id = String(command.id);
-    const owner = store.findOwner(['aggregates'], 'operations', id);
+    const owner = store.findOwner(OPERATION_OWNERS, 'operations', id);
     if (!owner) throw new CommandError(t('store.unknown.operation', { id: id }));
     const text = String(command.intent ?? '').trim();
     store.patch(owner.type, owner.element.id, {
@@ -39,7 +42,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
 
   'remove-operation': (store, command) => {
     const id = String(command.id);
-    const owner = store.findOwner(['aggregates'], 'operations', id);
+    const owner = store.findOwner(OPERATION_OWNERS, 'operations', id);
     if (!owner) return;
     store.patch(owner.type, owner.element.id, {
       operations: nested(owner.element.operations).filter((o) => o.id !== id),

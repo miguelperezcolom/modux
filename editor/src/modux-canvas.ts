@@ -182,6 +182,8 @@ export const SYMBOLS: Record<string, ReturnType<typeof svg>> = {
   // An operation: a rounded «play/gear» — a behaviour with input→output.
   operation: svg`<circle cx="6" cy="6" r="2.4"></circle>
     <path d="M6 0.8 V2.6 M6 9.4 V11.2 M0.8 6 H2.6 M9.4 6 H11.2" stroke-linecap="round"></path>`,
+  fork: svg`<path d="M0.5 6 H4 L8 2 H11 M4 6 L8 10 H11"></path>`,
+  join: svg`<path d="M1 2 H4 L8 6 H11.5 M1 10 H4 L8 6"></path>`,
   flow: svg`<path d="M0.5 6 H8"></path><path d="M5.5 2.5 L9.5 6 L5.5 9.5"></path>`,
   process: svg`<path d="M0.5 3 H7 V0.8 L11.5 6 L7 11.2 V9 H0.5 Z"></path>`,
   person: svg`<circle cx="6" cy="3.2" r="2.4"></circle>

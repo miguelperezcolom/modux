@@ -32,7 +32,10 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   // Orquestación
   workflow: 'BusinessProcess',
   'workflow-step': 'ApplicationProcess',
+  'workflow-split': 'Junction',
+  'workflow-join': 'Junction',
   'use-case-step': 'ApplicationProcess',
+  'operation-step': 'ApplicationProcess',
   'model-field': 'DataObject',
   'model-mapping': 'ApplicationFunction',
   gateway: 'ApplicationInterface',

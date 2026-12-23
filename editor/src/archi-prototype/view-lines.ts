@@ -11,6 +11,7 @@ import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef } from '../model.js';
 import { language, t } from '../i18n/index.js';
 import { flatContent, setNode, stopFiring } from './page-content.js';
+import { operationSteps } from './catalog.js';
 
 export interface ModelLine {
   id: string;
@@ -123,6 +124,14 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('step-uses', s.gatewayOperationId, s.id, 'serving', { remove });
     line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
   }
+  for (const { step: s, modelId } of operationSteps(m)) {
+    const remove: ModuxCommand = { kind: 'set-operation-step-target', id: s.id, targetId: null };
+    line('step-does', s.id, s.domainEventId, 'triggering', { remove });
+    line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
+    if (!s.operationId) line('step-does', s.domainServiceId, s.id, 'serving', { remove });
+    line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
+    if (s.type === 'SetField') line('step-sets', s.id, m.models?.find((x) => x.id === modelId)?.fields?.find((f) => f.name === s.fieldName)?.id, 'access', { label: t('archi.edge.sets'), remove });
+  }
   for (const g of m.gateways ?? []) for (const o of g.operations ?? []) {
     const clearOp = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'gateways', id: g.id, path: ['operations', o.id, field], value: undefined });
     line('gw-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: clearOp('inputModelId') });
@@ -206,6 +215,12 @@ export function modelLines(m: ModuxModel): ModelLine[] {
       for (const before of s.dependsOnStepIds ?? [])
         line('wf-order', before, s.id, 'triggering', { remove: { kind: 'remove-workflow-dependency', workflowId: w.id, id: s.id, dependsOnStepId: before } as ModuxCommand });
     }
+  }
+  // where a flow splits and where it comes together again; a branch says when it is taken
+  for (const g of m.workflowGateways ?? []) {
+    const link = (sourceId: string, targetId: string): ModuxCommand => ({ kind: 'remove-workflow-link', sourceId, targetId });
+    for (const id of g.sourceIds ?? []) line('wf-link', id, g.id, 'triggering', { remove: link(id, g.id) });
+    for (const id of g.targetIds ?? []) line('wf-link', g.id, id, 'triggering', { label: g.branchConditions?.find((c) => c.targetId === id)?.expression, remove: link(g.id, id) });
   }
   for (const p of m.processes ?? []) {
     line('process-trigger', p.triggerAggregateId, p.id, 'triggering', { label: p.triggerEvent });
@@ -333,6 +348,7 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
   for (const w of m.workflows ?? []) for (const s of w.steps ?? []) out.set(s.id, w.id);
   for (const g of m.gateways ?? []) for (const o of g.operations ?? []) out.set(o.id, g.id);
+  for (const { step, ownerId } of operationSteps(m)) out.set(step.id, ownerId);
   for (const x of m.models ?? []) for (const f of x.fields ?? []) out.set(f.id, x.id);
   for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) out.set(s.id, u.id);
   return out;

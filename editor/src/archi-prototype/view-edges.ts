@@ -7,7 +7,7 @@ import { flatContent } from './page-content.js';
 import type { ModuxModel, UseCaseRef } from '../model.js';
 import type { SceneEdge } from '../scene.js';
 import { t } from '../i18n/index.js';
-import { catalogEntries } from './catalog.js';
+import { allOperations, catalogEntries } from './catalog.js';
 import { REL_NOTATION } from './magic.js';
 import { containerOf, flatMenu, modelLines } from './view-lines.js';
 
@@ -134,7 +134,7 @@ export function relatedTo(m: ModuxModel, id: string): { sources: string[]; targe
   const all = new Map(catalogEntries(m).map((e) => [e.id, null]));
   const sources = new Set<string>(), targets = new Set<string>();
   // what it is made of is not something else it is related to
-  const pieces = new Set(catalogEntries(m).filter((e) => ['model-field', 'use-case-step', 'gateway-operation'].includes(e.kind) && e.ownerId === id).map((e) => e.id));
+  const pieces = new Set(catalogEntries(m).filter((e) => ['model-field', 'use-case-step', 'operation-step', 'gateway-operation'].includes(e.kind) && e.ownerId === id).map((e) => e.id));
   for (const e of viewEdges(m, all)) {
     // the type of one of its fields is
     if (e.id.startsWith('field:') && pieces.has(e.sourceId)) { targets.add(e.targetId); continue; }
@@ -166,6 +166,10 @@ export function detailRows(m: ModuxModel, id: string): string[] {
   if (agg) return [...fieldRows(m, agg.modelId), ...(agg.operations ?? []).map((o) => `${o.name}()`)];
   const ent = find(m.entities);
   if (ent) return fieldRows(m, ent.modelId);
+  const op = allOperations(m).find((x) => x.op.id === id)?.op;
+  if (op) return (op.steps ?? []).map((s, i) => `${i + 1}. ${s.name || s.type || s.id}`);
+  const rule = [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])].flatMap((x) => x.invariants ?? []).find((x) => x.id === id);
+  if (rule) return rule.expression ? [rule.expression] : [];
   const list = find(m.enums);
   if (list) return (list.values ?? []).map((v) => v.name);
   const flag = find(m.featureSwitches);

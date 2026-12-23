@@ -30,7 +30,7 @@ export class Browsing {
     const page = await this.browser.newPage({ viewport, locale: 'en' });
     page.setDefaultTimeout(5000);
     const editor = new Editor(page);
-    await page.goto(`${this.server.resolvedUrls!.local[0]}archi-plugin-harness.html`);
+    await page.goto(`${this.server.resolvedUrls!.local[0]}archi-plugin-harness.html`, { timeout: 60_000 }); // the first load compiles the editor
     await page.locator('archi-shell .palette').waitFor();
     return editor;
   }

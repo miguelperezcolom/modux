@@ -19,7 +19,7 @@ import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import { whereUsed, type Use } from '../store/where-used.js';
-import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
+import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
 import { snapValue } from '../snap.js';
@@ -76,6 +76,7 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'value-object', defaultName: 'Value object', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'invariant', defaultName: 'Invariante', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'operation', defaultName: 'Operación', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'operation-step', defaultName: 'Paso de operación', layer: 'behavior', w: ARCHI_W, h: PIECE_H, group: 'domain' },
   { kind: 'enum', defaultName: 'Enumerado', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'read-model', defaultName: 'Read model', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
   { kind: 'model', defaultName: 'Modelo', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
@@ -97,6 +98,8 @@ const ELEMENT_TOOLS: ElementTool[] = [
   { kind: 'person', defaultName: 'Actor', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
   { kind: 'workflow', defaultName: 'Workflow', layer: 'orchestration', w: 240, h: 130, container: true, group: 'orchestration' },
   { kind: 'workflow-step', defaultName: 'Paso', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'workflow-split', defaultName: 'Bifurcación', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'workflow-join', defaultName: 'Unión', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
   { kind: 'etl-flow', defaultName: 'Flujo ETL', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
   { kind: 'api', defaultName: 'API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
   { kind: 'api-operation', defaultName: 'Operación API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
@@ -152,7 +155,7 @@ const TOOL_LABEL_KEY: Record<string, MessageKey> = {
   'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', operation: 'archi.element.operation', 'query-operation': 'archi.element.queryOperation', enum: 'archi.kind.enum', subscription: 'archi.kind.subscription', 'read-model': 'archi.element.readModel',
   policy: 'archi.element.policy', event: 'archi.element.event', usecase: 'archi.element.useCase',
   service: 'archi.element.service', person: 'archi.element.actor', workflow: 'archi.element.workflow',
-  'workflow-step': 'archi.element.workflowStep', 'use-case-step': 'archi.element.useCaseStep', 'model-field': 'archi.element.modelField',
+  'workflow-step': 'archi.element.workflowStep', 'workflow-split': 'archi.element.workflowSplit', 'workflow-join': 'archi.element.workflowJoin', 'use-case-step': 'archi.element.useCaseStep', 'operation-step': 'archi.element.operationStep', 'model-field': 'archi.element.modelField',
   gateway: 'archi.kind.gateway', 'gateway-operation': 'archi.element.gatewayOperation', 'model-mapping': 'archi.element.modelMapping', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
   'api-operation': 'archi.element.apiOperation', system: 'archi.kind.system', 'proxy-api': 'archi.element.proxyApi',
   'integration-event': 'archi.element.integrationEvent', 'event-aggregation': 'archi.element.eventAggregation', 'external-system': 'archi.element.externalSystem', 'external-table': 'archi.element.externalTable',
@@ -180,9 +183,9 @@ const KIND_LAYER: Record<string, LayerKey> = {
   component: 'context', area: 'context', system: 'context',
   event: 'event',
   operation: 'behavior', 'query-operation': 'behavior', usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
-  workflow: 'orchestration', 'workflow-step': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
+  workflow: 'orchestration', 'workflow-step': 'orchestration', 'workflow-split': 'orchestration', 'workflow-join': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
   api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', 'event-aggregation': 'api', notification: 'api',
-  gateway: 'external', 'gateway-operation': 'external', 'use-case-step': 'behavior', 'model-field': 'domain', 'model-mapping': 'domain',
+  gateway: 'external', 'gateway-operation': 'external', 'use-case-step': 'behavior', 'operation-step': 'behavior', 'model-field': 'domain', 'model-mapping': 'domain',
   'external-system': 'external', 'external-table': 'external', 'identity-provider': 'external',
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
   'ui-app': 'ui', page: 'ui', 'menu-item': 'ui', ui: 'ui', 'ui-shell': 'ui', mockup: 'ui', 'button-group': 'ui',
@@ -216,6 +219,8 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   usecase: (id, name) => ({ kind: 'add-use-case', id, name }),
   policy: (id, name) => ({ kind: 'add-use-case', id, name, policy: true }),
   workflow: (id, name) => ({ kind: 'add-workflow', id, name }),
+  'workflow-split': (id, name) => ({ kind: 'add-workflow-gateway', id, name, stepType: 'SPLIT' }),
+  'workflow-join': (id, name) => ({ kind: 'add-workflow-gateway', id, name, stepType: 'JOIN' }),
   'etl-flow': (id, name) => ({ kind: 'add-etl-flow', id, name }),
   api: (id, name) => ({ kind: 'add-api', id, name }),
   'proxy-api': (id, name) => ({ kind: 'add-proxy-api', id, name }),
@@ -273,7 +278,9 @@ const BOUND_NEST: Partial<Record<string, { in: string[]; inside?: boolean; stack
   'use-case-step': { in: ['usecase', 'policy'], stacked: true, add: (id, name, useCaseId) => ({ kind: 'add-use-case-step', useCaseId, id, name }) },
   'gateway-operation': { in: ['gateway'], stacked: true, add: (id, name, gatewayId) => ({ kind: 'add-piece', type: 'gateways', id: gatewayId, list: 'operations', piece: { id, name } }) },
   'external-table': { in: ['external-system'], inside: true, add: (id, name, boundedContextId) => ({ kind: 'add-external-table', id, name, boundedContextId }) },
-  operation: { in: ['aggregate'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
+  // on a step that decides or repeats: what is done when it holds, or with each one
+  'operation-step': { in: ['operation', 'operation-step'], stacked: true, add: (id, name, ownerId) => ({ kind: 'add-operation-step', ownerId, id, name }) },
+  operation: { in: ['aggregate', 'service'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
 };
 
 /** Kinds the model has no place for outside a bounded context: they are minted where they are dropped. */
@@ -1239,7 +1246,9 @@ export class ArchiShell extends LitElement {
       const name = toolLabel(el);
       const concept = conceptOfKind(el.kind);
       const nest = BOUND_NEST[el.kind];
-      const parent = nest && this.scene.nodes.find((n) => nest.in.includes(n.kind) && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8);
+      // the smallest one: a step inside a decision, not the operation around both
+      const parent = nest && this.scene.nodes.filter((n) => nest.in.includes(n.kind) && (n.kind !== 'operation-step' || holdsSteps(this.model!, n.id)) && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8)
+        .sort((a, b) => a.w * a.h - b.w * b.h)[0];
       // an API operation cannot wait for its API; an invariant or an operation can
       if (!parent && nest && !BOUND_CREATE[el.kind]) {
         this.flash(el.kind === 'api-operation' ? t('archi.toast.dropOperationOnApi') : el.kind === 'workflow-step' ? t('archi.toast.dropStepOnWorkflow') : el.kind === 'query-operation' ? t('archi.toast.dropQueryOnService') : t('archi.toast.dropInside', { element: name }));
@@ -1257,8 +1266,18 @@ export class ArchiShell extends LitElement {
           const y0 = Math.max(top + 34, ...holds.map((mem) => mem.y + mem.h / 2 + 4)), h = Math.max(box.h, y0 + el.h + 8 - top);
           w = box.w - 16;
           at = { x: box.x, y: y0 + el.h / 2 };
-          // its top edge stays where it was
-          members = members.map((mem) => (mem.id === parent.id ? { ...mem, h, y: top + h / 2 } : mem));
+          // its top edge stays where it was, and so for whatever it is inside of; what was below moves down
+          const around = new Map(catalogEntries(this.model!).map((e) => [e.id, e.ownerId]));
+          const grow = (id: string, by: number) => {
+            const grown = members.find((mem) => mem.id === id);
+            if (!grown || by <= 0) return;
+            const bottom = grown.y + grown.h / 2, holder = members.find((mem) => mem.id === around.get(id));
+            const inside = holder && around.has(id) && Math.abs(grown.x - holder.x) < holder.w / 2 && Math.abs(grown.y - holder.y) < holder.h / 2 && BOUND_NEST[this.catalogById().get(id)?.kind ?? '']?.stacked;
+            members = members.map((mem) => (mem.id === id ? { ...mem, h: mem.h + by, y: mem.y + by / 2 }
+              : inside && mem.id !== holder.id && mem.y - mem.h / 2 >= bottom - 1 && mem.y < holder.y + holder.h / 2 && Math.abs(mem.x - holder.x) < holder.w / 2 ? { ...mem, y: mem.y + by } : mem));
+            if (inside) grow(holder.id, by);
+          };
+          grow(parent.id, h - box.h);
         }
         this.view = { members: [...members, { id, ...at, w, h: el.h }] };
         this.emit('view-changed', { view: this.view });

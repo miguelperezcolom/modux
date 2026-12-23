@@ -27,8 +27,11 @@ import type {
   DomainServiceRef,
   EntityRef,
   FlowRef,
+  InvariantRef,
   ModelFieldRef,
   ModuxModel,
+  OperationRef,
+  OperationStepRef,
   ReadModelRef,
   UseCaseRef,
   ValueObjectRef,
@@ -116,7 +119,7 @@ export function project(store: ModelStore): ModuxModel {
         ...(str(f.contentTypeId) ? { contentTypeId: str(f.contentTypeId) } : {}),
         ...(fieldRef(f) ? { ref: fieldRef(f) } : {}),
         ...(f.collection === true ? { collection: true } : {}),
-        ...((Array.isArray(f.validations) ? (f.validations as Element[]) : []).some((v) => REQUIRED.has(String(v.type))) ? { required: true } : {}),
+        ...validations(f),
       })),
     })),
     contentTypes: store.all('contentTypes').map((c) => ({
@@ -276,7 +279,7 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
     applicationEvents: store.all('applicationEvents').filter(owns).map(named) as ApplicationEventRef[],
     integrationEvents: store.all('integrationEvents').filter(owns)
       .map((e) => ({ ...named(e), sourceDomainEventId: str(e.sourceDomainEventId), payloadModelId: str(e.payloadModelId) })) as ApplicationEventRef[],
-    domainServices: store.all('domainServices').filter(owns).map(named) as DomainServiceRef[],
+    domainServices: store.all('domainServices').filter(owns).map((d): DomainServiceRef => ({ ...named(d), operations: operations(d) })),
     readModels: store.all('readModels').filter(owns).map((rm) => ({
       id: rm.id,
       name: name(rm),
@@ -338,9 +341,24 @@ const aggregate = (agg: Element, owner: OwnerIndex): AggregateRef => ({
   name: name(agg),
   boundedContextId: owner.of.get(agg.id) ?? '',
   modelId: str(agg.modelId),
-  invariants: nestedNamed(agg.invariants),
-  operations: (Array.isArray(agg.operations) ? (agg.operations as Element[]) : [])
-    .map((o) => ({ id: o.id, name: name(o), intent: str(o.intent) })),
+  invariants: invariants(agg),
+  operations: operations(agg),
+});
+
+const operations = (owner: Element): OperationRef[] => (Array.isArray(owner.operations) ? (owner.operations as Element[]) : [])
+  .map((o) => ({ id: o.id, name: name(o), intent: str(o.intent), ...(Array.isArray(o.steps) && o.steps.length ? { steps: operationSteps(o.steps) } : {}) }));
+
+const operationSteps = (steps: unknown): OperationStepRef[] => (Array.isArray(steps) ? (steps as Element[]) : []).map((s) => ({
+  id: s.id, name: name(s), type: str(s.type), intent: str(s.intent),
+  aggregateId: str(s.aggregateId), operationId: str(s.operationId), domainEventId: str(s.domainEventId),
+  modelMappingId: str(s.modelMappingId), domainServiceId: str(s.domainServiceId),
+  fieldName: str(s.fieldName), value: str(s.value), condition: str(s.condition), collection: str(s.collection), itemVar: str(s.itemVar),
+  then: operationSteps(s.then), else: operationSteps(s.else), body: operationSteps(s.body),
+}));
+
+const invariants = (owner: Element): InvariantRef[] => (Array.isArray(owner.invariants) ? (owner.invariants as Element[]) : []).map((i) => {
+  const [first] = (Array.isArray(i.conditions) ? (i.conditions as Element[]) : []);
+  return { id: i.id, name: name(i), expression: str(first?.expression), errorMessage: str(first?.errorMessage) };
 });
 
 const entity = (ent: Element): EntityRef => ({
@@ -348,7 +366,7 @@ const entity = (ent: Element): EntityRef => ({
   name: name(ent),
   aggregateId: str(ent.parentAggregateId) ?? '',
   modelId: str(ent.modelId),
-  invariants: nestedNamed(ent.invariants),
+  invariants: invariants(ent),
 });
 
 const valueObject = (vo: Element, owner: OwnerIndex): ValueObjectRef => ({
@@ -356,10 +374,15 @@ const valueObject = (vo: Element, owner: OwnerIndex): ValueObjectRef => ({
   name: name(vo),
   aggregateId: owner.voAgg.get(vo.id) ?? '',
   type: str(vo.type),
-  invariants: nestedNamed(vo.invariants),
+  invariants: invariants(vo),
 });
 
 const REQUIRED = new Set(['NotNull', 'NotEmpty', 'NotBlank']);
+function validations(f: Element): Pick<ModelFieldRef, 'required' | 'validations'> {
+  const all = Array.isArray(f.validations) ? (f.validations as Element[]) : [], rest = all.filter((v) => !REQUIRED.has(String(v.type)));
+  return { ...(rest.length < all.length ? { required: true } : {}),
+    ...(rest.length ? { validations: rest.map((v) => ({ type: String(v.type), ...(str(v.params) ? { params: str(v.params) } : {}) })) } : {}) };
+}
 
 /** What a field refers to, when it is not a basic type. */
 function fieldRef(f: Element): NonNullable<ModelFieldRef['ref']> | undefined {

@@ -8,6 +8,7 @@
  * Ported from `UiEditorCommands`.
  */
 
+import { fieldRenamed } from './operation-steps.js';
 import { nested, type Element, type ModelStore } from '../store.js';
 import { add, CommandError, type Handler } from '../spec.js';
 import { t, type MessageKey } from '../../i18n/index.js';
@@ -131,6 +132,19 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
     });
   },
 
+  /** A rule about the value of a field (how long, how much, what it looks like), or its detail when it already has it. */
+  'set-model-field-validation': (store, command) => {
+    patchField(store, command, (field) => {
+      const validations = nested(field.validations), old = validations.find((v) => v.type === command.type);
+      const params = String(command.params ?? '').trim() || undefined;
+      return { validations: old ? validations.map((v) => (v === old ? { ...v, params } : v))
+        : [...validations, { id: `${field.id}-${String(command.type).toLowerCase()}`, type: command.type, ...(params ? { params } : {}) }] };
+    });
+  },
+  'remove-model-field-validation': (store, command) => {
+    patchField(store, command, (field) => ({ validations: nested(field.validations).filter((v) => v.type !== command.type) }));
+  },
+
   'set-model-field-collection': (store, command) => {
     patchField(store, command, () => ({ collection: command.collection === true }));
   },
@@ -141,15 +155,9 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
    * their own commands, and clearing them here would silently undo them.
    */
   'set-model-field': (store, command) => {
-    // a text search names the fields it looks in: it follows them
     const before = nested(store.get('models', String(command.modelId))?.fields).find((f) => f.id === command.fieldId)?.name;
     if (before && !blank(command.name) && command.name !== before)
-      for (const q of store.all('queryServices')) {
-        const operations = nested(q.operations);
-        const looks = (o: (typeof operations)[number]) => o.outputModelId === command.modelId && nested(o.searchFields).some((x) => x.field === before);
-        if (operations.some(looks)) store.patch('queryServices', q.id, { operations: operations.map((o) =>
-          looks(o) ? { ...o, searchFields: nested(o.searchFields).map((x) => (x.field === before ? { ...x, field: command.name } : x)) } : o) });
-      }
+      fieldRenamed(store, String(command.modelId), String(before), String(command.name));
     patchField(store, command, (field) => ({
       name: blank(command.name) ? field.name : command.name,
       type: blank(command.type) ? field.type : command.type,

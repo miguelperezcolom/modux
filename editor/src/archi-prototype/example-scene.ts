@@ -72,7 +72,7 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   'value-object': 'value-object', invariant: 'shield', 'read-model': 'readmodel', policy: 'usecase',
   event: 'am-event', usecase: 'am-function', person: 'am-actor', service: 'am-service',
   // High-level constructs (reuse existing glyphs).
-  workflow: 'process', 'workflow-step': 'gear', 'use-case-step': 'gear', 'model-field': 'field', 'gateway-operation': 'gear', 'external-table': 'am-object', 'model-mapping': 'flow', 'etl-flow': 'flow',
+  workflow: 'process', 'workflow-step': 'gear', 'workflow-split': 'fork', 'workflow-join': 'join', 'use-case-step': 'gear', 'operation-step': 'gear', 'model-field': 'field', 'gateway-operation': 'gear', 'external-table': 'am-object', 'model-mapping': 'flow', 'etl-flow': 'flow',
   api: 'interface', 'api-operation': 'gear', 'proxy-api': 'interface', 'integration-event': 'event',
   'external-system': 'component', 'identity-provider': 'key',
   'ai-agent': 'robot', 'mcp-gateway': 'plug', rag: 'lens',

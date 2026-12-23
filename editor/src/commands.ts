@@ -935,6 +935,15 @@ export type ModuxCommand =
   | { kind: 'set-query-search-field'; queryServiceId: string; id: string; field: string; on: boolean }
   | { kind: 'set-use-case-step-target'; useCaseId: string; id: string; targetId: string | null; reads?: boolean }
   | { kind: 'order-use-case-step'; useCaseId: string; id: string; afterId: string }
+  /** `ownerId`: the operation, or the step it is inside of. */
+  | { kind: 'add-operation-step'; ownerId: string; id: string; name: string; branch?: 'then' | 'else' }
+  | { kind: 'remove-operation-step'; id: string }
+  | { kind: 'set-operation-step-target'; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-operation-step'; id: string; afterId: string }
+  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string }
+  | { kind: 'set-operation-step-branch'; id: string; branch: 'then' | 'else' }
+  | { kind: 'set-model-field-validation'; modelId: string; fieldId: string; type: string; params?: string }
+  | { kind: 'remove-model-field-validation'; modelId: string; fieldId: string; type: string }
   | { kind: 'map-field'; sourceId: string; targetId: string; mappingId: string }
   | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
   | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }

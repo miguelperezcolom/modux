@@ -80,6 +80,7 @@ export interface ApplicationEventRef {
 export interface DomainServiceRef {
   id: string;
   name: string;
+  operations?: OperationRef[];
 }
 
 export interface ReadModelRef {
@@ -533,6 +534,29 @@ export interface OperationRef {
   outputModelId?: string;
   /** Custom operation: what it does (the spec of its hook). */
   intent?: string;
+  /** Its body, one step after another. */
+  steps?: OperationStepRef[];
+}
+
+/** A step of an operation. A decision or a loop holds others. */
+export interface OperationStepRef {
+  id: string;
+  name: string;
+  type?: string;
+  intent?: string;
+  aggregateId?: string;
+  operationId?: string;
+  domainEventId?: string;
+  modelMappingId?: string;
+  domainServiceId?: string;
+  fieldName?: string;
+  value?: string;
+  condition?: string;
+  collection?: string;
+  itemVar?: string;
+  then?: OperationStepRef[];
+  else?: OperationStepRef[];
+  body?: OperationStepRef[];
 }
 
 export interface AggregateRef {
@@ -932,6 +956,8 @@ export interface ModelFieldRef {
   contentTypeId?: string;
   required?: boolean;
   collection?: boolean;
+  /** The rules about its value, besides being required. */
+  validations?: { type: string; params?: string }[];
   /** What it refers to, when it is not a basic type. */
   ref?: { kind: 'model' | 'enum' | 'value-object' | 'entity'; id: string };
 }

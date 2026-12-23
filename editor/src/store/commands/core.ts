@@ -11,7 +11,7 @@
  * - There is no "current project" to look up: a repository is one project.
  */
 
-import { asList, type Element, type ModelStore } from '../store.js';
+import { asList, nested, type Element, type ModelStore } from '../store.js';
 import {
   add,
   addNested,
@@ -296,14 +296,14 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     patch: (invariant, command) => {
       const expression = String(command.expression ?? '').trim();
       const errorMessage = String(command.errorMessage ?? '').trim();
-      const blank = !expression && !errorMessage;
+      // its first condition; what else it says (whether it is written by hand, the others) stays
+      const [first, ...others] = nested(invariant.conditions);
       return {
-        conditions: blank ? [] : [{
-          id: `${invariant.id}-cond`,
+        conditions: !expression && !errorMessage ? others : [{
+          ...(first ?? { id: `${invariant.id}-cond` }),
           expression: command.expression ?? null,
-          warning: false,
           errorMessage: command.errorMessage ?? null,
-        }],
+        }, ...others],
       };
     },
   }),
