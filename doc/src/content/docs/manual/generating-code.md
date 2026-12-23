@@ -56,7 +56,7 @@ For each aggregate, Modux:
 
 1. Processes the aggregate definition and all its fields, operations, events, and invariants
 2. Renders each Freemarker template with the aggregate's data model
-3. Formats the output using **Google Java Format**
+3. Tidies the Java it writes: braces always, no unused imports. With a JVM that lets it (`--add-exports jdk.compiler/…`, as the development server does), it also formats it with **Google Java Format**
 4. Writes each file to the correct location within the output directory
 
 ## Generated project structure

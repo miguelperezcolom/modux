@@ -55,7 +55,7 @@ public class ${remote.className}RestClient implements ${remote.className}Client 
      */
     static ${project.packageName}.application.BusinessRuleException rejected(org.springframework.http.client.ClientHttpResponse response)
             throws java.io.IOException {
-        var body = new String(response.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        var body = org.springframework.util.StreamUtils.copyToString(response.getBody(), java.nio.charset.StandardCharsets.UTF_8);
         var detail = java.util.regex.Pattern.compile("\"detail\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(body);
         var message = detail.find() ? unescape(detail.group(1))
                 : body.isBlank() ? "${remote.service} <#if uiEs>rechazó la petición<#else>rejected the request</#if> (" + response.getStatusCode().value() + ")" : body;

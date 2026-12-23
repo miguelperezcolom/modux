@@ -6,7 +6,7 @@ services:
 modules:
 - {id: "mod-almacen", name: "Almacen", boundedContextId: "almacen", main: true}
 boundedContexts:
-- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado"]}
+- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-recibir", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado"]}
 enums:
 - {id: "estado", name: "Estado", values: [{id: "ACTIVO", name: "ACTIVO"}, {id: "BAJO", name: "BAJO"}, {id: "AGOTADO", name: "AGOTADO"}]}
 models:
@@ -20,6 +20,20 @@ models:
   - {id: "f-estado", name: "estado", enumId: "estado"}
   - {id: "f-revisar", name: "revisarEl", basicType: true, type: "date"}
   - {id: "f-motivo", name: "motivo", basicType: true, type: "string"}
+  - {id: "f-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
+- id: "m-lote"
+  name: "Lote"
+  fields:
+  - {id: "l-codigo", name: "codigo", basicType: true, type: "string"}
+  - {id: "l-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "l-coste", name: "coste", basicType: true, type: "money"}
+  - {id: "l-caduca", name: "caduca", basicType: true, type: "date"}
+- {id: "m-recibir", name: "RecibirInput", fields: [{id: "rc-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}]}
+- id: "m-recibir-cmd"
+  name: "RecibirCommandModel"
+  fields:
+  - {id: "rk-id", name: "articuloId", basicType: true, type: "string"}
+  - {id: "rk-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
 - id: "m-retirar"
   name: "RetirarInput"
   fields:
@@ -67,6 +81,24 @@ aggregates:
         - {id: "s11", name: "marcar", type: "SetField", fieldName: "estado", value: "BAJO"}
       else:
       - {id: "s12", name: "activar", type: "SetField", fieldName: "estado", value: "ACTIVO"}
+  - id: "op-recibir"
+    name: "recibir"
+    type: "CUSTOM"
+    inputModelId: "m-recibir"
+    steps:
+    - {id: "g1", name: "quedarse los lotes", type: "SetField", fieldName: "lotes", value: "input.lotes"}
+    - {id: "g2", name: "empezar de cero", type: "SetField", fieldName: "unidades", value: "0"}
+    - {id: "g3", name: "sin valor", type: "SetField", fieldName: "valor", value: "0"}
+    - id: "g4"
+      name: "cada lote"
+      type: "ForEach"
+      collection: "lotes"
+      itemVar: "lote"
+      body:
+      - {id: "g5", name: "sin caducar", type: "CheckPrecondition", condition: "lote.caduca > today"}
+      - {id: "g6", name: "sumar", type: "SetField", fieldName: "unidades", value: "unidades + lote.unidades"}
+      - {id: "g7", name: "valorar", type: "SetField", fieldName: "valor", value: "valor + lote.coste * lote.unidades"}
+      - {id: "g8", name: "etiquetar", type: "Custom", intent: "Imprime la etiqueta del lote"}
   - id: "op-archivar"
     name: "archivar"
     type: "CUSTOM"
@@ -84,6 +116,14 @@ useCases:
   - {id: "u1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
   - {id: "u2", name: "retirar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-retirar"}
   - {id: "u3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
+- id: "uc-recibir"
+  name: "RecibirLotes"
+  exposedAsRest: true
+  inputModelId: "m-recibir-cmd"
+  steps:
+  - {id: "w1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "w2", name: "recibir", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-recibir"}
+  - {id: "w3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
 - id: "uc-archivar"
   name: "ArchivarArticulo"
   exposedAsRest: true

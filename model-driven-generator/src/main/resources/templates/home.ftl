@@ -4,10 +4,10 @@ package ${project.packageName}.infra.in.ui;
 import io.mateu.uidl.annotations.Menu;
 import io.mateu.uidl.annotations.Title;
 import io.mateu.uidl.annotations.UI;
+import io.mateu.uidl.data.Text;
 <#if idp??>
 import io.mateu.uidl.data.Anchor;
 import io.mateu.uidl.data.Popover;
-import io.mateu.uidl.data.Text;
 import io.mateu.uidl.data.VerticalLayout;
 import io.mateu.uidl.fluent.Component;
 import io.mateu.uidl.interfaces.HttpRequest;

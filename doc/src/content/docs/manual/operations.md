@@ -112,14 +112,31 @@ left as a method to write in the custom module.
 | `SetField` | The field takes its `value`; without one, what the operation receives with the name of the field |
 | `If` | Its `condition`, with the steps of `then` and `else`. Unlike in a rule, an ordering with an empty side does not hold: without a total, `total > 1000` goes through `else` |
 | `PublishDomainEvent` | The use case that runs the operation sends the event once the aggregate is saved. In a branch, only when the operation went through it |
-| `ForEach` | The loop; what it goes through (`collection`) is a method to write |
+| `ForEach` | Its `body`, once per element of the list its `collection` names: a list of models of the aggregate (`lines`) or of the input (`input.lines`), or one inside the element of an outer loop. What each element has is named after `itemVar`: `line.quantity` |
 | `Custom`, `CallAggregateOperation` | A method to write; its `intent` says what it has to do |
 
 A `value` is a literal, a field of the aggregate, `input.<field>`, `today`, a value of an enumeration
 (`SOLD_OUT`) or sums, subtractions and products of those (`price * units`, `today + 7`, `'n-' + code`).
+A list of the aggregate takes a whole list of the same model (`input.lines`).
 If something it uses is empty, the result is empty. A division is not translated, because how it
 rounds is a decision: that step, like any condition or value outside these languages, becomes a
 method to write.
+
+An order that adds up its lines, and refuses the ones without units:
+
+```yaml
+steps:
+- {id: "s1", name: "keep the lines", type: SetField, fieldName: "lines", value: "input.lines"}
+- {id: "s2", name: "start from zero", type: SetField, fieldName: "total", value: "0"}
+- id: "s3"
+  name: "each line"
+  type: ForEach
+  collection: "lines"
+  itemVar: "line"
+  body:
+  - {id: "s4", name: "There are units", type: CheckPrecondition, condition: "line.quantity > 0"}
+  - {id: "s5", name: "add up", type: SetField, fieldName: "total", value: "total + line.price * line.quantity"}
+```
 
 In the graphical editor, drop an **Operation step** on the operation, or on a step that decides or
 repeats to put it inside. A line to a field, to an event or to another operation says what it does.

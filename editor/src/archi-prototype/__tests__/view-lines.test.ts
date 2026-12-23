@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ModuxCommand } from '../../commands.js';
 import type { ModuxModel } from '../../model.js';
+import { t } from '../../i18n/index.js';
 import { apply } from '../../store/apply.js';
 import { project } from '../../store/project.js';
 import { ModelStore } from '../../store/store.js';
@@ -293,9 +294,9 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     run(s, { kind: 'add-external-table', id: 'invoices', name: 'INVOICES', boundedContextId: 'bank' } as ModuxCommand, { kind: 'add-element', type: 'projections', id: 'proj', name: 'Invoices' });
     trace(s, 'proj', 'invoices', 'projection-table');
     expect(s.get('projections', 'proj')!.sourceExternalTableId).toBe('invoices');
-    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: 'entera, cada minuto' }]);
+    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: t('archi.edge.readsWhole') }]);
     run(s, { kind: 'set-element-field', type: 'externalSystems', id: 'bank', path: ['tables', 'invoices', 'changeCapture'], value: 'POSTGRES' });
-    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: 'cada cambio, cuando ocurre' }]);
+    expect(between(project(s), 'proj', 'invoices')).toMatchObject([{ label: t('archi.edge.captures') }]);
   });
 
   it('an app lists and edits an aggregate from its menu', () => {

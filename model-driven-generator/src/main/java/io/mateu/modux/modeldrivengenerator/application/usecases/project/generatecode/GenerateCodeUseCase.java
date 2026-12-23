@@ -1330,7 +1330,12 @@ public class GenerateCodeUseCase {
                 boolean executable = OperationBodyDesugar.hasModeledBody(operationEntity);
                 model.put("executable", executable);
                 if (executable) {
-                    model.put("executableBody", executableBodyModel(operationEntity, aggregate, boundedContext, packageOf(project, boundedContext)));
+                    var body = executableBodyModel(operationEntity, aggregate, boundedContext, packageOf(project, boundedContext));
+                    model.put("executableBody", body);
+                    if (Boolean.TRUE.equals(body.get("readsLists"))) {
+                        createFile(boundedContextDir, model, "list-item.ftl",
+                                "src/main/java/" + boundedContextPackageDir + "/domain/ListItem.java");
+                    }
                 }
 
                 createFile(boundedContextDir, model, "custom-operation.ftl",
@@ -9639,8 +9644,61 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + project.packageName().replace(".", "/") + "/custom/Default" + typeName + ".java");
     }
 
-    /** What the body of an operation can name, how each thing is read, and the date the business is on. */
-    private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today, String arguments) {}
+    /**
+     * What the body of an operation can name, how each thing is read, and the date the business is on.
+     * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
+     * what each element is.
+     */
+    private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
+            String arguments, Map<String, String> lists, Map<String, String> listModels, String contextPackage) {
+
+        BodyScope with(Map<String, String> moreOperands, Map<String, String> moreLists, Map<String, String> moreModels) {
+            var operands = new HashMap<>(this.operands);
+            var lists = new HashMap<>(this.lists);
+            var models = new HashMap<>(this.listModels);
+            operands.putAll(moreOperands);
+            lists.putAll(moreLists);
+            models.putAll(moreModels);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, lists, models, contextPackage);
+        }
+    }
+
+    /** A list of models, which is kept as JSON text. */
+    private static boolean isListOfModels(ModelFieldEntity f) {
+        return (f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection())) && !blank(f.modelId());
+    }
+
+    /** The same, with what one element of that list says at hand under the name the loop gives it. */
+    private BodyScope inside(BodyScope scope, String list, String itemVar) {
+        var operands = new HashMap<String, String>();
+        var lists = new HashMap<String, String>();
+        var models = new HashMap<>(Map.of(itemVar, scope.listModels().get(list)));
+        for (var f : fieldsOf(scope.listModels().get(list))) {
+            var name = itemVar + "." + f.name();
+            if (isListOfModels(f)) {
+                lists.put(name, itemVar + ".text(\"" + f.name() + "\")");
+                models.put(name, f.modelId());
+            } else if (f.basicType() || !blank(f.enumId())) {
+                var type = f.basicType() ? mapFieldDataType(f.type()) : "string";
+                var reader = switch (type) {
+                    case "integer", "decimal", "bool", "date", "time", "datetime" -> type;
+                    default -> "text";
+                };
+                operands.put(name, (reader.equals("text") ? "string" : type) + "|" + itemVar + "." + reader + "(\"" + f.name() + "\")");
+            }
+        }
+        return scope.with(operands, lists, models);
+    }
+
+    private static boolean readsLists(List<Map<String, Object>> steps) {
+        return steps.stream().anyMatch(s -> s.containsKey("readsList")
+                || java.util.stream.Stream.of("then", "elseBranch", "body").anyMatch(b -> s.get(b) != null && readsLists(asSteps(s.get(b)))));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> asSteps(Object steps) {
+        return (List<Map<String, Object>>) steps;
+    }
 
     /**
      * The executable-body model of an operation with an explicit modeled body (operation-body.md
@@ -9655,7 +9713,7 @@ public class GenerateCodeUseCase {
         var scope = bodyScope(operation, aggregate, boundedContext, contextPackage);
         // «execute» is the operation itself
         var body = executableSteps(operation.steps(), List.of(), hooks, new HashSet<>(java.util.Set.of("execute")), scope);
-        return Map.of("body", body, "hooks", new ArrayList<>(hooks.values()));
+        return Map.of("body", body, "hooks", new ArrayList<>(hooks.values()), "readsLists", readsLists(body));
     }
 
     private String packageOf(ProjectEntity project, BoundedContextEntity boundedContext) {
@@ -9693,12 +9751,31 @@ public class GenerateCodeUseCase {
             setters.put(name, accessor);
         }
         operands.putAll(featureOperands(boundedContext));
-        return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input.isEmpty() ? "context" : "context, input");
+        var lists = new HashMap<String, String>();
+        var listModels = new HashMap<String, String>();
+        for (var f : input) if (isListOfModels(f)) {
+            for (var name : List.of("input." + f.name(), f.name())) {
+                lists.put(name, "input." + f.name() + "()");
+                listModels.put(name, f.modelId());
+            }
+        }
+        for (var f : fieldsOf(aggregate.modelId())) if (isListOfModels(f)) {
+            lists.put(f.name(), "context." + f.name() + "()");
+            listModels.put(f.name(), f.modelId());
+        }
+        return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input.isEmpty() ? "context" : "context, input",
+                lists, listModels, contextPackage);
     }
 
     /** What a SetField puts in its field: the value it says or, when it says none, what is received with that name. */
     private java.util.Optional<String> setterCall(OperationStepEntity step, BodyScope scope) {
         var type = scope.fieldTypes().get(step.fieldName());
+        // a whole list, for another of the same
+        var list = blank(step.value()) ? "input." + step.fieldName() : step.value().trim();
+        if (scope.lists().containsKey(list) && scope.listModels().get(list).equals(scope.listModels().get(step.fieldName()))
+                && scope.lists().get(step.fieldName()).startsWith("context.")) {
+            return java.util.Optional.of("context." + step.fieldName() + "(" + scope.lists().get(list) + ");");
+        }
         if (type == null) return java.util.Optional.empty();
         var value = blank(step.value()) ? "input." + step.fieldName() : step.value();
         return ValueExpression.toJava(value, type, scope.operands(), scope.today())
@@ -9709,6 +9786,8 @@ public class GenerateCodeUseCase {
             List<String> loopVars, Map<String, Map<String, Object>> hooks, java.util.Set<String> usedNames, BodyScope scope) {
         if (steps == null || steps.isEmpty()) return List.of();
         var out = new ArrayList<Map<String, Object>>();
+        // what a hook is given of each loop it is in
+        var params = loopVars.stream().map(v -> (scope.listModels().containsKey(v) ? scope.contextPackage() + ".domain.ListItem " : "Object ") + v).toList();
         for (var step : steps) {
             var type = step.type();
             var name = uniqueHookName(step, usedNames);
@@ -9720,7 +9799,7 @@ public class GenerateCodeUseCase {
                 var condition = type == UseCaseStepType.If
                         ? InvariantExpression.decisionToJava(step.condition(), scope.operands(), scope.today())
                         : InvariantExpression.toJava(step.condition(), scope.operands(), scope.today());
-                if (condition.isEmpty()) registerHook(hooks, name, "boolean", loopVars, blank(step.condition()) ? step.intent() : step.condition());
+                if (condition.isEmpty()) registerHook(hooks, name, "boolean", params, blank(step.condition()) ? step.intent() : step.condition());
                 node.put("java", condition.orElse(call));
                 if (type == UseCaseStepType.CheckPrecondition) {
                     node.put("render", "precondition");
@@ -9734,14 +9813,17 @@ public class GenerateCodeUseCase {
                 }
             } else if (type == UseCaseStepType.ForEach) {
                 node.put("render", "foreach");
-                registerHook(hooks, name, "Iterable<Object>", loopVars, step.collection());
-                node.put("java", call);
                 var itemVar = (step.itemVar() == null || step.itemVar().isBlank())
                         ? "item" + (loopVars.size() + 1) : sanitizeIdentifier(step.itemVar());
                 node.put("itemVar", itemVar);
                 var inner = new ArrayList<>(loopVars);
                 inner.add(itemVar);
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, scope));
+                var list = step.collection() == null ? "" : step.collection().trim();
+                var known = scope.lists().get(list);
+                if (known == null) registerHook(hooks, name, "Iterable<Object>", params, step.collection());
+                else node.put("readsList", true);
+                node.put("java", known == null ? call : scope.contextPackage() + ".domain.ListItem.of(" + known + ")");
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar)));
             } else {
                 node.put("render", "call");
                 var written = type == UseCaseStepType.SetField ? setterCall(step, scope)
@@ -9750,7 +9832,7 @@ public class GenerateCodeUseCase {
                         : java.util.Optional.<String>empty();
                 // what the model does not say completely is a typed hook: inlining a text nobody
                 // understood would not compile
-                if (written.isEmpty()) registerHook(hooks, name, "void", loopVars,
+                if (written.isEmpty()) registerHook(hooks, name, "void", params,
                         !blank(step.intent()) ? step.intent() : step.fieldName() == null ? null : step.fieldName() + " = " + (blank(step.value()) ? "…" : step.value()));
                 node.put("java", written.orElse(call + ";"));
             }

@@ -35,6 +35,9 @@ final class JavaTidy {
 
     private static final Pattern IMPORT = Pattern.compile("(?m)^import\\s+(?:static\\s+)?[\\w.]+?\\.(\\w+|\\*)\\s*;[ \\t]*\\R");
 
+    /** Text between quotes, which names nothing. */
+    private static final Pattern TEXT = Pattern.compile("(?s:\"\"\".*?\"\"\")|'(?:\\\\.|[^'\\\\])'|\"(?:\\\\.|[^\"\\\\\\n])*\"");
+
     private JavaTidy() {
     }
 
@@ -43,11 +46,11 @@ final class JavaTidy {
     }
 
     static String withoutUnusedImports(String source) {
-        var code = IMPORT.matcher(source).replaceAll("");
+        var code = TEXT.matcher(IMPORT.matcher(source).replaceAll("")).replaceAll("\"\"");
         var seen = new LinkedHashSet<String>();
         return IMPORT.matcher(source).replaceAll(found -> {
             var name = found.group(1);
-            var used = name.equals("*") || Pattern.compile("(?<![\\w$])" + name + "(?![\\w$])").matcher(code).find();
+            var used = name.equals("*") || Pattern.compile("(?<![\\w$.])" + name + "(?![\\w$])").matcher(code).find();
             return used && seen.add(found.group().strip()) ? java.util.regex.Matcher.quoteReplacement(found.group()) : "";
         });
     }

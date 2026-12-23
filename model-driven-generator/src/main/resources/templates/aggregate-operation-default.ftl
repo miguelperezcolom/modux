@@ -59,7 +59,7 @@ public class Default${operation.name?cap_first}${aggregate.name}Operation implem
 <#if h.what??>
     /** ${h.what} */
 </#if>
-    public ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, ${operation.name?cap_first}${aggregate.name}Operation.Input input</#if><#list h.params as p>, Object ${p}</#list>) {
+    public ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, ${operation.name?cap_first}${aggregate.name}Operation.Input input</#if><#list h.params as p>, ${p}</#list>) {
         // Tip: `mvn modux:ai-complete` implements this hook from the model.
         throw new UnsupportedOperationException("<#if uiEs>Pendiente de escribir<#else>Not written yet</#if>: ${h.name}<#if h.what??> (${h.what?j_string})</#if>");
     }

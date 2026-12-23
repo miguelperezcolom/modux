@@ -60,6 +60,17 @@ class OperationBodiesGenerationTest {
     }
 
     @Test
+    void a_list_is_gone_through_and_each_element_is_read_as_what_it_is() throws Exception {
+        assertThat(file("RecibirArticuloOperation.java"))
+                .contains("for (var lote : com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes())) {")
+                .contains("lote.date(\"caduca\") == null ||")
+                .contains("context.unidades() + lote.integer(\"unidades\")")
+                .contains("java.math.BigDecimal.valueOf(lote.integer(\"unidades\"))")
+                .contains("context.lotes(input.lotes());", "etiquetar(context, input, lote);", "domain.ListItem lote) {");
+        assertThat(file("ListItem.java")).contains("public record ListItem(");
+    }
+
+    @Test
     void what_it_does_not_say_is_a_hook() throws Exception {
         assertThat(file("ArchivarArticuloOperation.java")).contains("limpiar(context);", "default void limpiar(ArticuloOperationContext context) {");
         assertThat(file("DefaultArchivarArticuloOperation.java"))

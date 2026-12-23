@@ -69,7 +69,7 @@ public interface ${operationName?cap_first}${aggregate.name}Operation {
 <#list executableBody.hooks as h>
 
     /** <#if h.what??>${h.what}<#else>A step the model names and does not describe</#if>. Written by hand, in the custom module. */
-    default ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, Input input</#if><#list h.params as p>, Object ${p}</#list>) {
+    default ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, Input input</#if><#list h.params as p>, ${p}</#list>) {
         throw new UnsupportedOperationException("${h.name}");
     }
 </#list>

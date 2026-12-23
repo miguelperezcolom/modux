@@ -80,19 +80,20 @@ class JavaTidyTest {
                 import static java.util.Map.entry;
 
                 /** Like a {@link Set}. */
-                class A { List<String> a = b(entry("a", "Optional2")); }
+                class A { List<String> a = b(entry("Optional", java.util.Map.of())); }
                 """, JavaTidy.withoutUnusedImports("""
                 package a;
 
                 import java.util.List;
                 import java.util.List;
+                import java.util.Map;
                 import java.util.Optional;
                 import java.util.Set;
                 import java.util.function.*;
                 import static java.util.Map.entry;
 
                 /** Like a {@link Set}. */
-                class A { List<String> a = b(entry("a", "Optional2")); }
+                class A { List<String> a = b(entry("Optional", java.util.Map.of())); }
                 """));
     }
 }

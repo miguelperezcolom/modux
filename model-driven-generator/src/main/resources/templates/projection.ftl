@@ -34,16 +34,21 @@ public class ${className} {
     public Consumer<Message<String>> ${className?uncap_first}${handler.name?cap_first?replace("[^a-zA-Z0-9]","",'r')}() {
         return message -> {
             try {
+<#if handler.idField?? || handler.matchedFields?has_content>
                 var row = Payloads.row(message.getPayload());
 <#if handler.translate??>
                 var payload = ${handler.translate?replace("$", "row")};
 <#else>
                 var payload = row;
 </#if>
+</#if>
 <#if handler.idField??>
                 var id = Payloads.text(Payloads.get(payload, "${handler.idField}"));
-<#else>
+<#elseif handler.type == "Delete" || handler.type == "Update">
                 String id = null; // TODO: payload model has no basic field to use as id
+<#elseif !(appendOnly!false) && hasReadModel>
+                // nothing in what arrives says which row it is: each one adds its own
+                var id = java.util.UUID.randomUUID().toString();
 </#if>
 <#if handler.type == "Delete">
                 if (id != null) repository.deleteById(id);

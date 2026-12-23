@@ -51,7 +51,7 @@ public class ${className}KafkaPublisher implements ${className}Publisher {
                 var items = objectMapper.readTree(said.path(list).asText());
                 if (items.isContainerNode()) said.set(list, items);
             } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-                // it is not JSON: it goes as it is
+                said.put(list, said.path(list).asText()); // it is not JSON: it goes as it is
             }
         }
         return said;

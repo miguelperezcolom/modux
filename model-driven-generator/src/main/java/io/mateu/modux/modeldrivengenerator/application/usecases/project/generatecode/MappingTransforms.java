@@ -125,8 +125,8 @@ public final class MappingTransforms {
             case DEFAULT -> "(" + read + " == null" + (isText(sourceField.type()) ? " || " + read + ".isBlank()" : "")
                     + " ? " + constant(arg, targetType) + " : " + read + ")";
             case LOOKUP -> lookup(read, lookupTable(arg), targetType);
-            case UPPER -> nullSafe(read, "String.valueOf(" + read + ").toUpperCase()");
-            case LOWER -> nullSafe(read, "String.valueOf(" + read + ").toLowerCase()");
+            case UPPER -> nullSafe(read, "String.valueOf(" + read + ").toUpperCase(java.util.Locale.ROOT)");
+            case LOWER -> nullSafe(read, "String.valueOf(" + read + ").toLowerCase(java.util.Locale.ROOT)");
             case TRIM -> nullSafe(read, "String.valueOf(" + read + ").strip()");
         };
     }
@@ -183,7 +183,7 @@ public final class MappingTransforms {
                 case number, money -> "new java.math.BigDecimal(\"" + new java.math.BigDecimal(value.strip()).toPlainString() + "\")";
                 case bool -> {
                     if (!value.strip().equalsIgnoreCase("true") && !value.strip().equalsIgnoreCase("false")) yield null;
-                    yield value.strip().toLowerCase();
+                    yield value.strip().toLowerCase(java.util.Locale.ROOT);
                 }
                 case date -> "java.time.LocalDate.parse(\"" + java.time.LocalDate.parse(value.strip()) + "\")";
                 case dateTime -> "java.time.LocalDateTime.parse(\"" + java.time.LocalDateTime.parse(value.strip()) + "\")";
