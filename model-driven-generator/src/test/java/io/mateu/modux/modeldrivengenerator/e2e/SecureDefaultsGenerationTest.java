@@ -116,7 +116,9 @@ class SecureDefaultsGenerationTest {
             var security = flat(securityConfigOf(service));
             assertFalse(security.contains("\"/v1/**\", \"/error\""), security);
             assertFalse(security.matches(".*requestMatchers\\([^)]*\"/v1/\\*\\*\"[^)]*\\)\\.permitAll.*"), security);
-            assertTrue(security.contains(".securityMatcher(\"/mateu/**\", \"/*/mateu/**\", \"/mcp\", \"/mcp/**\", \"/v1/**\")"), security);
+            // the machine border: Mateu, MCP, the use cases' REST and the operations of the drawn APIs
+            assertTrue(security.contains(".securityMatcher(\"/mateu/**\", \"/*/mateu/**\", \"/mcp\", \"/mcp/**\""), security);
+            assertTrue(security.matches("(?s).*\\.securityMatcher\\([^)]*\"/v1/\\*\\*\"\\).*"), security);
             assertTrue(security.contains(".anyRequest().authenticated())"), security);
         }
     }
