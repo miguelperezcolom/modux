@@ -182,7 +182,7 @@ public class ${usecase.className}UseCase {
                         "${step.aggregate.name} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
 <#elseif step.type == "CallAggregateOperation" && step.aggregate?? && step.create??>
         <#-- a CREATE operation is the aggregate's factory; the events it registers go out after the save -->
-        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
+        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a?replace("{package}", project.packageName)?replace("{context}", project.packageName + "." + module.slug)}<#sep>, </#sep></#list>);
 <#elseif step.type == "CallAggregateOperation" && step.aggregate??>
 <#if step.plainCall??>
         <#-- a pure lifecycle transition: the aggregate guards and moves its own state -->
@@ -196,7 +196,7 @@ public class ${usecase.className}UseCase {
 </#if>
 <#elseif step.type == "SaveAggregate" && step.aggregate??>
 <#if step.create??>
-        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
+        var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a?replace("{package}", project.packageName)?replace("{context}", project.packageName + "." + module.slug)}<#sep>, </#sep></#list>);
 </#if>
 <#if !step.aggregateLoaded?? || !step.aggregateLoaded>
         ${step.aggregate.name} ${step.at?uncap_first} = null; // TODO: build ${step.aggregate.name} from command + gateway results

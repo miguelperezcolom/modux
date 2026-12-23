@@ -3673,7 +3673,9 @@ public class GenerateCodeUseCase {
         var args = new java.util.ArrayList<String>();
         for (var f : fieldsOf(aggregate.modelId())) {
             if ("id".equals(f.name())) continue;
-            var expr = f.basicType() ? exprFor(values, null, f.name()) : same(aggregate, f, values);
+            var enumerated = !f.basicType() && !blank(f.enumId()) && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection());
+            var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
+            if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
             if (expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
@@ -3683,6 +3685,13 @@ public class GenerateCodeUseCase {
         creation.put("var", uncapitalize(aggregate.name()));
         creation.put("args", args);
         return creation;
+    }
+
+    /** What came as text, as the enumeration the aggregate keeps it in; what is not one of its values is refused. */
+    private String oneOf(AggregateEntity aggregate, ModelFieldEntity f, String expr) {
+        // the template knows the packages
+        return "{package}.application.BusinessRuleException.oneOf({context}.domain.aggregates." + aggregate.name().toLowerCase() + ".vo." + capitalize(f.name())
+                + ".class, \"" + f.name() + "\", " + expr + ")";
     }
 
     /** A list of the same things, or the same thing held, in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
@@ -5409,7 +5418,7 @@ public class GenerateCodeUseCase {
                         case dateTime -> "java.time.LocalDateTime";
                         default -> "String";
                     };
-            return Map.<String, Object>of("name", f.basicType() || nested != null ? JavaNames.safe(f.name()) : f.name() + "Id", "type", type);
+            return Map.<String, Object>of("name", f.basicType() || nested != null || !blank(f.enumId()) ? JavaNames.safe(f.name()) : f.name() + "Id", "type", type);
         }).toList();
     }
 
@@ -5552,7 +5561,7 @@ public class GenerateCodeUseCase {
         } else {
             sf = ruleField(targeted.source(), rule.sourceFieldId());
             // a reference, or a list nobody goes into, is kept as text in the mapper's own records
-            var own = sf != null && !sf.basicType() && !entered.contains(targeted.source().id() + "." + sf.name())
+            var own = sf != null && !sf.basicType() && blank(sf.enumId()) && !entered.contains(targeted.source().id() + "." + sf.name())
                     && String.valueOf(types.get(targeted.source().id())).contains(".application.mappers.dto.");
             read = sf == null ? "null" : "source." + (own ? sf.name() + "Id" : JavaNames.safe(sf.name())) + "()";
         }

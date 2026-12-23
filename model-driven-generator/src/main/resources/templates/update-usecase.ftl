@@ -56,7 +56,7 @@ public class Update${aggregate.name}UseCase {
                 entity.get${field.name?cap_first}<#if field.type == "Entity">Id</#if>()<#sep>,</#sep>
     <#elseif field.type == "ValueObject">
         <#if field.isEnum>
-                (command.${field.name}() == null || command.${field.name}().isBlank() ? null : ${field.name?cap_first}.valueOf(command.${field.name}()))<#sep>,</#sep>
+                ${project.packageName}.application.BusinessRuleException.oneOf(${field.name?cap_first}.class, "${field.name}", command.${field.name}())<#sep>,</#sep>
         <#else>
                 new ${field.name?cap_first}(command.${field.name}())<#sep>,</#sep>
         </#if>

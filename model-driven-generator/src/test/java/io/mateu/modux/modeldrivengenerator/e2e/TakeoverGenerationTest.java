@@ -91,6 +91,23 @@ class TakeoverGenerationTest {
                 .extracting(LintFinding::message).anyMatch(m -> m.contains(expected));
     }
 
+    /** One of the customers can be created here too, when it is their turn: its type is one of a few. */
+    @Test
+    void a_field_of_an_enumeration_is_filled_from_the_command(@TempDir Path out) throws Exception {
+        var text = read(MODEL).replace("useCaseIds: [\"uc-alta\"]", "useCaseIds: [\"uc-alta\", \"uc-cliente\"]").replace("modelMappings:\n", """
+                - id: "uc-cliente"
+                  name: "AltaDeCliente"
+                  inputModelId: "model-cliente"
+                  steps:
+                  - {id: "s-cli", name: "Guardar", type: "SaveAggregate", aggregateId: "cliente"}
+                modelMappings:
+                """);
+        generate(out.resolve("out"), Files.writeString(out.resolve("model.yaml"), text));
+        assertThat(file(out, "AltaDeClienteUseCase.java")).contains("Cliente.of(command.codigo(),command.nombre(),",
+                ".BusinessRuleException.oneOf(com.ejemplos.relevo.tienda.domain.aggregates.cliente.vo.Tipo.class,\"tipo\",command.tipo())").doesNotContain("steps.");
+        assertThat(file(out, "BusinessRuleException.java")).contains("oneOf(Class<E>type,Stringfield,Objectvalue)", "throwinvalid(");
+    }
+
     @Test
     void without_a_key_nothing_is_generated(@TempDir Path out) throws Exception {
         var model = Files.writeString(out.resolve("model.yaml"), read(MODEL).replace("uniqueKeys: [[codigo]]", "uniqueKeys: []"));
