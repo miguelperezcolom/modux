@@ -697,7 +697,9 @@ public class GenerateCodeUseCase {
                     .map(id -> repository.findById(id, RoleEntity.class).map(RoleEntity::name).orElse(id)).distinct().toList());
             createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover");
             createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
-            createFile(boundedContextDir, takeoverModel, "takeover.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover/Takeover.java");
+            createFile(boundedContextDir, takeoverModel, "takeover.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover/TakeoverRegister.java");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/out");
+            createFile(boundedContextDir, takeoverModel, "takeover-port.ftl", "src/main/java/" + boundedContextPackageDir + "/application/out/Takeover.java");
             createFile(boundedContextDir, takeoverModel, "takeover-controller.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/TakeoverController.java");
         }
 
