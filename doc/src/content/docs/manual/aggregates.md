@@ -335,6 +335,26 @@ its APIs.
 
 A `Booking` aggregate with fields `reference`, `customer`, `startDate`, `endDate`, and a `status` enum generates all of the above artefacts, giving you a fully working CRUD application ready to customise.
 
+## Fields nobody types
+
+A field of the aggregate's model with `computed` is worked out from others of the same model:
+
+```yaml
+- {id: "h-back", name: "back", basicType: true, type: "date", computed: "start + days"}
+- {id: "h-price", name: "price", basicType: true, type: "number", computed: "days * pricePerDay"}
+```
+
+- It takes fields, numbers, texts, `+`, `-`, `*` and parentheses; a date plus or minus days, and the days
+  between two dates (`departure - arrival`). There is no division: how it rounds is a decision.
+- It can use other computed fields. The order does not matter.
+- If something it needs is empty, it is empty.
+- It is kept in the row and worked out again on every change, so it can be searched and sorted. It is
+  read-only in the forms, and a value that comes in a call is ignored.
+- It cannot use `today`: it would be wrong tomorrow.
+
+Whatever cannot be worked out is an error of the validation. Rows that were already there get theirs the
+next time they are saved.
+
 ## Who changed what
 
 `audited: true` writes down each change of an aggregate: who did it, when, and every field before and after.

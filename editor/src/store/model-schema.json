@@ -3189,6 +3189,9 @@
         "collection" : {
           "type" : "boolean"
         },
+        "computed" : {
+          "type" : "string"
+        },
         "contentTypeId" : {
           "type" : "string",
           "description" : "Reference to an existing 'contentType' id (referential integrity is checked by the linter).",

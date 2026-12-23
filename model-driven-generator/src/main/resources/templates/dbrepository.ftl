@@ -361,6 +361,13 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if (aggregate.counters![])?has_content>
         var countedBefore = before == null ? null : toDomain(before);
 </#if>
+<#if (aggregate.computedFields![])?has_content>
+        var whole = toDomain(entity);
+        whole.compute();
+<#list aggregate.computedFields as c>
+        entity.set${c.name?cap_first}(whole.get${c.name?cap_first}());
+</#list>
+</#if>
         var saved = repository.saveAndFlush(entity);
 <#list (aggregate.counters![]) as counter>
         ${counter.beanName}.apply(countedBefore, toDomain(saved));

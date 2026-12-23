@@ -275,7 +275,23 @@ private void checkFlow(String from) {
 }
 
 </#if>
+<#if (aggregate.computedFields![])?has_content>
+/** What nobody types: worked out from the rest, each one after those it needs. */
+public void compute() {
+<#list aggregate.computedFields as c>
+    // ${c.expression?replace("\n", " ")}
+    this.${c.name} = ${c.java};
+</#list>
+}
+
+</#if>
 private void checkInvariants() {
+<#if (aggregate.computedFields![])?has_content>
+<#if (aggregate.moneyFields![])?has_content>
+    normalizeMoney();
+</#if>
+    compute();
+</#if>
 <#if (aggregate.moneyFields![])?has_content>
     normalizeMoney();
 </#if>

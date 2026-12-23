@@ -86,8 +86,32 @@ public record ModelFieldEntity(
          * Required only while this condition holds (X-06), as {@code visibleWhen}: the form marks it
          * required and the domain refuses an empty value (400).
          */
-        String requiredWhen
+        String requiredWhen,
+        /**
+         * What it is worth, from other fields of the same model: {@code arrival + nights},
+         * {@code price * units}. Kept in the row and worked out again on every change; nobody types it.
+         */
+        String computed
 ) {
+
+    /** Whether nobody types it: it is worked out from other fields. */
+    
+    public boolean workedOut() {
+        return computed != null && !computed.isBlank();
+    }
+
+    /** The same field worked out that way. */
+    public ModelFieldEntity withComputed(String computed) {
+        return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
+                piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
+    }
+
+    /** The same field with everything of {@code other} that the older constructors do not take. */
+    public ModelFieldEntity carrying(ModelFieldEntity other) {
+        return withReferenceAggregateId(other.referenceAggregateId()).withCurrencyField(other.currencyField()).withContentTypeId(other.contentTypeId())
+                .withConditions(other.visibleWhen(), other.requiredWhen()).withComputed(other.computed());
+    }
 
     /** Backward-compatible constructor (pre-contentTypeId and pre-X-06 callers and stores). */
     public ModelFieldEntity(String id, String name, boolean basicType, FieldDataType type,
@@ -99,21 +123,21 @@ public record ModelFieldEntity(
                             String systemValue, String referenceAggregateId, String currencyField) {
         this(id, name, basicType, type, modelId, isEnum, enumId, validations, piiClassification,
                 anonymizationStrategy, label, priority, identifier, valueObjectId, entityId, collection, stereotype,
-                readOnly, systemValue, referenceAggregateId, currencyField, null, null, null);
+                readOnly, systemValue, referenceAggregateId, currencyField, null, null, null, null);
     }
 
     /** The same field holding that content type (what a save that does not model it carries over). */
     public ModelFieldEntity withContentTypeId(String contentTypeId) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** The same field kept as the JSON text of what it has inside. */
     public ModelFieldEntity asJsonText() {
         return new ModelFieldEntity(id, name, true, FieldDataType.array, null, false, null, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, null,
-                null, null, stereotype, readOnly, systemValue, null, currencyField, null, visibleWhen, requiredWhen);
+                null, null, stereotype, readOnly, systemValue, null, currencyField, null, visibleWhen, requiredWhen, computed);
     }
 
     /** Whether it holds a content: a file kept in a content store. */
@@ -126,7 +150,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withConditions(String visibleWhen, String requiredWhen) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** Backward-compatible constructor (pre-currencyField callers and stores). */
@@ -139,14 +163,14 @@ public record ModelFieldEntity(
                             String systemValue, String referenceAggregateId) {
         this(id, name, basicType, type, modelId, isEnum, enumId, validations, piiClassification,
                 anonymizationStrategy, label, priority, identifier, valueObjectId, entityId, collection, stereotype,
-                readOnly, systemValue, referenceAggregateId, null, null, null, null);
+                readOnly, systemValue, referenceAggregateId, null, null, null, null, null);
     }
 
     /** The same field with its amount's currency in that field (what a save that does not model it carries over). */
     public ModelFieldEntity withCurrencyField(String currencyField) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** Backward-compatible constructor (pre-referenceAggregateId callers and stores). */
@@ -166,7 +190,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withReferenceAggregateId(String referenceAggregateId) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** The values a field can take from the system. */
@@ -189,7 +213,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withSystemValue(String systemValue) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** Backward-compatible constructor (pre-readOnly callers and stores). */
@@ -207,7 +231,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withReadOnly(Boolean readOnly) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** Backward-compatible constructor (pre-stereotype callers and stores). */
@@ -225,7 +249,7 @@ public record ModelFieldEntity(
     public ModelFieldEntity withStereotype(FieldStereotype stereotype) {
         return new ModelFieldEntity(id, name, basicType, type, modelId, isEnum, enumId, validations,
                 piiClassification, anonymizationStrategy, label, priority, identifier, valueObjectId,
-                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen);
+                entityId, collection, stereotype, readOnly, systemValue, referenceAggregateId, currencyField, contentTypeId, visibleWhen, requiredWhen, computed);
     }
 
     /** Whether it holds a long text (formatted or not): stored as text, never varchar(255). */

@@ -3687,7 +3687,7 @@ public class GenerateCodeUseCase {
             var enumerated = !f.basicType() && !blank(f.enumId()) && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection());
             var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
-            if (expr == null && f.name().equals(stateField)) expr = "null";
+            if (f.workedOut() || expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
         }
@@ -9491,7 +9491,7 @@ public class GenerateCodeUseCase {
                                     .anyMatch(v -> List.of("NotNull", "NotEmpty", "NotBlank").contains(String.valueOf(v.type()))));
                             // kept by the system (a state, a number, who asked): read-only in the form,
                             // and the generic update keeps what is stored
-                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()));
+                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut());
                             fieldMap.put("label", f.label());
                             fieldMap.put("priority", f.priority());
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
@@ -9607,6 +9607,9 @@ public class GenerateCodeUseCase {
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
         map.put("counters", countersOf(aggregate));
         map.put("audited", isAudited(aggregate));
+        var computed = ComputedFields.of(fieldsOf(aggregate.modelId()));
+        if (!computed.errors().isEmpty()) throw new IllegalStateException(aggregate.name() + ": " + String.join(" ", computed.errors()));
+        map.put("computedFields", computed.fields().stream().map(c -> Map.of("name", c.name(), "expression", c.expression(), "java", c.java())).toList());
         map.put("personalFields", fieldsOf(aggregate.modelId()).stream().filter(f -> isPersonal(f, new HashSet<>())).map(ModelFieldEntity::name).toList());
         if (!isEventSourced(aggregate)) keptIn(aggregate).ifPresent(system -> map.put("kept", Map.of("system", system)));
 
