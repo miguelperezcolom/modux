@@ -1,0 +1,11 @@
+---
+id: api-crud-nota
+name: Nota API
+operations:
+- id: api-crud-nota-list
+  name: list
+  httpMethod: GET
+  path: "/nota"
+  targetQueryServiceId: qs-crud-nota
+  targetQueryOperationId: qs-crud-nota-list
+projectId: banca

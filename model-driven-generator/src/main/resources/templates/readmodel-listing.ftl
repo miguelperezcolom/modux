@@ -63,7 +63,7 @@ public class ${className}Listing extends Crud<
     private Row row(String key, List<${className}ReadModel> group) {
         return new Row(
 <#if grouping.lookupQueryService??>
-                names.getById(key).map(v -> String.valueOf(v.${grouping.lookupAccessor}())).orElse(key),
+                ${grouping.rowNames}.nameOf(key, k -> names.getById(k).map(v -> String.valueOf(v.${grouping.lookupAccessor}())).orElse(null)<#list grouping.lookupRoles![] as role>, "${jstr(role)}"</#list>),
 <#else>
                 key,
 </#if>

@@ -49,7 +49,10 @@ its `allowedRoles` are written by hand, list `SYSTEM` among them.
   shown for it there: whoever may not read its rows gets no choices, and sees the id instead of the name.
   The same holds wherever another aggregate's list, record, REST or MCP answer names one of those rows:
   every name goes through one generated class, `application/RowNames`, which shows it only to the
-  rows' roles (and to the system's own work).
+  rows' roles. The system's own work is no exception: it sees names only where SYSTEM is granted
+  the query (an agent's grant). A use case that copies a value of a restricted row into another
+  aggregate, an event or a notification shows it to whoever may read the copy: that is the model's
+  decision, not a read.
 - **Reads nobody restricts are open to every signed-in user.** A query that no role lists in
   `allowedQueryServiceIds`, and the CRUD screens of an aggregate whose rows no restricted query answers
   with, can be read by anyone who has signed in, whatever their roles. Restrict the queries that matter:

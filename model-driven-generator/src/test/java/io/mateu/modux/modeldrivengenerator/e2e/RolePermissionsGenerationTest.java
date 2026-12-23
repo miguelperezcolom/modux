@@ -127,6 +127,22 @@ class RolePermissionsGenerationTest {
     }
 
     @Test
+    void a_grant_of_the_aggregates_crud_query_counts_even_when_the_model_does_not_spell_it_out(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var tariffs = Files.readString(Path.of("src/test/resources/stores/money.yaml")) + """
+
+                roles:
+                - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-crud-agg-tariff"]}
+                """;
+        generate(dir, tariffs, "rental", out);
+        assertThat(file(out, "TariffCrudAdapter.java").split("Forbidden.unless\\(\"Jefe de ventas\"\\)", -1)).as("the list, a row and its form").hasSize(4);
+        // (validate refuses such a model anyway: the grant names a query that does not exist)
+        assertThat(findings(dir, tariffs)).anySatisfy(f -> {
+            assertThat(f.severity().name()).isEqualTo("ERROR");
+            assertThat(f.message()).contains("qs-crud-agg-tariff");
+        });
+    }
+
+    @Test
     void the_history_of_an_event_sourced_aggregate_asks_for_the_roles_of_its_rows(@TempDir Path out, @TempDir Path dir) throws Exception {
         var store = Path.of("src/test/resources/examples/entradas");
         try (var files = Files.walk(store)) {

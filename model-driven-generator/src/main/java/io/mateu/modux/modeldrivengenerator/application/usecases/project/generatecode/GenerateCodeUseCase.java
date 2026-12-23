@@ -1904,12 +1904,7 @@ public class GenerateCodeUseCase {
                 supplierModel.put("aggregateName", aggregate.name());
                 supplierModel.put("readModelName", rm.name());
                 // the names of restricted rows follow their restriction
-                var rowRoles = new java.util.LinkedHashSet<>(rolesOfRows(aggregate));
-                repository.findAllOfType(QueryServiceEntity.class).stream()
-                        .filter(qs -> qs.operations() != null && qs.operations().stream()
-                                .anyMatch(op -> readModelOf(op).map(r -> r.id().equals(rm.id())).orElse(false)))
-                        .forEach(qs -> rowRoles.addAll(rolesOfQuery(qs.id())));
-                supplierModel.put("rowRoles", List.copyOf(rowRoles));
+                supplierModel.put("rowRoles", rolesOfReadModelRows(rm, aggregate));
                 supplierModel.put("rowNames", project.packageName() + ".application.RowNames");
                 supplierModel.put("fieldName", field.name());
                 var dir = "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/suppliers/";
@@ -2073,6 +2068,19 @@ public class GenerateCodeUseCase {
      * numeric field. When the key names another aggregate ({@code conciertoId}) and this service
      * holds a view of it, the row shows that view's name instead of the bare id.
      */
+    /**
+     * The roles that may read the rows a read model keeps of an aggregate: those of the aggregate's
+     * own rows, plus those of every query that answers with the read model. Empty: open.
+     */
+    private List<String> rolesOfReadModelRows(ReadModelEntity rm, AggregateEntity aggregate) {
+        var rowRoles = new java.util.LinkedHashSet<>(rolesOfRows(aggregate));
+        repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> qs.operations() != null && qs.operations().stream()
+                        .anyMatch(op -> readModelOf(op).map(r -> r.id().equals(rm.id())).orElse(false)))
+                .forEach(qs -> rowRoles.addAll(rolesOfQuery(qs.id())));
+        return List.copyOf(rowRoles);
+    }
+
     private Map<String, Object> groupingOf(ProjectEntity project, ServiceEntity service, ReadModelEntity rm, String groupBy, List<ModelFieldEntity> fields) {
         var key = fields.stream().filter(f -> groupBy.equals(f.name())).findFirst()
                 .orElseThrow(() -> new IllegalArgumentException("Query groupBy '" + groupBy + "': the read model " + rm.name() + " has no such field"));
@@ -2118,6 +2126,10 @@ public class GenerateCodeUseCase {
                                 g.put("lookupQueryService", project.packageName() + "." + boundedContextSlug(e.getKey().name())
                                         + ".application.query." + otherClass + "ReadModelQueryService");
                                 g.put("lookupAccessor", nameField.name());
+                                // the group's name follows the restriction of the rows it names
+                                g.put("lookupRoles", repository.findById(other.aggregateId(), AggregateEntity.class)
+                                        .map(a -> rolesOfReadModelRows(other, a)).orElse(List.of()));
+                                g.put("rowNames", project.packageName() + ".application.RowNames");
                             });
                 });
         return g;
@@ -4869,11 +4881,13 @@ public class GenerateCodeUseCase {
                         .forEach(op -> crudQueries.add(op.targetQueryServiceId())));
         var contexts = repository.findAllOfType(BoundedContextEntity.class).stream()
                 .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregate.id())).map(BoundedContextEntity::id).toList();
-        return repository.findAllOfType(QueryServiceEntity.class).stream()
-                .filter(qs -> crudQueries.contains(qs.id())
-                        || aggregate.modelId() != null && contexts.contains(qs.boundedContextId()) && qs.operations() != null
+        // a grant of the aggregate's CRUD query counts whether or not the model spells that query out
+        var queries = new java.util.LinkedHashSet<>(crudQueries);
+        repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> aggregate.modelId() != null && contexts.contains(qs.boundedContextId()) && qs.operations() != null
                         && qs.operations().stream().anyMatch(op -> aggregate.modelId().equals(op.outputModelId()) && readModelOf(op).isEmpty()))
-                .flatMap(qs -> rolesOfQuery(qs.id()).stream()).distinct().toList();
+                .forEach(qs -> queries.add(qs.id()));
+        return queries.stream().flatMap(id -> rolesOfQuery(id).stream()).distinct().toList();
     }
 
     /**

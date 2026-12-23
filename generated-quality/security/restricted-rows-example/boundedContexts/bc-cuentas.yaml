@@ -1,0 +1,9 @@
+---
+id: bc-cuentas
+name: Cuentas
+subdomainType: CORE
+aggregateIds:
+- cuenta
+- nota
+- apunte
+projectId: banca

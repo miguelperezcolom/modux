@@ -488,7 +488,7 @@ class HighLevelPatternsTest {
         assertTrue(panel.contains("mapToLong(Number::longValue).sum()"), "entries add up: " + panel);
         assertTrue(panel.contains("reduce(java.math.BigDecimal.ZERO, java.math.BigDecimal::add)"), "revenue adds up: " + panel);
         // Analítica holds a view of Concierto too (one more line): the row names the concert
-        assertTrue(panel.contains("names.getById(key).map(v -> String.valueOf(v.artista()))"), panel);
+        assertTrue(panel.contains("RowNames.nameOf(key, k -> names.getById(k).map(v -> String.valueOf(v.artista()))"), panel);
     }
 
     private Optional<Path> file(String name, String under) throws Exception {

@@ -1,0 +1,9 @@
+---
+id: qs-crud-nota
+name: NotaQueries
+boundedContextId: bc-cuentas
+operations:
+- id: qs-crud-nota-list
+  name: list
+  cardinality: Page
+projectId: banca
