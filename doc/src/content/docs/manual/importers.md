@@ -1,6 +1,6 @@
 ---
 title: Importing Existing Specs
-description: Bootstrap your Modux model from OpenAPI, WSDL and AsyncAPI files
+description: Bootstrap your Modux model from OpenAPI, WSDL and AsyncAPI files, or from the tables of an existing database
 ---
 
 Instead of defining every gateway, operation, event and subscription by hand, Modux can read existing API contracts and write the model elements for you. The importers are goals of the [Maven plugin](/reference/maven-plugin/), run from the project that holds the model:
@@ -9,9 +9,35 @@ Instead of defining every gateway, operation, event and subscription by hand, Mo
 |---|---|---|
 | `import-api` | OpenAPI 3.x YAML / JSON, or WSDL 1.1 | A **first-class API** with its operations (+ typed models for OpenAPI) |
 | `import-openapi` | OpenAPI 3.x YAML / JSON | A **gateway** + its operations (something the system calls) |
+| `import-database` | A database that already exists | An **external system** with its tables, and a model for what a row of each one is |
 | `import-asyncapi` | AsyncAPI 2.x / 3.x YAML | Domain events + subscriptions of a bounded context (+ payload models) |
 
 All importers use **upsert** semantics with deterministic ids: if an entity with the same id/name/topic already exists it is updated in place; otherwise a new entity is created. You can re-import as the external spec evolves and Modux will keep the model in sync.
+
+## `import-database`: a system that already exists, from its tables
+
+```bash
+export MODUX_DB_PASSWORD=…
+mvn modux:import-database -Dmodux.system="Old ERP" \
+  -Dmodux.dbUrl=jdbc:postgresql://localhost:5432/erp -Dmodux.dbUser=reader -Dmodux.dbSchema=sales
+```
+
+An old system often has no contract, but it has tables. This reads **their structure, never a
+row**, and leaves in the model an external system with its tables and, for each one, a model
+of what a row is: its columns with their types, and which are required. Its key and the
+tables it points to are said in the description. From there a table is
+[read or captured](/manual/projections/) and
+[translated](/manual/model-mappings/) to your own words like anything else.
+
+- **Where the database is does not go to the model**, nor who reads it. The password comes from
+  the environment variable `MODUX_DB_PASSWORD` (another one with `-Dmodux.dbPasswordVariable`).
+  A user that can only read is enough.
+- `-Dmodux.dbTables='orders|order_.*'` reads only those tables: the part being worked on, not
+  the whole database. Views are not read.
+- **Reading it again** brings the columns that are new and takes out the ones that are gone,
+  with a warning. What was added by hand stays: names, labels, how changes are captured, the
+  fields that say what happened to a row.
+- PostgreSQL works as is. For another database add its driver to the `<dependencies>` of the plugin.
 
 ## `import-api`: a contract as a first-class API
 

@@ -21,7 +21,7 @@ How people use it — there is no admin UI, no MCP server and no «solutions» a
   in the graphical editor. The JSON schema written next to the model is the metamodel.
 - **`modux-maven-plugin`** (`plugin/`) reads the model and does everything else:
   `validate`, `generate`, `hla`, `schema`, `ai-complete`, `deploy`, `import-api`,
-  `import-openapi`, `import-asyncapi`.
+  `import-openapi`, `import-asyncapi`, `import-database`.
 - **The graphical editor** (Lit web component, `editor/`) is hosted by the **IntelliJ
   plugin** (`intellij-plugin/`) over the repository's model files, and by the modux
   server as the static bundle `/modux-editor/modux-editor.js` (`<modux-editor-connected>`)
@@ -51,7 +51,7 @@ There is **no root Maven aggregator POM**; each module is built separately.
 |---|---|
 | `model-driven-generator/` | The generator (domain, use cases, templates) and the optional Spring Boot server hosting the web editor (Java 21, Maven). |
 | `editor/` | `@modux/editor` — standalone Lit/TypeScript graphical model editor (Vite + Vitest). Bundled into the IntelliJ plugin and into the server's static `/modux-editor`. |
-| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`. |
+| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`. |
 | `intellij-plugin/` | IntelliJ plugin (Gradle) hosting the editor over the repo's model files. See `docs/design/ide-plugin.md`. |
 | `figma-maven-plugin/` | Maven plugin generating Mateu views (Java/C#/Python) from Figma files. |
 | `sample/hla-booking/` | Hand-authored example spec (`model-driven-store.yaml` + JSON schema). Versioned. |
