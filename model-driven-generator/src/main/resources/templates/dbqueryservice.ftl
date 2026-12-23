@@ -65,7 +65,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
                 decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
     <#else>
-                entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null<#sep>,</#sep>
+                <#if (field.primitiveType!"") == "string">entity.get${field.name?cap_first}()<#else>entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null</#if><#sep>,</#sep>
     </#if>
 </#list>
         );

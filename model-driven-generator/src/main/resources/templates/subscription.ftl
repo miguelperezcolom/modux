@@ -46,10 +46,10 @@ public class ${subscription.name?cap_first}Subscription {
 <#list enrichedActions?filter(a -> a.sagaClass??) as action>
     final ${project.packageName}.${module.slug}.application.sagas.${action.sagaClass} ${action.sagaClass?uncap_first};
 </#list>
-<#list enrichedActions?filter(a -> a.copy??) as action>
-    /** ${action.copy.aggregate}, as long as it is kept there. */
-    final ${project.packageName}.${module.slug}.infra.out.persistence.${action.copy.aggregate}Copy ${action.copy.var};
-</#list>
+<#if enrichedActions?filter(a -> a.copy??)?has_content>
+    /** <#list enrichedActions?filter(a -> a.copy??) as action>${action.copy.aggregate}<#sep> and </#sep></#list>, as long as it is kept there. */
+    final ${project.packageName}.${module.slug}.application.out.Takeover takeover;
+</#if>
 <#list mappers as m>
     final ${m.mapperType} ${m.var};
 </#list>
@@ -68,7 +68,7 @@ public class ${subscription.name?cap_first}Subscription {
     public Consumer<Message<<#if avro!false>byte[]<#else>String</#if>>> ${subscription.name?uncap_first}() {
         return message -> asSystem(() -> {
             var payload = <#if avro!false>eventPayloads.json(message.getPayload())<#else>message.getPayload()</#if>;
-<#if table??>
+<#if table?? && (ordering?? || keyField?? || !enrichedActions?filter(a -> a.copy??)?has_content)>
             var change = Payloads.change(payload, null, null);
 <#if !subscription.includeExisting && !enrichedActions?filter(a -> a.copy??)?has_content>
             // it was already there the first time the table was read: it is not news
@@ -136,7 +136,7 @@ public class ${subscription.name?cap_first}Subscription {
         // TODO: command has fields with no source in payload: <#list action.unmatchedFields as u>${u}<#sep>, </#sep></#list>
 </#if>
 <#elseif action.copy??>
-        ${action.copy.var}.told(<#if table??>Payloads.change(payload, ${table.kindField!"null"}, ${table.atField!"null"})<#else>new Payloads.Change(row, "UPDATED", null, java.util.Set.of())</#if>);
+        takeover.copy("${action.copy.aggregate}").told(<#if table??>Payloads.change(payload, ${table.kindField!"null"}, ${table.atField!"null"})<#else>new Payloads.Change(row, "UPDATED", null, java.util.Set.of())</#if>);
 <#elseif action.type == "StartSaga" && action.sagaClass??>
         ${action.sagaClass?uncap_first}.execute(payload);
 <#elseif action.type == "StartSaga">

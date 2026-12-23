@@ -1,10 +1,11 @@
 <#assign base = project.packageName + "." + module.slug>
 <#assign entity = aggregate.name + "Entity">
-<#macro read f from><#if f.enumeration??>Takeover.oneOf("${f.name}", Payloads.text(Payloads.get(${from}, "${f.name}")), java.util.List.of(<#list f.enumeration as v>"${v}"<#sep>, </#sep></#list>))<#elseif f.childClass??>${f.childClass}.fromJson(Payloads.text(Payloads.get(${from}, "${f.name}")))<#else>Payloads.${f.as}(Payloads.get(${from}, "${f.name}"))</#if></#macro>
+<#macro read f from><#if f.enumeration??>TakeoverRegister.oneOf("${f.name}", Payloads.text(Payloads.get(${from}, "${f.name}")), java.util.List.of(<#list f.enumeration as v>"${v}"<#sep>, </#sep></#list>))<#elseif f.childClass??>${f.childClass}.fromJson(Payloads.text(Payloads.get(${from}, "${f.name}")))<#else>Payloads.${f.as}(Payloads.get(${from}, "${f.name}"))</#if></#macro>
 package ${base}.infra.out.persistence;
 
 import ${base}.application.mappers.Payloads;
-import ${base}.infra.out.takeover.Takeover;
+import ${base}.application.out.Takeover;
+import ${base}.infra.out.takeover.TakeoverRegister;
 <#if kept.table??>
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -47,7 +48,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
 
     private final ${aggregate.name}EntityRepository rows;
     private final ${aggregate.name}DBRepository store;
-    private final Takeover takeover;
+    private final TakeoverRegister takeover;
     private final TransactionTemplate transaction;
 <#list kept.others as o>
     private final ${o.name}EntityRepository ${o.var};
@@ -67,7 +68,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
     String jdbcPassword;
 </#if>
 
-    public ${aggregate.name}Copy(${aggregate.name}EntityRepository rows, ${aggregate.name}DBRepository store, Takeover takeover, PlatformTransactionManager transactions<#list kept.others as o>,
+    public ${aggregate.name}Copy(${aggregate.name}EntityRepository rows, ${aggregate.name}DBRepository store, TakeoverRegister takeover, PlatformTransactionManager transactions<#list kept.others as o>,
             ${o.name}EntityRepository ${o.var}</#list><#if kept.mapper??>,
             ${kept.mapper.mapperType} ${kept.mapper.var}</#if>) {
         this.rows = rows;
@@ -92,7 +93,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
         return SYSTEM;
     }
 
-    /** What has happened there: it is copied, unless it is kept here by now. */
+    @Override
     public void told(Payloads.Change change) {
         transaction.executeWithoutResult(tx -> {
             if (takeover.stillThere(NAME)) copy(change);
@@ -230,7 +231,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
 
     /** @param personal that they are not the same is told; what they say is not */
     private static void compare(String field, Object theirs, Object ours, boolean personal, Map<String, Object> not, Map<String, Object> is) {
-        if (Takeover.same(theirs, ours)) return;
+        if (TakeoverRegister.same(theirs, ours)) return;
         not.put(field, personal ? "…" : theirs);
         is.put(field, personal ? "…" : ours);
     }
