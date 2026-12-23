@@ -12,14 +12,14 @@ const MARK = 'ZQXRESTRICTED7731';
   const browser = await chromium.launch();
   const page = await (await browser.newContext()).newPage();
   const records = [];
-  const menuPaths = new Set();
+  const menuPaths = new Map();
   page.on('response', async r => {
     if (!/\/mateu\//.test(r.url()) || r.request().method() !== 'POST') return;
     let answer = '';
     try { answer = await r.text(); } catch (e) { return; }
     let req = {};
     try { req = JSON.parse(r.request().postData() || '{}'); } catch (e) { /* not JSON */ }
-    for (const m of answer.matchAll(/"path":"(\/[^"]*)"/g)) menuPaths.add(m[1]);
+    for (const m of answer.matchAll(/"label":"([^"]*)","component":null,"path":"(\/[^"]*)"/g)) menuPaths.set(m[2], m[1]);
     records.push({kind: 'ui', key: [r.url().replace(base, ''), (req.serverSideType || '').split('.').pop(), req.actionId || '', req.route || ''].join(' '),
       url: r.url().replace(base, ''), request: r.request().postData(), body: answer});
   });
@@ -36,10 +36,22 @@ const MARK = 'ZQXRESTRICTED7731';
   await page.goto(base + appPath);
   await settle(4000);
 
-  for (const p of [...menuPaths]) {
-    const url = base + (appPath === '/' ? '' : appPath) + p;
-    await page.goto(url);
+  const home = base + appPath;
+  for (const [p, label] of [...menuPaths]) {
+    // by its address; when the app loses the route on the way (one that starts like the app's own
+    // path), through the menu, as a person would
+    const reached = () => records.some(r => r.url.endsWith('/sync' + p));
+    await page.goto(base + (appPath === '/' ? '' : appPath) + p);
     await settle(3500);
+    if (!reached()) {
+      await page.goto(home);
+      await settle(2500);
+      const entries = page.getByText(label, {exact: true});
+      for (let i = (await entries.count()) - 1; i >= 0 && !reached(); i--) {
+        try { await entries.nth(i).click({timeout: 2500}); await settle(3000); } catch (e) { /* not this one */ }
+      }
+    }
+    const url = page.url();
     // a record: the first row that names something (restricted or not)
     if (await tryClick(page.getByText(MARK), 3000) || await tryClick(page.getByText(/^plain-/), 3000)) {
       await page.goto(url);

@@ -11,6 +11,8 @@
 #   EXAMPLE    a model (folder or YAML file); default: restricted-rows-example (an event-sourced
 #              aggregate with its history, a JDBC one naming two others, a drawn page), the entradas
 #              example (four services, read models, grouped panels) and the samples with two aggregates
+#   restricted-rows-expected.txt: per example and aggregate, the fewest reads in which LECTOR must
+#   see the value (fewer: the walk checks less than it did, and fails)
 #   RR_ALL=1   restrict each aggregate in turn (default: the first one another aggregate refers to)
 #   RR_TARGET  the id of the aggregate to restrict
 #   RR_SERVICES  only these services (names, space-separated)
@@ -37,7 +39,8 @@ failed=0
 
 for example in "$@"; do
  name=$(basename "$(dirname "$example")"); [ -d "$example" ] && name=$(basename "$example")
- targets=$("$PY" "$HERE/restricted_rows.py" targets "$example")
+ targets=$("$PY" "$HERE/restricted_rows.py" targets "$example") && [ -n "$targets" ] \
+   || { echo "==> $name: no aggregate to restrict, or the model could not be read"; failed=1; continue; }
  [ "${RR_ALL:-0}" = 1 ] || targets=$(echo "$targets" | head -1)
  [ -n "${RR_TARGET:-}" ] && targets=$RR_TARGET
  for target in $targets; do
@@ -83,6 +86,15 @@ for v in json.load(open(sys.argv[1]))["services"]: print(v["name"], " ".join(v["
   done
   [ -f "$W/failed" ] && failed=1
   [ -f "$W/seen" ] || { echo "   FAIL: LECTOR never saw the restricted value: the check proves nothing"; failed=1; }
+  # a walk that reaches fewer of the restricted rows' reads than it used to checks less: it fails
+  seen=$(cat "$W"/*-judge.txt 2>/dev/null | grep -c 'seen by LECTOR')
+  floor=$(awk -v k="$name-$target" '$1 == k { print $2 }' "$HERE/restricted-rows-expected.txt")
+  if [ -n "$floor" ]; then
+    [ "$seen" -ge "$floor" ] || { echo "   FAIL: LECTOR saw the value in $seen reads, fewer than the $floor expected"; failed=1; }
+  elif grep -q "^$name-" "$HERE/restricted-rows-expected.txt"; then
+    echo "   FAIL: no expected count for $name-$target in restricted-rows-expected.txt"; failed=1
+  fi
+  echo "   $name-$target: LECTOR saw the value in $seen reads${floor:+ (at least $floor expected)}"
  done
 done
 exit $failed

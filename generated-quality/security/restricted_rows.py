@@ -142,6 +142,11 @@ def prepare(model, out, target_id=None):
         bc_ids = {(modules.get(mid) or {}).get("boundedContextId") for mid in svc.get("moduleIds") or []}
         items = ui.setdefault("menuItems", [])
         have = {(i.get("useCaseId"), i.get("queryServiceId"), i.get("queryOperationId")) for i in items}
+        listed = {i.get("aggregateId") for i in items}
+        for bc_id in bc_ids:
+            for agg_id in (bcs.get(bc_id) or {}).get("aggregateIds") or []:
+                if agg_id not in listed:
+                    items.append({"id": "rr-a-" + agg_id, "label": "rr " + agg_id, "aggregateId": agg_id})
         for bc_id in bc_ids:
             for uc_id in (bcs.get(bc_id) or {}).get("useCaseIds") or []:
                 if (uc_id, None, None) not in have:
@@ -163,18 +168,25 @@ def prepare(model, out, target_id=None):
                                                          if u.get("serviceId") == v["id"]]}
                          for v in d.get("services") or []
                          if any(u.get("serviceId") == v["id"] for u in d.get("uiAdapters") or [])]}
+    # column values per table (keyed by the table's name without underscores): enums get a real
+    # constant, the one a query filters on when it does
     enums = {e["id"]: [v.get("name") or v.get("id") for v in e.get("values") or []] for e in d.get("enums") or []}
+    tables_of_model = {}
+    for owner in (d.get("aggregates") or []) + (d.get("readModels") or []):
+        tables_of_model.setdefault(owner.get("modelId"), []).append(snake(owner["name"]).replace("_", ""))
     columns = {}
     for m in d.get("models") or []:
         for f in m.get("fields") or []:
             if f.get("enumId") in enums and enums[f["enumId"]]:
-                columns["col_" + snake(f["name"])] = enums[f["enumId"]][0]
+                for t in tables_of_model.get(m["id"], []):
+                    columns.setdefault(t, {})["col_" + snake(f["name"])] = enums[f["enumId"]][0]
     for qs in d.get("queryServices") or []:
         for op in qs.get("operations") or []:
             for cond in re.split(r"[,;&]| and ", op.get("filter") or ""):
                 if "=" in cond:
                     k, v = [x.strip() for x in cond.split("=", 1)]
-                    columns["col_" + snake(k)] = v.strip("'\"")
+                    for t in tables_of_model.get(op.get("outputModelId"), []):
+                        columns.setdefault(t, {})["col_" + snake(k)] = v.strip("'\"")
     info["columns"] = columns
     json.dump(info, open(out + ".json", "w"), indent=1)
     print("restricted %s (%s) to LECTOR through %s" % (target["name"], target["id"], ", ".join(sorted(grants))))
@@ -194,6 +206,11 @@ def seed(migrations, info_file, sql_out):
             continue
         cols, vals = [], []
         ours = any(t in table.replace("_", "") for t in restricted)
+        flat = table.replace("_", "")
+        fixed = {}
+        for token in sorted(info.get("columns", {}), key=len):
+            if flat.startswith(token):
+                fixed.update(info["columns"][token])
         for line in body.split(",\n"):
             line = line.strip()
             parts = line.split()
@@ -201,8 +218,8 @@ def seed(migrations, info_file, sql_out):
                 continue
             col, typ = parts[0], " ".join(parts[1:]).lower()
             cols.append(col)
-            if col in info.get("columns", {}):
-                vals.append("'%s'" % info["columns"][col])
+            if col in fixed:
+                vals.append("'%s'" % fixed[col])
             elif col == "id" or col.endswith("_id") or col.endswith("id") and "char" not in typ:
                 vals.append("'1'" if "char" in typ or "text" in typ else "1")
             elif "payload" in col:
