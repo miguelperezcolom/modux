@@ -24,7 +24,7 @@ import java.util.function.Function;
  * <p>Data-bound kinds wire to the model when the designer connected them: a
  * <b>form</b> with a viewmodel becomes a Mateu {@code Form} whose {@code FormField}s
  * bind to generated page fields; a <b>listing/crud</b> with a query operation becomes
- * a nested {@code ListingBackend} that reads from the generated query service —
+ * a nested {@code Listing} that reads from the generated query service —
  * injected as an {@code ObjectProvider} so the app boots (and the listing says so)
  * while the implementation is still missing from the custom module. Unwired ones
  * keep the honest EmptyState placeholder.
@@ -431,7 +431,7 @@ public final class ComponentTreeJava {
         };
     }
 
-    /** A listing/crud node with a query operation: a nested ListingBackend reading from it. */
+    /** A listing/crud node with a query operation: a nested Listing reading from it. */
     private String listing(UiComponentNodeEntity n, boolean crud) {
         var wire = queryWire(n);
         if (wire == null) return unwired(n);
@@ -439,13 +439,12 @@ public final class ComponentTreeJava {
         var rowType = wire.rowType();
         var outModel = wire.outModel();
         var providerField = wire.providerField();
-        for (var cls : List.of("NoFilters", "ListingData", "Pageable", "GridColumn", "FieldDataType")) use(cls);
+        for (var cls : List.of("SearchRequest", "ListingData", "GridColumn", "FieldDataType")) use(cls);
         use("Listing", "fluent");
         use("Trigger", "fluent");
         use("OnLoadTrigger", "fluent");
         use("OnCustomEventTrigger", "fluent");
         imports.add("io.mateu.uidl.annotations.SubscriptionSource");
-        imports.add("io.mateu.uidl.interfaces.ListingBackend");
         imports.add("io.mateu.uidl.fluent.TriggersSupplier");
 
         var className = uniqueNestedName(rowType + (crud ? "Crud" : "Listing"));
@@ -479,14 +478,14 @@ public final class ComponentTreeJava {
 
                         @Override
                         public List<String> supportedActions() {
-                            var actions = new java.util.ArrayList<>(ListingBackend.super.supportedActions());
+                            var actions = new java.util.ArrayList<>(io.mateu.uidl.interfaces.Listing.super.supportedActions());
                             actions.add("open-detail");
                             return actions;
                         }
 
                         @Override
                         public boolean supportsAction(String actionId) {
-                            return "open-detail".equals(actionId) || ListingBackend.super.supportsAction(actionId);
+                            return "open-detail".equals(actionId) || io.mateu.uidl.interfaces.Listing.super.supportsAction(actionId);
                         }
 
                         @Override
@@ -499,7 +498,7 @@ public final class ComponentTreeJava {
                                 var key = String.valueOf(selected.get(0).%s());
                                 return UICommand.navigateTo("%s/" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8));
                             }
-                            return ListingBackend.super.handleAction(actionId, httpRequest);
+                            return io.mateu.uidl.interfaces.Listing.super.handleAction(actionId, httpRequest);
                         }
                 """.formatted(rowType, keyField.name(), route);
         }
@@ -508,7 +507,7 @@ public final class ComponentTreeJava {
                     /** %s reads from %s.%s — generated from the designed %s node. */
                     @Service
                     @Scope("prototype")
-                    public static class %s implements ListingBackend<NoFilters, %s>, ComponentTreeSupplier, TriggersSupplier {
+                    public static class %s implements io.mateu.uidl.interfaces.Listing<%s>, ComponentTreeSupplier, TriggersSupplier {
 
                         private final ObjectProvider<%s> queryServiceProvider;
 
@@ -517,18 +516,21 @@ public final class ComponentTreeJava {
                         }
 
                         @Override
-                        public ListingData<%s> search(String searchText, NoFilters filters, Pageable pageable, HttpRequest httpRequest) {
+                        public ListingData<%s> search(SearchRequest request, HttpRequest httpRequest) {
+                            var searchText = request.searchText();
+                            var size = request.pageable() != null && request.pageable().size() > 0 ? request.pageable().size() : 10;
+                            var page = request.pageable() != null ? request.pageable().page() : 0;
                             var queryService = queryServiceProvider == null ? null : queryServiceProvider.getIfAvailable();
                             if (queryService == null) {
-                                return new ListingData<>(new io.mateu.uidl.data.Page<>(searchText, pageable.size(), pageable.page(), 0, List.of()),
+                                return new ListingData<>(new io.mateu.uidl.data.Page<>(searchText, size, page, 0, List.of()),
                                         %s);
                             }
                 %s
                             var filtered = searchText == null || searchText.isBlank()
                                     ? all
-                                    : all.stream().filter(row -> String.valueOf(row).toLowerCase().contains(searchText.toLowerCase())).toList();
-                            var items = filtered.stream().skip((long) pageable.page() * pageable.size()).limit(pageable.size()).toList();
-                            return new ListingData<>(new io.mateu.uidl.data.Page<>(searchText, pageable.size(), pageable.page(), filtered.size(), items), %s);
+                                    : all.stream().filter(row -> String.valueOf(row).toLowerCase(java.util.Locale.ROOT).contains(searchText.toLowerCase(java.util.Locale.ROOT))).toList();
+                            var items = filtered.stream().skip((long) page * size).limit(size).toList();
+                            return new ListingData<>(new io.mateu.uidl.data.Page<>(searchText, size, page, filtered.size(), items), %s);
                         }
                 %s
                         @Override

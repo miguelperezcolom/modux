@@ -102,7 +102,7 @@ class HighLevelPatternsTest {
         // shown by its first text field, the artist, not by its id
         assertTrue(options.contains("row.artista()"), options);
         var label = read("ConciertoViewReadModelIdLabelSupplier.java");
-        assertTrue(label.contains("queryService.getById(String.valueOf(id))"), label);
+        assertTrue(label.contains("RowNames.nameOf(id, key -> queryService.getById(key)"), label);
         // the Spanish model keeps its Spanish message for what is missing
         assertTrue(page.contains("Faltan datos obligatorios"), page);
     }

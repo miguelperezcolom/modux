@@ -52,6 +52,10 @@ for pom in $(find "$OUT" -path '*/out/*/pom.xml' -mindepth 4 -maxdepth 4 | sort)
   fi
   # build output of the project's modules is not source (OUT itself may sit under a target/ folder)
   sources=$(find "$project" -path '*/src/main/java' -type d -not -path "$project/*/target/*" | paste -sd, -)
+  # a project of tests only (the generated e2e suite) has nothing here to analyse: the rules skip tests
+  if [ -z "$sources" ] && [ -n "$(find "$project" -path '*/src/test/java' -type d -not -path '*/target/*' | head -1)" ]; then
+    echo "   tests only, nothing to analyse"; continue
+  fi
   [ -n "$sources" ] || { echo "   no Java sources found under $project" >&2; failed=1; continue; }
   # PMD resolves types against the compiled classes and their dependencies
   classes=$( (find "$project" -path '*/target/classes' -type d; \

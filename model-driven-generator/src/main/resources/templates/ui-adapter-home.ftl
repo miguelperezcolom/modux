@@ -81,6 +81,9 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#if menuPages?? && menuPages?has_content>
 <#list menuPages as pg>
     @Menu
+<#if (pg.roles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pg.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
     ${pg.className} ${pg.field};
 
 </#list>

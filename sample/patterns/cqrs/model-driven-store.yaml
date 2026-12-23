@@ -254,3 +254,19 @@ modules:
   name: "VentasRead"
   boundedContextId: "ventas-read"
   main: true
+
+# Una pantalla dibujada en el read side: un listado que lee de la consulta de la vista (y la
+# compilación de los ejemplos comprueba que una página dibujada con listado compila)
+uiAdapters:
+- id: "app-ventas-read"
+  name: "VentasConsulta"
+  serviceId: "svc-read"
+  title: "Pedidos"
+  menuItems:
+  - {id: "mi-pedidos", label: "Pedidos", pageId: "pg-pedidos"}
+pages:
+- id: "pg-pedidos"
+  name: "PedidosPage"
+  type: "PAGE"
+  content:
+  - {id: "n-pedidos", kind: "listing", title: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}

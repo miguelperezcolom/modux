@@ -47,6 +47,9 @@ its `allowedRoles` are written by hand, list `SYSTEM` among them.
   lists with), so its list, record, edit form and, if it is event-sourced, its history all ask for the same
   roles. So do the choices of a field that refers to that aggregate from another form, and the label
   shown for it there: whoever may not read its rows gets no choices, and sees the id instead of the name.
+  The same holds wherever another aggregate's list, record, REST or MCP answer names one of those rows:
+  every name goes through one generated class, `application/RowNames`, which shows it only to the
+  rows' roles (and to the system's own work).
 - **Reads nobody restricts are open to every signed-in user.** A query that no role lists in
   `allowedQueryServiceIds`, and the CRUD screens of an aggregate whose rows no restricted query answers
   with, can be read by anyone who has signed in, whatever their roles. Restrict the queries that matter:

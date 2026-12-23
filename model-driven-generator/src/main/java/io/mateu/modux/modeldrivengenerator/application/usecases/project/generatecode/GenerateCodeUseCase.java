@@ -621,6 +621,8 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + packageDir + "/application/BusinessRuleException.java");
         createFile(boundedContextDir, boundedContextModel, "access-denied.ftl",
                 "src/main/java/" + packageDir + "/application/Forbidden.java");
+        createFile(boundedContextDir, boundedContextModel, "row-names.ftl",
+                "src/main/java/" + packageDir + "/application/RowNames.java");
         createDir(boundedContextDir, "src/main/java/" + packageDir + "/application/query");
         createFile(boundedContextDir, boundedContextModel, "queryservice.ftl",
                 "src/main/java/" + packageDir + "/application/query/QueryService.java");
@@ -1402,6 +1404,16 @@ public class GenerateCodeUseCase {
         }
         var queryModel = aggregateModel(project, service, boundedContext, aggregate);
         queryModel.put("rowLookups", rowLookupsOf(project, boundedContext, aggregate));
+        // a row that names a restricted aggregate shows its name only to whoever may read it
+        var rowLookupRoles = new HashMap<String, List<String>>();
+        for (var id : boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.<String>of()) {
+            if (id.equals(aggregate.id())) continue;
+            repository.findById(id, AggregateEntity.class).ifPresent(other -> rowLookupRoles.put(uncapitalize(other.name()) + "Id", rolesOfRows(other)));
+        }
+        for (var f : fieldsOf(aggregate.modelId())) {
+            referencedAggregateOf(f).ifPresent(target -> rowLookupRoles.put(f.name(), rolesOfRows(target)));
+        }
+        queryModel.put("rowLookupRoles", rowLookupRoles);
         searchOf(aggregate, boundedContext).ifPresent(op -> {
             queryModel.put("search", searchModel(project, aggregateTableName(aggregate), op));
             createTextSearch(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
@@ -1898,6 +1910,7 @@ public class GenerateCodeUseCase {
                                 .anyMatch(op -> readModelOf(op).map(r -> r.id().equals(rm.id())).orElse(false)))
                         .forEach(qs -> rowRoles.addAll(rolesOfQuery(qs.id())));
                 supplierModel.put("rowRoles", List.copyOf(rowRoles));
+                supplierModel.put("rowNames", project.packageName() + ".application.RowNames");
                 supplierModel.put("fieldName", field.name());
                 var dir = "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/suppliers/";
                 createDir(boundedContextDir, dir);
@@ -6952,7 +6965,9 @@ public class GenerateCodeUseCase {
                             "className", pageClassName(e.getValue()),
                             "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
                             "moduleSlug", moduleSlug,
-                            "pageSlug", pageSlug(e.getValue())))
+                            "pageSlug", pageSlug(e.getValue()),
+                            // only in the menu of whoever could do something on the page
+                            "roles", pageRoles(e.getValue(), null)))
                     .toList());
         }
 

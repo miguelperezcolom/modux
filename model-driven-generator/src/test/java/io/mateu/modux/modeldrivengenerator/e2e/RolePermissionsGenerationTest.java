@@ -152,20 +152,25 @@ class RolePermissionsGenerationTest {
 
     @Test
     void a_drawn_page_reads_a_restricted_query_only_for_its_roles_and_says_who_may_open_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        // the example draws a Pedidos page with a listing of qs-pedidos (generate-samples compiles it)
         var ventas = Files.readString(Path.of("../sample/patterns/cqrs/model-driven-store.yaml")) + """
 
-                uiAdapters:
-                - {id: "app-ventas", name: "Ventas", serviceId: "svc-read", title: "Ventas", menuItems: [{id: "mi", label: "Lista", pageId: "pg-lista"}]}
-                pages:
-                - {id: "pg-lista", name: "ListaPedidos", type: "PAGE", content: [{id: "n1", kind: "listing", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}]}
                 roles:
                 - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-pedidos"]}
                 """;
         generate(dir, ventas, "cqrs", out);
-        var page = file(out, "ListaPedidosPage.java");
+        var page = file(out, "PedidosPagePage.java");
         // the read itself refuses whoever may not read the query; the class says who may open it
         assertThat(page).containsSubsequence("application.Forbidden.unless(\"Jefe de ventas\");", "queryService.listarPedidos(null)");
-        assertThat(page).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "public class ListaPedidosPage");
+        assertThat(page).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "public class PedidosPagePage");
+        // written against the listing API of the Mateu the app runs on
+        assertThat(page).contains("implements io.mateu.uidl.interfaces.Listing<", "search(SearchRequest request, HttpRequest httpRequest)")
+                .doesNotContain("ListingBackend");
+        // and only in the menu of whoever may read it
+        try (var files = Files.walk(out)) {
+            var home = Files.readString(files.filter(f -> f.toString().endsWith("/infra/in/ui/Home.java")).findFirst().orElseThrow());
+            assertThat(home.replaceAll("\\s+", " ")).contains("@Menu @io.mateu.uidl.annotations.EyesOnly(roles = {\"Jefe de ventas\"}) PedidosPagePage ");
+        }
     }
 
     @Test
@@ -182,10 +187,10 @@ class RolePermissionsGenerationTest {
             assertThat(file(out, cls + ".java")).as(cls).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", cls);
         }
         // the choices and labels of a field naming a tariff elsewhere: nothing for whoever may not read them
-        assertThat(file(out, "TariffIdOptionsSupplier.java")).containsSubsequence(
-                "if (!", "application.Forbidden.allows(\"Jefe de ventas\")", "List.of()", "queryService.findAll(");
-        assertThat(file(out, "TariffIdLabelSupplier.java")).containsSubsequence(
-                "application.Forbidden.allows(\"Jefe de ventas\")", "String.valueOf(id)", "queryService.getLabel(");
+        assertThat(file(out, "TariffIdOptionsSupplier.java").replaceAll("\\s+", " ")).containsSubsequence(
+                "if (!", "RowNames.mayRead(\"Jefe de ventas\")", "List.of()", "queryService.findAll(");
+        assertThat(file(out, "TariffIdLabelSupplier.java").replaceAll("\\s+", " ")).containsSubsequence(
+                "RowNames.nameOf(", "queryService::getLabel, \"Jefe de ventas\")");
     }
 
     @Test
@@ -224,6 +229,33 @@ class RolePermissionsGenerationTest {
             return lint.lint();
         } finally {
             repository.loadFrom(MODEL.toString());
+        }
+    }
+
+    @Test
+    void a_list_that_refers_to_restricted_rows_names_them_only_for_their_roles(@TempDir Path out, @TempDir Path dir) throws Exception {
+        for (var access : java.util.List.of("JPA", "JDBC")) {
+            var model = Files.readString(Path.of("src/test/resources/stores/money.yaml"))
+                    .replace("aggregateIds: [\"agg-tariff\"]", "aggregateIds: [\"agg-tariff\", \"agg-booking\"]")
+                    .replace("- {id: \"agg-tariff\", name: \"Tariff\", modelId: \"model-tariff\"}",
+                            "- {id: \"agg-tariff\", name: \"Tariff\", modelId: \"model-tariff\"}\n"
+                                    + "- {id: \"agg-booking\", name: \"Booking\", modelId: \"model-booking\", dataAccess: \"" + access + "\"}")
+                    .replace("models:\n", "models:\n- id: \"model-booking\"\n  name: \"Booking\"\n  fields:\n"
+                            + "  - {id: \"f-b-tariff\", name: \"tariff\", basicType: true, type: \"integer\", referenceAggregateId: \"agg-tariff\"}\n")
+                    + """
+
+                    queryServices:
+                    - {id: "qs-tariffs", name: "Tariffs", boundedContextId: "bc-fleet", operations: [{id: "q-list", name: "list", outputModelId: "model-tariff", cardinality: "List"}]}
+                    roles:
+                    - {id: "role-jefe", name: "Jefe de ventas", allowedQueryServiceIds: ["qs-tariffs"]}
+                    """;
+            var target = out.resolve(access);
+            generate(dir, model, "rental", target);
+            var queries = file(target, "BookingDBQueryService.java").replaceAll("\\s+", " ");
+            // the booking's list shows the tariff's name only to whoever may read tariffs: the id to anyone else
+            assertThat(queries).as(access).containsPattern("label\\(tariffLabels, [^;]*, \"Jefe de ventas\"\\)")
+                    .contains("RowNames.nameOf(");
+            assertThat(file(target, "RowNames.java")).contains("Forbidden.allows(roles)");
         }
     }
 

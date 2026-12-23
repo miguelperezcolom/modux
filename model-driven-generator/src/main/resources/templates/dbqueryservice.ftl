@@ -61,7 +61,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     <#elseif field.isEnum!false>
                 enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())<#sep>,</#sep>
     <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, entity.get${field.name?cap_first}())<#sep>,</#sep>
+                label(${field.name}Labels, entity.get${field.name?cap_first}()<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
                 decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
     <#else>
@@ -116,15 +116,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 
 <#if rowMethod?contains(" label(")>
-    /** The label of the aggregate a reference names, or the id itself when it cannot be found. */
-    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id) {
-        if (id == null || id.toString().isBlank()) return null;
-        try {
-            var label = labels.getObject().getLabel(id.toString());
-            return label == null || "Unknown".equals(label) ? id.toString() : label;
-        } catch (RuntimeException e) {
-            return id.toString();
-        }
+    /** The label of the aggregate a reference names, or the id itself when it cannot be found or may not be read. */
+    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id, String... roles) {
+        return ${project.packageName}.application.RowNames.nameOf(id, key -> labels.getObject().getLabel(key), roles);
     }
 </#if>
 
@@ -239,7 +233,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     <#if field.isEnum!false>
                 enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))<#sep>,</#sep>
     <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, rs.getObject("${field.columnName}"))<#sep>,</#sep>
+                label(${field.name}Labels, rs.getObject("${field.columnName}")<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
                 rs.getString("${field.columnName}")<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
@@ -311,15 +305,9 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 
 <#if rowMethod?contains(" label(")>
-    /** The label of the aggregate a reference names, or the id itself when it cannot be found. */
-    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id) {
-        if (id == null || id.toString().isBlank()) return null;
-        try {
-            var label = labels.getObject().getLabel(id.toString());
-            return label == null || "Unknown".equals(label) ? id.toString() : label;
-        } catch (RuntimeException e) {
-            return id.toString();
-        }
+    /** The label of the aggregate a reference names, or the id itself when it cannot be found or may not be read. */
+    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id, String... roles) {
+        return ${project.packageName}.application.RowNames.nameOf(id, key -> labels.getObject().getLabel(key), roles);
     }
 </#if>
 
