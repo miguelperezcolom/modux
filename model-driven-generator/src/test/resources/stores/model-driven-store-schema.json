@@ -535,6 +535,33 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "BackupEntity" : {
+      "type" : "object",
+      "properties" : {
+        "bucket" : {
+          "type" : "string"
+        },
+        "checkSchedule" : {
+          "type" : "string"
+        },
+        "endpoint" : {
+          "type" : "string"
+        },
+        "folder" : {
+          "type" : "string"
+        },
+        "keepDays" : {
+          "type" : "integer"
+        },
+        "region" : {
+          "type" : "string"
+        },
+        "schedule" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "BddScenarioEntity" : {
       "type" : "object",
       "properties" : {
@@ -4284,6 +4311,9 @@
     "ProjectEnvironmentConfigEntity" : {
       "type" : "object",
       "properties" : {
+        "backup" : {
+          "$ref" : "#/$defs/BackupEntity"
+        },
         "cachePassword" : {
           "type" : "string"
         },

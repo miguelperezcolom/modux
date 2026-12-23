@@ -196,6 +196,69 @@ one that shares its name and type with a record of yours.
 An environment without `ingressDomain` publishes nothing: the deploy prints the
 `kubectl port-forward` that reaches it.
 
+## Copies of the data
+
+An environment on Kubernetes keeps its databases on one volume. Say where their copies go, and the
+deploy sets them up:
+
+```yaml
+  - environment: PROD
+    deployTarget: KUBERNETES
+    backup:
+      bucket: acme-copies                              # S3-compatible, outside the cluster
+      endpoint: https://fsn1.your-objectstorage.com    # none: AWS
+      region: fsn1
+      schedule: "0 3 * * *"        # default: every night at 3, UTC
+      keepDays: 30                 # default
+      checkSchedule: "0 5 * * 0"   # default: Sundays at 5, UTC
+```
+
+The keys of the bucket go in a Secret; without it the deploy stops and says how to create it:
+
+```bash
+kubectl -n <namespace> create secret generic <project>-backup \
+  --from-literal=access-key=… --from-literal=secret-key=…
+```
+
+| Job | What it does |
+|---|---|
+| `backup` | Dumps each service's database, then copies the files of the content store installed with the system. The copy counts only once all of it is there. Then it removes the ones older than `keepDays` |
+| `backup-check` | Restores the databases of the last copy in a Postgres of its own, without touching the system's. It fails if the copy does not restore, or if copies have stopped being made |
+
+A failed job stays in the namespace; nobody is told unless your monitoring looks at failed jobs.
+
+### Putting the data back
+
+The deploy leaves a script per environment:
+
+```bash
+deploy/backup-prod.sh status      # the last jobs, and how they went
+deploy/backup-prod.sh list        # the copies there are
+deploy/backup-prod.sh now         # makes one
+deploy/backup-prod.sh check       # restores the last one apart
+deploy/backup-prod.sh restore 2026-12-23T030000Z
+```
+
+`restore` stops the services, restores everything apart and only then swaps it for what there was, so
+if something fails the data is as it was. The previous databases stay as `<database>_before_<moment>`,
+and the script says how to go back to them (`undo`). They take up disk: drop them when you no longer
+need them. Files that are missing come back; the ones added since stay.
+
+To recover on a new cluster, deploy there with the same `backup` and run `restore`.
+
+### What it does not cover
+
+- **What was written after the last copy is lost.** Copy more often (`0 * * * *`) to lose less; there is no
+  going back to any given minute.
+- **Kafka is not copied.** Events sent and not yet consumed are lost with the cluster. After a restore,
+  services do not receive again the events they had already consumed.
+- **Each database is copied on its own**, one after another: two services may be some seconds apart.
+- **Files kept by a provider** (`PROVIDED`) are not copied: turn on versioning there.
+- **The copies are not encrypted by modux**, and hold everything the databases do: keep the bucket private,
+  with the provider's encryption on.
+
+`modux:validate` warns when a production on Kubernetes has no `backup`, or its copies stay in the same cluster.
+
 ## Prerequisites
 
 - **docker** (with `buildx` for pushed images) logged in to the registry.

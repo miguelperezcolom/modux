@@ -8002,6 +8002,15 @@ public class GenerateCodeUseCase {
             model.put("contentStores", contentStores);
             model.put("avro", usesAvro(project));
             model.put("schemaRegistryUrl", env.schemaRegistryUrl() == null || env.schemaRegistryUrl().isBlank() ? null : env.schemaRegistryUrl());
+            var backup = backupModel(env.backup(), projectSlug, envName, contentStores);
+            if (backup != null) {
+                model.put("backup", backup);
+                model.put("environment", envName);
+                model.put("context", env.kubernetesContext());
+                model.put("services", runnables.stream().filter(r -> "service".equals(r.get("kind"))).map(r -> r.get("name")).toList());
+                createFile(project.outputPath(), model, "deploy-backup-sh.ftl", "deploy/backup-" + envName + ".sh");
+                new File(project.outputPath(), "deploy/backup-" + envName + ".sh").setExecutable(true);
+            }
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();
@@ -8017,6 +8026,7 @@ public class GenerateCodeUseCase {
             if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
             t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
                     .map(c -> projectSlug + "-content-" + c.get("name")).toList());
+            if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
             t.put("images", envRunnables.stream().map(r -> Map.of(
@@ -8031,6 +8041,28 @@ public class GenerateCodeUseCase {
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+    }
+
+    /** Where the copies of an environment go and when; null when it does not say where, or has nothing to copy. */
+    private static Map<String, Object> backupModel(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BackupEntity backup,
+            String projectSlug, String envName, List<Map<String, Object>> contentStores) {
+        if (backup == null || !backup.usable()) return null;
+        var schedule = blank(backup.schedule()) ? "0 3 * * *" : backup.schedule().trim();
+        Map<String, Object> m = new HashMap<>();
+        m.put("bucket", backup.bucket().trim());
+        if (!blank(backup.endpoint())) m.put("endpoint", backup.endpoint().trim());
+        m.put("region", blank(backup.region()) ? "us-east-1" : backup.region().trim());
+        m.put("folder", blank(backup.folder()) ? projectSlug + "/" + envName : backup.folder().trim().replaceAll("^/+|/+$", ""));
+        m.put("schedule", schedule);
+        m.put("keepDays", backup.keepDays() == null ? 30 : backup.keepDays());
+        m.put("checkSchedule", blank(backup.checkSchedule()) ? "0 5 * * 0" : backup.checkSchedule().trim());
+        // a copy older than that is a sign that they have stopped being made
+        var when = schedule.split("\\s+");
+        m.put("maxAgeHours", when.length == 5 && (!"*".equals(when[2]) || !"*".equals(when[3])) ? 32 * 24
+                : when.length == 5 && !"*".equals(when[4]) ? 8 * 24 : 48);
+        m.put("stores", contentStores.stream().filter(c -> (boolean) c.get("deployed"))
+                .map(c -> Map.of("name", c.get("name"), "bucket", c.get("bucket"))).toList());
+        return m;
     }
 
     private static String dnsOwner(ProjectEntity project) {

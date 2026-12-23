@@ -70,6 +70,7 @@ public class ModelLintService {
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));
+        findings.addAll(BackupRules.check(repository.allElements()));
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));

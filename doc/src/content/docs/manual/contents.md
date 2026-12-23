@@ -87,8 +87,8 @@ environments:
 | `PROVIDED` | The provider's. The bucket must exist | Secret `<project>-content-<store>`; the deploy stops and says how to create it |
 | `DEPLOYED`, or a store not listed | Installed with the system | Created by the deploy, once |
 
-The installed store is one copy on one volume, without backup: fine for development, and
-`modux:validate` warns about it in production. Keys never go in the model.
+The installed store is one copy on one volume: fine for development. In production `modux:validate`
+warns about it unless the environment has a [`backup`](/manual/deploying/#copies-of-the-data). Keys never go in the model.
 
 By default files travel through the service. With a `publicEndpoint`, browsers are sent to the store
 with a signed address: 5 minutes, 4 hours for audio and video. It is faster, but an address already
