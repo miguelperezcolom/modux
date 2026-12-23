@@ -20,6 +20,13 @@ The runtime story is unchanged: the generator emits
 [EventConductor](https://eventconductor.mateu.io/) workflow definitions — see
 [Workflows → Runtime](/manual/workflows/#runtime).
 
+A model that still has them generates the same: a process, and a saga whose steps are all use
+cases, become a workflow of the engine, started by their event. So does an
+[`ORCHESTRATES` flow](/manual/flows/) that names the use case it goes to. What undoes a step is
+published over REST like the step itself, so the engine can call it. A saga with steps of another
+kind runs inside its service: its subscription calls it, and each step is a method of
+`Default<Saga>Steps` in the custom module, which fails — loudly, into the dead letters — until it is written.
+
 ## Migrating an old store
 
 Stores that still hold `sagas` (or `processes`) migrate with one click — the

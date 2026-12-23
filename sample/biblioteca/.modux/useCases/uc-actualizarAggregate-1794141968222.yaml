@@ -1,6 +1,5 @@
 id: uc-actualizarAggregate-1794141968222
 name: ActualizarPrestamo
-transactional: true
 inputModelId: model-aggregate-1794141968222
 steps:
   - id: step-read

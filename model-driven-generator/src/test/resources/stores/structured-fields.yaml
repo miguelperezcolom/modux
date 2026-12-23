@@ -1,0 +1,124 @@
+# An address inside an order: what comes in, what is kept, what a process carries and what goes out.
+projects:
+- {id: "proyecto", name: "Envios", outputPath: "sample/out-envios", packageName: "com.ejemplos.envios", dbMigrationTool: Flyway, serviceIds: ["svc-envios"]}
+services:
+- {id: "svc-envios", name: "Envios", port: 8096, moduleIds: ["mod-envios"], outboxEnabled: true, uiAdapterIds: ["app-envios"]}
+modules:
+- {id: "mod-envios", name: "Envios", boundedContextId: "envios", main: true}
+boundedContexts:
+- id: "envios"
+  name: "Envios"
+  subdomainType: "CORE"
+  aggregateIds: ["envio", "cliente"]
+  useCaseIds: ["uc-pedir", "uc-etiquetar", "uc-tarifa"]
+  domainEventIds: ["ev-pedido"]
+  readModelIds: ["rm-pedido"]
+  projectionIds: ["pr-pedido"]
+  queryServiceIds: ["qs-pedidos"]
+aggregates:
+- {id: "envio", name: "Envio", modelId: "m-envio", persistenceType: "JPA", idType: "LONG"}
+- {id: "cliente", name: "Cliente", modelId: "m-cliente", persistenceType: "JPA", idType: "LONG"}
+useCases:
+- id: "uc-pedir"
+  name: "PedirEnvio"
+  exposedAsRest: true
+  exposedAsMcp: true
+  exposedAsUi: true
+  inputModelId: "m-pedir"
+  steps:
+  - {id: "st-guardar", name: "Guardar", type: "SaveAggregate", aggregateId: "envio"}
+  - {id: "st-avisar", name: "Avisar", type: "PublishDomainEvent", domainEventId: "ev-pedido"}
+- id: "uc-etiquetar"
+  name: "Etiquetar"
+  exposedAsRest: true
+  inputModelId: "m-pedir"
+  outputModelId: "m-etiqueta"
+  steps:
+  - {id: "st-etiqueta", name: "Etiqueta", type: "Custom", intent: "Hace la etiqueta"}
+- id: "uc-tarifa"
+  name: "PedirTarifa"
+  inputModelId: "m-pedir"
+  steps:
+  - {id: "st-tarifa", name: "Tarifa", type: "CallExternalUseCase", externalUseCaseId: "ext-tarifa"}
+uiAdapters:
+- id: "app-envios"
+  name: "Envios"
+  title: "Envios"
+  menuItems:
+  - {id: "mi-envios", label: "Envios", aggregateId: "envio"}
+  - {id: "mi-pedir", label: "Pedir envio", useCaseId: "uc-pedir"}
+  - {id: "mi-pedidos", label: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "q-pedidos"}
+apis:
+- id: "api-pedidos"
+  name: "PedidosAPI"
+  version: "v1"
+  implementedByBoundedContextIds: ["envios"]
+  operations:
+  - {id: "aop-todos", name: "TodosLosPedidos", httpMethod: "GET", path: "/pedidos", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-pedidos", responseModelId: "m-visto"}
+  - {id: "aop-uno", name: "UnPedido", httpMethod: "GET", path: "/pedidos/{id}", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-pedido", responseModelId: "m-visto"}
+  - {id: "aop-paginas", name: "PaginasDeEnvios", httpMethod: "GET", path: "/envios", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-envios", responseModelId: "m-envio"}
+  - {id: "aop-envio", name: "UnEnvio", httpMethod: "GET", path: "/envios/{id}", targetQueryServiceId: "qs-pedidos", targetQueryOperationId: "q-envio", responseModelId: "m-envio"}
+  - {id: "aop-pedir", name: "Pedir", httpMethod: "POST", path: "/pedidos", targetUseCaseId: "uc-pedir"}
+readModels:
+- {id: "rm-pedido", name: "PedidoVisto", boundedContextId: "envios", modelId: "m-visto"}
+projections:
+- id: "pr-pedido"
+  name: "PedidosVistos"
+  readModelId: "rm-pedido"
+  handlers:
+  - {id: "h-pedido", name: "alPedir", type: "Create", domainEventId: "ev-pedido"}
+queryServices:
+- id: "qs-pedidos"
+  name: "Pedidos"
+  boundedContextId: "envios"
+  operations:
+  - {id: "q-pedidos", name: "todos", cardinality: "List", outputModelId: "m-visto"}
+  - {id: "q-pedido", name: "uno", cardinality: "Single", outputModelId: "m-visto"}
+  - {id: "q-envios", name: "envios", cardinality: "Page", outputModelId: "m-envio"}
+  - {id: "q-envio", name: "envio", cardinality: "Single", outputModelId: "m-envio"}
+externalSystems:
+- id: "ext-transportista"
+  name: "Transportista"
+  protocol: "REST"
+  direction: "OUTBOUND"
+  baseUrl: "http://localhost:9099"
+  useCases:
+  - {id: "ext-tarifa", name: "tarifa", inputModelId: "m-pedir", outputModelId: "m-etiqueta"}
+domainEvents:
+- {id: "ev-pedido", name: "EnvioPedido", modelId: "m-pedir", publishAsIntegrationEvent: true, topicName: "envios.pedido.v1", serializationFormat: "JSON"}
+workflows:
+- id: "wf-etiqueta"
+  name: "HacerEtiqueta"
+  triggerEvent: "EnvioPedido"
+  steps:
+  - {id: "etiqueta", name: "Etiqueta", targetUseCaseId: "uc-etiquetar"}
+models:
+- id: "m-direccion"
+  name: "Direccion"
+  fields:
+  - {id: "d-calle", name: "calle", basicType: true, type: "string"}
+  - {id: "d-ciudad", name: "ciudad", basicType: true, type: "string"}
+  - {id: "d-piso", name: "piso", basicType: true, type: "integer"}
+  - {id: "d-desde", name: "desde", basicType: true, type: "date"}
+- {id: "m-cliente", name: "FichaDeCliente", fields: [{id: "c-nombre", name: "nombre", basicType: true, type: "string"}]}
+- id: "m-envio"
+  name: "DatosDeEnvio"
+  fields:
+  - {id: "e-ref", name: "referencia", basicType: true, type: "string"}
+  - {id: "e-dest", name: "destino", basicType: false, modelId: "m-direccion", validations: [{id: "ve-dest", type: "NotNull"}]}
+- id: "m-pedir"
+  name: "PeticionDeEnvio"
+  fields:
+  - {id: "p-ref", name: "referencia", basicType: true, type: "string"}
+  - {id: "p-dest", name: "destino", basicType: false, modelId: "m-direccion", validations: [{id: "v-dest", type: "NotNull"}]}
+  - {id: "p-cli", name: "cliente", basicType: false, modelId: "m-cliente"}
+  - {id: "p-bultos", name: "bultos", basicType: false, type: "array", modelId: "m-bulto"}
+- {id: "m-bulto", name: "Bulto", fields: [{id: "b-peso", name: "peso", basicType: true, type: "number"}]}
+- id: "m-visto"
+  name: "PedidoVistoModel"
+  fields:
+  - {id: "w-ref", name: "referencia", basicType: true, type: "string"}
+  - {id: "w-dest", name: "destino", basicType: false, modelId: "m-direccion"}
+  - {id: "w-bultos", name: "bultos", basicType: false, type: "array", modelId: "m-bulto"}
+  - {id: "w-cli", name: "cliente", basicType: false, modelId: "m-cliente"}
+- {id: "m-etiqueta", name: "Etiqueta", fields: [{id: "t-codigo", name: "codigo", basicType: true, type: "string"}, {id: "t-dest", name: "destino", basicType: false, modelId: "m-direccion"}]}

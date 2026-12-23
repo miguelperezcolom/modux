@@ -14,7 +14,7 @@ public class Default${saga.name?cap_first}Steps implements ${saga.name?cap_first
 
     @Override
     public void ${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}() {
-        // TODO: implement the "${step.name}" step of the ${saga.name} saga.
+        throw new UnsupportedOperationException("«${step.name?j_string}» (${saga.name}) is not implemented yet");
     }
 </#if>
 </#list>

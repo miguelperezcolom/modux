@@ -27,7 +27,7 @@ public class ${table.className} extends Crud<${table.className}.Row, ${table.cla
         }
 
         boolean matches(String text) {
-            return text.isEmpty()<#list table.columns as c> || (${c.name} != null && ${c.name}.toLowerCase().contains(text))</#list>;
+            return text.isEmpty()<#list table.columns as c> || (${c.name} != null && ${c.name}.toLowerCase(java.util.Locale.ROOT).contains(text))</#list>;
         }
     }
 
@@ -35,7 +35,7 @@ public class ${table.className} extends Crud<${table.className}.Row, ${table.cla
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
-        var text = request.searchText() == null ? "" : request.searchText().toLowerCase().strip();
+        var text = request.searchText() == null ? "" : request.searchText().toLowerCase(java.util.Locale.ROOT).strip();
         return ListingData.of(ROWS.stream().filter(row -> row.matches(text)).toList());
     }
 

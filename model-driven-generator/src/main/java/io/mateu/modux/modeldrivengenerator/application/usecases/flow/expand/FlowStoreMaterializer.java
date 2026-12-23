@@ -53,6 +53,7 @@ public class FlowStoreMaterializer {
     }
 
     public void materialize() {
+        repository.beginDerived();
         // an aggregate drawn into a read model: its state travels as events (see AggregateStateProjections)
         stateProjections.materialize();
         var flows = repository.findAllOfType(FlowEntity.class).stream()
@@ -111,7 +112,11 @@ public class FlowStoreMaterializer {
 
     /** Restores the store from disk, discarding the transient flow-derived pieces. */
     public void restore() {
-        repository.reload();
+        try {
+            repository.reload();
+        } finally {
+            repository.endDerived();
+        }
     }
 
     private <T extends Identifiable> boolean saveIfNew(T entity, Set<String> seen, Function<T, String> key) {

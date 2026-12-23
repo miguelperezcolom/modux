@@ -59,7 +59,7 @@ export const API_COMMANDS: Record<string, Handler> = {
         name: command.name,
         httpMethod: command.httpMethod ?? null,
         path: command.path ?? null,
-        boundedContextId: command.boundedContextId ?? null,
+        targetBoundedContextId: command.boundedContextId ?? null,
         targetUseCaseId: command.targetUseCaseId ?? null,
       }],
     });
@@ -88,7 +88,29 @@ export const API_COMMANDS: Record<string, Handler> = {
     const id = String(command.id);
     store.patch('apis', api.id, {
       operations: nested(api.operations).map((o) =>
-        o.id === id ? { ...o, boundedContextId: contextId ?? null, targetUseCaseId: useCaseId ?? null } : o),
+        o.id === id ? { ...o, targetBoundedContextId: contextId ?? null, targetUseCaseId: useCaseId ?? null } : o),
+    });
+  },
+
+  /** A read operation answers with a query. What it does not say yet (verb, path, answer) is taken from it. */
+  'set-api-operation-query': (store, command) => {
+    const api = requireApi(store, command.apiId);
+    const id = String(command.id), queryId = command.queryOperationId as string | undefined;
+    const owner = queryId ? store.findOwner(['queryServices'], 'operations', queryId) : undefined;
+    if (queryId && !owner) throw new CommandError(t('store.unknown.queryOperation', { operation: queryId, service: '' }));
+    const query = owner && nested(owner.element.operations).find((o) => o.id === queryId);
+    store.patch('apis', api.id, {
+      operations: nested(api.operations).map((o) => (o.id !== id ? o : {
+        ...o,
+        targetQueryServiceId: owner?.element.id ?? null,
+        targetQueryOperationId: queryId ?? null,
+        ...(query ? {
+          targetUseCaseId: null,
+          httpMethod: o.httpMethod ?? 'GET',
+          path: o.path ?? `/${String(o.name ?? query.name).replace(/([a-z0-9])([A-Z])/g, '$1-$2').trim().replace(/\s+/g, '-').toLowerCase()}`,
+          responseModelId: o.responseModelId ?? query.outputModelId ?? null,
+        } : {}),
+      })),
     });
   },
 

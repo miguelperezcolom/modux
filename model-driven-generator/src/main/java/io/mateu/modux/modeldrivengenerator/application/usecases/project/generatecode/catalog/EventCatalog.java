@@ -18,9 +18,34 @@ import java.util.function.Function;
  */
 public final class EventCatalog {
 
-    /** A use case a service exposes over REST. */
+    /**
+     * Something a service answers over REST: a use case it exposes, or an operation of an API of the
+     * model ({@code useCase} is then the operation's name, and {@code served} says how it answers).
+     */
     public record Api(String service, String useCase, String title, String method, String path, String version,
-                      String inputModelId, String outputModelId, List<String> roles) {}
+                      String inputModelId, String outputModelId, List<String> roles,
+                      @com.fasterxml.jackson.annotation.JsonIgnore Served served) {
+        public Api(String service, String useCase, String title, String method, String path, String version,
+                   String inputModelId, String outputModelId, List<String> roles) {
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles, null);
+        }
+    }
+
+    /**
+     * How an operation of an API answers.
+     *
+     * @param api    the name of the API
+     * @param kind   {@code useCase}, {@code create}, {@code update} or {@code delete}, which run a use case;
+     *               {@code Single}, {@code List} or {@code Page}, which answer a query
+     * @param schema the name of what it takes or gives: the use case, or the row of the query
+     * @param row    the JSON schema of that row
+     * @param sunset when it stops being served; empty when nobody said
+     */
+    public record Served(String api, String kind, String schema, Map<String, Object> row, String sunset) {
+        boolean query() {
+            return List.of("Single", "List", "Page").contains(kind);
+        }
+    }
 
     /** An event a service publishes on a topic. */
     public record Published(String service, String event, String topic, String modelId, String description) {}
@@ -114,6 +139,12 @@ public final class EventCatalog {
      * without roles is public by the model's decision, and says so with an empty {@code security}.
      */
     public static Map<String, Object> openApi(Inventory inventory, String service, Function<String, ModelEntity> models) {
+        return openApi(inventory, service, models, field -> false);
+    }
+
+    /** The same, knowing which fields hold a whole model ({@code holds}) instead of a reference to it. */
+    public static Map<String, Object> openApi(Inventory inventory, String service, Function<String, ModelEntity> models,
+                                              java.util.function.Predicate<ModelFieldEntity> holds) {
         var contracts = inventory.contracts();
         var contract = contracts.services().get(service);
         var doc = new LinkedHashMap<String, Object>();
@@ -126,31 +157,59 @@ public final class EventCatalog {
         var schemas = new java.util.TreeMap<String, Object>();
         var secured = false;
         var scheme = Contracts.BEARER.equals(contracts.authentication()) ? "bearerAuth" : "basicAuth";
+        var operationIds = new java.util.HashSet<String>();
         for (var api : inventory.apis()) {
             if (!service.equals(api.service())) continue;
-            var className = typeName(api.useCase());
+            var served = api.served();
+            var className = served == null ? typeName(api.useCase()) : served.schema();
             var operation = new LinkedHashMap<String, Object>();
-            operation.put("operationId", lowerFirst(api.useCase()));
+            var operationId = lowerFirst(api.useCase());
+            // an API may call an operation what a use case is called, or what another version calls it
+            if (!operationIds.add(operationId)) {
+                operationId = lowerFirst(typeName(served == null ? api.version() + "-" + api.useCase() : served.api() + "-" + api.version() + "-" + api.useCase()));
+                for (int i = 2; !operationIds.add(operationId); i++) operationId = operationId.replaceAll("_\\d+$", "") + "_" + i;
+            }
+            operation.put("operationId", operationId);
             if (api.title() != null && !api.title().isBlank()) operation.put("summary", api.title());
             var description = contracts.descriptions().get(api.service() + "/" + api.useCase());
             operation.put("description", description != null && !description.isBlank() ? description.trim()
-                    : "Runs the " + api.useCase() + " use case of " + service + ".");
+                    : served == null ? "Runs the " + api.useCase() + " use case of " + service + "."
+                    : api.useCase() + ", of the " + served.api() + " API.");
+            if (served != null && served.sunset() != null && !served.sunset().isBlank()) operation.put("deprecated", true);
             operation.put("tags", List.of(service));
             var input = api.inputModelId() == null ? null : models.apply(api.inputModelId());
-            schemas.put(className + "Command", record(input, true, "id", ordered("type", "integer", "format", "int64",
-                    "minimum", Long.MIN_VALUE, "maximum", Long.MAX_VALUE)));
-            operation.put("requestBody", ordered("required", true, "content",
+            var takesBody = served == null || !served.query() && !served.kind().equals("delete") && !List.of("GET", "DELETE").contains(api.method());
+            // another operation with a body may have the same command
+            var kept = schemas.containsKey(className + "Command");
+            if (served == null || !served.query()) {
+                schemas.put(className + "Command", record(input, true, "id", ordered("type", "integer", "format", "int64",
+                    "minimum", Long.MIN_VALUE, "maximum", Long.MAX_VALUE), holds, models, schemas));
+            }
+            var parameters = parameters(api, input == null ? null : (Map<?, ?>) schemas.get(className + "Command"));
+            if (!parameters.isEmpty()) operation.put("parameters", parameters);
+            // without a body, what is asked comes in the address
+            if (takesBody) operation.put("requestBody", ordered("required", true, "content",
                     Map.of("application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Command")))));
+            else if (!kept) schemas.remove(className + "Command");
             var output = api.outputModelId() == null ? null : models.apply(api.outputModelId());
             var responses = new LinkedHashMap<String, Object>();
             var ok = new LinkedHashMap<String, Object>();
             ok.put("description", "OK");
-            if (output != null) {
-                schemas.put(className + "Result", record(output, false, null, null));
+            if (served != null && served.query()) {
+                schemas.put(className, served.row());
+                ok.put("content", Map.of("application/json", Map.of("schema", answer(served))));
+            } else if (served != null && served.kind().equals("create")) {
+                ok.put("description", "Its id.");
+                ok.put("content", Map.of("text/plain", Map.of("schema", ordered("type", "string", "maxLength", 255))));
+            } else if (output != null) {
+                schemas.put(className + "Result", record(output, false, null, null, holds, models, schemas));
                 ok.put("content", Map.of("application/json",
                         Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Result"))));
             }
+            if (served != null && served.sunset() != null && !served.sunset().isBlank()) ok.put("headers", Map.of("Sunset",
+                    ordered("description", "When it stops being served: " + served.sunset() + ".", "schema", ordered("type", "string", "maxLength", 64))));
             responses.put("200", ok);
+            if (served != null && served.kind().equals("Single")) responses.put("404", error("There is none."));
             responses.put("400", error("The request is malformed, or breaks the model's validations or a business rule."));
             var roles = api.roles() == null ? List.<String>of() : api.roles();
             if (!roles.isEmpty()) {
@@ -183,6 +242,68 @@ public final class EventCatalog {
                                 + " bearer tokens instead.")));
         doc.put("components", components);
         return doc;
+    }
+
+    /** What a query answers: a row, all of them, or a page of them. */
+    private static Map<String, Object> answer(Served served) {
+        Map<String, Object> row = ordered("$ref", "#/components/schemas/" + served.schema());
+        return switch (served.kind()) {
+            case "Single" -> row;
+            case "List" -> ordered("type", "array", "maxItems", Integer.MAX_VALUE, "items", row);
+            default -> ordered("type", "object", "properties", ordered("page", ordered("type", "object", "properties", ordered(
+                    "pageNumber", basicProperty("integer"), "pageSize", basicProperty("integer"),
+                    "totalElements", ordered("type", "integer", "format", "int64", "minimum", 0, "maximum", Long.MAX_VALUE),
+                    "content", ordered("type", "array", "maxItems", Integer.MAX_VALUE, "items", row)))));
+        };
+    }
+
+    /** What an operation takes in its address: what its path names, what a query is asked with, or a command without a body. */
+    private static List<Map<String, Object>> parameters(Api api, Map<?, ?> command) {
+        var out = new ArrayList<Map<String, Object>>();
+        var text = ordered("type", "string", "maxLength", 255);
+        var named = new java.util.HashSet<String>();
+        var inPath = java.util.regex.Pattern.compile("\\{([^}]+)}").matcher(api.path());
+        while (inPath.find()) if (named.add(inPath.group(1))) out.add(ordered("name", inPath.group(1), "in", "path", "required", true, "schema", text));
+        if (api.served() == null) return out;
+        switch (api.served().kind()) {
+            case "Single" -> {
+                if (named.add("id")) out.add(ordered("name", "id", "in", "query", "required", true, "schema", text));
+            }
+            case "List", "Page" -> {
+                out.add(ordered("name", "search", "in", "query", "description", "The text a row has to have.", "schema", text));
+                if (api.served().kind().equals("Page")) {
+                    out.add(ordered("name", "page", "in", "query", "description", "The first one is 0.",
+                            "schema", ordered("type", "integer", "format", "int32", "minimum", 0, "maximum", Integer.MAX_VALUE, "default", 0)));
+                    out.add(ordered("name", "size", "in", "query", "schema", ordered("type", "integer", "format", "int32", "minimum", 1, "maximum", Integer.MAX_VALUE, "default", 20)));
+                }
+            }
+            case "useCase" -> {
+                if (command == null || !List.of("GET", "DELETE").contains(api.method())) return out;
+                var required = command.get("required") instanceof List<?> r ? r : List.of();
+                ((Map<?, ?>) command.get("properties")).forEach((name, schema) -> {
+                    if (!named.add(String.valueOf(name))) return;
+                    var parameter = ordered("name", name, "in", "query");
+                    if (required.contains(name)) parameter.put("required", true);
+                    parameter.put("schema", schema);
+                    out.add(parameter);
+                });
+            }
+            default -> { }
+        }
+        return out;
+    }
+
+    /** The JSON schema of a row of a query: its id and its fields, any of which may be empty. */
+    public static Map<String, Object> rowSchema(ModelEntity model, Function<String, ModelEntity> models, java.util.function.Predicate<ModelFieldEntity> holds) {
+        var fields = (Map<?, ?>) record(model, false, "id", ordered("type", "string", "maxLength", 255), holds, models, new LinkedHashMap<>()).get("properties");
+        var properties = ordered("id", ordered("type", "string", "maxLength", 255));
+        fields.forEach((name, schema) -> {
+            if ("id".equals(name)) return;
+            @SuppressWarnings("unchecked") var property = new LinkedHashMap<>((Map<String, Object>) schema);
+            property.put("nullable", true);
+            properties.put(String.valueOf(name), property);
+        });
+        return ordered("type", "object", "properties", properties, "required", List.of("id"));
     }
 
     /**
@@ -244,10 +365,12 @@ public final class EventCatalog {
     /**
      * A command or result record as JSON: the fields the generated record has
      * ({@code usecase-command.ftl}, {@code usecase-result.ftl}) — a basic field with its type, a JSON array
-     * as a string, a reference as its id ({@code <field>Id}) — and, for a command, the model's validations.
+     * as a string, a model it holds, a reference as its id ({@code <field>Id}) — and, for a command, the model's validations.
      * Without a model, the record has the one field the template gives it.
      */
-    private static Map<String, Object> record(ModelEntity model, boolean command, String defaultField, Map<String, Object> defaultSchema) {
+    private static Map<String, Object> record(ModelEntity model, boolean command, String defaultField, Map<String, Object> defaultSchema,
+                                              java.util.function.Predicate<ModelFieldEntity> holds, Function<String, ModelEntity> models,
+                                              Map<String, Object> schemas) {
         var properties = new LinkedHashMap<String, Object>();
         var required = new ArrayList<String>();
         var fields = model == null || model.fields() == null ? List.<ModelFieldEntity>of() : model.fields();
@@ -270,7 +393,13 @@ public final class EventCatalog {
                 }
             } else if ("array".equals(type)) {
                 property = ordered("type", "string", "description",
-                        "A JSON array" + (field.modelId() != null && !field.modelId().isBlank() ? " of " + field.modelId() + " items" : "") + ".");
+                        "A JSON array" + (field.modelId() != null && !field.modelId().isBlank() ? " of " + field.modelId() + " items" : "") + ".", "maxLength", 1_000_000);
+            } else if (holds.test(field)) {
+                // it comes as the object it is (or as its JSON text), and is answered as its text
+                var held = models.apply(field.modelId());
+                if (command) schema(held, models, schemas);
+                property = command ? ordered("$ref", "#/components/schemas/" + held.name())
+                        : ordered("type", "string", "description", "A " + held.name() + ", as JSON.", "maxLength", 1_000_000);
             } else {
                 if (field.enumId() == null || field.enumId().isBlank()) name = name + "Id";
                 property = ordered("type", "string");
@@ -321,7 +450,7 @@ public final class EventCatalog {
         md.append("# ").append(inventory.project()).append(" — APIs and events\n\n")
                 .append("Generated by modux from the model: what each service offers and what travels between them.\n\n");
         md.append("## APIs\n\n");
-        if (inventory.apis().isEmpty()) md.append("None: no use case is exposed over REST.\n\n");
+        if (inventory.apis().isEmpty()) md.append("None: nothing is exposed over REST.\n\n");
         else {
             md.append("| Service | Operation | Use case | Version | Roles |\n|---|---|---|---|---|\n");
             inventory.apis().forEach(a -> md.append("| ").append(a.service()).append(" | `").append(a.method()).append(' ')

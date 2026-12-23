@@ -1,6 +1,10 @@
 /** Messages of the store area. Keys are prefixed with 'store.'; `es` must have exactly the keys of `en`. */
 export const en = {
   'store.error.unknownKind': 'Unknown {kind}: {id}',
+  'store.error.fieldNotFound': 'The model has no such field: {field}',
+  'store.error.idIsFixed': 'The id cannot be changed: other elements refer to it',
+  'store.error.valueNotValid': 'That value does not fit the field: {field}',
+  'store.error.elementInUse': 'It cannot be deleted while others use it: {users}',
 
   'store.kind.mcpGateway': 'MCP gateway',
   'store.kind.queryService': 'query service',
@@ -62,6 +66,8 @@ export const en = {
   'store.unknown.context': 'Unknown context: {id}',
   'store.unknown.valueObject': 'Unknown value object: {id}',
   'store.unknown.note': 'Unknown note: {id}',
+  'store.operationStep.cannotHold': '{name} neither decides nor repeats: it cannot have steps inside',
+  'store.operationStep.holdsOthers': '{name} has steps inside: only a decision or a loop can',
   'store.unknown.step': 'Unknown step: {id}',
   'store.unknown.process': 'Unknown process: {id}',
   'store.unknown.looseType': 'Unknown loose type: {id}',
@@ -206,6 +212,10 @@ export const en = {
 
 export const es: Record<keyof typeof en, string> = {
   'store.error.unknownKind': '{kind} desconocido: {id}',
+  'store.error.fieldNotFound': 'El modelo no tiene ese campo: {field}',
+  'store.error.idIsFixed': 'El id no se puede cambiar: otros elementos lo usan',
+  'store.error.valueNotValid': 'Ese valor no sirve para el campo: {field}',
+  'store.error.elementInUse': 'No se puede borrar mientras lo usen otros: {users}',
 
   'store.kind.mcpGateway': 'Gateway MCP',
   'store.kind.queryService': 'Query service',
@@ -267,6 +277,8 @@ export const es: Record<keyof typeof en, string> = {
   'store.unknown.context': 'Contexto desconocido: {id}',
   'store.unknown.valueObject': 'Value object desconocido: {id}',
   'store.unknown.note': 'Nota desconocida: {id}',
+  'store.operationStep.cannotHold': '{name} ni decide ni repite: no puede tener pasos dentro',
+  'store.operationStep.holdsOthers': '{name} tiene pasos dentro: solo pueden tenerlos una decisión o una repetición',
   'store.unknown.step': 'Paso desconocido: {id}',
   'store.unknown.process': 'Proceso desconocido: {id}',
   'store.unknown.looseType': 'Tipo suelto desconocido: {id}',

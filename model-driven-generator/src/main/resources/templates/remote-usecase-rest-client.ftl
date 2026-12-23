@@ -55,7 +55,7 @@ public class ${remote.className}RestClient implements ${remote.className}Client 
      */
     static ${project.packageName}.application.BusinessRuleException rejected(org.springframework.http.client.ClientHttpResponse response)
             throws java.io.IOException {
-        var body = new String(response.getBody().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        var body = org.springframework.util.StreamUtils.copyToString(response.getBody(), java.nio.charset.StandardCharsets.UTF_8);
         var detail = java.util.regex.Pattern.compile("\"detail\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(body);
         var message = detail.find() ? unescape(detail.group(1))
                 : body.isBlank() ? "${remote.service} <#if uiEs>rechazó la petición<#else>rejected the request</#if> (" + response.getStatusCode().value() + ")" : body;
@@ -69,15 +69,24 @@ public class ${remote.className}RestClient implements ${remote.className}Client 
 
     private static String unescape(String json) {
         var out = new StringBuilder();
-        for (int i = 0; i < json.length(); i++) {
-            var c = json.charAt(i);
-            if (c != '\\' || i + 1 == json.length()) { out.append(c); continue; }
-            var n = json.charAt(++i);
-            switch (n) {
+        var at = 0;
+        while (at < json.length()) {
+            var c = json.charAt(at);
+            if (c != '\\' || at + 1 == json.length()) {
+                out.append(c);
+                at++;
+                continue;
+            }
+            var next = json.charAt(at + 1);
+            at += 2;
+            switch (next) {
                 case 'n' -> out.append('\n');
                 case 't' -> out.append('\t');
-                case 'u' -> { out.append((char) Integer.parseInt(json.substring(i + 1, i + 5), 16)); i += 4; }
-                default -> out.append(n);
+                case 'u' -> {
+                    out.append((char) Integer.parseInt(json.substring(at, at + 4), 16));
+                    at += 4;
+                }
+                default -> out.append(next);
             }
         }
         return out.toString();

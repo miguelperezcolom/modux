@@ -379,7 +379,7 @@ describe('models and their fields', () => {
 
     const field = (store.get('models', 'm-1')!.fields as Element[])[0];
     expect(field.valueObjectId).toBeUndefined();
-    expect(field).toMatchObject({ isEnum: true, enumId: 'en-1' });
+    expect(field).toMatchObject({ enum: true, enumId: 'en-1' });
   });
 
   /** Mandatory is a validation, not a flag — that is what generation reads. */

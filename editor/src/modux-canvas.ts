@@ -182,6 +182,8 @@ export const SYMBOLS: Record<string, ReturnType<typeof svg>> = {
   // An operation: a rounded «play/gear» — a behaviour with input→output.
   operation: svg`<circle cx="6" cy="6" r="2.4"></circle>
     <path d="M6 0.8 V2.6 M6 9.4 V11.2 M0.8 6 H2.6 M9.4 6 H11.2" stroke-linecap="round"></path>`,
+  fork: svg`<path d="M0.5 6 H4 L8 2 H11 M4 6 L8 10 H11"></path>`,
+  join: svg`<path d="M1 2 H4 L8 6 H11.5 M1 10 H4 L8 6"></path>`,
   flow: svg`<path d="M0.5 6 H8"></path><path d="M5.5 2.5 L9.5 6 L5.5 9.5"></path>`,
   process: svg`<path d="M0.5 3 H7 V0.8 L11.5 6 L7 11.2 V9 H0.5 Z"></path>`,
   person: svg`<circle cx="6" cy="3.2" r="2.4"></circle>
@@ -836,6 +838,26 @@ export class ModuxCanvas extends LitElement {
     this._zoomBehavior.scaleBy(select(svgEl), factor);
   }
 
+  /**
+   * Pan just enough for a node to be in sight, keeping the zoom — for when the canvas shrinks under
+   * it. A node already in sight, or larger than the canvas, moves nothing.
+   */
+  reveal(id: string, margin = 16): void {
+    const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
+    const node = this.scene.nodes.find((n) => n.id === id);
+    if (!svgEl || !node || !this._zoomBehavior) return;
+    const rect = this.getBoundingClientRect();
+    const { x: tx, y: ty, k } = this._t;
+    const shift = (centre: number, size: number, available: number) => {
+      const lo = centre - (size * k) / 2 - margin, hi = centre + (size * k) / 2 + margin;
+      if (hi - lo > available) return 0;
+      return lo < 0 ? -lo : hi > available ? available - hi : 0;
+    };
+    const dx = shift(tx + k * node.x, node.w, rect.width);
+    const dy = shift(ty + k * node.y, node.h, rect.height);
+    if (dx || dy) select(svgEl).call(this._zoomBehavior.transform, zoomIdentity.translate(tx + dx, ty + dy).scale(k));
+  }
+
   /** Client coordinates → scene coordinates (undo pan/zoom). */
   private toScene(e: PointerEvent | MouseEvent): { x: number; y: number } {
     const rect = this.getBoundingClientRect();
@@ -1473,18 +1495,22 @@ export class ModuxCanvas extends LitElement {
         const p = this.toScene(e);
         this._pendingLink = { sourceId: node.id, x: p.x, y: p.y };
         this.startConnectTracking();
-      } else if (node.id !== this._connectSource) {
-        const src = this.nodeById(this._connectSource)!;
-        const rel = this.tool.rel;
-        const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
-        this.emit(ok ? 'connect-committed' : 'connect-rejected', {
-          sourceId: this._connectSource, targetId: node.id, rel, x: e.clientX, y: e.clientY,
-        });
-        this.endConnectTracking();
-      }
+      } else if (node.id !== this._connectSource) this.connectTo(node, e);
       return true;
     }
     return false;
+  }
+
+  /** The line being traced ends in `node`. */
+  private connectTo(node: SceneNode, e: PointerEvent): void {
+    if (this.tool.kind !== 'connect') return;
+    const src = this.nodeById(this._connectSource)!;
+    const rel = this.tool.rel;
+    const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
+    this.emit(ok ? 'connect-committed' : 'connect-rejected', {
+      sourceId: src.id, targetId: node.id, rel, x: e.clientX, y: e.clientY,
+    });
+    this.endConnectTracking();
   }
 
   private startConnectTracking(): void {
@@ -1495,9 +1521,18 @@ export class ModuxCanvas extends LitElement {
       this._toolHover = this.nodeIdAt(ev);
     };
     window.addEventListener('pointermove', this._connectMove);
+    // click and click, or drag from one to the other: released on the source, the second click is awaited
+    this._connectUp = (ev: PointerEvent) => {
+      const node = this.nodeById(this.nodeIdAt(ev));
+      if (this._connectSource && node && node.id !== this._connectSource) this.connectTo(node, ev);
+    };
+    window.addEventListener('pointerup', this._connectUp, { once: true });
   }
+  private _connectUp?: (e: PointerEvent) => void;
 
   private endConnectTracking(): void {
+    if (this._connectUp) window.removeEventListener('pointerup', this._connectUp);
+    this._connectUp = undefined;
     if (this._connectMove) window.removeEventListener('pointermove', this._connectMove);
     this._connectMove = undefined;
     this._connectSource = null;

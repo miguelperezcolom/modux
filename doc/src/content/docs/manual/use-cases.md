@@ -23,6 +23,17 @@ Add `modux/useCases/{id}.yaml` — name, input/output models, exposure options a
 | **Transaction boundary** | `LOCAL` (single DB), `DISTRIBUTED` (2PC / XA), `SAGA` (compensating transactions) |
 | **Policy** | `policy: true` marks reaction/automation logic that has the *shape* of a use case but expresses no business case — the lilac sticky of an EventStorming. Policies stay out of business catalogs and UI derivations; they exist to be invoked by event reactions (subscriptions, flows, processes, workflows). The linter warns when a policy has no trigger (`policy-without-trigger`) or derives a UI (`policy-exposed-as-ui`) |
 
+### A model inside the input
+
+A field of the input, or of the output, may be a whole model: the address of an order. It keeps its
+name and travels whole — callers send it as an object (`"destino": {"calle": "…"}`), the OpenAPI
+contract describes it as one, events publish it as one, and a workflow carries it from step to step.
+Inside the generated code it is its JSON text, and an aggregate with a field of the same model keeps
+it as it came. On screen, the form asks for its parts one by one (`Destino: calle`, `Destino: ciudad`).
+
+When the model is that of an **aggregate**, the field is a reference to it instead: `cliente` is
+`clienteId`, an id, in the command, the contract, the events and the workflows.
+
 ### Page template (the UI first)
 
 A use case exposed as UI is drawn, by default, as a form: its input, a button, its result. A query

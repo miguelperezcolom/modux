@@ -57,9 +57,9 @@ public record ${usecase.className}Command(
     <#else>
     ${validations(field, text)}String ${field.name}<#sep>,</#sep>
     </#if>
-<#elseif field.type?? && field.type == "array">
-    /** JSON array of ${field.modelId!'?'} items. */
-    ${validations(field, true)}String ${field.name}<#sep>,</#sep>
+<#elseif (field.type!"") == "array" || (field.holds!false)>
+    /** <#if field.holds!false>A ${field.modelId}, kept as JSON: sent as an object<#else>JSON array of ${field.modelId!'?'} items: sent as a list</#if>, or as its text. */
+    @tools.jackson.databind.annotation.JsonDeserialize(using = ${project.packageName}.${module.slug}.application.usecases.LenientJsonText.class) ${validations(field, true)}String ${field.name}<#sep>,</#sep>
 <#else>
     ${validations(field, true)}String ${field.name}<#if !(field.enumId?has_content)>Id</#if><#sep>,</#sep>
 </#if>

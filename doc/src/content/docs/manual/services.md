@@ -52,6 +52,14 @@ Add `modux/services/{id}.yaml` with the modules it deploys (`moduleIds`) and its
 | **BFF** | Add a Backend-for-Frontend layer to this service |
 | **ACL** | Add an Anti-Corruption Layer for external integrations |
 
+### The pacts of those who call it
+
+`consumerPactsFrom` says where they are: a folder next to the model (`pacts`) or the address of a Pact
+Broker (its token, in `PACT_BROKER_TOKEN`). The service gets a `PactProviderTest` that starts it with its in-memory
+database, makes every call of the pacts that name it as their provider, and fails saying what is
+missing. The data each call needs goes in `PactStates`, which is yours: one method per state, created
+once. Who may call is not checked there: the test lets everybody in.
+
 ## What gets generated
 
 For each service, Modux generates:

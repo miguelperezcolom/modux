@@ -12,6 +12,7 @@ import com.intellij.openapi.fileEditor.FileDocumentManagerListener;
 import com.intellij.openapi.diagnostic.Logger;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.Disposer;
+import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.vcs.ProjectLevelVcsManager;
 import com.intellij.openapi.vcs.VcsConfiguration;
 import com.intellij.openapi.vcs.VcsShowConfirmationOption;
@@ -57,6 +58,13 @@ public final class EditorBridge implements Disposable {
     static final Topic<CatalogChangeListener> CATALOG_CHANGED =
             Topic.create("modux catalog changed", CatalogChangeListener.class);
 
+    /**
+     * Linux renders off-screen. A windowed JCEF browser is a native window there, and with the
+     * editor merely open the IDE's terminal stopped receiving keys until the tab was closed.
+     * Off-screen, the browser is an ordinary Swing component that takes part in normal focus.
+     */
+    static final boolean OFF_SCREEN = SystemInfo.isLinux;
+
     private final JBCefBrowser browser;
     private final JBCefJSQuery query;
     private final ModelFiles files;
@@ -82,7 +90,7 @@ public final class EditorBridge implements Disposable {
         this.catalogRoot = catalogRoot;
         this.viewFile = viewFile;
         this.files = catalogRoot != null ? new ModelFiles(project, catalogRoot) : null;
-        this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(false).build();
+        this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(OFF_SCREEN).build();
         this.query = JBCefJSQuery.create((com.intellij.ui.jcef.JBCefBrowserBase) browser);
 
         query.addHandler(this::handle);
@@ -165,10 +173,14 @@ public final class EditorBridge implements Disposable {
                 // an offscreen surface it composites into Swing, so CEF's windowless frame rate still
                 // governs it — and its default is 30fps, which makes panning/zooming a large canvas
                 // feel choppy ("a tirones"). 60 is smooth and matches the usual display refresh.
-                // Set on the main frame's load, once the browser is realized. Harmless if the mode
-                // turns out to be truly windowed (the call is a no-op there).
+                // Set on the main frame's load, once the browser is realized. A truly windowed browser
+                // throws instead of ignoring the call, and has no cap to lift.
                 if (frame.isMain()) {
-                    cef.setWindowlessFrameRate(60);
+                    try {
+                        cef.setWindowlessFrameRate(60);
+                    } catch (UnsupportedOperationException windowed) {
+                        LOG.debug("modux editor: windowed browser, no frame-rate cap to lift");
+                    }
                 }
                 // Debugging the webview: with -Dmodux.devtools the JCEF DevTools open once the page
                 // is loaded, so a render freeze can be paused and read (there is no right-click
@@ -326,6 +338,19 @@ public final class EditorBridge implements Disposable {
         return true;
     }
 
+    /** ▶ in the editor: ask where, then deploy and run the project there (see {@link ModuxRunner}). */
+    private com.google.gson.JsonElement run(JsonObject request) {
+        ModuxRunner.start(project, catalogRoot, request);
+        return JsonNull.INSTANCE;
+    }
+
+    /** What changed since the last release: Maven tells, and the answer goes to the editor when it ends. */
+    private com.google.gson.JsonElement changes(JsonObject request) {
+        ModuxRunner.changes(project, catalogRoot, request, report -> browser.getCefBrowser().executeJavaScript(
+                "window.__moduxChanges && window.__moduxChanges(" + (report == null ? "null" : report) + ");", browser.getCefBrowser().getURL(), 0));
+        return JsonNull.INSTANCE;
+    }
+
     /** The webview reports whether a text field is focused, so the clipboard keys stay native there. */
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
@@ -362,9 +387,13 @@ public final class EditorBridge implements Disposable {
                 case "readView" -> GSON.toJsonTree(readView());
                 case "writeView" -> writeView(request);
                 case "createView" -> createView(request);
+                case "listViews" -> listViews();
+                case "openView" -> openView(request);
                 case "resolveProject" -> GSON.toJsonTree(resolveProject(request));
                 case "setModified" -> setModified(request);
                 case "setTextFocus" -> setTextFocus(request);
+                case "run" -> run(request);
+                case "changes" -> changes(request);
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();
@@ -467,6 +496,41 @@ public final class EditorBridge implements Disposable {
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(created, true));
         return GSON.toJsonTree(created.getPath());
+    }
+
+    /** Every view of this model: where it is and what it says. The generated code and what is hidden are not looked at. */
+    private com.google.gson.JsonElement listViews() {
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        var found = new java.util.ArrayList<java.util.Map<String, String>>();
+        if (root == null) return GSON.toJsonTree(found);
+        VfsUtil.visitChildrenRecursively(root, new com.intellij.openapi.vfs.VirtualFileVisitor<Void>(com.intellij.openapi.vfs.VirtualFileVisitor.limit(6)) {
+            @Override
+            public boolean visitFile(VirtualFile file) {
+                var name = file.getName();
+                if (file.isDirectory()) return file.equals(root)
+                        || !(name.startsWith(".") || java.util.Set.of("node_modules", "target", "build", "generated").contains(name));
+                if (name.endsWith(".modux-view.yaml") && found.size() < 500) {
+                    try {
+                        found.add(java.util.Map.of("path", file.getPath(), "content", VfsUtil.loadText(file)));
+                    } catch (IOException e) {
+                        LOG.warn("modux: could not read the view " + file.getPath(), e);
+                    }
+                }
+                return true;
+            }
+        });
+        return GSON.toJsonTree(found);
+    }
+
+    /** Show another view of the project: only a view, and only one of this project. */
+    private com.google.gson.JsonElement openView(JsonObject request) {
+        var file = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByPath(request.get("path").getAsString());
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        if (file == null || root == null || !file.getName().endsWith(".modux-view.yaml") || !VfsUtil.isAncestor(root, file, true))
+            throw new IllegalArgumentException("not a view of this project: " + request.get("path").getAsString());
+        com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
+                com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(file, true));
+        return JsonNull.INSTANCE;
     }
 
     private static String string(JsonObject request, String field) {

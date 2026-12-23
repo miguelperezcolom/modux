@@ -114,14 +114,31 @@ spring:
 </#list>
 </#if>
             kafka:
+<#if consumers?? && consumers?filter(c -> c.dlq??)?has_content>
+                bindings:
+<#list consumers?filter(c -> c.dlq??) as c>
+                    ${c.function}-in-0:
+                        consumer:
+                            # what fails three times waits in this topic instead of being lost
+                            enable-dlq: true
+                            dlq-name: ${c.dlq}
+                            dlq-producer-properties:
+                                configuration:
+                                    # keys are read as text: with the default (bytes) one that has a key could not be put aside
+                                    key.serializer: org.apache.kafka.common.serialization.StringSerializer
+</#list>
+</#if>
                 binder:
                     # One source of truth for the broker address: the docker profile overrides
                     # spring.kafka.bootstrap-servers via env and the binder follows it.
                     brokers: ${r"${spring.kafka.bootstrap-servers}"}
                     auto-create-topics: true
+                    consumer-properties:
+                        # as they come: an event may be Avro, and what fails is put aside exactly as it was
+                        value.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
 
     kafka:
-        # Host-run default: the compose kafka publishes its host listener on 29092.
+        # Host-run default: kafka's host listener, which docker-compose.host-ports.yml publishes on 29092.
         bootstrap-servers: localhost:29092
         consumer:
             group-id: ${service.name?lower_case?replace(" ","-")}-group

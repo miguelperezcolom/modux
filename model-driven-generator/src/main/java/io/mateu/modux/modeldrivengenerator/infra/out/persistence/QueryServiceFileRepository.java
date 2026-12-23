@@ -33,7 +33,7 @@ public class QueryServiceFileRepository implements QueryServiceRepository {
 
     @Override
     public QueryService save(QueryService entity) {
-        // exposedAsGrpc, and an operation's groupBy/filter, are not modeled in the domain yet —
+        // exposedAsGrpc, and an operation's groupBy/filter/search, are not modeled in the domain yet —
         // carry them over so a UI save never wipes what was authored in the YAML store.
         var existing = repository.findById(entity.getId().id(), QueryServiceEntity.class).orElse(null);
         var previous = existing == null || existing.operations() == null ? java.util.Map.<String, QueryOperationEntity>of()
@@ -45,7 +45,8 @@ public class QueryServiceFileRepository implements QueryServiceRepository {
                             var before = previous.get(o.id());
                             return new QueryOperationEntity(o.id(), o.name(), o.description(),
                                     o.inputModelId(), o.outputModelId(), o.cardinality(),
-                                    before != null ? before.groupBy() : null, before != null ? before.filter() : null);
+                                    before != null ? before.groupBy() : null, before != null ? before.filter() : null,
+                                    before != null ? before.searchFields() : null, before != null ? before.searchLanguage() : null);
                         })
                         .toList();
         repository.save(new QueryServiceEntity(

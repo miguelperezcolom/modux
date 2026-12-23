@@ -90,6 +90,20 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 </#if>
+<#if pacts!false>
+        <!-- the pacts of those who call this service, verified against it (PactProviderTest) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>au.com.dius.pact.provider</groupId>
+            <artifactId>junit5</artifactId>
+            <version>4.7.7</version>
+            <scope>test</scope>
+        </dependency>
+</#if>
     </dependencies>
     <build>
         <plugins>

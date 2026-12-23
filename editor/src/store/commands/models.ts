@@ -8,6 +8,7 @@
  * Ported from `UiEditorCommands`.
  */
 
+import { fieldRenamed } from './operation-steps.js';
 import { nested, type Element, type ModelStore } from '../store.js';
 import { add, CommandError, type Handler } from '../spec.js';
 import { t, type MessageKey } from '../../i18n/index.js';
@@ -100,15 +101,17 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
         return {
           ...cleared,
           basicType: true,
-          isEnum: false,
+          enum: false,
           type: command.targetId ? command.targetId : (field.type ?? 'string'),
         };
       }
       return {
         ...cleared,
         basicType: false,
-        isEnum: kind === 'enum',
+        enum: kind === 'enum',
         [ref]: command.targetId ?? null,
+        // what it is made of says what it is; only a list is still one
+        type: field.type === 'array' ? field.type : null,
       };
     });
   },
@@ -129,6 +132,19 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
     });
   },
 
+  /** A rule about the value of a field (how long, how much, what it looks like), or its detail when it already has it. */
+  'set-model-field-validation': (store, command) => {
+    patchField(store, command, (field) => {
+      const validations = nested(field.validations), old = validations.find((v) => v.type === command.type);
+      const params = String(command.params ?? '').trim() || undefined;
+      return { validations: old ? validations.map((v) => (v === old ? { ...v, params } : v))
+        : [...validations, { id: `${field.id}-${String(command.type).toLowerCase()}`, type: command.type, ...(params ? { params } : {}) }] };
+    });
+  },
+  'remove-model-field-validation': (store, command) => {
+    patchField(store, command, (field) => ({ validations: nested(field.validations).filter((v) => v.type !== command.type) }));
+  },
+
   'set-model-field-collection': (store, command) => {
     patchField(store, command, () => ({ collection: command.collection === true }));
   },
@@ -139,6 +155,9 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
    * their own commands, and clearing them here would silently undo them.
    */
   'set-model-field': (store, command) => {
+    const before = nested(store.get('models', String(command.modelId))?.fields).find((f) => f.id === command.fieldId)?.name;
+    if (before && !blank(command.name) && command.name !== before)
+      fieldRenamed(store, String(command.modelId), String(before), String(command.name));
     patchField(store, command, (field) => ({
       name: blank(command.name) ? field.name : command.name,
       type: blank(command.type) ? field.type : command.type,
@@ -196,6 +215,20 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
         sourceFieldId: command.sourceId,
         targetFieldId: command.targetId,
       }],
+    });
+  },
+
+  /** A field becomes another one: a rule of the mapping between their models, which is made if there is none. */
+  'map-field': (store, command) => {
+    const modelOf = (fieldId: unknown) => store.all('models').find((m) => nested(m.fields).some((f) => f.id === fieldId));
+    const source = modelOf(command.sourceId), target = modelOf(command.targetId);
+    if (!source || !target) throw new CommandError(t('store.unknown.element', { id: String((source ? command.targetId : command.sourceId) ?? '') }));
+    const id = store.all('modelMappings').find((m) => m.sourceModelId === source.id && m.targetModelId === target.id)?.id ?? String(command.mappingId);
+    if (!store.has('modelMappings', id)) store.put('modelMappings', { id, name: `${source.name}To${target.name}`, sourceModelId: source.id, targetModelId: target.id, rules: [] });
+    const rules = nested(store.get('modelMappings', id)!.rules), old = rules.find((r) => r.targetFieldId === command.targetId);
+    store.patch('modelMappings', id, {
+      rules: old ? rules.map((r) => (r === old ? { ...r, sourceFieldId: command.sourceId } : r))
+        : [...rules, { id: freeRuleId(rules), sourceFieldId: command.sourceId, targetFieldId: command.targetId }],
     });
   },
 

@@ -13,7 +13,7 @@ import type { ModuxModel } from '../model.js';
 import { asList, nested, type Element, type ModelStore } from './store.js';
 
 export const CATALOG_PROJECTED_TYPES = [
-  'subscriptions', 'sagas', 'enums', 'businessRules', 'integrationEvents', 'gateways',
+  'subscriptions', 'eventAggregations', 'sagas', 'enums', 'businessRules', 'integrationEvents', 'gateways',
 ];
 
 /** Use-case step types, and which edge list each contributes to. */
@@ -93,19 +93,42 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
       boundedContextId: store.findByListMember('boundedContexts', 'projectionIds', p.id)?.id,
       sourceExternalUseCaseId: str(p.sourceExternalUseCaseId ?? p.externalUseCaseId),
       sourceExternalTableId: str(p.sourceExternalTableId ?? p.externalTableId),
+      modelMappingId: str(p.modelMappingId),
     })),
 
     subscriptions: store.all('subscriptions').map((s) => ({
+      boundedContextId: store.findByListMember('boundedContexts', 'subscriptionIds', s.id)?.id,
       id: s.id,
       name: name(s),
       eventName: str(s.eventName),
       consumerGroup: str(s.consumerGroup),
+      inputModelId: str(s.inputModelId),
+      externalTableId: str(s.externalTableId),
       actions: nested(s.actions).map((a) => ({
+        id: str(a.id),
+        name: str(a.name),
         type: str(a.type),
         useCaseId: str(a.useCaseId),
         sagaId: str(a.sagaId),
         projectionId: str(a.projectionId),
+        modelMappingId: str(a.modelMappingId),
       })),
+    })),
+
+    eventAggregations: store.all('eventAggregations').map((a) => ({
+      id: a.id,
+      name: name(a),
+      boundedContextId: str(a.boundedContextId),
+      sources: nested(a.sources).map((x) => ({
+        id: x.id,
+        name: name(x as Element),
+        externalTableId: str(x.externalTableId),
+        eventId: str(x.eventId),
+        many: x.many === true,
+        modelMappingId: str(x.modelMappingId),
+      })),
+      integrationEventId: str(a.integrationEventId),
+      changedEventId: str(a.changedEventId),
     })),
 
     processes: store.all('processes').map((p) => ({
@@ -128,13 +151,16 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     })),
 
     /** Legacy sagas awaiting their fusion into workflows — the migrate button counts them. */
-    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s) })),
+    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s), boundedContextId: store.findByListMember('boundedContexts', 'sagaIds', s.id)?.id })),
 
     // Data types and outbound gateways: nothing draws them as edges, but a view can show them.
     enums: store.all('enums').map((e) => ({
       id: e.id, name: name(e), values: nested(e.values).map((v) => ({ id: String(v.id ?? v.name), name: name(v as Element) })),
     })),
-    gateways: store.all('gateways').map((g) => ({ id: g.id, name: name(g) })),
+    gateways: store.all('gateways').map((g) => ({
+      id: g.id, name: name(g),
+      operations: nested(g.operations).map((o) => ({ id: o.id, name: name(o as Element), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId) })),
+    })),
 
     views: store.all('views').map((v) => ({
       id: v.id,

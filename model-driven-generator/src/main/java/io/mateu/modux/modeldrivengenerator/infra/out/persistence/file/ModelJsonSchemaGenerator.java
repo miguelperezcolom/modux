@@ -49,9 +49,36 @@ public class ModelJsonSchemaGenerator {
                     return "id".equals(name) || name.endsWith("Id") || name.endsWith("Ids")
                             ? ID_PATTERN : null;
                 })
-                .withDescriptionResolver(ModelJsonSchemaGenerator::describe);
+                .withDescriptionResolver(ModelJsonSchemaGenerator::describe)
+                .withInstanceAttributeOverride((node, field, context) -> {
+                    var values = field.isFakeContainerItemScope() ? null : KNOWN_VALUES.get(
+                            field.getDeclaringType().getErasedType().getSimpleName() + "." + field.getName());
+                    if (values != null) {
+                        var examples = node.putArray("examples");
+                        for (var value : values.getEnumConstants()) {
+                            examples.add(((Enum<?>) value).name());
+                        }
+                    }
+                });
         generator = new SchemaGenerator(configBuilder.build());
     }
+
+    /**
+     * Text fields the generator reads as one of a closed list. They are published as
+     * {@code examples}, not as {@code enum}, so a store that already holds something else still
+     * validates.
+     */
+    private static final java.util.Map<String, Class<? extends Enum<?>>> KNOWN_VALUES = java.util.Map.of(
+            "UseCaseEntity.restHttpMethod", io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.HttpMethod.class,
+            "ProjectEnvironmentConfigEntity.environment", io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ProjectEnvironment.class,
+            "ContextMapRelationEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ContextMapRelationType.class,
+            "PageTriggerEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageTriggerType.class,
+            "PageRuleEntity.action", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleAction.class,
+            "PageRuleEntity.fieldAttribute", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleFieldAttribute.class,
+            "PageRuleEntity.result", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleResult.class,
+            "PageFieldConfigEntity.stereotype", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageFieldStereotype.class,
+            "BusinessRuleActionEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.businessrule.vo.BusinessRuleActionType.class,
+            "OperationEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType.class);
 
     private static String describe(com.github.victools.jsonschema.generator.FieldScope field) {
         if (field.isFakeContainerItemScope()) {

@@ -14,9 +14,11 @@ import java.util.Optional;
  *   salida &gt; entrada            adultos &gt;= 1 and adultos &lt;= 4
  *   importe &gt; 0                 estado != 'ANULADA' or motivo is not empty
  *   email is not empty           not (vip and descuento &gt; 50)
+ *   isbn != null &amp;&amp; !isbn.isBlank()   (the same, as Java says it)
  * </pre>
  *
  * Operands are the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time, time),
+ * one of an enumeration (compared with one of its values, quoted or not: {@code status == CONFIRMED}),
  * literals (numbers, 'text', true/false, dates as 'yyyy-mm-dd') and {@code today}: the business date of
  * the row's scope, not the server's clock ({@code arrival >= today}). An ordering with an empty side
  * holds (whether a field is required is a validation, not an invariant); equality is exact. Anything
@@ -42,9 +44,22 @@ public final class InvariantExpression {
      * on: {@code todayCode}, the context's {@code BusinessDate.today()} (X-08).
      */
     public static Optional<String> toJava(String expression, Map<String, String> fieldTypes, String todayCode) {
+        return toJava(expression, fieldTypes, todayCode, true);
+    }
+
+    /**
+     * The same language to decide what to do, not to check a rule: here an ordering with an empty
+     * side does not hold ({@code total > 1000} without a total is not a big one).
+     */
+    public static Optional<String> decisionToJava(String expression, Map<String, String> fieldTypes, String todayCode) {
+        return toJava(expression, fieldTypes, todayCode, false);
+    }
+
+    private static Optional<String> toJava(String expression, Map<String, String> fieldTypes, String todayCode, boolean emptyHolds) {
         if (expression == null || expression.isBlank()) return Optional.empty();
         try {
             var parser = new Parser(tokens(expression), fieldTypes);
+            parser.emptyHolds = emptyHolds;
             parser.todayCode = todayCode;
             var java = parser.bool(parser.or());
             if (parser.pos != parser.tokens.size() || !"bool".equals(java.type())) return Optional.empty();
@@ -52,6 +67,32 @@ public final class InvariantExpression {
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }
+    }
+
+    /** The type of an enumeration: its class and its constants. */
+    static String enumType(String javaClass, List<String> constants) {
+        return "enum:" + javaClass + ":" + String.join(",", constants);
+    }
+
+    static String enumClass(String type) {
+        return type.split(":", -1)[1];
+    }
+
+    /** The constant of an enumeration, or an error: a value it does not have is not a comparison. */
+    static String enumConstant(String type, String value) {
+        if (!List.of(type.split(":", -1)[2].split(",")).contains(value)) throw new IllegalArgumentException("not a value: " + value);
+        return enumClass(type) + "." + value;
+    }
+
+    static String dateLiteral(String type, String raw) {
+        var javaType = switch (type) { case "date" -> "LocalDate"; case "time" -> "LocalTime"; default -> "LocalDateTime"; };
+        var pattern = switch (type) {
+            case "date" -> "\\d{4}-\\d{2}-\\d{2}";
+            case "time" -> "\\d{2}:\\d{2}(:\\d{2})?";
+            default -> "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?";
+        };
+        if (!raw.matches(pattern)) throw new IllegalArgumentException("bad literal");
+        return "java.time." + javaType + ".parse(\"" + raw + "\")";
     }
 
     private record Term(String code, String type, boolean literal, String raw) {}
@@ -91,6 +132,7 @@ public final class InvariantExpression {
         final List<String> tokens;
         final Map<String, String> fields;
         String todayCode = "java.time.LocalDate.now()";
+        boolean emptyHolds = true;
         int pos;
 
         Parser(List<String> tokens, Map<String, String> fields) {
@@ -173,11 +215,21 @@ public final class InvariantExpression {
                 if (bar < 0) throw new IllegalArgumentException("unknown feature " + key.substring(1));
                 return new Term(declared.substring(bar + 1), declared.substring(0, bar), false, null);
             }
+            // Java's way of saying «is empty»: isbn.isBlank(), nombre.isEmpty()
+            int dot = t.lastIndexOf('.');
+            if (dot > 0 && List.of("isBlank", "isEmpty").contains(t.substring(dot + 1)) && accept("(")) {
+                var field = t.substring(0, dot);
+                var declared = fields.getOrDefault(field, "");
+                if (!accept(")") || !"string".equals(declared.split("\\|", 2)[0])) throw new IllegalArgumentException("not a text: " + t);
+                var code = declared.contains("|") ? declared.substring(declared.indexOf('|') + 1) : "this." + field;
+                return bool("(" + code + " == null || " + code + (t.endsWith("isBlank") ? ".isBlank())" : ".isEmpty())"));
+            }
             var type = fields.get(t);
             if (type == null && (t.equalsIgnoreCase("today") || t.equalsIgnoreCase("businessDate"))) {
                 return new Term(todayCode, "date", false, null);
             }
-            if (type == null) throw new IllegalArgumentException("unknown field " + t);
+            // a bare word is only good as a value of an enumeration
+            if (type == null) return new Term(null, "word", true, t);
             // a derived operand («state.deductInventory»): its type and the Java that reads it
             int bar = type.indexOf('|');
             if (bar > 0) return new Term(type.substring(bar + 1), type.substring(0, bar), false, null);
@@ -199,6 +251,7 @@ public final class InvariantExpression {
             if ("null".equals(left.type()) || "null".equals(right.type())) {
                 // x == null / x != null
                 var field = "null".equals(left.type()) ? right : left;
+                if (field.literal()) throw new IllegalArgumentException("null and a literal");
                 if (op.equals("==") || op.equals("=")) return bool("(" + field.code() + " == null)");
                 if (op.equals("!=") || op.equals("<>")) return bool("(" + field.code() + " != null)");
                 throw new IllegalArgumentException("ordering with null");
@@ -210,12 +263,13 @@ public final class InvariantExpression {
                 var eq = "java.util.Objects.equals(" + a + ", " + b + ")";
                 return bool(op.equals("==") || op.equals("=") ? eq : "!" + eq);
             }
-            if (type.equals("bool")) throw new IllegalArgumentException("ordering yes/no");
+            if (type.equals("bool") || type.startsWith("enum:")) throw new IllegalArgumentException("no order");
             var cmp = switch (op) { case "<" -> "< 0"; case "<=" -> "<= 0"; case ">" -> "> 0"; default -> ">= 0"; };
             // an empty side: the ordering holds (being required is a validation)
             // (today is never empty: no guard, and the calendar is asked once)
-            var guards = (left.literal() || a.equals(todayCode) ? "" : a + " == null || ")
-                    + (right.literal() || b.equals(todayCode) ? "" : b + " == null || ");
+            var empty = emptyHolds ? " == null || " : " != null && ";
+            var guards = (left.literal() || a.equals(todayCode) ? "" : a + empty)
+                    + (right.literal() || b.equals(todayCode) ? "" : b + empty);
             return bool("(" + guards + a + ".compareTo(" + b + ") " + cmp + ")");
         }
 
@@ -224,6 +278,7 @@ public final class InvariantExpression {
                 if (!t.type().equals(type)) throw new IllegalArgumentException("different types");
                 return t.code();
             }
+            if (type.startsWith("enum:") && List.of("text", "word").contains(t.type())) return enumConstant(type, t.raw());
             return switch (type) {
                 case "string" -> {
                     if (!t.type().equals("text")) throw new IllegalArgumentException("text expected");
@@ -235,22 +290,28 @@ public final class InvariantExpression {
                 }
                 case "decimal" -> {
                     if (!t.type().equals("number")) throw new IllegalArgumentException("number expected");
-                    yield "new java.math.BigDecimal(\"" + t.raw() + "\")";
+                    yield decimal(t.raw());
                 }
                 case "bool" -> {
                     if (!t.type().equals("boolLiteral")) throw new IllegalArgumentException("true/false expected");
                     yield "Boolean." + t.code().toUpperCase(Locale.ROOT);
                 }
-                case "date" -> literalOf(t, "java.time.LocalDate", "\\d{4}-\\d{2}-\\d{2}");
-                case "datetime" -> literalOf(t, "java.time.LocalDateTime", "\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}(:\\d{2})?");
-                case "time" -> literalOf(t, "java.time.LocalTime", "\\d{2}:\\d{2}(:\\d{2})?");
+                case "date", "datetime", "time" -> {
+                    if (!t.type().equals("text")) throw new IllegalArgumentException("text expected");
+                    yield dateLiteral(type, t.raw());
+                }
                 default -> throw new IllegalArgumentException("unsupported type " + type);
             };
         }
+    }
 
-        String literalOf(Term t, String javaType, String pattern) {
-            if (!t.type().equals("text") || !t.raw().matches(pattern)) throw new IllegalArgumentException("bad literal");
-            return javaType + ".parse(\"" + t.raw() + "\")";
-        }
+    /** A number written in a rule, as Java: the ones that have a name go by it. */
+    static String decimal(String number) {
+        return switch (number) {
+            case "0" -> "java.math.BigDecimal.ZERO";
+            case "1" -> "java.math.BigDecimal.ONE";
+            case "10" -> "java.math.BigDecimal.TEN";
+            default -> "new java.math.BigDecimal(\"" + number + "\")";
+        };
     }
 }

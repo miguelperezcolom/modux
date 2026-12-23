@@ -76,7 +76,9 @@ public record AllData(
         /** Domains the system lives in, with the DNS records no deploy creates. */
         List<DomainEntity> domains,
         /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
-        List<FeatureSwitchEntity> featureSwitches
+        List<FeatureSwitchEntity> featureSwitches,
+        /** Several changes or events joined into one. */
+        List<EventAggregationEntity> eventAggregations
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -156,5 +158,6 @@ public record AllData(
         contentStores = contentStores != null ? contentStores : List.of();
         domains = domains != null ? domains : List.of();
         featureSwitches = featureSwitches != null ? featureSwitches : List.of();
+        eventAggregations = eventAggregations != null ? eventAggregations : List.of();
     }
 }

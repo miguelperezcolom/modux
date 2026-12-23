@@ -191,7 +191,7 @@ invariants:
 ```
 
 The language: the aggregate's plain fields (text, integer, decimal, yes/no, date, date-time,
-time), literals (`3`, `2.5`, `'text'`, `true`, `null`, dates as `'2027-01-31'`), `today` (the
+time), one of an enumeration (compared with one of its values: `status == CONFIRMED`), literals (`3`, `2.5`, `'text'`, `true`, `null`, dates as `'2027-01-31'`), `today` (the
 [business date](/manual/business-date/) of the row's scope, not the server's clock), `== != < <= > >=`,
 `is [not] empty`, `is [not] null`, `and`, `or`, `not` and parentheses. An ordering with an
 empty side holds (requiring a field is a validation); equality is exact. A violated condition

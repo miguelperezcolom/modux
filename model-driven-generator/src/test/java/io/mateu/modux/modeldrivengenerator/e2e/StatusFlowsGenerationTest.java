@@ -39,7 +39,7 @@ class StatusFlowsGenerationTest {
                 // X-16: guarded targets, in order, refused when none holds
                 "case \"NEW\" -> { if ((this.paid == null || this.total == null || this.paid.compareTo(this.total) >= 0)) { // guard: paid >= total",
                 "this.status = \"CONFIRMED\";",
-                "} else if ((this.paid == null || this.paid.compareTo(new java.math.BigDecimal(\"0\")) > 0)) { // guard: paid > 0",
+                "} else if ((this.paid == null || this.paid.compareTo(java.math.BigDecimal.ZERO) > 0)) { // guard: paid > 0",
                 "this.status = \"ON_HOLD\";",
                 "BusinessRuleException.conflict(\"Cannot confirm in state NEW (requires paid in full, or partly paid)\")",
                 // a state's attribute in a guard and in an invariant

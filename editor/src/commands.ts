@@ -915,6 +915,49 @@ export type ModuxCommand =
       name: string;
     }
   | {
+      /** Any field the model has, wherever it is (see `store/schema.ts`). `type`: the store's. */
+      kind: 'set-element-field';
+      type: string;
+      id: string;
+      path: (string | number)[];
+      value: unknown;
+    }
+  | {
+      /** Any type of element; the ones in the palette have their own command, which also wires them. */
+      kind: 'add-element';
+      type: string;
+      id: string;
+      name?: string;
+    }
+  | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
+  | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
+  | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }
+  | { kind: 'set-query-search-field'; queryServiceId: string; id: string; field: string; on: boolean }
+  | { kind: 'set-use-case-step-target'; useCaseId: string; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-use-case-step'; useCaseId: string; id: string; afterId: string }
+  /** `ownerId`: the operation, or the step it is inside of. */
+  | { kind: 'add-operation-step'; ownerId: string; id: string; name: string; branch?: 'then' | 'else' }
+  | { kind: 'remove-operation-step'; id: string }
+  | { kind: 'set-operation-step-target'; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-operation-step'; id: string; afterId: string }
+  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string }
+  | { kind: 'set-operation-step-branch'; id: string; branch: 'then' | 'else' }
+  | { kind: 'set-model-field-validation'; modelId: string; fieldId: string; type: string; params?: string }
+  | { kind: 'remove-model-field-validation'; modelId: string; fieldId: string; type: string }
+  | { kind: 'map-field'; sourceId: string; targetId: string; mappingId: string }
+  | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
+  | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }
+  | { kind: 'set-subscription-event'; id: string; eventId: string }
+  | { kind: 'set-subscription-table'; id: string; tableId: string }
+  | { kind: 'add-aggregation-source'; id: string; targetId: string; many?: boolean }
+  | { kind: 'add-subscription-action'; id: string; targetId: string }
+  | { kind: 'add-projection-event'; id: string; eventId: string }
+  | {
+      kind: 'remove-element';
+      type: string;
+      id: string;
+    }
+  | {
       kind: 'add-flow';
       id: string;
       name: string;

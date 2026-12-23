@@ -55,7 +55,7 @@ class MappingTransformsTest {
                 .isEqualTo("(source.importe() == null ? null : new java.math.BigDecimal(String.valueOf(source.importe()))"
                         + ".movePointRight(2).setScale(0, java.math.RoundingMode.HALF_UP).intValueExact())");
         assertThat(MappingTransforms.java(UPPER, null, email, FieldDataType.string))
-                .isEqualTo("(source.email() == null ? null : String.valueOf(source.email()).toUpperCase())");
+                .isEqualTo("(source.email() == null ? null : String.valueOf(source.email()).toUpperCase(java.util.Locale.ROOT))");
         assertThat(MappingTransforms.java(DEFAULT, "sin email", email, FieldDataType.string))
                 .isEqualTo("(source.email() == null || source.email().isBlank() ? \"sin email\" : source.email())");
         assertThat(MappingTransforms.java(CONSTANT, "7", null, FieldDataType.integer)).isEqualTo("7");

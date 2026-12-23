@@ -1,4 +1,5 @@
 id: enum-estado-prestamo
+name: EstadoPrestamo
 values:
   - {id: ABIERTO, name: ABIERTO}
   - {id: RETRASADO, name: RETRASADO}

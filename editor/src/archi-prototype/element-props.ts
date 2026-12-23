@@ -8,6 +8,7 @@ import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
+import { catalogEntries, operationSteps } from './catalog.js';
 import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
 export interface PropsHost {
@@ -35,6 +36,11 @@ const useCases = (m: ModuxModel) => named(allUseCases(m));
 
 /** The basic types a field can take. A `file` holds contents, of a declared type or of any. */
 export const FIELD_TYPES = ['string', 'integer', 'number', 'money', 'bool', 'date', 'time', 'dateTime', 'file'];
+
+/** The rules a value can be asked to keep, and what the ones with a detail take. */
+const RULES = ['NotEmpty', 'NotBlank', 'Size', 'Min', 'Max', 'DecimalMin', 'DecimalMax', 'Digits', 'Pattern', 'Email', 'Positive', 'PositiveOrZero', 'Negative', 'NegativeOrZero', 'Past', 'PastOrPresent', 'Future', 'FutureOrPresent'];
+const RULE_DETAIL: Record<string, string> = { Size: '2..20', Min: '0', Max: '100', DecimalMin: '0.01', DecimalMax: '99.99', Digits: '5,2', Pattern: '[A-Z]{3}-\\d+' };
+const ruleName = (type: string) => t(`archi.rule.${type}` as 'archi.rule.Size');
 
 /** The fields of a model: what an aggregate's state, a command, a result or a page is made of. */
 export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: string): TemplateResult | typeof nothing {
@@ -67,7 +73,12 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
           ${f.ref ? html`<button @click=${() => select(f.ref!.id)}>→</button>` : nothing}
           ${!f.ref && f.type === 'file' ? html`<select @change=${(e: Event) => run({ kind: 'set-model-field-content-type', modelId, fieldId: f.id, contentTypeId: value(e) || null })}>
             <option value="" ?selected=${!f.contentTypeId}>${t('archi.props.anyContent')}</option>${options(named(m.contentTypes), f.contentTypeId)}</select>` : nothing}
-        </div></div>`;
+          <select title=${t('archi.props.addRule')} @change=${(e: Event) => { const type = value(e); (e.target as HTMLSelectElement).value = ''; if (type) run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type }); }}>
+            <option value="">${t('archi.props.addRule')}</option>${RULES.filter((r) => !f.validations?.some((v) => v.type === r)).map((r) => html`<option value=${r}>${ruleName(r)}</option>`)}</select>
+        </div>
+        ${(f.validations ?? []).map((v) => html`<div class="rowx" style="grid-column:1/-1;grid-template-columns:1fr 1fr auto"><div class="ro">${ruleName(v.type)}</div>
+          ${v.type in RULE_DETAIL ? html`<input data-rule=${v.type} placeholder=${RULE_DETAIL[v.type]} .value=${v.params ?? ''} @keydown=${keys} @change=${(e: Event) => run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type: v.type, params: value(e) })} />` : html`<span></span>`}
+          <button title=${t('archi.props.removeRule')} @click=${() => run({ kind: 'remove-model-field-validation', modelId, fieldId: f.id, type: v.type })}>✕</button></div>`)}</div>`;
     })}
     ${model.fields?.length ? nothing : html`<div class="hintx">${t('archi.props.noFields')}</div>`}`;
 }
@@ -122,7 +133,7 @@ export function mappingPanel({ model: m, run }: PropsHost, id: string): Template
       const set = (patch: { sourceId?: string | null; transform?: string | null; argument?: string | null }) =>
         run({ kind: 'set-mapping-field', id, targetId: f.id, sourceId: rule?.sourceFieldId ?? null, transform: rule?.transform ?? null, argument: rule?.argument ?? null, ...patch });
       const how = rule?.transform;
-      return html`<div class="rowx" style="grid-template-columns:1fr 1fr 1fr">
+      return html`<div class="rowx" data-target=${f.id} style="grid-template-columns:1fr 1fr 1fr">
         <div class="ro">${f.name}</div>
         <select title=${t('archi.props.comesFrom')} @change=${(e: Event) => set({ sourceId: value(e) || null })}>
           <option value="" ?selected=${!rule?.sourceFieldId}>${how && NO_SOURCE.includes(how) ? '—' : t('archi.props.notFilled')}</option>${options(source?.fields ?? [], rule?.sourceFieldId)}</select>
@@ -248,6 +259,53 @@ function domainPanel({ model: m, run }: PropsHost, id: string): TemplateResult {
 }
 
 const DESIGN_SYSTEMS = ['VAADIN', 'ORACLE_REDWOOD', 'SALESFORCE_SLDS', 'SAP_UI5', 'SAP_FIORI', 'GITHUB_PRIMER'].map((id) => ({ id, name: id }));
+/** A rule an aggregate, an entity or a value object keeps: what must hold, and what is said when it does not. */
+function invariantPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
+  const rule = [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])].flatMap((x) => x.invariants ?? []).find((x) => x.id === id);
+  if (!rule) return nothing;
+  const set = (patch: { expression?: string; errorMessage?: string }) => run({ kind: 'set-invariant-condition', id, expression: rule.expression ?? '', errorMessage: rule.errorMessage ?? '', ...patch });
+  return html`${field(t('archi.props.mustHold'), rule.expression, (expression) => set({ expression }), 'total >= 0')}
+    ${field(t('archi.props.otherwiseSays'), rule.errorMessage, (errorMessage) => set({ errorMessage }))}`;
+}
+
+/** Where a flow splits or joins: whether every branch is taken or one, and when each one is. */
+function gatewayPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
+  const gateway = m.workflowGateways?.find((x) => x.id === id);
+  if (!gateway) return nothing;
+  const names = new Map(catalogEntries(m).map((e) => [e.id, e.label]));
+  const [usual, other] = gateway.type === 'SPLIT' ? ['PARALLEL', 'EXCLUSIVE'] : ['ALL', 'ANY'];
+  const say = (x: string) => t(`archi.gateway.${x}` as 'archi.gateway.ALL');
+  return html`<label>${t('archi.gateway.how')}</label><select @change=${(e: Event) => run({ kind: 'set-gateway-semantics', id, type: value(e) })}>
+      ${[usual, other].map((x) => html`<option value=${x} ?selected=${x === (gateway.semantics ?? usual)}>${say(x)}</option>`)}</select>
+    ${gateway.semantics !== 'EXCLUSIVE' ? nothing : html`<div class="sec"><span>${t('archi.gateway.when')}</span></div>
+      ${(gateway.targetIds ?? []).map((targetId) => html`<div class="rowx" style="grid-template-columns:1fr 1fr"><div class="ro">${names.get(targetId) ?? targetId}</div>
+        <input data-branch=${targetId} placeholder=${t('archi.gateway.otherwise')} .value=${gateway.branchConditions?.find((c) => c.targetId === targetId)?.expression ?? ''} @keydown=${keys}
+          @change=${(e: Event) => run({ kind: 'set-gateway-branch-condition', id, targetId, text: value(e) })} /></div>`)}
+      ${gateway.targetIds?.length ? nothing : html`<div class="hintx">${t('archi.gateway.noBranches')}</div>`}`}`;
+}
+
+/** A step of an operation. What it calls, publishes or sets is a line of the diagram; a decision and a loop hold steps. */
+function operationStepPanel({ model: m, run, select }: PropsHost, id: string): TemplateResult | typeof nothing {
+  const all = operationSteps(m), at = all.find((x) => x.step.id === id);
+  if (!at) return nothing;
+  const s = at.step, kinds = ['Custom', 'CheckPrecondition', 'If', 'ForEach'];
+  const set = (patch: Partial<Record<'type' | 'intent' | 'condition' | 'collection' | 'itemVar' | 'value', string>>) => run({ kind: 'set-operation-step', id, ...patch });
+  const inside = (branch: 'then' | 'else' | 'body', title: string) => html`<div class="sec"><span>${title}</span>
+      <button data-branch=${branch} @click=${() => run({ kind: 'add-operation-step', ownerId: id, id: `operation-step-${Date.now()}`, name: t('archi.default.stepN', { n: (s[branch]?.length ?? 0) + 1 }), ...(branch === 'else' ? { branch } : {}) })}>${t('archi.operationStep.add')}</button></div>
+    ${(s[branch] ?? []).map((x) => html`<div class="rowx" style="grid-template-columns:1fr auto auto"><div class="ro">${x.name}</div><button @click=${() => select(x.id)}>→</button>
+      <button title=${t('archi.useCase.removeStep')} @click=${() => run({ kind: 'remove-operation-step', id: x.id })}>✕</button></div>`)}`;
+  return html`<label>${t('archi.operationStep.does')}</label><select data-step-kind @change=${(e: Event) => set({ type: value(e) })}>
+      ${[...new Set([...kinds, s.type ?? 'Custom'])].map((k) => html`<option value=${k} ?selected=${k === (s.type ?? 'Custom')}>${t(`archi.stepKind.${k}` as 'archi.stepKind.If')}</option>`)}</select>
+    ${at.branch === 'then' || at.branch === 'else' ? html`<label>${t('archi.operationStep.runs')}</label><select @change=${(e: Event) => run({ kind: 'set-operation-step-branch', id, branch: value(e) as 'then' })}>
+      ${(['then', 'else'] as const).map((b) => html`<option value=${b} ?selected=${b === at.branch}>${t(`archi.operationStep.${b}`)}</option>`)}</select>` : nothing}
+    ${s.type === 'If' || s.type === 'CheckPrecondition' ? field(t('archi.operationStep.condition'), s.condition, (condition) => set({ condition }), 'total > 100') : nothing}
+    ${s.type === 'ForEach' ? html`${field(t('archi.operationStep.collection'), s.collection, (collection) => set({ collection }), 'lines')}${field(t('archi.operationStep.itemVar'), s.itemVar, (itemVar) => set({ itemVar }), 'line')}` : nothing}
+    ${s.type === 'SetField' ? field(t('archi.operationStep.value', { field: s.fieldName ?? '' }), s.value, (v) => set({ value: v })) : nothing}
+    ${!s.type || s.type === 'Custom' ? html`<label>${t('archi.operationStep.intent')}</label><textarea placeholder=${t('archi.useCase.stepIntentPlaceholder')} .value=${s.intent ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()} @change=${(e: Event) => set({ intent: value(e) })}></textarea>` : nothing}
+    ${s.type === 'If' ? html`${inside('then', t('archi.operationStep.then'))}${inside('else', t('archi.operationStep.else'))}` : nothing}
+    ${s.type === 'ForEach' ? inside('body', t('archi.operationStep.body')) : nothing}`;
+}
+
 /** What is specific to this element, or nothing when a name and a description say it all. */
 export function specificProps(host: PropsHost, kind: string, id: string): TemplateResult | typeof nothing {
   const { model: m, run } = host;
@@ -257,6 +315,10 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
   }
   if (kind === 'page' && m.pages?.some((p) => p.id === id)) return pagePanel(host, id);
   if (kind === 'dns-domain' && m.domains?.some((d) => d.id === id)) return domainPanel(host, id);
+  if (kind === 'invariant') return invariantPanel(host, id);
+  if (kind === 'workflow-split' || kind === 'workflow-join') return gatewayPanel(host, id);
+  if (kind === 'operation-step') return operationStepPanel(host, id);
+  if (kind === 'model-mapping') return mappingPanel(host, id);
   const ui = m.uis?.find((x) => x.id === id);
   if (ui) return field(t('archi.props.path'), ui.path, (path) => run({ kind: 'set-ui-path', id, path }), '/');
   const url = m.urls?.find((x) => x.id === id);

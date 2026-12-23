@@ -1,0 +1,155 @@
+package io.mateu.modux.modeldrivengenerator.e2e;
+
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/**
+ * An aggregated event that starts a workflow, whose step runs a use case per line — and who may run
+ * what: drawn from the role to the use case, or named in the use case, it is the same permission.
+ */
+@SpringBootTest
+class RolePermissionsGenerationTest {
+
+    static final Path MODEL = Path.of("src/test/resources/stores/aggregated-orders.yaml").toAbsolutePath();
+
+    static {
+        System.setProperty("modux.model-file", MODEL.toString());
+    }
+
+    @Autowired
+    GenerateCodeUseCase generateCodeUseCase;
+
+    @Autowired
+    CommonFileRepository repository;
+
+    @Autowired
+    io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService lint;
+
+    @Test
+    void who_may_run_a_use_case_is_said_from_either_side(@TempDir Path out) throws Exception {
+        generate(out);
+
+        assertThat(file(out, "CancelarPedidoUseCase.java")).as("drawn from the role").contains("hasAnyRole('Jefe de ventas')");
+        assertThat(file(out, "PrepararLineaUseCase.java")).as("and it also runs in a workflow").contains("hasAnyRole('Jefe de ventas', 'SYSTEM')");
+        assertThat(file(out, "AnotarUseCase.java")).as("a role named by its id is its name").contains("hasAnyRole('Jefe de ventas')");
+        assertThat(file(out, "AbiertoUseCase.java")).as("nobody named").doesNotContain("PreAuthorize(");
+        assertThat(repository.findById("uc-cancelar", UseCaseEntity.class).orElseThrow().allowedRoles()).as("the model is left as it was").isNullOrEmpty();
+    }
+
+    @Test
+    void the_local_users_have_the_role_the_use_cases_ask_for_and_the_system_is_not_one(@TempDir Path out) throws Exception {
+        generate(out);
+
+        assertThat(file(out, "pedidos-app", "SecurityConfig.java"))
+                .contains(".withUsername(\"jefedeventas\")", ".roles(\"JEFE_DE_VENTAS\", \"Jefe de ventas\")")
+                .contains(".withUsername(\"system\")", ".password(\"{noop}\" + systemPassword)")
+                .doesNotContain("{noop}system\"");
+    }
+
+    @Test
+    void an_aggregated_event_starts_a_workflow_and_each_line_brings_its_fields(@TempDir Path out) throws Exception {
+        generate(out);
+
+        assertThat(Files.readString(out.resolve("procesos/workflows/PrepararPedido.workflow.json")))
+                .contains("\"articulo\" : \"${linea.articulo}\"", "\"unidades\" : \"${linea.unidades}\"", "\"cliente\" : \"${cliente}\"");
+        assertThat(Files.readString(out.resolve("procesos/config/application.yaml"))).contains("topic: pedidos.confirmado.v1");
+        assertThat(file(out, "PedidoConfirmadoKafkaPublisher.java")).as("a list is sent as a list").contains("said(event)", "List.of(\"lineas\")");
+    }
+
+    @Test
+    void a_field_that_is_another_model_or_a_value_object_has_a_type_that_exists(@TempDir Path out) throws Exception {
+        generate(out);
+
+        assertThat(file(out, "preparacion", "Preparacion.java")).contains("String direccion;", "BigDecimal peso;").doesNotContain("vo.Direccion", "vo.Peso");
+    }
+
+    @Test
+    void a_workflow_lives_where_the_event_that_starts_it_is_published(@TempDir Path dir) throws Exception {
+        var text = Files.readString(MODEL).replace("targetUseCaseId: \"uc-preparar\", ", "");
+        assertThat(homeless(dir, text)).isZero();
+        assertThat(homeless(dir, text.replace("triggerEvent: \"PedidoConfirmado\"", "triggerEvent: \"OtraCosa\""))).isEqualTo(1);
+    }
+
+    @Test
+    void a_screen_only_lists_a_query_to_the_roles_drawn_to_it(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var ventas = Files.readString(Path.of("../sample/patterns/cqrs/model-driven-store.yaml"))
+                + """
+
+                uiAdapters:
+                - {id: "app-ventas", name: "Ventas", serviceId: "svc-read", title: "Ventas", menuItems: [{id: "mi", label: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}]}
+                """;
+        var roles = "roles:\n- {id: \"role-jefe\", name: \"Jefe de ventas\", allowedQueryServiceIds: [\"%s\"]}\n";
+        var listing = "PedidosViewListing.java";
+
+        generate(dir, ventas, "cqrs", out.resolve("open"));
+        assertThat(file(out.resolve("open"), listing)).doesNotContain("Forbidden");
+
+        generate(dir, ventas + roles.formatted("qs-pedidos"), "cqrs", out.resolve("guarded"));
+        assertThat(file(out.resolve("guarded"), listing)).contains("application.Forbidden.unless(\"Jefe de ventas\");");
+        assertThat(home(out.resolve("guarded"))).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "PedidosViewListing ");
+
+        var tariffs = Files.readString(Path.of("src/test/resources/stores/money.yaml")) + """
+
+                queryServices:
+                - {id: "qs-tariffs", name: "Tariffs", boundedContextId: "%s", operations: [{id: "q-list", name: "list", outputModelId: "%s", cardinality: "List"}]}
+                """.formatted("bc-fleet", "model-tariff") + roles.formatted("qs-tariffs");
+        generate(dir, tariffs, "rental", out.resolve("crud"));
+        assertThat(file(out.resolve("crud"), "TariffCrudAdapter.java").split("Forbidden.unless", -1)).as("the list, a row and its form").hasSize(4);
+        assertThat(home(out.resolve("crud"))).containsSubsequence("EyesOnly(roles = {\"Jefe de ventas\"})", "TariffCrudOrchestrator ");
+    }
+
+    private void generate(Path dir, String model, String project, Path out) throws Exception {
+        try {
+            repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), model).toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand(project, out.toString(), null, false));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+    }
+
+    private static String home(Path out) throws Exception {
+        try (var files = Files.walk(out)) {
+            for (var f : files.filter(f -> f.toString().endsWith("Home.java") && !f.toString().contains("idp-catalog")).toList()) {
+                var text = Files.readString(f);
+                if (text.contains("@Menu")) return text;
+            }
+        }
+        throw new AssertionError("no home with a menu");
+    }
+
+    private long homeless(Path dir, String text) throws Exception {
+        repository.loadFrom(Files.writeString(dir.resolve("model.yaml"), text).toString());
+        try {
+            return lint.lint().stream().filter(f -> "workflow-home".equals(f.ruleId())).count();
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+    }
+
+    private void generate(Path out) {
+        repository.loadFrom(MODEL.toString());
+        generateCodeUseCase.handle(new GenerateCodeCommand("agregacion", out.toString(), null, false));
+    }
+
+    private static String file(Path out, String name) throws Exception {
+        return file(out, "", name);
+    }
+
+    private static String file(Path out, String within, String name) throws Exception {
+        try (var files = Files.walk(out)) {
+            return Files.readString(files.filter(f -> f.endsWith(name) && f.toString().contains(within) && !f.toString().contains("idp-catalog"))
+                    .findFirst().orElseThrow());
+        }
+    }
+}

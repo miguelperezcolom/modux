@@ -37,9 +37,9 @@ public class ${scopeSelector.className} implements LookupOptionsSupplier {
             Arrays.stream(environment.getProperty("modux.scope.values", "").split(","))
                     .map(String::trim).filter(v -> !v.isEmpty()).forEach(values::add);
         }
-        var text = searchText == null ? "" : searchText.trim().toLowerCase();
+        var text = searchText == null ? "" : searchText.trim().toLowerCase(java.util.Locale.ROOT);
         return ListingData.of(values.stream()
-                .filter(v -> text.isEmpty() || v.toLowerCase().contains(text))
+                .filter(v -> text.isEmpty() || v.toLowerCase(java.util.Locale.ROOT).contains(text))
                 .map(v -> new Option(v, v))
                 .toList());
     }

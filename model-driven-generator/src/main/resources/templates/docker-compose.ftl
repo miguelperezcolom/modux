@@ -6,6 +6,9 @@
 name: ${composeProject}
 
 </#if>
+# Postgres and Kafka are reached inside this network only, so they never clash with what the machine
+# already runs on their ports. To reach them from the host (a service run from the IDE, a SQL client):
+#   docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d
 services:
 <#list project.services as svc>
   ${svc.name?lower_case?replace("[^a-z0-9]","-",'r')}:
@@ -253,8 +256,6 @@ services:
     environment:
       POSTGRES_USER: user_app
       POSTGRES_PASSWORD: user_password
-    ports:
-      - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
       # One database per service, created on first boot by the generated init script.
@@ -287,7 +288,6 @@ services:
     image: axllent/mailpit:v1.21
     ports:
       - "8025:8025"
-      - "1025:1025"
 
 </#if>
 <#if (contentStores![])?has_content>
@@ -333,6 +333,48 @@ services:
     restart: on-failure
 
 </#if>
+<#if changeCapture??>
+  # Kafka Connect with Debezium: it reads the log of each external database and publishes every
+  # change of the tables in ./cdc. Where each database is and who reads it, from the environment
+  # (that user needs to be allowed to replicate; Postgres, besides, wal_level=logical)
+  cdc:
+    image: quay.io/debezium/connect:3.0
+    restart: on-failure
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: cdc
+      CONFIG_STORAGE_TOPIC: cdc.connect.configs
+      OFFSET_STORAGE_TOPIC: cdc.connect.offsets
+      STATUS_STORAGE_TOPIC: cdc.connect.status
+      CONNECT_CONFIG_PROVIDERS: env
+      CONNECT_CONFIG_PROVIDERS_ENV_CLASS: org.apache.kafka.common.config.provider.EnvVarConfigProvider
+<#list changeCapture.envs as e>
+      ${e}: ${r"${"}${e}:-${r"}"}
+</#list>
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    depends_on:
+      kafka:
+        condition: service_started
+
+  # leaves each connector as ./cdc says, the first time and every time it changes
+  cdc-connectors:
+    image: curlimages/curl:8.10.1
+    restart: on-failure
+    volumes:
+      - ./cdc:/cdc:ro
+    entrypoint: ["sh", "-c"]
+    command:
+      - |
+        until curl -sf http://cdc:8083/connectors > /dev/null; do sleep 2; done
+<#list changeCapture.connectors as c>
+        curl -sS --fail-with-body -X PUT -H "Content-Type: application/json" --data @/cdc/${c}.json http://cdc:8083/connectors/${c}/config || exit 1
+</#list>
+    depends_on:
+      cdc:
+        condition: service_started
+
+</#if>
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:
@@ -343,9 +385,7 @@ services:
     # Dual listener: services inside the compose network reach the broker at kafka:9092;
     # apps running on the host (local profile) use localhost:29092 — the advertised
     # address of each listener must be resolvable by ITS clients or they hang after the
-    # first metadata response.
-    ports:
-      - "29092:29092"
+    # first metadata response. docker-compose.host-ports.yml publishes the latter.
     environment:
       KAFKA_BROKER_ID: 1
       KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181

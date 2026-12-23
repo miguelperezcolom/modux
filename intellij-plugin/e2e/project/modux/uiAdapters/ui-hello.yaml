@@ -1,0 +1,10 @@
+id: ui-hello
+name: Hello
+title: Hello
+path: /hello
+appType: APP
+menuItems:
+  - id: mi-greet
+    label: Greet
+    useCaseId: uc-greet
+projectId: hello

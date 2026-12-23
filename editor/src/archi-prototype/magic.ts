@@ -20,9 +20,11 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   'value-object': 'DataObject',
   'read-model': 'DataObject',
   invariant: 'Constraint',
+  operation: 'BusinessFunction',
   policy: 'ApplicationFunction',
   event: 'ApplicationEvent',
   'integration-event': 'ApplicationEvent',
+  'event-aggregation': 'ApplicationProcess',
   // Comportamiento
   usecase: 'ApplicationFunction',
   service: 'ApplicationService',
@@ -30,6 +32,15 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   // Orquestación
   workflow: 'BusinessProcess',
   'workflow-step': 'ApplicationProcess',
+  'workflow-split': 'Junction',
+  'workflow-join': 'Junction',
+  'use-case-step': 'ApplicationProcess',
+  'operation-step': 'ApplicationProcess',
+  'model-field': 'DataObject',
+  'model-mapping': 'ApplicationFunction',
+  gateway: 'ApplicationInterface',
+  'gateway-operation': 'ApplicationService',
+  'external-table': 'DataObject',
   'etl-flow': 'ApplicationProcess',
   // Integración / APIs
   api: 'ApplicationInterface',
@@ -59,6 +70,7 @@ const KIND_TO_CONCEPT: Record<string, string> = {
   // modux kinds reached from the catalog
   system: 'ApplicationComponent',
   'query-service': 'ApplicationService',
+  'query-operation': 'ApplicationService',
   model: 'DataObject',
   'content-type': 'DataObject',
   enum: 'DataObject',

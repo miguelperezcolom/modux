@@ -3,7 +3,7 @@
  * projection, with the node kind it is drawn as. Kept apart from the shell so it is testable
  * without a DOM.
  */
-import type { BoundedContextRef, ModuxModel } from '../model.js';
+import type { BoundedContextRef, ModuxModel, OperationRef, OperationStepRef } from '../model.js';
 
 /** A loose element's `elementType` → the node kind to draw it as. */
 const LOOSE_KIND: Record<string, string> = {
@@ -51,7 +51,9 @@ export const RESOLVE_INDEX: { field: keyof ModuxModel; kind: string }[] = [
   { field: 'contentTypes', kind: 'content-type' },
   { field: 'contentStores', kind: 'content-store' },
   { field: 'gateways', kind: 'gateway' },
+  { field: 'modelMappings', kind: 'model-mapping' },
   { field: 'subscriptions', kind: 'subscription' },
+  { field: 'eventAggregations', kind: 'event-aggregation' },
   { field: 'notifications', kind: 'notification' },
   { field: 'processes', kind: 'process' },
 ];
@@ -91,7 +93,7 @@ export interface CatalogEntry {
 
 /** Projection list → store type, for the elements a bounded context can own. */
 const CONTEXT_TYPE_OF: Record<string, string> = {
-  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections',
+  aggregates: 'aggregates', looseUseCases: 'useCases', useCases: 'useCases', projections: 'projections', sagas: 'sagas', subscriptions: 'subscriptions', eventAggregations: 'eventAggregations',
   domainEvents: 'domainEvents', applicationEvents: 'applicationEvents', integrationEvents: 'integrationEvents',
   domainServices: 'domainServices', readModels: 'readModels', queryServices: 'queryServices',
   scheduledTriggers: 'scheduledTriggers', contentTypes: 'contentTypes',
@@ -108,14 +110,33 @@ const RENAME_TYPE_OF: Record<string, string> = {
   apis: 'api', proxyApis: 'proxy-api', externalSystems: 'external-system', identityProviders: 'identity-provider',
   aiAgents: 'ai-agent', mcpGateways: 'mcp-gateway', rags: 'rag', uiApps: 'ui-app', pages: 'page',
   services: 'service', modules: 'module', projections: 'projection', sagas: 'saga', systems: 'system',
-  models: 'model', enums: 'enum', gateways: 'gateway', subscriptions: 'subscription',
+  models: 'model', enums: 'enum', gateways: 'gateway', subscriptions: 'subscription', eventAggregations: 'event-aggregation',
   notifications: 'notification', processes: 'process',
   domainEvents: 'domain-event', applicationEvents: 'application-event', integrationEvents: 'integration-event',
   domainServices: 'domain-service', readModels: 'read-model', queryServices: 'query-service',
   scheduledTriggers: 'scheduled-trigger', contentTypes: 'content-type', contentStores: 'content-store',
   uis: 'ui', uiShells: 'ui-shell', urls: 'url', domains: 'dns-domain', areas: 'area', codeTables: 'code-table', featureSwitches: 'feature-switch', documents: 'document',
-  mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation',
+  mockups: 'mockup', buttonGroups: 'button-group', customCodes: 'custom-code', transformations: 'transformation', modelMappings: 'model-mapping',
 };
+
+/** Every operation with a body: the ones of the aggregates and the ones of the domain services. */
+export const allOperations = (m: ModuxModel): { op: OperationRef; ownerId: string; modelId?: string }[] => [
+  ...(m.aggregates ?? []).flatMap((a) => (a.operations ?? []).map((op) => ({ op, ownerId: a.id, modelId: a.modelId }))),
+  ...m.boundedContexts.flatMap((bc) => bc.domainServices ?? []).flatMap((d) => (d.operations ?? []).map((op) => ({ op, ownerId: d.id }))),
+];
+/** Every step of every operation, whatever it is inside of, with what holds it: the operation or another step. */
+export interface PlacedStep { step: OperationStepRef; ownerId: string; branch?: 'then' | 'else' | 'body'; operation: OperationRef; aggregate: boolean; modelId?: string }
+export function operationSteps(m: ModuxModel): PlacedStep[] {
+  return allOperations(m).flatMap(({ op, ownerId, modelId }) => {
+    const aggregate = (m.aggregates ?? []).some((a) => a.id === ownerId);
+    const walk = (steps: OperationStepRef[] | undefined, holder: string, branch?: PlacedStep['branch']): PlacedStep[] =>
+      (steps ?? []).flatMap((step) => [{ step, ownerId: holder, branch, operation: op, aggregate, modelId },
+        ...walk(step.then, step.id, 'then'), ...walk(step.else, step.id, 'else'), ...walk(step.body, step.id, 'body')]);
+    return walk(op.steps, op.id);
+  });
+}
+/** Whether a step of an operation has others inside: a decision or a loop. */
+export const holdsSteps = (m: ModuxModel, id: string): boolean => ['If', 'ForEach'].includes(operationSteps(m).find((x) => x.step.id === id)?.step.type ?? '');
 
 /**
  * Every element of the catalog a view can show, once per id. The projection is denormalized —
@@ -135,7 +156,8 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
       put({ id: el.id, kind: field === 'looseUseCases' ? useCaseKind(el, kind) : kind, label: el.name || el.id, renameType: RENAME_TYPE_OF[field], contextType: CONTEXT_TYPE_OF[field] });
   }
   const own = (id: string, contextId?: string) => { const e = byId.get(id); if (e && contextId) e.ownerId = contextId; };
-  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? [])]) own(a.id, a.boundedContextId);
+  for (const a of [...(m.aggregates ?? []), ...(m.contentTypes ?? []), ...(m.uis ?? []), ...(m.codeTables ?? []), ...(m.featureSwitches ?? []), ...(m.modules ?? []),
+    ...(m.projections ?? []), ...(m.sagas ?? []), ...(m.subscriptions ?? []), ...(m.eventAggregations ?? [])]) own(a.id, a.boundedContextId);
   for (const d of [...(m.documents ?? []), ...(m.notifications ?? []), ...(m.processes ?? []), ...(m.etlFlows ?? [])]) own(d.id, d.ownerBoundedContextId);
   for (const bc of m.boundedContexts ?? []) for (const id of bc.uiAppIds ?? []) own(id, bc.id);
   for (const bc of m.boundedContexts ?? []) {
@@ -152,7 +174,25 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   for (const n of m.notes ?? []) put({ id: n.id, kind: 'note', label: n.text || n.id, renameType: 'note' });
   // API operations: owned by their API (drawn composed by it when both are on the view).
   for (const api of m.apis ?? [])
-    for (const op of api.operations ?? []) put({ id: op.id, kind: 'api-operation', label: op.name || op.id, ownerId: api.id });
+    for (const op of api.operations ?? []) put({ id: op.id, kind: 'api-operation', label: op.name || op.id, ownerId: api.id, renameType: 'api-operation' });
+  // What an aggregate protects and what it does live inside it, and are drawn composed by it.
+  for (const { kind, owners } of [
+    { kind: 'invariant', owners: [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])] },
+    { kind: 'operation', owners: [...(m.aggregates ?? []), ...m.boundedContexts.flatMap((bc) => bc.domainServices ?? [])] },
+    { kind: 'query-operation', owners: m.boundedContexts.flatMap((bc) => bc.queryServices ?? []) },
+  ] as { kind: string; owners: { id: string }[] }[]) for (const owner of owners)
+    for (const el of (kind === 'invariant' ? (owner as { invariants?: { id: string; name: string }[] }).invariants : (owner as { operations?: { id: string; name: string }[] }).operations) ?? [])
+      put({ id: el.id, kind, label: el.name || el.id, ownerId: owner.id, renameType: kind });
+  const pieces = (kind: string, ownerId: string, list?: { id: string; name?: string }[]) => {
+    for (const p of list ?? []) put({ id: p.id, kind, label: p.name || p.id, ownerId, renameType: kind });
+  };
+  for (const x of m.models ?? []) pieces('model-field', x.id, x.fields);
+  for (const x of m.externalSystems ?? []) pieces('external-table', x.id, x.tables);
+  for (const g of m.gateways ?? []) pieces('gateway-operation', g.id, g.operations);
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) pieces('use-case-step', u.id, u.steps);
+  for (const { step, ownerId } of operationSteps(m)) put({ id: step.id, kind: 'operation-step', label: step.name || step.id, ownerId, renameType: 'operation-step' });
+  for (const g of m.workflowGateways ?? []) put({ id: g.id, kind: g.type === 'SPLIT' ? 'workflow-split' : 'workflow-join', label: g.name || g.id, renameType: 'workflow-gateway' });
+  for (const w of m.workflows ?? []) for (const s of w.steps ?? []) put({ id: s.id, kind: 'workflow-step', label: s.name || s.id, ownerId: w.id, renameType: 'workflow-step' });
   // ArchiMate elements with no modux concept: drawn as `am:<concept>`, so the relation matrix applies.
   for (const ae of m.archimateElements ?? [])
     put({ id: ae.id, kind: `am:${ae.concept}`, label: ae.name || ae.id, renameType: 'archimate-element' });

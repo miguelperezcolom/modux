@@ -55,6 +55,7 @@ export function projectOrchestration(store: ModelStore): Partial<ModuxModel> {
         deadline: str(s.deadline),
         compensationUseCaseId: str(s.compensationUseCaseId),
         formPageId: str(s.formPageId),
+        agentId: str(s.agentId),
         emittedEventName: str(s.emittedEventName),
         targetUseCaseId: str(s.targetUseCaseId),
         completionEventName: str(s.completionEventName),
@@ -79,6 +80,7 @@ export function projectOrchestration(store: ModelStore): Partial<ModuxModel> {
       id: a.id,
       name: name(a),
       external: a.external === true,
+      outputModelId: str(a.outputModelId),
     })),
 
     mcpGateways: store.all('mcpGateways').map((g) => ({

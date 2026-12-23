@@ -56,7 +56,7 @@ For each aggregate, Modux:
 
 1. Processes the aggregate definition and all its fields, operations, events, and invariants
 2. Renders each Freemarker template with the aggregate's data model
-3. Formats the output using **Google Java Format**
+3. Tidies the Java it writes: braces always, no unused imports. With a JVM that lets it (`--add-exports jdk.compiler/…`, as the development server does), it also formats it with **Google Java Format**
 4. Writes each file to the correct location within the output directory
 
 ## Generated project structure
@@ -66,6 +66,7 @@ For each aggregate, Modux:
 ├── README.md
 ├── .gitignore                       # build output, .env, IDE files (never the *-custom modules)
 ├── docker-compose.yml               # every service + PostgreSQL + Kafka
+├── docker-compose.host-ports.yml    # optional: publishes PostgreSQL and Kafka on your machine
 ├── up.sh / down.sh                  # the same, without compose
 ├── deploy/targets.json              # what mvn modux:deploy can target
 ├── terraform/main.tf
@@ -221,7 +222,8 @@ For whoever already runs a [Backstage](https://backstage.io), `docs/backstage/ca
 holds the same catalogue as Backstage entities: a `System` (the project), a `Component` per service
 (owner, `providesApis`, `consumesApis` and `dependsOn` from the dependency graph), an `API` per
 service and kind — `openapi`, from `docs/openapi/{service}.openapi.yaml` (generated too: the use
-cases exposed over REST, their models as schemas and their roles as `x-roles`), and `asyncapi`, from
+cases exposed over REST and the operations of the APIs of the model, with what they take and answer,
+their roles as `x-roles` and, in a version that is going away, `deprecated`), and `asyncapi`, from
 `docs/asyncapi/{service}.asyncapi.yaml` — and a `Component` of type `external-system` per external
 system. Register the file as a location in Backstage; an owner the model does not declare is
 `unknown`.

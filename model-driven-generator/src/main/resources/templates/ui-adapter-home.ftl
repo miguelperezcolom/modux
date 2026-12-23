@@ -4,10 +4,10 @@ package ${project.packageName}.infra.in.ui;
 import io.mateu.uidl.annotations.Menu;
 import io.mateu.uidl.annotations.Title;
 import io.mateu.uidl.annotations.UI;
+import io.mateu.uidl.data.Text;
 <#if idp??>
 import io.mateu.uidl.data.Anchor;
 import io.mateu.uidl.data.Popover;
-import io.mateu.uidl.data.Text;
 import io.mateu.uidl.data.VerticalLayout;
 import io.mateu.uidl.fluent.Component;
 import io.mateu.uidl.interfaces.HttpRequest;
@@ -115,12 +115,18 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 </#if>
 <#list menuListings![] as listing>
     @Menu
+<#if (listing.roles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list listing.roles as role>"${role}"<#sep>, </#sep></#list>})
+</#if>
     @io.mateu.uidl.annotations.Label("${listing.label}")
     ${project.packageName}.${listing.moduleSlug}.infra.in.ui.pages.${listing.slug}.${listing.className} ${listing.field};
 
 </#list>
 <#list menuCruds![] as crud>
     @Menu
+<#if (crud.roles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list crud.roles as role>"${role}"<#sep>, </#sep></#list>})
+</#if>
 <#if crud.label?has_content>
     @io.mateu.uidl.annotations.Label("${crud.label}")
 </#if>

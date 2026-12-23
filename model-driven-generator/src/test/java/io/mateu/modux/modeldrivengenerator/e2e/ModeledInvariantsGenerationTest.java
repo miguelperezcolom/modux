@@ -65,13 +65,13 @@ class ModeledInvariantsGenerationTest {
         }
         var code = aggregate.replaceAll("\\s+", "");   // the generated code is formatted
         assertThat(code).contains(
-                "if(!((this.salida==null||this.entrada==null||this.salida.compareTo(this.entrada)>0)))throwcom.acme.hotel.application.BusinessRuleException.invalid(\"Lasalidaesposterioralaentrada\");",
+                "if(!((this.salida==null||this.entrada==null||this.salida.compareTo(this.entrada)>0))){throwcom.acme.hotel.application.BusinessRuleException.invalid(\"Lasalidaesposterioralaentrada\");}",
                 "BusinessRuleException.invalid(\"Fechas:adultos>=1\")");
         assertThat(aggregate).contains("The rest of the business invariants are enforced via the ReservaInvariants hook");
         assertThat(code).doesNotContain("theroomfitseveryone\")");
         // an operation's preconditions: the comparison is a guard (409), the prose stays a TODO
         assertThat(code).contains(
-                "if(!((this.adultos==null||this.adultos.compareTo(Integer.valueOf(4))<0)))throwcom.acme.hotel.application.BusinessRuleException.conflict(\"ampliar:adultos<4\");");
+                "if(!((this.adultos==null||this.adultos.compareTo(Integer.valueOf(4))<0))){throwcom.acme.hotel.application.BusinessRuleException.conflict(\"ampliar:adultos<4\");}");
         assertThat(aggregate).contains("// TODO precondition: the hotel has rooms");
     }
 }

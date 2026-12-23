@@ -7,6 +7,7 @@
  * nearly identical. Ported from `EditorApiController.renameElement`.
  */
 
+import { fieldRenamed, patchOperationStep } from './operation-steps.js';
 import { nested, type Element, type ModelStore } from '../store.js';
 import { CommandError, type Handler } from '../spec.js';
 import { t } from '../../i18n/index.js';
@@ -75,6 +76,9 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'content-store': { type: 'contentStores' },
   'gateway': { type: 'gateways' },
   'subscription': { type: 'subscriptions' },
+  'event-aggregation': { type: 'eventAggregations' },
+  'model-mapping': { type: 'modelMappings' },
+  'workflow-gateway': { type: 'workflowGateways' },
   'notification': { type: 'notifications' },
   'process': { type: 'processes' },
   'scheduled-trigger': { type: 'scheduledTriggers' },
@@ -93,13 +97,18 @@ const COMPANIONS: Record<string, (store: ModelStore, el: Element) => { type: str
 };
 
 const NESTED: Record<string, Nested> = {
-  'operation': { owners: ['aggregates'], list: 'operations' },
+  'operation': { owners: ['aggregates', 'domainServices'], list: 'operations' },
+  'query-operation': { owners: ['queryServices'], list: 'operations' },
+  'invariant': { owners: ['aggregates', 'valueObjects', 'entities'], list: 'invariants' },
   'api-operation': { owners: ['apis'], list: 'operations' },
   'external-table': { owners: ['externalSystems'], list: 'tables' },
   'mcp-server': { owners: ['externalSystems'], list: 'mcpServers' },
   'external-use-case': { owners: ['externalSystems'], list: 'useCases' },
   'process-step': { owners: ['processes'], list: 'steps' },
   'workflow-step': { owners: ['workflows'], list: 'steps' },
+  'use-case-step': { owners: ['useCases'], list: 'steps' },
+  'model-field': { owners: ['models'], list: 'fields' },
+  'gateway-operation': { owners: ['gateways'], list: 'operations' },
 };
 
 export const RENAME_COMMANDS: Record<string, Handler> = {
@@ -135,6 +144,8 @@ export const RENAME_COMMANDS: Record<string, Handler> = {
       return;
     }
 
+    // a step of an operation may be inside another one
+    if (kind === 'operation-step') { patchOperationStep(store, id, { name: command.name }); return; }
     const nestedSpec = NESTED[kind];
     if (!nestedSpec) {
       throw new CommandError(t('store.rename.unsupported', { type: kind }));
@@ -155,6 +166,7 @@ export const DESCRIBE_COMMANDS: Record<string, Handler> = {
     if (store.has('looseElements', id)) { store.patch('looseElements', id, { description: text }); return; }
     const top = TOP_LEVEL[kind];
     if (top) { if (store.has(top.type, id)) store.patch(top.type, id, { description: text }); return; }
+    if (kind === 'operation-step') { patchOperationStep(store, id, { description: text }); return; }
     const spec = NESTED[kind];
     if (!spec) throw new CommandError(t('store.rename.describeUnsupported', { type: kind }));
     const found = store.findOwner(spec.owners, spec.list, id);
@@ -170,6 +182,8 @@ function renameNested(store: ModelStore, spec: Nested, id: string, name: unknown
   const found = store.findOwner(spec.owners, spec.list, id);
   if (!found) return;
   const items = nested(found.element[spec.list]) as Element[];
+  const before = items.find((x) => x.id === id)!.name;
+  if (found.type === 'models' && before && String(name ?? '').trim() && before !== name) fieldRenamed(store, found.element.id, String(before), String(name));
   store.patch(found.type, found.element.id, {
     [spec.list]: items.map((item) =>
       (item.id === id ? { ...item, [spec.field ?? 'name']: name } : item)),
@@ -177,4 +191,4 @@ function renameNested(store: ModelStore, spec: Nested, id: string, name: unknown
 }
 
 /** The element kinds `rename-element` understands — for the editor and for tests. */
-export const RENAMEABLE: string[] = [...Object.keys(TOP_LEVEL), ...Object.keys(NESTED)];
+export const RENAMEABLE: string[] = [...Object.keys(TOP_LEVEL), ...Object.keys(NESTED), 'operation-step'];

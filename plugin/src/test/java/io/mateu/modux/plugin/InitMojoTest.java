@@ -30,6 +30,7 @@ class InitMojoTest {
         assertTrue(Files.readString(dir.resolve("pom.xml")).contains("<artifactId>biblioteca-municipal</artifactId>"));
         assertTrue(Files.exists(dir.resolve("modux/model-driven-store-schema.json")));
         assertTrue(Files.readString(dir.resolve(".gitignore")).contains("generated/*"));
+        assertTrue(Files.readString(dir.resolve("views/main.modux-view.yaml")).contains("viewId: main"));
         var model = ModuxModel.read(dir.resolve("modux"));
         assertEquals(1, model.data().projects().size());
         assertEquals("es.ayto.biblioteca", model.data().projects().get(0).packageName());

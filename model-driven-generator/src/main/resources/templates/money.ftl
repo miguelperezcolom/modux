@@ -13,7 +13,7 @@ public record Money(BigDecimal amount, String currency) implements Comparable<Mo
 
     public Money {
         if (amount == null) amount = BigDecimal.ZERO;
-        currency = currency == null || currency.isBlank() ? Currencies.defaultCurrency() : currency.trim().toUpperCase();
+        currency = currency == null || currency.isBlank() ? Currencies.defaultCurrency() : currency.trim().toUpperCase(java.util.Locale.ROOT);
         amount = Currencies.round(amount, currency);
     }
 

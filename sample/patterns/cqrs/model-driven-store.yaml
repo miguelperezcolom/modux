@@ -50,7 +50,6 @@ boundedContexts:
   subdomainType: "SUPPORTING"
   projectionIds: ["proj-pedidos-view"]
   readModelIds: ["pedidos-view"]
-  queryServiceIds: ["qs-pedidos"]
 # Agregado del write side: máquina de estados mínima del pedido
 aggregates:
 - id: "pedido"
@@ -207,6 +206,44 @@ queryServices:
     inputModelId: "model-filtro-pedidos"
     outputModelId: "model-pedidos-view"
     cardinality: "Page"
+    # se busca por palabras, sin importar acentos ni terminaciones; lo mejor, primero
+    searchLanguage: "SPANISH"
+    searchFields:
+    - {field: "localizador", weight: "HIGH"}
+    - {field: "estado", weight: "LOW"}
+# Una API propia: cada operación ejecuta un caso de uso o responde con una consulta, y la sirve
+# el contexto que tiene esa pieza (las escrituras, el write side; las lecturas, el read side)
+apis:
+- id: "api-pedidos"
+  name: "PedidosAPI"
+  operations:
+  - id: "aop-crear"
+    name: "NuevoPedido"
+    httpMethod: "POST"
+    path: "/pedidos"
+    targetUseCaseId: "uc-crearPedido"
+    requestModelId: "model-pedido"
+  - id: "aop-listar"
+    name: "BuscarPedidos"
+    httpMethod: "GET"
+    path: "/pedidos"
+    targetQueryServiceId: "qs-pedidos"
+    targetQueryOperationId: "qop-paginarPedidos"
+    responseModelId: "model-pedidos-view"
+  - id: "aop-todos"
+    name: "TodosLosPedidos"
+    httpMethod: "GET"
+    path: "/pedidos/todos"
+    targetQueryServiceId: "qs-pedidos"
+    targetQueryOperationId: "qop-listarPedidos"
+    responseModelId: "model-pedidos-view"
+  - id: "aop-ver"
+    name: "VerPedido"
+    httpMethod: "GET"
+    path: "/pedidos/{id}"
+    targetQueryServiceId: "qs-pedidos"
+    targetQueryOperationId: "qop-getPedido"
+    responseModelId: "model-pedidos-view"
 # Cada bounded context nace con su módulo principal
 modules:
 - id: "mod-ventas-write"

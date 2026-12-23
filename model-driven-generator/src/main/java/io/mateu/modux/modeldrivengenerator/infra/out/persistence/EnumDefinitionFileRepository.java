@@ -31,7 +31,9 @@ public class EnumDefinitionFileRepository implements EnumDefinitionRepository {
                 entity.getValues().stream()
                         .map(v -> new EnumValueEntity(v.id(), v.name()))
                         .toList();
-        repository.save(new EnumEntity(entity.getId().id(), valueEntities, null));
+        var stored = repository.findById(entity.getId().id(), EnumEntity.class);
+        repository.save(new EnumEntity(entity.getId().id(), valueEntities,
+                stored.map(EnumEntity::projectId).orElse(null), stored.map(EnumEntity::name).orElse(null)));
         return entity;
     }
 

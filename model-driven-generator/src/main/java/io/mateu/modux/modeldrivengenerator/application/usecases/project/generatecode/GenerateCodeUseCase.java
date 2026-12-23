@@ -81,6 +81,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.mateu.modux.modeldrivengenerator.domain.shared.Json;
 import static io.mateu.modux.modeldrivengenerator.domain.shared.Json.*;
 
 @Service
@@ -121,8 +122,8 @@ public class GenerateCodeUseCase {
         // Desugar high-level flow intents into structural pieces in the store so the rest of the
         // generator picks them up like hand-declared ones; rolled back afterwards (flows stay the
         // single source of truth on disk).
-        flowStoreMaterializer.materialize();
         try {
+            flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
             generate(command);
@@ -457,6 +458,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("mail", mailEnabled(project));
         boundedContextModel.put("contents", contentSupport.modelOf(boundedContext, needsScopeContext(boundedContext)));
         boundedContextModel.put("avro", usesAvro(project));
+        boundedContextModel.put("waits", waits(boundedContext));
         boundedContextModel.put("grpc", !grpcUseCases(boundedContext).isEmpty());
         boundedContextModel.put("soap", !soapUseCases(boundedContext).isEmpty());
         boundedContextModel.put("gatewayContracts", hostsGatewayAdapters(service, boundedContext));
@@ -679,14 +681,9 @@ public class GenerateCodeUseCase {
                     .filter(subscription -> inScope(subscription.id()))
                     .toList();
             subscriptions.forEach(subscription -> generateSubscription(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, subscription));
-            if (subscriptions.stream().anyMatch(SubscriptionEntity::idempotencyEnabled)) {
-                Map<String, Object> inboxModel = buildBaseModel(project, service, boundedContext);
+            if (subscriptions.stream().anyMatch(GenerateCodeUseCase::usesInbox)) {
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox");
-                createFile(boundedContextDir, inboxModel, "inbox-entity.ftl",
-                        "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxEntity.java");
-                createFile(boundedContextDir, inboxModel, "inbox-repository.ftl",
-                        "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxEntityRepository.java");
-                createFile(boundedContextDir, inboxModel, "inbox.ftl",
+                createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/Inbox.java");
             }
         }
@@ -767,6 +764,20 @@ public class GenerateCodeUseCase {
                     .map(id -> repository.findById(id, ProjectionEntity.class).orElseThrow())
                     .filter(projection -> inScope(projection.id()))
                     .forEach(projection -> generateProjection(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, projection));
+        }
+
+        // What joins several changes or events into one
+        if (waits(boundedContext)) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/arrival");
+            createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "arrivals.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/arrival/Arrivals.java");
+        }
+        var aggregations = aggregationsOf(boundedContext);
+        if (!aggregations.isEmpty()) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation");
+            createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "aggregations.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation/Aggregations.java");
+            aggregations.forEach(a -> generateEventAggregation(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, a));
         }
 
         // Read models (boundedContext-level, by boundedContextId)
@@ -953,6 +964,51 @@ public class GenerateCodeUseCase {
         return java.util.Optional.empty();
     }
 
+    /** The test that verifies a service against the pacts of those who call it, when the model says where they are. */
+    private boolean generatePactVerification(ProjectEntity project, ServiceEntity service, String appDir) {
+        var from = service.consumerPactsFrom();
+        if (from == null || from.isBlank()) return false;
+        Map<String, Object> model = new HashMap<>();
+        model.put("project", projectToMap(project));
+        model.put("service", serviceToMap(service));
+        model.put("roles", repository.findAllOfType(RoleEntity.class).stream().map(r -> fromJson(toJson(r))).toList());
+        var states = new java.util.TreeSet<String>();
+        if (from.trim().matches("https?://.*")) {
+            model.put("broker", from.trim());
+        } else {
+            var store = repository.storePath();
+            var folder = (Files.isDirectory(store) ? store : store.toAbsolutePath().getParent()).resolve(from.trim());
+            if (!Files.isDirectory(folder) && folder.getParent() != null && Files.isDirectory(store) && store.toAbsolutePath().getParent() != null)
+                folder = store.toAbsolutePath().getParent().resolve(from.trim());   // next to modux/, not inside it
+            if (!Files.isDirectory(folder)) throw new IllegalArgumentException("Service " + service.name() + ": there is no folder '" + from + "' with the pacts of its consumers");
+            try (var files = Files.list(folder)) {
+                for (var file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
+                    var pact = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file.toFile());
+                    if (!service.name().equals(pact.at("/provider/name").asText())) continue;
+                    for (var call : pact.path("interactions")) {
+                        for (var state : call.path("providerStates")) states.add(state.path("name").asText());
+                        if (call.hasNonNull("providerState")) states.add(call.get("providerState").asText());
+                    }
+                    createDir(appDir, "src/test/resources/pacts");
+                    createFile(appDir, new HashMap<>(Map.of("definition", Files.readString(file))), "workflow-definition-json.ftl", "src/test/resources/pacts/" + file.getFileName());
+                }
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        var methods = new HashSet<String>();
+        model.put("states", states.stream().filter(s -> !s.isBlank()).map(s -> {
+            var method = uncapitalize(toTypeName(s));
+            for (int i = 2; !methods.add(method); i++) method = uncapitalize(toTypeName(s)) + i;
+            return Map.of("name", s, "method", method);
+        }).toList());
+        var dir = "src/test/java/" + project.packageName().replace(".", "/") + "/pact";
+        createDir(appDir, dir);
+        createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
+        createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
     // ─── Service app ─────────────────────────────────────────────────────────
 
     private void generateServiceApp(ProjectEntity project, ServiceEntity service, String serviceDir) {
@@ -1053,11 +1109,14 @@ public class GenerateCodeUseCase {
                         .forEach(sub -> {
                             Map<String, Object> c = new HashMap<>();
                             c.put("function", uncapitalize(capitalize(sub.name())));
-                            c.put("topic", sub.topicName() != null && !sub.topicName().isBlank()
+                            var table = capturedTable(sub.externalTableId());
+                            c.put("topic", table != null ? table.get("topic") : sub.topicName() != null && !sub.topicName().isBlank()
                                     ? sub.topicName()
                                     : serviceName + "." + sub.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                             c.put("group", sub.consumerGroup() != null && !sub.consumerGroup().isBlank()
-                                    ? sub.consumerGroup() : serviceName);
+                                    ? sub.consumerGroup() : table == null ? serviceName : serviceName + "-" + sub.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
+                            if (sub.deadLetterTopic() != null && !sub.deadLetterTopic().isBlank()) c.put("dlq", sub.deadLetterTopic());
+                            else if (table != null) c.put("dlq", c.get("topic") + ".dlq." + c.get("group"));
                             consumers.add(c);
                         });
             }
@@ -1073,6 +1132,12 @@ public class GenerateCodeUseCase {
         for (var bc : deployedUnits(service)) {
             for (var projectionId : bc.projectionIds() != null ? bc.projectionIds() : List.<String>of()) {
                 var projection = repository.findById(projectionId, ProjectionEntity.class).orElseThrow();
+                var source = pollSourceOf(projection);
+                if (source != null && "cdc".equals(source.get("kind"))) {
+                    consumers.add(new HashMap<>(Map.of("function", uncapitalize(projectionClassName(projection)) + "Changes", "topic", source.get("topic"),
+                            "dlq", source.get("topic") + ".dlq." + serviceName, "group", serviceName + "-" + projection.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));
+                    continue;
+                }
                 if (projection.handlers() == null) continue;
                 for (var handler : projection.handlers()) {
                     var event = handler.domainEventId() == null ? null
@@ -1081,9 +1146,18 @@ public class GenerateCodeUseCase {
                     Map<String, Object> c = new HashMap<>();
                     c.put("function", uncapitalize(projectionClassName(projection))
                             + capitalize(handler.name()).replaceAll("[^a-zA-Z0-9]", ""));
-                    c.put("topic", event.name().toLowerCase().replaceAll("[^a-z0-9]", "-"));
+                    c.put("topic", topicWrittenFor(event));
                     c.put("group", serviceName + "-" + projection.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     consumers.add(c);
+                }
+            }
+        }
+        for (var bc : deployedUnits(service)) {
+            for (var aggregation : aggregationsOf(bc)) {
+                for (var source : aggregationSources(aggregation)) {
+                    var group = serviceName + "-" + aggregation.name().toLowerCase().replaceAll("[^a-z0-9]", "");
+                    consumers.add(new HashMap<>(Map.of("function", source.get("function"), "topic", source.get("topic"),
+                            "dlq", source.get("topic") + ".dlq." + group, "group", group)));
                 }
             }
         }
@@ -1100,6 +1174,7 @@ public class GenerateCodeUseCase {
         appModel.put("contentStores", contentSupport.localStores(contentSupport.storesOf(deployedUnits(service)), projectSlug(project)));
         if (servesGrpc(service)) appModel.put("grpcPort", grpcPortOf(service));
         appModel.put("soap", servesSoap(service));
+        appModel.put("pacts", generatePactVerification(project, service, appDir));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
@@ -1154,9 +1229,16 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-context.ftl",
                     aggDir + "/" + aggregate.name() + "Context.java");
             var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-            createCustomFile(customDir, project, service, boundedContext, aggregate, "aggregate-invariants-default.ftl",
-                    "src/main/java/" + project.packageName().replace(".", "/")
-                            + "/custom/Default" + aggregate.name() + "Invariants.java");
+            var hook = "src/main/java/" + project.packageName().replace(".", "/")
+                    + "/custom/Default" + aggregate.name() + "Invariants.java";
+            // said once, when the hook is scaffolded: from then on it is the developer's
+            if (!java.nio.file.Files.exists(java.nio.file.Path.of(customDir, hook))) {
+                for (var pending : pendingInvariants(aggregate, modeledChecks(aggregate, aggregateToMap(aggregate), "today"))) {
+                    log.warn("Invariant '{}' of {}: '{}' is not enforced until it is written in Default{}Invariants",
+                            pending.get("name"), aggregate.name(), pending.get("text"), aggregate.name());
+                }
+            }
+            createCustomFile(customDir, project, service, boundedContext, aggregate, "aggregate-invariants-default.ftl", hook);
         }
 
         createDir(boundedContextDir,
@@ -1249,7 +1331,12 @@ public class GenerateCodeUseCase {
                 boolean executable = OperationBodyDesugar.hasModeledBody(operationEntity);
                 model.put("executable", executable);
                 if (executable) {
-                    model.put("executableBody", executableBodyModel(operationEntity));
+                    var body = executableBodyModel(operationEntity, aggregate, boundedContext, packageOf(project, boundedContext));
+                    model.put("executableBody", body);
+                    if (Boolean.TRUE.equals(body.get("readsLists"))) {
+                        createFile(boundedContextDir, model, "list-item.ftl",
+                                "src/main/java/" + boundedContextPackageDir + "/domain/ListItem.java");
+                    }
                 }
 
                 createFile(boundedContextDir, model, "custom-operation.ftl",
@@ -1297,6 +1384,10 @@ public class GenerateCodeUseCase {
         }
         var queryModel = aggregateModel(project, service, boundedContext, aggregate);
         queryModel.put("rowLookups", rowLookupsOf(project, boundedContext, aggregate));
+        searchOf(aggregate, boundedContext).ifPresent(op -> {
+            queryModel.put("search", searchModel(project, aggregateTableName(aggregate), op));
+            createTextSearch(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        });
         createFile(boundedContextDir, queryModel, "dbqueryservice.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBQueryService.java");
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "entityrepository.ftl",
@@ -1350,6 +1441,12 @@ public class GenerateCodeUseCase {
                         + "/" + aggregate.name() + "CrudOrchestrator.java");
         var viewModel = aggregateModel(project, service, boundedContext, aggregate);
         viewModel.put("lookups", lookupsOf(project, service, boundedContext, aggregate.modelId()));
+        // a whole model inside is typed part by part (one shown by a feature switch stays one field)
+        var parts = heldParts(aggregate.modelId());
+        for (var f : (List<?>) ((Map<?, ?>) viewModel.get("aggregate")).get("fields")) {
+            if (f instanceof Map<?, ?> fm && (fm.containsKey("visibleWhenJava") || fm.containsKey("requiredWhenJava"))) parts.remove(fm.get("name"));
+        }
+        viewModel.put("heldParts", parts);
         // a list of value objects is edited as an inline grid: one row class per listed model
         for (var f : (List<?>) ((Map<?, ?>) viewModel.get("aggregate")).get("fields")) {
             if (f instanceof Map<?, ?> fm && fm.get("gridClass") instanceof String gridClass) {
@@ -1426,12 +1523,23 @@ public class GenerateCodeUseCase {
         var usecaseMap = enrichUseCaseMap(useCase);
         // the record a mapper call builds its source with: the gateway's, when the model is one of its
         var gatewayTypes = gatewayDtoTypes(project, boundedContext);
+        var mappers = project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.mappers";
         if (usecaseMap.get("steps") instanceof List<?> ucSteps) {
             for (var st : ucSteps) {
                 if (st instanceof Map<?, ?> stMap && stMap.get("mapper") instanceof Map<?, ?> mapperMap) {
                     @SuppressWarnings("unchecked") var call = (Map<String, Object>) mapperMap;
                     call.put("sourceTypeFqn", gatewayTypes.getOrDefault((String) call.get("sourceModelId"),
-                            project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.mappers.dto." + call.get("sourceType")));
+                            mappers + ".dto." + call.get("sourceType")));
+                    // what its mapper goes into is at hand as a value of its own, or as JSON: read as the record it is
+                    if (!gatewayTypes.containsKey((String) call.get("sourceModelId")) && call.get("args") instanceof List<?> args) {
+                        @SuppressWarnings("unchecked") var values = (List<String>) args;
+                        ((Map<?, ?>) call.get("nested")).forEach((i, f) -> {
+                            var field = (ModelFieldEntity) f;
+                            var type = gatewayTypes.getOrDefault(field.modelId(), mappers + ".dto."
+                                    + repository.findById(field.modelId(), ModelEntity.class).map(m -> typeName(m.name())).orElse("Object"));
+                            values.set((Integer) i, mappers + ".Payloads." + (isList(field) ? "list" : "read") + "(" + values.get((Integer) i) + ", " + type + ".class)");
+                        });
+                    }
                 }
             }
         }
@@ -1445,6 +1553,9 @@ public class GenerateCodeUseCase {
             model.put("outputModel", outputModel != null ? fromJson(toJson(outputModel)) : null);
         }
 
+        if (fieldsOf(useCase.inputModelId()).stream().anyMatch(f -> f.type() == FieldDataType.array || holds(f))) {
+            generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
         createFile(boundedContextDir, model, "usecase-command.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "Command.java");
@@ -1472,6 +1583,10 @@ public class GenerateCodeUseCase {
                 if (!"CallRemoteUseCase".equals(st.get("type")) || !(st.get("remote") instanceof Map<?, ?> remote)) continue;
                 Map<String, Object> clientModel = buildBaseModel(project, service, boundedContext);
                 clientModel.put("remote", remote);
+                if (remote.get("response") instanceof List<?> answered
+                        && answered.stream().anyMatch(f -> Boolean.TRUE.equals(((Map<?, ?>) f).get("structured")))) {
+                    generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+                }
                 createFile(boundedContextDir, clientModel, "remote-usecase-client.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/application/out/remote/" + remote.get("className") + "Client.java");
                 createFile(boundedContextDir, clientModel, "remote-usecase-rest-client.ftl",
@@ -1532,6 +1647,7 @@ public class GenerateCodeUseCase {
                     .forEach(lookups::putIfAbsent);
             model.put("lookups", lookups);
             model.put("enumOptions", enumOptionsOf(useCase));
+            model.put("heldParts", heldParts(useCase.inputModelId()));
 
             var templateFile = pageTemplateFile(useCase);
             if (templateFile != null) {
@@ -1818,6 +1934,69 @@ public class GenerateCodeUseCase {
                         .findFirst());
     }
 
+    private static boolean searches(QueryOperationEntity op) {
+        return op.searchFields() != null && !op.searchFields().isEmpty();
+    }
+
+    /** The name of the method of a read model's query service that runs this query's text search. */
+    private String searchMethodOf(QueryOperationEntity op) {
+        return "search" + toTypeName(op.name() == null || op.name().isBlank() ? op.id() : op.name());
+    }
+
+    /** The queries of a context that search text in the rows of a read model. */
+    private List<QueryOperationEntity> searchesOf(ReadModelEntity readModel) {
+        return searchesOf(readModel.boundedContextId()).filter(op -> readModelOf(op).filter(rm -> rm.id().equals(readModel.id())).isPresent()).toList();
+    }
+
+    /** The query that says how an aggregate's rows are searched (its listing has one search box). */
+    private java.util.Optional<QueryOperationEntity> searchOf(AggregateEntity aggregate, BoundedContextEntity context) {
+        return searchesOf(context.id()).filter(op -> aggregate.modelId() != null && aggregate.modelId().equals(op.outputModelId()))
+                .filter(op -> readModelOf(op).isEmpty()).findFirst();
+    }
+
+    private java.util.stream.Stream<QueryOperationEntity> searchesOf(String contextId) {
+        return repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> contextId != null && contextId.equals(qs.boundedContextId()) && qs.operations() != null)
+                .flatMap(qs -> qs.operations().stream()).filter(GenerateCodeUseCase::searches);
+    }
+
+    /** What the templates need of a text search: its method, its fields, and the document Postgres indexes. */
+    private Map<String, Object> searchModel(ProjectEntity project, String table, QueryOperationEntity op) {
+        var fields = fieldsOf(op.outputModelId());
+        var language = op.searchLanguage() != null ? op.searchLanguage()
+                : io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SearchLanguage.of(
+                        project.defaultLocale() != null && !project.defaultLocale().isBlank() ? project.defaultLocale()
+                                : project.locales() != null && !project.locales().isEmpty() ? project.locales().get(0) : "");
+        var columns = op.searchFields().stream().map(s -> {
+            fields.stream().filter(f -> f.name().equals(s.field()) && isText(f)).findFirst().orElseThrow(() -> new IllegalArgumentException(
+                    "Query '" + op.name() + "': it searches in '" + s.field() + "', which is not a text field of its rows"));
+            var weight = s.weight() == null ? "B" : switch (s.weight()) { case HIGH -> "A"; case MEDIUM -> "B"; case LOW -> "C"; };
+            return new TextSearchSql.Column(snakeCase("col_" + s.field()), weight);
+        }).toList();
+        var name = language.name().toLowerCase();
+        return Map.of("method", searchMethodOf(op), "language", name, "table", table,
+                "document", TextSearchSql.vector(name, columns),
+                "index", TextSearchSql.indexName(table, snakeCase(toTypeName(op.name() == null || op.name().isBlank() ? op.id() : op.name()))),
+                "fields", columns.stream().map(c -> Map.of("column", c.name(),
+                        "weight", switch (c.weight()) { case "A" -> "1.0"; case "B" -> "0.4"; default -> "0.2"; })).toList());
+    }
+
+    /** A field a text search can look in: kept in its row, as text. */
+    public static boolean isText(ModelFieldEntity f) {
+        return f.basicType() && (f.type() == null || switch (f.type()) {
+            case integer, number, money, date, time, dateTime, bool, file, array -> false;
+            default -> true;
+        });
+    }
+
+    private void createTextSearch(ProjectEntity project, ServiceEntity service, BoundedContextEntity context, String dir, String packageDir) {
+        var model = buildBaseModel(project, service, context);
+        model.put("marked", TextSearchSql.MARKED);
+        model.put("plain", TextSearchSql.PLAIN);
+        createDir(dir, "src/main/java/" + packageDir + "/infra/out/persistence");
+        createFile(dir, model, "text-search.ftl", "src/main/java/" + packageDir + "/infra/out/persistence/TextSearch.java");
+    }
+
     /** {@code estado=CONFIRMADA,tipo=X}: the read model's accessor and the text it has to equal. */
     private List<Map<String, Object>> filtersOf(String filter, List<ModelFieldEntity> fields) {
         var out = new java.util.ArrayList<Map<String, Object>>();
@@ -1895,13 +2074,18 @@ public class GenerateCodeUseCase {
                 .flatMap(qs -> qs.operations() == null ? java.util.Optional.empty() : qs.operations().stream()
                         .filter(op -> item.queryOperationId() == null || item.queryOperationId().equals(op.id()))
                         .findFirst())
-                .flatMap(op -> repository.findAllOfType(ReadModelEntity.class).stream()
+                .flatMap(this::readModelOf);
+    }
+
+    /** The read model with the shape of a query's rows, if any. */
+    private java.util.Optional<ReadModelEntity> readModelOf(QueryOperationEntity op) {
+        return repository.findAllOfType(ReadModelEntity.class).stream()
                         .filter(rm -> rm.modelId() != null && rm.modelId().equals(op.outputModelId())
                                 // a view of an aggregate answers to the aggregate's model too (its own
                                 // shape may be derived from it, see AggregateStateProjections)
                                 || rm.aggregateId() != null && repository.findById(rm.aggregateId(), AggregateEntity.class)
                                         .map(a -> op.outputModelId() != null && op.outputModelId().equals(a.modelId())).orElse(false))
-                        .findFirst());
+                        .findFirst();
     }
 
     /** One of an aggregate's derived CRUD use cases, and which of the three it is. */
@@ -1943,19 +2127,47 @@ public class GenerateCodeUseCase {
                 .filter(st -> st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null)
                 .map(st -> repository.findById(st.domainEventId(), DomainEventEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
-                .map(DomainEventEntity::name)
                 .findFirst().orElse(null);
         var model = aggregateModel(project, service, boundedContext, trio.aggregate());
         var trioMap = new HashMap<String, Object>();
         trioMap.put("role", trio.role());
         trioMap.put("slug", ucSlug);
         trioMap.put("className", ucClass);
-        if (event != null) trioMap.put("event", event);
+        if (event != null) {
+            trioMap.put("event", event.name());
+            trioMap.put("topic", topicWrittenFor(event));
+            // through its publisher, as in any use case, when what that one sends says whose it is (or it
+            // has to be Avro); if not, the domain event goes there, which always carries the id
+            if (hasPublisher(event) && (fieldsOf(payloadModelOf(event)).stream().anyMatch(f -> "id".equals(f.name()))
+                    || io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.AVRO.equals(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.formatOf(event, project)))) trioMap.put("integrationClass", toTypeName(event.name()));
+            // what the event carries besides the id, from what the command brings
+            var brings = new java.util.HashSet<String>(Set.of("id"));
+            if (!"delete".equals(trio.role()) && ((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields) {
+                for (var f : fields) if (f instanceof Map<?, ?> fm) brings.add(fm.get("name") + ("Entity".equals(fm.get("type")) ? "Id" : ""));
+            }
+            var payloadModelId = payloadModelOf(event);
+            var payload = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
+            trioMap.put("eventArgs", payload == null || payload.fields() == null ? List.of() : buildArgs(payload.fields(), brings));
+        }
         model.put("trio", trioMap);
         var dir = "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug;
         createDir(boundedContextDir, dir);
+        if (((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields
+                && fields.stream().anyMatch(f -> f instanceof Map<?, ?> fm && "json".equals(fm.get("primitiveType")))) {
+            generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+        }
         createFile(boundedContextDir, model, "crud-trio-command.ftl", dir + "/" + ucClass + "Command.java");
         createFile(boundedContextDir, model, "crud-trio-usecase.ftl", dir + "/" + ucClass + "UseCase.java");
+    }
+
+    /** What reads, in a command, a list that comes as a list or as its text. */
+    private void generateLenientJsonText(ProjectEntity project, BoundedContextEntity boundedContext,
+                                         String boundedContextDir, String boundedContextPackageDir) {
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/usecases");
+        createFile(boundedContextDir, new HashMap<>(Map.of("dtoPackage",
+                        project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.usecases")),
+                "gateway-lenient-json-text.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/application/usecases/LenientJsonText.java");
     }
 
     private Map<String, Object> enrichUseCaseMap(UseCaseEntity useCase) {
@@ -2004,12 +2216,15 @@ public class GenerateCodeUseCase {
         // What the pipeline has at hand, newest last: the command, then what each mapping, gateway
         // call or remote call produced. A later step takes its inputs from here, by model and name.
         var values = new java.util.ArrayList<PipelineValue>();
-        values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames)));
+        values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames),
+                referenceReads("command", useCase.inputModelId())));
+        var command = values.getFirst();
+        var result = new PipelineValue("result", useCase.outputModelId(), resultFieldNames, referenceReads("result", useCase.outputModelId()));
         // events are resolved once every step's final shape is known (which ones became hooks)
         var publishSteps = new java.util.ArrayList<PendingPublish>();
         // The domain events an aggregate operation registered (its PublishDomainEvent steps), by
         // aggregate: the use case dispatches them once that aggregate is saved (DEC-02).
-        var registeredEvents = new java.util.LinkedHashMap<String, java.util.List<String>>();
+        var registeredEvents = new java.util.LinkedHashMap<String, java.util.Map<String, Boolean>>();
         // the aggregates this use case creates: their id exists only once saved
         var createdAggregates = new java.util.HashSet<String>();
 
@@ -2087,16 +2302,44 @@ public class GenerateCodeUseCase {
                                 continue;
                             }
                             if (!commandFieldNames.contains(name)) { complete = false; break; }
-                            var basic = Boolean.TRUE.equals(fm.get("basicType"));
-                            var suffixed = !basic && (fm.get("enumId") == null || fm.get("enumId").toString().isBlank())
-                                    && !"array".equals(fm.get("type"));
-                            inputArgs.add("command." + name + (suffixed ? "Id" : "") + "()");
+                            inputArgs.add(command.read(name));
                         }
                     }
                     if (complete) {
                         stepMap.put("operationCall", true);
                         stepMap.put("operationClass", capitalize((String) callOp.get("name")) + callAgg.get("name") + "Operation");
                         stepMap.put("operationInputArgs", input == null ? null : String.join(", ", inputArgs));
+                    }
+                }
+                // An operation of a domain service, with the aggregates it works on, already loaded, and
+                // what the command brings. What those aggregates announce goes out when each one is saved.
+                if ("CallDomainService".equals(stepType)) {
+                    var domainService = step.domainServiceId() == null ? null : repository.findById(step.domainServiceId(), DomainServiceEntity.class).orElse(null);
+                    var operation = domainService == null ? null : domainService.operations().stream()
+                            .filter(o -> step.operationId() == null ? domainService.operations().size() == 1 : step.operationId().equals(o.id())).findFirst().orElse(null);
+                    var needs = operation == null ? List.<AggregateEntity>of() : participantsOf(operation);
+                    var brings = commandFieldNames;
+                    var receives = operation == null || operationInputOf(operation.inputModelId()) == null ? List.<ModelFieldEntity>of() : fieldsOf(operation.inputModelId());
+                    if (operation != null && needs.stream().allMatch(a -> loadedAggregates.contains(a.name()))
+                            && receives.stream().allMatch(f -> brings.contains(f.name()) && blank(f.systemValue()))) {
+                        var serviceClass = toTypeName(domainService.name());
+                        var method = sanitizeIdentifier(operation.name());
+                        var arguments = new ArrayList<>(needs.stream().map(a -> uncapitalize(a.name())).toList());
+                        if (!receives.isEmpty()) arguments.add("new " + packageOf(currentProject, contextOfDomainService(domainService.id())) + ".domain.services." + serviceClass + "."
+                                + capitalize(method) + "Input(" + receives.stream().map(f -> command.read(f.name())).collect(java.util.stream.Collectors.joining(", ")) + ")");
+                        stepMap.put("serviceClass", serviceClass);
+                        stepMap.put("serviceCall", method + "(" + String.join(", ", arguments) + ")");
+                        eachStep(operation.steps(), inner -> {
+                            if (inner.type() != UseCaseStepType.CallAggregateOperation || inner.aggregateId() == null) return;
+                            var registered = needs.stream().filter(a -> a.id().equals(inner.aggregateId())).findFirst()
+                                    .map(a -> registeredEvents.computeIfAbsent(a.name(), k -> new java.util.LinkedHashMap<>())).orElse(new java.util.LinkedHashMap<>());
+                            eventsRegisteredBy(inner.aggregateId(), inner.operationId()).keySet().forEach(event -> registered.putIfAbsent(event, true));
+                        });
+                    } else {
+                        stepMap.put("type", "Custom");
+                        if (!stepMap.containsKey("intent")) stepMap.put("intent", domainService == null ? "Llama a un servicio de dominio (elige cuál)"
+                                : "Llama a " + domainService.name() + (operation == null ? " (elige la operación)" : "." + operation.name()) + " con los agregados y los datos que necesita");
+                        stepType = "Custom";
                     }
                 }
                 // A pure lifecycle transition on an aggregate the use case loaded: a plain call, no hook
@@ -2173,10 +2416,10 @@ public class GenerateCodeUseCase {
                 // What an operation the use case runs registers, dispatched after the aggregate's save
                 if ("CallAggregateOperation".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> opAgg
                         && (stepMap.containsKey("create") || Boolean.TRUE.equals(stepMap.get("operationCall")))) {
-                    var events = eventsRegisteredBy(step.aggregateId(), step.operationId());
-                    if (!events.isEmpty()) {
-                        registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.ArrayList<>()).addAll(events);
-                    }
+                    var registered = registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.LinkedHashMap<>());
+                    // one that is only announced in a branch goes out when the operation went through it
+                    eventsRegisteredBy(step.aggregateId(), step.operationId()).forEach((event, sometimes) ->
+                            registered.merge(event, sometimes && !stepMap.containsKey("create"), Boolean::logicalAnd));
                 }
                 // A step this template cannot write for real becomes a hook (two-zone rule: no TODO
                 // business logic in the generated zone). Its intent says what it has to do.
@@ -2255,10 +2498,12 @@ public class GenerateCodeUseCase {
                         var idExpr = "String.valueOf(" + idVar + ".value())";
                         values.add(new PipelineValue(idVar, null, List.of(idVar, "id"), Map.of(idVar, idExpr, "id", idExpr)));
                     }
-                    for (var eventId : registeredEvents.getOrDefault(aggName, List.of())) {
+                    for (var registered : registeredEvents.getOrDefault(aggName, Map.of()).entrySet()) {
+                        var eventId = registered.getKey();
                         var dispatch = enrichStep(step.id() + "-" + eventId, "Dispatch " + eventId, "PublishDomainEvent",
                                 null, null, null, null, eventId, null, null);
                         if (!(dispatch.get("domainEvent") instanceof Map<?, ?>)) continue;
+                        if (registered.getValue()) dispatch.put("onlyIf", uncapitalize(aggName) + ".announced(\"" + eventNameOf(eventId) + "\")");
                         if (stepMap.get("savedIdVar") instanceof String idVar) dispatch.put("aggregateIdExpr", idVar + ".value()");
                         publishSteps.add(new PendingPublish(dispatch, enrichedSteps.size(), List.copyOf(values)));
                         enrichedSteps.add(dispatch);
@@ -2279,7 +2524,7 @@ public class GenerateCodeUseCase {
             var stepMap = pending.stepMap();
             var stepIndex = pending.index();
             var evMap = (Map<?, ?>) stepMap.get("domainEvent");
-            var modelId = (String) evMap.get("modelId");
+            var modelId = repository.findById(String.valueOf(evMap.get("id")), DomainEventEntity.class).map(this::payloadModelOf).orElse(null);
             if (modelId != null) {
                 var payloadModel = repository.findById(modelId, ModelEntity.class).orElse(null);
                 if (payloadModel != null && payloadModel.fields() != null) {
@@ -2299,9 +2544,9 @@ public class GenerateCodeUseCase {
                     var n = (String) am.get("name");
                     if (fromResult && resultFieldNames.contains(n)) {
                         am.put("matched", true);
-                        am.put("expr", "result." + n + "()");
+                        am.put("expr", result.read(n));
                     } else if (commandFieldNames.contains(n)) {
-                        am.put("expr", "command." + n + "()");
+                        am.put("expr", command.read(n));
                     } else if (exprFor(pending.values(), null, n) != null) {
                         am.put("matched", true);
                         am.put("expr", exprFor(pending.values(), null, n));
@@ -2317,7 +2562,7 @@ public class GenerateCodeUseCase {
             if (idField.isPresent() && !stepMap.containsKey("aggregateIdExpr")) {
                 var n = idField.get();
                 stepMap.put("aggregateIdExpr",
-                        (fromResult && resultFieldNames.contains(n) ? "result." : "command.") + n + "()");
+                        (fromResult && resultFieldNames.contains(n) ? result : command).read(n));
             }
         }
 
@@ -2413,15 +2658,7 @@ public class GenerateCodeUseCase {
                 log.warn("notification '{}' does not say which event sends it (eventId)", n.name());
                 continue;
             }
-            // the topic its publisher writes to: the integration topic when the event travels to other
-            // services (an integration event of its name), else the plain one a use case sends it on
-            var integrated = repository.findAllOfType(IntegrationEventEntity.class).stream()
-                    .anyMatch(integration -> event.name().equals(integration.name()));
-            var topic = !integrated ? event.name().toLowerCase().replaceAll("[^a-z0-9]", "-")
-                    : event.topicName() != null && !event.topicName().isBlank() ? event.topicName()
-                    : serviceEmitting(event.name()).map(sv -> io.mateu.modux.modeldrivengenerator.application
-                            .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event.name())).orElse(null);
-            if (topic == null) continue;
+            var topic = topicWrittenFor(event);
             var className = toTypeName(n.name()) + "Notification";
             var m = new HashMap<String, Object>();
             m.put("name", n.name());
@@ -2472,7 +2709,7 @@ public class GenerateCodeUseCase {
                         .flatMap(i -> i.conditions() == null ? java.util.stream.Stream.empty() : i.conditions().stream())
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
-                        .anyMatch(o -> o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()));
+                        .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
         return inRules || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
@@ -2481,11 +2718,22 @@ public class GenerateCodeUseCase {
                 .anyMatch(f -> f.systemValue() != null && BUSINESS_DATE_VALUES.contains(f.systemValue()));
     }
 
+    private static boolean saysToday(List<OperationStepEntity> steps) {
+        return steps != null && steps.stream().anyMatch(s -> java.util.stream.Stream.of(s.condition(), s.value())
+                .anyMatch(x -> x != null && TODAY_WORD.matcher(x).find()) || saysToday(s.then()) || saysToday(s.elseSteps()) || saysToday(s.body()));
+    }
+
     /** The bounded context that owns the aggregate. */
     private BoundedContextEntity contextOfAggregate(String aggregateId) {
         return repository.findAllOfType(BoundedContextEntity.class).stream()
                 .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregateId))
                 .findFirst().orElseThrow(() -> new IllegalStateException("No bounded context lists " + aggregateId));
+    }
+
+    private BoundedContextEntity contextOfDomainService(String domainServiceId) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream()
+                .filter(bc -> bc.domainServiceIds() != null && bc.domainServiceIds().contains(domainServiceId))
+                .findFirst().orElseThrow(() -> new IllegalStateException("No bounded context lists " + domainServiceId));
     }
 
     /** {@code pkg.ctx.domain.shared.BusinessDate.today()} (or {@code now()}) of the context. */
@@ -3064,11 +3312,11 @@ public class GenerateCodeUseCase {
         return template;
     }
 
-    /** Whether a workflow step runs this use case: the engine reaches it over REST (HTTP_CALL). */
+    /** Whether a workflow step runs this use case, or undoes another with it: the engine reaches it over REST (HTTP_CALL). */
     private boolean targetOfAWorkflow(UseCaseEntity useCase) {
         return repository.findAllOfType(WorkflowEntity.class).stream()
                 .flatMap(wf -> wf.steps() == null ? java.util.stream.Stream.<WorkflowStepEntity>empty() : wf.steps().stream())
-                .anyMatch(st -> useCase.id().equals(st.targetUseCaseId()));
+                .anyMatch(st -> useCase.id().equals(st.targetUseCaseId()) || useCase.id().equals(st.compensationUseCaseId()));
     }
 
     /** Whether a use case of another service calls this one: then it answers over REST. */
@@ -3108,12 +3356,14 @@ public class GenerateCodeUseCase {
         }
         var className = toTypeName(callee.name());
         var request = new java.util.ArrayList<Map<String, Object>>();
+        var commandReads = repository.findById(callerId, UseCaseEntity.class)
+                .map(caller -> referenceReads("command", caller.inputModelId())).orElse(Map.of());
         fieldsOf(callee.inputModelId()).forEach(f -> request.add(Map.of(
-                "name", f.name(), "javaType", javaTypeOf(f),
-                "expr", commandFieldNames.contains(f.name()) ? "command." + f.name() + "()" : "null")));
+                "name", wireName(f), "javaType", javaTypeOf(f), "raw", holds(f),
+                "expr", commandFieldNames.contains(f.name()) ? commandReads.getOrDefault(f.name(), "command." + JavaNames.safe(f.name()) + "()") : "null")));
         var response = new java.util.ArrayList<Map<String, Object>>();
-        fieldsOf(callee.outputModelId()).forEach(f -> response.add(Map.of("name", f.name(), "javaType", javaTypeOf(f),
-                "shape", jsonListShape(f))));
+        fieldsOf(callee.outputModelId()).forEach(f -> response.add(Map.of("name", wireName(f), "javaType", javaTypeOf(f),
+                "shape", jsonListShape(f), "structured", isStructured(f))));
         var apiVersion = callee.apiVersion() != null && !callee.apiVersion().isBlank() ? callee.apiVersion() : "v1";
         if (!apiVersion.startsWith("v")) apiVersion = "v" + apiVersion;
         var svcSlug = serviceName(calleeService).toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
@@ -3168,6 +3418,12 @@ public class GenerateCodeUseCase {
                                 m.put("kind", "table");
                                 m.put("system", x.name());
                                 m.put("source", t.name());
+                                if (t.changeCapture() != null) {
+                                    m.put("kind", "cdc");
+                                    m.put("topic", ChangeCaptureConnector.topic(x.name(), t));
+                                    changeFields(t.modelId(), m);
+                                    return m;
+                                }
                                 m.put("jdbcProperty", prefix + "_JDBC_URL");
                                 m.put("userProperty", prefix + "_JDBC_USER");
                                 m.put("passwordProperty", prefix + "_JDBC_PASSWORD");
@@ -3176,6 +3432,66 @@ public class GenerateCodeUseCase {
                     .findFirst().orElse(null);
         }
         return null;
+    }
+
+    /** Whether a subscription notes down what it has done. */
+    private static boolean usesInbox(SubscriptionEntity subscription) {
+        return subscription.idempotencyEnabled() || subscription.ordering() != null;
+    }
+
+    /** A table whose changes are captured, and where they are told; null when there is none. */
+    private Map<String, Object> capturedTable(String tableId) {
+        if (tableId == null || tableId.isBlank()) return null;
+        for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
+            for (var table : system.tables() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity>of() : system.tables()) {
+                if (!tableId.equals(table.id()) || table.changeCapture() == null) continue;
+                var m = new HashMap<String, Object>(Map.of("name", table.name(), "system", system.name(), "topic", ChangeCaptureConnector.topic(system.name(), table)));
+                if (table.modelId() != null) m.put("modelId", table.modelId());
+                return m;
+            }
+        }
+        return null;
+    }
+
+    /** The fields of a row's model that say of a change what its columns do not. */
+    private void changeFields(String modelId, Map<String, Object> into) {
+        for (var f : fieldsOf(modelId)) {
+            if ("CHANGE_KIND".equals(f.systemValue())) into.put("kindField", javaStringLiteral(f.name()));
+            if ("CHANGED_AT".equals(f.systemValue())) into.put("atField", javaStringLiteral(f.name()));
+        }
+    }
+
+    /**
+     * The connectors that capture the changes of the external tables some projection reads, in
+     * {@code cdc/}: one per external system and kind of database. What the compose needs to run them.
+     */
+    private Map<String, Object> generateChangeCapture(ProjectEntity project) {
+        var read = repository.findAllOfType(ProjectionEntity.class).stream().map(ProjectionEntity::sourceExternalTableId)
+                .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toCollection(java.util.HashSet::new));
+        repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity.class).stream().filter(a -> a.sources() != null).flatMap(a -> a.sources().stream())
+                .map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationSourceEntity::externalTableId).filter(java.util.Objects::nonNull).forEach(read::add);
+        repository.findAllOfType(SubscriptionEntity.class).stream().map(SubscriptionEntity::externalTableId).filter(java.util.Objects::nonNull).forEach(read::add);
+        var connectors = new ArrayList<String>();
+        var envs = new java.util.LinkedHashSet<String>();
+        for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
+            var captured = (system.tables() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity>of() : system.tables()).stream()
+                    .filter(t -> t.changeCapture() != null && read.contains(t.id()))
+                    .collect(java.util.stream.Collectors.groupingBy(t -> t.changeCapture(), java.util.TreeMap::new, java.util.stream.Collectors.toList()));
+            var prefix = externalUrlProperty(system).replaceAll("_URL$", "");
+            captured.forEach((engine, tables) -> {
+                var name = ChangeCaptureConnector.name(system.name(), engine);
+                createDir(project.outputPath(), "cdc");
+                try {
+                    createFile(project.outputPath(), new HashMap<>(Map.of("json", new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
+                            .writeValueAsString(ChangeCaptureConnector.config(system.name(), prefix, engine, tables)))), "cdc-connector.ftl", "cdc/" + name + ".json");
+                } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+                    throw new IllegalStateException(e);
+                }
+                connectors.add(name);
+                envs.addAll(ChangeCaptureConnector.environment(prefix));
+            });
+        }
+        return connectors.isEmpty() ? null : Map.of("connectors", connectors, "envs", List.copyOf(envs));
     }
 
     /** {@code LEGADO_JDBC_URL/_USER/_PASSWORD}: what the projections polling a legacy table need. */
@@ -3221,11 +3537,13 @@ public class GenerateCodeUseCase {
         var className = toTypeName(system.name()) + capitalize(toTypeName(target.name()));
         var request = new java.util.ArrayList<Map<String, Object>>();
         var inputModelId = target.inputModelId() != null && !target.inputModelId().isBlank() ? target.inputModelId() : caller.inputModelId();
+        var commandReads = referenceReads("command", caller.inputModelId());
         fieldsOf(inputModelId).forEach(f -> request.add(Map.of(
-                "name", f.name(), "javaType", javaTypeOf(f),
-                "expr", commandFieldNames.contains(f.name()) ? "command." + f.name() + "()" : "null")));
+                "name", wireName(f), "javaType", javaTypeOf(f), "raw", isStructured(f),
+                "expr", commandFieldNames.contains(f.name()) ? commandReads.getOrDefault(f.name(), "command." + JavaNames.safe(f.name()) + "()") : "null")));
         var response = new java.util.ArrayList<Map<String, Object>>();
-        fieldsOf(target.outputModelId()).forEach(f -> response.add(Map.of("name", f.name(), "javaType", javaTypeOf(f))));
+        fieldsOf(target.outputModelId()).forEach(f -> response.add(Map.of("name", wireName(f), "javaType", javaTypeOf(f),
+                "structured", isStructured(f))));
         Map<String, Object> remote = new HashMap<>();
         remote.put("className", className);
         remote.put("var", uncapitalize(className));
@@ -3313,7 +3631,7 @@ public class GenerateCodeUseCase {
         var args = new java.util.ArrayList<String>();
         for (var f : fieldsOf(aggregate.modelId())) {
             if ("id".equals(f.name())) continue;
-            var expr = f.basicType() ? exprFor(values, null, f.name()) : null;
+            var expr = f.basicType() ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
@@ -3323,6 +3641,13 @@ public class GenerateCodeUseCase {
         creation.put("var", uncapitalize(aggregate.name()));
         creation.put("args", args);
         return creation;
+    }
+
+    /** A list of the same things, or the same thing held, in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
+    private String same(AggregateEntity aggregate, ModelFieldEntity f, List<PipelineValue> values) {
+        if (f.type() != FieldDataType.array && !holds(f) || f.modelId() == null || childEntityOf(aggregate, f).isPresent()) return null;
+        return values.stream().filter(v -> "command".equals(v.var()) && fieldsOf(v.modelId()).stream().anyMatch(c -> f.name().equals(c.name())
+                && c.type() == f.type() && f.modelId().equals(c.modelId()))).findFirst().map(v -> v.read(f.name())).orElse(null);
     }
 
     /**
@@ -3421,26 +3746,41 @@ public class GenerateCodeUseCase {
         return new PipelineValue(var, aggregate.modelId(), names, exprs);
     }
 
-    /** The domain events an aggregate operation registers: its PublishDomainEvent steps, nested ones included. */
-    private List<String> eventsRegisteredBy(String aggregateId, String operationId) {
-        if (aggregateId == null || operationId == null) return List.of();
-        var operation = repository.findById(aggregateId, AggregateEntity.class)
-                .flatMap(a -> (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
-                        .filter(op -> operationId.equals(op.id())).findFirst())
-                .orElse(null);
-        var out = new java.util.ArrayList<String>();
-        if (operation != null) collectEvents(operation.steps(), out);
+    private String eventNameOf(String eventId) {
+        return repository.findById(eventId, DomainEventEntity.class).map(DomainEventEntity::name).orElse(eventId);
+    }
+
+    /**
+     * The domain events an aggregate operation registers: its PublishDomainEvent steps, nested ones
+     * included, and whether it only does so sometimes (inside a decision or a loop).
+     */
+    private Map<String, Boolean> eventsRegisteredBy(String aggregateId, String operationId) {
+        if (aggregateId == null || operationId == null) return Map.of();
+        var operation = operationOf(aggregateId, operationId).orElse(null);
+        var out = new java.util.LinkedHashMap<String, Boolean>();
+        if (operation != null) collectEvents(aggregateId, operation.steps(), false, out, new HashSet<>(java.util.Set.of(operationId)));
         return out;
     }
 
-    private static void collectEvents(List<OperationStepEntity> steps, List<String> out) {
+    private void collectEvents(String aggregateId, List<OperationStepEntity> steps, boolean sometimes, Map<String, Boolean> out, java.util.Set<String> seen) {
         if (steps == null) return;
         for (var st : steps) {
-            if (st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null) out.add(st.domainEventId());
-            collectEvents(st.then(), out);
-            collectEvents(st.elseSteps(), out);
-            collectEvents(st.body(), out);
+            // what another operation of the aggregate announces, when this one goes through it
+            if (st.type() == UseCaseStepType.CallAggregateOperation && st.operationId() != null
+                    && (st.aggregateId() == null || st.aggregateId().equals(aggregateId)) && seen.add(st.operationId())) {
+                operationOf(aggregateId, st.operationId()).ifPresent(called -> collectEvents(aggregateId, called.steps(), true, out, seen));
+            }
+            if (st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null) out.merge(st.domainEventId(), sometimes, Boolean::logicalAnd);
+            collectEvents(aggregateId, st.then(), true, out, seen);
+            collectEvents(aggregateId, st.elseSteps(), true, out, seen);
+            collectEvents(aggregateId, st.body(), true, out, seen);
         }
+    }
+
+    private java.util.Optional<OperationEntity> operationOf(String aggregateId, String operationId) {
+        return repository.findById(aggregateId, AggregateEntity.class)
+                .flatMap(a -> (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
+                        .filter(op -> operationId.equals(op.id())).findFirst());
     }
 
     /** A PublishDomainEvent step waiting for the whole pipeline to be known, and what it had at hand. */
@@ -3486,8 +3826,11 @@ public class GenerateCodeUseCase {
 
     private void addRemoteValue(List<PipelineValue> values, Map<String, Object> remote, String outputModelId) {
         if (!Boolean.TRUE.equals(remote.get("hasResponse")) || !(remote.get("response") instanceof List<?> response)) return;
-        var names = response.stream().map(r -> String.valueOf(((Map<?, ?>) r).get("name"))).toList();
-        values.add(new PipelineValue((String) remote.get("var"), outputModelId, names));
+        var var = (String) remote.get("var");
+        var reads = referenceReads(var, outputModelId);
+        var names = new ArrayList<>(response.stream().map(r -> String.valueOf(((Map<?, ?>) r).get("name"))).toList());
+        names.addAll(reads.keySet());
+        values.add(new PipelineValue(var, outputModelId, names, reads));
     }
 
     /**
@@ -3507,15 +3850,19 @@ public class GenerateCodeUseCase {
             if (source.id().equals(v.modelId()) && v.exprs().isEmpty() && !"command".equals(v.var())) sourceVar = v.var();
         }
         var args = new java.util.ArrayList<String>();
+        var entered = enteredFields(modelsById());
+        var nested = new java.util.LinkedHashMap<Integer, ModelFieldEntity>();
         if (sourceVar == null) {
             for (var f : source.fields()) {
                 var expr = exprFor(values, source.id(), f.name());
                 if (expr == null) return java.util.Optional.empty();
                 args.add(expr);
+                if (entered.contains(source.id() + "." + f.name())) nested.put(args.size() - 1, f);
             }
         }
         var mapperClass = capitalize(mapping.name()).replaceAll("[^a-zA-Z0-9]", "");
         Map<String, Object> call = new HashMap<>();
+        call.put("nested", nested);
         call.put("mapperClass", mapperClass);
         // its mapper then has a dependency (the hook of the custom zone): the generated unit test builds it
         call.put("hasCustomPart", mapping.hasCustomPart());
@@ -3824,7 +4171,7 @@ public class GenerateCodeUseCase {
         model.put("className", className);
         model.put("tableName", snakeCase(className + "Entity"));
         if (readModel.modelId() != null && !readModel.modelId().isBlank()) {
-            var modelEntity = repository.findById(readModel.modelId(), ModelEntity.class).orElse(null);
+            var modelEntity = rowModelOf(readModel.modelId()).orElse(null);
             model.put("model", modelEntity != null ? fromJson(toJson(modelEntity)) : null);
             // JDBC read side: precomputed column names and primitive accessors per field.
             if (modelEntity != null && modelEntity.fields() != null) {
@@ -3833,7 +4180,7 @@ public class GenerateCodeUseCase {
                             var jf = new HashMap<String, Object>();
                             jf.put("name", f.name());
                             jf.put("basicType", f.basicType());
-                            jf.put("columnName", snakeCase("col_" + f.name() + (f.basicType() ? "" : "_id")));
+                            jf.put("columnName", "id".equals(f.name()) ? "id" : snakeCase("col_" + f.name() + (f.basicType() ? "" : "_id")));
                             jf.put("primitiveType", f.basicType() ? mapFieldDataType(f.type()) : null);
                             return (Object) jf;
                         })
@@ -3852,6 +4199,10 @@ public class GenerateCodeUseCase {
         // Read-side DTO (record)
         createFile(boundedContextDir, model, "read-model.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/query/readmodel/" + className + ".java");
+
+        var searches = searchesOf(readModel).stream().map(op -> searchModel(project, snakeCase(className + "Entity"), op)).toList();
+        model.put("searches", searches);
+        if (!searches.isEmpty()) createTextSearch(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
 
         // JPA persistence
         createFile(boundedContextDir, model, "readmodel-entity.ftl",
@@ -3877,6 +4228,138 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/application/query/" + className + "QueryService.java");
         createFile(boundedContextDir, model, "readmodel-dbqueryservice.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + className + "DBQueryService.java");
+    }
+
+    // ─── Aggregation: several changes or events into one ───────────────────────
+
+    private List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity> aggregationsOf(BoundedContextEntity context) {
+        return repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity.class).stream()
+                .filter(a -> context.id().equals(a.boundedContextId()) && inScope(a.id())).toList();
+    }
+
+    /** What an aggregation joins, with where each one arrives and the function that listens. */
+    private List<Map<String, Object>> aggregationSources(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
+        var sources = new ArrayList<Map<String, Object>>();
+        for (var source : aggregation.sources() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationSourceEntity>of() : aggregation.sources()) {
+            var m = new HashMap<String, Object>();
+            m.put("name", source.name());
+            m.put("many", source.many());
+            m.put("required", !source.optional());
+            m.put("keyField", source.keyField());
+            m.put("function", uncapitalize(toTypeName(aggregation.name())) + capitalize(toTypeName(source.name())));
+            m.put("table", source.externalTableId() != null);
+            m.put("modelMappingId", source.modelMappingId());
+            m.put("idField", source.idField() != null && !source.idField().isBlank() ? source.idField() : source.externalTableId() != null ? "id" : null);
+            if (source.externalTableId() != null) {
+                for (var system : repository.findAllOfType(ExternalSystemEntity.class)) {
+                    for (var table : system.tables() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity>of() : system.tables()) {
+                        if (!source.externalTableId().equals(table.id()) || table.changeCapture() == null) continue;
+                        m.put("topic", ChangeCaptureConnector.topic(system.name(), table));
+                        m.put("what", "the table " + table.name() + " of " + system.name());
+                    }
+                }
+            } else {
+                var integration = repository.findById(source.eventId(), IntegrationEventEntity.class);
+                var domain = repository.findById(source.eventId(), DomainEventEntity.class).filter(DomainEventEntity::publishAsIntegrationEvent);
+                m.put("topic", integration.map(IntegrationEventEntity::topicName).orElseGet(() -> domain.map(DomainEventEntity::topicName).orElse(null)));
+                m.put("what", "the event " + integration.map(IntegrationEventEntity::name).orElseGet(() -> domain.map(DomainEventEntity::name).orElse("?")));
+            }
+            if (m.get("topic") == null || String.valueOf(m.get("topic")).isBlank() || source.keyField() == null || source.keyField().isBlank()) {
+                throw new IllegalStateException("Aggregation '" + aggregation.name() + "': its source '" + source.name()
+                        + "' needs a keyField, and either a table with changeCapture or an event with a topic");
+            }
+            sources.add(m);
+        }
+        return sources;
+    }
+
+    /** Something that is missing is given up for lost when its time is over: how far has been read has to be known. */
+    private boolean waits(BoundedContextEntity context) {
+        return aggregationsOf(context).stream().anyMatch(GenerateCodeUseCase::waits)
+                || (context.subscriptionIds() == null ? List.<String>of() : context.subscriptionIds()).stream()
+                        .map(id -> repository.findById(id, SubscriptionEntity.class).orElse(null)).anyMatch(s -> s != null && waits(s));
+    }
+
+    private static boolean waits(SubscriptionEntity subscription) {
+        return subscription.ordering() != null && subscription.ordering().waitSeconds() != null
+                && subscription.ordering().mode() == io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionOrderingEntity.Mode.CONSECUTIVE;
+    }
+
+    private static boolean waits(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
+        return aggregation.quietSeconds() != null || aggregation.timeoutSeconds() != null;
+    }
+
+    private void generateEventAggregation(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                                          String boundedContextDir, String boundedContextPackageDir, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
+        var model = buildBaseModel(project, service, boundedContext);
+        var className = toTypeName(aggregation.name()) + "Aggregation";
+        var sources = aggregationSources(aggregation);
+        var events = new ArrayList<Map<String, Object>>();
+        for (var id : java.util.stream.Stream.of(aggregation.integrationEventId(), aggregation.changedEventId())
+                .filter(x -> x != null && !x.isBlank()).distinct().toList()) {
+            var event = repository.findById(id, IntegrationEventEntity.class).orElseThrow(() ->
+                    new IllegalStateException("Aggregation '" + aggregation.name() + "': '" + id + "' is not an integration event"));
+            events.add(Map.of("id", id, "className", toTypeName(event.name()), "var", uncapitalize(toTypeName(event.name())),
+                    "package", project.packageName() + "." + boundedContextSlug(boundedContext.name()) + ".application.out.integration",
+                    "fields", aggregatedFields(aggregation, sources, event)));
+        }
+        if (events.isEmpty() || sources.isEmpty()) {
+            throw new IllegalStateException("Aggregation '" + aggregation.name() + "' needs something to join and an integration event to publish");
+        }
+        model.put("className", className);
+        model.put("waits", waits(aggregation));
+        model.put("aggregation", fromJson(toJson(aggregation)));
+        var mappers = new java.util.LinkedHashSet<Map<String, Object>>();
+        sources.forEach(x -> arriving(project, boundedContext, (String) x.get("modelMappingId")).ifPresent(t -> {
+            x.put("translate", t.get("translate"));
+            mappers.add(mapperField(t));
+        }));
+        model.put("mappers", mappers);
+        model.put("sources", sources);
+        model.put("events", events);
+        model.put("completeWhen", aggregation.completeWhen() == null || aggregation.completeWhen().isBlank() ? "null" : javaStringLiteral(aggregation.completeWhen().strip()));
+        events.stream().filter(e -> e.get("id").equals(aggregation.changedEventId())).findFirst().ifPresent(e -> model.put("laterEvent", e));
+        model.put("laterComplete", aggregation.integrationEventId() != null && aggregation.integrationEventId().equals(aggregation.changedEventId()));
+        model.put("literal", (freemarker.template.TemplateMethodModelEx) args -> javaStringLiteral(String.valueOf(args.get(0))));
+        var avro = usesAvro(project);
+        model.put("avro", avro);
+        if (avro) generateEventPayloads(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
+        createFile(boundedContextDir, model, "event-aggregation.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/aggregation/" + className + ".java");
+    }
+
+    /** Each field of the event: what the aggregation says, else the column of its name, else (a list) the rows of its source. */
+    private List<Map<String, Object>> aggregatedFields(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation, List<Map<String, Object>> sources, IntegrationEventEntity event) {
+        var many = sources.stream().filter(s -> Boolean.TRUE.equals(s.get("many"))).toList();
+        return fieldsOf(event.payloadModelId()).stream().map(f -> {
+            var said = (aggregation.values() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationValueEntity>of() : aggregation.values()).stream()
+                    .filter(v -> f.name().equals(v.field()) && v.value() != null && !v.value().isBlank()).findFirst().orElse(null);
+            String value;
+            if (f.type() == FieldDataType.array) {
+                var source = many.stream().filter(s -> f.name().equalsIgnoreCase(String.valueOf(s.get("name")))).findFirst()
+                        .orElse(many.size() == 1 ? many.get(0) : null);
+                var rows = said != null ? "Payloads.value(" + javaStringLiteral(said.value()) + ", joined)"
+                        : source != null ? "joined.get(" + javaStringLiteral(String.valueOf(source.get("name"))) + ")" : "null";
+                return Map.<String, Object>of("expr", "aggregations.rows(" + rows + ", List.of(" + fieldsOf(f.modelId()).stream()
+                        .map(x -> javaStringLiteral(x.name() + ":" + aggregatedAs(x))).collect(java.util.stream.Collectors.joining(", ")) + "))");
+            }
+            value = said != null ? "Payloads.value(" + javaStringLiteral(said.value()) + ", joined)"
+                    : "Aggregations.find(DEFINITION.name(), " + javaStringLiteral(f.name()) + ", joined)";
+            return Map.<String, Object>of("expr", "Payloads." + aggregatedAs(f) + "(" + value + ")");
+        }).toList();
+    }
+
+    /** The conversion of {@code Payloads} that gives a field its type. */
+    private static String aggregatedAs(ModelFieldEntity f) {
+        return !f.basicType() || f.type() == null ? "text" : switch (f.type()) {
+            case integer -> "integer";
+            case number, money -> "num";
+            case bool -> "bool";
+            case date -> "date";
+            case time -> "time";
+            case dateTime -> "dateTime";
+            default -> "text";
+        };
     }
 
     // ─── IntegrationEvents ────────────────────────────────────────────────────
@@ -3985,7 +4468,7 @@ public class GenerateCodeUseCase {
             Map<String, Object> dtoModel = buildBaseModel(project, service, boundedContext);
             var dtoClassName = typeNameByModelId.get(modelId);
             dtoModel.put("className", dtoClassName);
-            dtoModel.put("model", fromJson(toJson(modelEntity)));
+            dtoModel.put("model", fromJson(toJson(rowModelOf(modelId).orElseThrow())));
             createFile(boundedContextDir, dtoModel, "query-dto.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + dtoClassName + ".java");
         }
@@ -4035,6 +4518,235 @@ public class GenerateCodeUseCase {
                 .filter(api -> inScope(api.id()))
                 .forEach(api -> generateCrudApiController(project, service, boundedContext,
                         boundedContextDir, boundedContextPackageDir, api));
+        repository.findAllOfType(
+                        io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class).stream()
+                .filter(api -> api.id() != null && !api.id().startsWith("api-crud-"))
+                .filter(api -> api.publishedByExternalSystemId() == null || api.publishedByExternalSystemId().isBlank())
+                .filter(api -> inScope(api.id()))
+                .forEach(api -> generateDrawnApiController(project, service, boundedContext,
+                        boundedContextDir, boundedContextPackageDir, api));
+    }
+
+    /**
+     * An API of our own, operation by operation: each one runs the use case or answers with the query
+     * it points at. Every context serves the operations whose target it owns.
+     */
+    private void generateDrawnApiController(ProjectEntity project, ServiceEntity service,
+                                            BoundedContextEntity boundedContext, String boundedContextDir,
+                                            String boundedContextPackageDir,
+                                            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        var version = pathVersionOf(api);
+        // PedidosV2, unless its name says it already
+        var suffix = version.isEmpty() ? "" : "V" + version.substring(1).replaceAll("[^a-z0-9]", "_");
+        var apiClass = toTypeName(api.name()).endsWith(suffix) ? toTypeName(api.name()) : toTypeName(api.name()) + suffix;
+        var operations = servedOperations(project, boundedContext, api, true);
+        if (operations.isEmpty()) return;
+        var services = new java.util.LinkedHashMap<String, String>();
+        operations.forEach(op -> services.put((String) op.get("service"), (String) op.get("field")));
+        Map<String, Object> model = buildBaseModel(project, service, boundedContext);
+        // a context may serve part of an API and another one the rest, in the same service
+        model.put("api", Map.of("className", apiClass, "name", api.name(),
+                "bean", boundedContextSlug(boundedContext.name()) + apiClass + "Controller", "sunset", sunsetOf(api)));
+        model.put("operations", operations);
+        model.put("services", services);
+        createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+        createFile(boundedContextDir, model, "drawn-api-controller.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + apiClass + "Controller.java");
+    }
+
+    /** What goes before the paths of an API: {@code v2}, or nothing when it says no version. */
+    private static String pathVersionOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        return api.version() == null || api.version().isBlank() ? ""
+                : "v" + api.version().trim().toLowerCase().replaceFirst("^v", "").replaceAll("[^a-z0-9.-]", "");
+    }
+
+    /** The operations of an API a context serves: those whose use case or query is its own. */
+    private List<Map<String, Object>> servedOperations(ProjectEntity project, BoundedContextEntity boundedContext,
+                                                       io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api, boolean tell) {
+        var pkg = project.packageName() + "." + boundedContextSlug(boundedContext.name());
+        var version = pathVersionOf(api);
+        var operations = new ArrayList<Map<String, Object>>();
+        var services = new java.util.LinkedHashMap<String, String>();
+        var methods = new java.util.HashSet<String>();
+        for (var op : api.operations() == null
+                ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiOperationEntity>of() : api.operations()) {
+            var map = new HashMap<String, Object>();
+            var path = op.path() == null || op.path().isBlank() ? "/" + snakeCase(toTypeName(op.name())).replace('_', '-') : op.path();
+            path = path.startsWith("/") ? path : "/" + path;
+            map.put("path", version.isEmpty() || path.startsWith("/" + version + "/") ? path : "/" + version + path);
+            if (op.targetQueryServiceId() != null && !op.targetQueryServiceId().isBlank()) {
+                var qs = repository.findById(op.targetQueryServiceId(), QueryServiceEntity.class).orElse(null);
+                if (qs == null || !boundedContext.id().equals(qs.boundedContextId())) continue;
+                var query = qs.operations() == null ? null : qs.operations().stream()
+                        .filter(q -> op.targetQueryOperationId() == null || op.targetQueryOperationId().equals(q.id())).findFirst().orElse(null);
+                if (query == null || !describeQuery(pkg, boundedContext, query, map)) {
+                    if (tell) log.warn("Operation '{}' of the API {}: nothing in {} has the shape its query answers with; no endpoint is generated",
+                            op.name(), api.name(), boundedContext.name());
+                    continue;
+                }
+                map.put("method", "GET");
+                map.put("roles", rolesOfQuery(qs.id()));
+            } else if (op.targetUseCaseId() != null && boundedContext.useCaseIds() != null
+                    && boundedContext.useCaseIds().contains(op.targetUseCaseId())) {
+                var uc = repository.findById(op.targetUseCaseId(), UseCaseEntity.class).orElse(null);
+                if (uc == null) continue;
+                var ucClass = toTypeName(uc.name());
+                var ucPkg = pkg + ".application.usecases." + uc.name().toLowerCase().replaceAll("[^a-z0-9]", "") + ".";
+                var trio = crudTrioOf(boundedContext, uc);
+                map.put("kind", "useCase");
+                map.put("trio", trio == null ? "" : trio.role());
+                map.put("method", op.httpMethod() == null || op.httpMethod().isBlank() ? "POST" : op.httpMethod().toUpperCase());
+                map.put("service", ucPkg + ucClass + "UseCase");
+                map.put("command", ucPkg + ucClass + "Command");
+                map.put("useCase", uc);
+                if (uc.outputModelId() != null && !uc.outputModelId().isBlank()) map.put("result", ucPkg + ucClass + "Result");
+            } else continue;
+            var type = (String) map.get("service");
+            map.put("field", services.computeIfAbsent(type, k -> uncapitalize(k.substring(k.lastIndexOf('.') + 1))));
+            var name = uncapitalize(toTypeName(op.name()));
+            for (int i = 2; !methods.add(name); i++) name = uncapitalize(toTypeName(op.name())) + i;
+            map.put("name", name);
+            map.put("operation", op);
+            operations.add(map);
+        }
+        return operations;
+    }
+
+    /** What the APIs of the model answer in a context, as the contracts and the catalogue tell it. */
+    private List<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api> apisServed(
+            ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext) {
+        var out = new ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        for (var api : repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class)) {
+            var crud = api.id() != null && api.id().startsWith("api-crud-");
+            if (!inScope(api.id()) || !blank(api.publishedByExternalSystemId())
+                    || crud && !api.implementedByBoundedContextIds().contains(boundedContext.id())) continue;
+            for (var map : servedOperations(project, boundedContext, api, false)) {
+                var op = (io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiOperationEntity) map.get("operation");
+                var useCase = (UseCaseEntity) map.get("useCase");
+                var trio = String.valueOf(map.get("trio"));
+                // the listing of a CRUD API is always a page
+                var kind = useCase == null ? crud ? "Page" : String.valueOf(map.get("cardinality")) : trio.isEmpty() ? "useCase" : trio;
+                var row = useCase == null ? String.valueOf(map.get("Single".equals(kind) && map.get("dto") != null ? "dto" : "row")) : null;
+                @SuppressWarnings("unchecked") var roles = useCase != null ? useCase.allowedRoles() : (List<String>) map.get("roles");
+                out.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
+                        service.name(), op.name(), op.description(), String.valueOf(map.get("method")), String.valueOf(map.get("path")),
+                        pathVersionOf(api), useCase == null ? null : useCase.inputModelId(),
+                        useCase == null ? op.responseModelId() : useCase.outputModelId(), roles,
+                        new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Served(
+                                api.name(), kind, useCase != null ? toTypeName(useCase.name()) : row.substring(row.lastIndexOf('.') + 1),
+                                row == null ? null : rowSchemaOf(map, "Single".equals(kind)), sunsetOf(api))));
+            }
+        }
+        return out;
+    }
+
+    /** The JSON a row of a query is: the read model's, or the one the queries of an aggregate give (row.ftl, dto.ftl). */
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> rowSchemaOf(Map<String, Object> query, boolean single) {
+        if (query.get("rowModelId") instanceof String modelId) {
+            return io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.rowSchema(
+                    // a read model calls what is of an enumeration by its id
+                    repository.findById(modelId, ModelEntity.class).map(m -> new ModelEntity(m.id(), m.name(), fieldsOf(modelId).stream()
+                            .map(f -> f.basicType() || blank(f.enumId()) ? f : new ModelFieldEntity(f.id(), f.name() + "Id", true, FieldDataType.string, null, false, null,
+                                    null, null, null, null, null, null, null, null, null, null, null, null, null, null)).toList(), null, null)).orElse(null),
+                    id -> repository.findById(id, ModelEntity.class).orElse(null), this::holds);
+        }
+        var aggregate = (AggregateEntity) query.get("aggregate");
+        var map = aggregate == null ? Map.<String, Object>of() : aggregateToMap(aggregate);
+        var fields = new ArrayList<ModelFieldEntity>();
+        for (var o : asList(map.get("fields"))) {
+            var f = (Map<String, Object>) o;
+            if ("id".equals(f.get("name")) || !single && !Boolean.TRUE.equals(f.get("searchable")) && !Boolean.TRUE.equals(f.get("visible"))) continue;
+            var primitive = String.valueOf(f.get("primitiveType"));
+            // a row is all text; the whole one has its types
+            var type = "json".equals(primitive) ? FieldDataType.array : !single || !"Wrapper".equals(f.get("type")) ? FieldDataType.string : switch (primitive) {
+                case "integer" -> FieldDataType.integer;
+                case "decimal" -> FieldDataType.number;
+                case "bool" -> FieldDataType.bool;
+                case "date" -> FieldDataType.date;
+                case "time" -> FieldDataType.time;
+                case "datetime" -> FieldDataType.dateTime;
+                default -> FieldDataType.string;
+            };
+            var name = f.get("name") + ("Entity".equals(f.get("type")) ? "Id" : "");
+            fields.add(new ModelFieldEntity(null, name, true, type, null, false, null, null, null, null, null, null, null, null,
+                    null, null, null, null, null, null, null));
+        }
+        var schema = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
+                .rowSchema(new ModelEntity(null, null, fields, null, null), id -> null, f -> false);
+        if (single && Boolean.TRUE.equals(map.get("versioned"))) {
+            ((Map<String, Object>) schema.get("properties")).put("version", new java.util.LinkedHashMap<>(Map.of("type", "integer", "nullable", true)));
+        }
+        return schema;
+    }
+
+    /** When the API is withdrawn, as the Sunset header says it (RFC 8594); empty when nobody said. */
+    private String sunsetOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
+        if (api.sunsetDate() == null || api.sunsetDate().isBlank()) return "";
+        try {
+            return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
+                    java.time.LocalDate.parse(api.sunsetDate().trim()).atStartOfDay(java.time.ZoneOffset.UTC));
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("API " + api.name() + ": sunsetDate '" + api.sunsetDate() + "' is not a date (2027-06-30)");
+        }
+    }
+
+    /** What answers a query: the read model of this context with the shape of its rows, or its aggregate. */
+    private boolean describeQuery(String pkg, BoundedContextEntity boundedContext, QueryOperationEntity query, Map<String, Object> map) {
+        map.put("kind", "query");
+        map.put("cardinality", query.cardinality() == null ? "Page" : query.cardinality().name());
+        var readModel = readModelOf(query)
+                .filter(rm -> boundedContext.readModelIds() != null && boundedContext.readModelIds().contains(rm.id())).orElse(null);
+        if (query.groupBy() != null && !query.groupBy().isBlank()) return false;
+        if (readModel != null) {
+            var className = toTypeName(readModel.name()).replaceAll("ReadModel$", "") + "ReadModel";
+            var fields = readModel.modelId() == null ? List.<ModelFieldEntity>of()
+                    : repository.findById(readModel.modelId(), ModelEntity.class).map(ModelEntity::fields).orElse(List.of());
+            map.put("source", "readModel");
+            map.put("rowModelId", readModel.modelId());
+            if (searches(query)) map.put("search", searchMethodOf(query));
+            map.put("service", pkg + ".application.query." + className + "QueryService");
+            map.put("row", pkg + ".application.query.readmodel." + className);
+            map.put("filters", query.filter() == null || query.filter().isBlank() ? List.of() : filtersOf(query.filter(), fields));
+            return true;
+        }
+        var aggregate = boundedContext.aggregateIds() == null || query.outputModelId() == null ? null : boundedContext.aggregateIds().stream()
+                .map(id -> repository.findById(id, AggregateEntity.class).orElse(null))
+                .filter(a -> a != null && query.outputModelId().equals(a.modelId())).findFirst().orElse(null);
+        if (aggregate == null || query.filter() != null && !query.filter().isBlank()) return false;
+        var name = toTypeName(aggregate.name());
+        map.put("source", "aggregate");
+        map.put("aggregate", aggregate);
+        map.put("service", pkg + ".application.query." + name + "QueryService");
+        map.put("row", pkg + ".application.query.dto." + name + "Row");
+        map.put("dto", pkg + ".application.query.dto." + name + "Dto");
+        return true;
+    }
+
+    /**
+     * Who may ask for a query through an API: the roles drawn to it (nobody: it is open), and the
+     * system when an agent uses it too. It is checked at the door: a use case that reads the query on
+     * its way asks for its own roles.
+     */
+    private List<String> rolesOfQuery(String queryServiceId) {
+        var roles = new ArrayList<>(repository.findAllOfType(RoleEntity.class).stream()
+                .filter(r -> r.allowedQueryServiceIds().contains(queryServiceId) && r.name() != null && !r.name().isBlank())
+                .map(RoleEntity::name).distinct().toList());
+        if (!roles.isEmpty() && !roles.contains("SYSTEM")
+                && repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class).stream()
+                .anyMatch(a -> a.allowedQueryServiceIds().contains(queryServiceId))) roles.add("SYSTEM");
+        return roles;
+    }
+
+    /** Who may see an aggregate's rows on its screens: the roles of the queries that answer with them. */
+    private List<String> rolesOfRows(AggregateEntity aggregate) {
+        if (aggregate.modelId() == null) return List.of();
+        var contexts = repository.findAllOfType(BoundedContextEntity.class).stream()
+                .filter(bc -> bc.aggregateIds() != null && bc.aggregateIds().contains(aggregate.id())).map(BoundedContextEntity::id).toList();
+        return repository.findAllOfType(QueryServiceEntity.class).stream()
+                .filter(qs -> contexts.contains(qs.boundedContextId()) && qs.operations() != null)
+                .filter(qs -> qs.operations().stream().anyMatch(op -> aggregate.modelId().equals(op.outputModelId()) && readModelOf(op).isEmpty()))
+                .flatMap(qs -> rolesOfQuery(qs.id()).stream()).distinct().toList();
     }
 
     private void generateCrudApiController(ProjectEntity project, ServiceEntity service,
@@ -4061,6 +4773,7 @@ public class GenerateCodeUseCase {
                 read.put("qsClass", qsClass);
                 read.put("qsField", uncapitalize(qsClass));
                 read.put("rowType", rowType);
+                read.put("roles", rolesOfQuery(op.targetQueryServiceId()));
                 imports.add(pkg + "." + bcSlug + ".application.query." + qsClass);
                 imports.add(pkg + "." + bcSlug + ".application.query.dto." + rowType);
             } else if (op.targetUseCaseId() != null) {
@@ -4115,9 +4828,7 @@ public class GenerateCodeUseCase {
                         + capitalize(saga.name()) + "Saga.java");
 
         // custom-steps hook: a port in the generated boundedContext, default implementation in the custom boundedContext
-        var hasCustomStep = saga.steps() != null
-                && saga.steps().stream().anyMatch(s -> s.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.saga.vo.SagaStepType.Custom);
-        if (hasCustomStep) {
+        if (saga.steps() != null && !saga.steps().isEmpty()) {
             createFile(boundedContextDir, model, "saga-steps.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/sagas/"
                             + capitalize(saga.name()) + "Steps.java");
@@ -4126,10 +4837,6 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + project.packageName().replace(".", "/")
                             + "/custom/Default" + capitalize(saga.name()) + "Steps.java");
         }
-
-        // EventConductor workflow definition (the workflow engine owns the orchestration)
-        createFile(boundedContextDir, model, "workflow-definition.ftl",
-                "src/main/resources/workflows/" + capitalize(saga.name()) + ".workflow.json");
     }
 
     /**
@@ -4198,6 +4905,8 @@ public class GenerateCodeUseCase {
                         .map(BoundedContextEntity::id)
                         .findFirst().orElse(null);
             }
+            var integration = integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::boundedContextId).orElse(null);
+            if (integration != null) return integration;
         }
         if (trigger == null) return null;
         var owner = trigger;
@@ -4372,6 +5081,11 @@ public class GenerateCodeUseCase {
                         + "/vo/" + capitalize(fieldName) + ".java");
     }
 
+    private List<String> enumConstantsOf(String enumId) {
+        return repository.findById(enumId, EnumEntity.class).map(EnumEntity::values).orElse(List.of())
+                .stream().map(v -> toEnumConstant(v.id())).toList();
+    }
+
     /** Turns an enum value id (e.g. "B2C", "pago-front") into a valid Java enum constant. */
     private String toEnumConstant(String id) {
         var constant = id.toUpperCase().replaceAll("[^A-Z0-9_]", "_");
@@ -4424,9 +5138,16 @@ public class GenerateCodeUseCase {
                     .forEach(mappingIds::add);
         }
 
-        if (mappingIds.isEmpty()) return;
+        // and what arrives: messages, rows of somebody else, what is joined
+        mappingIds.addAll(arrivingMappings(project, boundedContext));
+
+        if (mappingIds.isEmpty() && aggregationsOf(boundedContext).isEmpty()
+                && (boundedContext.subscriptionIds() == null || boundedContext.subscriptionIds().isEmpty())
+                && (boundedContext.projectionIds() == null || boundedContext.projectionIds().isEmpty())) return;
 
         createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/mappers");
+        createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "payloads.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/application/mappers/Payloads.java");
 
         for (var mappingId : mappingIds) {
             var mapping = repository.findById(mappingId, ModelMappingEntity.class).orElse(null);
@@ -4458,30 +5179,25 @@ public class GenerateCodeUseCase {
                     ? toTypeName(targetModel.name()) : typeName(targetModel.name()));
             // Self-contained mapping DTOs (colocated) so the mapper compiles regardless of how the
             // model is represented elsewhere; the type name is derived from the model name.
-            if (sourceModel != null && !gatewayTypes.containsKey(sourceModel.id())) {
+            var allModels = modelsById();
+            var entered = enteredFields(allModels);
+            var types = mapperTypes(List.of(java.util.Optional.ofNullable(sourceModel), java.util.Optional.ofNullable(targetModel)),
+                    allModels, entered, gatewayTypes, mapperDtoPackage);
+            for (var id : types.keySet()) {
+                if (gatewayTypes.containsKey(id)) continue;
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto");
                 Map<String, Object> dto = buildBaseModel(project, service, boundedContext);
-                dto.put("model", fromJson(toJson(sourceModel)));
-                dto.put("className", typeName(sourceModel.name()));
+                dto.put("model", fromJson(toJson(allModels.get(id))));
+                dto.put("className", typeName(allModels.get(id).name()));
+                dto.put("components", mapperComponents(allModels.get(id), entered, types));
                 createFile(boundedContextDir, dto, "mapper-dto.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto/"
-                                + typeName(sourceModel.name()) + ".java");
-            }
-            if (targetModel != null && !gatewayTypes.containsKey(targetModel.id())) {
-                createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto");
-                Map<String, Object> dto = buildBaseModel(project, service, boundedContext);
-                dto.put("model", fromJson(toJson(targetModel)));
-                dto.put("className", typeName(targetModel.name()));
-                createFile(boundedContextDir, dto, "mapper-dto.ftl",
-                        "src/main/java/" + boundedContextPackageDir + "/application/mappers/dto/"
-                                + typeName(targetModel.name()) + ".java");
+                                + typeName(allModels.get(id).name()) + ".java");
             }
 
             if (sourceModel != null && targetModel != null) {
-                var allModels = new java.util.HashMap<String, ModelEntity>();
-                repository.findAllOfType(ModelEntity.class).forEach(m -> allModels.put(m.id(), m));
                 var rejection = project.packageName() + ".application.BusinessRuleException.invalid";
-                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel, allModels, gatewayTypes)
+                model.put("assignments", mapperAssignments(mapping, sourceModel, targetModel, allModels, types, entered)
                         .stream().map(a -> MappingTransforms.rejectingWith(a, rejection)).toList());
             }
             createFile(boundedContextDir, model, "model-mapper.ftl",
@@ -4502,6 +5218,164 @@ public class GenerateCodeUseCase {
         }
     }
 
+    /** The mappings that translate what this context is told: its subscriptions, projections and aggregations. */
+    private Set<String> arrivingMappings(ProjectEntity project, BoundedContextEntity context) {
+        var ids = new LinkedHashSet<String>();
+        for (var id : context.subscriptionIds() == null ? List.<String>of() : context.subscriptionIds()) {
+            repository.findById(id, SubscriptionEntity.class).filter(x -> inScope(x.id()) && x.actions() != null)
+                    .ifPresent(x -> x.actions().forEach(a -> ids.add(a.modelMappingId())));
+        }
+        for (var id : context.projectionIds() == null ? List.<String>of() : context.projectionIds()) {
+            repository.findById(id, ProjectionEntity.class).filter(x -> inScope(x.id())).ifPresent(x -> {
+                ids.add(x.modelMappingId());
+                if (x.handlers() != null) x.handlers().forEach(h -> ids.add(h.modelMappingId()));
+            });
+        }
+        aggregationsOf(context).stream().filter(a -> a.sources() != null).flatMap(a -> a.sources().stream()).forEach(x -> ids.add(x.modelMappingId()));
+        ids.removeIf(id -> id == null || id.isBlank() || arriving(project, context, id).isEmpty());
+        return ids;
+    }
+
+    /**
+     * How a mapping is applied to what arrives: its mapper, and the Java that translates {@code $}, a row
+     * or a message by field. A field without a rule is the one called the same. Empty when it does not say
+     * from what model to what model, or says nothing of how.
+     */
+    private java.util.Optional<Map<String, Object>> arriving(ProjectEntity project, BoundedContextEntity context, String mappingId) {
+        if (mappingId == null || mappingId.isBlank()) return java.util.Optional.empty();
+        var mapping = repository.findById(mappingId, ModelMappingEntity.class).orElse(null);
+        if (mapping == null || (mapping.rules() == null || mapping.rules().isEmpty()) && !mapping.hasCustomPart()) return java.util.Optional.empty();
+        var source = repository.findById(String.valueOf(mapping.sourceModelId()), ModelEntity.class).orElse(null);
+        var target = repository.findById(String.valueOf(mapping.targetModelId()), ModelEntity.class).orElse(null);
+        if (source == null || target == null || target.fields() == null) return java.util.Optional.empty();
+        var base = project.packageName() + "." + boundedContextSlug(context.name()) + ".application.mappers";
+        var mapper = capitalize(mapping.name()).replaceAll("[^a-zA-Z0-9]", "") + "Mapper";
+        var filled = (mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules()).stream()
+                .map(r -> targetNameOf(r, target)).filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
+        java.util.function.Function<java.util.stream.Stream<ModelFieldEntity>, String> names = fields -> fields
+                .map(f -> javaStringLiteral(f.name())).collect(java.util.stream.Collectors.joining(", "));
+        var sourceType = gatewayDtoTypes(project, context).getOrDefault(source.id(), base + ".dto." + typeName(source.name()));
+        return java.util.Optional.of(Map.of("mapper", mapper, "var", uncapitalize(mapper), "mapperType", base + "." + mapper,
+                "targetModelId", target.id(), "filled", filled, "mapping", mapping, "source", source, "target", target,
+                "translate", "Payloads.with($, " + uncapitalize(mapper) + ".map(Payloads.read($, " + sourceType + ".class)), java.util.List.of("
+                        + names.apply(target.fields().stream()) + "), java.util.Set.of(" + names.apply(target.fields().stream().filter(f -> !filled.contains(f.name()))) + "))"));
+    }
+
+    private static Map<String, Object> mapperField(Map<String, Object> arriving) {
+        return Map.of("var", arriving.get("var"), "mapperType", arriving.get("mapperType"));
+    }
+
+    /** The field of the target model a rule fills, or goes into. */
+    private static String targetNameOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule, ModelEntity target) {
+        if (rule.targetPath() != null && !rule.targetPath().isBlank()) return MappingPaths.parse(rule.targetPath()).get(0).name();
+        var field = ruleField(target, rule.targetFieldId());
+        return field == null ? null : field.name();
+    }
+
+    /** The field of a model a rule names: by its id, or by its name. */
+    private static ModelFieldEntity ruleField(ModelEntity model, String field) {
+        if (field == null || model.fields() == null) return null;
+        return model.fields().stream().filter(f -> field.equals(f.id())).findFirst()
+                .or(() -> model.fields().stream().filter(f -> field.equals(f.name())).findFirst()).orElse(null);
+    }
+
+    /**
+     * What columns a field of what is translated comes from, as Java arguments; an empty text when they
+     * cannot be told (code, a template): any of them.
+     */
+    private static String comesFrom(java.util.Optional<Map<String, Object>> arriving, String field) {
+        if (arriving.isEmpty() || !((Set<?>) arriving.get().get("filled")).contains(field) && !((ModelMappingEntity) arriving.get().get("mapping")).hasCustomPart()) {
+            return javaStringLiteral(field);
+        }
+        var mapping = (ModelMappingEntity) arriving.get().get("mapping");
+        var source = (ModelEntity) arriving.get().get("source");
+        var target = (ModelEntity) arriving.get().get("target");
+        if (mapping.hasCustomPart()) return "";
+        var columns = new LinkedHashSet<String>();
+        for (var rule : mapping.rules()) {
+            if (!field.equals(targetNameOf(rule, target))) continue;
+            for (var e : rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions()) {
+                if (e.transform() == null || e.transform() == io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.MappingTransform.TEMPLATE || e.inputExpression() != null && !e.inputExpression().isBlank()) return "";
+            }
+            var from = rule.sourcePath() != null && !rule.sourcePath().isBlank() ? MappingPaths.parse(rule.sourcePath()).get(0).name()
+                    : java.util.Optional.ofNullable(ruleField(source, rule.sourceFieldId())).map(ModelFieldEntity::name).orElse(null);
+            if (from != null) columns.add(javaStringLiteral(from));
+        }
+        return String.join(", ", columns);
+    }
+
+    /**
+     * The fields some mapping goes into ({@code modelId.field}): their mapper records have the record of
+     * what is inside. The rest of what is not a plain value stays a reference, or its JSON, as text.
+     */
+    private Set<String> enteredFields(Map<String, ModelEntity> models) {
+        var entered = new java.util.HashSet<String>();
+        for (var mapping : repository.findAllOfType(ModelMappingEntity.class)) {
+            for (var rule : mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules()) {
+                enter(models.get(mapping.sourceModelId()), rule.sourcePath(), models, entered);
+                enter(models.get(mapping.targetModelId()), rule.targetPath(), models, entered);
+            }
+        }
+        return entered;
+    }
+
+    private static void enter(ModelEntity model, String path, Map<String, ModelEntity> models, Set<String> entered) {
+        if (path == null || path.isBlank()) return;
+        var segments = MappingPaths.parse(path);
+        for (int i = 0; i < segments.size() - 1 && model != null && model.fields() != null; i++) {
+            var name = segments.get(i).name();
+            var field = model.fields().stream().filter(f -> name.equals(f.name())).findFirst().orElse(null);
+            if (field == null || field.basicType() || field.modelId() == null) return;
+            entered.add(model.id() + "." + name);
+            model = models.get(field.modelId());
+        }
+    }
+
+    private Map<String, ModelEntity> modelsById() {
+        var models = new java.util.HashMap<String, ModelEntity>();
+        repository.findAllOfType(ModelEntity.class).forEach(m -> models.put(m.id(), m));
+        return models;
+    }
+
+    /** The record of each model a mapping goes through: its own, and those of the fields it goes into. */
+    private Map<String, String> mapperTypes(List<java.util.Optional<ModelEntity>> roots, Map<String, ModelEntity> models, Set<String> entered,
+                                            Map<String, String> gatewayTypes, String dtoPackage) {
+        var types = new java.util.LinkedHashMap<String, String>();
+        var pending = new java.util.ArrayDeque<ModelEntity>();
+        roots.forEach(r -> r.ifPresent(pending::add));
+        while (!pending.isEmpty()) {
+            var model = pending.poll();
+            if (types.putIfAbsent(model.id(), gatewayTypes.getOrDefault(model.id(), dtoPackage + "." + typeName(model.name()))) != null
+                    || model.fields() == null || gatewayTypes.containsKey(model.id())) continue;
+            model.fields().stream().filter(f -> entered.contains(model.id() + "." + f.name())).map(f -> models.get(f.modelId()))
+                    .filter(java.util.Objects::nonNull).forEach(pending::add);
+        }
+        // what a gateway's own record has inside is the gateway's too
+        gatewayTypes.forEach(types::putIfAbsent);
+        return types;
+    }
+
+    private List<Map<String, Object>> mapperComponents(ModelEntity model, Set<String> entered, Map<String, String> types) {
+        return (model.fields() == null ? List.<ModelFieldEntity>of() : model.fields()).stream().map(f -> {
+            var nested = entered.contains(model.id() + "." + f.name()) ? types.get(f.modelId()) : null;
+            var type = nested != null ? isList(f) ? "java.util.List<" + nested + ">" : nested
+                    : !f.basicType() || f.type() == null ? "String" : switch (f.type()) {
+                        case integer -> "Integer";
+                        case number, money -> "java.math.BigDecimal";
+                        case bool -> "Boolean";
+                        case date -> "java.time.LocalDate";
+                        case time -> "java.time.LocalTime";
+                        case dateTime -> "java.time.LocalDateTime";
+                        default -> "String";
+                    };
+            return Map.<String, Object>of("name", f.basicType() || nested != null ? JavaNames.safe(f.name()) : f.name() + "Id", "type", type);
+        }).toList();
+    }
+
+    static boolean isList(ModelFieldEntity f) {
+        return f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection());
+    }
+
     /**
      * One Java expression per field of the target model, in its order (the target DTO is a record):
      * the rule that fills it — a direct read of its source field, or its expressions, evaluated in
@@ -4520,7 +5394,11 @@ public class GenerateCodeUseCase {
      */
     static List<String> mapperAssignments(ModelMappingEntity mapping, ModelEntity source, ModelEntity target,
                                           Map<String, ModelEntity> models, Map<String, String> types) {
-        var sourceFields = source.fields() == null ? List.<ModelFieldEntity>of() : source.fields();
+        return mapperAssignments(mapping, source, target, models, types, Set.of());
+    }
+
+    private static List<String> mapperAssignments(ModelMappingEntity mapping, ModelEntity source, ModelEntity target,
+                                                  Map<String, ModelEntity> models, Map<String, String> types, Set<String> entered) {
         var rules = mapping.rules() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity>of() : mapping.rules();
         var targeted = new java.util.ArrayList<TargetedRule>();
         for (var rule : rules) {
@@ -4528,14 +5406,13 @@ public class GenerateCodeUseCase {
             if (rule.targetPath() != null && !rule.targetPath().isBlank()) {
                 path = MappingPaths.parse(rule.targetPath()).stream().map(MappingPaths.Segment::name).toList();
             } else {
-                var tf = (target.fields() == null ? List.<ModelFieldEntity>of() : target.fields()).stream()
-                        .filter(f -> f.id() != null && f.id().equals(rule.targetFieldId())).findFirst().orElse(null);
+                var tf = ruleField(target, rule.targetFieldId());
                 if (tf == null) continue;
                 path = List.of(tf.name());
             }
-            targeted.add(new TargetedRule(path, rule));
+            targeted.add(new TargetedRule(path, rule, source, "source", source, rule.sourcePath() == null || rule.sourcePath().isBlank() ? null : rule.sourcePath()));
         }
-        return construct(target, targeted, source, sourceFields, models, types);
+        return construct(target, targeted, models, types, entered, 0);
     }
 
     /**
@@ -4559,50 +5436,92 @@ public class GenerateCodeUseCase {
         return types;
     }
 
-    /** A rule and the part of its target path still to walk. */
-    private record TargetedRule(List<String> path, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule) {}
+    /**
+     * A rule, the part of its target path still to walk, and where it reads from: {@code source}, or an
+     * element of one of its lists once inside it (then {@code sourcePath} is relative to the element).
+     */
+    private record TargetedRule(List<String> path, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule,
+                                ModelEntity source, String root, ModelEntity from, String sourcePath) {
+        TargetedRule deeper() {
+            return new TargetedRule(path.subList(1, path.size()), rule, source, root, from, sourcePath);
+        }
 
-    private static List<String> construct(ModelEntity model, List<TargetedRule> rules, ModelEntity source,
-                                          List<ModelFieldEntity> sourceFields, Map<String, ModelEntity> models,
-                                          Map<String, String> types) {
+        /** The path up to its first list, and what is left of it inside each element; null when it goes through none. */
+        String[] throughList() {
+            var segments = MappingPaths.parse(sourcePath);
+            for (int i = 0; i < segments.size() - 1; i++) {
+                if (!segments.get(i).list()) continue;
+                java.util.function.Function<List<MappingPaths.Segment>, String> text = l -> l.stream()
+                        .map(x -> x.name() + (x.list() ? "[]" : "")).collect(java.util.stream.Collectors.joining("."));
+                var before = text.apply(segments.subList(0, i + 1));
+                return new String[]{before.substring(0, before.length() - 2), text.apply(segments.subList(i + 1, segments.size()))};
+            }
+            return null;
+        }
+    }
+
+    private static List<String> construct(ModelEntity model, List<TargetedRule> rules, Map<String, ModelEntity> models,
+                                          Map<String, String> types, Set<String> entered, int depth) {
         var out = new java.util.ArrayList<String>();
         for (var tf : model.fields() == null ? List.<ModelFieldEntity>of() : model.fields()) {
             var leaf = rules.stream().filter(r -> r.path().size() == 1 && r.path().get(0).equals(tf.name())).findFirst();
             if (leaf.isPresent()) {
-                out.add(valueOf(leaf.get().rule(), tf, source, sourceFields, models));
+                out.add(valueOf(leaf.get(), tf, models, types, entered));
                 continue;
             }
             var deeper = rules.stream().filter(r -> r.path().size() > 1 && r.path().get(0).equals(tf.name()))
-                    .map(r -> new TargetedRule(r.path().subList(1, r.path().size()), r.rule())).toList();
+                    .map(TargetedRule::deeper).toList();
             var child = tf.modelId() == null ? null : models.get(tf.modelId());
             if (deeper.isEmpty() || child == null || !types.containsKey(child.id())) {
                 out.add("null");
                 continue;
             }
-            var built = "new " + types.get(child.id()) + "(" + String.join(", ",
-                    construct(child, deeper, source, sourceFields, models, types)) + ")";
-            out.add(tf.type() == FieldDataType.array ? "java.util.List.of(" + built + ")" : built);
+            if (!isList(tf)) {
+                out.add("new " + types.get(child.id()) + "(" + String.join(", ", construct(child, deeper, models, types, entered, depth)) + ")");
+                continue;
+            }
+            // from a list to a list: one for each. What does not come from the list is the same in all of them
+            var lists = deeper.stream().filter(r -> r.throughList() != null).map(r -> r.root() + "|" + r.throughList()[0]).distinct().toList();
+            if (lists.size() == 1) {
+                var one = deeper.stream().filter(r -> r.throughList() != null).findFirst().orElseThrow();
+                var each = "each" + (depth + 1);
+                var element = MappingPaths.resolve(one.from(), one.throughList()[0], models).resolved()
+                        .map(r -> models.get(r.leaf().modelId())).orElse(null);
+                var inside = deeper.stream().map(r -> r.throughList() == null ? r
+                        : new TargetedRule(r.path(), r.rule(), r.source(), each, element, r.throughList()[1])).toList();
+                out.add("java.util.Optional.ofNullable(" + MappingPaths.read(one.root(), one.throughList()[0]) + ").map(all -> all.stream().map(" + each
+                        + " -> new " + types.get(child.id()) + "(" + String.join(", ", construct(child, inside, models, types, entered, depth + 1))
+                        + ")).toList()).orElse(null)");
+                continue;
+            }
+            out.add("java.util.List.of(new " + types.get(child.id()) + "(" + String.join(", ", construct(child, deeper, models, types, entered, depth)) + "))");
         }
         return out;
     }
 
     /** What one rule writes into {@code tf}: its source read (through a path, if it has one), transformed. */
-    private static String valueOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingRuleEntity rule,
-                                  ModelFieldEntity tf, ModelEntity source, List<ModelFieldEntity> sourceFields,
-                                  Map<String, ModelEntity> models) {
+    private static String valueOf(TargetedRule targeted, ModelFieldEntity tf, Map<String, ModelEntity> models,
+                                  Map<String, String> types, Set<String> entered) {
+        var rule = targeted.rule();
         ModelFieldEntity sf;
         String read;
-        if (rule.sourcePath() != null && !rule.sourcePath().isBlank()) {
-            sf = MappingPaths.resolve(source, rule.sourcePath(), models).resolved().map(MappingPaths.Resolved::leaf).orElse(null);
-            read = sf == null ? "null" : MappingPaths.read("source", rule.sourcePath());
+        if (targeted.sourcePath() != null) {
+            sf = targeted.from() == null ? null : MappingPaths.resolve(targeted.from(), targeted.sourcePath(), models).resolved().map(MappingPaths.Resolved::leaf).orElse(null);
+            read = sf == null ? "null" : MappingPaths.read(targeted.root(), targeted.sourcePath());
         } else {
-            sf = sourceFields.stream().filter(f -> f.id() != null && f.id().equals(rule.sourceFieldId())).findFirst().orElse(null);
-            read = sf == null ? "null" : "source." + JavaNames.safe(sf.name()) + "()";
+            sf = ruleField(targeted.source(), rule.sourceFieldId());
+            // a reference, or a list nobody goes into, is kept as text in the mapper's own records
+            var own = sf != null && !sf.basicType() && !entered.contains(targeted.source().id() + "." + sf.name())
+                    && String.valueOf(types.get(targeted.source().id())).contains(".application.mappers.dto.");
+            read = sf == null ? "null" : "source." + (own ? sf.name() + "Id" : JavaNames.safe(sf.name())) + "()";
         }
         var direct = read;
         if (sf != null && tf.type() == FieldDataType.string && sf.basicType() && sf.type() != null && sf.type() != FieldDataType.string) {
             direct = "(" + read + " == null ? null : String.valueOf(" + read + "))";
         }
+        // the same thing said in another type: a text that is a number, a moment that is a day
+        var converted = sf == null || sf.type() == tf.type() || !sf.basicType() || !tf.basicType() ? null : conversion(sf.type(), tf.type());
+        if (converted != null && direct.equals(read)) direct = converted.replace("$", read);
         var expr = direct;
         var expressions = rule.expressions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelMappingExpressionEntity>of() : rule.expressions();
         for (int i = expressions.size() - 1; i >= 0; i--) {
@@ -4615,6 +5534,24 @@ public class GenerateCodeUseCase {
                     : "(" + e.inputExpression() + ") ? " + output + " : " + expr;
         }
         return expr;
+    }
+
+    /** How a value of a type is said in another, with {@code $} for the value; null when it is the same Java type or there is no way. */
+    static String conversion(FieldDataType from, FieldDataType to) {
+        if (from == null || to == null) return null;
+        var number = from == FieldDataType.integer || from == FieldDataType.number || from == FieldDataType.money;
+        var text = from == FieldDataType.string;
+        var value = "new java.math.BigDecimal(String.valueOf($))";
+        var expr = switch (to) {
+            case number, money -> from == FieldDataType.integer || text ? value : null;
+            case integer -> number || text ? value + ".setScale(0, java.math.RoundingMode.HALF_UP).intValueExact()" : null;
+            case bool -> text ? "Boolean.valueOf($)" : null;
+            case date -> from == FieldDataType.dateTime ? "$.toLocalDate()" : text ? "java.time.LocalDate.parse($)" : null;
+            case dateTime -> from == FieldDataType.date ? "$.atStartOfDay()" : text ? "java.time.LocalDateTime.parse($)" : null;
+            case time -> from == FieldDataType.dateTime ? "$.toLocalTime()" : text ? "java.time.LocalTime.parse($)" : null;
+            default -> null;
+        };
+        return expr == null ? null : "($ == null ? null : " + expr + ")";
     }
 
     // ─── Business rules (fact = the aggregate whose modelId matches the rule) ───
@@ -4741,7 +5678,7 @@ public class GenerateCodeUseCase {
         var needsInbox = deployedUnits(service).stream()
                 .flatMap(bc -> (bc.subscriptionIds() != null ? bc.subscriptionIds() : List.<String>of()).stream())
                 .map(id -> repository.findById(id, SubscriptionEntity.class).orElse(null))
-                .anyMatch(sub -> sub != null && sub.idempotencyEnabled());
+                .anyMatch(sub -> sub != null && usesInbox(sub));
         if (needsInbox) {
             var inboxColumns = new ArrayList<Map<String, Object>>();
             inboxColumns.add(column("id", "bigint", true));
@@ -4752,7 +5689,46 @@ public class GenerateCodeUseCase {
             inboxTable.put("name", "modux_inbox");
             inboxTable.put("columns", inboxColumns);
             inboxTable.put("sequence", "modux_inbox_sequence");
+            inboxTable.put("indexes", List.of(Map.of("name", "ux_modux_inbox_message", "sql",
+                    "CREATE UNIQUE INDEX IF NOT EXISTS ux_modux_inbox_message ON modux_inbox (subscription_name, message_hash)")));
             tables.add(inboxTable);
+        }
+        if (deployedUnits(service).stream().flatMap(bc -> (bc.subscriptionIds() != null ? bc.subscriptionIds() : List.<String>of()).stream())
+                .map(id -> repository.findById(id, SubscriptionEntity.class).orElse(null)).anyMatch(sub -> sub != null && sub.ordering() != null)) {
+            var order = new HashMap<String, Object>();
+            order.put("name", "modux_inbox_order");
+            order.put("columns", List.of(column("subscription_name", "varchar(255) not null", false), column("order_key", "varchar(255) not null", false),
+                    column("last_number", "bigint", false)));
+            order.put("constraints", List.of("PRIMARY KEY (subscription_name, order_key)"));
+            tables.add(order);
+            var held = new HashMap<String, Object>();
+            held.put("name", "modux_inbox_held");
+            held.put("columns", List.of(column("subscription_name", "varchar(255) not null", false), column("order_key", "varchar(255) not null", false),
+                    column("sequence_number", "bigint not null", false), column("message_id", "varchar(64)", false), column("payload", "text not null", false),
+                    column("held_at", "timestamp not null", false), column("failed_at", "timestamp", false), column("error", "text", false)));
+            held.put("constraints", List.of("PRIMARY KEY (subscription_name, order_key, sequence_number)"));
+            tables.add(held);
+        }
+        if (deployedUnits(service).stream().anyMatch(bc -> !aggregationsOf(bc).isEmpty())) {
+            var groups = new HashMap<String, Object>();
+            groups.put("name", "modux_aggregation");
+            groups.put("columns", List.of(column("aggregation", "varchar(255) not null", false), column("group_key", "varchar(255) not null", false),
+                    column("started_at", "timestamp not null", false), column("changed_at", "timestamp not null", false), column("done_at", "timestamp", false),
+                    column("outcome", "varchar(20)", false), column("published", "text", false), column("live", "boolean not null", false),
+                    column("due_at", "timestamp", false)));
+            groups.put("constraints", List.of("PRIMARY KEY (aggregation, group_key)"));
+            groups.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_due", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_due ON modux_aggregation (aggregation, due_at)")));
+            tables.add(groups);
+            var items = new HashMap<String, Object>();
+            items.put("name", "modux_aggregation_item");
+            items.put("columns", List.of(column("aggregation", "varchar(255) not null", false), column("source", "varchar(255) not null", false),
+                    column("item_id", "varchar(255) not null", false), column("group_key", "varchar(255) not null", false), column("content", "text not null", false),
+                    column("live", "boolean not null", false), column("changed_at", "timestamp not null", false)));
+            items.put("constraints", List.of("PRIMARY KEY (aggregation, source, item_id)"));
+            items.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_item_group", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_item_group ON modux_aggregation_item (aggregation, group_key)")));
+            tables.add(items);
         }
         if (service.outboxEnabled()) {
             var outboxName = service.outboxTableName() != null && !service.outboxTableName().isBlank()
@@ -4792,6 +5768,26 @@ public class GenerateCodeUseCase {
             procModel.put("procs", procs);
             createFile(appDir, procModel, "get-procs.ftl",
                     "src/main/resources/db/migration-pg/R__get_procs.sql");
+        }
+        // the indexes of the text searches: only Postgres has them. Once written the file stays, even
+        // empty: Flyway stops when a migration it applied is gone
+        var searches = new ArrayList<Map<String, Object>>();
+        for (var unit : deployedUnits(service)) {
+            repository.findAllOfType(ReadModelEntity.class).stream()
+                    .filter(rm -> unit.id().equals(rm.boundedContextId()) && inScope(rm.id())).forEach(rm -> {
+                        var typeName = toTypeName(rm.name());
+                        var table = snakeCase((typeName.endsWith("ReadModel") ? typeName : typeName + "ReadModel") + "Entity");
+                        searchesOf(rm).forEach(op -> searches.add(searchModel(project, table, op)));
+                    });
+            (unit.aggregateIds() != null ? unit.aggregateIds() : List.<String>of()).stream().filter(this::inScope)
+                    .map(id -> repository.findById(id, AggregateEntity.class).orElse(null)).filter(java.util.Objects::nonNull)
+                    .forEach(a -> searchOf(a, unit).ifPresent(op -> searches.add(searchModel(project, aggregateTableName(a), op))));
+        }
+        var searchIndexes = "src/main/resources/db/migration-pg/R__search_indexes.sql";
+        if (!searches.isEmpty() || Files.exists(Path.of(appDir, searchIndexes))) {
+            Map<String, Object> searchesModel = new HashMap<>();
+            searchesModel.put("searches", searches);
+            createFile(appDir, searchesModel, "search-indexes.ftl", searchIndexes);
         }
         var previous = readSchemaSnapshot(snapshotPath);
 
@@ -5001,7 +5997,7 @@ public class GenerateCodeUseCase {
                         : f.holdsContent() ? "varchar(" + ContentSupport.REFERENCE_LENGTH + ")"
                         : maxLength != null ? "varchar(" + maxLength + ")"
                         : f.basicType() ? sqlTypeForPrimitive(mapFieldDataType(f.type()))
-                        : jsonList ? "text" : "varchar(255)";
+                        : jsonList || holds(f) ? "text" : valueObjectColumn(f);
                 columns.add(column(snakeCase("col_" + f.name()), type, false));
             }
         }
@@ -5043,11 +6039,19 @@ public class GenerateCodeUseCase {
         return table;
     }
 
+    /** A value object is kept as its one value, or as JSON when it has several. */
+    private String valueObjectColumn(ModelFieldEntity f) {
+        var valueObject = blank(f.valueObjectId()) || !blank(f.enumId()) ? null
+                : repository.findById(f.valueObjectId(), ValueObjectEntity.class).orElse(null);
+        if (valueObject == null) return "varchar(255)";
+        var single = singleValueType(valueObject);
+        return single == null ? "text" : sqlTypeForPrimitive(mapFieldDataType(single));
+    }
+
     private Map<String, Object> readModelTable(ReadModelEntity readModel) {
         var columns = new ArrayList<Map<String, Object>>();
         columns.add(column("id", "varchar(255)", true));
-        var modelEntity = (readModel.modelId() != null && !readModel.modelId().isBlank())
-                ? repository.findById(readModel.modelId(), ModelEntity.class).orElse(null) : null;
+        var modelEntity = rowModelOf(readModel.modelId()).orElse(null);
         if (modelEntity != null && modelEntity.fields() != null) {
             for (var f : modelEntity.fields()) {
                 if ("id".equals(f.name())) continue;
@@ -5707,6 +6711,7 @@ public class GenerateCodeUseCase {
                             "slug", aggregate.name().toLowerCase(),
                             "moduleSlug", boundedContextSlug(unit.name()),
                             "label", it.label() != null ? it.label() : "",
+                            "roles", rolesOfRows(aggregate),
                             "field", crudMenuField(it.label(), aggregate, adapter));
                 })
                 .filter(java.util.Objects::nonNull)
@@ -5758,11 +6763,14 @@ public class GenerateCodeUseCase {
                     var listingModel = buildBaseModel(project, service, unit);
                     listingModel.put("className", className);
                     listingModel.put("title", listing.get("label"));
+                    listing.put("roles", rolesOfQuery(item.queryServiceId()));
+                    listingModel.put("queryRoles", listing.get("roles"));
                     // the row the listing shows: the model's labels, money with its two decimals
                     var rmFields = rm.modelId() == null ? List.<ModelFieldEntity>of()
                             : repository.findById(rm.modelId(), ModelEntity.class)
                                     .map(m -> m.fields() == null ? List.<ModelFieldEntity>of() : m.fields()).orElse(List.of());
-                    listingModel.put("rowFields", rmFields.stream().map(f -> {
+                    // a row of a listing has no room for what has something inside
+                    listingModel.put("rowFields", rmFields.stream().filter(f -> f.basicType() || !isStructured(f)).map(f -> {
                         Map<String, Object> rf = new HashMap<>();
                         rf.put("name", f.name());
                         rf.put("label", f.label() != null && !f.label().isBlank() ? f.label() : humanize(f.name()));
@@ -5772,6 +6780,7 @@ public class GenerateCodeUseCase {
                         return rf;
                     }).toList());
                     queryOperationOfMenuItem(item).ifPresent(op -> {
+                        if (searches(op)) listingModel.put("search", searchMethodOf(op));
                         if (op.filter() != null && !op.filter().isBlank()) listingModel.put("filters", filtersOf(op.filter(), rmFields));
                         if (op.groupBy() != null && !op.groupBy().isBlank())
                             listingModel.put("grouping", groupingOf(project, service, rm, op.groupBy(), rmFields));
@@ -5886,12 +6895,11 @@ public class GenerateCodeUseCase {
                             useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
                             "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), useCase.allowedRoles()));
                 }
+                apis.addAll(apisServed(project, service, bc));
                 for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
                     if (event == null) continue;
-                    var topic = event.topicName() != null && !event.topicName().isBlank() ? event.topicName()
-                            : io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowExpander.topicOf(
-                                    project.name(), service.name(), event.name());
+                    var topic = topicWrittenFor(event);
                     published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
                             service.name(), event.name(), topic, event.modelId(), event.description()));
                 }
@@ -5909,9 +6917,11 @@ public class GenerateCodeUseCase {
             var event = eventNamed(workflow.triggerEvent());
             var topic = event.map(DomainEventEntity::topicName).filter(t -> t != null && !t.isBlank())
                     .or(() -> serviceEmitting(workflow.triggerEvent()).map(sv -> io.mateu.modux.modeldrivengenerator
-                            .application.usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), workflow.triggerEvent())));
+                            .application.usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), workflow.triggerEvent())))
+                    .or(() -> integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::topicName));
             topic.ifPresent(t -> consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
-                    "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId).orElse(null))));
+                    "procesos", "workflow", workflow.name(), t, workflow.triggerEvent(), event.map(DomainEventEntity::modelId)
+                            .or(() -> integrationEventNamed(workflow.triggerEvent()).map(IntegrationEventEntity::payloadModelId)).orElse(null))));
         }
         var inventory = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory(
                 project.name(), apis, published, consumed,
@@ -5963,7 +6973,7 @@ public class GenerateCodeUseCase {
         for (var service : withApis) {
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
                             io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
-                                    .openApi(inventory, service, models))),
+                                    .openApi(inventory, service, models, this::holds))),
                     "workflow-definition-json.ftl", "docs/openapi/" + service + ".openapi.yaml");
         }
         createDir(project.outputPath(), "docs/backstage");
@@ -6355,6 +7365,7 @@ public class GenerateCodeUseCase {
                 "envName", e.getKey(),
                 "url", e.getValue().replaceFirst("//(localhost|127\\.0\\.0\\.1)([:/]|$)", "//host.docker.internal$2"))).toList());
         model.put("externalJdbcEnvs", externalJdbcEnvs());
+        model.put("changeCapture", generateChangeCapture(project));
         // a local keycloak runs in the compose too, with the realm up.sh generation writes
         idpFor(project).filter(GenerateCodeUseCase::isLocalIdp).ifPresent(i -> model.put("localIdp", i));
         model.put("mail", mailEnabled(project));
@@ -6386,6 +7397,7 @@ public class GenerateCodeUseCase {
         model.put("grpcPorts", grpcPorts);
         if (catalogApp) model.put("catalogApp", Map.of("name", CATALOG_APP, "port", CATALOG_APP_PORT));
         createFile(project.outputPath(), model, "docker-compose.ftl", "docker-compose.yml");
+        createFile(project.outputPath(), model, "docker-compose-host-ports.ftl", "docker-compose.host-ports.yml");
         createDir(project.outputPath(), "postgres-init");
         createFile(project.outputPath(), model, "postgres-init.ftl",
                 "postgres-init/create-databases.sql");
@@ -6430,14 +7442,15 @@ public class GenerateCodeUseCase {
                     var path = useCase.restPath() != null && !useCase.restPath().isBlank() ? useCase.restPath()
                             : "/" + useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "-");
                     var fields = useCase.inputModelId() == null || useCase.inputModelId().isBlank() ? List.of("id")
-                            : fieldsOf(useCase.inputModelId()).stream().map(ModelFieldEntity::name).toList();
+                            : fieldsOf(useCase.inputModelId()).stream().map(this::wireName).toList();
                     var outputs = useCase.outputModelId() == null || useCase.outputModelId().isBlank() ? List.<String>of()
-                            : fieldsOf(useCase.outputModelId()).stream().map(ModelFieldEntity::name).toList();
+                            : fieldsOf(useCase.outputModelId()).stream().map(this::wireName).toList();
                     return new io.mateu.modux.modeldrivengenerator.application.usecases.workflow
                             .EventConductorWorkflowDefinition.UseCaseCall(slug, "/" + apiVersion + path, fields, outputs);
                 },
-                eventName -> eventNamed(eventName)
-                        .map(e -> fieldsOf(e.modelId()).stream().map(ModelFieldEntity::name).toList())
+                eventName -> eventNamed(eventName).map(DomainEventEntity::modelId)
+                        .or(() -> integrationEventNamed(eventName).map(IntegrationEventEntity::payloadModelId))
+                        .map(model -> fieldsOf(model).stream().map(this::wireName).toList())
                         .orElse(List.of()),
                 roleId -> repository.findById(roleId, RoleEntity.class).map(RoleEntity::name).orElse(roleId),
                 // a step an agent does: the agent as Baton publishes it (only with an output model can
@@ -6450,7 +7463,8 @@ public class GenerateCodeUseCase {
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
                         .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> fieldsOf(a.outputModelId()).stream().map(ModelFieldEntity::name).toList())
-                        .orElse(List.of()));
+                        .orElse(List.of()),
+                this::elementFieldsOf);
 
         createDir(project.outputPath(), "procesos/workflows");
         for (var workflow : workflows) {
@@ -6471,7 +7485,8 @@ public class GenerateCodeUseCase {
             for (var event : events) {
                 var topic = eventNamed(event).map(DomainEventEntity::topicName).filter(t -> t != null && !t.isBlank())
                         .or(() -> serviceEmitting(event).map(sv -> io.mateu.modux.modeldrivengenerator.application
-                                .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event)));
+                                .usecases.flow.expand.FlowExpander.topicOf(project.name(), sv.name(), event)))
+                        .or(() -> integrationEventNamed(event).map(IntegrationEventEntity::topicName));
                 if (topic.isPresent()) {
                     destinations.put(io.mateu.modux.modeldrivengenerator.application.usecases.workflow
                             .EventConductorWorkflowDefinition.destinationOf(event), topic.get());
@@ -6590,6 +7605,52 @@ public class GenerateCodeUseCase {
         return repository.findAllOfType(DomainEventEntity.class).stream()
                 .filter(e -> name.equals(e.name()))
                 .sorted(java.util.Comparator.comparing((DomainEventEntity e) -> e.topicName() == null || e.topicName().isBlank()))
+                .findFirst();
+    }
+
+    /** The fields of what a list of an event holds: {@code lineas}, or {@code pedido.lineas}. */
+    private List<String> elementFieldsOf(String eventName, String items) {
+        var modelId = eventNamed(eventName).map(DomainEventEntity::modelId)
+                .or(() -> integrationEventNamed(eventName).map(IntegrationEventEntity::payloadModelId)).orElse(null);
+        for (var name : items.split("\\.")) {
+            modelId = fieldsOf(modelId).stream().filter(f -> f.name().equals(name)).map(ModelFieldEntity::modelId)
+                    .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        }
+        return fieldsOf(modelId).stream().map(ModelFieldEntity::name).toList();
+    }
+
+    /** An event that carries its own wire configuration, so it gets a publisher of its own. */
+    private boolean publishesItself(DomainEventEntity event) {
+        return event.publishAsIntegrationEvent() && !blank(event.topicName()) && repository.findAllOfType(BoundedContextEntity.class).stream()
+                .anyMatch(bc -> bc.domainEventIds() != null && bc.domainEventIds().contains(event.id()));
+    }
+
+    /** Whether an event goes out through a generated publisher: it is an integration event, or there is one of its name. */
+    private boolean hasPublisher(DomainEventEntity event) {
+        return publishesItself(event) || repository.findAllOfType(IntegrationEventEntity.class).stream().anyMatch(i -> event.name().equals(i.name()));
+    }
+
+    /**
+     * The topic an event is written to, whoever writes it and whoever listens: its publisher's, the one
+     * it says, or its own name.
+     */
+    private String topicWrittenFor(DomainEventEntity event) {
+        if (publishesItself(event)) return event.topicName();
+        return integrationEventNamed(event.name()).map(IntegrationEventEntity::topicName)
+                .orElseGet(() -> !blank(event.topicName()) ? event.topicName() : event.name().toLowerCase().replaceAll("[^a-z0-9]", "-"));
+    }
+
+    /** The model of what is sent: an integration event may say less than the domain one. */
+    private String payloadModelOf(DomainEventEntity event) {
+        if (publishesItself(event)) return !blank(event.integrationModelId()) ? event.integrationModelId() : event.modelId();
+        return repository.findAllOfType(IntegrationEventEntity.class).stream().filter(i -> event.name().equals(i.name()) && !blank(i.payloadModelId()))
+                .map(IntegrationEventEntity::payloadModelId).findFirst().orElse(event.modelId());
+    }
+
+    /** The integration event with that name and a topic: what an aggregation publishes, or somebody else. */
+    private java.util.Optional<IntegrationEventEntity> integrationEventNamed(String name) {
+        return repository.findAllOfType(IntegrationEventEntity.class).stream()
+                .filter(e -> name.equals(e.name()) && e.topicName() != null && !e.topicName().isBlank())
                 .findFirst();
     }
 
@@ -7286,7 +8347,7 @@ public class GenerateCodeUseCase {
                 rmModel.put("entityClassName", rmClassName + "Entity");
                 rmModel.put("name", rm.name());
                 if (rm.modelId() != null && !rm.modelId().isBlank()) {
-                    rmModelEntity = repository.findById(rm.modelId(), ModelEntity.class).orElse(null);
+                    rmModelEntity = rowModelOf(rm.modelId()).orElse(null);
                     if (rmModelEntity != null && rmModelEntity.fields() != null) {
                         rmModel.put("fields", toFieldMaps(rmModelEntity.fields()));
                     }
@@ -7310,14 +8371,21 @@ public class GenerateCodeUseCase {
         // fed from outside: an external system's operation or a legacy table, polled and mirrored
         var poll = pollSourceOf(projection);
         if (poll != null && model.get("readModel") != null && rmModelEntity != null && rmModelEntity.fields() != null) {
+            var translated = arriving(project, boundedContext, projection.modelMappingId());
             model.put("poll", poll);
-            model.put("fields", toFieldMaps(rmModelEntity.fields()));
-            createFile(boundedContextDir, model, "projection-poller.ftl",
+            translated.ifPresent(t -> model.put("translate", t.get("translate")));
+            model.put("mappers", translated.map(t -> List.of(mapperField(t))).orElse(List.of()));
+            var shown = toFieldMaps(rmModelEntity.fields());
+            for (var f : shown) if ("text".equals(f.get("as")) || translated.isPresent()) f.put("knows", comesFrom(translated, (String) f.get("name")));
+            model.put("fields", shown);
+            createFile(boundedContextDir, model, "cdc".equals(poll.get("kind")) ? "projection-cdc.ftl" : "projection-poller.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/projection/" + className + ".java");
             return;
         }
 
         // Enrich each handler with payload fields + field mapping for auto-deserialization
+        var mappers = new java.util.LinkedHashSet<Map<String, Object>>();
+        model.put("mappers", mappers);
         var enrichedHandlers = new java.util.ArrayList<Map<String, Object>>();
         if (projection.handlers() != null) {
             for (var h : projection.handlers()) {
@@ -7325,8 +8393,12 @@ public class GenerateCodeUseCase {
                 handler.put("id", h.id());
                 handler.put("name", h.name());
                 handler.put("type", h.type() != null ? h.type().name() : null);
-                handler.put("modelMappingId", h.modelMappingId());
                 handler.put("domainEventId", h.domainEventId());
+                var translated = arriving(project, boundedContext, h.modelMappingId());
+                translated.ifPresent(t -> {
+                    handler.put("translate", t.get("translate"));
+                    mappers.add(mapperField(t));
+                });
 
                 if (h.domainEventId() != null) {
                     var ev = repository.findById(h.domainEventId(), DomainEventEntity.class).orElse(null);
@@ -7339,6 +8411,8 @@ public class GenerateCodeUseCase {
                                     .findFirst()
                                     .map(ModelFieldEntity::name)
                                     .ifPresent(idField -> handler.put("idField", idField));
+                            // what gives the read model its id, when the mapping says it
+                            if (translated.isPresent() && ((Set<?>) translated.get().get("filled")).contains("id")) handler.put("idField", "id");
                             if (rmModelEntity != null && rmModelEntity.fields() != null) {
                                 var payloadNames = payloadFields.stream()
                                         .map(ModelFieldEntity::name)
@@ -7346,12 +8420,9 @@ public class GenerateCodeUseCase {
                                 var matched = new java.util.ArrayList<Map<String, Object>>();
                                 var unmatched = new java.util.ArrayList<String>();
                                 for (var rmf : rmModelEntity.fields()) {
-                                    if (payloadNames.contains(rmf.name())) {
-                                        Map<String, Object> mf = new HashMap<>();
-                                        mf.put("name", rmf.name());
-                                        mf.put("basicType", rmf.basicType());
-                                        mf.put("type", rmf.type() != null ? rmf.type().name() : null);
-                                        matched.add(mf);
+                                    if (payloadNames.contains(rmf.name()) || translated.isPresent() && (((Set<?>) translated.get().get("filled")).contains(rmf.name())
+                                            || ((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart())) {
+                                        matched.addAll(toFieldMaps(List.of(rmf)));
                                     } else {
                                         unmatched.add(rmf.name());
                                     }
@@ -7378,6 +8449,7 @@ public class GenerateCodeUseCase {
             m.put("name", f.name());
             m.put("basicType", f.basicType());
             m.put("type", f.type() != null ? f.type().name() : null);
+            m.put("as", aggregatedAs(f));
             out.add(m);
         }
         return out;
@@ -7430,8 +8502,8 @@ public class GenerateCodeUseCase {
                         stepMap.put("domainEvent", named(fromJson(toJson(event)), event.name()));
                         // an event another service consumes travels by its integration publisher:
                         // that one writes to the topic the subscribers listen on
-                        if (repository.findAllOfType(IntegrationEventEntity.class).stream()
-                                .anyMatch(integration -> event.name().equals(integration.name()))) {
+                        stepMap.put("topic", topicWrittenFor(event));
+                        if (hasPublisher(event)) {
                             stepMap.put("integrationClass", toTypeName(event.name()));
                         }
                     }
@@ -7506,11 +8578,33 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = buildBaseModel(project, service, boundedContext);
         model.put("subscription", fromJson(toJson(subscription)));
 
-        // Resolve subscription's input model (payload schema)
-        ModelEntity payloadModel = null;
-        if (subscription.inputModelId() != null && !subscription.inputModelId().isBlank()) {
-            payloadModel = repository.findById(subscription.inputModelId(), ModelEntity.class).orElse(null);
+        // Resolve subscription's input model (payload schema): of a table, what a row of it is
+        var table = capturedTable(subscription.externalTableId());
+        if (subscription.externalTableId() != null && table == null) {
+            throw new IllegalStateException("Subscription '" + subscription.name() + "': '" + subscription.externalTableId() + "' is not a table with changeCapture");
         }
+        var payloadModelId = subscription.inputModelId() != null && !subscription.inputModelId().isBlank() ? subscription.inputModelId()
+                : table == null ? null : (String) table.get("modelId");
+        var payloadModel = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
+        if (table != null) {
+            changeFields(payloadModelId, table);
+            model.put("table", table);
+        }
+        if (subscription.filterExpression() != null && !subscription.filterExpression().isBlank()) model.put("filter", javaStringLiteral(subscription.filterExpression().strip()));
+        if (subscription.idempotencyKeyField() != null && !subscription.idempotencyKeyField().isBlank()) model.put("keyField", javaStringLiteral(subscription.idempotencyKeyField().strip()));
+        var ordering = subscription.ordering();
+        if (ordering != null) {
+            if (ordering.keyField() == null || ordering.keyField().isBlank() || ordering.sequenceField() == null || ordering.sequenceField().isBlank()) {
+                throw new IllegalStateException("Subscription '" + subscription.name() + "': its ordering needs a keyField and a sequenceField");
+            }
+            var consecutive = ordering.mode() == io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionOrderingEntity.Mode.CONSECUTIVE;
+            model.put("ordering", Map.of("keyField", javaStringLiteral(ordering.keyField().strip()), "sequenceField", javaStringLiteral(ordering.sequenceField().strip()),
+                    "startsAt", consecutive ? (ordering.startsAt() == null ? 1 : ordering.startsAt()) + "L" : "null",
+                    "waitSeconds", !consecutive || ordering.waitSeconds() == null ? "null" : String.valueOf(ordering.waitSeconds()),
+                    "said", (consecutive ? "one after another" : "only what is newer than the last one done") + ", by " + ordering.sequenceField() + " among those of the same " + ordering.keyField()));
+        }
+        var mappers = new java.util.LinkedHashSet<Map<String, Object>>();
+        model.put("mappers", mappers);
         var payloadNames = payloadModel != null && payloadModel.fields() != null
                 ? payloadModel.fields().stream().map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet())
                 : java.util.Collections.<String>emptySet();
@@ -7524,8 +8618,11 @@ public class GenerateCodeUseCase {
                 action.put("type", a.type() != null ? a.type().name() : null);
                 action.put("useCaseId", a.useCaseId());
                 action.put("projectionId", a.projectionId());
-                action.put("sagaId", a.sagaId());
-                action.put("modelMappingId", a.modelMappingId());
+                if ("StartSaga".equals(action.get("type")) && a.sagaId() != null && boundedContext.sagaIds() != null
+                        && boundedContext.sagaIds().contains(a.sagaId())) {
+                    repository.findById(a.sagaId(), SagaEntity.class).ifPresent(saga -> action.put("sagaClass", capitalize(saga.name()) + "Saga"));
+                }
+                var translated = arriving(project, boundedContext, a.modelMappingId());
 
                 if (a.type() != null && "CallUseCase".equals(a.type().name()) && a.useCaseId() != null) {
                     var uc = repository.findById(a.useCaseId(), UseCaseEntity.class).orElse(null);
@@ -7537,6 +8634,10 @@ public class GenerateCodeUseCase {
                         action.put("commandClassName", ucName + "Command");
                         action.put("useCaseFieldName", uncapitalize(uc.name()) + "UseCase");
                         action.put("useCaseSlug", ucSlug);
+                        translated.ifPresent(t -> {
+                            action.put("translate", t.get("translate"));
+                            mappers.add(mapperField(t));
+                        });
 
                         if (uc.inputModelId() != null && !uc.inputModelId().isBlank()) {
                             var commandModel = repository.findById(uc.inputModelId(), ModelEntity.class).orElse(null);
@@ -7544,7 +8645,8 @@ public class GenerateCodeUseCase {
                                 var matched = new java.util.ArrayList<Map<String, Object>>();
                                 var unmatched = new java.util.ArrayList<String>();
                                 for (var cf : commandModel.fields()) {
-                                    if (payloadNames.contains(cf.name())) {
+                                    if (payloadNames.contains(cf.name()) || translated.isPresent() && (((Set<?>) translated.get().get("filled")).contains(cf.name())
+                                            || ((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart())) {
                                         Map<String, Object> m = new HashMap<>();
                                         m.put("name", cf.name());
                                         m.put("basicType", cf.basicType());
@@ -7570,6 +8672,7 @@ public class GenerateCodeUseCase {
             generateEventPayloads(project, service, boundedContext, boundedContextDir, boundedContextPackageDir);
         }
 
+        model.put("waits", waits(subscription));
         createFile(boundedContextDir, model, "subscription.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/async/" + capitalize(subscription.name()) + "Subscription.java");
     }
@@ -7656,8 +8759,113 @@ public class GenerateCodeUseCase {
         return checks;
     }
 
+    /** The conditions nothing generated checks: what the developer's hook has to do (name, text, message). */
+    private static List<Map<String, Object>> pendingInvariants(AggregateEntity aggregate, List<Map<String, Object>> checks) {
+        var checked = checks.stream().map(c -> c.get("expression")).collect(java.util.stream.Collectors.toSet());
+        var pending = new ArrayList<Map<String, Object>>();
+        for (var inv : aggregate.invariants() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantEntity>of() : aggregate.invariants()) {
+            for (var c : inv.conditions() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.InvariantConditionEntity>of() : inv.conditions()) {
+                if (!c.custom() && c.expression() != null
+                        && (checked.contains(c.expression()) || DateRanges.noOverlap(c.expression()).isPresent())) continue;
+                var text = c.description() != null && !c.description().isBlank() ? c.description() : c.expression();
+                pending.add(Map.of("name", String.valueOf(inv.name()), "text", text == null ? "" : text,
+                        "message", c.errorMessage() == null ? "" : c.errorMessage()));
+            }
+        }
+        return pending;
+    }
+
     /** A model as the templates read it, each field with the jakarta annotations of its validations (X-13). */
     @SuppressWarnings("unchecked")
+    /**
+     * Whether a field has a whole model inside (an address, an amount with its tax), and is kept as its
+     * JSON text under its own name. The model of an aggregate is another thing with a life of its own:
+     * the field is a reference to it, and is called {@code …Id}.
+     */
+    private boolean holds(ModelFieldEntity f) {
+        return !f.basicType() && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection()) && blank(f.enumId())
+                && blank(f.valueObjectId()) && blank(f.entityId()) && blank(f.referenceAggregateId()) && holdsModel(f.modelId());
+    }
+
+    /**
+     * The fields a form asks for instead of a whole model inside its input: {@code destino} is typed as
+     * {@code destinoCalle} and {@code destinoCiudad}. One with something deeper in it is typed as JSON.
+     */
+    private Map<String, Object> heldParts(String inputModelId) {
+        var parts = new HashMap<String, Object>();
+        for (var f : fieldsOf(inputModelId)) {
+            if (!holds(f)) continue;
+            var inside = fieldsOf(f.modelId());
+            if (inside.isEmpty() || inside.stream().anyMatch(p -> p.type() == FieldDataType.array || !p.basicType() && blank(p.enumId()))) continue;
+            var label = blank(f.label()) ? capitalize(f.name()) : f.label();
+            parts.put(f.name(), inside.stream().map(p -> Map.of("name", p.name(), "javaType", javaTypeOf(p),
+                    "read", switch (javaTypeOf(p)) {
+                        case "String" -> "text -> text";
+                        case "java.math.BigDecimal" -> "java.math.BigDecimal::new";
+                        case "Integer", "Boolean" -> javaTypeOf(p) + "::valueOf";
+                        default -> javaTypeOf(p) + "::parse";
+                    },
+                    "field", JavaNames.safe(f.name() + capitalize(p.name())),
+                    "label", javaStringLiteral(label + ": " + (blank(p.label()) ? p.name() : p.label())))).toList());
+        }
+        return parts;
+    }
+
+    /** A list or a model inside: JSON kept as text. */
+    private boolean isStructured(ModelFieldEntity f) {
+        return f.type() == FieldDataType.array || holds(f);
+    }
+
+    /**
+     * The fields of a read model as its table keeps them: what has something inside (a list, an
+     * address) is its JSON text under its own name; the rest are what they are.
+     */
+    private List<ModelFieldEntity> rowFieldsOf(String modelId) {
+        return fieldsOf(modelId).stream().map(f -> !f.basicType() && isStructured(f) ? f.asJsonText() : f).toList();
+    }
+
+    private java.util.Optional<ModelEntity> rowModelOf(String modelId) {
+        return blank(modelId) ? java.util.Optional.empty() : repository.findById(modelId, ModelEntity.class)
+                .map(m -> new ModelEntity(m.id(), m.name(), m.fields() == null ? null : rowFieldsOf(modelId), m.validations(), m.projectId(), m.mixinModelIds()));
+    }
+
+    /** The name a field has in the generated records and on the wire: a reference is its id. */
+    private String wireName(ModelFieldEntity f) {
+        return f.basicType() || f.type() == FieldDataType.array || !blank(f.enumId()) || holds(f) ? f.name() : f.name() + "Id";
+    }
+
+    /** How the references of a record are read: {@code command.clienteId()} for the field {@code cliente}. */
+    private Map<String, String> referenceReads(String var, String modelId) {
+        var reads = new HashMap<String, String>();
+        fieldsOf(modelId).stream().filter(f -> !wireName(f).equals(f.name()))
+                .forEach(f -> reads.put(f.name(), var + "." + JavaNames.safe(wireName(f)) + "()"));
+        return reads;
+    }
+
+    private boolean holdsModel(String modelId) {
+        return !blank(modelId) && repository.findById(modelId, ModelEntity.class).isPresent()
+                && repository.findAllOfType(AggregateEntity.class).stream().noneMatch(a -> modelId.equals(a.modelId()));
+    }
+
+    /** An element as the templates see it: a field with a whole model inside says so ({@code holds}). */
+    private Map<String, Object> fromJson(String json) {
+        var map = Json.fromJson(json);
+        markHolding(map);
+        return map;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void markHolding(Object value) {
+        if (value instanceof List<?> items) items.forEach(this::markHolding);
+        if (!(value instanceof Map<?, ?> map)) return;
+        map.values().forEach(this::markHolding);
+        if (!Boolean.FALSE.equals(map.get("basicType")) || "array".equals(map.get("type")) || Boolean.TRUE.equals(map.get("collection"))) return;
+        for (var other : List.of("enumId", "valueObjectId", "entityId", "referenceAggregateId")) {
+            if (map.get(other) instanceof String s && !s.isBlank()) return;
+        }
+        if (map.get("modelId") instanceof String modelId && holdsModel(modelId)) ((Map<String, Object>) map).put("holds", true);
+    }
+
     private Map<String, Object> withConstraints(ModelEntity model) {
         var map = fromJson(toJson(model));
         if (map.get("fields") instanceof List<?> fields && model.fields() != null) {
@@ -7698,13 +8906,17 @@ public class GenerateCodeUseCase {
 
     /** The aggregate's plain fields and their primitive types: what a modeled condition may name. */
     @SuppressWarnings("unchecked")
-    private static Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
+    private Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
         var types = new HashMap<String, String>();
         if (aggregateMap.get("fields") instanceof List<?> fields) {
             for (var f : fields) {
                 var field = (Map<String, Object>) f;
                 if ("Wrapper".equals(field.get("type")) && field.get("primitiveType") != null) {
                     types.put(String.valueOf(field.get("name")), String.valueOf(field.get("primitiveType")));
+                }
+                // one of a closed list: the class of its values is imported where the aggregate is
+                if (field.get("enumConstants") instanceof List<?> constants) {
+                    types.put(String.valueOf(field.get("name")), InvariantExpression.enumType(capitalize(String.valueOf(field.get("name"))), (List<String>) constants));
                 }
             }
         }
@@ -7758,6 +8970,7 @@ public class GenerateCodeUseCase {
         var checks = new ArrayList<Map<String, Object>>(validationChecks(aggregate, aggregateMap));
         checks.addAll(modeledChecks(aggregate, aggregateMap, today));
         model.put("modeledChecks", checks);
+        model.put("pendingInvariants", pendingInvariants(aggregate, checks));
         model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap, today));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change
@@ -7954,6 +9167,10 @@ public class GenerateCodeUseCase {
                     })
                     .toList());
         }
+        // whether an operation says, while it runs, which events happened
+        map.put("announces", aggregate.operations() != null && aggregate.operations().stream()
+                .filter(o -> "CUSTOM".equals(o.type()))
+                .anyMatch(o -> o.id() != null && !eventsRegisteredBy(aggregate.id(), o.id()).isEmpty()));
         // The explicit state machine: where it is born, which operations move it, when it can be edited
         if (aggregate.lifecycle() != null && aggregate.lifecycle().initialState() != null
                 && !aggregate.lifecycle().initialState().isBlank()) {
@@ -8050,10 +9267,20 @@ public class GenerateCodeUseCase {
                                 }
                                 // money and number are both decimals; a listing shows money with 2 decimals
                                 fieldMap.put("money", f.type() == FieldDataType.money);
-                            } else {
+                            } else if (f.enumId() != null && !f.enumId().isBlank()) {
                                 fieldMap.put("type", "ValueObject");
                                 fieldMap.put("primitiveType", null);
+                            } else {
+                                // a value object of one value is kept as that value; anything with fields
+                                // of its own (a value object, one other model) as its JSON
+                                var single = f.valueObjectId() == null || f.valueObjectId().isBlank() ? null
+                                        : repository.findById(f.valueObjectId(), ValueObjectEntity.class)
+                                        .map(GenerateCodeUseCase::singleValueType).orElse(null);
+                                fieldMap.put("type", "Wrapper");
+                                fieldMap.put("primitiveType", single != null ? mapFieldDataType(single) : "json");
+                                fieldMap.put("money", single == FieldDataType.money);
                             }
+                            if (!f.basicType() && f.enumId() != null && !f.enumId().isBlank()) fieldMap.put("enumConstants", enumConstantsOf(f.enumId()));
                             fieldMap.put("isEnum",
                                     !f.basicType() && f.enumId() != null && !f.enumId().isBlank());
                             return (Object) fieldMap;
@@ -8089,6 +9316,7 @@ public class GenerateCodeUseCase {
                     .map(UseCaseEntity::allowedRoles).orElse(null) instanceof List<String> roles ? roles : List.of());
         }
         map.put("crudRoles", crudRoles);
+        map.put("queryRoles", rolesOfRows(aggregate));
         customDeleteOf(aggregate).ifPresent(useCase -> map.put("customDelete", Map.of(
                 "className", toTypeName(useCase.name()),
                 "slug", useCase.name().toLowerCase().replaceAll("[^a-z0-9]", ""))));
@@ -8214,6 +9442,13 @@ public class GenerateCodeUseCase {
         }
         map.put("accessPolicies", policies);
         map.put("guarded", map.containsKey("scope") || !policies.isEmpty());
+    }
+
+    /** The basic type a value object of one value has; null when it has fields of its own. */
+    private static FieldDataType singleValueType(ValueObjectEntity vo) {
+        if (vo.modelId() != null && !vo.modelId().isBlank() || vo.fieldsJson() != null && !vo.fieldsJson().isBlank()) return null;
+        return java.util.Arrays.stream(FieldDataType.values())
+                .filter(t -> t.name().equalsIgnoreCase(vo.dataType())).findFirst().orElse(FieldDataType.string);
     }
 
     private String mapFieldDataType(FieldDataType type) {
@@ -8387,9 +9622,15 @@ public class GenerateCodeUseCase {
     private static volatile Boolean formatterAvailable;
 
     private void formatIfJava(File file) {
-        if (Boolean.FALSE.equals(formatterAvailable) || !file.getName().endsWith(".java")) {
-            return;
+        if (!file.getName().endsWith(".java")) return;
+        try {
+            var source = Files.readString(file.toPath());
+            var tidy = JavaTidy.tidy(source);
+            if (!tidy.equals(source)) Files.writeString(file.toPath(), tidy);
+        } catch (java.io.IOException e) {
+            log.warn("Could not tidy generated file {}", file.getAbsolutePath(), e);
         }
+        if (Boolean.FALSE.equals(formatterAvailable)) return;
         try {
             var source = Files.readString(file.toPath());
             var formatted = new Formatter().formatSource(source);
@@ -8434,17 +9675,30 @@ public class GenerateCodeUseCase {
     /**
      * Generates a domain service (operation-body.md Phase 4): a stateless coordinator interface in
      * the owning bounded context, plus a developer-owned {@code Default…} impl in the custom zone
-     * whose operation bodies carry the modeled steps as a guided scaffold. Unlike an aggregate
-     * operation, a domain service has no {@code OperationContext} — leaf logic and dependencies are
-     * the developer's to add. Executable structure-with-hooks for domain services is a follow-up.
+     * for what the model does not say. An operation is given the aggregates its steps name, and what its
+     * input model says; it neither loads nor saves them, because the domain knows no repository: the use
+     * case that calls it does.
      */
     private void generateDomainService(ProjectEntity project, ServiceEntity service,
             BoundedContextEntity boundedContext, String boundedContextDir, String boundedContextPackageDir,
             DomainServiceEntity domainService) {
         var typeName = toTypeName(domainService.name());
         var operations = new ArrayList<Map<String, Object>>();
-        for (var op : (domainService.operations() == null ? List.<OperationEntity>of() : domainService.operations())) {
+        // the names of the operations are taken: a step by hand cannot be called like one
+        var usedNames = new HashSet<String>();
+        for (var op : domainService.operations()) usedNames.add(sanitizeIdentifier(op.name()));
+        var readsLists = false;
+        for (var op : domainService.operations()) {
             Map<String, Object> m = new HashMap<>();
+            m.put("participants", participantsOf(op).stream().map(a -> Map.of("var", uncapitalize(a.name()), "type",
+                    packageOf(project, boundedContext) + ".domain.aggregates." + a.name().toLowerCase() + "." + a.name())).toList());
+            if (operationInputOf(op.inputModelId()) != null) m.put("inputFields", operationInputOf(op.inputModelId()).get("fields"));
+            if (OperationBodyDesugar.hasModeledBody(op)) {
+                var hooks = new java.util.LinkedHashMap<String, Map<String, Object>>();
+                var body = executableSteps(op.steps(), List.of(), hooks, usedNames, serviceScope(op, boundedContext, packageOf(project, boundedContext)));
+                m.put("executableBody", Map.of("body", body, "hooks", new ArrayList<>(hooks.values())));
+                readsLists |= readsLists(body);
+            }
             m.put("name", op.name());
             if (op.intent() != null) m.put("intent", op.intent());
             m.put("steps", operationStepsModel(op));
@@ -8457,6 +9711,9 @@ public class GenerateCodeUseCase {
         model.put("domainService", Map.of("name", typeName));
         model.put("operations", operations);
 
+        if (readsLists) {
+            createFile(boundedContextDir, model, "list-item.ftl", "src/main/java/" + boundedContextPackageDir + "/domain/ListItem.java");
+        }
         createFile(boundedContextDir, model, "domain-service.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/domain/services/" + typeName + ".java");
 
@@ -8466,64 +9723,351 @@ public class GenerateCodeUseCase {
     }
 
     /**
-     * The executable-body model of an operation with an explicit modeled body (operation-body.md
-     * §5, Phase 3b). Generates real control-flow structure — {@code if}, {@code for},
-     * precondition guards — that delegates every leaf (predicate, collection, effect) to a typed
-     * {@code (context, loopVars…)} hook the developer implements. Always compiles: the structure is
-     * closed and the hooks are stubbed. Returns {@code {body, hooks}} for the template.
+     * What the body of an operation can name, how each thing is read, and the date the business is on.
+     * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
+     * what each element is.
      */
-    private Map<String, Object> executableBodyModel(OperationEntity operation) {
+    private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
+            String arguments, String aggregateId, Map<String, String> lists, Map<String, String> listModels, String contextPackage,
+            java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+
+        BodyScope with(Map<String, String> moreOperands, Map<String, String> moreLists, Map<String, String> moreModels) {
+            var operands = new HashMap<>(this.operands);
+            var lists = new HashMap<>(this.lists);
+            var models = new HashMap<>(this.listModels);
+            operands.putAll(moreOperands);
+            lists.putAll(moreLists);
+            models.putAll(moreModels);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, callable);
+        }
+    }
+
+    /** A list of models, which is kept as JSON text. */
+    private static boolean isListOfModels(ModelFieldEntity f) {
+        return (f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection())) && !blank(f.modelId());
+    }
+
+    /** The same, with what one element of that list says at hand under the name the loop gives it. */
+    private BodyScope inside(BodyScope scope, String list, String itemVar) {
+        var operands = new HashMap<String, String>();
+        var lists = new HashMap<String, String>();
+        var models = new HashMap<>(Map.of(itemVar, scope.listModels().get(list)));
+        for (var f : fieldsOf(scope.listModels().get(list))) {
+            var name = itemVar + "." + f.name();
+            if (isListOfModels(f)) {
+                lists.put(name, itemVar + ".text(\"" + f.name() + "\")");
+                models.put(name, f.modelId());
+            } else if (f.basicType() || !blank(f.enumId())) {
+                var type = f.basicType() ? mapFieldDataType(f.type()) : "string";
+                var reader = switch (type) {
+                    case "integer", "decimal", "bool", "date", "time", "datetime" -> type;
+                    default -> "text";
+                };
+                operands.put(name, (reader.equals("text") ? "string" : type) + "|" + itemVar + "." + reader + "(\"" + f.name() + "\")");
+            }
+        }
+        return scope.with(operands, lists, models);
+    }
+
+    private static boolean readsLists(List<Map<String, Object>> steps) {
+        return steps.stream().anyMatch(s -> s.containsKey("readsList")
+                || java.util.stream.Stream.of("then", "elseBranch", "body").anyMatch(b -> s.get(b) != null && readsLists(asSteps(s.get(b)))));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> asSteps(Object steps) {
+        return (List<Map<String, Object>>) steps;
+    }
+
+    /**
+     * The executable-body model of an operation with an explicit modeled body (operation-body.md
+     * §5). Generates real control-flow structure — {@code if}, {@code for}, precondition guards —
+     * and, inside it, everything the model says completely: a condition written as a comparison, a
+     * field set to a value ({@link ValueExpression}), an event announced. What it does not say is a
+     * typed {@code (context, input, loopVars…)} hook the developer writes. Returns {@code {body, hooks}}.
+     */
+    private Map<String, Object> executableBodyModel(OperationEntity operation, AggregateEntity aggregate,
+            BoundedContextEntity boundedContext, String contextPackage) {
+        return executableBodyModel(operation, aggregate, boundedContext, contextPackage, java.util.Set.of());
+    }
+
+    private static boolean movesLifecycle(AggregateEntity aggregate, OperationEntity operation) {
+        return aggregate.lifecycle() != null && aggregate.lifecycle().transitions() != null
+                && aggregate.lifecycle().transitions().stream().anyMatch(t -> operation.id().equals(t.operationId()));
+    }
+
+    /** {@code callers}: the operations on the way here, which it cannot call back. */
+    private Map<String, Object> executableBodyModel(OperationEntity operation, AggregateEntity aggregate,
+            BoundedContextEntity boundedContext, String contextPackage, java.util.Set<String> callers) {
         var hooks = new java.util.LinkedHashMap<String, Map<String, Object>>();
-        var body = executableSteps(operation.steps(), List.of(), hooks, new HashSet<>());
-        return Map.of("body", body, "hooks", new ArrayList<>(hooks.values()));
+        var way = new HashSet<>(callers);
+        way.add(operation.id());
+        var scope = bodyScope(operation, aggregate, boundedContext, contextPackage, step -> {
+            if (step.operationId() == null || way.contains(step.operationId())
+                    || step.aggregateId() != null && !step.aggregateId().equals(aggregate.id())) return java.util.Optional.empty();
+            // one with something by hand, or that also moves the lifecycle, is more than its steps
+            return operationOf(aggregate.id(), step.operationId())
+                    .filter(o -> "CUSTOM".equals(o.type()) && OperationBodyDesugar.hasModeledBody(o) && blank(o.preconditions())
+                            && !movesLifecycle(aggregate, o) && flowChangeTarget(aggregate, o.id()) == null)
+                    .filter(o -> ((List<?>) executableBodyModel(o, aggregate, boundedContext, contextPackage, way).get("hooks")).isEmpty());
+        });
+        // «execute» is the operation itself
+        var body = executableSteps(operation.steps(), List.of(), hooks, new HashSet<>(java.util.Set.of("execute")), scope);
+        return Map.of("body", body, "hooks", new ArrayList<>(hooks.values()), "readsLists", readsLists(body));
+    }
+
+    private String packageOf(ProjectEntity project, BoundedContextEntity boundedContext) {
+        return project.packageName() + "." + boundedContextSlug(boundedContext.name());
+    }
+
+    /** What a field of an aggregate is in an expression; null when none can name it. */
+    private String operandType(Map<?, ?> field, AggregateEntity aggregate, String contextPackage) {
+        if (field.get("enumConstants") instanceof List<?> constants) {
+            return InvariantExpression.enumType(contextPackage + ".domain.aggregates." + aggregate.name().toLowerCase() + ".vo."
+                    + capitalize(String.valueOf(field.get("name"))), constants.stream().map(String::valueOf).toList());
+        }
+        if ("Entity".equals(field.get("type"))) return "ref";
+        return "Wrapper".equals(field.get("type")) && field.get("primitiveType") != null ? String.valueOf(field.get("primitiveType")) : null;
+    }
+
+    /** What an operation receives, as something its steps can name; whether it receives anything. */
+    private boolean inputScope(OperationEntity operation, Map<String, String> operands, Map<String, String> lists, Map<String, String> listModels) {
+        var input = operationInputOf(operation.inputModelId()) == null ? List.<ModelFieldEntity>of() : fieldsOf(operation.inputModelId());
+        for (var f : input) {
+            var enumerated = !f.basicType() && f.enumId() != null && !f.enumId().isBlank();
+            if (f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection())) continue;
+            var reference = !f.basicType() && !enumerated && !holds(f);
+            if (!f.basicType() && !enumerated && !reference) continue;
+            // the Input record takes an enumeration as text and a reference as its id
+            var type = (reference ? "ref" : enumerated ? "string" : mapFieldDataType(f.type())) + "|input." + f.name() + (reference ? "Id" : "") + "()";
+            operands.put("input." + f.name(), type);
+            operands.put(f.name(), type);
+        }
+        for (var f : input) if (isListOfModels(f)) {
+            for (var name : List.of("input." + f.name(), f.name())) {
+                lists.put(name, "input." + f.name() + "()");
+                listModels.put(name, f.modelId());
+            }
+        }
+        return !input.isEmpty();
+    }
+
+    private BodyScope bodyScope(OperationEntity operation, AggregateEntity aggregate, BoundedContextEntity boundedContext, String contextPackage,
+            java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+        var operands = new HashMap<String, String>();
+        var fieldTypes = new HashMap<String, String>();
+        var setters = new HashMap<String, String>();
+        var lists = new HashMap<String, String>();
+        var listModels = new HashMap<String, String>();
+        var input = inputScope(operation, operands, lists, listModels);
+        // a field of the aggregate wins over what is received with the same name
+        for (var o : asList(aggregateToMap(aggregate).get("fields"))) {
+            var f = (Map<?, ?>) o;
+            var name = String.valueOf(f.get("name"));
+            if ("id".equals(name)) continue;
+            var reference = "Entity".equals(f.get("type"));
+            var type = operandType(f, aggregate, contextPackage);
+            if (type == null) continue;
+            var accessor = reference ? name + "Id" : name;
+            operands.put(name, type + "|context." + accessor + "()");
+            fieldTypes.put(name, type);
+            setters.put(name, accessor);
+        }
+        operands.putAll(featureOperands(boundedContext));
+        for (var f : fieldsOf(aggregate.modelId())) if (isListOfModels(f)) {
+            lists.put(f.name(), "context." + f.name() + "()");
+            listModels.put(f.name(), f.modelId());
+        }
+        return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input ? "context, input" : "context", aggregate.id(),
+                lists, listModels, contextPackage, callable);
+    }
+
+    /**
+     * A step that runs another operation of the same aggregate: written when the model says the whole of
+     * that operation and each thing it receives is at hand under its name, in the element of the loop, in
+     * what this operation receives or in the aggregate, in that order.
+     */
+    private java.util.Optional<String> operationCall(OperationStepEntity step, List<String> loopVars, BodyScope scope) {
+        var called = scope.callable().apply(step).orElse(null);
+        if (called == null) return java.util.Optional.empty();
+        var type = capitalize(called.name()) + repository.findById(scope.aggregateId(), AggregateEntity.class).orElseThrow().name() + "Operation";
+        return argumentsFor(called, loopVars, scope).map(arguments -> "new " + type + "() {}.execute(context"
+                + (arguments.isEmpty() ? "" : ", new " + type + ".Input(" + String.join(", ", arguments) + ")") + ");");
+    }
+
+    /** What an operation receives, each thing by its name; empty when one is not at hand. */
+    private java.util.Optional<List<String>> argumentsFor(OperationEntity called, List<String> loopVars, BodyScope scope) {
+        var arguments = new ArrayList<String>();
+        for (var f : operationInputOf(called.inputModelId()) == null ? List.<ModelFieldEntity>of() : fieldsOf(called.inputModelId())) {
+            var names = new ArrayList<String>();
+            for (var i = loopVars.size() - 1; i >= 0; i--) names.add(loopVars.get(i) + "." + f.name());
+            names.add("input." + f.name());
+            names.add(f.name());
+            var argument = names.stream().map(name -> argumentFor(f, name, scope)).flatMap(java.util.Optional::stream).findFirst();
+            if (argument.isEmpty()) return java.util.Optional.empty();
+            arguments.add(argument.get());
+        }
+        return java.util.Optional.of(arguments);
+    }
+
+    private java.util.Optional<String> argumentFor(ModelFieldEntity f, String name, BodyScope scope) {
+        if (!blank(f.systemValue())) return java.util.Optional.empty();
+        if (isListOfModels(f)) {
+            return java.util.Optional.ofNullable(f.modelId().equals(scope.listModels().get(name)) ? scope.lists().get(name) : null);
+        }
+        if (f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection()) || !scope.operands().containsKey(name)) return java.util.Optional.empty();
+        if (!f.basicType() && blank(f.enumId()) && holds(f)) return java.util.Optional.empty();
+        var type = f.basicType() ? mapFieldDataType(f.type()) : blank(f.enumId()) ? "ref" : "string";
+        return ValueExpression.toJava(name, type, scope.operands(), scope.today());
+    }
+
+    /** The aggregates an operation of a domain service works on, in the order its steps name them. */
+    private List<AggregateEntity> participantsOf(OperationEntity operation) {
+        var ids = new java.util.LinkedHashSet<String>();
+        eachStep(operation.steps(), step -> { if (step.aggregateId() != null) ids.add(step.aggregateId()); });
+        return ids.stream().map(id -> repository.findById(id, AggregateEntity.class).orElse(null)).filter(java.util.Objects::nonNull).toList();
+    }
+
+    private static void eachStep(List<OperationStepEntity> steps, java.util.function.Consumer<OperationStepEntity> what) {
+        if (steps == null) return;
+        for (var step : steps) {
+            what.accept(step);
+            eachStep(step.then(), what);
+            eachStep(step.elseSteps(), what);
+            eachStep(step.body(), what);
+        }
+    }
+
+    /** What an operation of a domain service can name: {@code input.quantity}, and what its aggregates hold, {@code order.total}. */
+    private BodyScope serviceScope(OperationEntity operation, BoundedContextEntity boundedContext, String contextPackage) {
+        var operands = new HashMap<String, String>();
+        var lists = new HashMap<String, String>();
+        var listModels = new HashMap<String, String>();
+        var input = inputScope(operation, operands, lists, listModels);
+        var arguments = new ArrayList<String>();
+        for (var aggregate : participantsOf(operation)) {
+            var at = uncapitalize(aggregate.name());
+            arguments.add(at);
+            for (var o : asList(aggregateToMap(aggregate).get("fields"))) {
+                var f = (Map<?, ?>) o;
+                var name = String.valueOf(f.get("name"));
+                var type = "id".equals(name) ? null : operandType(f, aggregate, contextPackage);
+                if (type != null && !"ref".equals(type)) operands.put(at + "." + name, type + "|" + at + ".get" + capitalize(name) + "()");
+            }
+            for (var f : fieldsOf(aggregate.modelId())) if (isListOfModels(f)) {
+                lists.put(at + "." + f.name(), at + ".get" + capitalize(f.name()) + "()");
+                listModels.put(at + "." + f.name(), f.modelId());
+            }
+        }
+        if (input) arguments.add("input");
+        operands.putAll(featureOperands(boundedContext));
+        return new BodyScope(operands, Map.of(), Map.of(), businessDateCall(boundedContext, "today"), String.join(", ", arguments), null,
+                lists, listModels, contextPackage, step -> step.aggregateId() == null || step.operationId() == null ? java.util.Optional.empty()
+                : operationOf(step.aggregateId(), step.operationId()));
+    }
+
+    /** An operation of an aggregate a domain service was given: the aggregate runs it, with its rules and its lifecycle. */
+    private java.util.Optional<String> participantCall(OperationStepEntity step, List<String> loopVars, BodyScope scope) {
+        var called = scope.callable().apply(step).orElse(null);
+        if (called == null || !"CUSTOM".equals(called.type())) return java.util.Optional.empty();
+        var aggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElseThrow();
+        var call = uncapitalize(aggregate.name()) + "." + uncapitalize(called.name());
+        if (isPureTransition(called, aggregate)) return java.util.Optional.of(call + "();");
+        if (!OperationBodyDesugar.hasModeledBody(called) || flowChangeTarget(aggregate, called.id()) != null
+                || !((List<?>) executableBodyModel(called, aggregate, contextOfAggregate(aggregate.id()), scope.contextPackage()).get("hooks")).isEmpty()) {
+            return java.util.Optional.empty();
+        }
+        var type = scope.contextPackage() + ".domain.aggregates." + aggregate.name().toLowerCase() + "." + capitalize(called.name()) + aggregate.name() + "Operation";
+        return argumentsFor(called, loopVars, scope).map(arguments -> call + "(new " + type + "() {}"
+                + (arguments.isEmpty() ? "" : ", new " + type + ".Input(" + String.join(", ", arguments) + ")") + ");");
+    }
+
+    /** What a SetField puts in its field: the value it says or, when it says none, what is received with that name. */
+    private java.util.Optional<String> setterCall(OperationStepEntity step, BodyScope scope) {
+        var type = scope.fieldTypes().get(step.fieldName());
+        // a whole list, for another of the same
+        var list = blank(step.value()) ? "input." + step.fieldName() : step.value().trim();
+        if (scope.lists().containsKey(list) && scope.listModels().get(list).equals(scope.listModels().get(step.fieldName()))
+                && scope.lists().get(step.fieldName()).startsWith("context.")) {
+            return java.util.Optional.of("context." + step.fieldName() + "(" + scope.lists().get(list) + ");");
+        }
+        if (type == null) return java.util.Optional.empty();
+        var value = blank(step.value()) ? "input." + step.fieldName() : step.value();
+        return ValueExpression.toJava(value, type, scope.operands(), scope.today())
+                .map(java -> "context." + scope.setters().get(step.fieldName()) + "(" + java + ");");
     }
 
     private List<Map<String, Object>> executableSteps(List<OperationStepEntity> steps,
-            List<String> loopVars, Map<String, Map<String, Object>> hooks, java.util.Set<String> usedNames) {
+            List<String> loopVars, Map<String, Map<String, Object>> hooks, java.util.Set<String> usedNames, BodyScope scope) {
         if (steps == null || steps.isEmpty()) return List.of();
         var out = new ArrayList<Map<String, Object>>();
+        // what a hook is given of each loop it is in
+        var params = loopVars.stream().map(v -> (scope.listModels().containsKey(v) ? scope.contextPackage() + ".domain.ListItem " : "Object ") + v).toList();
         for (var step : steps) {
             var type = step.type();
+            // a domain service is given its aggregates, and who calls it saves them
+            if (scope.aggregateId() == null && (type == UseCaseStepType.ReadAggregate || type == UseCaseStepType.SaveAggregate)) continue;
             var name = uniqueHookName(step, usedNames);
-            var call = "context" + loopVars.stream().map(v -> ", " + v).reduce("", String::concat);
+            var call = name + "(" + scope.arguments() + loopVars.stream().map(v -> ", " + v).reduce("", String::concat) + ")";
             Map<String, Object> node = new HashMap<>();
             node.put("name", name);
-            node.put("call", call);
             node.put("label", (type == null ? "step" : type.name()) + (step.name() != null ? " " + step.name() : ""));
-            if (type == UseCaseStepType.CheckPrecondition) {
-                node.put("render", "precondition");
-                registerHook(hooks, name, "boolean", loopVars);
-            } else if (type == UseCaseStepType.If) {
-                node.put("render", "if");
-                registerHook(hooks, name, "boolean", loopVars);
-                node.put("then", executableSteps(step.then(), loopVars, hooks, usedNames));
-                if (step.elseSteps() != null && !step.elseSteps().isEmpty()) {
-                    node.put("elseBranch", executableSteps(step.elseSteps(), loopVars, hooks, usedNames));
+            if (type == UseCaseStepType.CheckPrecondition || type == UseCaseStepType.If) {
+                var condition = type == UseCaseStepType.If
+                        ? InvariantExpression.decisionToJava(step.condition(), scope.operands(), scope.today())
+                        : InvariantExpression.toJava(step.condition(), scope.operands(), scope.today());
+                if (condition.isEmpty()) registerHook(hooks, name, "boolean", params, blank(step.condition()) ? step.intent() : step.condition());
+                node.put("java", condition.orElse(call));
+                if (type == UseCaseStepType.CheckPrecondition) {
+                    node.put("render", "precondition");
+                    node.put("message", javaText(!blank(step.name()) ? step.name() : step.condition()));
+                } else {
+                    node.put("render", "if");
+                    node.put("then", executableSteps(step.then(), loopVars, hooks, usedNames, scope));
+                    if (step.elseSteps() != null && !step.elseSteps().isEmpty()) {
+                        node.put("elseBranch", executableSteps(step.elseSteps(), loopVars, hooks, usedNames, scope));
+                    }
                 }
             } else if (type == UseCaseStepType.ForEach) {
                 node.put("render", "foreach");
-                registerHook(hooks, name, "Iterable<Object>", loopVars);
                 var itemVar = (step.itemVar() == null || step.itemVar().isBlank())
                         ? "item" + (loopVars.size() + 1) : sanitizeIdentifier(step.itemVar());
                 node.put("itemVar", itemVar);
                 var inner = new ArrayList<>(loopVars);
                 inner.add(itemVar);
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames));
+                var list = step.collection() == null ? "" : step.collection().trim();
+                var known = scope.lists().get(list);
+                if (known == null) registerHook(hooks, name, "Iterable<Object>", params, step.collection());
+                else node.put("readsList", true);
+                node.put("java", known == null ? call : scope.contextPackage() + ".domain.ListItem.of(" + known + ")");
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar)));
             } else {
-                // Every leaf (mutation, event, call, custom) is a typed two-zone hook: the developer
-                // writes the body with the right types/imports. Inlining a free-text value/expression
-                // is not compile-safe (type of the context setter, imports) — dogfooding confirmed it.
                 node.put("render", "call");
-                registerHook(hooks, name, "void", loopVars);
+                var written = type == UseCaseStepType.SetField ? setterCall(step, scope)
+                        : type == UseCaseStepType.PublishDomainEvent && step.domainEventId() != null && scope.aggregateId() != null
+                        ? java.util.Optional.of("context.announce(\"" + javaText(eventNameOf(step.domainEventId())) + "\");")
+                        : type == UseCaseStepType.CallAggregateOperation && scope.aggregateId() == null ? participantCall(step, loopVars, scope)
+                        : type == UseCaseStepType.CallAggregateOperation ? operationCall(step, loopVars, scope)
+                        : java.util.Optional.<String>empty();
+                // what the model does not say completely is a typed hook: inlining a text nobody
+                // understood would not compile
+                if (written.isEmpty()) registerHook(hooks, name, "void", params,
+                        !blank(step.intent()) ? step.intent() : step.fieldName() == null ? null : step.fieldName() + " = " + (blank(step.value()) ? "…" : step.value()));
+                node.put("java", written.orElse(call + ";"));
             }
             out.add(node);
         }
         return out;
     }
 
+    private static String javaText(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"").replaceAll("\\s+", " ");
+    }
+
     private void registerHook(Map<String, Map<String, Object>> hooks, String name, String returnType,
-            List<String> params) {
+            List<String> params, String what) {
         Map<String, Object> hook = new HashMap<>();
+        if (!blank(what)) hook.put("what", what.replaceAll("\\s+", " ").replace("*/", "* /"));
         hook.put("name", name);
         hook.put("returnType", returnType);
         hook.put("params", new ArrayList<>(params));

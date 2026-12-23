@@ -86,6 +86,15 @@ public class StoreFileWatcher {
     }
 
     private void registerTree(Path root) throws IOException {
+        try {
+            registerDirectories(root);
+        } catch (java.io.UncheckedIOException e) {
+            // something went away while the tree was being walked (code generated next to the store)
+            throw e.getCause();
+        }
+    }
+
+    private void registerDirectories(Path root) throws IOException {
         try (var dirs = Files.walk(root)) {
             for (var dir : dirs.filter(Files::isDirectory).toList()) {
                 if (ignored(dir)) continue;
@@ -146,8 +155,11 @@ public class StoreFileWatcher {
                 dirty = false;
                 if (System.currentTimeMillis() - repository.lastPersistAt() < SELF_WRITE_WINDOW_MS) continue;
                 try {
-                    log.info("external change on the store — reloading the catalog");
-                    repository.reload();
+                    if (repository.reloadUnlessDerived()) {
+                        log.info("external change on the store: the catalog was read again");
+                    } else {
+                        dirty = true; // a generation is using it: when it ends
+                    }
                 } catch (Exception e) {
                     log.warn("reload after external change failed: {}", e.getMessage());
                 }

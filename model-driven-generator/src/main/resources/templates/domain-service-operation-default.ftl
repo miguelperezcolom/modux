@@ -42,13 +42,31 @@ import org.springframework.stereotype.Component;
  */
 @Component
 public class Default${domainService.name} implements ${domainService.name} {
+<#function parameters op extra=[]>
+<#local all = (op.participants![])?map(p -> p.type + " " + p.var)>
+<#if (op.inputFields![])?has_content><#local all = all + [op.name?cap_first?replace("[^a-zA-Z0-9]","",'r') + "Input input"]></#if>
+<#return (all + extra)?join(", ")>
+</#function>
 <#list operations as op>
+<#if op.executableBody??>
+<#list op.executableBody.hooks as h>
+
+<#if h.what??>
+    /** ${h.what} */
+</#if>
+    @Override
+    public ${h.returnType} ${h.name}(${parameters(op, h.params)}) {
+        throw new UnsupportedOperationException(
+            "<#if uiEs>Pendiente de implementar «${h.name}» de ${domainService.name}<#else>«${h.name}» of ${domainService.name} is not implemented yet</#if>");
+    }
+</#list>
+<#else>
 
 <#if op.intent?? && op.intent?has_content>
     /** Intent (from the model): ${op.intent} */
 </#if>
     @Override
-    public void ${op.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}() {
+    public void ${op.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(${parameters(op)}) {
 <#if op.intent?? && op.intent?has_content>
         // Intended behaviour: ${op.intent}
 </#if>
@@ -59,5 +77,6 @@ public class Default${domainService.name} implements ${domainService.name} {
         throw new UnsupportedOperationException(
             "<#if uiEs>Pendiente de implementar «${op.name}» de ${domainService.name}<#else>«${op.name}» of ${domainService.name} is not implemented yet</#if>");
     }
+</#if>
 </#list>
 }

@@ -35,9 +35,8 @@ class GenerationSchemaDiffTest {
     CommonFileRepository repository;
 
     @Test
-    void model_change_produces_an_incremental_migration_leaving_the_baseline_untouched() throws Exception {
+    void model_change_produces_an_incremental_migration_leaving_the_baseline_untouched(@org.junit.jupiter.api.io.TempDir Path output) throws Exception {
         var baseStore = Files.readString(Path.of("src", "test", "resources", "examples", "hotel-checkin-store.yaml"));
-        var output = Files.createTempDirectory("modux-diff");
 
         // generation 1 → baseline only (sourceOnly: skip DevOps, we only inspect the SQL)
         loadStore(baseStore, "modux-diff-store1");

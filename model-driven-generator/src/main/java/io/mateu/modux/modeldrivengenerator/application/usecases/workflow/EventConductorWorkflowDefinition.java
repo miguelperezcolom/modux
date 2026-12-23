@@ -178,6 +178,18 @@ public final class EventConductorWorkflowDefinition {
         return out;
     }
 
+    /** In a step that runs per element: each field of the element, and where it is read from. */
+    private static Map<String, String> elementFields(WorkflowStepEntity step, String trigger, Runtime runtime) {
+        var each = step.forEach();
+        if (each == null || each.items() == null || each.items().isBlank() || trigger == null) return Map.of();
+        var as = each.as() == null || each.as().isBlank() ? "item" : each.as();
+        var fields = new LinkedHashMap<String, String>();
+        runtime.elementsOf().apply(trigger, each.items().trim()).forEach(f -> {
+            if (!f.equals(as)) fields.put(f, "${" + as + "." + f + "}");
+        });
+        return fields;
+    }
+
     /** How a step reaches a use case: POST {@code path} on the {@code connection} (its service), with these fields. */
     public record UseCaseCall(String connection, String path, List<String> fields, List<String> outputs) {
         public UseCaseCall(String connection, String path, List<String> fields) {
@@ -194,7 +206,15 @@ public final class EventConductorWorkflowDefinition {
                           /** agentId → its id in Baton's catalogue (null: no such agent). */
                           Function<String, String> agentRefOf,
                           /** agentId → the fields of what it answers (its output model). */
-                          Function<String, List<String>> agentOutputsOf) {
+                          Function<String, List<String>> agentOutputsOf,
+                          /** (event, list of its data) → the fields of what the list holds. */
+                          java.util.function.BiFunction<String, String, List<String>> elementsOf) {
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf, Function<String, String> agentRefOf,
+                       Function<String, List<String>> agentOutputsOf) {
+            this(callOf, fieldsOf, roleNameOf, agentRefOf, agentOutputsOf, (event, items) -> List.of());
+        }
+
         public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
                        Function<String, String> roleNameOf, Function<String, String> agentRefOf) {
             this(callOf, fieldsOf, roleNameOf, agentRefOf, agentId -> List.of());
@@ -314,8 +334,10 @@ public final class EventConductorWorkflowDefinition {
                 // the agent's answer is a JSON string variable: read a property with json:parse
                 // (a bare ${var.field} reads a property of the string, and renders null)
                 // in a forEach iteration the element's variable ({@code as}) lies over the process
-                // variables, so the use case field named like it receives the element
-                call.fields().forEach(f -> body.put(f, answeredBy.containsKey(f)
+                // variables, so the use case field named like it receives the element; one named like a
+                // field of the element receives that field
+                var element = elementFields(st, trigger, runtime);
+                call.fields().forEach(f -> body.put(f, element.containsKey(f) ? element.get(f) : answeredBy.containsKey(f)
                         ? "${json:parse(" + answeredBy.get(f) + ")." + f + "}" : "${" + f + "}"));
                 var http = new LinkedHashMap<String, Object>();
                 http.put("connection", call.connection());
@@ -444,7 +466,8 @@ public final class EventConductorWorkflowDefinition {
                 out.put("type", "HTTP_CALL");
                 out.remove("topic");
                 var body = new LinkedHashMap<String, Object>();
-                call.fields().forEach(f -> body.put(f, "${" + f + "}"));
+                var element = elementFields(st, trigger, runtime);
+                call.fields().forEach(f -> body.put(f, element.getOrDefault(f, "${" + f + "}")));
                 out.put("http", ordered("connection", call.connection(), "method", "POST", "path", call.path(), "body", body));
                 out.put("retries", 2);
             }

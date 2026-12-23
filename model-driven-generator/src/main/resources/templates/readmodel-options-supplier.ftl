@@ -22,10 +22,10 @@ public class ${className}IdOptionsSupplier implements LookupOptionsSupplier {
 
     @Override
     public ListingData<Option> search(String fieldName, String searchText, Pageable pageable, HttpRequest httpRequest) {
-        var text = searchText == null ? "" : searchText.trim().toLowerCase();
+        var text = searchText == null ? "" : searchText.trim().toLowerCase(java.util.Locale.ROOT);
         var matching = queryService.findAll().stream()
                 .map(row -> new Option(row.id(), ${className}IdLabelSupplier.labelOf(row.id(), row.${labelAccessor}())))
-                .filter(option -> text.isEmpty() || String.valueOf(option.label()).toLowerCase().contains(text))
+                .filter(option -> text.isEmpty() || String.valueOf(option.label()).toLowerCase(java.util.Locale.ROOT).contains(text))
                 .toList();
         var size = pageable != null && pageable.size() > 0 ? pageable.size() : matching.size();
         var from = Math.min(matching.size(), (pageable != null ? pageable.page() : 0) * size);

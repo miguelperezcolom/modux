@@ -90,8 +90,10 @@ public class InitMojo extends AbstractMojo {
                     new com.fasterxml.jackson.databind.ObjectMapper().writerWithDefaultPrettyPrinter()
                             .writeValueAsString(new ModelJsonSchemaGenerator().fullSchema()));
             write(root.resolve(".gitignore"), GITIGNORE);
+            // something to open: the graphical editor works on a view
+            write(root.resolve("views").resolve("main.modux-view.yaml"), String.format("viewId: main\nname: %s\nmemberIds: []\n", yamlString(name)));
             getLog().info("Modux: project '" + name + "' started in " + root.toAbsolutePath()
-                    + ". Model it in modux/ (mvn modux:validate), then mvn modux:generate.");
+                    + ". Draw it: open views/main.modux-view.yaml in IntelliJ with the Modux plugin, or write it in modux/ (mvn modux:validate). Then mvn modux:generate.");
         } catch (Exception e) {
             throw new MojoExecutionException("Could not start the project: " + e.getMessage(), e);
         }

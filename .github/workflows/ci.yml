@@ -1,5 +1,5 @@
 # Comprueba cada PR y cada push a main: editor, generador y plugin de Maven, con sus tests.
-# Los tests e2e (Docker, Testcontainers) quedan fuera, como en local: mvn test -Pe2e.
+# Los tests e2e del generador (Docker, Testcontainers) quedan fuera, como en local: mvn test -Pe2e.
 name: CI
 
 on:
@@ -94,6 +94,27 @@ jobs:
           name: test-report
           path: test-report/
           retention-days: 7
+
+  # The editor used like a person does, in Chrome: whole systems drawn from nothing and compared with the
+  # original. GitHub's machine, which has Chrome; not in `ci-ok`, so no merge waits for its queue.
+  drawing:
+    name: Systems drawn in the editor
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: "22.23"
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+      - name: Draw them
+        working-directory: editor
+        run: |
+          npm ci
+          npm run e2e
 
   # The one check to require: green when the build passed, or when the pull request is docs-only
   # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.

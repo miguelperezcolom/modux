@@ -35,12 +35,12 @@ operations:
 implementedByBoundedContextIds:
   - component-1794138396807
 operationImplementations:
-  - apiOperationId: api-crud-aggregate-1794141968222-create
+  - operationId: api-crud-aggregate-1794141968222-create
     boundedContextId: component-1794138396807
     useCaseId: uc-crearAggregate-1794141968222
-  - apiOperationId: api-crud-aggregate-1794141968222-update
+  - operationId: api-crud-aggregate-1794141968222-update
     boundedContextId: component-1794138396807
     useCaseId: uc-actualizarAggregate-1794141968222
-  - apiOperationId: api-crud-aggregate-1794141968222-delete
+  - operationId: api-crud-aggregate-1794141968222-delete
     boundedContextId: component-1794138396807
     useCaseId: uc-eliminarAggregate-1794141968222

@@ -28,8 +28,21 @@ public record UseCaseStepEntity(
         /** CallExternalUseCase: the external system's use case this step calls. */
         String externalUseCaseId,
         /** Custom: the hand-written code this operation delegates to (CustomCodeEntity). */
-        String customCodeId
+        String customCodeId,
+        /** CallDomainService: the domain service whose operation ({@code operationId}) this step runs. */
+        String domainServiceId
 ) {
+
+    /** Backward-compatible constructor (pre-domainServiceId callers and stores). */
+    public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,
+                             String operationId, String gatewayId, String gatewayOperationId,
+                             String domainEventId, String useCaseId, String modelMappingId,
+                             String queryServiceId, String queryOperationId, String intent,
+                             String applicationEventId, String externalUseCaseId, String customCodeId) {
+        this(id, name, type, aggregateId, operationId, gatewayId, gatewayOperationId,
+                domainEventId, useCaseId, modelMappingId, queryServiceId, queryOperationId,
+                intent, applicationEventId, externalUseCaseId, customCodeId, null);
+    }
 
     /** Backward-compatible constructor (pre-customCodeId callers and stores). */
     public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,

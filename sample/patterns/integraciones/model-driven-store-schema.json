@@ -150,6 +150,15 @@
         "title" : {
           "type" : "string"
         },
+        "uniqueKeys" : {
+          "type" : "array",
+          "items" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string"
+            }
+          }
+        },
         "valueObjectIds" : {
           "description" : "References to existing 'valueObject' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -334,6 +343,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'publishedByExternalSystem' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sunsetDate" : {
+          "type" : "string"
+        },
+        "version" : {
+          "type" : "string"
         }
       },
       "required" : [ "id" ],
@@ -821,7 +836,8 @@
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "SET_FIELD_VALUE", "CALL_USE_CASE", "PUBLISH_EVENT", "CUSTOM" ]
         },
         "useCaseId" : {
           "type" : "string",
@@ -935,6 +951,61 @@
       "type" : "string",
       "enum" : [ "Redis", "Hazelcast", "Caffeine", "Custom" ]
     },
+    "ChangeCapture" : {
+      "type" : "string",
+      "enum" : [ "POSTGRES", "MYSQL", "MARIADB", "SQLSERVER", "ORACLE" ]
+    },
+    "CodeTableEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "fields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ModelFieldEntity"
+          }
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "scoped" : {
+          "type" : "boolean"
+        },
+        "title" : {
+          "type" : "string"
+        },
+        "translatable" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "ComponentEntity" : {
       "type" : "object",
       "properties" : {
@@ -966,6 +1037,162 @@
           "type" : "string",
           "description" : "Reference to an existing 'queryService' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "ContentAccessEntity" : {
+      "type" : "object",
+      "properties" : {
+        "groups" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "permissions" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "roleIds" : {
+          "description" : "References to existing 'role' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "scopes" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentSharingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "maxDuration" : {
+          "type" : "string"
+        },
+        "maxUses" : {
+          "type" : "integer"
+        },
+        "roleIds" : {
+          "description" : "References to existing 'role' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentStoreBindingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "bucket" : {
+          "type" : "string"
+        },
+        "contentStoreId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentStore' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "endpoint" : {
+          "type" : "string"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/ContentStoreMode"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/FileStorageProvider"
+        },
+        "publicEndpoint" : {
+          "type" : "string"
+        },
+        "region" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ContentStoreEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "ContentStoreMode" : {
+      "type" : "string",
+      "enum" : [ "PROVIDED", "DEPLOYED" ]
+    },
+    "ContentTypeEntity" : {
+      "type" : "object",
+      "properties" : {
+        "accept" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "access" : {
+          "$ref" : "#/$defs/ContentAccessEntity"
+        },
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "contentStoreId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentStore' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "maxBytes" : {
+          "type" : "integer"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sharing" : {
+          "$ref" : "#/$defs/ContentSharingEntity"
         }
       },
       "required" : [ "id" ],
@@ -1004,10 +1231,62 @@
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "PARTNERSHIP", "SHARED_KERNEL", "CUSTOMER_SUPPLIER", "CONFORMIST", "OPEN_HOST_SERVICE", "ANTI_CORRUPTION_LAYER", "PUBLISHED_LANGUAGE", "SEPARATE_WAYS" ]
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "CounterDaysEntity" : {
+      "type" : "object",
+      "properties" : {
+        "exclusive" : {
+          "type" : "boolean"
+        },
+        "field" : {
+          "type" : "string"
+        },
+        "from" : {
+          "type" : "string"
+        },
+        "to" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "CounterEntity" : {
+      "type" : "object",
+      "properties" : {
+        "days" : {
+          "$ref" : "#/$defs/CounterDaysEntity"
+        },
+        "key" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
+        "measures" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
+        "when" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "CurrencyEntity" : {
+      "type" : "object",
+      "properties" : {
+        "code" : {
+          "type" : "string"
+        },
+        "rounding" : {
+          "type" : "string"
+        },
+        "scale" : {
+          "type" : "integer"
+        }
+      },
       "additionalProperties" : false
     },
     "CustomCodeEntity" : {
@@ -1089,6 +1368,12 @@
       "properties" : {
         "cacheProvider" : {
           "$ref" : "#/$defs/CacheProvider"
+        },
+        "ciChecksOff" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
         },
         "cicdProvider" : {
           "type" : "string"
@@ -1251,6 +1536,32 @@
       },
       "additionalProperties" : false
     },
+    "DnsProviderType" : {
+      "type" : "string",
+      "enum" : [ "NETLIFY", "CLOUDFLARE", "HETZNER", "GODADDY" ]
+    },
+    "DnsRecordEntity" : {
+      "type" : "object",
+      "properties" : {
+        "name" : {
+          "type" : "string"
+        },
+        "purpose" : {
+          "type" : "string"
+        },
+        "type" : {
+          "$ref" : "#/$defs/DnsRecordType"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "DnsRecordType" : {
+      "type" : "string",
+      "enum" : [ "A", "AAAA", "CNAME", "MX", "TXT" ]
+    },
     "DocumentEntity" : {
       "type" : "object",
       "properties" : {
@@ -1295,6 +1606,38 @@
         },
         "templateUri" : {
           "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "DomainEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "provider" : {
+          "$ref" : "#/$defs/DnsProviderType"
+        },
+        "records" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/DnsRecordEntity"
+          }
         }
       },
       "required" : [ "id" ],
@@ -1479,6 +1822,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "name" : {
+          "type" : "string"
+        },
         "projectId" : {
           "type" : "string",
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
@@ -1613,6 +1959,131 @@
       },
       "additionalProperties" : false
     },
+    "EventAggregationEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "changedEventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'changedEvent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "completeWhen" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "includeExisting" : {
+          "type" : "boolean"
+        },
+        "integrationEventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'integrationEvent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "onTimeout" : {
+          "$ref" : "#/$defs/OnTimeout"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "quietSeconds" : {
+          "type" : "integer"
+        },
+        "sources" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/EventAggregationSourceEntity"
+          }
+        },
+        "timeoutSeconds" : {
+          "type" : "integer"
+        },
+        "values" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/EventAggregationValueEntity"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "EventAggregationSourceEntity" : {
+      "type" : "object",
+      "properties" : {
+        "eventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'event' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "externalTableId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'externalTable' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "idField" : {
+          "type" : "string"
+        },
+        "keyField" : {
+          "type" : "string"
+        },
+        "many" : {
+          "type" : "boolean"
+        },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "optional" : {
+          "type" : "boolean"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "EventAggregationValueEntity" : {
+      "type" : "object",
+      "properties" : {
+        "field" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "value" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "ExternalApiOperationUseEntity" : {
       "type" : "object",
       "properties" : {
@@ -1744,12 +2215,20 @@
     "ExternalSystemTableEntity" : {
       "type" : "object",
       "properties" : {
+        "changeCapture" : {
+          "$ref" : "#/$defs/ChangeCapture"
+        },
         "description" : {
           "type" : "string"
         },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "modelId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'model' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "name" : {
@@ -1786,6 +2265,55 @@
           "type" : "string"
         }
       },
+      "additionalProperties" : false
+    },
+    "FeatureSwitchEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "category" : {
+          "type" : "string"
+        },
+        "defaultValue" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "levels" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "type" : {
+          "type" : "string"
+        },
+        "values" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
+      "required" : [ "id" ],
       "additionalProperties" : false
     },
     "FieldDataType" : {
@@ -2405,6 +2933,11 @@
     "LifecycleEntity" : {
       "type" : "object",
       "properties" : {
+        "changeOperationId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'changeOperation' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "editableStates" : {
           "type" : "array",
           "items" : {
@@ -2423,11 +2956,17 @@
             "type" : "string"
           }
         },
+        "statesFrom" : {
+          "type" : "string"
+        },
         "transitions" : {
           "type" : "array",
           "items" : {
             "$ref" : "#/$defs/LifecycleTransitionEntity"
           }
+        },
+        "transitionsFrom" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -2567,6 +3106,10 @@
       "type" : "string",
       "enum" : [ "Prometheus", "Datadog", "NewRelic", "CloudWatch", "Custom" ]
     },
+    "Mode" : {
+      "type" : "string",
+      "enum" : [ "LATEST", "CONSECUTIVE" ]
+    },
     "ModelEntity" : {
       "type" : "object",
       "properties" : {
@@ -2580,6 +3123,14 @@
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "mixinModelIds" : {
+          "description" : "References to existing 'mixinModel' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         },
         "name" : {
           "type" : "string"
@@ -2610,6 +3161,14 @@
         },
         "collection" : {
           "type" : "boolean"
+        },
+        "contentTypeId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'contentType' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "currencyField" : {
+          "type" : "string"
         },
         "entityId" : {
           "type" : "string",
@@ -2652,6 +3211,14 @@
         "readOnly" : {
           "type" : "boolean"
         },
+        "referenceAggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'referenceAggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "requiredWhen" : {
+          "type" : "string"
+        },
         "stereotype" : {
           "$ref" : "#/$defs/FieldStereotype"
         },
@@ -2671,6 +3238,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'valueObject' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "visibleWhen" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -2857,6 +3427,24 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "MoneySettingsEntity" : {
+      "type" : "object",
+      "properties" : {
+        "currencies" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/CurrencyEntity"
+          }
+        },
+        "defaultCurrency" : {
+          "type" : "string"
+        },
+        "rounding" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "NoteEntity" : {
       "type" : "object",
       "properties" : {
@@ -2947,6 +3535,10 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "OnTimeout" : {
+      "type" : "string",
+      "enum" : [ "WAIT", "PUBLISH", "DISCARD" ]
+    },
     "OperationEntity" : {
       "type" : "object",
       "properties" : {
@@ -2996,7 +3588,8 @@
           }
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "CUSTOM", "AUTO", "CREATE" ]
         }
       },
       "required" : [ "id" ],
@@ -3231,6 +3824,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "layoutFile" : {
+          "type" : "string"
+        },
         "listingDataSourceType" : {
           "type" : "string"
         },
@@ -3332,7 +3928,8 @@
           "type" : "string"
         },
         "stereotype" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "regular", "radio", "checkbox", "textarea", "toggle", "combobox", "select", "email", "password", "richText", "listBox", "html", "markdown", "image", "icon", "link", "money", "grid", "color", "choice", "popover", "slider", "button", "stars" ]
         },
         "style" : {
           "type" : "string"
@@ -3344,7 +3941,8 @@
       "type" : "object",
       "properties" : {
         "action" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "SetAppDataValue", "SetAppStateValue", "SetDataValue", "RunAction", "RunJS", "SetAttributeValue", "SetStateValue", "SetCssClass", "SetStyle" ]
         },
         "actionId" : {
           "type" : "string",
@@ -3355,7 +3953,8 @@
           "type" : "string"
         },
         "fieldAttribute" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "required", "disabled", "hidden", "pattern", "minValue", "maxValue", "minLength", "maxLength", "css", "style", "theme", "errorMessage", "description", "none" ]
         },
         "fieldName" : {
           "type" : "string"
@@ -3364,7 +3963,8 @@
           "type" : "string"
         },
         "result" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "Continue", "Stop" ]
         },
         "value" : {
           "type" : "string"
@@ -3401,7 +4001,8 @@
           "type" : "integer"
         },
         "type" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "OnLoad", "OnSuccess", "OnError", "OnValueChange", "OnCustomEvent", "OnEnter" ]
         }
       },
       "additionalProperties" : false
@@ -3629,6 +4230,9 @@
         "metricsProvider" : {
           "$ref" : "#/$defs/MetricsProvider"
         },
+        "money" : {
+          "$ref" : "#/$defs/MoneySettingsEntity"
+        },
         "name" : {
           "type" : "string"
         },
@@ -3640,6 +4244,9 @@
         },
         "packageName" : {
           "type" : "string"
+        },
+        "scope" : {
+          "$ref" : "#/$defs/ScopeEntity"
         },
         "secretsProvider" : {
           "$ref" : "#/$defs/SecretsProvider"
@@ -3686,6 +4293,12 @@
         "certIssuer" : {
           "type" : "string"
         },
+        "contentStores" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ContentStoreBindingEntity"
+          }
+        },
         "deployTarget" : {
           "type" : "string"
         },
@@ -3708,7 +4321,8 @@
           "type" : "string"
         },
         "environment" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "DEV", "STAGING", "PROD" ]
         },
         "fileStorageAccessKey" : {
           "type" : "string"
@@ -3793,6 +4407,9 @@
         "metricsEndpoint" : {
           "type" : "string"
         },
+        "schemaRegistryUrl" : {
+          "type" : "string"
+        },
         "secretsEndpoint" : {
           "type" : "string"
         },
@@ -3820,6 +4437,9 @@
     "ProjectionEntity" : {
       "type" : "object",
       "properties" : {
+        "counter" : {
+          "$ref" : "#/$defs/CounterEntity"
+        },
         "errorHandlingStrategy" : {
           "type" : "string"
         },
@@ -3836,6 +4456,11 @@
         },
         "maxRetries" : {
           "type" : "integer"
+        },
+        "modelMappingId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'modelMapping' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "name" : {
           "type" : "string"
@@ -4006,6 +4631,15 @@
           "type" : "string",
           "description" : "Reference to an existing 'outputModel' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "searchFields" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SearchFieldEntity"
+          }
+        },
+        "searchLanguage" : {
+          "$ref" : "#/$defs/SearchLanguage"
         }
       },
       "additionalProperties" : false
@@ -4443,6 +5077,54 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "ScopeEntity" : {
+      "type" : "object",
+      "properties" : {
+        "allScopesRoles" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "claim" : {
+          "type" : "string"
+        },
+        "field" : {
+          "type" : "string"
+        },
+        "globalAggregateIds" : {
+          "description" : "References to existing 'globalAggregate' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "header" : {
+          "type" : "string"
+        },
+        "label" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "SearchFieldEntity" : {
+      "type" : "object",
+      "properties" : {
+        "field" : {
+          "type" : "string"
+        },
+        "weight" : {
+          "$ref" : "#/$defs/Weight"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "SearchLanguage" : {
+      "type" : "string",
+      "enum" : [ "SPANISH", "ENGLISH", "CATALAN", "FRENCH", "GERMAN", "ITALIAN", "PORTUGUESE", "DUTCH", "SIMPLE" ]
+    },
     "SecretsProvider" : {
       "type" : "string",
       "enum" : [ "Vault", "AWSSecretsManager", "AzureKeyVault", "GCPSecretManager", "Custom" ]
@@ -4458,6 +5140,9 @@
         },
         "connectionTimeoutMs" : {
           "type" : "integer"
+        },
+        "consumerPactsFrom" : {
+          "type" : "string"
         },
         "contextPath" : {
           "type" : "string"
@@ -4694,6 +5379,11 @@
         "eventName" : {
           "type" : "string"
         },
+        "externalTableId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'externalTable' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "filterExpression" : {
           "type" : "string"
         },
@@ -4708,6 +5398,9 @@
         "idempotencyKeyField" : {
           "type" : "string"
         },
+        "includeExisting" : {
+          "type" : "boolean"
+        },
         "inputModelId" : {
           "type" : "string",
           "description" : "Reference to an existing 'inputModel' id (referential integrity is checked by the linter).",
@@ -4718,6 +5411,9 @@
         },
         "offsetResetStrategy" : {
           "type" : "string"
+        },
+        "ordering" : {
+          "$ref" : "#/$defs/SubscriptionOrderingEntity"
         },
         "projectId" : {
           "type" : "string",
@@ -4738,6 +5434,27 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "SubscriptionOrderingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "keyField" : {
+          "type" : "string"
+        },
+        "mode" : {
+          "$ref" : "#/$defs/Mode"
+        },
+        "sequenceField" : {
+          "type" : "string"
+        },
+        "startsAt" : {
+          "type" : "integer"
+        },
+        "waitSeconds" : {
+          "type" : "integer"
+        }
+      },
       "additionalProperties" : false
     },
     "TenancyStrategy" : {
@@ -5116,6 +5833,9 @@
           "description" : "Reference to an existing 'cdnSite' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "density" : {
+          "type" : "string"
+        },
         "deploymentServiceId" : {
           "type" : "string",
           "description" : "Reference to an existing 'deploymentService' id (referential integrity is checked by the linter).",
@@ -5314,7 +6034,8 @@
           "type" : "integer"
         },
         "restHttpMethod" : {
-          "type" : "string"
+          "type" : "string",
+          "examples" : [ "GET", "POST", "PUT", "DELETE", "PATCH" ]
         },
         "restPath" : {
           "type" : "string"
@@ -5323,6 +6044,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'rowActionForAggregate' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "scenarios" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/UseCaseScenarioEntity"
+          }
         },
         "steps" : {
           "type" : "array",
@@ -5346,6 +6073,23 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "UseCaseScenarioEntity" : {
+      "type" : "object",
+      "properties" : {
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "UseCaseStepEntity" : {
       "type" : "object",
       "properties" : {
@@ -5367,6 +6111,11 @@
         "domainEventId" : {
           "type" : "string",
           "description" : "Reference to an existing 'domainEvent' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "domainServiceId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'domainService' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "externalUseCaseId" : {
@@ -5515,6 +6264,10 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "Weight" : {
+      "type" : "string",
+      "enum" : [ "HIGH", "MEDIUM", "LOW" ]
+    },
     "WorkflowEntity" : {
       "type" : "object",
       "properties" : {
@@ -5577,6 +6330,30 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "WorkflowForEachEntity" : {
+      "type" : "object",
+      "properties" : {
+        "as" : {
+          "type" : "string"
+        },
+        "items" : {
+          "type" : "string"
+        },
+        "maxConcurrency" : {
+          "type" : "integer"
+        },
+        "mode" : {
+          "type" : "string"
+        },
+        "onIterationFailure" : {
+          "type" : "string"
+        },
+        "output" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "WorkflowGatewayEntity" : {
@@ -5665,6 +6442,9 @@
           "description" : "Reference to an existing 'escalationRole' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "forEach" : {
+          "$ref" : "#/$defs/WorkflowForEachEntity"
+        },
         "formPageId" : {
           "type" : "string",
           "description" : "Reference to an existing 'formPage' id (referential integrity is checked by the linter).",
@@ -5701,10 +6481,37 @@
           "description" : "Reference to an existing 'timeoutStep' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "timer" : {
+          "$ref" : "#/$defs/WorkflowTimerEntity"
+        },
         "type" : {
           "type" : "string"
         },
         "whenNotFound" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "WorkflowTimerEntity" : {
+      "type" : "object",
+      "properties" : {
+        "at" : {
+          "type" : "string"
+        },
+        "date" : {
+          "type" : "string"
+        },
+        "duration" : {
+          "type" : "string"
+        },
+        "ifPast" : {
+          "type" : "string"
+        },
+        "offset" : {
+          "type" : "string"
+        },
+        "zone" : {
           "type" : "string"
         }
       },
@@ -5757,7 +6564,7 @@
       }
     },
     "bddScenarios" : {
-      "description" : "Given/when/then scenarios attached to use cases.",
+      "description" : "Given/when/then scenarios of a bounded context: each one is a pending test of the developer-owned module.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/BddScenarioEntity"
@@ -5783,11 +6590,32 @@
         "$ref" : "#/$defs/ButtonGroupEntity"
       }
     },
+    "codeTables" : {
+      "description" : "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/CodeTableEntity"
+      }
+    },
     "components" : {
       "description" : "Reusable UI components.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ComponentEntity"
+      }
+    },
+    "contentStores" : {
+      "description" : "Where contents are kept, by name; each deployment environment says what stands behind it (environments[].contentStores).",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/ContentStoreEntity"
+      }
+    },
+    "contentTypes" : {
+      "description" : "Kinds of content the business keeps (a contract, a photo, a video): what is accepted, who sees it, how it may be shared. A file field holds one with contentTypeId.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/ContentTypeEntity"
       }
     },
     "contextMapRelations" : {
@@ -5840,6 +6668,13 @@
         "$ref" : "#/$defs/DomainServiceEntity"
       }
     },
+    "domains" : {
+      "description" : "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/DomainEntity"
+      }
+    },
     "entities" : {
       "description" : "Domain entities that live inside an aggregate boundary.",
       "type" : "array",
@@ -5860,10 +6695,23 @@
         "$ref" : "#/$defs/EtlFlowEntity"
       }
     },
+    "eventAggregations" : {
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/EventAggregationEntity"
+      }
+    },
     "externalSystems" : {
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ExternalSystemEntity"
+      }
+    },
+    "featureSwitches" : {
+      "description" : "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/FeatureSwitchEntity"
       }
     },
     "flows" : {

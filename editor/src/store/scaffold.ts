@@ -81,13 +81,13 @@ export function crudUseCases(aggregate: Element): Element[] {
       name: `delete${nameCap}`,
       type: 'Custom',
       aggregateId: aggregate.id,
-      description: t('store.default.deleteAggregateDescription', { name: nameCap }),
+      intent: t('store.default.deleteAggregateDescription', { name: nameCap }),
     }, publishStep(events[2])]),
   ];
 }
 
 const useCase = (id: string, name: string, inputModelId: unknown, steps: Element[]): Element => ({
-  id, name, transactional: true, inputModelId: inputModelId ?? null, steps,
+  id, name, inputModelId: inputModelId ?? null, steps,
 });
 
 // ---- the listing query ------------------------------------------------------
@@ -109,7 +109,7 @@ export const listingQuery = (aggregate: Element, boundedContextId: string): Elem
     id: listOperationId(aggregate.id),
     name: 'list',
     description: t('store.default.listDescription', { name: aggregate.name }),
-    responseModelId: aggregate.modelId ?? null,
+    outputModelId: aggregate.modelId ?? null,
     cardinality: 'Page',
   }],
 });
@@ -148,7 +148,7 @@ export function crudApi(aggregate: Element, boundedContextId: string): Element {
     operations: [create, update, remove, list],
     implementedByBoundedContextIds: [boundedContextId],
     operationImplementations: [0, 1, 2].map((i) => ({
-      apiOperationId: [create, update, remove][i].id,
+      operationId: [create, update, remove][i].id,
       boundedContextId,
       useCaseId: ids[i],
     })),

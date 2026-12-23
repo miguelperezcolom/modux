@@ -452,6 +452,8 @@ class HighLevelPatternsTest {
         var compose = Files.readString(all.resolve("docker-compose.yml"));
         assertTrue(compose.contains("image: axllent/mailpit"), compose);
         assertTrue(compose.contains("MAIL_HOST: mailpit"), compose);
+        assertTrue(compose.contains("- \"8025:8025\"") && !compose.contains("- \"1025:1025\""), compose);
+        assertTrue(Files.readString(all.resolve("docker-compose.host-ports.yml")).contains("- \"1025:1025\""));
         // a notification of the model: its event in, an email out
         var notification = read("AvisoDeCompraNotification.java");
         assertTrue(notification.contains("event.get(\"cliente\")"), "to the event's recipient: " + notification);

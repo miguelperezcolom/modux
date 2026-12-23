@@ -1,4 +1,5 @@
 id: enum-estado-libro
+name: EstadoLibro
 values:
   - {id: DISPONIBLE, name: DISPONIBLE}
   - {id: PRESTADO, name: PRESTADO}

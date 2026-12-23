@@ -30,6 +30,18 @@ import lombok.NoArgsConstructor;
 @Getter
 public class ${aggregate.name} extends AggregateRoot {
 
+<#if aggregate.announces!false>
+    /** The events its operations have announced since it was loaded. */
+    @Getter(lombok.AccessLevel.NONE)
+    private final transient java.util.Set<String> announced = new java.util.HashSet<>();
+
+    /** Whether an operation went through the step that announces this event. */
+    public boolean announced(String event) {
+        return announced.contains(event);
+    }
+
+</#if>
+
 ${aggregate.name}Id id;
 
 <#list safeFields as field>
@@ -233,7 +245,7 @@ private void normalizeMoney() {
     if (this.${currency} == null || this.${currency}.isBlank()) {
         this.${currency} = ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.defaultCurrency();
     } else {
-        this.${currency} = this.${currency}.trim().toUpperCase();
+        this.${currency} = this.${currency}.trim().toUpperCase(java.util.Locale.ROOT);
         if (!${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.isKnown(this.${currency})) {
             throw ${project.packageName}.application.BusinessRuleException.invalid("${currency}: <#if uiEs>moneda desconocida<#else>unknown currency</#if> " + this.${currency});
         }
@@ -295,6 +307,14 @@ return ${aggregate.name}.this.id;
 public void id(${aggregate.name}Id id) {
 ${aggregate.name}.this.id = id;
 }
+
+<#if aggregate.announces!false>
+    @Override
+    public void announce(String event) {
+        ${aggregate.name}.this.announced.add(event);
+    }
+
+</#if>
 
 <#list safeFields as field>
     <#if field.type == "ValueObject">

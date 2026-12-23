@@ -57,7 +57,7 @@ class ComponentTreeActionTest {
     @Test
     void a_transformation_of_the_mapping_reads_the_fields_of_the_page() throws Exception {
         var java = handler("{'id':'r','sourceFieldId':'who','targetFieldId':'name','expressions':[{'id':'x','transform':'UPPER'}]}", "out");
-        assertTrue(java.contains("who == null ? null : String.valueOf(who).toUpperCase()"), java);
+        assertTrue(java.contains("who == null ? null : String.valueOf(who).toUpperCase(java.util.Locale.ROOT)"), java);
         assertFalse(java.contains("source."), java);
     }
 

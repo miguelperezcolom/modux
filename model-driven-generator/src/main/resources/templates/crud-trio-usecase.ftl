@@ -10,7 +10,7 @@ package ${pkg}.application.usecases.${trio.slug};
 
 import ${pkg}.application.usecases.${aggregate.name?lower_case}.${trio.role}.${builtIn}Command;
 import ${pkg}.application.usecases.${aggregate.name?lower_case}.${trio.role}.${builtIn}UseCase;
-<#if trio.event??>
+<#if trio.event?? && !trio.integrationClass??>
 import ${pkg}.domain.events.${trio.event}Event;
 import org.springframework.cloud.stream.function.StreamOperations;
 </#if>
@@ -23,7 +23,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class ${trio.className}UseCase {
 
     final ${builtIn}UseCase ${builtIn?uncap_first};
-<#if trio.event??>
+<#if trio.integrationClass??>
+    final ${pkg}.application.out.integration.${trio.integrationClass}Publisher ${trio.integrationClass?uncap_first}Publisher;
+<#elseif trio.event??>
     final StreamOperations streamBridge;
 </#if>
 
@@ -40,8 +42,10 @@ public class ${trio.className}UseCase {
         var id = command.id();
         ${builtIn?uncap_first}.handle(new ${builtIn}Command(java.util.List.of(id)));
 </#if>
-<#if trio.event??>
-        streamBridge.send("${trio.event?lower_case?replace("[^a-z0-9]","-",'r')}", new ${trio.event}Event(id));
+<#if trio.integrationClass??>
+        ${trio.integrationClass?uncap_first}Publisher.publish(new ${pkg}.application.out.integration.${trio.integrationClass}(<#list trio.eventArgs as a><#if a.name == "id">id<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list>));
+<#elseif trio.event??>
+        streamBridge.send("${trio.topic}", new ${trio.event}Event(id<#list trio.eventArgs as a>, <#if a.name == "id">id<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if></#list>));
 </#if>
         return id;
     }

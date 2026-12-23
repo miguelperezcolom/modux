@@ -3,7 +3,19 @@ title: Model Mappings
 description: Defining transformations between models in Modux
 ---
 
-A **Model Mapping** defines how to transform data from one model to another. It is used in use case steps of type `ApplyModelMapping` to convert an input model into a different output model — for example, translating an external DTO into a domain command, or a domain aggregate into a response DTO.
+A **Model Mapping** defines how to transform data from one model to another. It goes between any two models: an external DTO and a command, an aggregate and an answer, a row of somebody else's table and a read model, an event and what a use case is asked.
+
+It is applied wherever something arrives that is not said as it is here:
+
+| Where | Field | From → to |
+|---|---|---|
+| A step of a use case or a saga (`ApplyModelMapping`) | `modelMappingId` of the step | any model → any model |
+| An action of a [subscription](/manual/subscriptions/) | `modelMappingId` of the action | the event, or the row of the table → what the use case is asked |
+| A [projection](/manual/projections/) of an external table or operation | `modelMappingId` of the projection | the row, or the answer → the read model |
+| A handler of a projection | `modelMappingId` of the handler | the event → the read model |
+| A source of an [event aggregation](/manual/event-aggregations/) | `modelMappingId` of the source | each row, or event → what the published event says |
+
+The `arrival` lint checks that each one starts from what arrives there and ends in what is wanted.
 
 ## Creating a model mapping
 
@@ -39,7 +51,12 @@ Each rule maps one field from the source model to one field in the target model:
 | **Target field** | Field name in the target model |
 | **Expressions** | One or more conditional expressions (see below) |
 
-When no expressions are defined for a rule, Modux generates a direct assignment (`target.field = source.field`).
+When no expressions are defined for a rule, it is a direct assignment (`target.field = source.field`).
+A field of the target that no rule names, and that the source has with the same name, is copied too.
+
+When the types differ, the value is converted: text to number, boolean, date, time or date-time (ISO);
+integers to decimals and back (rounded half up); a date-time to its date or its time; a date to the
+start of its day. For anything else, use a transformation.
 
 ### Paths into nested models
 
@@ -54,9 +71,11 @@ rules:
   - {id: r-id,  sourcePath: "reservationIdList[].id", targetFieldId: f-pms-id}
 ```
 
-Written, the mapper builds the tree of records the paths go through (a list of one where there is
-`[]`); read, a path takes the first element of a list and gives an empty value when any step is
-missing, never an error. Transformations apply as usual. The lint checks that every step exists and
+Written, the mapper builds the tree of records the paths go through. **From a list to a list, each
+element gives one**: `lines[].ref → items[].sku` and `lines[].units → items[].quantity` make as many
+items as lines there are, and a rule from outside the list (`date → items[].day`) puts the same value in
+all of them. From something that is not a list to a list, it is a list of one; from a list to something
+that is not, its first element. A missing step gives an empty value, never an error. Transformations apply as usual. The lint checks that every step exists and
 that only models are entered. A mapping over a model one of the context's gateways speaks uses the
 gateway's own records, so what it builds goes into the call as is.
 
@@ -103,11 +122,17 @@ mapping's custom part for logic that deserves code.
 
 ## What gets generated
 
-A model mapping is generated when it is referenced by a use-case or saga `ApplyModelMapping` step. For each one Modux generates:
+A mapping is generated in each context that applies it, in any of the places above. For each one:
 
 - `application/mappers/dto/{SourceModel}.java` and `{TargetModel}.java` — self-contained record DTOs derived from the model fields, so the mapper compiles regardless of how those models are represented elsewhere
 - `application/mappers/{Name}Mapper.java` — a `@Component` with one `map(Source source)` method that builds the target from the declarative field rules
 - If **Has custom part** is enabled, a [two-zone hook](/manual/generating-code/#generated-code-vs-your-code-two-zones): a generated `{Name}CustomMapping` interface (`apply(source, mapped)`) that the mapper calls after the declarative rules, plus a write-once `Default{Name}CustomMapping` in the `{service}-custom` module for you to fill in
+
+## Drawn
+
+In a view, a mapping is a box between its two models: a line from the source model, another to the
+target one, and one from field to field for each rule. A line from the mapping to a subscription, a
+projection, an aggregation or a step of a use case applies it there.
 
 ## Usage in use cases
 

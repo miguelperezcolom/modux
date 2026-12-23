@@ -6,5 +6,5 @@ operations:
   - id: qs-crud-aggregate-1794138562900-list
     name: list
     description: Listado paginado de Socio
-    responseModelId: model-aggregate-1794138562900
+    outputModelId: model-aggregate-1794138562900
     cardinality: Page

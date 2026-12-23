@@ -5,13 +5,24 @@ import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.Aggreg
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.AggregatePersistenceType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.ModelFieldValidationType;
 import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
+import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.Fusion;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CodeTableEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EntityEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainPolicyEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProcessEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RoleEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SagaEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScheduledTriggerEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
@@ -19,6 +30,7 @@ import org.springframework.stereotype.Service;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -53,6 +65,110 @@ public class ModelSugar {
         materializeMixins();
         materializeCurrencies();
         materializeFeatureSettings();
+        materializeWorkflows();
+        materializeRolePermissions();
+    }
+
+    /**
+     * A process, and a saga made only of use cases, are workflows, and the engine runs them: the event
+     * starts the workflow itself, so the subscription that started the saga has nothing left to do. A
+     * saga with steps written by hand stays one, and its subscription runs it.
+     */
+    private void materializeWorkflows() {
+        var known = new HashSet<String>();
+        repository.findAllOfType(WorkflowEntity.class).forEach(w -> known.add(w.id()));
+        repository.findAllOfType(ProcessEntity.class).stream().filter(p -> !known.contains(p.id()) && p.steps() != null && !p.steps().isEmpty())
+                .forEach(p -> repository.putTransient(Fusion.workflowOf(p)));
+        var fused = new HashSet<String>();
+        for (var saga : repository.findAllOfType(SagaEntity.class)) {
+            if (known.contains(saga.id()) || !Fusion.runs(saga)) continue;
+            var workflow = Fusion.workflowOf(saga, repository);
+            // the subscription names the event; the saga, by an id that may be of the one a flow would have made
+            if (eventNamed(workflow.triggerEvent()).isEmpty()) {
+                workflow = workflow.toBuilder().triggerEvent(repository.findAllOfType(SubscriptionEntity.class).stream()
+                        .filter(x -> starts(x, saga.id())).map(SubscriptionEntity::eventName).findFirst().orElse(workflow.triggerEvent())).build();
+            }
+            if (workflow.triggerEvent() == null) continue;
+            repository.putTransient(workflow);
+            fused.add(saga.id());
+        }
+        if (fused.isEmpty()) return;
+        var idle = new HashSet<String>();
+        for (var x : repository.findAllOfType(SubscriptionEntity.class)) {
+            if (fused.stream().noneMatch(id -> starts(x, id))) continue;
+            var left = x.actions().stream().filter(a -> a.sagaId() == null || !fused.contains(a.sagaId())).toList();
+            if (left.isEmpty()) idle.add(x.id());
+            else repository.putTransient(x.toBuilder().actions(left).build());
+        }
+        for (var context : repository.findAllOfType(BoundedContextEntity.class)) {
+            repository.putTransient(context.toBuilder().sagaIds(without(context.sagaIds(), fused))
+                    .subscriptionIds(without(context.subscriptionIds(), idle)).build());
+        }
+    }
+
+    private java.util.Optional<DomainEventEntity> eventNamed(String name) {
+        return repository.findAllOfType(DomainEventEntity.class).stream().filter(e -> e.name() != null && e.name().equals(name)).findFirst();
+    }
+
+    private static boolean starts(SubscriptionEntity subscription, String sagaId) {
+        return subscription.actions() != null && subscription.actions().stream().anyMatch(a -> sagaId.equals(a.sagaId()));
+    }
+
+    private static List<String> without(List<String> ids, Set<String> gone) {
+        return ids == null ? null : ids.stream().filter(id -> !gone.contains(id)).toList();
+    }
+
+    /**
+     * What a role says it may run ({@code allowedUseCaseIds}, drawn from the actor to the use case)
+     * is the same permission as naming the role in the use case ({@code allowedRoles}): both end up
+     * there. A use case that only roles named and that also runs on its own (a workflow, a schedule,
+     * a subscription, a policy, an agent) keeps letting the system in. A role named by its id is its name.
+     */
+    private void materializeRolePermissions() {
+        var roles = repository.findAllOfType(RoleEntity.class);
+        if (roles.isEmpty()) return;
+        var onItsOwn = ranByTheSystem();
+        for (var useCase : repository.findAllOfType(UseCaseEntity.class)) {
+            var said = useCase.allowedRoles() == null ? List.<String>of() : useCase.allowedRoles();
+            var allowed = new LinkedHashSet<String>();
+            for (var name : said) {
+                var byId = roles.stream().noneMatch(r -> name.equals(r.name()))
+                        ? roles.stream().filter(r -> r.id().equals(name) && r.name() != null && !r.name().isBlank()).findFirst() : java.util.Optional.<RoleEntity>empty();
+                allowed.add(byId.map(RoleEntity::name).orElse(name));
+            }
+            roles.stream().filter(r -> r.allowedUseCaseIds().contains(useCase.id()) && r.name() != null && !r.name().isBlank())
+                    .forEach(r -> allowed.add(r.name()));
+            if (said.isEmpty() && !allowed.isEmpty() && onItsOwn.contains(useCase.id())) allowed.add("SYSTEM");
+            if (!List.copyOf(allowed).equals(said)) {
+                repository.putTransient(useCase.toBuilder().allowedRoles(List.copyOf(allowed)).build());
+            }
+        }
+    }
+
+    /** The use cases nobody signed in runs, and those they run in turn. */
+    private Set<String> ranByTheSystem() {
+        var ids = new LinkedHashSet<String>();
+        repository.findAllOfType(WorkflowEntity.class).stream().flatMap(w -> w.steps().stream()).forEach(st -> {
+            ids.add(st.targetUseCaseId());
+            ids.add(st.compensationUseCaseId());
+        });
+        repository.findAllOfType(ScheduledTriggerEntity.class).forEach(t -> ids.add(t.useCaseId()));
+        // an agent calls them as the system
+        repository.findAllOfType(AiAgentEntity.class).stream().filter(a -> a.allowedUseCaseIds() != null)
+                .forEach(a -> ids.addAll(a.allowedUseCaseIds()));
+        repository.findAllOfType(DomainPolicyEntity.class).forEach(d -> ids.add(d.useCaseId()));
+        repository.findAllOfType(SubscriptionEntity.class).stream().filter(x -> x.actions() != null)
+                .flatMap(x -> x.actions().stream()).forEach(a -> ids.add(a.useCaseId()));
+        var useCases = repository.findAllOfType(UseCaseEntity.class);
+        useCases.stream().filter(UseCaseEntity::exposedAsAsync).forEach(u -> ids.add(u.id()));
+        for (var grown = true; grown; ) {
+            grown = false;
+            for (var u : useCases) {
+                if (!ids.contains(u.id()) || u.steps() == null) continue;
+                for (var step : u.steps()) if (step.useCaseId() != null) grown |= ids.add(step.useCaseId());
+            }
+        }
+        return ids;
     }
 
     /** The id of the FeatureSetting aggregate of a bounded context (X-06). */

@@ -11,6 +11,7 @@ import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef } from '../model.js';
 import { language, t } from '../i18n/index.js';
 import { flatContent, setNode, stopFiring } from './page-content.js';
+import { operationSteps } from './catalog.js';
 
 export interface ModelLine {
   id: string;
@@ -73,13 +74,34 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('reacts', event, f.targetUseCaseId, 'triggering', { remove });
   }
   for (const s of m.subscriptions ?? []) {
-    line('subscribes', s.eventName ? eventByName.get(s.eventName) : undefined, s.id, 'triggering');
-    for (const a of s.actions ?? []) line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering');
+    line('subscribes', s.eventName ? eventByName.get(s.eventName) : undefined, s.id, 'triggering', { remove: { kind: 'set-element-field', type: 'subscriptions', id: s.id, path: ['eventName'], value: undefined } });
+    const clearSub = (path: string[]): ModuxCommand => ({ kind: 'set-element-field', type: 'subscriptions', id: s.id, path, value: undefined });
+    line('sub-table', s.externalTableId, s.id, 'triggering', { label: t('archi.edge.captures'), remove: clearSub(['externalTableId']) });
+    line('sub-model', s.id, s.inputModelId, 'access', { reads: true, remove: clearSub(['inputModelId']) });
+    for (const a of s.actions ?? []) {
+      line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering', a.id ? { remove: { kind: 'remove-piece', type: 'subscriptions', id: s.id, list: 'actions', pieceId: a.id } } : {});
+      line('sub-applies', a.modelMappingId, s.id, 'serving', a.id ? { remove: clearSub(['actions', a.id, 'modelMappingId']) } : {});
+    }
   }
+  // several changes that are one: what it joins, and what it publishes when it is complete
+  for (const a of m.eventAggregations ?? []) {
+    const clearAgg = (path: string[]): ModuxCommand => ({ kind: 'set-element-field', type: 'eventAggregations', id: a.id, path, value: undefined });
+    for (const x of a.sources ?? []) {
+      line('joins', x.externalTableId ?? x.eventId, a.id, 'flow', { label: x.many ? `${x.name} *` : x.name, remove: { kind: 'remove-piece', type: 'eventAggregations', id: a.id, list: 'sources', pieceId: x.id } });
+      line('agg-applies', x.modelMappingId, a.id, 'serving', { label: x.name, remove: clearAgg(['sources', x.id, 'modelMappingId']) });
+    }
+    line('agg-publishes', a.id, a.integrationEventId, 'triggering', { label: t('archi.edge.complete'), remove: clearAgg(['integrationEventId']) });
+    line('agg-publishes', a.id, a.changedEventId, 'triggering', { label: t('archi.edge.changed'), remove: clearAgg(['changedEventId']) });
+  }
+  for (const x of m.externalSystems ?? []) for (const table of x.tables ?? [])
+    line('table-model', table.id, table.modelId, 'association', { label: t('archi.edge.row'), remove: { kind: 'set-element-field', type: 'externalSystems', id: x.id, path: ['tables', table.id, 'modelId'], value: undefined } });
   for (const p of m.projections ?? []) {
+    line('proj-applies', p.modelMappingId, p.id, 'serving', { remove: { kind: 'set-element-field', type: 'projections', id: p.id, path: ['modelMappingId'], value: undefined } });
     for (const id of p.handledEventIds ?? []) line('proj-event', id, p.id, 'triggering');
     line('proj-agg', p.id, p.sourceAggregateId, 'access', { reads: true });
-    line('proj-table', p.id, p.sourceExternalTableId, 'access', { reads: true });
+    const table = (m.externalSystems ?? []).flatMap((x) => x.tables ?? []).find((x) => x.id === p.sourceExternalTableId);
+    line('proj-table', p.id, p.sourceExternalTableId, 'access', { reads: true, label: t(table?.changeCapture ? 'archi.edge.captures' : 'archi.edge.readsWhole'),
+      remove: { kind: 'set-element-field', type: 'projections', id: p.id, path: ['sourceExternalTableId'], value: undefined } });
   }
 
   // --- what a use case does ---------------------------------------------------------------------
@@ -93,6 +115,40 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('ext-uc-call', c.targetId, c.sourceId, 'serving', { remove: { kind: 'remove-external-uc-call', sourceId: c.sourceId, targetId: c.targetId } });
   for (const bc of m.boundedContexts) for (const s of bc.scheduledTriggers ?? [])
     line('fires', s.id, s.useCaseId, 'triggering', { remove: { kind: 'set-scheduled-trigger-target', id: s.id, targetUseCaseId: null } });
+
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) {
+    const remove: ModuxCommand = { kind: 'set-use-case-step-target', useCaseId: u.id, id: s.id, targetId: null };
+    line('step-does', s.id, s.useCaseId ?? s.domainEventId ?? s.applicationEventId, 'triggering', { remove });
+    line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
+    line('step-does', s.queryOperationId ?? s.queryServiceId, s.id, 'serving', { remove });
+    if (!s.operationId) line('step-does', s.domainServiceId, s.id, 'serving', { remove });
+    line('step-uses', s.gatewayOperationId, s.id, 'serving', { remove });
+    line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
+  }
+  for (const { step: s, modelId } of operationSteps(m)) {
+    const remove: ModuxCommand = { kind: 'set-operation-step-target', id: s.id, targetId: null };
+    line('step-does', s.id, s.domainEventId, 'triggering', { remove });
+    line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
+    if (!s.operationId) line('step-does', s.domainServiceId, s.id, 'serving', { remove });
+    line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
+    if (s.type === 'SetField') line('step-sets', s.id, m.models?.find((x) => x.id === modelId)?.fields?.find((f) => f.name === s.fieldName)?.id, 'access', { label: t('archi.edge.sets'), remove });
+  }
+  for (const g of m.gateways ?? []) for (const o of g.operations ?? []) {
+    const clearOp = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'gateways', id: g.id, path: ['operations', o.id, field], value: undefined });
+    line('gw-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: clearOp('inputModelId') });
+    line('gw-out', o.id, o.outputModelId, 'access', { label: t('archi.edge.output'), remove: clearOp('outputModelId') });
+  }
+  for (const x of m.externalSystems ?? []) line('reached-by', x.id, x.gatewayId, 'serving', { remove: { kind: 'set-element-field', type: 'externalSystems', id: x.id, path: ['gatewayId'], value: undefined } });
+  // a mapping, and what each of its rules does
+  for (const mm of m.modelMappings ?? []) {
+    const clearEnd = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'modelMappings', id: mm.id, path: [field], value: undefined });
+    line('maps-from', mm.sourceModelId, mm.id, 'flow', { remove: clearEnd('sourceModelId') });
+    line('maps-to', mm.id, mm.targetModelId, 'flow', { remove: clearEnd('targetModelId') });
+    for (const r of mm.rules ?? []) line('maps-field', r.sourceFieldId, r.targetFieldId, 'flow', {
+      label: [r.transform, r.argument].filter(Boolean).join(' ') || undefined,
+      remove: { kind: 'set-mapping-field', id: mm.id, targetId: r.targetFieldId!, sourceId: null, transform: null } as unknown as ModuxCommand,
+    });
+  }
 
   // --- people and other systems -----------------------------------------------------------------
   for (const u of m.actorUses ?? [])
@@ -109,7 +165,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('published', a.publishedByExternalSystemId, a.id, 'composition');
     for (const o of a.operations ?? []) {
       line('op-impl', o.targetUseCaseId, o.id, 'realization', { remove: { kind: 'set-api-operation-target', apiId: a.id, id: o.id } });
-      line('op-query', o.targetQueryServiceId, o.id, 'realization');
+      line('op-query', o.targetQueryOperationId ?? o.targetQueryServiceId, o.id, 'realization', { remove: { kind: 'set-api-operation-query', apiId: a.id, id: o.id, queryOperationId: null } });
       if (!o.targetUseCaseId) line('op-ctx', o.targetBoundedContextId, o.id, 'realization', { remove: { kind: 'set-api-operation-target', apiId: a.id, id: o.id } });
     }
   }
@@ -146,13 +202,26 @@ export function modelLines(m: ModuxModel): ModelLine[] {
 
   // --- orchestration ----------------------------------------------------------------------------
   for (const w of m.workflows ?? []) {
+    line('wf-starts', w.triggerEvent ? eventByName.get(w.triggerEvent) : undefined, w.id, 'triggering', { remove: { kind: 'set-workflow-trigger', id: w.id, triggerEvent: '' } as ModuxCommand });
     for (const id of [w.triggerAggregateId, w.triggerDomainServiceId, w.triggerUseCaseId]) line('wf-trigger', id, w.id, 'triggering', { label: w.triggerEvent });
     for (const s of w.steps ?? []) {
-      line('wf-step', s.targetUseCaseId, w.id, 'serving', { label: s.name });
-      line('wf-form', s.formPageId, w.id, 'serving', { label: s.name });
-      line('wf-role', w.id, s.roleId, 'serving', { label: s.name });
-      line('wf-next', w.id, s.handoffWorkflowId, 'triggering', { label: s.name });
+      // a step has its own box; without it on the view, its lines leave from the workflow, with its name
+      const clearStep = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'workflows', id: w.id, path: ['steps', s.id, field], value: undefined });
+      line('wf-step', s.targetUseCaseId, s.id, 'serving', { label: s.name, remove: clearStep('targetUseCaseId') });
+      line('wf-undo', s.compensationUseCaseId, s.id, 'serving', { label: t('archi.edge.undoes'), remove: clearStep('compensationUseCaseId') });
+      line('wf-agent', s.agentId, s.id, 'serving', { label: s.name, remove: clearStep('agentId') });
+      line('wf-form', s.formPageId, s.id, 'serving', { label: s.name, remove: clearStep('formPageId') });
+      line('wf-role', s.id, s.roleId, 'serving', { label: s.name, remove: clearStep('roleId') });
+      line('wf-next', s.id, s.handoffWorkflowId, 'triggering', { label: s.name });
+      for (const before of s.dependsOnStepIds ?? [])
+        line('wf-order', before, s.id, 'triggering', { remove: { kind: 'remove-workflow-dependency', workflowId: w.id, id: s.id, dependsOnStepId: before } as ModuxCommand });
     }
+  }
+  // where a flow splits and where it comes together again; a branch says when it is taken
+  for (const g of m.workflowGateways ?? []) {
+    const link = (sourceId: string, targetId: string): ModuxCommand => ({ kind: 'remove-workflow-link', sourceId, targetId });
+    for (const id of g.sourceIds ?? []) line('wf-link', id, g.id, 'triggering', { remove: link(id, g.id) });
+    for (const id of g.targetIds ?? []) line('wf-link', g.id, id, 'triggering', { label: g.branchConditions?.find((c) => c.targetId === id)?.expression, remove: link(g.id, id) });
   }
   for (const p of m.processes ?? []) {
     line('process-trigger', p.triggerAggregateId, p.id, 'triggering', { label: p.triggerEvent });
@@ -172,11 +241,31 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   }
 
   // --- data -------------------------------------------------------------------------------------
+  const clear = (type: string, id: string, field = 'modelId'): ModuxCommand => ({ kind: 'set-element-field', type, id, path: [field], value: undefined });
+  for (const a of m.aiAgents ?? []) line('agent-answer', a.id, a.outputModelId, 'access', { label: t('archi.edge.output'), remove: clear('aiAgents', a.id, 'outputModelId') });
+  for (const bc of m.boundedContexts) {
+    for (const e of bc.domainEvents ?? []) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
+    for (const e of bc.integrationEvents ?? []) {
+      line('published-as', e.sourceDomainEventId, e.id, 'triggering', { label: t('archi.edge.publishedAs'), remove: clear('integrationEvents', e.id, 'sourceDomainEventId') });
+      line('carries', e.id, e.payloadModelId, 'access', { reads: true, remove: clear('integrationEvents', e.id, 'payloadModelId') });
+    }
+    // a query reads whatever has the shape of its rows: a read model, or the aggregate itself
+    for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) {
+      const set = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: q.id, path: ['operations', o.id, field], value: undefined });
+      line('query-in', o.id, o.inputModelId, 'access', { reads: true, label: t('archi.edge.input'), remove: set('inputModelId') });
+      line('query-out', o.id, o.outputModelId, 'access', { label: t('archi.edge.output'), remove: set('outputModelId') });
+      for (const s of o.searchFields ?? []) line('search-in', o.id, m.models?.find((x) => x.id === o.outputModelId)?.fields?.find((f) => f.name === s.field)?.id, 'access', {
+        reads: true, label: t(`archi.edge.searches.${s.weight ?? 'MEDIUM'}`), remove: { kind: 'set-query-search-field', queryServiceId: q.id, id: o.id, field: s.field, on: false } });
+      if (o.outputModelId) for (const from of [...m.boundedContexts.flatMap((c) => c.readModels ?? []), ...(m.aggregates ?? [])])
+        if (from.modelId === o.outputModelId) line('query-reads', o.id, from.id, 'access', { reads: true, remove: set('outputModelId') });
+    }
+    for (const r of bc.readModels ?? []) line('shaped-by', r.id, r.modelId, 'association', { label: t('archi.edge.state'), remove: clear('readModels', r.id) });
+  }
   // An aggregate IS its state model as far as the reader goes: what the model refers to, it refers to.
   for (const a of m.aggregates ?? []) line('state', a.id, a.modelId, 'association', { label: t('archi.edge.state') });
   for (const e of m.entities ?? []) line('state', e.id, e.modelId, 'association', { label: t('archi.edge.state') });
   for (const r of m.aggregateReferences ?? []) line('agg-ref', r.sourceAggregateId, r.targetAggregateId, 'association', { label: r.label });
-  for (const model of m.models ?? []) for (const f of model.fields ?? []) line('field', model.id, f.ref?.id, 'association', { label: f.name });
+  for (const model of m.models ?? []) for (const f of model.fields ?? []) line('field', f.id, f.ref?.id, 'association', { label: f.name });
   for (const x of m.transformations ?? []) {
     for (const i of x.inputs ?? []) line('tr-in', i.modelId, x.id, 'flow', { remove: { kind: 'remove-transformation-input', id: x.id, modelId: i.modelId, fieldId: i.fieldId } as ModuxCommand });
     line('tr-out', x.id, x.output?.modelId, 'flow', { remove: { kind: 'set-transformation-output', id: x.id } });
@@ -194,7 +283,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   for (const app of m.uiApps ?? []) {
     for (const { item } of flatMenu(app.menuItems)) {
       const drop = { kind: 'remove-menu-item', appId: app.id, itemId: item.id, label: item.label } as ModuxCommand;
-      for (const id of [item.pageId, item.uiAdapterId, item.aggregateId, item.queryServiceId]) line('opens', app.id, id, 'association', { label: item.label, remove: drop });
+      for (const id of [item.pageId, item.uiAdapterId, item.aggregateId, item.queryOperationId ?? item.queryServiceId]) line('opens', app.id, id, 'association', { label: item.label, remove: drop });
     }
     line('opens', app.id, app.homePageId ?? app.homeAppId, 'association', { label: t('archi.edge.home'), remove: { kind: 'set-app-home-page', appId: app.id, pageId: null } });
     line('opens', app.id, app.headerPageId, 'association', { label: t('archi.edge.header'), remove: { kind: 'set-app-header-page', appId: app.id, pageId: null } });
@@ -215,7 +304,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     for (const n of flatContent(p.content)) {
       const set = (patch: Parameters<typeof setNode>[2]) => setNode({ pageId: p.id }, n, patch);
       line('shows', p.id, n.modelId, 'access', { reads: true, remove: set({ modelId: null }) });
-      line('lists', n.queryServiceId, p.id, 'serving', { label: t('archi.edge.lists'), remove: set({ queryServiceId: null, queryOperationId: null }) });
+      line('lists', n.queryOperationId ?? n.queryServiceId, p.id, 'serving', { label: t('archi.edge.lists'), remove: set({ queryServiceId: null, queryOperationId: null }) });
       line('opens', p.id, n.detailPageId, 'association', { label: t('archi.edge.detail'), remove: set({ detailPageId: null }) });
     }
   }
@@ -230,6 +319,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   // --- where it runs and where it answers -------------------------------------------------------
   for (const s of m.services ?? []) {
     for (const id of s.moduleIds ?? []) line('deploys', s.id, id, 'composition', { remove: { kind: 'remove-service-module', id: s.id, targetId: id } as unknown as ModuxCommand });
+    for (const id of s.gatewayIds ?? []) line('hosts', s.id, id, 'composition', { remove: { kind: 'remove-reference', type: 'services', id: s.id, field: 'gatewayIds', value: id } });
     for (const id of s.urlIds ?? []) line('answers', s.id, id, 'association', { label: t('archi.edge.answersAt'), remove: { kind: 'remove-service-url', serviceId: s.id, id } });
   }
   // The address says which domain it hangs from: nothing to delete but the address itself.
@@ -256,6 +346,12 @@ export function containerOf(m: ModuxModel): Map<string, string> {
   const out = new Map<string, string>();
   for (const x of m.externalSystems) for (const el of [...(x.useCases ?? []), ...(x.tables ?? []), ...(x.mcpServers ?? [])]) out.set(el.id, x.id);
   for (const a of m.apis ?? []) for (const o of a.operations ?? []) out.set(o.id, a.id);
+  for (const bc of m.boundedContexts) for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) out.set(o.id, q.id);
+  for (const w of m.workflows ?? []) for (const s of w.steps ?? []) out.set(s.id, w.id);
+  for (const g of m.gateways ?? []) for (const o of g.operations ?? []) out.set(o.id, g.id);
+  for (const { step, ownerId } of operationSteps(m)) out.set(step.id, ownerId);
+  for (const x of m.models ?? []) for (const f of x.fields ?? []) out.set(f.id, x.id);
+  for (const u of [...m.boundedContexts.flatMap((bc) => bc.useCases ?? []), ...(m.looseUseCases ?? [])]) for (const s of u.steps ?? []) out.set(s.id, u.id);
   return out;
 }
 

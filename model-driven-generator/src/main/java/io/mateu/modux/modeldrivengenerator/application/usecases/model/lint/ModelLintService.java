@@ -72,6 +72,10 @@ public class ModelLintService {
         findings.addAll(ContentRules.check(repository.allElements()));
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
+        findings.addAll(NotGeneratedRules.check(repository.allElements()));
+        findings.addAll(SearchRules.check(repository.allElements()));
+        findings.addAll(AggregationRules.check(repository.allElements()));
+        findings.addAll(ArrivalRules.check(repository.allElements()));
 
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);

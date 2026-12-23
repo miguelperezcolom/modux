@@ -151,7 +151,7 @@ class ${usecase.className}UseCaseTest {
 <#-- the model's own validations: a command that lacks a required field does not pass -->
 <#list (inputModel.fields)![] as field>
 <#if (field.validations![])?filter(v -> ["NotNull", "NotEmpty", "NotBlank"]?seq_contains(v.type))?has_content>
-<#assign component = field.name + ((field.basicType!false) || field.type!"" == "array" || field.enumId?has_content)?then("", "Id")>
+<#assign component = field.name + ((field.basicType!false) || field.type!"" == "array" || field.enumId?has_content || (field.holds!false))?then("", "Id")>
 
     @Test
     void rejects_a_command_without_${field.name}() {

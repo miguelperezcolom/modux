@@ -1209,7 +1209,7 @@ public class EditorApiController {
                         .map(x -> withTables(x, x.tables().stream()
                                 .map(t -> t.id().equals(command.id())
                                         ? new ExternalSystemTableEntity(
-                                                t.id(), command.name(), t.description())
+                                                t.id(), command.name(), t.description(), t.changeCapture(), t.modelId())
                                         : t)
                                 .toList()))
                         .toList());

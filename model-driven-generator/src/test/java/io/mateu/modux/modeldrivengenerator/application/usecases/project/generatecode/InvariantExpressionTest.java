@@ -22,13 +22,23 @@ class InvariantExpressionTest {
         assertThat(java("adultos >= 1 and adultos <= 4")).isEqualTo(
                 "(this.adultos == null || this.adultos.compareTo(Integer.valueOf(1)) >= 0)"
                         + " && (this.adultos == null || this.adultos.compareTo(Integer.valueOf(4)) <= 0)");
-        assertThat(java("importe > 0")).contains("new java.math.BigDecimal(\"0\")");
+        assertThat(java("importe > 0")).contains("compareTo(java.math.BigDecimal.ZERO) > 0");
         assertThat(java("estado != 'ANULADA' or motivo is not empty"))
                 .isEqualTo("!java.util.Objects.equals(this.estado, \"ANULADA\") || !(this.motivo == null || this.motivo.toString().isBlank())");
         assertThat(java("not (vip and importe > 50)")).isEqualTo("!((Boolean.TRUE.equals(this.vip) && (this.importe == null || this.importe.compareTo(new java.math.BigDecimal(\"50\")) > 0)))");
         assertThat(java("motivo != null")).isEqualTo("(this.motivo != null)");
         assertThat(java("vip")).isEqualTo("Boolean.TRUE.equals(this.vip)");
         assertThat(java("entrada >= '2027-01-01'")).contains("java.time.LocalDate.parse(\"2027-01-01\")");
+    }
+
+    @Test
+    void emptinessAsJavaSaysIt() {
+        assertThat(java("motivo != null && !motivo.isBlank()"))
+                .isEqualTo("(this.motivo != null) && !((this.motivo == null || this.motivo.isBlank()))");
+        assertThat(java("motivo.isEmpty() || vip")).isEqualTo("(this.motivo == null || this.motivo.isEmpty()) || Boolean.TRUE.equals(this.vip)");
+        assertThat(java("adultos.isBlank()")).isNull();                   // not a text
+        assertThat(java("motivo.isBlank")).isNull();                      // not a call
+        assertThat(java("motivo.trim() == ''")).isNull();                 // any other function
     }
 
     @Test

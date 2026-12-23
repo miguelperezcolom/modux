@@ -210,3 +210,9 @@ tasks.named<JavaExec>("runIde") {
     jvmArgs("-Didea.trust.all.projects=true")
     jvmArgs("-Dide.browser.jcef.debug.port=9222")
 }
+
+/** Where the IDE this plugin is built against is: e2e/run.sh starts that same one. */
+tasks.register("idePath") {
+    val path = provider { intellijPlatform.platformPath.toString() }
+    doLast { println("ide=" + path.get()) }
+}

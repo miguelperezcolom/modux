@@ -23,8 +23,10 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class Update${aggregate.name}UseCase {
 
+<#if !(aggregate.behavioural!false)>
     final ${aggregate.name}Repository repository;
-<#if aggregate.invariants?has_content>
+</#if>
+<#if aggregate.invariants?has_content && !(aggregate.behavioural!false)>
     final ${aggregate.name}Invariants invariants;
 </#if>
 

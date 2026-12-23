@@ -1,6 +1,5 @@
 id: uc-actualizarAggregate-1794138423702
 name: ActualizarLibro
-transactional: true
 inputModelId: model-aggregate-1794138423702
 steps:
   - id: step-read

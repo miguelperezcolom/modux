@@ -78,7 +78,7 @@ public class FlowExpander {
                         "act-" + base, "updateProjection", SubscriptionActionType.UpdateProjection,
                         null, null, projId, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, readModel, projection, subscription, null, null);
     }
@@ -102,7 +102,7 @@ public class FlowExpander {
         var rules = mappingRules(flow.getInputMappings(), base);
         var modelMapping = new ModelMappingEntity(
                 mappingId, eventName + "To" + capitalize(useCaseName),
-                modelId, ctx.targetUseCaseInputModelId(), true, rules);
+                modelId, ctx.targetUseCaseInputModelId(), false, rules);
 
         var subscription = new SubscriptionEntity(
                 "sub-" + base, ctx.targetBoundedContextName() + eventName,
@@ -112,7 +112,7 @@ public class FlowExpander {
                         "act-" + base, lowerFirst(useCaseName), SubscriptionActionType.CallUseCase,
                         flow.getTargetUseCaseId(), null, null, mappingId)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, modelMapping, null);
     }
@@ -149,9 +149,11 @@ public class FlowExpander {
 
         // skeleton saga triggered by the event with one placeholder step; the author fills in the
         // real steps and compensations (it is generated as an EventConductor workflow definition)
+        // (one that names the use case it goes to starts with it, and is a workflow the engine runs)
+        var target = flow.getTargetUseCaseId() == null || flow.getTargetUseCaseId().isBlank() ? null : flow.getTargetUseCaseId();
         var firstStep = new SagaStepEntity(
-                "step-" + base, "process", SagaStepType.Custom,
-                null, null, null, null, null, null, null, null);
+                "step-" + base, target == null ? "process" : flow.getName().name(), target == null ? SagaStepType.Custom : SagaStepType.CallUseCase,
+                null, null, null, null, null, null, target, null);
         var saga = new SagaEntity(
                 sagaId, flow.getName().name() + "Saga",
                 null, null, List.of(eventId), List.of(firstStep),
@@ -165,7 +167,7 @@ public class FlowExpander {
                         "act-" + base, "start" + flow.getName().name(), SubscriptionActionType.StartSaga,
                         null, sagaId, null, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, null, saga);
     }

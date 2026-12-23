@@ -12,10 +12,12 @@ import { AGENT_COMMANDS } from './commands/agents.js';
 import { API_COMMANDS } from './commands/apis.js';
 import { APP_COMMANDS } from './commands/apps.js';
 import { BEHAVIOR_COMMANDS } from './commands/behavior.js';
+import { OPERATION_STEP_COMMANDS } from './commands/operation-steps.js';
 import { CORE_COMMANDS } from './commands/core.js';
 import { CRUD_COMMANDS } from './commands/crud.js';
 import { EXTERNAL_COMMANDS } from './commands/externals.js';
 import { FLOW_COMMANDS } from './commands/flows.js';
+import { GENERIC_COMMANDS } from './commands/generic.js';
 import { LOOSE_COMMANDS } from './commands/loose.js';
 import { MODEL_COMMANDS } from './commands/models.js';
 import { PAGE_COMMANDS } from './commands/pages.js';
@@ -36,6 +38,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...ACTOR_COMMANDS,
   ...API_COMMANDS,
   ...BEHAVIOR_COMMANDS,
+  ...OPERATION_STEP_COMMANDS,
   ...EXTERNAL_COMMANDS,
   ...FLOW_COMMANDS,
   ...READSIDE_COMMANDS,
@@ -54,6 +57,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...WORKFLOW_COMMANDS,
   ...AGENT_COMMANDS,
   ...LOOSE_COMMANDS,
+  ...GENERIC_COMMANDS,
 };
 
 export { CommandError };

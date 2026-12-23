@@ -16,6 +16,9 @@ piezas y genera la aplicación para ver cómo aterriza el patrón en código.
 | `proceso-humano/` | Proceso con tarea humana | Proceso con paso `HUMAN` (rol, plazo ISO-8601, escalado a otro rol, página de formulario) y worklist derivada. |
 | `integraciones/` | Integraciones | Los cinco estilos de integración en un mapa: gateways REST con auth distinta (ApiKey, Basic) y resiliencia declarada, ETL desde tabla legacy, evento de integración saliente con DLQ, suscripción entrante idempotente, y MCP (servidor externo + agente interno). |
 | `ipaas/` | iPaaS | Integración síncrona y asíncrona con tres sistemas externos: un ACL por sistema (gateway + modelos + mapeos), una llamada síncrona que espera respuesta y un workflow de EventConductor con reintentos y compensación. Trae simulaciones WireMock (`stubs/`) y una prueba de punta a punta (`e2e.sh`). |
+| `agregacion/` | Agregación de eventos | Los cambios (CDC) de tres tablas de un ERP, el pedido, sus líneas y su pago, se juntan por clave y salen como un único evento de integración cuando están completos; si algo cambia después, sale otro. |
+| `pedidos/` | De unas tablas ajenas a un proceso | El pedido de `agregacion` arranca un `workflow` que hace un caso de uso por cada línea (`forEach`), con los campos de la línea. El rol dice quién más puede hacerlo. |
+| `traduccion/` | Traducción de lo que llega | Filas de tablas ajenas y mensajes de un topic convertidos a los modelos de aquí antes de llegar a un caso de uso o a un read model, con inbox (una sola vez) y orden por número (`CONSECUTIVE`). |
 
 ## Cómo explorarlos
 

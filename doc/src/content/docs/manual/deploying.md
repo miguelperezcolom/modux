@@ -11,6 +11,11 @@ mvn modux:deploy -Dmodux.env=local   # the compose on your Docker
 mvn modux:deploy -Dmodux.env=dev     # an environment of the model, on its Kubernetes context
 ```
 
+In IntelliJ, **▶ Run** on an open view does the same: it saves, asks where — **Local** or an
+environment of the model — and runs `modux:validate modux:generate modux:deploy` there, with the
+output in the Run window. A remote environment is confirmed first. When it ends it offers the URLs to
+open; the same menu stops the local system, keeping its data.
+
 ## Environments
 
 They live in the project's deployment (`deployments/deployment-<project>.yaml`), one per
@@ -39,6 +44,20 @@ services, and the API gateway and shell when there is one). The deploy prints wh
 `http://localhost:8088` when there is a shell (the API gateway is its front door); otherwise each
 service on its own port, at the path of each app it serves (`http://localhost:8091/library`), or
 at its root when it serves none. An environment with `deployTarget: DOCKER` deploys the same way.
+
+### Reaching Postgres and Kafka from your machine
+
+The compose publishes only what people enter by. Postgres and Kafka stay inside its network, so
+they do not clash with whatever already uses 5432 or 29092. When something outside Docker needs them —
+a service started from the IDE, a SQL client — add the second generated file, which publishes them
+(and Mailpit's SMTP, 1025, when the system sends email):
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d postgres kafka
+```
+
+The next `mvn modux:deploy` takes them off again. For a quick look at the database no port is needed:
+`docker compose exec postgres psql -U user_app <service>`.
 
 ## The Compose project name
 
