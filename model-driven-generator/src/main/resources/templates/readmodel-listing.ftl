@@ -13,16 +13,16 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
-/** Read-only listing of the ${className} read model. */
+/** Read-only listing of the ${javaComment(className)} read model. */
 @Service
 @Scope("prototype")
 @RequiredArgsConstructor
-@Title("${title}")
+@Title("${jstr(title)}")
 public class ${className}Listing extends Crud<
         ${className}ReadModel, ${className}ReadModel, ${className}ReadModel, NoFilters, ${className}Listing.Row, String> {
 
 <#if grouping??>
-    /** One row per ${grouping.keyLabel}: how many there are and what they add up to. */
+    /** One row per ${javaComment(grouping.keyLabel)}: how many there are and what they add up to. */
     public record Row(
             @io.mateu.uidl.annotations.Label("${grouping.keyLabel?j_string}") String ${grouping.keyName},
             @io.mateu.uidl.annotations.Label("${grouping.countLabel?j_string}") String count<#list grouping.sums as f>,
@@ -136,6 +136,6 @@ public class ${className}Listing extends Crud<
     @Override public void deleteAllById(List<String> selectedIds, HttpRequest httpRequest) { throw readOnlyListing(); }
 
     private static UnsupportedOperationException readOnlyListing() {
-        return new UnsupportedOperationException("${className} is a read-only listing");
+        return new UnsupportedOperationException("${jstr(className)} is a read-only listing");
     }
 }

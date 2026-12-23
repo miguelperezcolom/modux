@@ -16,16 +16,16 @@ import java.util.function.Supplier;
 public final class Currencies {
 
     /** The currency used when none is given and nothing else is installed. */
-    public static final String MODEL_DEFAULT = <#if (money.defaultCurrency!"")?has_content>"${money.defaultCurrency?upper_case}"<#else>null</#if>;
+    public static final String MODEL_DEFAULT = <#if (money.defaultCurrency!"")?has_content>"${jstr(money.defaultCurrency?upper_case)}"<#else>null</#if>;
 
     /** The rounding mode of every currency without one of its own. */
     public static final RoundingMode ROUNDING = RoundingMode.${(money.rounding!"")?has_content?then(money.rounding?upper_case, "HALF_UP")};
 
     /** Currencies whose scale differs from the ISO one (or that ISO does not know). */
-    private static final Map<String, Integer> SCALES = Map.ofEntries(<#list (money.currencies![])?filter(c -> c.scale??) as c>Map.entry("${c.code?upper_case}", ${c.scale?c})<#sep>, </#sep></#list>);
+    private static final Map<String, Integer> SCALES = Map.ofEntries(<#list (money.currencies![])?filter(c -> c.scale??) as c>Map.entry("${jstr(c.code?upper_case)}", ${c.scale?c})<#sep>, </#sep></#list>);
 
     /** Currencies with a rounding mode of their own. */
-    private static final Map<String, RoundingMode> ROUNDINGS = Map.ofEntries(<#list (money.currencies![])?filter(c -> (c.rounding!"")?has_content) as c>Map.entry("${c.code?upper_case}", RoundingMode.${c.rounding?upper_case})<#sep>, </#sep></#list>);
+    private static final Map<String, RoundingMode> ROUNDINGS = Map.ofEntries(<#list (money.currencies![])?filter(c -> (c.rounding!"")?has_content) as c>Map.entry("${jstr(c.code?upper_case)}", RoundingMode.${c.rounding?upper_case})<#sep>, </#sep></#list>);
 
     private static volatile Supplier<String> defaults = () -> MODEL_DEFAULT;
 

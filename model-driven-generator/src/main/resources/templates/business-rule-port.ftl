@@ -3,8 +3,8 @@ package ${project.packageName}.${module.slug}.application.rules;
 import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case}.${aggregate.name?cap_first};
 
 /**
- * A business rule evaluated against a ${aggregate.name} fact. Implementations are Spring beans
- * collected and run by {@link ${aggregate.name?cap_first}RulesEvaluator}, highest priority first.
+ * A business rule evaluated against a ${javaComment(aggregate.name)} fact. Implementations are Spring beans
+ * collected and run by {@link ${javaComment(aggregate.name?cap_first)}RulesEvaluator}, highest priority first.
  */
 public interface ${aggregate.name?cap_first}Rule {
 

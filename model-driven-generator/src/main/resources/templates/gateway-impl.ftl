@@ -18,20 +18,20 @@ import org.springframework.web.client.RestTemplate;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
 </#if>
 
-@Component<#if beanName??>("${beanName}")</#if>
+@Component<#if beanName??>("${jstr(beanName)}")</#if>
 @RequiredArgsConstructor
 public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_first}Gateway {
 
     final RestTemplate restTemplate;
 
     // The model's baseUrl is the local-run default; each environment overrides it via
-    // property (docker-compose injects MODUX_GATEWAY_${gateway.name?upper_case?replace("[^A-Z0-9]","",'r')}_BASEURL).
-    @org.springframework.beans.factory.annotation.Value("${r"${"}modux.gateway.${gateway.name?lower_case?replace("[^a-z0-9]","",'r')}.base-url:${gateway.baseUrl!''}}")
+    // property (docker-compose injects MODUX_GATEWAY_${javaComment(gateway.name?upper_case?replace("[^A-Z0-9]","",'r'))}_BASEURL).
+    @org.springframework.beans.factory.annotation.Value("${r"${"}modux.gateway.${jstr(gateway.name?lower_case?replace("[^a-z0-9]","",'r'))}.base-url:${jstr(gateway.baseUrl!'')}}")
     private String baseUrl;
 <#assign __gw = gateway.name?lower_case?replace("[^a-z0-9]","",'r')>
 <#assign __auth = (gateway.authType)!''>
     // Credentials never live in the model or the code: each comes from configuration
-    // (modux.gateway.${__gw}.* — or the environment, MODUX_GATEWAY_${__gw?upper_case}_*).
+    // (modux.gateway.${javaComment(__gw)}.* — or the environment, MODUX_GATEWAY_${javaComment(__gw?upper_case)}_*).
     @org.springframework.beans.factory.annotation.Autowired
     private org.springframework.core.env.Environment environment;
 <#if __auth == "OAuth2ClientCredentials">
@@ -42,13 +42,13 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 </#if>
 
     private String setting(String key, String defaultValue) {
-        return environment.getProperty("modux.gateway.${__gw}." + key, defaultValue);
+        return environment.getProperty("modux.gateway.${jstr(__gw)}." + key, defaultValue);
     }
 
-    /** Fixed headers every call carries (an application key, a tenant id): modux.gateway.${__gw}.headers.{name}. */
+    /** Fixed headers every call carries (an application key, a tenant id): modux.gateway.${javaComment(__gw)}.headers.{name}. */
     private java.util.Map<String, String> fixedHeaders(String group) {
         return org.springframework.boot.context.properties.bind.Binder.get(environment)
-                .bind("modux.gateway.${__gw}." + group, org.springframework.boot.context.properties.bind.Bindable.mapOf(String.class, String.class))
+                .bind("modux.gateway.${jstr(__gw)}." + group, org.springframework.boot.context.properties.bind.Bindable.mapOf(String.class, String.class))
                 .orElse(java.util.Map.of());
     }
 
@@ -58,7 +58,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
         fixedHeaders("headers").forEach(headers::set);
 <#if gateway.authApiKeyHeaderName?? && gateway.authApiKeyHeaderName?has_content>
         var apiKey = setting("api-key", "");
-        if (!apiKey.isBlank()) headers.set("${gateway.authApiKeyHeaderName}", apiKey);
+        if (!apiKey.isBlank()) headers.set("${jstr(gateway.authApiKeyHeaderName)}", apiKey);
 </#if>
 <#if __auth == "BearerToken">
         headers.setBearerAuth(setting("bearer-token", ""));
@@ -73,7 +73,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 
     /**
      * The access token, asked for again a minute before it expires. The client authenticates with
-     * HTTP Basic (modux.gateway.${__gw}.client-auth=basic, the default) or in the form (=body).
+     * HTTP Basic (modux.gateway.${javaComment(__gw)}.client-auth=basic, the default) or in the form (=body).
      */
     private synchronized String token() {
         if (accessToken != null && java.time.Instant.now().isBefore(accessTokenExpiry)) return accessToken;
@@ -82,7 +82,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
         fixedHeaders("token-headers").forEach(headers::set);
 <#if gateway.authApiKeyHeaderName?? && gateway.authApiKeyHeaderName?has_content>
         var apiKey = setting("api-key", "");
-        if (!apiKey.isBlank()) headers.set("${gateway.authApiKeyHeaderName}", apiKey);
+        if (!apiKey.isBlank()) headers.set("${jstr(gateway.authApiKeyHeaderName)}", apiKey);
 </#if>
         var form = new org.springframework.util.LinkedMultiValueMap<String, String>();
         form.add("grant_type", "client_credentials");
@@ -101,7 +101,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
                 setting("token-url", "${(gateway.authOAuth2TokenUrl!'')?j_string}"),
                 new org.springframework.http.HttpEntity<>(form, headers), java.util.Map.class);
         if (response == null || response.get("access_token") == null) {
-            throw new IllegalStateException("${gateway.name}: the token endpoint answered no access_token");
+            throw new IllegalStateException("${jstr(gateway.name)}: the token endpoint answered no access_token");
         }
         accessToken = String.valueOf(response.get("access_token"));
         var expiresIn = response.get("expires_in") instanceof Number n ? n.longValue() : 3600L;
@@ -120,9 +120,9 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if op.parameters?has_content>
 <#list op.parameters as p>
 <#if p.location == "header">
-        requestHeaders.set("${p.name}", String.valueOf(${p.argName}));
+        requestHeaders.set("${jstr(p.name)}", String.valueOf(${p.argName}));
 <#elseif p.location == "cookie">
-        requestHeaders.add("Cookie", "${p.name}=" + String.valueOf(${p.argName}));
+        requestHeaders.add("Cookie", "${jstr(p.name)}=" + String.valueOf(${p.argName}));
 </#if>
 </#list>
 </#if>
@@ -130,7 +130,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if op.parameters?has_content>
 <#list op.parameters as p>
 <#if p.location != "header" && p.location != "cookie">
-        uriVariables.put("${p.name}", ${p.argName});
+        uriVariables.put("${jstr(p.name)}", ${p.argName});
 </#if>
 </#list>
 </#if>
@@ -138,7 +138,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if op.inputModel?? && op.inputModel.fields?has_content>
 <#list op.inputModel.fields as f>
         <#assign __v><#if f.param??>${f.param}<#else>${f.name}<#if !f.basicType && (f.type!"") != "array">Id</#if></#if></#assign>
-        if (${__v} != null) requestBody.put("${f.name}", ${__v});
+        if (${__v} != null) requestBody.put("${jstr(f.name)}", ${__v});
 </#list>
 </#if>
         var requestEntity = new org.springframework.http.HttpEntity<Object>(requestBody, requestHeaders);
@@ -147,7 +147,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 <#if op.parameters?has_content>
 <#list op.parameters as p>
 <#if p.location == "query">
-        if (${p.argName} != null) uriBuilder.queryParam("${p.name}", "{${p.name}}");
+        if (${p.argName} != null) uriBuilder.queryParam("${jstr(p.name)}", "{${jstr(p.name)}}");
 </#if>
 </#list>
 </#if>

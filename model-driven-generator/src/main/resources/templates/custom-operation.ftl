@@ -5,7 +5,7 @@
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case};
 
 <#if operation.intent?? && operation.intent?has_content>
-/** ${operation.intent} */
+/** ${javaComment(operation.intent)} */
 </#if>
 <#if !withBody>
 @FunctionalInterface
@@ -13,7 +13,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 public interface ${operationName?cap_first}${aggregate.name}Operation {
 
 <#if operationInput?? && operationInput.fields?has_content>
-    /** What the operation needs to do its job (model «${operationInput.name}»). */
+    /** What the operation needs to do its job (model «${javaComment(operationInput.name)}»). */
     record Input(<#list operationInput.fields as f>${jtype(f)} ${f.name}<#if !(f.basicType?? && f.basicType) && !(f.enumId?has_content) && !(f.type?? && f.type == "array") && !(f.holds!false)>Id</#if><#sep>, </#sep></#list>) {}
 
     /**

@@ -106,6 +106,7 @@ public class Deployer {
             command.addAll(List.of("-p", choice.name()));
         }
         log.accept("Modux: starting the system in Docker");
+        warnOnDevelopmentDefaults(output, target);
         command.addAll(List.of("-f", target.path("compose").asText(), "up", "-d", "--build"));
         shell.run(command, output, null);
         var urls = new ArrayList<String>();
@@ -115,6 +116,25 @@ public class Deployer {
     }
 
     // ─── The Compose project name ─────────────────────────────────────────────
+
+    /**
+     * A stack deployed somewhere other than this machine's {@code local} environment must not run on
+     * development secrets: today, Baton's development workflow client secret (when the agents' token
+     * comes from Baton's own Keycloak and .env does not set BATON_WORKFLOW_CLIENT_SECRET).
+     */
+    void warnOnDevelopmentDefaults(Path output, JsonNode target) throws IOException {
+        if ("local".equalsIgnoreCase(target.path("name").asText())) return;
+        var compose = output.resolve(target.path("compose").asText());
+        if (!Files.isRegularFile(compose) || !Files.readString(compose).contains("dev-workflow-agent-executor-secret")) return;
+        var env = output.resolve(".env");
+        var set = Files.isRegularFile(env) && Files.readAllLines(env).stream()
+                .anyMatch(l -> l.trim().startsWith("BATON_WORKFLOW_CLIENT_SECRET=") && l.trim().length() > "BATON_WORKFLOW_CLIENT_SECRET=".length());
+        if (!set) {
+            log.accept("Modux: WARNING — the workflow engine would use Baton's development client secret in '"
+                    + target.path("name").asText() + "': set BATON_WORKFLOW_CLIENT_SECRET (in .env or the environment)"
+                    + " to the secret of Baton's workflow-agent-executor client.");
+        }
+    }
 
     static final String PROJECT_LABEL = "com.docker.compose.project";
     static final String WORKING_DIR_LABEL = "com.docker.compose.project.working_dir";
@@ -256,12 +276,38 @@ public class Deployer {
         var secret = target.path("dbSecret").asText();
         try {
             shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret), output, null);
+            // a secret created by an older version may lack the login's key: added once, random
+            var existingAuth = shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret,
+                    "-o", "jsonpath={.data.auth}"), output, null);
+            if (existingAuth == null || existingAuth.isBlank()) {
+                var auth = HexFormat.of().formatHex(new SecureRandom().generateSeed(32));
+                shell.run(concat(kubectl, "-n", namespace, "patch", "secret", secret, "--type=merge", "-p",
+                        "{\"stringData\":{\"auth\":\"" + auth + "\"}}"), output, null);
+                log.accept("Modux: added the login's signing key to secret " + secret);
+            }
+            // the scaffold users' passwords (and any other key the target lists): added once, random
+            for (var key : target.path("secretKeys")) {
+                var existing = shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret,
+                        "-o", "jsonpath={.data." + key.asText().replace(".", "\\.") + "}"), output, null);
+                if (existing == null || existing.isBlank()) {
+                    var value = HexFormat.of().formatHex(new SecureRandom().generateSeed(18));
+                    shell.run(concat(kubectl, "-n", namespace, "patch", "secret", secret, "--type=merge", "-p",
+                            "{\"stringData\":{\"" + key.asText() + "\":\"" + value + "\"}}"), output, null);
+                    log.accept("Modux: added " + key.asText() + " to secret " + secret
+                            + " (read it with kubectl -n " + namespace + " get secret " + secret
+                            + " -o jsonpath={.data." + key.asText() + "} | base64 -d)");
+                }
+            }
         } catch (IOException missing) {
             var password = HexFormat.of().formatHex(new SecureRandom().generateSeed(18));
             // and the key that signs the system's single login when the model has no identity provider
             var auth = HexFormat.of().formatHex(new SecureRandom().generateSeed(32));
-            shell.run(concat(kubectl, "-n", namespace, "create", "secret", "generic", secret,
-                    "--from-literal=password=" + password, "--from-literal=auth=" + auth), output, null);
+            var create = new ArrayList<>(concat(kubectl, "-n", namespace, "create", "secret", "generic", secret,
+                    "--from-literal=password=" + password, "--from-literal=auth=" + auth));
+            for (var key : target.path("secretKeys")) {
+                create.add("--from-literal=" + key.asText() + "=" + HexFormat.of().formatHex(new SecureRandom().generateSeed(18)));
+            }
+            shell.run(create, output, null);
             log.accept("Modux: created secret " + secret);
         }
         contentSecrets(target, kubectl, namespace, output);

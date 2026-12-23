@@ -52,9 +52,11 @@ class RolePermissionsGenerationTest {
         generate(out);
 
         assertThat(file(out, "pedidos-app", "SecurityConfig.java"))
-                .contains(".withUsername(\"jefedeventas\")", ".roles(\"JEFE_DE_VENTAS\", \"Jefe de ventas\")")
+                // the local users' passwords are the machine's (ScaffoldUsers), never their names
+                .contains("ScaffoldUsers.add(users, env, \"jefedeventas\", \"JEFE_DE_VENTAS\", \"Jefe de ventas\")")
                 .contains(".withUsername(\"system\")", ".password(\"{noop}\" + systemPassword)")
-                .doesNotContain("{noop}system\"");
+                .doesNotContain("{noop}system\"")
+                .doesNotContain("ScaffoldUsers.add(users, env, \"system\"");
     }
 
     @Test
@@ -148,8 +150,9 @@ class RolePermissionsGenerationTest {
 
     private static String file(Path out, String within, String name) throws Exception {
         try (var files = Files.walk(out)) {
+            // role names are written as escaped Java string literals ('Jefe de ventas' as \'Jefe de ventas\')
             return Files.readString(files.filter(f -> f.endsWith(name) && f.toString().contains(within) && !f.toString().contains("idp-catalog"))
-                    .findFirst().orElseThrow());
+                    .findFirst().orElseThrow()).replace("\\'", "'");
         }
     }
 }

@@ -11,10 +11,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * The choices of a field that names a ${aggregateName} here (${fieldName}): the ${readModelName} this
- * context keeps of it, each shown by its ${labelAccessor}.
+ * The choices of a field that names a ${javaComment(aggregateName)} here (${javaComment(fieldName)}): the ${javaComment(readModelName)} this
+ * context keeps of it, each shown by its ${javaComment(labelAccessor)}.
  */
-@Service("${beanPrefix}IdOptionsSupplier")
+@Service("${jstr(beanPrefix)}IdOptionsSupplier")
 @RequiredArgsConstructor
 public class ${className}IdOptionsSupplier implements LookupOptionsSupplier {
 

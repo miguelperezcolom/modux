@@ -154,7 +154,7 @@ class WorkflowGenerationTest {
         var compose = Files.readString(output.resolve("docker-compose.yml"));
         assertThat(compose).contains("image: ${EC_ORCHESTRATOR_IMAGE:-miguelperezcolom/orchestrator-standalone-app:2.55.0}",
                 "WORKFLOW_DEFINITIONS_DIRS: /workflows", "./procesos/config:/config:ro",
-                "MODUX_SYSTEM_PASSWORD: ${MODUX_SYSTEM_PASSWORD:-sistema-local}", "CREATE DATABASE procesos",
+                "MODUX_SYSTEM_PASSWORD: ${MODUX_SYSTEM_PASSWORD:?MODUX_SYSTEM_PASSWORD is not set", "CREATE DATABASE procesos",
                 "modux.definitions: \"");   // a changed definition recreates the engine on deploy
         // the use case a step runs answers over REST, and the system identity may sign in
         try (Stream<Path> walk = Files.walk(output)) {
@@ -226,6 +226,12 @@ class WorkflowGenerationTest {
             assertThat(Files.readString(gateway)).contains("Path=/_forms/**");
             try (Stream<Path> walk = Files.walk(output.resolve("gateway"))) {
                 assertThat(walk.anyMatch(p -> p.getFileName().toString().equals("IdentityBridge.java"))).isTrue();
+            }
+            // judged on the path as the gateway routes it, however the request spells it
+            try (Stream<Path> walk = Files.walk(output.resolve("gateway"))) {
+                var bridge = Files.readString(walk.filter(p -> p.getFileName().toString().equals("IdentityBridge.java")).findFirst().orElseThrow());
+                assertThat(bridge).contains("return !isFormsPath(request.getRequestURI());", "URLDecoder.decode", "segment.equals(\"..\")")
+                        .doesNotContain("getRequestURI().startsWith(\"/_forms\")");
             }
         }
     }

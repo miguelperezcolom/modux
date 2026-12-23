@@ -146,11 +146,11 @@ public class ${usecase.className}UseCase {
 </#if>
 
 <#if usecase.allowedRoles?has_content>
-    @PreAuthorize("hasAnyRole(${usecase.allowedRoles?map(r -> "'" + r + "'")?join(", ")})")
+    @PreAuthorize("hasAnyRole(${jstr(usecase.allowedRoles?map(r -> "'" + r + "'")?join(", "))})")
     @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
 </#if>
 <#if usecase.cacheable?? && usecase.cacheable>
-    @Cacheable(value = "${usecase.name?lower_case}", <#if usecase.cacheTtlSeconds??>/* ttlSeconds=${usecase.cacheTtlSeconds} */</#if>)
+    @Cacheable(value = "${jstr(usecase.name?lower_case)}", <#if usecase.cacheTtlSeconds??>/* ttlSeconds=${javaComment(usecase.cacheTtlSeconds)} */</#if>)
 </#if>
 <#if usecaseTransactional>
     @Transactional
@@ -168,7 +168,7 @@ public class ${usecase.className}UseCase {
         var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .${step.keyMethod}(command.${step.keyField}())
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
-                        "${step.aggregate.name} " + command.${step.keyField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+                        "${jstr(step.aggregate.name)} " + command.${step.keyField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
 <#elseif step.type == "ReadAggregate" && step.aggregate??>
 <#if step.notThe??>
         if (String.valueOf(command.${step.idField}()).equals(String.valueOf(command.${step.notThe.field}()))) {
@@ -179,7 +179,7 @@ public class ${usecase.className}UseCase {
         var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
-                        "${step.aggregate.name} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+                        "${jstr(step.aggregate.name)} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
 <#elseif step.type == "CallAggregateOperation" && step.aggregate?? && step.create??>
         <#-- a CREATE operation is the aggregate's factory; the events it registers go out after the save -->
         var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
@@ -192,14 +192,14 @@ public class ${usecase.className}UseCase {
 <#elseif step.operation??>
         ${step.at?uncap_first}.${step.operation.name?uncap_first}(/* TODO: pass operation args */);
 <#else>
-        // TODO: call operation on ${step.at?uncap_first} (operationId not resolved)
+        // TODO: call operation on ${javaComment(step.at?uncap_first)} (operationId not resolved)
 </#if>
 <#elseif step.type == "SaveAggregate" && step.aggregate??>
 <#if step.create??>
         var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);
 </#if>
 <#if !step.aggregateLoaded?? || !step.aggregateLoaded>
-        ${step.aggregate.name} ${step.at?uncap_first} = null; // TODO: build ${step.aggregate.name} from command + gateway results
+        ${step.aggregate.name} ${step.at?uncap_first} = null; // TODO: build ${javaComment(step.aggregate.name)} from command + gateway results
 </#if>
 <#if (step.aggregate.invariants![])?has_content && (step.aggregateLoaded!false)>
         ${step.aggregate.name?uncap_first}Invariants.check(new ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Context(${step.at?uncap_first}));
@@ -207,18 +207,18 @@ public class ${usecase.className}UseCase {
         <#if step.savedIdVar??>var ${step.savedIdVar} = </#if>${step.aggregate.name?uncap_first}Repository.save(${step.at?uncap_first});
 <#elseif step.type == "CallGateway" && step.gateway??>
 <#if step.gatewayOperation??>
-        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.paramArgs??><#list step.paramArgs as a>${a.expr}<#sep>, </#sep></#list><#if step.argFields?? && step.argFields?has_content>, </#if></#if><#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>);
+        <#if step.responseVar??>var ${step.responseVar} = </#if>${step.gateway.className?uncap_first}Gateway.${step.gatewayOperation.name?uncap_first}(<#if step.paramArgs??><#list step.paramArgs as a>${a.expr}<#sep>, </#sep></#list><#if step.argFields?? && step.argFields?has_content>, </#if></#if><#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${javaComment(a.name)} */</#if><#sep>, </#sep></#list></#if>);
 <#else>
-        // TODO: call gateway ${step.gateway.className?uncap_first}Gateway (operation not resolved)
+        // TODO: call gateway ${javaComment(step.gateway.className?uncap_first)}Gateway (operation not resolved)
 </#if>
 <#elseif step.type == "PublishDomainEvent" && step.domainEvent??>
 <#if step.onlyIf??>
         if (${step.onlyIf}) {
 </#if>
 <#if step.integrationClass??>
-        ${step.integrationClass?uncap_first}Publisher.publish(new ${project.packageName}.${module.slug}.application.out.integration.${step.integrationClass}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>));
+        ${step.integrationClass?uncap_first}Publisher.publish(new ${project.packageName}.${module.slug}.application.out.integration.${step.integrationClass}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${javaComment(a.name)} */</#if><#sep>, </#sep></#list></#if>));
 <#else>
-        streamBridge.send("${step.topic}", new ${step.domainEvent.className}Event(<#if step.aggregateIdExpr??>String.valueOf(${step.aggregateIdExpr})<#else>null /* TODO: aggregateId */</#if><#if step.argFields??><#list step.argFields as a>, <#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if></#list></#if>));
+        streamBridge.send("${step.topic}", new ${step.domainEvent.className}Event(<#if step.aggregateIdExpr??>String.valueOf(${step.aggregateIdExpr})<#else>null /* TODO: aggregateId */</#if><#if step.argFields??><#list step.argFields as a>, <#if a.expr??>${a.expr}<#elseif a.matched>command.${javaComment(a.name)}()<#else>null /* TODO: ${javaComment(a.name)} */</#if></#list></#if>));
 </#if>
 <#if step.onlyIf??>
         }
@@ -228,12 +228,12 @@ public class ${usecase.className}UseCase {
 <#elseif step.type == "CallRemoteUseCase">
         <#if step.remote.hasResponse>var ${step.remote.var} = </#if>${step.remote.var}Client.call(new ${project.packageName}.${module.slug}.application.out.remote.${step.remote.className}Client.Request(<#list step.remote.request as f>${f.expr}<#sep>, </#sep></#list>));
 <#elseif step.type == "CallUseCase" && step.useCase??>
-        ${step.useCase.className?uncap_first}UseCase.handle(/* TODO: build ${step.useCase.className}Command */);
+        ${step.useCase.className?uncap_first}UseCase.handle(/* TODO: build ${javaComment(step.useCase.className)}Command */);
 <#elseif step.type == "ApplyModelMapping" && step.mapper??>
         var ${step.mapper.var} = ${step.mapper.mapperClass?uncap_first}Mapper.map(<#if step.mapper.sourceVar??>${step.mapper.sourceVar}<#else>new ${step.mapper.sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + step.mapper.sourceType)}(<#list step.mapper.args as a>${a}<#sep>, </#sep></#list>)</#if>);
 <#elseif step.type == "ApplyModelMapping">
 <#if step.modelMapping??>
-        // TODO: apply model mapping "${step.modelMapping.name}"
+        // TODO: apply model mapping "${javaComment(step.modelMapping.name)}"
 <#else>
         // TODO: apply model mapping (not resolved)
 </#if>
@@ -249,7 +249,7 @@ public class ${usecase.className}UseCase {
         steps.${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(command<#list (step.remoteParams![])?filter(r -> r.hasResponse) as r>, ${r.var}</#list>);
 </#if>
 <#else>
-        // TODO: implement step "${step.name}" (${step.type})
+        // TODO: implement step "${javaComment(step.name)}" (${javaComment(step.type)})
 </#if>
 </#list>
 <#else>
@@ -269,7 +269,7 @@ public class ${usecase.className}UseCase {
                 return false;
             }
         })) {
-            throw ${project.packageName}.application.BusinessRuleException.notFound("${usecase.name}: nothing found");
+            throw ${project.packageName}.application.BusinessRuleException.notFound("${jstr(usecase.name)}: nothing found");
         }
 </#if>
 <#if outputModel??>

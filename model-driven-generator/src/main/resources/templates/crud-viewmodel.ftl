@@ -102,7 +102,7 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
     ${constraint}
     </#list>
     <#if field.label?has_content>
-    @io.mateu.uidl.annotations.Label("${field.label}")
+    @io.mateu.uidl.annotations.Label("${jstr(field.label)}")
     </#if>
     <#if isGrid(field)>
     @InlineEditing
@@ -255,7 +255,7 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
 
     @Override
     public String toString() {
-        return id != null ? String.valueOf(<#if safeFields?has_content && !(parts[safeFields?first.name]??)>${safeFields?first.name}<#else>id</#if>) : "New ${aggregate.name}";
+        return id != null ? String.valueOf(<#if safeFields?has_content && !(parts[safeFields?first.name]??)>${safeFields?first.name}<#else>id</#if>) : "New ${jstr(aggregate.name)}";
     }
 
 }

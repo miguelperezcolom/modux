@@ -6,8 +6,8 @@ import ${queryService};
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
-/** How a ${aggregateName} named by ${fieldName} reads: its ${labelAccessor}, from the ${readModelName} this context keeps. */
-@Service("${beanPrefix}IdLabelSupplier")
+/** How a ${javaComment(aggregateName)} named by ${javaComment(fieldName)} reads: its ${javaComment(labelAccessor)}, from the ${javaComment(readModelName)} this context keeps. */
+@Service("${jstr(beanPrefix)}IdLabelSupplier")
 @RequiredArgsConstructor
 public class ${className}IdLabelSupplier implements LookupLabelSupplier {
 

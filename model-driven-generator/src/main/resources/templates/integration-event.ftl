@@ -19,7 +19,7 @@ package ${project.packageName}.${module.slug}.application.out.integration;
 </#if><#if hasDateTime>import java.time.LocalDateTime;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
 </#if>
-// topic: ${integrationEvent.topicName!""}
+// topic: ${javaComment(integrationEvent.topicName!"")}
 public record ${className}(
         int schemaVersion<#if payloadModel?? && payloadModel.fields?has_content>,
 <#list payloadModel.fields as field>
@@ -28,7 +28,7 @@ public record ${className}(
 </#if>
 ) {
 
-    /** The schema version this service currently emits for ${className}. */
+    /** The schema version this service currently emits for ${javaComment(className)}. */
     public static final int CURRENT_SCHEMA_VERSION = ${schemaVersion};
 
     /** Convenience constructor that stamps the current schema version. */

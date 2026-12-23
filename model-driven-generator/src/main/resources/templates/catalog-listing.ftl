@@ -11,7 +11,7 @@ import java.util.List;
 import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
-/** ${table.title} of the catalogue (read-only; the text box searches every column). */
+/** ${javaComment(table.title)} of the catalogue (read-only; the text box searches every column). */
 @Service
 @Scope("prototype")
 @Title("${table.title?j_string}")
@@ -31,7 +31,7 @@ public class ${table.className} extends Crud<${table.className}.Row, ${table.cla
         }
     }
 
-    private static final List<Row> ROWS = CatalogData.rows("${table.id}", ${table.columns?size}).stream().map(Row::of).toList();
+    private static final List<Row> ROWS = CatalogData.rows("${jstr(table.id)}", ${table.columns?size}).stream().map(Row::of).toList();
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
@@ -54,6 +54,6 @@ public class ${table.className} extends Crud<${table.className}.Row, ${table.cla
     @Override public void deleteAllById(List<String> selectedIds, HttpRequest httpRequest) { throw readOnlyListing(); }
 
     private static UnsupportedOperationException readOnlyListing() {
-        return new UnsupportedOperationException("${table.className} is a read-only listing");
+        return new UnsupportedOperationException("${jstr(table.className)} is a read-only listing");
     }
 }

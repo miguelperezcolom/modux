@@ -73,7 +73,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 </#assign>
 <#list (rowLookups!{})?keys as f>
 <#if rowMethod?contains("(" + f + "Labels")>
-    /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
+    /** {@code ${javaComment(f)}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
 </#if>
 </#list>
@@ -217,7 +217,7 @@ import java.util.Optional;
 
 /**
  * Read side over plain JDBC: filtering and pagination happen in SQL — the table is
- * never loaded into memory. The write side stays JPA (see ${aggregate.name}DBRepository).
+ * never loaded into memory. The write side stays JPA (see ${javaComment(aggregate.name)}DBRepository).
  */
 @Service
 @RequiredArgsConstructor
@@ -253,7 +253,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 </#assign>
 <#list (rowLookups!{})?keys as f>
 <#if rowMethod?contains("(" + f + "Labels")>
-    /** {@code ${f}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
+    /** {@code ${javaComment(f)}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
     final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
 </#if>
 </#list>
@@ -266,7 +266,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id")))} AS varchar) FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
                 (rs, n) -> rs.getString(1), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst().orElse("Unknown");
     }
@@ -279,7 +279,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT id${selectColumns(columnFields)}${versionColumn} FROM ${aggregate.tableName}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                "SELECT id${jstr(selectColumns(columnFields))}${jstr(versionColumn)} FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
                 (rs, n) -> toDto(rs), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst();
     }
@@ -291,19 +291,19 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     <#if field.children!false>
                 ${field.childClass}.toJson(${field.name}Rows.findByParentIdOrderByLineNoAsc(rs.getLong("id")))<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
-                rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Integer.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
-                rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>
+                rs.getBigDecimal("${jstr(field.columnName)}")<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "bool">
-                rs.getObject("${field.columnName}", Boolean.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Boolean.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "date">
-                rs.getObject("${field.columnName}", java.time.LocalDate.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "time">
-                rs.getObject("${field.columnName}", java.time.LocalTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "datetime">
-                rs.getObject("${field.columnName}", java.time.LocalDateTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)<#sep>,</#sep>
     <#else>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
     </#if>
 </#list><#if aggregate.versioned!false>,
                 rs.getObject("row_version", Long.class)</#if>
@@ -364,7 +364,7 @@ ${rowMethod}
             orderBy = match.orderBy();
             orderParams = match.orderParams();
 <#elseif searchFields?has_content>
-            where.append(" WHERE (<#list searchFields as f>lower(CAST(${f.columnName} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
+            where.append(" WHERE (<#list searchFields as f>lower(CAST(${jstr(f.columnName)} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
 <#list searchFields as f>
             params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
 </#list>
@@ -376,7 +376,7 @@ ${rowMethod}
 <#if guarded>
         scopeCondition(where, params);
 </#if>
-        var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${aggregate.tableName}" + where,
+        var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${jstr(aggregate.tableName)}" + where,
                 Integer.class, params.toArray());
 <#if search??>
         params.addAll(orderParams);
@@ -384,7 +384,7 @@ ${rowMethod}
         params.add(pageable.size());
         params.add((long) pageable.page() * pageable.size());
         var rows = jdbc.query(
-                "SELECT id${selectColumns(visibleFields)} FROM ${aggregate.tableName}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
+                "SELECT id${jstr(selectColumns(visibleFields))} FROM ${jstr(aggregate.tableName)}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
                 (rs, n) -> toRow(rs), params.toArray());
         return new ListingData<>(new Page<>(
                 searchText,
@@ -410,7 +410,7 @@ ${rowMethod}
             where.append("1 = 0");
             return;
         }
-        where.append("${aggregate.scope.column} IN (")
+        where.append("${jstr(aggregate.scope.column)} IN (")
                 .append(String.join(", ", java.util.Collections.nCopies(visible.size(), "?"))).append(")");
         params.addAll(visible);
     }

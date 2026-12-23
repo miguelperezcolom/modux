@@ -45,6 +45,16 @@ public abstract class BaseE2eTest {
         return browser.newPage();
     }
 
+    /** A scaffold user's password: the machine's, from the system's .env (source it before running the suite). */
+    protected static String password(String variable) {
+        var value = System.getenv(variable);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(variable + " is not set: run the suite with the system's .env loaded"
+                    + " (set -a; . ../.env; set +a)");
+        }
+        return value;
+    }
+
     /**
      * Spring's form login, only if the login page shows (apps may boot open in dev).
      * After submitting, waits for the app to render something back.
@@ -78,7 +88,7 @@ public abstract class BaseE2eTest {
     /**
      * Navigates to the app and logs in, landing BACK on the app path.
 <#if idp??>
-     * The model authenticates against ${idp.name}: the Mateu frontend (keycloak.js)
+     * The model authenticates against ${javaComment(idp.name)}: the Mateu frontend (keycloak.js)
      * redirects to the IdP — this waits for that redirect, logs in with the dev
      * keycloak's admin/admin and comes back to the app.
 <#else>
@@ -95,7 +105,7 @@ public abstract class BaseE2eTest {
         }
         if (page.url().contains("/realms/")) {
             page.locator("input[name='username'], #username").first().fill("admin");
-            page.locator("input[name='password'], #password").first().fill("admin");
+            page.locator("input[name='password'], #password").first().fill(password("MODUX_USER_ADMIN_PASSWORD"));
             page.locator("button[type='submit'], input[type='submit'], #kc-login").first().click();
             for (int i = 0; i < 15 && !page.url().startsWith(appUrl); i++) {
                 page.waitForTimeout(1000);

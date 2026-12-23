@@ -6,44 +6,45 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 
-/** Calls ${remote.className} on <#if remote.external!false>the external system </#if>${remote.service}: POST ${remote.path} at ${r"${"}${remote.urlProperty}${r"}"}. */
+/** Calls ${javaComment(remote.className)} on <#if remote.external!false>the external system </#if>${javaComment(remote.service)}: POST ${javaComment(remote.path)} at ${r"${"}${javaComment(remote.urlProperty)}${r"}"}. */
 @Component
 public class ${remote.className}RestClient implements ${remote.className}Client {
 
     final RestClient http;
 
-    public ${remote.className}RestClient(@Value("${r"${"}${remote.urlProperty}:${remote.defaultUrl}${r"}"}") String baseUrl) {
+<#assign propagate = (propagateIdentity!false) && !(remote.external!false)>
+    public ${remote.className}RestClient(@Value("${r"${"}${jstr(remote.urlProperty)}:${jstr(remote.defaultUrl)}${r"}"}") String baseUrl<#if propagate>,
+            org.springframework.core.env.Environment env</#if>) {
+<#if propagate>
+        var identity = new IdentityPropagation(env, <#if scopeHeader??>"${scopeHeader?j_string}"<#else>null</#if>);
+</#if>
         // buffered: the body goes with its Content-Length, not chunked — not every server takes chunks
         this.http = RestClient.builder().baseUrl(baseUrl)
                 .requestFactory(new org.springframework.http.client.BufferingClientHttpRequestFactory(
                         new org.springframework.http.client.SimpleClientHttpRequestFactory()))
-                // the person who asked, on the other side too: its roles decide there as well
+<#if propagate>
+                // the person who asked, on the other side too: its roles decide there as well — their
+                // identity travels (IdentityPropagation), never their cookies or passwords
                 .requestInterceptor((request, body, execution) -> {
-                    if (org.springframework.web.context.request.RequestContextHolder.getRequestAttributes()
-                            instanceof org.springframework.web.context.request.ServletRequestAttributes attributes) {
-                        var incoming = attributes.getRequest();
-                        for (var header : java.util.List.of("Authorization", "Cookie")) {
-                            var value = incoming.getHeader(header);
-                            if (value != null && request.getHeaders().getFirst(header) == null) {
-                                request.getHeaders().set(header, value);
-                            }
-                        }
-                    }
+                    identity.apply(request.getHeaders());
                     return execution.execute(request, body);
                 })
+<#elseif remote.external!false>
+                // an external system: nothing of the caller's credentials travels to it
+</#if>
                 .build();
     }
 
     @Override
 <#if remote.hasResponse>
     public Response call(Request request) {
-        return http.post().uri("${remote.path}").body(request).retrieve()
+        return http.post().uri("${jstr(remote.path)}").body(request).retrieve()
                 .onStatus(status -> status.is4xxClientError(), (req, res) -> { throw rejected(res); })
                 .body(Response.class);
     }
 <#else>
     public void call(Request request) {
-        http.post().uri("${remote.path}").body(request).retrieve()
+        http.post().uri("${jstr(remote.path)}").body(request).retrieve()
                 .onStatus(status -> status.is4xxClientError(), (req, res) -> { throw rejected(res); })
                 .toBodilessEntity();
     }
@@ -58,7 +59,7 @@ public class ${remote.className}RestClient implements ${remote.className}Client 
         var body = org.springframework.util.StreamUtils.copyToString(response.getBody(), java.nio.charset.StandardCharsets.UTF_8);
         var detail = java.util.regex.Pattern.compile("\"detail\"\\s*:\\s*\"((?:[^\"\\\\]|\\\\.)*)\"").matcher(body);
         var message = detail.find() ? unescape(detail.group(1))
-                : body.isBlank() ? "${remote.service} <#if uiEs>rechazó la petición<#else>rejected the request</#if> (" + response.getStatusCode().value() + ")" : body;
+                : body.isBlank() ? "${jstr(remote.service)} <#if uiEs>rechazó la petición<#else>rejected the request</#if> (" + response.getStatusCode().value() + ")" : body;
         return switch (response.getStatusCode().value()) {
             case 404 -> ${project.packageName}.application.BusinessRuleException.notFound(message);
             case 409 -> ${project.packageName}.application.BusinessRuleException.conflict(message);

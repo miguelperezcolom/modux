@@ -5,8 +5,8 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface ${aggregate.name}EntityRepository extends JpaRepository<${aggregate.name}Entity, Long> {
 <#list (aggregate.rangeQueries![]) as range>
 
-    /** The rows whose «${range.name}» shares a day with [from, to] (an empty end of a row is open). */
-    @org.springframework.data.jpa.repository.Query("select e from ${aggregate.name}Entity e where (e.${range.name}From is null or e.${range.name}From <= :to) and (e.${range.name}To is null or e.${range.name}To >= :from)")
+    /** The rows whose «${javaComment(range.name)}» shares a day with [from, to] (an empty end of a row is open). */
+    @org.springframework.data.jpa.repository.Query("select e from ${jstr(aggregate.name)}Entity e where (e.${jstr(range.name)}From is null or e.${jstr(range.name)}From <= :to) and (e.${jstr(range.name)}To is null or e.${jstr(range.name)}To >= :from)")
     java.util.List<${aggregate.name}Entity> findOverlapping${range.Name}(@org.springframework.data.repository.query.Param("from") java.time.LocalDate from,
             @org.springframework.data.repository.query.Param("to") java.time.LocalDate to);
 </#list>
@@ -22,7 +22,7 @@ public interface ${aggregate.name}EntityRepository extends JpaRepository<${aggre
 <#if aggregate.codeTable??>
 
     /** The active codes, in their sequence (a row whose «active» was never set counts as active). */
-    @org.springframework.data.jpa.repository.Query("select e from ${aggregate.name}Entity e where (e.active is null or e.active = true)<#if aggregate.codeTable.scoped> and e.scopeId = :scopeId</#if> order by e.sequence asc nulls last, e.code asc")
+    @org.springframework.data.jpa.repository.Query("select e from ${jstr(aggregate.name)}Entity e where (e.active is null or e.active = true)<#if aggregate.codeTable.scoped> and e.scopeId = :scopeId</#if> order by e.sequence asc nulls last, e.code asc")
     java.util.List<${aggregate.name}Entity> findLov(<#if aggregate.codeTable.scoped>@org.springframework.data.repository.query.Param("scopeId") String scopeId</#if>);
 </#if>
 <#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>

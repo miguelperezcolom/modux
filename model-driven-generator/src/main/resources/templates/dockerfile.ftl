@@ -7,9 +7,10 @@
 
 FROM eclipse-temurin:${java}-jre
 WORKDIR /app
-RUN groupadd --system app && useradd --system --gid app app
+# a fixed, numeric non-root user: Kubernetes checks runAsNonRoot against it (runAsUser 10001)
+RUN groupadd --system --gid 10001 app && useradd --system --uid 10001 --gid app --no-create-home app
 COPY ${slug}-app/target/*.jar /app/app.jar
-USER app
+USER 10001:10001
 EXPOSE ${(service.port!8080)?c}
 ENV JAVA_OPTS=""
 ENTRYPOINT ["sh", "-c", "java $JAVA_OPTS -jar /app/app.jar"]

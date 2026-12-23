@@ -1,7 +1,16 @@
 modux desplegado.
 
   UI:    kubectl port-forward svc/{{ include "modux.fullname" . }} {{ .Values.service.port }}:{{ .Values.service.port }}
-         → http://localhost:{{ .Values.service.port }}
+         → http://localhost:{{ .Values.service.port }} (la API del editor pide el token: atributo token,
+           #token=… en la URL de la página que lo aloja, o tecleado cuando lo pide)
+  Token: kubectl -n {{ .Release.Namespace }} get secret {{ include "modux.editorSecretName" . }} -o jsonpath='{.data.token}' | base64 -d
   Store: {{ if .Values.postgresql.enabled }}PostgreSQL embebido ({{ .Release.Name }}-postgresql){{ else }}{{ .Values.externalDatabase.jdbcUrl }}{{ end }}
 
 El primer arranque siembra el catálogo con un repositorio DATABASE apuntando a la BD.
+La API del editor exige el token (X-Modux-Token); /session no lo entrega en un despliegue.
+{{- if eq (include "modux.dbPasswordIsLegacyDefault" .) "true" }}
+
+WARNING: this release still uses the database password the chart used to ship ("modux"). It was kept
+so the database keeps working; rotate it as the upgrade notes explain:
+https://modux.mateu.io/reference/upgrading/#the-helm-chart
+{{- end }}

@@ -931,7 +931,6 @@ public final class ComponentTreeJava {
     }
 
     private static String q(String s) {
-        return '"' + s.replace("\\", "\\\\").replace("\"", "\\\"")
-                .replace("\r", "\\r").replace("\n", "\\n").replace("\t", "\\t") + '"';
+        return TemplateEscapes.javaStringLiteral(s);
     }
 }

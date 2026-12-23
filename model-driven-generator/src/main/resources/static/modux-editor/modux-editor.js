@@ -1,7 +1,7 @@
-import { t as l, L as Jt, a as Gi, n as j, b as ae, M as kr, i as Cr, p as Sr, r as $r, l as Gn, c as Il, d as bl, w as Ar, s as Er, f as _r, h as Pt } from "./ide-fs-3vKlOdFE.js";
-import { e as dy, g as gy } from "./ide-fs-3vKlOdFE.js";
+import { t as l, L as Jt, a as Gi, n as j, b as ae, M as Cr, i as Sr, p as $r, r as Ar, l as Gn, c as bl, d as xl, w as Er, s as _r, f as zr, h as Pt } from "./ide-fs-3vKlOdFE.js";
+import { e as uy, g as my } from "./ide-fs-3vKlOdFE.js";
 const Vi = 34, Qe = 10;
-function xl(e, t = 24) {
+function kl(e, t = 24) {
   const i = new Map(e.map((o) => [o.id, { x: o.x, y: o.y }]));
   for (let o = 0; o < 80; o++) {
     let s = !1;
@@ -26,7 +26,7 @@ function xl(e, t = 24) {
   }
   return n;
 }
-function kl(e, t = { w: 160, h: 90 }) {
+function Cl(e, t = { w: 160, h: 90 }) {
   let i = t.w, n = t.h;
   for (const o of e)
     i = Math.max(i, 2 * (Math.abs(o.dx) + o.w / 2 + Qe)), n = Math.max(
@@ -38,7 +38,7 @@ function kl(e, t = { w: 160, h: 90 }) {
     );
   return { w: i, h: n };
 }
-function ny(e, t, i) {
+function ay(e, t, i) {
   let n = t.w / 2, o = t.w / 2, s = t.h / 2, a = t.h / 2;
   for (const c of i)
     n = Math.max(n, -c.dx + c.w / 2 + Qe), o = Math.max(o, c.dx + c.w / 2 + Qe), s = Math.max(s, -c.dy + c.h / 2 + Vi), a = Math.max(a, c.dy + c.h / 2 + Qe);
@@ -66,7 +66,7 @@ function ni(e) {
   }
   return { nodes: e, edges: {}, sizes: {} };
 }
-const Ps = 250, gt = 30, Zt = 6, Cl = 16, Ti = 190, Sl = 60, $l = 170, un = 44;
+const Ts = 250, gt = 30, Zt = 6, Sl = 16, Ti = 190, $l = 60, Al = 170, un = 44;
 function Vn(e, t, i) {
   return t.id ? `menu:${e}:id:${t.id}` : `menu:${e}:p:${i.join(">")}`;
 }
@@ -83,7 +83,7 @@ function Hn(e) {
   };
   return i(e.menuItems ?? [], [], 0), t;
 }
-function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
+function El(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   var S, R, P, Y;
   const o = [], s = [], a = e.uiApps ?? [], c = e.pages ?? [], r = (b) => {
     var $;
@@ -102,7 +102,7 @@ function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
       label: b.title || b.name,
       x: I.x,
       y: I.y,
-      w: Ps,
+      w: Ts,
       h: A,
       kind: "ui-app",
       symbol: B === "ORCHESTRATOR" || B === "VIEW_EDITOR" ? "process" : "component",
@@ -170,13 +170,13 @@ function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
     });
     let ee = I.y + A / 2 + Qe + gt / 2;
     for (const { entry: V, path: ge, depth: le } of T ? $ : []) {
-      const F = Vn(b.id, V, ge), $e = le * Cl;
+      const F = Vn(b.id, V, ge), $e = le * Sl;
       if (o.push({
         id: F,
         label: V.label,
         x: I.x + $e / 2,
         y: ee,
-        w: Ps - Qe * 2 - $e,
+        w: Ts - Qe * 2 - $e,
         h: gt,
         // a parent entry is a pure grouper: it offers no handles and takes no target
         kind: (R = V.children) != null && R.length ? "menu-group" : "menu-item",
@@ -254,7 +254,7 @@ function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
     return (($ = c.find((T) => T.id === b)) == null ? void 0 : $.name) ?? b;
   };
   for (const b of c) {
-    const $ = t[b.id] ?? { x: 640, y: f }, T = b.type === "WIZARD" ? b.wizardSteps ?? [] : [], A = n || i.has(b.id), K = Sl, I = A ? T.length * (gt + Zt) : 0;
+    const $ = t[b.id] ?? { x: 640, y: f }, T = b.type === "WIZARD" ? b.wizardSteps ?? [] : [], A = n || i.has(b.id), K = $l, I = A ? T.length * (gt + Zt) : 0;
     f = $.y + K + I + 90, o.push({
       id: b.id,
       label: b.name,
@@ -479,7 +479,7 @@ function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
       label: $.label,
       x: T.x,
       y: T.y,
-      w: $l,
+      w: Al,
       h: un,
       kind: $.kind,
       symbol: $.symbol,
@@ -627,7 +627,7 @@ function Al(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
       });
   }), { nodes: o, edges: s };
 }
-const Ts = 188, Os = 34, Bs = 10, mn = 24, Ds = 6;
+const Os = 188, Bs = 34, Ds = 10, mn = 24, Rs = 6;
 function Wt(e, t) {
   return `fld:${e}:${t}`;
 }
@@ -635,19 +635,19 @@ function bi(e) {
   const t = /^fld:([^:]+):(.+)$/.exec(e);
   return t ? { modelId: t[1], fieldId: t[2] } : null;
 }
-function El(e, t) {
+function _l(e, t) {
   const i = [], n = [], o = e.models ?? [], s = e.modelMappings ?? [], a = (f) => {
     var y;
     return ((y = o.find((x) => x.id === f)) == null ? void 0 : y.name) ?? f ?? "?";
   };
   o.forEach((f, y) => {
-    const x = t[f.id] ?? { x: 200 + y % 5 * 260, y: 160 + Math.floor(y / 5) * 220 }, k = f.fields ?? [], w = Os + (k.length ? k.length * mn + (k.length - 1) * Ds : 10) + Bs;
+    const x = t[f.id] ?? { x: 200 + y % 5 * 260, y: 160 + Math.floor(y / 5) * 220 }, k = f.fields ?? [], w = Bs + (k.length ? k.length * mn + (k.length - 1) * Rs : 10) + Ds;
     i.push({
       id: f.id,
       label: f.name,
       x: x.x,
       y: x.y,
-      w: Ts,
+      w: Os,
       h: w,
       kind: "model",
       symbol: "readmodel",
@@ -661,8 +661,8 @@ function El(e, t) {
         id: Wt(f.id, d.id),
         label: d.name,
         x: x.x,
-        y: x.y - w / 2 + Os + u * (mn + Ds) + mn / 2,
-        w: Ts - 2 * Bs,
+        y: x.y - w / 2 + Bs + u * (mn + Rs) + mn / 2,
+        w: Os - 2 * Ds,
         h: mn,
         kind: "model-field",
         fill: "#faf5ff",
@@ -813,21 +813,21 @@ function El(e, t) {
       }
   return { nodes: i, edges: n };
 }
-function _l(e) {
+function zl(e) {
   return e.gitUrl ? l("views.contextMap.livesAt", { where: `${e.gitUrl}${e.branch ? ` (${e.branch})` : ""}` }) : e.path ? l("views.contextMap.livesAt", { where: e.path }) : l("views.contextMap.livesNowhere");
 }
-function Rs(e, t) {
+function Ns(e, t) {
   var o;
   const i = t.typeKind === "primitive" ? t.typeRef || l("views.aggregates.defaultPrimitive") : ((o = [...e.valueObjects ?? [], ...e.entities ?? [], ...e.aggregates ?? []].find(
     (s) => s.id === t.typeRef
   )) == null ? void 0 : o.name) ?? l("views.placeholder.type"), n = t.collection ? `[${i}]` : i;
   return { id: t.id, name: `${t.name}${t.required ? " ∗" : ""} : ${n}`, kind: "field" };
 }
-const zl = {
+const Ml = {
   CORE: "#fef3c7",
   SUPPORTING: "#e0e7ff",
   GENERIC: "#f1f5f9"
-}, Ns = {
+}, Ls = {
   PARTNERSHIP: "P",
   SHARED_KERNEL: "SK",
   CUSTOMER_SUPPLIER: "C/S",
@@ -836,7 +836,7 @@ const zl = {
   ANTI_CORRUPTION_LAYER: "ACL",
   PUBLISHED_LANGUAGE: "PL",
   SEPARATE_WAYS: "SW"
-}, Ml = {
+}, Pl = {
   OK: "#16a34a",
   MISSING_RELATION: "#f59e0b",
   REVERSED: "#d97706",
@@ -849,7 +849,7 @@ function oi(e, t) {
 function si(e, t) {
   return `apiop:${e}@${t}`;
 }
-function zr(e, t) {
+function Mr(e, t) {
   const i = new Map((e.apis ?? []).map((n) => [n.id, n]));
   return (e.apiImplementations ?? []).filter((n) => n.boundedContextId === t && i.has(n.apiId)).map((n) => ({
     id: oi(n.apiId, n.boundedContextId),
@@ -857,19 +857,19 @@ function zr(e, t) {
     kind: "api-impl"
   }));
 }
-function Pl(e, t) {
+function Tl(e, t) {
   const i = t.targetApiId ? (e.apis ?? []).find((n) => n.id === t.targetApiId) : void 0;
   return (i == null ? void 0 : i.operations) ?? [];
 }
-const Tl = 108, Ls = 32, Ol = 240;
-function Fs(e) {
+const Ol = 108, Fs = 32, Bl = 240;
+function Us(e) {
   const t = Math.ceil(e.length * 7.6) + 26;
-  return Math.min(Ol, Math.max(Tl + 12, t));
-}
-function Bl(e, t) {
-  return `rel:${e}->${t}`;
+  return Math.min(Bl, Math.max(Ol + 12, t));
 }
 function Dl(e, t) {
+  return `rel:${e}->${t}`;
+}
+function Rl(e, t) {
   const i = new Set(e.externalSystems.map((n) => n.id));
   return t.sourceId === t.targetId ? "INTERNAL" : i.has(t.sourceId) || i.has(t.targetId) ? "EXTERNAL" : e.relations.some(
     (n) => n.sourceId === t.sourceId && n.targetId === t.targetId && n.declared
@@ -877,7 +877,7 @@ function Dl(e, t) {
     (n) => n.sourceId === t.targetId && n.targetId === t.sourceId && n.declared
   ) ? "REVERSED" : "MISSING_RELATION";
 }
-function cs(e, t = "unified") {
+function ls(e, t = "unified") {
   const i = /* @__PURE__ */ new Map();
   if (t === "distribution") {
     for (const o of e.boundedContexts) {
@@ -899,7 +899,7 @@ function cs(e, t = "unified") {
   };
   for (const o of e.boundedContexts) {
     for (const s of Hi(e, o)) i.set(s.id, o.id);
-    for (const s of zr(e, o.id)) {
+    for (const s of Mr(e, o.id)) {
       i.set(s.id, o.id);
       const a = /^apiimpl:(.+)@(.+)$/.exec(s.id);
       a && n(a[1], a[2], s.id);
@@ -931,7 +931,7 @@ function cs(e, t = "unified") {
   for (const o of e.mockups ?? []) {
     const s = (a, c) => {
       for (const r of a ?? []) {
-        const g = Mr(o.id, r.id);
+        const g = Pr(o.id, r.id);
         i.set(g, c ?? o.id), s(r.children, g);
       }
     };
@@ -939,8 +939,8 @@ function cs(e, t = "unified") {
   }
   return i;
 }
-function Rl(e, t = "unified") {
-  const i = cs(e, t);
+function Nl(e, t = "unified") {
+  const i = ls(e, t);
   for (const n of e.apiImplementations ?? []) {
     const o = (e.apis ?? []).find((s) => s.id === n.apiId);
     o != null && o.publishedByExternalSystemId || i.has(n.apiId) || i.set(n.apiId, n.boundedContextId);
@@ -956,7 +956,7 @@ function Nt(e, t) {
     y: 340 + 240 * Math.sin(i)
   };
 }
-const Us = { symbol: "flow", fill: "#f3e8ff", stroke: "#7e22ce" }, fo = {
+const qs = { symbol: "flow", fill: "#f3e8ff", stroke: "#7e22ce" }, ho = {
   aggregate: { symbol: "aggregate", fill: "#f5f3ff", stroke: "#8b5cf6" },
   entity: { symbol: "entity", fill: "#f0fdfa", stroke: "#14b8a6" },
   "value-object": { symbol: "value-object", fill: "#faf5ff", stroke: "#a855f7" },
@@ -995,7 +995,7 @@ const Us = { symbol: "flow", fill: "#f3e8ff", stroke: "#7e22ce" }, fo = {
   "model-field": { symbol: "field", fill: "#faf5ff", stroke: "#a78bfa" },
   component: { symbol: "component", fill: "#f0f9ff", stroke: "#0ea5e9" },
   module: { symbol: "component", fill: "#ffffff", stroke: "#334155" }
-}, Nl = {
+}, Ll = {
   aggregate: "views.contextMap.child.aggregate",
   entity: "views.contextMap.child.entity",
   "value-object": "views.contextMap.child.valueObject",
@@ -1035,29 +1035,29 @@ const Us = { symbol: "flow", fill: "#f3e8ff", stroke: "#7e22ce" }, fo = {
   component: "views.contextMap.child.component",
   module: "views.contextMap.child.module"
 };
-function Mr(e, t) {
+function Pr(e, t) {
   return `cmp:${e}:${t}`;
 }
-function Ll(e) {
+function Fl(e) {
   const t = /^cmp:([^:]+):(.+)$/.exec(e);
   return t ? { mockupId: t[1], componentId: t[2] } : null;
 }
-function Pr(e, t) {
+function Tr(e, t) {
   for (const i of e ?? []) {
     if (i.id === t) return i;
-    const n = Pr(i.children, t);
+    const n = Tr(i.children, t);
     if (n) return n;
   }
   return null;
 }
-function Fl(e) {
+function Ul(e) {
   const t = e.toLowerCase();
   return t.includes("button") ? { symbol: "usecase", badge: l("views.contextMap.component.button") } : t.includes("field") ? { symbol: "field", badge: l("views.aggregates.fieldBadge") } : t === "tab" ? { symbol: "component", badge: l("views.contextMap.component.tab") } : t.includes("tab") ? { symbol: "component", badge: l("views.contextMap.component.tabs") } : t.includes("grid") || t.includes("table") || t.includes("list") || t.includes("crud") ? { symbol: "readmodel", badge: l("views.contextMap.component.listing") } : t.includes("text") || t === "label" || t.includes("html") ? { symbol: "note", badge: l("views.contextMap.component.text") } : t.includes("layout") || t.includes("section") || t.includes("card") || t.includes("panel") ? { symbol: "component", badge: "LAYOUT" } : { symbol: "component", badge: e.toUpperCase() };
 }
-function qs(e, t) {
-  const i = Fl(t.kind);
+function js(e, t) {
+  const i = Ul(t.kind);
   return {
-    id: Mr(e, t.id),
+    id: Pr(e, t.id),
     name: t.title || t.label || t.text || t.kind,
     kind: "component",
     symbol: i.symbol,
@@ -1101,7 +1101,7 @@ function Hi(e, t) {
     ...(e.uiApps ?? []).filter((i) => (t.uiAppIds ?? []).includes(i.id)).map((i) => ({ id: i.id, name: i.name, kind: "ui-app" }))
   ];
 }
-const Ul = {
+const ql = {
   association: {},
   composition: { markerStart: "diamond" },
   aggregation: { markerStart: "diamond-hollow" },
@@ -1113,7 +1113,7 @@ const Ul = {
   influence: { markerEnd: "open-arrow", dashArray: "2 3" },
   triggering: { markerEnd: "arrow" },
   flow: { markerEnd: "arrow", dashArray: "6 4" }
-}, ql = {
+}, jl = {
   association: "views.archimate.association",
   composition: "views.archimate.composition",
   aggregation: "views.archimate.aggregation",
@@ -1125,13 +1125,13 @@ const Ul = {
   influence: "views.archimate.influence",
   triggering: "views.archimate.triggering",
   flow: "views.archimate.flow"
-}, Tr = Object.defineProperties(
+}, Or = Object.defineProperties(
   {},
   Object.fromEntries(
-    Object.entries(ql).map(([e, t]) => [e, { get: () => l(t), enumerable: !0 }])
+    Object.entries(jl).map(([e, t]) => [e, { get: () => l(t), enumerable: !0 }])
   )
 );
-function jl(e, t) {
+function Gl(e, t) {
   if (!t) return /* @__PURE__ */ new Set();
   const i = new Set(t), n = new Set([
     ...(e.aggregates ?? []).map((o) => o.modelId),
@@ -1141,7 +1141,7 @@ function jl(e, t) {
     (e.models ?? []).map((o) => o.id).filter((o) => i.has(o) && !n.has(o))
   );
 }
-function Gl(e, t) {
+function Vl(e, t) {
   var g;
   const i = new Set((e.models ?? []).map((m) => m.id));
   if (!i.size) return t;
@@ -1158,14 +1158,14 @@ function Gl(e, t) {
     ...r ? { expanded: r } : {}
   };
 }
-function Vl(e, t, i = {}, n = /* @__PURE__ */ new Set(), o = !1, s, a = /* @__PURE__ */ new Set()) {
-  return Or(e, t, "unified", i, n, o, s, a);
+function Hl(e, t, i = {}, n = /* @__PURE__ */ new Set(), o = !1, s, a = /* @__PURE__ */ new Set()) {
+  return Br(e, t, "unified", i, n, o, s, a);
 }
-function js(e, t, i = {}, n = /* @__PURE__ */ new Set(), o = !1, s) {
-  return Or(e, t, "distribution", i, n, o, s);
+function Gs(e, t, i = {}, n = /* @__PURE__ */ new Set(), o = !1, s) {
+  return Br(e, t, "distribution", i, n, o, s);
 }
-function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @__PURE__ */ new Set()) {
-  var zs, Ms;
+function Br(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @__PURE__ */ new Set()) {
+  var Ms, Ps;
   const r = i === "distribution";
   if (s) {
     const p = new Set(o);
@@ -1218,7 +1218,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         ];
       case "boundedContext": {
         const z = e.boundedContexts.find((O) => O.id === p);
-        return z ? [...zr(e, p), ...Hi(e, z)] : [];
+        return z ? [...Mr(e, p), ...Hi(e, z)] : [];
       }
       case "external-system": {
         const z = e.externalSystems.find((O) => O.id === p);
@@ -1246,7 +1246,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
           return `${X.name}(${Se})${Q ? ` : ${Q}` : ""}`;
         };
         return [
-          ...((z == null ? void 0 : z.fields) ?? []).map((X) => Rs(e, X)),
+          ...((z == null ? void 0 : z.fields) ?? []).map((X) => Ns(e, X)),
           ...((z == null ? void 0 : z.operations) ?? []).map((X) => ({ id: X.id, name: O(X), kind: "operation" })),
           ...((z == null ? void 0 : z.invariants) ?? []).map((X) => ({ id: X.id, name: X.name, kind: "invariant" })),
           ...(e.valueObjects ?? []).filter((X) => X.aggregateId === p && !v.has(X.id)).map((X) => ({ id: X.id, name: X.name, kind: "value-object" })),
@@ -1256,7 +1256,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       case "entity": {
         const z = (e.entities ?? []).find((O) => O.id === p);
         return [
-          ...((z == null ? void 0 : z.fields) ?? []).map((O) => Rs(e, O)),
+          ...((z == null ? void 0 : z.fields) ?? []).map((O) => Ns(e, O)),
           ...((z == null ? void 0 : z.invariants) ?? []).map((O) => ({ id: O.id, name: O.name, kind: "invariant" }))
         ];
       }
@@ -1290,7 +1290,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       }
       case "proxy-api": {
         const z = w.get(p);
-        return z ? Pl(e, z).map(
+        return z ? Tl(e, z).map(
           (O) => ({
             id: si(O.id, p),
             name: O.name,
@@ -1331,13 +1331,13 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       }
       case "mockup": {
         const z = (e.mockups ?? []).find((O) => O.id === p);
-        return ((z == null ? void 0 : z.content) ?? []).map((O) => qs(p, O));
+        return ((z == null ? void 0 : z.content) ?? []).map((O) => js(p, O));
       }
       case "component": {
-        const z = Ll(p);
+        const z = Fl(p);
         if (!z) return [];
-        const O = (e.mockups ?? []).find((ve) => ve.id === z.mockupId), X = Pr(O == null ? void 0 : O.content, z.componentId);
-        return ((X == null ? void 0 : X.children) ?? []).map((ve) => qs(z.mockupId, ve));
+        const O = (e.mockups ?? []).find((ve) => ve.id === z.mockupId), X = Tr(O == null ? void 0 : O.content, z.componentId);
+        return ((X == null ? void 0 : X.children) ?? []).map((ve) => js(z.mockupId, ve));
       }
       default:
         return [];
@@ -1348,15 +1348,15 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
   }, R = (p, E, G, z) => {
     const O = C(p, E);
     O.forEach((X, ve) => {
-      const Se = t[X.id] ?? S(z, ve, O.length), Q = C(X.id, X.kind), we = o.has(X.id) && Q.length > 0, Ce = X.policy ? Us : fo[X.kind], Ve = X.kind === "external-system", Ze = X.kind === "boundedContext" || X.kind === "system", fi = n[X.id];
+      const Se = t[X.id] ?? S(z, ve, O.length), Q = C(X.id, X.kind), we = o.has(X.id) && Q.length > 0, Ce = X.policy ? qs : ho[X.kind], Ve = X.kind === "external-system", Ze = X.kind === "boundedContext" || X.kind === "system", fi = n[X.id];
       M.push({
         id: X.id,
         label: X.name,
         kind: X.kind,
         x: Se.x,
         y: Se.y,
-        w: (fi == null ? void 0 : fi.w) ?? (Ve ? 150 : Ze ? tt : Fs(X.name)),
-        h: (fi == null ? void 0 : fi.h) ?? (Ve ? 44 : Ze ? it : Ls + 4),
+        w: (fi == null ? void 0 : fi.w) ?? (Ve ? 150 : Ze ? tt : Us(X.name)),
+        h: (fi == null ? void 0 : fi.h) ?? (Ve ? 44 : Ze ? it : Fs + 4),
         symbol: X.symbol ?? Ce.symbol,
         fill: Ce.fill,
         stroke: Ce.stroke,
@@ -1367,7 +1367,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         collapsible: Q.length > 0,
         collapsed: Q.length > 0 && !we,
         tooltip: l("views.contextMap.childTooltip", {
-          kind: X.policy ? "Policy" : l(Nl[X.kind]),
+          kind: X.policy ? "Policy" : l(Ll[X.kind]),
           name: X.name,
           owner: G
         })
@@ -1663,7 +1663,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         stroke: "#64748b",
         dashed: !0,
         badge: Q.referencedProject ? l("views.contextMap.projectBadge") : "EXTERNAL",
-        tooltip: Q.referencedProject ? l("views.contextMap.projectTooltip", { name: Q.name, where: _l(Q.referencedProject) }) : l("views.contextMap.externalSystemTooltip", { name: Q.name }),
+        tooltip: Q.referencedProject ? l("views.contextMap.projectTooltip", { name: Q.name, where: zl(Q.referencedProject) }) : l("views.contextMap.externalSystemTooltip", { name: Q.name }),
         collapsible: we.length > 0,
         collapsed: we.length > 0 && !Ce,
         resizable: !0,
@@ -1701,7 +1701,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       label: z.name,
       kind: "boundedContext",
       symbol: "component",
-      fill: zl[O],
+      fill: Ml[O],
       stroke: "#94a3b8",
       badge: O,
       tooltip: r && X.length === 0 ? l("views.contextMap.singleModuleTooltip", { name: z.name }) : l("views.contextMap.contextTooltip", { name: z.name, subdomain: O }),
@@ -1723,7 +1723,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     let E = 0;
     for (const O of p)
       for (const X of O.items) {
-        const ve = X.policy ? Us : fo[O.kind], Se = t[X.id] ?? { x: 60 + E % 5 * 200, y: 60 + Math.floor(E / 5) * 120 };
+        const ve = X.policy ? qs : ho[O.kind], Se = t[X.id] ?? { x: 60 + E % 5 * 200, y: 60 + Math.floor(E / 5) * 120 };
         E++;
         const Q = C(X.id, O.kind), we = o.has(X.id) && Q.length > 0, Ce = n[X.id];
         M.push({
@@ -1763,7 +1763,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       "integration-event": "views.contextMap.loose.integrationEvent"
     };
     for (const O of e.looseElements ?? []) {
-      const X = G[O.elementType] ?? "operation", ve = fo[X], Se = t[O.id] ?? { x: 60 + E % 5 * 200, y: 60 + Math.floor(E / 5) * 120 };
+      const X = G[O.elementType] ?? "operation", ve = ho[X], Se = t[O.id] ?? { x: 60 + E % 5 * 200, y: 60 + Math.floor(E / 5) * 120 };
       E++, M.push({
         id: O.id,
         label: O.name,
@@ -1779,8 +1779,8 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         }),
         x: Se.x,
         y: Se.y,
-        w: ((zs = n[O.id]) == null ? void 0 : zs.w) ?? Fs(O.name),
-        h: ((Ms = n[O.id]) == null ? void 0 : Ms.h) ?? Ls + 4
+        w: ((Ms = n[O.id]) == null ? void 0 : Ms.w) ?? Us(O.name),
+        h: ((Ps = n[O.id]) == null ? void 0 : Ps.h) ?? Fs + 4
       });
     }
   }
@@ -1977,25 +1977,25 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
   }
   M.sort((p, E) => (p.parentId ? 1 : 0) - (E.parentId ? 1 : 0));
   const A = e.relations.map((p) => ({
-    id: Bl(p.sourceId, p.targetId),
+    id: Dl(p.sourceId, p.targetId),
     sourceId: p.sourceId,
     targetId: p.targetId,
     kind: "relation",
-    label: p.type ? Ns[p.type] : p.inferredType ? `≈${Ns[p.inferredType]}` : "?",
+    label: p.type ? Ls[p.type] : p.inferredType ? `≈${Ls[p.inferredType]}` : "?",
     color: p.declared ? "#475569" : "#94a3b8",
     dashed: !p.declared,
     arrow: !0,
     tooltip: p.type ? `${p.type} (${p.sourceId} upstream → ${p.targetId} downstream)${p.reasons ? ` — ${p.reasons}` : ""}` : p.inferredType ? `${l("views.contextMap.relationInferred", { type: p.inferredType })}${p.reasons ? ` — ${p.reasons}` : ""}` : `${l("views.contextMap.relationDerived")}${p.reasons ? ` — ${p.reasons}` : ""}`
   })), K = e.flows.map((p) => {
     var ve, Se, Q, we, Ce, Ve;
-    const E = Dl(e, p), G = g ? e.boundedContexts.find((Ze) => Ze.id === p.sourceId) : void 0, z = ((ve = G == null ? void 0 : G.domainEvents) == null ? void 0 : ve.find((Ze) => Ze.name === p.triggerEvent)) ?? ((Se = G == null ? void 0 : G.applicationEvents) == null ? void 0 : Se.find((Ze) => Ze.name === p.triggerEvent)), O = g && p.readModelName ? (we = (Q = e.boundedContexts.find((Ze) => Ze.id === p.targetId)) == null ? void 0 : Q.readModels) == null ? void 0 : we.find((Ze) => Ze.name === p.readModelName) : void 0, X = g && p.targetUseCaseId ? (Ve = (Ce = e.boundedContexts.find((Ze) => Ze.id === p.targetId)) == null ? void 0 : Ce.useCases) == null ? void 0 : Ve.find((Ze) => Ze.id === p.targetUseCaseId) : void 0;
+    const E = Rl(e, p), G = g ? e.boundedContexts.find((Ze) => Ze.id === p.sourceId) : void 0, z = ((ve = G == null ? void 0 : G.domainEvents) == null ? void 0 : ve.find((Ze) => Ze.name === p.triggerEvent)) ?? ((Se = G == null ? void 0 : G.applicationEvents) == null ? void 0 : Se.find((Ze) => Ze.name === p.triggerEvent)), O = g && p.readModelName ? (we = (Q = e.boundedContexts.find((Ze) => Ze.id === p.targetId)) == null ? void 0 : Q.readModels) == null ? void 0 : we.find((Ze) => Ze.name === p.readModelName) : void 0, X = g && p.targetUseCaseId ? (Ve = (Ce = e.boundedContexts.find((Ze) => Ze.id === p.targetId)) == null ? void 0 : Ce.useCases) == null ? void 0 : Ve.find((Ze) => Ze.id === p.targetUseCaseId) : void 0;
     return {
       id: `flow:${p.id}`,
       sourceId: (z == null ? void 0 : z.id) ?? p.sourceId,
       targetId: (X == null ? void 0 : X.id) ?? (O == null ? void 0 : O.id) ?? p.targetId,
       kind: "flow",
       label: p.name,
-      color: Ml[E],
+      color: Pl[E],
       dashed: !0,
       arrow: !0,
       tooltip: `Flow ${p.name} [${p.archetype}] — ${E}`
@@ -2020,7 +2020,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       tooltip: l("views.contextMap.looseUiTooltip", { name: p.name })
     });
   });
-  const ee = new Set(M.map((p) => p.id)), V = a ?? cs(e, i), ge = /* @__PURE__ */ new Map(), le = (p) => {
+  const ee = new Set(M.map((p) => p.id)), V = a ?? ls(e, i), ge = /* @__PURE__ */ new Map(), le = (p) => {
     const E = ge.get(p);
     if (E !== void 0) return E;
     let G = p;
@@ -2485,7 +2485,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         tooltip: l("views.workflows.dependencyTooltip", { name: z.name, dependency: G.get(O) ?? O })
       }))
     );
-  }), Gc = (e.processes ?? []).flatMap(
+  }), Vc = (e.processes ?? []).flatMap(
     (p) => p.steps.slice(1).map((E, G) => ({
       id: `pseq:${p.steps[G].id}->${E.id}`,
       sourceId: p.steps[G].id,
@@ -2495,7 +2495,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       arrow: !0,
       tooltip: l("views.contextMap.edge.follows", { name: E.name, previous: p.steps[G].name })
     }))
-  ), Vc = (e.mockups ?? []).filter((p) => p.pageId && (e.pages ?? []).some((E) => E.id === p.pageId)).map((p) => ({
+  ), Hc = (e.mockups ?? []).filter((p) => p.pageId && (e.pages ?? []).some((E) => E.id === p.pageId)).map((p) => ({
     id: `mockupof:${p.id}->${p.pageId}`,
     sourceId: p.id,
     targetId: p.pageId,
@@ -2504,7 +2504,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.pageMockup")
-  })), Hc = (e.uiApps ?? []).flatMap(
+  })), Wc = (e.uiApps ?? []).flatMap(
     (p) => Hn(p).flatMap(({ entry: E, path: G }) => {
       const z = Vn(p.id, E, G), O = [];
       return E.pageId && (e.pages ?? []).some((X) => X.id === E.pageId) && O.push({
@@ -2555,9 +2555,9 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         tooltip: l("views.contextMap.edge.queryListing")
       }), O;
     })
-  ), Wc = (p) => p.startsWith("SOURCE") ? 0 : p === "TRANSFORM" ? 1 : 2, Kc = (e.etlFlows ?? []).flatMap((p) => {
+  ), Kc = (p) => p.startsWith("SOURCE") ? 0 : p === "TRANSFORM" ? 1 : 2, Yc = (e.etlFlows ?? []).flatMap((p) => {
     const E = p.steps ?? [], G = [[], [], []];
-    for (const O of E) G[Wc(O.type)].push(O);
+    for (const O of E) G[Kc(O.type)].push(O);
     const z = [];
     for (const O of [1, 2])
       G[O].forEach((X, ve) => {
@@ -2573,7 +2573,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         });
       });
     return z;
-  }), Yc = (e.modelMappings ?? []).flatMap((p) => {
+  }), Xc = (e.modelMappings ?? []).flatMap((p) => {
     if (!p.sourceModelId || !p.targetModelId) return [];
     const E = [{
       id: `mapping:${p.id}`,
@@ -2597,7 +2597,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         tooltip: l("views.contextMap.edge.mappingRule", { name: p.name })
       });
     return E;
-  }), Xc = [
+  }), Jc = [
     ...new Map(
       (e.proxyApis ?? []).filter((p) => p.targetApiId).map((p) => ({ sourceId: ke(p.id), targetId: ke(p.targetApiId) })).filter(
         (p) => F.has(p.sourceId) && F.has(p.targetId) && p.sourceId !== p.targetId
@@ -2615,7 +2615,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         }
       ])
     ).values()
-  ], Jc = U.flatMap((p) => {
+  ], Qc = U.flatMap((p) => {
     const E = oi(p.apiId, p.boundedContextId);
     if (!F.has(E)) return [];
     const G = [];
@@ -2636,7 +2636,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       });
     }
     return G;
-  }), Qc = (e.proxyOperationRoutes ?? []).flatMap((p) => {
+  }), Zc = (e.proxyOperationRoutes ?? []).flatMap((p) => {
     const E = (e.proxyApis ?? []).find((O) => O.id === p.proxyId);
     if (!(E != null && E.targetApiId)) return [];
     const G = si(p.operationId, p.proxyId), z = p.targetSiteId === E.targetApiId ? E.targetApiId : oi(E.targetApiId, p.targetSiteId);
@@ -2649,7 +2649,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       arrow: !0,
       tooltip: l("views.contextMap.edge.routesOperationTo")
     }];
-  }), Zc = [
+  }), el = [
     ...new Map(
       (e.externalOperationUses ?? []).map((p) => {
         if (!F.has(p.externalSystemId)) return null;
@@ -2682,7 +2682,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
         }
       ])
     ).values()
-  ], el = g ? (e.apiOperationImplementations ?? []).flatMap((p) => {
+  ], tl = g ? (e.apiOperationImplementations ?? []).flatMap((p) => {
     if (!F.has(p.useCaseId)) return [];
     const E = F.has(si(p.operationId, p.boundedContextId)) ? si(p.operationId, p.boundedContextId) : F.has(oi(p.apiId, p.boundedContextId)) ? oi(p.apiId, p.boundedContextId) : F.has(ke(p.boundedContextId)) ? ke(p.boundedContextId) : null;
     return E ? [{
@@ -2695,7 +2695,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       arrow: !0,
       tooltip: l("views.contextMap.edge.implementedHereBy")
     }] : [];
-  }) : [], tl = g ? (e.agentUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.useCaseId)).map((p) => ({
+  }) : [], il = g ? (e.agentUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.useCaseId)).map((p) => ({
     id: `mcp:${p.agentId}->${p.useCaseId}`,
     sourceId: p.agentId,
     targetId: p.useCaseId,
@@ -2704,7 +2704,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.consumesViaMcpExposed")
-  })) : [], il = (e.agentRags ?? []).filter((p) => F.has(p.agentId) && F.has(p.ragId)).map((p) => ({
+  })) : [], nl = (e.agentRags ?? []).filter((p) => F.has(p.agentId) && F.has(p.ragId)).map((p) => ({
     id: `agrag:${p.agentId}->${p.ragId}`,
     sourceId: p.agentId,
     targetId: p.ragId,
@@ -2713,7 +2713,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.queriesKnowledgeBase")
-  })), nl = g ? (e.rags ?? []).filter((p) => F.has(p.id)).flatMap(
+  })), ol = g ? (e.rags ?? []).filter((p) => F.has(p.id)).flatMap(
     (p) => (p.sourceReadModelIds ?? []).filter((E) => F.has(E)).map((E) => ({
       id: `ragsrc:${p.id}->${E}`,
       sourceId: p.id,
@@ -2724,7 +2724,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       arrow: !0,
       tooltip: l("views.contextMap.edge.indexesReadModel", { name: p.name })
     }))
-  ) : [], ol = g ? (e.agentExternalUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.externalUseCaseId)).map((p) => ({
+  ) : [], sl = g ? (e.agentExternalUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.externalUseCaseId)).map((p) => ({
     id: `mcpx:${p.agentId}->${p.externalUseCaseId}`,
     sourceId: p.agentId,
     targetId: p.externalUseCaseId,
@@ -2733,7 +2733,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.callsExternalOperation")
-  })) : [], sl = g ? (e.agentMcpUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.mcpServerId)).map((p) => ({
+  })) : [], al = g ? (e.agentMcpUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.mcpServerId)).map((p) => ({
     id: `mcpsv:${p.agentId}->${p.mcpServerId}`,
     sourceId: p.agentId,
     targetId: p.mcpServerId,
@@ -2742,7 +2742,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.consumesMcpServerTools")
-  })) : [], al = (e.mcpGateways ?? []).flatMap(
+  })) : [], rl = (e.mcpGateways ?? []).flatMap(
     (p) => [
       ...p.mcpServerIds ?? [],
       ...p.apiIds ?? [],
@@ -2759,7 +2759,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       arrow: !0,
       tooltip: l("views.contextMap.edge.aggregatesAsMcpTool")
     }))
-  ), rl = (e.agentGatewayUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.gatewayId)).map((p) => ({
+  ), cl = (e.agentGatewayUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.gatewayId)).map((p) => ({
     id: `aggw:${p.agentId}->${p.gatewayId}`,
     sourceId: p.agentId,
     targetId: p.gatewayId,
@@ -2768,7 +2768,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.consumesMcpGatewayTools")
-  })), cl = g ? (e.agentApiOpUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.apiOperationId)).map((p) => ({
+  })), ll = g ? (e.agentApiOpUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.apiOperationId)).map((p) => ({
     id: `agapi:${p.agentId}->${p.apiOperationId}`,
     sourceId: p.agentId,
     targetId: p.apiOperationId,
@@ -2777,7 +2777,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.callsApiOperationAsTool")
-  })) : [], ll = g ? (e.agentQueryUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.queryServiceId)).map((p) => ({
+  })) : [], dl = g ? (e.agentQueryUses ?? []).filter((p) => F.has(p.agentId) && F.has(p.queryServiceId)).map((p) => ({
     id: `agqs:${p.agentId}->${p.queryServiceId}`,
     sourceId: p.agentId,
     targetId: p.queryServiceId,
@@ -2786,7 +2786,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.queriesQueryService")
-  })) : [], dl = (e.agentDelegations ?? []).filter((p) => F.has(p.agentId) && F.has(p.delegateAgentId)).map((p) => ({
+  })) : [], gl = (e.agentDelegations ?? []).filter((p) => F.has(p.agentId) && F.has(p.delegateAgentId)).map((p) => ({
     id: `agag:${p.agentId}->${p.delegateAgentId}`,
     sourceId: p.agentId,
     targetId: p.delegateAgentId,
@@ -2794,7 +2794,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     color: "#9333ea",
     arrow: !0,
     tooltip: l("views.contextMap.edge.delegatesToAgent")
-  })), gl = (e.actorAgentUses ?? []).filter((p) => F.has(p.actorId) && F.has(p.agentId)).map((p) => ({
+  })), pl = (e.actorAgentUses ?? []).filter((p) => F.has(p.actorId) && F.has(p.agentId)).map((p) => ({
     id: `useag:${p.actorId}->${p.agentId}`,
     sourceId: p.actorId,
     targetId: p.agentId,
@@ -2802,7 +2802,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     color: "#6366f1",
     arrow: !0,
     tooltip: l("views.contextMap.edge.talksToAgent")
-  })), pl = g ? (e.agentTriggers ?? []).filter((p) => F.has(p.eventId) && F.has(p.agentId)).map((p) => ({
+  })), ul = g ? (e.agentTriggers ?? []).filter((p) => F.has(p.eventId) && F.has(p.agentId)).map((p) => ({
     id: `evag:${p.eventId}->${p.agentId}`,
     sourceId: p.eventId,
     targetId: p.agentId,
@@ -2811,7 +2811,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.eventTriggersAgent")
-  })) : [], ul = g ? (e.externalCalls ?? []).filter((p) => F.has(p.externalSystemId) && F.has(p.useCaseId)).map((p) => ({
+  })) : [], ml = g ? (e.externalCalls ?? []).filter((p) => F.has(p.externalSystemId) && F.has(p.useCaseId)).map((p) => ({
     id: `extcall:${p.externalSystemId}->${p.useCaseId}`,
     sourceId: p.externalSystemId,
     targetId: p.useCaseId,
@@ -2819,7 +2819,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     color: "#7c3aed",
     arrow: !0,
     tooltip: l("views.contextMap.edge.callsViaAcl")
-  })) : [], ml = g ? (e.externalUseCaseCalls ?? []).filter((p) => F.has(p.sourceId) && F.has(p.targetId)).map((p) => ({
+  })) : [], fl = g ? (e.externalUseCaseCalls ?? []).filter((p) => F.has(p.sourceId) && F.has(p.targetId)).map((p) => ({
     id: `extuccall:${p.sourceId}->${p.targetId}`,
     sourceId: p.sourceId,
     targetId: p.targetId,
@@ -2828,7 +2828,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     dashed: !0,
     arrow: !0,
     tooltip: l("views.contextMap.edge.callsDerivesGateway")
-  })) : [], fl = (e.uis ?? []).flatMap((p) => [
+  })) : [], hl = (e.uis ?? []).flatMap((p) => [
     ...[...p.appIds ?? [], ...p.pageIds ?? []].map((E) => ({
       id: `uiasg:${p.id}->${E}`,
       sourceId: E,
@@ -2849,7 +2849,7 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
       markerEnd: "open-arrow",
       tooltip: l("views.ui.uiServingEdge")
     }))
-  ]), Es = /* @__PURE__ */ new Set([
+  ]), _s = /* @__PURE__ */ new Set([
     ...e.boundedContexts.map((p) => p.id),
     ...(e.systems ?? []).map((p) => p.id),
     ...e.externalSystems.map((p) => p.id),
@@ -2857,20 +2857,20 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     ...(e.aiAgents ?? []).map((p) => p.id),
     ...(e.rags ?? []).map((p) => p.id),
     ...(e.mcpGateways ?? []).map((p) => p.id)
-  ]), hl = (p) => p.nature ?? (Es.has(p.sourceId) && Es.has(p.targetId) ? "intent" : "fact"), vl = (e.archimateRelations ?? []).map((p) => ({
+  ]), vl = (p) => p.nature ?? (_s.has(p.sourceId) && _s.has(p.targetId) ? "intent" : "fact"), wl = (e.archimateRelations ?? []).map((p) => ({
     id: `archi:${p.id}`,
     sourceId: p.sourceId,
     targetId: p.targetId,
     kind: "archimate-relation",
     color: "#475569",
     label: p.label || void 0,
-    nature: hl(p),
-    ...Ul[p.type] ?? {},
-    tooltip: `${Tr[p.type] ?? p.type} (ArchiMate)${p.label ? ` · ${p.label}` : ""}${l("views.contextMap.edge.archimateHint")}`
-  })), _s = $e([
+    nature: vl(p),
+    ...ql[p.type] ?? {},
+    tooltip: `${Or[p.type] ?? p.type} (ArchiMate)${p.label ? ` · ${p.label}` : ""}${l("views.contextMap.edge.archimateHint")}`
+  })), zs = $e([
     ..._,
-    ...vl,
-    ...fl,
+    ...wl,
+    ...hl,
     ...xe,
     ...A,
     ...K,
@@ -2888,26 +2888,25 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     ...se,
     ...oe,
     ...je,
-    ...Xc,
     ...Jc,
     ...Qc,
     ...Zc,
     ...el,
+    ...tl,
     ...Le,
     ...Oe,
     ...mi,
     ...pn,
-    ...Gc,
-    ...Hc,
     ...Vc,
-    ...Kc,
+    ...Wc,
+    ...Hc,
     ...Yc,
+    ...Xc,
     ...dt,
     ...et,
     ...lt,
     ...vt,
-    ...tl,
-    ...ol,
+    ...il,
     ...sl,
     ...al,
     ...rl,
@@ -2916,28 +2915,29 @@ function Or(e, t, i, n = {}, o = /* @__PURE__ */ new Set(), s = !1, a, c = /* @_
     ...dl,
     ...gl,
     ...pl,
-    ...il,
-    ...nl,
-    ...T,
     ...ul,
-    ...ml
-  ]), wl = new Set(
-    _s.filter((p) => p.kind === "archimate-relation" && p.nature === "fact").map((p) => `${p.sourceId}\0${p.targetId}`)
-  ), yl = _s.flatMap((p) => p.kind !== "archimate-relation" || p.nature !== "intent" ? [p] : wl.has(`${p.sourceId}\0${p.targetId}`) ? [] : [{
+    ...nl,
+    ...ol,
+    ...T,
+    ...ml,
+    ...fl
+  ]), yl = new Set(
+    zs.filter((p) => p.kind === "archimate-relation" && p.nature === "fact").map((p) => `${p.sourceId}\0${p.targetId}`)
+  ), Il = zs.flatMap((p) => p.kind !== "archimate-relation" || p.nature !== "intent" ? [p] : yl.has(`${p.sourceId}\0${p.targetId}`) ? [] : [{
     ...p,
     dashArray: "6 4",
     color: "#94a3b8",
     faint: !0,
     tooltip: `${l("views.contextMap.edge.sketch")}${p.label ? ` · ${p.label}` : ""}${l("views.contextMap.edge.sketchHint")}`
   }]);
-  return { nodes: M, edges: yl };
+  return { nodes: M, edges: Il };
 }
-const Hl = {
+const Wl = {
   CORE: "#fef3c7",
   SUPPORTING: "#e0e7ff",
   GENERIC: "#f1f5f9"
-}, Wl = 176, Kl = 60, Yl = 140, Xl = 40, Jl = 140, Ql = 40;
-function Zl(e) {
+}, Kl = 176, Yl = 60, Xl = 140, Jl = 40, Ql = 140, Zl = 40;
+function ed(e) {
   const t = {}, i = e.aggregates ?? [], n = e.entities ?? [], o = e.valueObjects ?? [];
   return e.boundedContexts.forEach((s, a) => {
     const c = 220 + a * 340;
@@ -2953,19 +2953,19 @@ function Zl(e) {
     t[s.id] = { x: 220 + a * 340, y: 640 };
   }), t;
 }
-function ed(e, t) {
-  const i = Zl(e), n = (S) => t[S] ?? i[S] ?? { x: 200, y: 200 }, o = new Map(e.boundedContexts.map((S) => [S.id, S])), s = (e.aggregates ?? []).map((S) => {
+function td(e, t) {
+  const i = ed(e), n = (S) => t[S] ?? i[S] ?? { x: 200, y: 200 }, o = new Map(e.boundedContexts.map((S) => [S.id, S])), s = (e.aggregates ?? []).map((S) => {
     const R = o.get(S.boundedContextId), P = (R == null ? void 0 : R.subdomainType) ?? "GENERIC", Y = n(S.id), b = (e.entities ?? []).filter((I) => I.aggregateId === S.id).length, $ = (e.valueObjects ?? []).filter((I) => I.aggregateId === S.id).length, T = (S.invariants ?? []).length, A = (S.operations ?? []).length, K = (b ? ` · 🗂${b}` : "") + ($ ? ` · ◈${$}` : "") + (A ? ` · ⚙${A}` : "") + (T ? ` · ⚖${T}` : "");
     return {
       id: S.id,
       label: S.name,
       x: Y.x,
       y: Y.y,
-      w: Wl,
-      h: Kl,
+      w: Kl,
+      h: Yl,
       kind: "aggregate",
       symbol: "aggregate",
-      fill: Hl[P],
+      fill: Wl[P],
       stroke: "#64748b",
       badge: `${R ? `${R.name.toUpperCase()} · ` : ""}AGGREGATE${K}`,
       tooltip: l("views.aggregates.aggregateTooltip", { name: S.name }) + (R ? l("views.aggregates.aggregateTooltipContext", { context: R.name, subdomain: P }) : "") + ($ || b ? l("views.aggregates.aggregateTooltipContents", { entities: b, valueObjects: $ }) : "")
@@ -2983,8 +2983,8 @@ function ed(e, t) {
       label: S.name,
       x: R.x,
       y: R.y,
-      w: Yl,
-      h: Xl,
+      w: Xl,
+      h: Jl,
       kind: "entity",
       symbol: "entity",
       fill: "#ffffff",
@@ -2999,8 +2999,8 @@ function ed(e, t) {
       label: S.name,
       x: R.x,
       y: R.y,
-      w: Jl,
-      h: Ql,
+      w: Ql,
+      h: Zl,
       kind: "value-object",
       symbol: "value-object",
       fill: "#faf5ff",
@@ -3135,25 +3135,25 @@ function ed(e, t) {
     edges: [...x, ...g, ...k, ...y, ...v, ..._]
   };
 }
-const td = {
+const id = {
   MATERIALIZES: "#0d9488",
   TRIGGERS: "#2563eb",
   ORCHESTRATES: "#7c3aed",
   NOTIFIES: "#ea580c"
-}, id = 150, nd = 44, od = 190, sd = 56, ad = 160, rd = 48;
-function cd(e, t) {
+}, nd = 150, od = 44, sd = 190, ad = 56, rd = 160, cd = 48;
+function ld(e, t) {
   const i = e.externalSystems.find((o) => o.id === t.targetId);
   if (i) return { id: i.id, label: i.name, external: !0 };
   const n = e.boundedContexts.find((o) => o.id === t.targetId);
   return { id: t.targetId, label: (n == null ? void 0 : n.name) ?? t.targetId, external: !1 };
 }
-function ld(e, t) {
+function dd(e, t) {
   const i = e.flows, n = [], o = [], s = /* @__PURE__ */ new Set(), a = (c) => {
     var r, g;
     return ((g = (r = e.aggregates) == null ? void 0 : r.find((m) => m.id === c)) == null ? void 0 : g.name) ?? c ?? "?";
   };
   return i.forEach((c, r) => {
-    const g = 120 + r * 130, m = td[c.archetype] ?? "#475569", h = c.triggerAggregateId ?? c.sourceId;
+    const g = 120 + r * 130, m = id[c.archetype] ?? "#475569", h = c.triggerAggregateId ?? c.sourceId;
     if (!s.has(h)) {
       s.add(h);
       const w = t[h] ?? { x: 160, y: g };
@@ -3162,8 +3162,8 @@ function ld(e, t) {
         label: c.triggerAggregateId ? a(c.triggerAggregateId) : h,
         x: w.x,
         y: w.y,
-        w: id,
-        h: nd,
+        w: nd,
+        h: od,
         kind: c.triggerAggregateId ? "aggregate" : "boundedContext",
         symbol: c.triggerAggregateId ? "aggregate" : "component",
         fill: "#ffffff",
@@ -3177,8 +3177,8 @@ function ld(e, t) {
       label: c.name,
       x: y.x,
       y: y.y,
-      w: od,
-      h: sd,
+      w: sd,
+      h: ad,
       kind: "flow",
       symbol: "flow",
       fill: "#ffffff",
@@ -3186,7 +3186,7 @@ function ld(e, t) {
       badge: c.archetype,
       tooltip: `Flow ${c.name} [${c.archetype}]${c.readModelName ? ` → read model ${c.readModelName}` : ""}${c.targetUseCaseId ? ` → use case ${c.targetUseCaseId}` : ""}`
     });
-    const x = cd(e, c), k = `tgt:${x.id}`;
+    const x = ld(e, c), k = `tgt:${x.id}`;
     if (!s.has(k)) {
       s.add(k);
       const w = t[k] ?? { x: 790, y: g };
@@ -3195,8 +3195,8 @@ function ld(e, t) {
         label: x.label,
         x: w.x,
         y: w.y,
-        w: ad,
-        h: rd,
+        w: rd,
+        h: cd,
         kind: x.external ? "external-system" : "boundedContext",
         symbol: "component",
         fill: x.external ? "#ffffff" : "#e0e7ff",
@@ -3225,8 +3225,8 @@ function ld(e, t) {
     });
   }), { nodes: n, edges: o };
 }
-const dd = 190, gd = 56, ho = 170, pd = 52;
-function Gs(e, t) {
+const gd = 190, pd = 56, vo = 170, ud = 52;
+function Vs(e, t) {
   const i = [], n = [], o = (s) => {
     var a;
     return (a = e.boundedContexts.find((c) => c.id === s)) == null ? void 0 : a.name;
@@ -3238,8 +3238,8 @@ function Gs(e, t) {
       label: s.name,
       x: r.x,
       y: r.y,
-      w: dd,
-      h: gd,
+      w: gd,
+      h: pd,
       kind: "process",
       symbol: "process",
       fill: "#f5f3ff",
@@ -3255,8 +3255,8 @@ function Gs(e, t) {
         label: m.name,
         x: y.x,
         y: y.y,
-        w: ho,
-        h: pd,
+        w: vo,
+        h: ud,
         kind: "process-step",
         symbol: f ? "person" : "gear",
         fill: f ? "#fef3c7" : "#ffffff",
@@ -3278,7 +3278,7 @@ function Gs(e, t) {
           label: m.compensationUseCaseId,
           x: k.x,
           y: k.y,
-          w: ho,
+          w: vo,
           h: 36,
           kind: "compensation",
           symbol: "undo",
@@ -3304,7 +3304,7 @@ function Gs(e, t) {
         label: s.onCompletionEventName,
         x: h.x,
         y: h.y,
-        w: ho,
+        w: vo,
         h: 40,
         kind: "completion-event",
         symbol: "event",
@@ -3327,18 +3327,18 @@ function Gs(e, t) {
  * Copyright 2019 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Rn = globalThis, ls = Rn.ShadowRoot && (Rn.ShadyCSS === void 0 || Rn.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, ds = Symbol(), Vs = /* @__PURE__ */ new WeakMap();
-let Br = class {
+const Rn = globalThis, ds = Rn.ShadowRoot && (Rn.ShadyCSS === void 0 || Rn.ShadyCSS.nativeShadow) && "adoptedStyleSheets" in Document.prototype && "replace" in CSSStyleSheet.prototype, gs = Symbol(), Hs = /* @__PURE__ */ new WeakMap();
+let Dr = class {
   constructor(t, i, n) {
-    if (this._$cssResult$ = !0, n !== ds) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
+    if (this._$cssResult$ = !0, n !== gs) throw Error("CSSResult is not constructable. Use `unsafeCSS` or `css` instead.");
     this.cssText = t, this.t = i;
   }
   get styleSheet() {
     let t = this.o;
     const i = this.t;
-    if (ls && t === void 0) {
+    if (ds && t === void 0) {
       const n = i !== void 0 && i.length === 1;
-      n && (t = Vs.get(i)), t === void 0 && ((this.o = t = new CSSStyleSheet()).replaceSync(this.cssText), n && Vs.set(i, t));
+      n && (t = Hs.get(i)), t === void 0 && ((this.o = t = new CSSStyleSheet()).replaceSync(this.cssText), n && Hs.set(i, t));
     }
     return t;
   }
@@ -3346,33 +3346,33 @@ let Br = class {
     return this.cssText;
   }
 };
-const ud = (e) => new Br(typeof e == "string" ? e : e + "", void 0, ds), Bt = (e, ...t) => {
+const md = (e) => new Dr(typeof e == "string" ? e : e + "", void 0, gs), Bt = (e, ...t) => {
   const i = e.length === 1 ? e[0] : t.reduce((n, o, s) => n + ((a) => {
     if (a._$cssResult$ === !0) return a.cssText;
     if (typeof a == "number") return a;
     throw Error("Value passed to 'css' function must be a 'css' function result: " + a + ". Use 'unsafeCSS' to pass non-literal values, but take care to ensure page security.");
   })(o) + e[s + 1], e[0]);
-  return new Br(i, e, ds);
-}, md = (e, t) => {
-  if (ls) e.adoptedStyleSheets = t.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
+  return new Dr(i, e, gs);
+}, fd = (e, t) => {
+  if (ds) e.adoptedStyleSheets = t.map((i) => i instanceof CSSStyleSheet ? i : i.styleSheet);
   else for (const i of t) {
     const n = document.createElement("style"), o = Rn.litNonce;
     o !== void 0 && n.setAttribute("nonce", o), n.textContent = i.cssText, e.appendChild(n);
   }
-}, Hs = ls ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((t) => {
+}, Ws = ds ? (e) => e : (e) => e instanceof CSSStyleSheet ? ((t) => {
   let i = "";
   for (const n of t.cssRules) i += n.cssText;
-  return ud(i);
+  return md(i);
 })(e) : e;
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const { is: fd, defineProperty: hd, getOwnPropertyDescriptor: vd, getOwnPropertyNames: wd, getOwnPropertySymbols: yd, getPrototypeOf: Id } = Object, Yt = globalThis, Ws = Yt.trustedTypes, bd = Ws ? Ws.emptyScript : "", vo = Yt.reactiveElementPolyfillSupport, Wi = (e, t) => e, Wn = { toAttribute(e, t) {
+const { is: hd, defineProperty: vd, getOwnPropertyDescriptor: wd, getOwnPropertyNames: yd, getOwnPropertySymbols: Id, getPrototypeOf: bd } = Object, Yt = globalThis, Ks = Yt.trustedTypes, xd = Ks ? Ks.emptyScript : "", wo = Yt.reactiveElementPolyfillSupport, Wi = (e, t) => e, Wn = { toAttribute(e, t) {
   switch (t) {
     case Boolean:
-      e = e ? bd : null;
+      e = e ? xd : null;
       break;
     case Object:
     case Array:
@@ -3397,7 +3397,7 @@ const { is: fd, defineProperty: hd, getOwnPropertyDescriptor: vd, getOwnProperty
       }
   }
   return i;
-} }, gs = (e, t) => !fd(e, t), Ks = { attribute: !0, type: String, converter: Wn, reflect: !1, useDefault: !1, hasChanged: gs };
+} }, ps = (e, t) => !hd(e, t), Ys = { attribute: !0, type: String, converter: Wn, reflect: !1, useDefault: !1, hasChanged: ps };
 Symbol.metadata ?? (Symbol.metadata = Symbol("metadata")), Yt.litPropertyMetadata ?? (Yt.litPropertyMetadata = /* @__PURE__ */ new WeakMap());
 let wi = class extends HTMLElement {
   static addInitializer(t) {
@@ -3406,14 +3406,14 @@ let wi = class extends HTMLElement {
   static get observedAttributes() {
     return this.finalize(), this._$Eh && [...this._$Eh.keys()];
   }
-  static createProperty(t, i = Ks) {
+  static createProperty(t, i = Ys) {
     if (i.state && (i.attribute = !1), this._$Ei(), this.prototype.hasOwnProperty(t) && ((i = Object.create(i)).wrapped = !0), this.elementProperties.set(t, i), !i.noAccessor) {
       const n = Symbol(), o = this.getPropertyDescriptor(t, n, i);
-      o !== void 0 && hd(this.prototype, t, o);
+      o !== void 0 && vd(this.prototype, t, o);
     }
   }
   static getPropertyDescriptor(t, i, n) {
-    const { get: o, set: s } = vd(this.prototype, t) ?? { get() {
+    const { get: o, set: s } = wd(this.prototype, t) ?? { get() {
       return this[i];
     }, set(a) {
       this[i] = a;
@@ -3424,17 +3424,17 @@ let wi = class extends HTMLElement {
     }, configurable: !0, enumerable: !0 };
   }
   static getPropertyOptions(t) {
-    return this.elementProperties.get(t) ?? Ks;
+    return this.elementProperties.get(t) ?? Ys;
   }
   static _$Ei() {
     if (this.hasOwnProperty(Wi("elementProperties"))) return;
-    const t = Id(this);
+    const t = bd(this);
     t.finalize(), t.l !== void 0 && (this.l = [...t.l]), this.elementProperties = new Map(t.elementProperties);
   }
   static finalize() {
     if (this.hasOwnProperty(Wi("finalized"))) return;
     if (this.finalized = !0, this._$Ei(), this.hasOwnProperty(Wi("properties"))) {
-      const i = this.properties, n = [...wd(i), ...yd(i)];
+      const i = this.properties, n = [...yd(i), ...Id(i)];
       for (const o of n) this.createProperty(o, i[o]);
     }
     const t = this[Symbol.metadata];
@@ -3453,8 +3453,8 @@ let wi = class extends HTMLElement {
     const i = [];
     if (Array.isArray(t)) {
       const n = new Set(t.flat(1 / 0).reverse());
-      for (const o of n) i.unshift(Hs(o));
-    } else t !== void 0 && i.push(Hs(t));
+      for (const o of n) i.unshift(Ws(o));
+    } else t !== void 0 && i.push(Ws(t));
     return i;
   }
   static _$Eu(t, i) {
@@ -3483,7 +3483,7 @@ let wi = class extends HTMLElement {
   }
   createRenderRoot() {
     const t = this.shadowRoot ?? this.attachShadow(this.constructor.shadowRootOptions);
-    return md(t, this.constructor.elementStyles), t;
+    return fd(t, this.constructor.elementStyles), t;
   }
   connectedCallback() {
     var t;
@@ -3526,7 +3526,7 @@ let wi = class extends HTMLElement {
     var a;
     if (t !== void 0) {
       const c = this.constructor;
-      if (o === !1 && (s = this[t]), n ?? (n = c.getPropertyOptions(t)), !((n.hasChanged ?? gs)(s, i) || n.useDefault && n.reflect && s === ((a = this._$Ej) == null ? void 0 : a.get(t)) && !this.hasAttribute(c._$Eu(t, n)))) return;
+      if (o === !1 && (s = this[t]), n ?? (n = c.getPropertyOptions(t)), !((n.hasChanged ?? ps)(s, i) || n.useDefault && n.reflect && s === ((a = this._$Ej) == null ? void 0 : a.get(t)) && !this.hasAttribute(c._$Eu(t, n)))) return;
       this.C(t, i, n);
     }
     this.isUpdatePending === !1 && (this._$ES = this._$EP());
@@ -3602,48 +3602,48 @@ let wi = class extends HTMLElement {
   firstUpdated(t) {
   }
 };
-wi.elementStyles = [], wi.shadowRootOptions = { mode: "open" }, wi[Wi("elementProperties")] = /* @__PURE__ */ new Map(), wi[Wi("finalized")] = /* @__PURE__ */ new Map(), vo == null || vo({ ReactiveElement: wi }), (Yt.reactiveElementVersions ?? (Yt.reactiveElementVersions = [])).push("2.1.2");
+wi.elementStyles = [], wi.shadowRootOptions = { mode: "open" }, wi[Wi("elementProperties")] = /* @__PURE__ */ new Map(), wi[Wi("finalized")] = /* @__PURE__ */ new Map(), wo == null || wo({ ReactiveElement: wi }), (Yt.reactiveElementVersions ?? (Yt.reactiveElementVersions = [])).push("2.1.2");
 /**
  * @license
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Ki = globalThis, Ys = (e) => e, Kn = Ki.trustedTypes, Xs = Kn ? Kn.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, Dr = "$lit$", Ht = `lit$${Math.random().toFixed(9).slice(2)}$`, Rr = "?" + Ht, xd = `<${Rr}>`, pi = document, Qi = () => pi.createComment(""), Zi = (e) => e === null || typeof e != "object" && typeof e != "function", ps = Array.isArray, kd = (e) => ps(e) || typeof (e == null ? void 0 : e[Symbol.iterator]) == "function", wo = `[ 	
-\f\r]`, Oi = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Js = /-->/g, Qs = />/g, ei = RegExp(`>|${wo}(?:([^\\s"'>=/]+)(${wo}*=${wo}*(?:[^ 	
-\f\r"'\`<>=]|("|')|))|$)`, "g"), Zs = /'/g, ea = /"/g, Nr = /^(?:script|style|textarea|title)$/i, Lr = (e) => (t, ...i) => ({ _$litType$: e, strings: t, values: i }), q = Lr(1), J = Lr(2), $i = Symbol.for("lit-noChange"), fe = Symbol.for("lit-nothing"), ta = /* @__PURE__ */ new WeakMap(), ai = pi.createTreeWalker(pi, 129);
-function Fr(e, t) {
-  if (!ps(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
-  return Xs !== void 0 ? Xs.createHTML(t) : t;
+const Ki = globalThis, Xs = (e) => e, Kn = Ki.trustedTypes, Js = Kn ? Kn.createPolicy("lit-html", { createHTML: (e) => e }) : void 0, Rr = "$lit$", Ht = `lit$${Math.random().toFixed(9).slice(2)}$`, Nr = "?" + Ht, kd = `<${Nr}>`, pi = document, Qi = () => pi.createComment(""), Zi = (e) => e === null || typeof e != "object" && typeof e != "function", us = Array.isArray, Cd = (e) => us(e) || typeof (e == null ? void 0 : e[Symbol.iterator]) == "function", yo = `[ 	
+\f\r]`, Oi = /<(?:(!--|\/[^a-zA-Z])|(\/?[a-zA-Z][^>\s]*)|(\/?$))/g, Qs = /-->/g, Zs = />/g, ei = RegExp(`>|${yo}(?:([^\\s"'>=/]+)(${yo}*=${yo}*(?:[^ 	
+\f\r"'\`<>=]|("|')|))|$)`, "g"), ea = /'/g, ta = /"/g, Lr = /^(?:script|style|textarea|title)$/i, Fr = (e) => (t, ...i) => ({ _$litType$: e, strings: t, values: i }), q = Fr(1), J = Fr(2), $i = Symbol.for("lit-noChange"), fe = Symbol.for("lit-nothing"), ia = /* @__PURE__ */ new WeakMap(), ai = pi.createTreeWalker(pi, 129);
+function Ur(e, t) {
+  if (!us(e) || !e.hasOwnProperty("raw")) throw Error("invalid template strings array");
+  return Js !== void 0 ? Js.createHTML(t) : t;
 }
-const Cd = (e, t) => {
+const Sd = (e, t) => {
   const i = e.length - 1, n = [];
   let o, s = t === 2 ? "<svg>" : t === 3 ? "<math>" : "", a = Oi;
   for (let c = 0; c < i; c++) {
     const r = e[c];
     let g, m, h = -1, f = 0;
-    for (; f < r.length && (a.lastIndex = f, m = a.exec(r), m !== null); ) f = a.lastIndex, a === Oi ? m[1] === "!--" ? a = Js : m[1] !== void 0 ? a = Qs : m[2] !== void 0 ? (Nr.test(m[2]) && (o = RegExp("</" + m[2], "g")), a = ei) : m[3] !== void 0 && (a = ei) : a === ei ? m[0] === ">" ? (a = o ?? Oi, h = -1) : m[1] === void 0 ? h = -2 : (h = a.lastIndex - m[2].length, g = m[1], a = m[3] === void 0 ? ei : m[3] === '"' ? ea : Zs) : a === ea || a === Zs ? a = ei : a === Js || a === Qs ? a = Oi : (a = ei, o = void 0);
+    for (; f < r.length && (a.lastIndex = f, m = a.exec(r), m !== null); ) f = a.lastIndex, a === Oi ? m[1] === "!--" ? a = Qs : m[1] !== void 0 ? a = Zs : m[2] !== void 0 ? (Lr.test(m[2]) && (o = RegExp("</" + m[2], "g")), a = ei) : m[3] !== void 0 && (a = ei) : a === ei ? m[0] === ">" ? (a = o ?? Oi, h = -1) : m[1] === void 0 ? h = -2 : (h = a.lastIndex - m[2].length, g = m[1], a = m[3] === void 0 ? ei : m[3] === '"' ? ta : ea) : a === ta || a === ea ? a = ei : a === Qs || a === Zs ? a = Oi : (a = ei, o = void 0);
     const y = a === ei && e[c + 1].startsWith("/>") ? " " : "";
-    s += a === Oi ? r + xd : h >= 0 ? (n.push(g), r.slice(0, h) + Dr + r.slice(h) + Ht + y) : r + Ht + (h === -2 ? c : y);
+    s += a === Oi ? r + kd : h >= 0 ? (n.push(g), r.slice(0, h) + Rr + r.slice(h) + Ht + y) : r + Ht + (h === -2 ? c : y);
   }
-  return [Fr(e, s + (e[i] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), n];
+  return [Ur(e, s + (e[i] || "<?>") + (t === 2 ? "</svg>" : t === 3 ? "</math>" : "")), n];
 };
 class en {
   constructor({ strings: t, _$litType$: i }, n) {
     let o;
     this.parts = [];
     let s = 0, a = 0;
-    const c = t.length - 1, r = this.parts, [g, m] = Cd(t, i);
+    const c = t.length - 1, r = this.parts, [g, m] = Sd(t, i);
     if (this.el = en.createElement(g, n), ai.currentNode = this.el.content, i === 2 || i === 3) {
       const h = this.el.content.firstChild;
       h.replaceWith(...h.childNodes);
     }
     for (; (o = ai.nextNode()) !== null && r.length < c; ) {
       if (o.nodeType === 1) {
-        if (o.hasAttributes()) for (const h of o.getAttributeNames()) if (h.endsWith(Dr)) {
+        if (o.hasAttributes()) for (const h of o.getAttributeNames()) if (h.endsWith(Rr)) {
           const f = m[a++], y = o.getAttribute(h).split(Ht), x = /([.?@])?(.*)/.exec(f);
-          r.push({ type: 1, index: s, name: x[2], strings: y, ctor: x[1] === "." ? $d : x[1] === "?" ? Ad : x[1] === "@" ? Ed : ao }), o.removeAttribute(h);
+          r.push({ type: 1, index: s, name: x[2], strings: y, ctor: x[1] === "." ? Ad : x[1] === "?" ? Ed : x[1] === "@" ? _d : ro }), o.removeAttribute(h);
         } else h.startsWith(Ht) && (r.push({ type: 6, index: s }), o.removeAttribute(h));
-        if (Nr.test(o.tagName)) {
+        if (Lr.test(o.tagName)) {
           const h = o.textContent.split(Ht), f = h.length - 1;
           if (f > 0) {
             o.textContent = Kn ? Kn.emptyScript : "";
@@ -3651,7 +3651,7 @@ class en {
             o.append(h[f], Qi());
           }
         }
-      } else if (o.nodeType === 8) if (o.data === Rr) r.push({ type: 2, index: s });
+      } else if (o.nodeType === 8) if (o.data === Nr) r.push({ type: 2, index: s });
       else {
         let h = -1;
         for (; (h = o.data.indexOf(Ht, h + 1)) !== -1; ) r.push({ type: 7, index: s }), h += Ht.length - 1;
@@ -3671,7 +3671,7 @@ function Ai(e, t, i = e, n) {
   const s = Zi(t) ? void 0 : t._$litDirective$;
   return (o == null ? void 0 : o.constructor) !== s && ((c = o == null ? void 0 : o._$AO) == null || c.call(o, !1), s === void 0 ? o = void 0 : (o = new s(e), o._$AT(e, i, n)), n !== void 0 ? (i._$Co ?? (i._$Co = []))[n] = o : i._$Cl = o), o !== void 0 && (t = Ai(e, o._$AS(e, t.values), o, n)), t;
 }
-class Sd {
+class $d {
   constructor(t, i) {
     this._$AV = [], this._$AN = void 0, this._$AD = t, this._$AM = i;
   }
@@ -3688,7 +3688,7 @@ class Sd {
     for (; r !== void 0; ) {
       if (a === r.index) {
         let g;
-        r.type === 2 ? g = new rn(s, s.nextSibling, this, t) : r.type === 1 ? g = new r.ctor(s, r.name, r.strings, this, t) : r.type === 6 && (g = new _d(s, this, t)), this._$AV.push(g), r = n[++c];
+        r.type === 2 ? g = new rn(s, s.nextSibling, this, t) : r.type === 1 ? g = new r.ctor(s, r.name, r.strings, this, t) : r.type === 6 && (g = new zd(s, this, t)), this._$AV.push(g), r = n[++c];
       }
       a !== (r == null ? void 0 : r.index) && (s = ai.nextNode(), a++);
     }
@@ -3719,7 +3719,7 @@ class rn {
     return this._$AB;
   }
   _$AI(t, i = this) {
-    t = Ai(this, t, i), Zi(t) ? t === fe || t == null || t === "" ? (this._$AH !== fe && this._$AR(), this._$AH = fe) : t !== this._$AH && t !== $i && this._(t) : t._$litType$ !== void 0 ? this.$(t) : t.nodeType !== void 0 ? this.T(t) : kd(t) ? this.k(t) : this._(t);
+    t = Ai(this, t, i), Zi(t) ? t === fe || t == null || t === "" ? (this._$AH !== fe && this._$AR(), this._$AH = fe) : t !== this._$AH && t !== $i && this._(t) : t._$litType$ !== void 0 ? this.$(t) : t.nodeType !== void 0 ? this.T(t) : Cd(t) ? this.k(t) : this._(t);
   }
   O(t) {
     return this._$AA.parentNode.insertBefore(t, this._$AB);
@@ -3732,19 +3732,19 @@ class rn {
   }
   $(t) {
     var s;
-    const { values: i, _$litType$: n } = t, o = typeof n == "number" ? this._$AC(t) : (n.el === void 0 && (n.el = en.createElement(Fr(n.h, n.h[0]), this.options)), n);
+    const { values: i, _$litType$: n } = t, o = typeof n == "number" ? this._$AC(t) : (n.el === void 0 && (n.el = en.createElement(Ur(n.h, n.h[0]), this.options)), n);
     if (((s = this._$AH) == null ? void 0 : s._$AD) === o) this._$AH.p(i);
     else {
-      const a = new Sd(o, this), c = a.u(this.options);
+      const a = new $d(o, this), c = a.u(this.options);
       a.p(i), this.T(c), this._$AH = a;
     }
   }
   _$AC(t) {
-    let i = ta.get(t.strings);
-    return i === void 0 && ta.set(t.strings, i = new en(t)), i;
+    let i = ia.get(t.strings);
+    return i === void 0 && ia.set(t.strings, i = new en(t)), i;
   }
   k(t) {
-    ps(this._$AH) || (this._$AH = [], this._$AR());
+    us(this._$AH) || (this._$AH = [], this._$AR());
     const i = this._$AH;
     let n, o = 0;
     for (const s of t) o === i.length ? i.push(n = new rn(this.O(Qi()), this.O(Qi()), this, this.options)) : n = i[o], n._$AI(s), o++;
@@ -3753,8 +3753,8 @@ class rn {
   _$AR(t = this._$AA.nextSibling, i) {
     var n;
     for ((n = this._$AP) == null ? void 0 : n.call(this, !1, !0, i); t !== this._$AB; ) {
-      const o = Ys(t).nextSibling;
-      Ys(t).remove(), t = o;
+      const o = Xs(t).nextSibling;
+      Xs(t).remove(), t = o;
     }
   }
   setConnected(t) {
@@ -3762,7 +3762,7 @@ class rn {
     this._$AM === void 0 && (this._$Cv = t, (i = this._$AP) == null || i.call(this, t));
   }
 }
-class ao {
+class ro {
   get tagName() {
     return this.element.tagName;
   }
@@ -3787,7 +3787,7 @@ class ao {
     t === fe ? this.element.removeAttribute(this.name) : this.element.setAttribute(this.name, t ?? "");
   }
 }
-class $d extends ao {
+class Ad extends ro {
   constructor() {
     super(...arguments), this.type = 3;
   }
@@ -3795,7 +3795,7 @@ class $d extends ao {
     this.element[this.name] = t === fe ? void 0 : t;
   }
 }
-class Ad extends ao {
+class Ed extends ro {
   constructor() {
     super(...arguments), this.type = 4;
   }
@@ -3803,7 +3803,7 @@ class Ad extends ao {
     this.element.toggleAttribute(this.name, !!t && t !== fe);
   }
 }
-class Ed extends ao {
+class _d extends ro {
   constructor(t, i, n, o, s) {
     super(t, i, n, o, s), this.type = 5;
   }
@@ -3817,7 +3817,7 @@ class Ed extends ao {
     typeof this._$AH == "function" ? this._$AH.call(((i = this.options) == null ? void 0 : i.host) ?? this.element, t) : this._$AH.handleEvent(t);
   }
 }
-class _d {
+class zd {
   constructor(t, i, n) {
     this.element = t, this.type = 6, this._$AN = void 0, this._$AM = i, this.options = n;
   }
@@ -3828,9 +3828,9 @@ class _d {
     Ai(this, t);
   }
 }
-const yo = Ki.litHtmlPolyfillSupport;
-yo == null || yo(en, rn), (Ki.litHtmlVersions ?? (Ki.litHtmlVersions = [])).push("3.3.3");
-const zd = (e, t, i) => {
+const Io = Ki.litHtmlPolyfillSupport;
+Io == null || Io(en, rn), (Ki.litHtmlVersions ?? (Ki.litHtmlVersions = [])).push("3.3.3");
+const Md = (e, t, i) => {
   const n = (i == null ? void 0 : i.renderBefore) ?? t;
   let o = n._$litPart$;
   if (o === void 0) {
@@ -3856,7 +3856,7 @@ class wt extends wi {
   }
   update(t) {
     const i = this.render();
-    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t), this._$Do = zd(i, this.renderRoot, this.renderOptions);
+    this.hasUpdated || (this.renderOptions.isConnected = this.isConnected), super.update(t), this._$Do = Md(i, this.renderRoot, this.renderOptions);
   }
   connectedCallback() {
     var t;
@@ -3870,10 +3870,10 @@ class wt extends wi {
     return $i;
   }
 }
-var xr;
-wt._$litElement$ = !0, wt.finalized = !0, (xr = li.litElementHydrateSupport) == null || xr.call(li, { LitElement: wt });
-const Io = li.litElementPolyfillSupport;
-Io == null || Io({ LitElement: wt });
+var kr;
+wt._$litElement$ = !0, wt.finalized = !0, (kr = li.litElementHydrateSupport) == null || kr.call(li, { LitElement: wt });
+const bo = li.litElementPolyfillSupport;
+bo == null || bo({ LitElement: wt });
 (li.litElementVersions ?? (li.litElementVersions = [])).push("4.2.2");
 /**
  * @license
@@ -3890,7 +3890,7 @@ const Qt = (e) => (t, i) => {
  * Copyright 2017 Google LLC
  * SPDX-License-Identifier: BSD-3-Clause
  */
-const Md = { attribute: !0, type: String, converter: Wn, reflect: !1, hasChanged: gs }, Pd = (e = Md, t, i) => {
+const Pd = { attribute: !0, type: String, converter: Wn, reflect: !1, hasChanged: ps }, Td = (e = Pd, t, i) => {
   const { kind: n, metadata: o } = i;
   let s = globalThis.litPropertyMetadata.get(o);
   if (s === void 0 && globalThis.litPropertyMetadata.set(o, s = /* @__PURE__ */ new Map()), n === "setter" && ((e = Object.create(e)).wrapped = !0), s.set(i.name, e), n === "accessor") {
@@ -3912,7 +3912,7 @@ const Md = { attribute: !0, type: String, converter: Wn, reflect: !1, hasChanged
   throw Error("Unsupported decorator location: " + n);
 };
 function Re(e) {
-  return (t, i) => typeof i == "object" ? Pd(e, t, i) : ((n, o, s) => {
+  return (t, i) => typeof i == "object" ? Td(e, t, i) : ((n, o, s) => {
     const a = o.hasOwnProperty(s);
     return o.constructor.createProperty(s, n), a ? Object.getOwnPropertyDescriptor(o, s) : void 0;
   })(e, t, i);
@@ -3925,116 +3925,116 @@ function Re(e) {
 function ie(e) {
   return Re({ ...e, state: !0, attribute: !1 });
 }
-var Wo = "http://www.w3.org/1999/xhtml";
-const ia = {
+var Ko = "http://www.w3.org/1999/xhtml";
+const na = {
   svg: "http://www.w3.org/2000/svg",
-  xhtml: Wo,
+  xhtml: Ko,
   xlink: "http://www.w3.org/1999/xlink",
   xml: "http://www.w3.org/XML/1998/namespace",
   xmlns: "http://www.w3.org/2000/xmlns/"
 };
-function ro(e) {
+function co(e) {
   var t = e += "", i = t.indexOf(":");
-  return i >= 0 && (t = e.slice(0, i)) !== "xmlns" && (e = e.slice(i + 1)), ia.hasOwnProperty(t) ? { space: ia[t], local: e } : e;
-}
-function Td(e) {
-  return function() {
-    var t = this.ownerDocument, i = this.namespaceURI;
-    return i === Wo && t.documentElement.namespaceURI === Wo ? t.createElement(e) : t.createElementNS(i, e);
-  };
+  return i >= 0 && (t = e.slice(0, i)) !== "xmlns" && (e = e.slice(i + 1)), na.hasOwnProperty(t) ? { space: na[t], local: e } : e;
 }
 function Od(e) {
+  return function() {
+    var t = this.ownerDocument, i = this.namespaceURI;
+    return i === Ko && t.documentElement.namespaceURI === Ko ? t.createElement(e) : t.createElementNS(i, e);
+  };
+}
+function Bd(e) {
   return function() {
     return this.ownerDocument.createElementNS(e.space, e.local);
   };
 }
-function Ur(e) {
-  var t = ro(e);
-  return (t.local ? Od : Td)(t);
+function qr(e) {
+  var t = co(e);
+  return (t.local ? Bd : Od)(t);
 }
-function Bd() {
+function Dd() {
 }
-function us(e) {
-  return e == null ? Bd : function() {
+function ms(e) {
+  return e == null ? Dd : function() {
     return this.querySelector(e);
   };
 }
-function Dd(e) {
-  typeof e != "function" && (e = us(e));
+function Rd(e) {
+  typeof e != "function" && (e = ms(e));
   for (var t = this._groups, i = t.length, n = new Array(i), o = 0; o < i; ++o)
     for (var s = t[o], a = s.length, c = n[o] = new Array(a), r, g, m = 0; m < a; ++m)
       (r = s[m]) && (g = e.call(r, r.__data__, m, s)) && ("__data__" in r && (g.__data__ = r.__data__), c[m] = g);
   return new ht(n, this._parents);
 }
-function Rd(e) {
+function Nd(e) {
   return e == null ? [] : Array.isArray(e) ? e : Array.from(e);
 }
-function Nd() {
+function Ld() {
   return [];
 }
-function qr(e) {
-  return e == null ? Nd : function() {
+function jr(e) {
+  return e == null ? Ld : function() {
     return this.querySelectorAll(e);
   };
 }
-function Ld(e) {
+function Fd(e) {
   return function() {
-    return Rd(e.apply(this, arguments));
+    return Nd(e.apply(this, arguments));
   };
 }
-function Fd(e) {
-  typeof e == "function" ? e = Ld(e) : e = qr(e);
+function Ud(e) {
+  typeof e == "function" ? e = Fd(e) : e = jr(e);
   for (var t = this._groups, i = t.length, n = [], o = [], s = 0; s < i; ++s)
     for (var a = t[s], c = a.length, r, g = 0; g < c; ++g)
       (r = a[g]) && (n.push(e.call(r, r.__data__, g, a)), o.push(r));
   return new ht(n, o);
 }
-function jr(e) {
+function Gr(e) {
   return function() {
     return this.matches(e);
   };
 }
-function Gr(e) {
+function Vr(e) {
   return function(t) {
     return t.matches(e);
   };
 }
-var Ud = Array.prototype.find;
-function qd(e) {
+var qd = Array.prototype.find;
+function jd(e) {
   return function() {
-    return Ud.call(this.children, e);
+    return qd.call(this.children, e);
   };
 }
-function jd() {
+function Gd() {
   return this.firstElementChild;
 }
-function Gd(e) {
-  return this.select(e == null ? jd : qd(typeof e == "function" ? e : Gr(e)));
+function Vd(e) {
+  return this.select(e == null ? Gd : jd(typeof e == "function" ? e : Vr(e)));
 }
-var Vd = Array.prototype.filter;
-function Hd() {
+var Hd = Array.prototype.filter;
+function Wd() {
   return Array.from(this.children);
 }
-function Wd(e) {
+function Kd(e) {
   return function() {
-    return Vd.call(this.children, e);
+    return Hd.call(this.children, e);
   };
 }
-function Kd(e) {
-  return this.selectAll(e == null ? Hd : Wd(typeof e == "function" ? e : Gr(e)));
-}
 function Yd(e) {
-  typeof e != "function" && (e = jr(e));
+  return this.selectAll(e == null ? Wd : Kd(typeof e == "function" ? e : Vr(e)));
+}
+function Xd(e) {
+  typeof e != "function" && (e = Gr(e));
   for (var t = this._groups, i = t.length, n = new Array(i), o = 0; o < i; ++o)
     for (var s = t[o], a = s.length, c = n[o] = [], r, g = 0; g < a; ++g)
       (r = s[g]) && e.call(r, r.__data__, g, s) && c.push(r);
   return new ht(n, this._parents);
 }
-function Vr(e) {
+function Hr(e) {
   return new Array(e.length);
 }
-function Xd() {
-  return new ht(this._enter || this._groups.map(Vr), this._parents);
+function Jd() {
+  return new ht(this._enter || this._groups.map(Hr), this._parents);
 }
 function Yn(e, t) {
   this.ownerDocument = e.ownerDocument, this.namespaceURI = e.namespaceURI, this._next = null, this._parent = e, this.__data__ = t;
@@ -4054,18 +4054,18 @@ Yn.prototype = {
     return this._parent.querySelectorAll(e);
   }
 };
-function Jd(e) {
+function Qd(e) {
   return function() {
     return e;
   };
 }
-function Qd(e, t, i, n, o, s) {
+function Zd(e, t, i, n, o, s) {
   for (var a = 0, c, r = t.length, g = s.length; a < g; ++a)
     (c = t[a]) ? (c.__data__ = s[a], n[a] = c) : i[a] = new Yn(e, s[a]);
   for (; a < r; ++a)
     (c = t[a]) && (o[a] = c);
 }
-function Zd(e, t, i, n, o, s, a) {
+function eg(e, t, i, n, o, s, a) {
   var c, r, g = /* @__PURE__ */ new Map(), m = t.length, h = s.length, f = new Array(m), y;
   for (c = 0; c < m; ++c)
     (r = t[c]) && (f[c] = y = a.call(r, r.__data__, c, t) + "", g.has(y) ? o[c] = r : g.set(y, r));
@@ -4074,15 +4074,15 @@ function Zd(e, t, i, n, o, s, a) {
   for (c = 0; c < m; ++c)
     (r = t[c]) && g.get(f[c]) === r && (o[c] = r);
 }
-function eg(e) {
+function tg(e) {
   return e.__data__;
 }
-function tg(e, t) {
-  if (!arguments.length) return Array.from(this, eg);
-  var i = t ? Zd : Qd, n = this._parents, o = this._groups;
-  typeof e != "function" && (e = Jd(e));
+function ig(e, t) {
+  if (!arguments.length) return Array.from(this, tg);
+  var i = t ? eg : Zd, n = this._parents, o = this._groups;
+  typeof e != "function" && (e = Qd(e));
   for (var s = o.length, a = new Array(s), c = new Array(s), r = new Array(s), g = 0; g < s; ++g) {
-    var m = n[g], h = o[g], f = h.length, y = ig(e.call(m, m && m.__data__, g, n)), x = y.length, k = c[g] = new Array(x), w = a[g] = new Array(x), d = r[g] = new Array(f);
+    var m = n[g], h = o[g], f = h.length, y = ng(e.call(m, m && m.__data__, g, n)), x = y.length, k = c[g] = new Array(x), w = a[g] = new Array(x), d = r[g] = new Array(f);
     i(m, h, k, w, d, y, t);
     for (var u = 0, v = 0, C, M; u < x; ++u)
       if (C = k[u]) {
@@ -4092,17 +4092,17 @@ function tg(e, t) {
   }
   return a = new ht(a, n), a._enter = c, a._exit = r, a;
 }
-function ig(e) {
+function ng(e) {
   return typeof e == "object" && "length" in e ? e : Array.from(e);
 }
-function ng() {
-  return new ht(this._exit || this._groups.map(Vr), this._parents);
+function og() {
+  return new ht(this._exit || this._groups.map(Hr), this._parents);
 }
-function og(e, t, i) {
+function sg(e, t, i) {
   var n = this.enter(), o = this, s = this.exit();
   return typeof e == "function" ? (n = e(n), n && (n = n.selection())) : n = n.append(e + ""), t != null && (o = t(o), o && (o = o.selection())), i == null ? s.remove() : i(s), n && o ? n.merge(o).order() : o;
 }
-function sg(e) {
+function ag(e) {
   for (var t = e.selection ? e.selection() : e, i = this._groups, n = t._groups, o = i.length, s = n.length, a = Math.min(o, s), c = new Array(o), r = 0; r < a; ++r)
     for (var g = i[r], m = n[r], h = g.length, f = c[r] = new Array(h), y, x = 0; x < h; ++x)
       (y = g[x] || m[x]) && (f[x] = y);
@@ -4110,14 +4110,14 @@ function sg(e) {
     c[r] = i[r];
   return new ht(c, this._parents);
 }
-function ag() {
+function rg() {
   for (var e = this._groups, t = -1, i = e.length; ++t < i; )
     for (var n = e[t], o = n.length - 1, s = n[o], a; --o >= 0; )
       (a = n[o]) && (s && a.compareDocumentPosition(s) ^ 4 && s.parentNode.insertBefore(a, s), s = a);
   return this;
 }
-function rg(e) {
-  e || (e = cg);
+function cg(e) {
+  e || (e = lg);
   function t(h, f) {
     return h && f ? e(h.__data__, f.__data__) : !h - !f;
   }
@@ -4128,17 +4128,17 @@ function rg(e) {
   }
   return new ht(o, this._parents).order();
 }
-function cg(e, t) {
+function lg(e, t) {
   return e < t ? -1 : e > t ? 1 : e >= t ? 0 : NaN;
 }
-function lg() {
+function dg() {
   var e = arguments[0];
   return arguments[0] = this, e.apply(null, arguments), this;
 }
-function dg() {
+function gg() {
   return Array.from(this);
 }
-function gg() {
+function pg() {
   for (var e = this._groups, t = 0, i = e.length; t < i; ++t)
     for (var n = e[t], o = 0, s = n.length; o < s; ++o) {
       var a = n[o];
@@ -4146,114 +4146,114 @@ function gg() {
     }
   return null;
 }
-function pg() {
+function ug() {
   let e = 0;
   for (const t of this) ++e;
   return e;
 }
-function ug() {
+function mg() {
   return !this.node();
 }
-function mg(e) {
+function fg(e) {
   for (var t = this._groups, i = 0, n = t.length; i < n; ++i)
     for (var o = t[i], s = 0, a = o.length, c; s < a; ++s)
       (c = o[s]) && e.call(c, c.__data__, s, o);
   return this;
 }
-function fg(e) {
+function hg(e) {
   return function() {
     this.removeAttribute(e);
   };
 }
-function hg(e) {
+function vg(e) {
   return function() {
     this.removeAttributeNS(e.space, e.local);
   };
 }
-function vg(e, t) {
+function wg(e, t) {
   return function() {
     this.setAttribute(e, t);
   };
 }
-function wg(e, t) {
-  return function() {
-    this.setAttributeNS(e.space, e.local, t);
-  };
-}
 function yg(e, t) {
   return function() {
-    var i = t.apply(this, arguments);
-    i == null ? this.removeAttribute(e) : this.setAttribute(e, i);
+    this.setAttributeNS(e.space, e.local, t);
   };
 }
 function Ig(e, t) {
   return function() {
     var i = t.apply(this, arguments);
-    i == null ? this.removeAttributeNS(e.space, e.local) : this.setAttributeNS(e.space, e.local, i);
+    i == null ? this.removeAttribute(e) : this.setAttribute(e, i);
   };
 }
 function bg(e, t) {
-  var i = ro(e);
+  return function() {
+    var i = t.apply(this, arguments);
+    i == null ? this.removeAttributeNS(e.space, e.local) : this.setAttributeNS(e.space, e.local, i);
+  };
+}
+function xg(e, t) {
+  var i = co(e);
   if (arguments.length < 2) {
     var n = this.node();
     return i.local ? n.getAttributeNS(i.space, i.local) : n.getAttribute(i);
   }
-  return this.each((t == null ? i.local ? hg : fg : typeof t == "function" ? i.local ? Ig : yg : i.local ? wg : vg)(i, t));
+  return this.each((t == null ? i.local ? vg : hg : typeof t == "function" ? i.local ? bg : Ig : i.local ? yg : wg)(i, t));
 }
-function Hr(e) {
+function Wr(e) {
   return e.ownerDocument && e.ownerDocument.defaultView || e.document && e || e.defaultView;
 }
-function xg(e) {
+function kg(e) {
   return function() {
     this.style.removeProperty(e);
   };
 }
-function kg(e, t, i) {
+function Cg(e, t, i) {
   return function() {
     this.style.setProperty(e, t, i);
   };
 }
-function Cg(e, t, i) {
+function Sg(e, t, i) {
   return function() {
     var n = t.apply(this, arguments);
     n == null ? this.style.removeProperty(e) : this.style.setProperty(e, n, i);
   };
 }
-function Sg(e, t, i) {
-  return arguments.length > 1 ? this.each((t == null ? xg : typeof t == "function" ? Cg : kg)(e, t, i ?? "")) : Ei(this.node(), e);
+function $g(e, t, i) {
+  return arguments.length > 1 ? this.each((t == null ? kg : typeof t == "function" ? Sg : Cg)(e, t, i ?? "")) : Ei(this.node(), e);
 }
 function Ei(e, t) {
-  return e.style.getPropertyValue(t) || Hr(e).getComputedStyle(e, null).getPropertyValue(t);
+  return e.style.getPropertyValue(t) || Wr(e).getComputedStyle(e, null).getPropertyValue(t);
 }
-function $g(e) {
+function Ag(e) {
   return function() {
     delete this[e];
   };
 }
-function Ag(e, t) {
+function Eg(e, t) {
   return function() {
     this[e] = t;
   };
 }
-function Eg(e, t) {
+function _g(e, t) {
   return function() {
     var i = t.apply(this, arguments);
     i == null ? delete this[e] : this[e] = i;
   };
 }
-function _g(e, t) {
-  return arguments.length > 1 ? this.each((t == null ? $g : typeof t == "function" ? Eg : Ag)(e, t)) : this.node()[e];
-}
-function Wr(e) {
-  return e.trim().split(/^|\s+/);
-}
-function ms(e) {
-  return e.classList || new Kr(e);
+function zg(e, t) {
+  return arguments.length > 1 ? this.each((t == null ? Ag : typeof t == "function" ? _g : Eg)(e, t)) : this.node()[e];
 }
 function Kr(e) {
-  this._node = e, this._names = Wr(e.getAttribute("class") || "");
+  return e.trim().split(/^|\s+/);
 }
-Kr.prototype = {
+function fs(e) {
+  return e.classList || new Yr(e);
+}
+function Yr(e) {
+  this._node = e, this._names = Kr(e.getAttribute("class") || "");
+}
+Yr.prototype = {
   add: function(e) {
     var t = this._names.indexOf(e);
     t < 0 && (this._names.push(e), this._node.setAttribute("class", this._names.join(" ")));
@@ -4266,129 +4266,129 @@ Kr.prototype = {
     return this._names.indexOf(e) >= 0;
   }
 };
-function Yr(e, t) {
-  for (var i = ms(e), n = -1, o = t.length; ++n < o; ) i.add(t[n]);
-}
 function Xr(e, t) {
-  for (var i = ms(e), n = -1, o = t.length; ++n < o; ) i.remove(t[n]);
+  for (var i = fs(e), n = -1, o = t.length; ++n < o; ) i.add(t[n]);
 }
-function zg(e) {
-  return function() {
-    Yr(this, e);
-  };
+function Jr(e, t) {
+  for (var i = fs(e), n = -1, o = t.length; ++n < o; ) i.remove(t[n]);
 }
 function Mg(e) {
   return function() {
     Xr(this, e);
   };
 }
-function Pg(e, t) {
+function Pg(e) {
   return function() {
-    (t.apply(this, arguments) ? Yr : Xr)(this, e);
+    Jr(this, e);
   };
 }
 function Tg(e, t) {
-  var i = Wr(e + "");
+  return function() {
+    (t.apply(this, arguments) ? Xr : Jr)(this, e);
+  };
+}
+function Og(e, t) {
+  var i = Kr(e + "");
   if (arguments.length < 2) {
-    for (var n = ms(this.node()), o = -1, s = i.length; ++o < s; ) if (!n.contains(i[o])) return !1;
+    for (var n = fs(this.node()), o = -1, s = i.length; ++o < s; ) if (!n.contains(i[o])) return !1;
     return !0;
   }
-  return this.each((typeof t == "function" ? Pg : t ? zg : Mg)(i, t));
+  return this.each((typeof t == "function" ? Tg : t ? Mg : Pg)(i, t));
 }
-function Og() {
+function Bg() {
   this.textContent = "";
 }
-function Bg(e) {
+function Dg(e) {
   return function() {
     this.textContent = e;
   };
 }
-function Dg(e) {
+function Rg(e) {
   return function() {
     var t = e.apply(this, arguments);
     this.textContent = t ?? "";
   };
 }
-function Rg(e) {
-  return arguments.length ? this.each(e == null ? Og : (typeof e == "function" ? Dg : Bg)(e)) : this.node().textContent;
+function Ng(e) {
+  return arguments.length ? this.each(e == null ? Bg : (typeof e == "function" ? Rg : Dg)(e)) : this.node().textContent;
 }
-function Ng() {
+function Lg() {
   this.innerHTML = "";
 }
-function Lg(e) {
+function Fg(e) {
   return function() {
     this.innerHTML = e;
   };
 }
-function Fg(e) {
+function Ug(e) {
   return function() {
     var t = e.apply(this, arguments);
     this.innerHTML = t ?? "";
   };
 }
-function Ug(e) {
-  return arguments.length ? this.each(e == null ? Ng : (typeof e == "function" ? Fg : Lg)(e)) : this.node().innerHTML;
-}
-function qg() {
-  this.nextSibling && this.parentNode.appendChild(this);
+function qg(e) {
+  return arguments.length ? this.each(e == null ? Lg : (typeof e == "function" ? Ug : Fg)(e)) : this.node().innerHTML;
 }
 function jg() {
-  return this.each(qg);
+  this.nextSibling && this.parentNode.appendChild(this);
 }
 function Gg() {
-  this.previousSibling && this.parentNode.insertBefore(this, this.parentNode.firstChild);
+  return this.each(jg);
 }
 function Vg() {
-  return this.each(Gg);
+  this.previousSibling && this.parentNode.insertBefore(this, this.parentNode.firstChild);
 }
-function Hg(e) {
-  var t = typeof e == "function" ? e : Ur(e);
+function Hg() {
+  return this.each(Vg);
+}
+function Wg(e) {
+  var t = typeof e == "function" ? e : qr(e);
   return this.select(function() {
     return this.appendChild(t.apply(this, arguments));
   });
 }
-function Wg() {
+function Kg() {
   return null;
 }
-function Kg(e, t) {
-  var i = typeof e == "function" ? e : Ur(e), n = t == null ? Wg : typeof t == "function" ? t : us(t);
+function Yg(e, t) {
+  var i = typeof e == "function" ? e : qr(e), n = t == null ? Kg : typeof t == "function" ? t : ms(t);
   return this.select(function() {
     return this.insertBefore(i.apply(this, arguments), n.apply(this, arguments) || null);
   });
 }
-function Yg() {
+function Xg() {
   var e = this.parentNode;
   e && e.removeChild(this);
 }
-function Xg() {
-  return this.each(Yg);
-}
 function Jg() {
+  return this.each(Xg);
+}
+function Qg() {
   var e = this.cloneNode(!1), t = this.parentNode;
   return t ? t.insertBefore(e, this.nextSibling) : e;
 }
-function Qg() {
+function Zg() {
   var e = this.cloneNode(!0), t = this.parentNode;
   return t ? t.insertBefore(e, this.nextSibling) : e;
 }
-function Zg(e) {
-  return this.select(e ? Qg : Jg);
-}
 function ep(e) {
-  return arguments.length ? this.property("__data__", e) : this.node().__data__;
+  return this.select(e ? Zg : Qg);
 }
 function tp(e) {
+  return arguments.length ? this.property("__data__", e) : this.node().__data__;
+}
+function ip(e) {
   return function(t) {
     e.call(this, t, this.__data__);
   };
 }
-function ip(e) {
+function np(e) {
   return e.trim().split(/^|\s+/).map(function(t) {
     var i = "", n = t.indexOf(".");
     return n >= 0 && (i = t.slice(n + 1), t = t.slice(0, n)), { type: t, name: i };
   });
 }
-function np(e) {
+function op(e) {
   return function() {
     var t = this.__on;
     if (t) {
@@ -4398,9 +4398,9 @@ function np(e) {
     }
   };
 }
-function op(e, t, i) {
+function sp(e, t, i) {
   return function() {
-    var n = this.__on, o, s = tp(t);
+    var n = this.__on, o, s = ip(t);
     if (n) {
       for (var a = 0, c = n.length; a < c; ++a)
         if ((o = n[a]).type === e.type && o.name === e.name) {
@@ -4411,8 +4411,8 @@ function op(e, t, i) {
     this.addEventListener(e.type, s, i), o = { type: e.type, name: e.name, value: t, listener: s, options: i }, n ? n.push(o) : this.__on = [o];
   };
 }
-function sp(e, t, i) {
-  var n = ip(e + ""), o, s = n.length, a;
+function ap(e, t, i) {
+  var n = np(e + ""), o, s = n.length, a;
   if (arguments.length < 2) {
     var c = this.node().__on;
     if (c) {
@@ -4423,89 +4423,89 @@ function sp(e, t, i) {
     }
     return;
   }
-  for (c = t ? op : np, o = 0; o < s; ++o) this.each(c(n[o], t, i));
+  for (c = t ? sp : op, o = 0; o < s; ++o) this.each(c(n[o], t, i));
   return this;
 }
-function Jr(e, t, i) {
-  var n = Hr(e), o = n.CustomEvent;
+function Qr(e, t, i) {
+  var n = Wr(e), o = n.CustomEvent;
   typeof o == "function" ? o = new o(t, i) : (o = n.document.createEvent("Event"), i ? (o.initEvent(t, i.bubbles, i.cancelable), o.detail = i.detail) : o.initEvent(t, !1, !1)), e.dispatchEvent(o);
-}
-function ap(e, t) {
-  return function() {
-    return Jr(this, e, t);
-  };
 }
 function rp(e, t) {
   return function() {
-    return Jr(this, e, t.apply(this, arguments));
+    return Qr(this, e, t);
   };
 }
 function cp(e, t) {
-  return this.each((typeof t == "function" ? rp : ap)(e, t));
+  return function() {
+    return Qr(this, e, t.apply(this, arguments));
+  };
 }
-function* lp() {
+function lp(e, t) {
+  return this.each((typeof t == "function" ? cp : rp)(e, t));
+}
+function* dp() {
   for (var e = this._groups, t = 0, i = e.length; t < i; ++t)
     for (var n = e[t], o = 0, s = n.length, a; o < s; ++o)
       (a = n[o]) && (yield a);
 }
-var Qr = [null];
+var Zr = [null];
 function ht(e, t) {
   this._groups = e, this._parents = t;
 }
 function cn() {
-  return new ht([[document.documentElement]], Qr);
+  return new ht([[document.documentElement]], Zr);
 }
-function dp() {
+function gp() {
   return this;
 }
 ht.prototype = cn.prototype = {
   constructor: ht,
-  select: Dd,
-  selectAll: Fd,
-  selectChild: Gd,
-  selectChildren: Kd,
-  filter: Yd,
-  data: tg,
-  enter: Xd,
-  exit: ng,
-  join: og,
-  merge: sg,
-  selection: dp,
-  order: ag,
-  sort: rg,
-  call: lg,
-  nodes: dg,
-  node: gg,
-  size: pg,
-  empty: ug,
-  each: mg,
-  attr: bg,
-  style: Sg,
-  property: _g,
-  classed: Tg,
-  text: Rg,
-  html: Ug,
-  raise: jg,
-  lower: Vg,
-  append: Hg,
-  insert: Kg,
-  remove: Xg,
-  clone: Zg,
-  datum: ep,
-  on: sp,
-  dispatch: cp,
-  [Symbol.iterator]: lp
+  select: Rd,
+  selectAll: Ud,
+  selectChild: Vd,
+  selectChildren: Yd,
+  filter: Xd,
+  data: ig,
+  enter: Jd,
+  exit: og,
+  join: sg,
+  merge: ag,
+  selection: gp,
+  order: rg,
+  sort: cg,
+  call: dg,
+  nodes: gg,
+  node: pg,
+  size: ug,
+  empty: mg,
+  each: fg,
+  attr: xg,
+  style: $g,
+  property: zg,
+  classed: Og,
+  text: Ng,
+  html: qg,
+  raise: Gg,
+  lower: Hg,
+  append: Wg,
+  insert: Yg,
+  remove: Jg,
+  clone: ep,
+  datum: tp,
+  on: ap,
+  dispatch: lp,
+  [Symbol.iterator]: dp
 };
 function It(e) {
-  return typeof e == "string" ? new ht([[document.querySelector(e)]], [document.documentElement]) : new ht([[e]], Qr);
+  return typeof e == "string" ? new ht([[document.querySelector(e)]], [document.documentElement]) : new ht([[e]], Zr);
 }
-function gp(e) {
+function pp(e) {
   let t;
   for (; t = e.sourceEvent; ) e = t;
   return e;
 }
 function ti(e, t) {
-  if (e = gp(e), t === void 0 && (t = e.currentTarget), t) {
+  if (e = pp(e), t === void 0 && (t = e.currentTarget), t) {
     var i = t.ownerSVGElement || t;
     if (i.createSVGPoint) {
       var n = i.createSVGPoint();
@@ -4518,9 +4518,9 @@ function ti(e, t) {
   }
   return [e.pageX, e.pageY];
 }
-var pp = { value: () => {
+var up = { value: () => {
 } };
-function fs() {
+function hs() {
   for (var e = 0, t = arguments.length, i = {}, n; e < t; ++e) {
     if (!(n = arguments[e] + "") || n in i || /[\s.]/.test(n)) throw new Error("illegal type: " + n);
     i[n] = [];
@@ -4530,25 +4530,25 @@ function fs() {
 function Nn(e) {
   this._ = e;
 }
-function up(e, t) {
+function mp(e, t) {
   return e.trim().split(/^|\s+/).map(function(i) {
     var n = "", o = i.indexOf(".");
     if (o >= 0 && (n = i.slice(o + 1), i = i.slice(0, o)), i && !t.hasOwnProperty(i)) throw new Error("unknown type: " + i);
     return { type: i, name: n };
   });
 }
-Nn.prototype = fs.prototype = {
+Nn.prototype = hs.prototype = {
   constructor: Nn,
   on: function(e, t) {
-    var i = this._, n = up(e + "", i), o, s = -1, a = n.length;
+    var i = this._, n = mp(e + "", i), o, s = -1, a = n.length;
     if (arguments.length < 2) {
-      for (; ++s < a; ) if ((o = (e = n[s]).type) && (o = mp(i[o], e.name))) return o;
+      for (; ++s < a; ) if ((o = (e = n[s]).type) && (o = fp(i[o], e.name))) return o;
       return;
     }
     if (t != null && typeof t != "function") throw new Error("invalid callback: " + t);
     for (; ++s < a; )
-      if (o = (e = n[s]).type) i[o] = na(i[o], e.name, t);
-      else if (t == null) for (o in i) i[o] = na(i[o], e.name, null);
+      if (o = (e = n[s]).type) i[o] = oa(i[o], e.name, t);
+      else if (t == null) for (o in i) i[o] = oa(i[o], e.name, null);
     return this;
   },
   copy: function() {
@@ -4566,44 +4566,44 @@ Nn.prototype = fs.prototype = {
     for (var n = this._[e], o = 0, s = n.length; o < s; ++o) n[o].value.apply(t, i);
   }
 };
-function mp(e, t) {
+function fp(e, t) {
   for (var i = 0, n = e.length, o; i < n; ++i)
     if ((o = e[i]).name === t)
       return o.value;
 }
-function na(e, t, i) {
+function oa(e, t, i) {
   for (var n = 0, o = e.length; n < o; ++n)
     if (e[n].name === t) {
-      e[n] = pp, e = e.slice(0, n).concat(e.slice(n + 1));
+      e[n] = up, e = e.slice(0, n).concat(e.slice(n + 1));
       break;
     }
   return i != null && e.push({ name: t, value: i }), e;
 }
-const Ko = { capture: !0, passive: !1 };
-function Yo(e) {
+const Yo = { capture: !0, passive: !1 };
+function Xo(e) {
   e.preventDefault(), e.stopImmediatePropagation();
 }
-function fp(e) {
-  var t = e.document.documentElement, i = It(e).on("dragstart.drag", Yo, Ko);
-  "onselectstart" in t ? i.on("selectstart.drag", Yo, Ko) : (t.__noselect = t.style.MozUserSelect, t.style.MozUserSelect = "none");
+function hp(e) {
+  var t = e.document.documentElement, i = It(e).on("dragstart.drag", Xo, Yo);
+  "onselectstart" in t ? i.on("selectstart.drag", Xo, Yo) : (t.__noselect = t.style.MozUserSelect, t.style.MozUserSelect = "none");
 }
-function hp(e, t) {
+function vp(e, t) {
   var i = e.document.documentElement, n = It(e).on("dragstart.drag", null);
-  t && (n.on("click.drag", Yo, Ko), setTimeout(function() {
+  t && (n.on("click.drag", Xo, Yo), setTimeout(function() {
     n.on("click.drag", null);
   }, 0)), "onselectstart" in i ? n.on("selectstart.drag", null) : (i.style.MozUserSelect = i.__noselect, delete i.__noselect);
 }
-function hs(e, t, i) {
+function vs(e, t, i) {
   e.prototype = t.prototype = i, i.constructor = e;
 }
-function Zr(e, t) {
+function ec(e, t) {
   var i = Object.create(e.prototype);
   for (var n in t) i[n] = t[n];
   return i;
 }
 function ln() {
 }
-var tn = 0.7, Xn = 1 / tn, xi = "\\s*([+-]?\\d+)\\s*", nn = "\\s*([+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?)\\s*", St = "\\s*([+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?)%\\s*", vp = /^#([0-9a-f]{3,8})$/, wp = new RegExp(`^rgb\\(${xi},${xi},${xi}\\)$`), yp = new RegExp(`^rgb\\(${St},${St},${St}\\)$`), Ip = new RegExp(`^rgba\\(${xi},${xi},${xi},${nn}\\)$`), bp = new RegExp(`^rgba\\(${St},${St},${St},${nn}\\)$`), xp = new RegExp(`^hsl\\(${nn},${St},${St}\\)$`), kp = new RegExp(`^hsla\\(${nn},${St},${St},${nn}\\)$`), oa = {
+var tn = 0.7, Xn = 1 / tn, xi = "\\s*([+-]?\\d+)\\s*", nn = "\\s*([+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?)\\s*", St = "\\s*([+-]?(?:\\d*\\.)?\\d+(?:[eE][+-]?\\d+)?)%\\s*", wp = /^#([0-9a-f]{3,8})$/, yp = new RegExp(`^rgb\\(${xi},${xi},${xi}\\)$`), Ip = new RegExp(`^rgb\\(${St},${St},${St}\\)$`), bp = new RegExp(`^rgba\\(${xi},${xi},${xi},${nn}\\)$`), xp = new RegExp(`^rgba\\(${St},${St},${St},${nn}\\)$`), kp = new RegExp(`^hsl\\(${nn},${St},${St}\\)$`), Cp = new RegExp(`^hsla\\(${nn},${St},${St},${nn}\\)$`), sa = {
   aliceblue: 15792383,
   antiquewhite: 16444375,
   aqua: 65535,
@@ -4753,53 +4753,53 @@ var tn = 0.7, Xn = 1 / tn, xi = "\\s*([+-]?\\d+)\\s*", nn = "\\s*([+-]?(?:\\d*\\
   yellow: 16776960,
   yellowgreen: 10145074
 };
-hs(ln, on, {
+vs(ln, on, {
   copy(e) {
     return Object.assign(new this.constructor(), this, e);
   },
   displayable() {
     return this.rgb().displayable();
   },
-  hex: sa,
+  hex: aa,
   // Deprecated! Use color.formatHex.
-  formatHex: sa,
-  formatHex8: Cp,
-  formatHsl: Sp,
-  formatRgb: aa,
-  toString: aa
+  formatHex: aa,
+  formatHex8: Sp,
+  formatHsl: $p,
+  formatRgb: ra,
+  toString: ra
 });
-function sa() {
+function aa() {
   return this.rgb().formatHex();
 }
-function Cp() {
+function Sp() {
   return this.rgb().formatHex8();
 }
-function Sp() {
-  return ec(this).formatHsl();
+function $p() {
+  return tc(this).formatHsl();
 }
-function aa() {
+function ra() {
   return this.rgb().formatRgb();
 }
 function on(e) {
   var t, i;
-  return e = (e + "").trim().toLowerCase(), (t = vp.exec(e)) ? (i = t[1].length, t = parseInt(t[1], 16), i === 6 ? ra(t) : i === 3 ? new pt(t >> 8 & 15 | t >> 4 & 240, t >> 4 & 15 | t & 240, (t & 15) << 4 | t & 15, 1) : i === 8 ? fn(t >> 24 & 255, t >> 16 & 255, t >> 8 & 255, (t & 255) / 255) : i === 4 ? fn(t >> 12 & 15 | t >> 8 & 240, t >> 8 & 15 | t >> 4 & 240, t >> 4 & 15 | t & 240, ((t & 15) << 4 | t & 15) / 255) : null) : (t = wp.exec(e)) ? new pt(t[1], t[2], t[3], 1) : (t = yp.exec(e)) ? new pt(t[1] * 255 / 100, t[2] * 255 / 100, t[3] * 255 / 100, 1) : (t = Ip.exec(e)) ? fn(t[1], t[2], t[3], t[4]) : (t = bp.exec(e)) ? fn(t[1] * 255 / 100, t[2] * 255 / 100, t[3] * 255 / 100, t[4]) : (t = xp.exec(e)) ? da(t[1], t[2] / 100, t[3] / 100, 1) : (t = kp.exec(e)) ? da(t[1], t[2] / 100, t[3] / 100, t[4]) : oa.hasOwnProperty(e) ? ra(oa[e]) : e === "transparent" ? new pt(NaN, NaN, NaN, 0) : null;
+  return e = (e + "").trim().toLowerCase(), (t = wp.exec(e)) ? (i = t[1].length, t = parseInt(t[1], 16), i === 6 ? ca(t) : i === 3 ? new pt(t >> 8 & 15 | t >> 4 & 240, t >> 4 & 15 | t & 240, (t & 15) << 4 | t & 15, 1) : i === 8 ? fn(t >> 24 & 255, t >> 16 & 255, t >> 8 & 255, (t & 255) / 255) : i === 4 ? fn(t >> 12 & 15 | t >> 8 & 240, t >> 8 & 15 | t >> 4 & 240, t >> 4 & 15 | t & 240, ((t & 15) << 4 | t & 15) / 255) : null) : (t = yp.exec(e)) ? new pt(t[1], t[2], t[3], 1) : (t = Ip.exec(e)) ? new pt(t[1] * 255 / 100, t[2] * 255 / 100, t[3] * 255 / 100, 1) : (t = bp.exec(e)) ? fn(t[1], t[2], t[3], t[4]) : (t = xp.exec(e)) ? fn(t[1] * 255 / 100, t[2] * 255 / 100, t[3] * 255 / 100, t[4]) : (t = kp.exec(e)) ? ga(t[1], t[2] / 100, t[3] / 100, 1) : (t = Cp.exec(e)) ? ga(t[1], t[2] / 100, t[3] / 100, t[4]) : sa.hasOwnProperty(e) ? ca(sa[e]) : e === "transparent" ? new pt(NaN, NaN, NaN, 0) : null;
 }
-function ra(e) {
+function ca(e) {
   return new pt(e >> 16 & 255, e >> 8 & 255, e & 255, 1);
 }
 function fn(e, t, i, n) {
   return n <= 0 && (e = t = i = NaN), new pt(e, t, i, n);
 }
-function $p(e) {
+function Ap(e) {
   return e instanceof ln || (e = on(e)), e ? (e = e.rgb(), new pt(e.r, e.g, e.b, e.opacity)) : new pt();
 }
-function Xo(e, t, i, n) {
-  return arguments.length === 1 ? $p(e) : new pt(e, t, i, n ?? 1);
+function Jo(e, t, i, n) {
+  return arguments.length === 1 ? Ap(e) : new pt(e, t, i, n ?? 1);
 }
 function pt(e, t, i, n) {
   this.r = +e, this.g = +t, this.b = +i, this.opacity = +n;
 }
-hs(pt, Xo, Zr(ln, {
+vs(pt, Jo, ec(ln, {
   brighter(e) {
     return e = e == null ? Xn : Math.pow(Xn, e), new pt(this.r * e, this.g * e, this.b * e, this.opacity);
   },
@@ -4815,20 +4815,20 @@ hs(pt, Xo, Zr(ln, {
   displayable() {
     return -0.5 <= this.r && this.r < 255.5 && -0.5 <= this.g && this.g < 255.5 && -0.5 <= this.b && this.b < 255.5 && 0 <= this.opacity && this.opacity <= 1;
   },
-  hex: ca,
+  hex: la,
   // Deprecated! Use color.formatHex.
-  formatHex: ca,
-  formatHex8: Ap,
-  formatRgb: la,
-  toString: la
+  formatHex: la,
+  formatHex8: Ep,
+  formatRgb: da,
+  toString: da
 }));
-function ca() {
+function la() {
   return `#${ri(this.r)}${ri(this.g)}${ri(this.b)}`;
 }
-function Ap() {
+function Ep() {
   return `#${ri(this.r)}${ri(this.g)}${ri(this.b)}${ri((isNaN(this.opacity) ? 1 : this.opacity) * 255)}`;
 }
-function la() {
+function da() {
   const e = Jn(this.opacity);
   return `${e === 1 ? "rgb(" : "rgba("}${di(this.r)}, ${di(this.g)}, ${di(this.b)}${e === 1 ? ")" : `, ${e})`}`;
 }
@@ -4841,10 +4841,10 @@ function di(e) {
 function ri(e) {
   return e = di(e), (e < 16 ? "0" : "") + e.toString(16);
 }
-function da(e, t, i, n) {
+function ga(e, t, i, n) {
   return n <= 0 ? e = t = i = NaN : i <= 0 || i >= 1 ? e = t = NaN : t <= 0 && (e = NaN), new bt(e, t, i, n);
 }
-function ec(e) {
+function tc(e) {
   if (e instanceof bt) return new bt(e.h, e.s, e.l, e.opacity);
   if (e instanceof ln || (e = on(e)), !e) return new bt();
   if (e instanceof bt) return e;
@@ -4852,13 +4852,13 @@ function ec(e) {
   var t = e.r / 255, i = e.g / 255, n = e.b / 255, o = Math.min(t, i, n), s = Math.max(t, i, n), a = NaN, c = s - o, r = (s + o) / 2;
   return c ? (t === s ? a = (i - n) / c + (i < n) * 6 : i === s ? a = (n - t) / c + 2 : a = (t - i) / c + 4, c /= r < 0.5 ? s + o : 2 - s - o, a *= 60) : c = r > 0 && r < 1 ? 0 : a, new bt(a, c, r, e.opacity);
 }
-function Ep(e, t, i, n) {
-  return arguments.length === 1 ? ec(e) : new bt(e, t, i, n ?? 1);
+function _p(e, t, i, n) {
+  return arguments.length === 1 ? tc(e) : new bt(e, t, i, n ?? 1);
 }
 function bt(e, t, i, n) {
   this.h = +e, this.s = +t, this.l = +i, this.opacity = +n;
 }
-hs(bt, Ep, Zr(ln, {
+vs(bt, _p, ec(ln, {
   brighter(e) {
     return e = e == null ? Xn : Math.pow(Xn, e), new bt(this.h, this.s, this.l * e, this.opacity);
   },
@@ -4868,56 +4868,56 @@ hs(bt, Ep, Zr(ln, {
   rgb() {
     var e = this.h % 360 + (this.h < 0) * 360, t = isNaN(e) || isNaN(this.s) ? 0 : this.s, i = this.l, n = i + (i < 0.5 ? i : 1 - i) * t, o = 2 * i - n;
     return new pt(
-      bo(e >= 240 ? e - 240 : e + 120, o, n),
-      bo(e, o, n),
-      bo(e < 120 ? e + 240 : e - 120, o, n),
+      xo(e >= 240 ? e - 240 : e + 120, o, n),
+      xo(e, o, n),
+      xo(e < 120 ? e + 240 : e - 120, o, n),
       this.opacity
     );
   },
   clamp() {
-    return new bt(ga(this.h), hn(this.s), hn(this.l), Jn(this.opacity));
+    return new bt(pa(this.h), hn(this.s), hn(this.l), Jn(this.opacity));
   },
   displayable() {
     return (0 <= this.s && this.s <= 1 || isNaN(this.s)) && 0 <= this.l && this.l <= 1 && 0 <= this.opacity && this.opacity <= 1;
   },
   formatHsl() {
     const e = Jn(this.opacity);
-    return `${e === 1 ? "hsl(" : "hsla("}${ga(this.h)}, ${hn(this.s) * 100}%, ${hn(this.l) * 100}%${e === 1 ? ")" : `, ${e})`}`;
+    return `${e === 1 ? "hsl(" : "hsla("}${pa(this.h)}, ${hn(this.s) * 100}%, ${hn(this.l) * 100}%${e === 1 ? ")" : `, ${e})`}`;
   }
 }));
-function ga(e) {
+function pa(e) {
   return e = (e || 0) % 360, e < 0 ? e + 360 : e;
 }
 function hn(e) {
   return Math.max(0, Math.min(1, e || 0));
 }
-function bo(e, t, i) {
+function xo(e, t, i) {
   return (e < 60 ? t + (i - t) * e / 60 : e < 180 ? i : e < 240 ? t + (i - t) * (240 - e) / 60 : t) * 255;
 }
-const tc = (e) => () => e;
-function _p(e, t) {
+const ic = (e) => () => e;
+function zp(e, t) {
   return function(i) {
     return e + i * t;
   };
 }
-function zp(e, t, i) {
+function Mp(e, t, i) {
   return e = Math.pow(e, i), t = Math.pow(t, i) - e, i = 1 / i, function(n) {
     return Math.pow(e + n * t, i);
   };
 }
-function Mp(e) {
-  return (e = +e) == 1 ? ic : function(t, i) {
-    return i - t ? zp(t, i, e) : tc(isNaN(t) ? i : t);
+function Pp(e) {
+  return (e = +e) == 1 ? nc : function(t, i) {
+    return i - t ? Mp(t, i, e) : ic(isNaN(t) ? i : t);
   };
 }
-function ic(e, t) {
+function nc(e, t) {
   var i = t - e;
-  return i ? _p(e, i) : tc(isNaN(e) ? t : e);
+  return i ? zp(e, i) : ic(isNaN(e) ? t : e);
 }
-const pa = (function e(t) {
-  var i = Mp(t);
+const ua = (function e(t) {
+  var i = Pp(t);
   function n(o, s) {
-    var a = i((o = Xo(o)).r, (s = Xo(s)).r), c = i(o.g, s.g), r = i(o.b, s.b), g = ic(o.opacity, s.opacity);
+    var a = i((o = Jo(o)).r, (s = Jo(s)).r), c = i(o.g, s.g), r = i(o.b, s.b), g = nc(o.opacity, s.opacity);
     return function(m) {
       return o.r = a(m), o.g = c(m), o.b = r(m), o.opacity = g(m), o + "";
     };
@@ -4929,27 +4929,27 @@ function Vt(e, t) {
     return e * (1 - i) + t * i;
   };
 }
-var Jo = /[-+]?(?:\d+\.?\d*|\.?\d+)(?:[eE][-+]?\d+)?/g, xo = new RegExp(Jo.source, "g");
-function Pp(e) {
+var Qo = /[-+]?(?:\d+\.?\d*|\.?\d+)(?:[eE][-+]?\d+)?/g, ko = new RegExp(Qo.source, "g");
+function Tp(e) {
   return function() {
     return e;
   };
 }
-function Tp(e) {
+function Op(e) {
   return function(t) {
     return e(t) + "";
   };
 }
-function Op(e, t) {
-  var i = Jo.lastIndex = xo.lastIndex = 0, n, o, s, a = -1, c = [], r = [];
-  for (e = e + "", t = t + ""; (n = Jo.exec(e)) && (o = xo.exec(t)); )
-    (s = o.index) > i && (s = t.slice(i, s), c[a] ? c[a] += s : c[++a] = s), (n = n[0]) === (o = o[0]) ? c[a] ? c[a] += o : c[++a] = o : (c[++a] = null, r.push({ i: a, x: Vt(n, o) })), i = xo.lastIndex;
-  return i < t.length && (s = t.slice(i), c[a] ? c[a] += s : c[++a] = s), c.length < 2 ? r[0] ? Tp(r[0].x) : Pp(t) : (t = r.length, function(g) {
+function Bp(e, t) {
+  var i = Qo.lastIndex = ko.lastIndex = 0, n, o, s, a = -1, c = [], r = [];
+  for (e = e + "", t = t + ""; (n = Qo.exec(e)) && (o = ko.exec(t)); )
+    (s = o.index) > i && (s = t.slice(i, s), c[a] ? c[a] += s : c[++a] = s), (n = n[0]) === (o = o[0]) ? c[a] ? c[a] += o : c[++a] = o : (c[++a] = null, r.push({ i: a, x: Vt(n, o) })), i = ko.lastIndex;
+  return i < t.length && (s = t.slice(i), c[a] ? c[a] += s : c[++a] = s), c.length < 2 ? r[0] ? Op(r[0].x) : Tp(t) : (t = r.length, function(g) {
     for (var m = 0, h; m < t; ++m) c[(h = r[m]).i] = h.x(g);
     return c.join("");
   });
 }
-var ua = 180 / Math.PI, Qo = {
+var ma = 180 / Math.PI, Zo = {
   translateX: 0,
   translateY: 0,
   rotate: 0,
@@ -4957,26 +4957,26 @@ var ua = 180 / Math.PI, Qo = {
   scaleX: 1,
   scaleY: 1
 };
-function nc(e, t, i, n, o, s) {
+function oc(e, t, i, n, o, s) {
   var a, c, r;
   return (a = Math.sqrt(e * e + t * t)) && (e /= a, t /= a), (r = e * i + t * n) && (i -= e * r, n -= t * r), (c = Math.sqrt(i * i + n * n)) && (i /= c, n /= c, r /= c), e * n < t * i && (e = -e, t = -t, r = -r, a = -a), {
     translateX: o,
     translateY: s,
-    rotate: Math.atan2(t, e) * ua,
-    skewX: Math.atan(r) * ua,
+    rotate: Math.atan2(t, e) * ma,
+    skewX: Math.atan(r) * ma,
     scaleX: a,
     scaleY: c
   };
 }
 var vn;
-function Bp(e) {
-  const t = new (typeof DOMMatrix == "function" ? DOMMatrix : WebKitCSSMatrix)(e + "");
-  return t.isIdentity ? Qo : nc(t.a, t.b, t.c, t.d, t.e, t.f);
-}
 function Dp(e) {
-  return e == null || (vn || (vn = document.createElementNS("http://www.w3.org/2000/svg", "g")), vn.setAttribute("transform", e), !(e = vn.transform.baseVal.consolidate())) ? Qo : (e = e.matrix, nc(e.a, e.b, e.c, e.d, e.e, e.f));
+  const t = new (typeof DOMMatrix == "function" ? DOMMatrix : WebKitCSSMatrix)(e + "");
+  return t.isIdentity ? Zo : oc(t.a, t.b, t.c, t.d, t.e, t.f);
 }
-function oc(e, t, i, n) {
+function Rp(e) {
+  return e == null || (vn || (vn = document.createElementNS("http://www.w3.org/2000/svg", "g")), vn.setAttribute("transform", e), !(e = vn.transform.baseVal.consolidate())) ? Zo : (e = e.matrix, oc(e.a, e.b, e.c, e.d, e.e, e.f));
+}
+function sc(e, t, i, n) {
   function o(g) {
     return g.length ? g.pop() + " " : "";
   }
@@ -5006,20 +5006,20 @@ function oc(e, t, i, n) {
     };
   };
 }
-var Rp = oc(Bp, "px, ", "px)", "deg)"), Np = oc(Dp, ", ", ")", ")"), Lp = 1e-12;
-function ma(e) {
+var Np = sc(Dp, "px, ", "px)", "deg)"), Lp = sc(Rp, ", ", ")", ")"), Fp = 1e-12;
+function fa(e) {
   return ((e = Math.exp(e)) + 1 / e) / 2;
 }
-function Fp(e) {
+function Up(e) {
   return ((e = Math.exp(e)) - 1 / e) / 2;
 }
-function Up(e) {
+function qp(e) {
   return ((e = Math.exp(2 * e)) - 1) / (e + 1);
 }
-const qp = (function e(t, i, n) {
+const jp = (function e(t, i, n) {
   function o(s, a) {
     var c = s[0], r = s[1], g = s[2], m = a[0], h = a[1], f = a[2], y = m - c, x = h - r, k = y * y + x * x, w, d;
-    if (k < Lp)
+    if (k < Fp)
       d = Math.log(f / g) / t, w = function(S) {
         return [
           c + S * y,
@@ -5030,11 +5030,11 @@ const qp = (function e(t, i, n) {
     else {
       var u = Math.sqrt(k), v = (f * f - g * g + n * k) / (2 * g * i * u), C = (f * f - g * g - n * k) / (2 * f * i * u), M = Math.log(Math.sqrt(v * v + 1) - v), _ = Math.log(Math.sqrt(C * C + 1) - C);
       d = (_ - M) / t, w = function(S) {
-        var R = S * d, P = ma(M), Y = g / (i * u) * (P * Up(t * R + M) - Fp(M));
+        var R = S * d, P = fa(M), Y = g / (i * u) * (P * qp(t * R + M) - Up(M));
         return [
           c + Y * y,
           r + Y * x,
-          g * P / ma(t * R + M)
+          g * P / fa(t * R + M)
         ];
       };
     }
@@ -5045,92 +5045,92 @@ const qp = (function e(t, i, n) {
     return e(a, c, r);
   }, o;
 })(Math.SQRT2, 2, 4);
-var _i = 0, Ui = 0, Bi = 0, sc = 1e3, Qn, qi, Zn = 0, ui = 0, co = 0, sn = typeof performance == "object" && performance.now ? performance : Date, ac = typeof window == "object" && window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function(e) {
+var _i = 0, Ui = 0, Bi = 0, ac = 1e3, Qn, qi, Zn = 0, ui = 0, lo = 0, sn = typeof performance == "object" && performance.now ? performance : Date, rc = typeof window == "object" && window.requestAnimationFrame ? window.requestAnimationFrame.bind(window) : function(e) {
   setTimeout(e, 17);
 };
-function vs() {
-  return ui || (ac(jp), ui = sn.now() + co);
+function ws() {
+  return ui || (rc(Gp), ui = sn.now() + lo);
 }
-function jp() {
+function Gp() {
   ui = 0;
 }
 function eo() {
   this._call = this._time = this._next = null;
 }
-eo.prototype = rc.prototype = {
+eo.prototype = cc.prototype = {
   constructor: eo,
   restart: function(e, t, i) {
     if (typeof e != "function") throw new TypeError("callback is not a function");
-    i = (i == null ? vs() : +i) + (t == null ? 0 : +t), !this._next && qi !== this && (qi ? qi._next = this : Qn = this, qi = this), this._call = e, this._time = i, Zo();
+    i = (i == null ? ws() : +i) + (t == null ? 0 : +t), !this._next && qi !== this && (qi ? qi._next = this : Qn = this, qi = this), this._call = e, this._time = i, es();
   },
   stop: function() {
-    this._call && (this._call = null, this._time = 1 / 0, Zo());
+    this._call && (this._call = null, this._time = 1 / 0, es());
   }
 };
-function rc(e, t, i) {
+function cc(e, t, i) {
   var n = new eo();
   return n.restart(e, t, i), n;
 }
-function Gp() {
-  vs(), ++_i;
+function Vp() {
+  ws(), ++_i;
   for (var e = Qn, t; e; )
     (t = ui - e._time) >= 0 && e._call.call(void 0, t), e = e._next;
   --_i;
 }
-function fa() {
-  ui = (Zn = sn.now()) + co, _i = Ui = 0;
+function ha() {
+  ui = (Zn = sn.now()) + lo, _i = Ui = 0;
   try {
-    Gp();
+    Vp();
   } finally {
-    _i = 0, Hp(), ui = 0;
+    _i = 0, Wp(), ui = 0;
   }
 }
-function Vp() {
-  var e = sn.now(), t = e - Zn;
-  t > sc && (co -= t, Zn = e);
-}
 function Hp() {
+  var e = sn.now(), t = e - Zn;
+  t > ac && (lo -= t, Zn = e);
+}
+function Wp() {
   for (var e, t = Qn, i, n = 1 / 0; t; )
     t._call ? (n > t._time && (n = t._time), e = t, t = t._next) : (i = t._next, t._next = null, t = e ? e._next = i : Qn = i);
-  qi = e, Zo(n);
+  qi = e, es(n);
 }
-function Zo(e) {
+function es(e) {
   if (!_i) {
     Ui && (Ui = clearTimeout(Ui));
     var t = e - ui;
-    t > 24 ? (e < 1 / 0 && (Ui = setTimeout(fa, e - sn.now() - co)), Bi && (Bi = clearInterval(Bi))) : (Bi || (Zn = sn.now(), Bi = setInterval(Vp, sc)), _i = 1, ac(fa));
+    t > 24 ? (e < 1 / 0 && (Ui = setTimeout(ha, e - sn.now() - lo)), Bi && (Bi = clearInterval(Bi))) : (Bi || (Zn = sn.now(), Bi = setInterval(Hp, ac)), _i = 1, rc(ha));
   }
 }
-function ha(e, t, i) {
+function va(e, t, i) {
   var n = new eo();
   return t = t == null ? 0 : +t, n.restart((o) => {
     n.stop(), e(o + t);
   }, t, i), n;
 }
-var Wp = fs("start", "end", "cancel", "interrupt"), Kp = [], cc = 0, va = 1, es = 2, Ln = 3, wa = 4, ts = 5, Fn = 6;
-function lo(e, t, i, n, o, s) {
+var Kp = hs("start", "end", "cancel", "interrupt"), Yp = [], lc = 0, wa = 1, ts = 2, Ln = 3, ya = 4, is = 5, Fn = 6;
+function go(e, t, i, n, o, s) {
   var a = e.__transition;
   if (!a) e.__transition = {};
   else if (i in a) return;
-  Yp(e, i, {
+  Xp(e, i, {
     name: t,
     index: n,
     // For context during callback.
     group: o,
     // For context during callback.
-    on: Wp,
-    tween: Kp,
+    on: Kp,
+    tween: Yp,
     time: s.time,
     delay: s.delay,
     duration: s.duration,
     ease: s.ease,
     timer: null,
-    state: cc
+    state: lc
   });
 }
-function ws(e, t) {
+function ys(e, t) {
   var i = kt(e, t);
-  if (i.state > cc) throw new Error("too late; already scheduled");
+  if (i.state > lc) throw new Error("too late; already scheduled");
   return i;
 }
 function $t(e, t) {
@@ -5143,32 +5143,32 @@ function kt(e, t) {
   if (!i || !(i = i[t])) throw new Error("transition not found");
   return i;
 }
-function Yp(e, t, i) {
+function Xp(e, t, i) {
   var n = e.__transition, o;
-  n[t] = i, i.timer = rc(s, 0, i.time);
+  n[t] = i, i.timer = cc(s, 0, i.time);
   function s(g) {
-    i.state = va, i.timer.restart(a, i.delay, i.time), i.delay <= g && a(g - i.delay);
+    i.state = wa, i.timer.restart(a, i.delay, i.time), i.delay <= g && a(g - i.delay);
   }
   function a(g) {
     var m, h, f, y;
-    if (i.state !== va) return r();
+    if (i.state !== wa) return r();
     for (m in n)
       if (y = n[m], y.name === i.name) {
-        if (y.state === Ln) return ha(a);
-        y.state === wa ? (y.state = Fn, y.timer.stop(), y.on.call("interrupt", e, e.__data__, y.index, y.group), delete n[m]) : +m < t && (y.state = Fn, y.timer.stop(), y.on.call("cancel", e, e.__data__, y.index, y.group), delete n[m]);
+        if (y.state === Ln) return va(a);
+        y.state === ya ? (y.state = Fn, y.timer.stop(), y.on.call("interrupt", e, e.__data__, y.index, y.group), delete n[m]) : +m < t && (y.state = Fn, y.timer.stop(), y.on.call("cancel", e, e.__data__, y.index, y.group), delete n[m]);
       }
-    if (ha(function() {
-      i.state === Ln && (i.state = wa, i.timer.restart(c, i.delay, i.time), c(g));
-    }), i.state = es, i.on.call("start", e, e.__data__, i.index, i.group), i.state === es) {
+    if (va(function() {
+      i.state === Ln && (i.state = ya, i.timer.restart(c, i.delay, i.time), c(g));
+    }), i.state = ts, i.on.call("start", e, e.__data__, i.index, i.group), i.state === ts) {
       for (i.state = Ln, o = new Array(f = i.tween.length), m = 0, h = -1; m < f; ++m)
         (y = i.tween[m].value.call(e, e.__data__, i.index, i.group)) && (o[++h] = y);
       o.length = h + 1;
     }
   }
   function c(g) {
-    for (var m = g < i.duration ? i.ease.call(null, g / i.duration) : (i.timer.restart(r), i.state = ts, 1), h = -1, f = o.length; ++h < f; )
+    for (var m = g < i.duration ? i.ease.call(null, g / i.duration) : (i.timer.restart(r), i.state = is, 1), h = -1, f = o.length; ++h < f; )
       o[h].call(e, m);
-    i.state === ts && (i.on.call("end", e, e.__data__, i.index, i.group), r());
+    i.state === is && (i.on.call("end", e, e.__data__, i.index, i.group), r());
   }
   function r() {
     i.state = Fn, i.timer.stop(), delete n[t];
@@ -5185,17 +5185,17 @@ function Un(e, t) {
         s = !1;
         continue;
       }
-      o = n.state > es && n.state < ts, n.state = Fn, n.timer.stop(), n.on.call(o ? "interrupt" : "cancel", e, e.__data__, n.index, n.group), delete i[a];
+      o = n.state > ts && n.state < is, n.state = Fn, n.timer.stop(), n.on.call(o ? "interrupt" : "cancel", e, e.__data__, n.index, n.group), delete i[a];
     }
     s && delete e.__transition;
   }
 }
-function Xp(e) {
+function Jp(e) {
   return this.each(function() {
     Un(this, e);
   });
 }
-function Jp(e, t) {
+function Qp(e, t) {
   var i, n;
   return function() {
     var o = $t(this, e), s = o.tween;
@@ -5210,7 +5210,7 @@ function Jp(e, t) {
     o.tween = n;
   };
 }
-function Qp(e, t, i) {
+function Zp(e, t, i) {
   var n, o;
   if (typeof i != "function") throw new Error();
   return function() {
@@ -5227,7 +5227,7 @@ function Qp(e, t, i) {
     s.tween = o;
   };
 }
-function Zp(e, t) {
+function eu(e, t) {
   var i = this._id;
   if (e += "", arguments.length < 2) {
     for (var n = kt(this.node(), i).tween, o = 0, s = n.length, a; o < s; ++o)
@@ -5235,9 +5235,9 @@ function Zp(e, t) {
         return a.value;
     return null;
   }
-  return this.each((t == null ? Jp : Qp)(i, e, t));
+  return this.each((t == null ? Qp : Zp)(i, e, t));
 }
-function ys(e, t, i) {
+function Is(e, t, i) {
   var n = e._id;
   return e.each(function() {
     var o = $t(this, n);
@@ -5246,63 +5246,71 @@ function ys(e, t, i) {
     return kt(o, n).value[t];
   };
 }
-function lc(e, t) {
+function dc(e, t) {
   var i;
-  return (typeof t == "number" ? Vt : t instanceof on ? pa : (i = on(t)) ? (t = i, pa) : Op)(e, t);
+  return (typeof t == "number" ? Vt : t instanceof on ? ua : (i = on(t)) ? (t = i, ua) : Bp)(e, t);
 }
-function eu(e) {
+function tu(e) {
   return function() {
     this.removeAttribute(e);
   };
 }
-function tu(e) {
+function iu(e) {
   return function() {
     this.removeAttributeNS(e.space, e.local);
   };
 }
-function iu(e, t, i) {
+function nu(e, t, i) {
   var n, o = i + "", s;
   return function() {
     var a = this.getAttribute(e);
     return a === o ? null : a === n ? s : s = t(n = a, i);
   };
 }
-function nu(e, t, i) {
+function ou(e, t, i) {
   var n, o = i + "", s;
   return function() {
     var a = this.getAttributeNS(e.space, e.local);
     return a === o ? null : a === n ? s : s = t(n = a, i);
   };
 }
-function ou(e, t, i) {
+function su(e, t, i) {
   var n, o, s;
   return function() {
     var a, c = i(this), r;
     return c == null ? void this.removeAttribute(e) : (a = this.getAttribute(e), r = c + "", a === r ? null : a === n && r === o ? s : (o = r, s = t(n = a, c)));
   };
 }
-function su(e, t, i) {
+function au(e, t, i) {
   var n, o, s;
   return function() {
     var a, c = i(this), r;
     return c == null ? void this.removeAttributeNS(e.space, e.local) : (a = this.getAttributeNS(e.space, e.local), r = c + "", a === r ? null : a === n && r === o ? s : (o = r, s = t(n = a, c)));
   };
 }
-function au(e, t) {
-  var i = ro(e), n = i === "transform" ? Np : lc;
-  return this.attrTween(e, typeof t == "function" ? (i.local ? su : ou)(i, n, ys(this, "attr." + e, t)) : t == null ? (i.local ? tu : eu)(i) : (i.local ? nu : iu)(i, n, t));
-}
 function ru(e, t) {
+  var i = co(e), n = i === "transform" ? Lp : dc;
+  return this.attrTween(e, typeof t == "function" ? (i.local ? au : su)(i, n, Is(this, "attr." + e, t)) : t == null ? (i.local ? iu : tu)(i) : (i.local ? ou : nu)(i, n, t));
+}
+function cu(e, t) {
   return function(i) {
     this.setAttribute(e, t.call(this, i));
   };
 }
-function cu(e, t) {
+function lu(e, t) {
   return function(i) {
     this.setAttributeNS(e.space, e.local, t.call(this, i));
   };
 }
-function lu(e, t) {
+function du(e, t) {
+  var i, n;
+  function o() {
+    var s = t.apply(this, arguments);
+    return s !== n && (i = (n = s) && lu(e, s)), i;
+  }
+  return o._value = t, o;
+}
+function gu(e, t) {
   var i, n;
   function o() {
     var s = t.apply(this, arguments);
@@ -5310,79 +5318,71 @@ function lu(e, t) {
   }
   return o._value = t, o;
 }
-function du(e, t) {
-  var i, n;
-  function o() {
-    var s = t.apply(this, arguments);
-    return s !== n && (i = (n = s) && ru(e, s)), i;
-  }
-  return o._value = t, o;
-}
-function gu(e, t) {
+function pu(e, t) {
   var i = "attr." + e;
   if (arguments.length < 2) return (i = this.tween(i)) && i._value;
   if (t == null) return this.tween(i, null);
   if (typeof t != "function") throw new Error();
-  var n = ro(e);
-  return this.tween(i, (n.local ? lu : du)(n, t));
-}
-function pu(e, t) {
-  return function() {
-    ws(this, e).delay = +t.apply(this, arguments);
-  };
+  var n = co(e);
+  return this.tween(i, (n.local ? du : gu)(n, t));
 }
 function uu(e, t) {
-  return t = +t, function() {
-    ws(this, e).delay = t;
+  return function() {
+    ys(this, e).delay = +t.apply(this, arguments);
   };
 }
-function mu(e) {
-  var t = this._id;
-  return arguments.length ? this.each((typeof e == "function" ? pu : uu)(t, e)) : kt(this.node(), t).delay;
+function mu(e, t) {
+  return t = +t, function() {
+    ys(this, e).delay = t;
+  };
 }
-function fu(e, t) {
+function fu(e) {
+  var t = this._id;
+  return arguments.length ? this.each((typeof e == "function" ? uu : mu)(t, e)) : kt(this.node(), t).delay;
+}
+function hu(e, t) {
   return function() {
     $t(this, e).duration = +t.apply(this, arguments);
   };
 }
-function hu(e, t) {
+function vu(e, t) {
   return t = +t, function() {
     $t(this, e).duration = t;
   };
 }
-function vu(e) {
+function wu(e) {
   var t = this._id;
-  return arguments.length ? this.each((typeof e == "function" ? fu : hu)(t, e)) : kt(this.node(), t).duration;
+  return arguments.length ? this.each((typeof e == "function" ? hu : vu)(t, e)) : kt(this.node(), t).duration;
 }
-function wu(e, t) {
+function yu(e, t) {
   if (typeof t != "function") throw new Error();
   return function() {
     $t(this, e).ease = t;
   };
 }
-function yu(e) {
+function Iu(e) {
   var t = this._id;
-  return arguments.length ? this.each(wu(t, e)) : kt(this.node(), t).ease;
+  return arguments.length ? this.each(yu(t, e)) : kt(this.node(), t).ease;
 }
-function Iu(e, t) {
+function bu(e, t) {
   return function() {
     var i = t.apply(this, arguments);
     if (typeof i != "function") throw new Error();
     $t(this, e).ease = i;
   };
 }
-function bu(e) {
-  if (typeof e != "function") throw new Error();
-  return this.each(Iu(this._id, e));
-}
 function xu(e) {
-  typeof e != "function" && (e = jr(e));
+  if (typeof e != "function") throw new Error();
+  return this.each(bu(this._id, e));
+}
+function ku(e) {
+  typeof e != "function" && (e = Gr(e));
   for (var t = this._groups, i = t.length, n = new Array(i), o = 0; o < i; ++o)
     for (var s = t[o], a = s.length, c = n[o] = [], r, g = 0; g < a; ++g)
       (r = s[g]) && e.call(r, r.__data__, g, s) && c.push(r);
   return new Ot(n, this._parents, this._name, this._id);
 }
-function ku(e) {
+function Cu(e) {
   if (e._id !== this._id) throw new Error();
   for (var t = this._groups, i = e._groups, n = t.length, o = i.length, s = Math.min(n, o), a = new Array(n), c = 0; c < s; ++c)
     for (var r = t[c], g = i[c], m = r.length, h = a[c] = new Array(m), f, y = 0; y < m; ++y)
@@ -5391,154 +5391,154 @@ function ku(e) {
     a[c] = t[c];
   return new Ot(a, this._parents, this._name, this._id);
 }
-function Cu(e) {
+function Su(e) {
   return (e + "").trim().split(/^|\s+/).every(function(t) {
     var i = t.indexOf(".");
     return i >= 0 && (t = t.slice(0, i)), !t || t === "start";
   });
 }
-function Su(e, t, i) {
-  var n, o, s = Cu(t) ? ws : $t;
+function $u(e, t, i) {
+  var n, o, s = Su(t) ? ys : $t;
   return function() {
     var a = s(this, e), c = a.on;
     c !== n && (o = (n = c).copy()).on(t, i), a.on = o;
   };
 }
-function $u(e, t) {
+function Au(e, t) {
   var i = this._id;
-  return arguments.length < 2 ? kt(this.node(), i).on.on(e) : this.each(Su(i, e, t));
+  return arguments.length < 2 ? kt(this.node(), i).on.on(e) : this.each($u(i, e, t));
 }
-function Au(e) {
+function Eu(e) {
   return function() {
     var t = this.parentNode;
     for (var i in this.__transition) if (+i !== e) return;
     t && t.removeChild(this);
   };
 }
-function Eu() {
-  return this.on("end.remove", Au(this._id));
-}
-function _u(e) {
-  var t = this._name, i = this._id;
-  typeof e != "function" && (e = us(e));
-  for (var n = this._groups, o = n.length, s = new Array(o), a = 0; a < o; ++a)
-    for (var c = n[a], r = c.length, g = s[a] = new Array(r), m, h, f = 0; f < r; ++f)
-      (m = c[f]) && (h = e.call(m, m.__data__, f, c)) && ("__data__" in m && (h.__data__ = m.__data__), g[f] = h, lo(g[f], t, i, f, g, kt(m, i)));
-  return new Ot(s, this._parents, t, i);
+function _u() {
+  return this.on("end.remove", Eu(this._id));
 }
 function zu(e) {
   var t = this._name, i = this._id;
-  typeof e != "function" && (e = qr(e));
+  typeof e != "function" && (e = ms(e));
+  for (var n = this._groups, o = n.length, s = new Array(o), a = 0; a < o; ++a)
+    for (var c = n[a], r = c.length, g = s[a] = new Array(r), m, h, f = 0; f < r; ++f)
+      (m = c[f]) && (h = e.call(m, m.__data__, f, c)) && ("__data__" in m && (h.__data__ = m.__data__), g[f] = h, go(g[f], t, i, f, g, kt(m, i)));
+  return new Ot(s, this._parents, t, i);
+}
+function Mu(e) {
+  var t = this._name, i = this._id;
+  typeof e != "function" && (e = jr(e));
   for (var n = this._groups, o = n.length, s = [], a = [], c = 0; c < o; ++c)
     for (var r = n[c], g = r.length, m, h = 0; h < g; ++h)
       if (m = r[h]) {
         for (var f = e.call(m, m.__data__, h, r), y, x = kt(m, i), k = 0, w = f.length; k < w; ++k)
-          (y = f[k]) && lo(y, t, i, k, f, x);
+          (y = f[k]) && go(y, t, i, k, f, x);
         s.push(f), a.push(m);
       }
   return new Ot(s, a, t, i);
 }
-var Mu = cn.prototype.constructor;
-function Pu() {
-  return new Mu(this._groups, this._parents);
+var Pu = cn.prototype.constructor;
+function Tu() {
+  return new Pu(this._groups, this._parents);
 }
-function Tu(e, t) {
+function Ou(e, t) {
   var i, n, o;
   return function() {
     var s = Ei(this, e), a = (this.style.removeProperty(e), Ei(this, e));
     return s === a ? null : s === i && a === n ? o : o = t(i = s, n = a);
   };
 }
-function dc(e) {
+function gc(e) {
   return function() {
     this.style.removeProperty(e);
   };
 }
-function Ou(e, t, i) {
+function Bu(e, t, i) {
   var n, o = i + "", s;
   return function() {
     var a = Ei(this, e);
     return a === o ? null : a === n ? s : s = t(n = a, i);
   };
 }
-function Bu(e, t, i) {
+function Du(e, t, i) {
   var n, o, s;
   return function() {
     var a = Ei(this, e), c = i(this), r = c + "";
     return c == null && (r = c = (this.style.removeProperty(e), Ei(this, e))), a === r ? null : a === n && r === o ? s : (o = r, s = t(n = a, c));
   };
 }
-function Du(e, t) {
+function Ru(e, t) {
   var i, n, o, s = "style." + t, a = "end." + s, c;
   return function() {
-    var r = $t(this, e), g = r.on, m = r.value[s] == null ? c || (c = dc(t)) : void 0;
+    var r = $t(this, e), g = r.on, m = r.value[s] == null ? c || (c = gc(t)) : void 0;
     (g !== i || o !== m) && (n = (i = g).copy()).on(a, o = m), r.on = n;
   };
 }
-function Ru(e, t, i) {
-  var n = (e += "") == "transform" ? Rp : lc;
-  return t == null ? this.styleTween(e, Tu(e, n)).on("end.style." + e, dc(e)) : typeof t == "function" ? this.styleTween(e, Bu(e, n, ys(this, "style." + e, t))).each(Du(this._id, e)) : this.styleTween(e, Ou(e, n, t), i).on("end.style." + e, null);
-}
 function Nu(e, t, i) {
+  var n = (e += "") == "transform" ? Np : dc;
+  return t == null ? this.styleTween(e, Ou(e, n)).on("end.style." + e, gc(e)) : typeof t == "function" ? this.styleTween(e, Du(e, n, Is(this, "style." + e, t))).each(Ru(this._id, e)) : this.styleTween(e, Bu(e, n, t), i).on("end.style." + e, null);
+}
+function Lu(e, t, i) {
   return function(n) {
     this.style.setProperty(e, t.call(this, n), i);
   };
 }
-function Lu(e, t, i) {
+function Fu(e, t, i) {
   var n, o;
   function s() {
     var a = t.apply(this, arguments);
-    return a !== o && (n = (o = a) && Nu(e, a, i)), n;
+    return a !== o && (n = (o = a) && Lu(e, a, i)), n;
   }
   return s._value = t, s;
 }
-function Fu(e, t, i) {
+function Uu(e, t, i) {
   var n = "style." + (e += "");
   if (arguments.length < 2) return (n = this.tween(n)) && n._value;
   if (t == null) return this.tween(n, null);
   if (typeof t != "function") throw new Error();
-  return this.tween(n, Lu(e, t, i ?? ""));
+  return this.tween(n, Fu(e, t, i ?? ""));
 }
-function Uu(e) {
+function qu(e) {
   return function() {
     this.textContent = e;
   };
 }
-function qu(e) {
+function ju(e) {
   return function() {
     var t = e(this);
     this.textContent = t ?? "";
   };
 }
-function ju(e) {
-  return this.tween("text", typeof e == "function" ? qu(ys(this, "text", e)) : Uu(e == null ? "" : e + ""));
-}
 function Gu(e) {
+  return this.tween("text", typeof e == "function" ? ju(Is(this, "text", e)) : qu(e == null ? "" : e + ""));
+}
+function Vu(e) {
   return function(t) {
     this.textContent = e.call(this, t);
   };
 }
-function Vu(e) {
+function Hu(e) {
   var t, i;
   function n() {
     var o = e.apply(this, arguments);
-    return o !== i && (t = (i = o) && Gu(o)), t;
+    return o !== i && (t = (i = o) && Vu(o)), t;
   }
   return n._value = e, n;
 }
-function Hu(e) {
+function Wu(e) {
   var t = "text";
   if (arguments.length < 1) return (t = this.tween(t)) && t._value;
   if (e == null) return this.tween(t, null);
   if (typeof e != "function") throw new Error();
-  return this.tween(t, Vu(e));
+  return this.tween(t, Hu(e));
 }
-function Wu() {
-  for (var e = this._name, t = this._id, i = gc(), n = this._groups, o = n.length, s = 0; s < o; ++s)
+function Ku() {
+  for (var e = this._name, t = this._id, i = pc(), n = this._groups, o = n.length, s = 0; s < o; ++s)
     for (var a = n[s], c = a.length, r, g = 0; g < c; ++g)
       if (r = a[g]) {
         var m = kt(r, t);
-        lo(r, e, i, g, a, {
+        go(r, e, i, g, a, {
           time: m.time + m.delay + m.duration,
           delay: 0,
           duration: m.duration,
@@ -5547,7 +5547,7 @@ function Wu() {
       }
   return new Ot(n, this._parents, e, i);
 }
-function Ku() {
+function Yu() {
   var e, t, i = this, n = i._id, o = i.size();
   return new Promise(function(s, a) {
     var c = { value: a }, r = { value: function() {
@@ -5559,74 +5559,74 @@ function Ku() {
     }), o === 0 && s();
   });
 }
-var Yu = 0;
+var Xu = 0;
 function Ot(e, t, i, n) {
   this._groups = e, this._parents = t, this._name = i, this._id = n;
 }
-function gc() {
-  return ++Yu;
+function pc() {
+  return ++Xu;
 }
 var At = cn.prototype;
 Ot.prototype = {
   constructor: Ot,
-  select: _u,
-  selectAll: zu,
+  select: zu,
+  selectAll: Mu,
   selectChild: At.selectChild,
   selectChildren: At.selectChildren,
-  filter: xu,
-  merge: ku,
-  selection: Pu,
-  transition: Wu,
+  filter: ku,
+  merge: Cu,
+  selection: Tu,
+  transition: Ku,
   call: At.call,
   nodes: At.nodes,
   node: At.node,
   size: At.size,
   empty: At.empty,
   each: At.each,
-  on: $u,
-  attr: au,
-  attrTween: gu,
-  style: Ru,
-  styleTween: Fu,
-  text: ju,
-  textTween: Hu,
-  remove: Eu,
-  tween: Zp,
-  delay: mu,
-  duration: vu,
-  ease: yu,
-  easeVarying: bu,
-  end: Ku,
+  on: Au,
+  attr: ru,
+  attrTween: pu,
+  style: Nu,
+  styleTween: Uu,
+  text: Gu,
+  textTween: Wu,
+  remove: _u,
+  tween: eu,
+  delay: fu,
+  duration: wu,
+  ease: Iu,
+  easeVarying: xu,
+  end: Yu,
   [Symbol.iterator]: At[Symbol.iterator]
 };
-function Xu(e) {
+function Ju(e) {
   return ((e *= 2) <= 1 ? e * e * e : (e -= 2) * e * e + 2) / 2;
 }
-var Ju = {
+var Qu = {
   time: null,
   // Set on use.
   delay: 0,
   duration: 250,
-  ease: Xu
+  ease: Ju
 };
-function Qu(e, t) {
+function Zu(e, t) {
   for (var i; !(i = e.__transition) || !(i = i[t]); )
     if (!(e = e.parentNode))
       throw new Error(`transition ${t} not found`);
   return i;
 }
-function Zu(e) {
+function em(e) {
   var t, i;
-  e instanceof Ot ? (t = e._id, e = e._name) : (t = gc(), (i = Ju).time = vs(), e = e == null ? null : e + "");
+  e instanceof Ot ? (t = e._id, e = e._name) : (t = pc(), (i = Qu).time = ws(), e = e == null ? null : e + "");
   for (var n = this._groups, o = n.length, s = 0; s < o; ++s)
     for (var a = n[s], c = a.length, r, g = 0; g < c; ++g)
-      (r = a[g]) && lo(r, e, t, g, a, i || Qu(r, t));
+      (r = a[g]) && go(r, e, t, g, a, i || Zu(r, t));
   return new Ot(n, this._parents, e, t);
 }
-cn.prototype.interrupt = Xp;
-cn.prototype.transition = Zu;
+cn.prototype.interrupt = Jp;
+cn.prototype.transition = em;
 const wn = (e) => () => e;
-function em(e, {
+function tm(e, {
   sourceEvent: t,
   target: i,
   transform: n,
@@ -5681,43 +5681,43 @@ Tt.prototype = {
 };
 var Yi = new Tt(1, 0, 0);
 Tt.prototype;
-function ko(e) {
+function Co(e) {
   e.stopImmediatePropagation();
 }
 function Di(e) {
   e.preventDefault(), e.stopImmediatePropagation();
 }
-function tm(e) {
+function im(e) {
   return (!e.ctrlKey || e.type === "wheel") && !e.button;
 }
-function im() {
+function nm() {
   var e = this;
   return e instanceof SVGElement ? (e = e.ownerSVGElement || e, e.hasAttribute("viewBox") ? (e = e.viewBox.baseVal, [[e.x, e.y], [e.x + e.width, e.y + e.height]]) : [[0, 0], [e.width.baseVal.value, e.height.baseVal.value]]) : [[0, 0], [e.clientWidth, e.clientHeight]];
 }
-function ya() {
+function Ia() {
   return this.__zoom || Yi;
 }
-function nm(e) {
+function om(e) {
   return -e.deltaY * (e.deltaMode === 1 ? 0.05 : e.deltaMode ? 1 : 2e-3) * (e.ctrlKey ? 10 : 1);
 }
-function om() {
+function sm() {
   return navigator.maxTouchPoints || "ontouchstart" in this;
 }
-function sm(e, t, i) {
+function am(e, t, i) {
   var n = e.invertX(t[0][0]) - i[0][0], o = e.invertX(t[1][0]) - i[1][0], s = e.invertY(t[0][1]) - i[0][1], a = e.invertY(t[1][1]) - i[1][1];
   return e.translate(
     o > n ? (n + o) / 2 : Math.min(0, n) || Math.max(0, o),
     a > s ? (s + a) / 2 : Math.min(0, s) || Math.max(0, a)
   );
 }
-function am() {
-  var e = tm, t = im, i = sm, n = nm, o = om, s = [0, 1 / 0], a = [[-1 / 0, -1 / 0], [1 / 0, 1 / 0]], c = 250, r = qp, g = fs("start", "zoom", "end"), m, h, f, y = 500, x = 150, k = 0, w = 10;
+function rm() {
+  var e = im, t = nm, i = am, n = om, o = sm, s = [0, 1 / 0], a = [[-1 / 0, -1 / 0], [1 / 0, 1 / 0]], c = 250, r = jp, g = hs("start", "zoom", "end"), m, h, f, y = 500, x = 150, k = 0, w = 10;
   function d(A) {
-    A.property("__zoom", ya).on("wheel.zoom", R, { passive: !1 }).on("mousedown.zoom", P).on("dblclick.zoom", Y).filter(o).on("touchstart.zoom", b).on("touchmove.zoom", $).on("touchend.zoom touchcancel.zoom", T).style("-webkit-tap-highlight-color", "rgba(0,0,0,0)");
+    A.property("__zoom", Ia).on("wheel.zoom", R, { passive: !1 }).on("mousedown.zoom", P).on("dblclick.zoom", Y).filter(o).on("touchstart.zoom", b).on("touchmove.zoom", $).on("touchend.zoom touchcancel.zoom", T).style("-webkit-tap-highlight-color", "rgba(0,0,0,0)");
   }
   d.transform = function(A, K, I, B) {
     var U = A.selection ? A.selection() : A;
-    U.property("__zoom", ya), A !== U ? M(A, K, I, B) : U.interrupt().each(function() {
+    U.property("__zoom", Ia), A !== U ? M(A, K, I, B) : U.interrupt().each(function() {
       _(this, arguments).event(B).start().zoom(null, typeof K == "function" ? K.apply(this, arguments) : K).end();
     });
   }, d.scaleBy = function(A, K, I, B) {
@@ -5797,7 +5797,7 @@ function am() {
       g.call(
         A,
         this.that,
-        new em(A, {
+        new tm(A, {
           sourceEvent: this.sourceEvent,
           target: d,
           transform: this.that.__zoom,
@@ -5824,7 +5824,7 @@ function am() {
   function P(A, ...K) {
     if (f || !e.apply(this, arguments)) return;
     var I = A.currentTarget, B = _(this, K, !0).event(A), U = It(A.view).on("mousemove.zoom", le, !0).on("mouseup.zoom", F, !0), ee = ti(A, I), V = A.clientX, ge = A.clientY;
-    fp(A.view), ko(A), B.mouse = [ee, this.__zoom.invert(ee)], Un(this), B.start();
+    hp(A.view), Co(A), B.mouse = [ee, this.__zoom.invert(ee)], Un(this), B.start();
     function le($e) {
       if (Di($e), !B.moved) {
         var xe = $e.clientX - V, De = $e.clientY - ge;
@@ -5833,7 +5833,7 @@ function am() {
       B.event($e).zoom("mouse", i(v(B.that.__zoom, B.mouse[0] = ti($e, I), B.mouse[1]), B.extent, a));
     }
     function F($e) {
-      U.on("mousemove.zoom mouseup.zoom", null), hp($e.view, B.moved), Di($e), B.event($e).end();
+      U.on("mousemove.zoom mouseup.zoom", null), vp($e.view, B.moved), Di($e), B.event($e).end();
     }
   }
   function Y(A, ...K) {
@@ -5845,7 +5845,7 @@ function am() {
   function b(A, ...K) {
     if (e.apply(this, arguments)) {
       var I = A.touches, B = I.length, U = _(this, K, A.changedTouches.length === B).event(A), ee, V, ge, le;
-      for (ko(A), V = 0; V < B; ++V)
+      for (Co(A), V = 0; V < B; ++V)
         ge = I[V], le = ti(ge, this), le = [le, this.__zoom.invert(le), ge.identifier], U.touch0 ? !U.touch1 && U.touch0[2] !== le[2] && (U.touch1 = le, U.taps = 0) : (U.touch0 = le, ee = !0, U.taps = 1 + !!m);
       m && (m = clearTimeout(m)), ee && (U.taps < 2 && (h = le[0], m = setTimeout(function() {
         m = null;
@@ -5868,7 +5868,7 @@ function am() {
   function T(A, ...K) {
     if (this.__zooming) {
       var I = _(this, K).event(A), B = A.changedTouches, U = B.length, ee, V;
-      for (ko(A), f && clearTimeout(f), f = setTimeout(function() {
+      for (Co(A), f && clearTimeout(f), f = setTimeout(function() {
         f = null;
       }, y), ee = 0; ee < U; ++ee)
         V = B[ee], I.touch0 && I.touch0[2] === V.identifier ? delete I.touch0 : I.touch1 && I.touch1[2] === V.identifier && delete I.touch1;
@@ -5906,23 +5906,23 @@ function am() {
     return arguments.length ? (w = +A, d) : w;
   }, d;
 }
-function Ia(e, t, i) {
+function ba(e, t, i) {
   const n = t - e.x, o = i - e.y, s = e.w / 2, a = e.h / 2;
   if (n === 0 && o === 0) return { x: e.x, y: e.y };
   const c = 1 / Math.max(Math.abs(n) / s, Math.abs(o) / a);
   return { x: e.x + n * c, y: e.y + o * c };
 }
-function ba(e, t, i) {
-  let n = Ia(e, t.x, t.y), o = Ia(t, e.x, e.y);
+function xa(e, t, i) {
+  let n = ba(e, t.x, t.y), o = ba(t, e.x, e.y);
   if (i !== 0) {
     const s = Math.hypot(o.x - n.x, o.y - n.y) || 1, a = -(o.y - n.y) / s * i, c = (o.x - n.x) / s * i;
     n = { x: n.x + a, y: n.y + c }, o = { x: o.x + a, y: o.y + c };
   }
   return [n, o];
 }
-function pc(e, t, i = 0) {
+function uc(e, t, i = 0) {
   const n = t.x - e.x, o = t.y - e.y, s = 0.5;
-  if (Math.abs(n) <= s || Math.abs(o) <= s) return ba(e, t, i);
+  if (Math.abs(n) <= s || Math.abs(o) <= s) return xa(e, t, i);
   const a = n > 0 ? t.x - t.w / 2 - (e.x + e.w / 2) : e.x - e.w / 2 - (t.x + t.w / 2), c = o > 0 ? t.y - t.h / 2 - (e.y + e.h / 2) : e.y - e.h / 2 - (t.y + t.h / 2), r = Math.abs(n) >= Math.abs(o), g = () => {
     const h = { x: e.x + Math.sign(n) * e.w / 2, y: e.y + i }, f = { x: t.x - Math.sign(n) * t.w / 2, y: t.y + i }, y = (h.x + f.x) / 2 + i;
     return [h, { x: y, y: h.y }, { x: y, y: f.y }, f];
@@ -5930,9 +5930,9 @@ function pc(e, t, i = 0) {
     const h = { x: e.x + i, y: e.y + Math.sign(o) * e.h / 2 }, f = { x: t.x + i, y: t.y - Math.sign(o) * t.h / 2 }, y = (h.y + f.y) / 2 + i;
     return [h, { x: h.x, y }, { x: f.x, y }, f];
   };
-  return a >= 0 && (r || c < 0) ? g() : c >= 0 ? m() : a >= 0 ? g() : ba(e, t, i);
+  return a >= 0 && (r || c < 0) ? g() : c >= 0 ? m() : a >= 0 ? g() : xa(e, t, i);
 }
-function rm(e, t, i) {
+function cm(e, t, i) {
   const n = i.x - i.w / 2, o = i.x + i.w / 2, s = i.y - i.h / 2, a = i.y + i.h / 2;
   let c = 0, r = 1;
   const g = t.x - e.x, m = t.y - e.y;
@@ -5957,7 +5957,7 @@ function rm(e, t, i) {
   }
   return r - c > 0.02;
 }
-function cm(e, t, i = 28) {
+function lm(e, t, i = 28) {
   const n = new Map(e.nodes.map((f) => [f.id, f])), o = (f) => {
     var x;
     const y = /* @__PURE__ */ new Set();
@@ -5969,7 +5969,7 @@ function cm(e, t, i = 28) {
       for (const d of s) {
         if (y.has(d.id)) continue;
         const u = x ?? a(d);
-        rm(f[w], f[w + 1], { x: d.x, y: d.y, w: d.w + 2 * u, h: d.h + 2 * u }) && k++;
+        cm(f[w], f[w + 1], { x: d.x, y: d.y, w: d.w + 2 * u, h: d.h + 2 * u }) && k++;
       }
     return k;
   }, g = (f) => {
@@ -5997,7 +5997,7 @@ function cm(e, t, i = 28) {
         h(x, u[u.length - 1].x, u[u.length - 1].y)
       ];
       if (v = r(T, k, 2), v === 0) continue;
-    } else if (v = r(pc(m(y), m(x)), k), v === 0) continue;
+    } else if (v = r(uc(m(y), m(x)), k), v === 0) continue;
     const C = [[{ x: d.x, y: w.y }], [{ x: w.x, y: d.y }]];
     for (const T of [0.5, 0.38, 0.62, 0.26, 0.74]) {
       const A = w.x + (d.x - w.x) * T, K = w.y + (d.y - w.y) * T;
@@ -6019,23 +6019,23 @@ function cm(e, t, i = 28) {
   }
   return c;
 }
-const uc = 12;
-function Je(e, t = uc) {
+const mc = 12;
+function Je(e, t = mc) {
   return Math.round(e / t) * t;
 }
-function xa(e) {
+function ka(e) {
   return {
     xs: [e.x - e.w / 2, e.x, e.x + e.w / 2],
     ys: [e.y - e.h / 2, e.y, e.y + e.h / 2]
   };
 }
-function lm(e, t, i) {
-  const n = (i == null ? void 0 : i.grid) ?? uc, o = (i == null ? void 0 : i.threshold) ?? 4;
+function dm(e, t, i) {
+  const n = (i == null ? void 0 : i.grid) ?? mc, o = (i == null ? void 0 : i.threshold) ?? 4;
   if ((i == null ? void 0 : i.enabled) === !1) return { x: e.x, y: e.y, guides: { v: [], h: [] } };
-  const s = xa(e);
+  const s = ka(e);
   let a = null, c = null;
   for (const r of t) {
-    const g = xa(r);
+    const g = ka(r);
     for (const m of g.xs)
       for (const h of s.xs) {
         const f = m - h;
@@ -6053,7 +6053,7 @@ function lm(e, t, i) {
     guides: { v: a ? [a.guide] : [], h: c ? [c.guide] : [] }
   };
 }
-const dm = /* @__PURE__ */ new Set([
+const gm = /* @__PURE__ */ new Set([
   "menu-item",
   "menu-group",
   "wizard-step-row",
@@ -6076,7 +6076,7 @@ const dm = /* @__PURE__ */ new Set([
   "api-impl",
   "proxy-api",
   "notification"
-]), gm = /* @__PURE__ */ new Set([
+]), pm = /* @__PURE__ */ new Set([
   "note",
   "model",
   "identity-provider",
@@ -6114,10 +6114,10 @@ const dm = /* @__PURE__ */ new Set([
   "service",
   "notification"
 ]);
-function pm(e, t) {
-  return (t ? dm : gm).has(e);
+function um(e, t) {
+  return (t ? gm : pm).has(e);
 }
-const Is = [
+const bs = [
   // Business
   { concept: "BusinessRole", layer: "business", symbol: "amx-role", en: "Business role", es: "Rol de negocio" },
   { concept: "BusinessCollaboration", layer: "business", symbol: "amx-collaboration", en: "Business collaboration", es: "Colaboración de negocio" },
@@ -6184,33 +6184,33 @@ const Is = [
   { concept: "Gap", layer: "implementation", symbol: "amx-gap", en: "Gap", es: "Brecha" },
   // Other
   { concept: "Location", layer: "other", symbol: "amx-location", en: "Location", es: "Ubicación" }
-], um = new Map(Is.map((e) => [e.concept, e])), mc = (e) => `am:${e}`;
+], mm = new Map(bs.map((e) => [e.concept, e])), fc = (e) => `am:${e}`;
 function zi(e) {
   return e.startsWith("am:") ? e.slice(3) : null;
 }
-function bs(e) {
-  return um.get(zi(e) ?? e);
+function xs(e) {
+  return mm.get(zi(e) ?? e);
 }
-function fc(e, t) {
-  const i = bs(e);
+function hc(e, t) {
+  const i = xs(e);
   return i ? t.startsWith("es") ? i.es : i.en : zi(e) ?? e;
 }
-var mm = Object.defineProperty, fm = Object.getOwnPropertyDescriptor, Ne = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? fm(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var fm = Object.defineProperty, hm = Object.getOwnPropertyDescriptor, Ne = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? hm(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && mm(t, i, o), o;
+  return n && o && fm(t, i, o), o;
 };
-function hc(e, t, i, n) {
+function vc(e, t, i, n) {
   const o = t.x - e.x, s = t.y - e.y, a = n.x - i.x, c = n.y - i.y, r = o * c - s * a;
   if (Math.abs(r) < 1e-9) return null;
   const g = ((i.x - e.x) * c - (i.y - e.y) * a) / r, m = ((i.x - e.x) * s - (i.y - e.y) * o) / r;
   return g <= 0.02 || g >= 0.98 || m <= 0.02 || m >= 0.98 ? null : { x: e.x + g * o, y: e.y + g * s, t: g };
 }
-function hm(e, t, i) {
+function vm(e, t, i) {
   const n = i.x - t.x, o = i.y - t.y, s = n * n + o * o || 1, a = Math.max(0, Math.min(1, ((e.x - t.x) * n + (e.y - t.y) * o) / s)), c = t.x + a * n, r = t.y + a * o;
   return { dist: Math.hypot(e.x - c, e.y - r), t: a };
 }
-function vm(e) {
+function wm(e) {
   let t = 0;
   for (let n = 0; n < e.length - 1; n++) t += Math.hypot(e[n + 1].x - e[n].x, e[n + 1].y - e[n].y);
   let i = t / 2;
@@ -6224,16 +6224,16 @@ function vm(e) {
   }
   return e[Math.floor(e.length / 2)];
 }
-function wm(e, t, i) {
+function ym(e, t, i) {
   const n = i.x - e.x, o = i.y - e.y, s = Math.hypot(n, o);
   return s < 1e-6 ? Math.hypot(t.x - e.x, t.y - e.y) : Math.abs((t.x - e.x) * o - (t.y - e.y) * n) / s;
 }
-function ym(e, t, i = 4, n = 5) {
+function Im(e, t, i = 4, n = 5) {
   if (e.length < 2) return "";
   const o = (c) => Math.hypot(e[c + 1].x - e[c].x, e[c + 1].y - e[c].y) || 1, s = e.map((c, r) => r === 0 || r === e.length - 1 ? 0 : Math.min(i, o(r - 1) / 2, o(r) / 2));
   let a = `M ${e[0].x} ${e[0].y}`;
   for (let c = 0; c < e.length - 1; c++) {
-    const r = e[c], g = e[c + 1], m = o(c), h = (g.x - r.x) / m, f = (g.y - r.y) / m, y = t.map(([k, w]) => hc(r, g, k, w)).filter((k) => k !== null).filter((k) => k.t * m > s[c] + n + 1 && (1 - k.t) * m > s[c + 1] + n + 1).sort((k, w) => k.t - w.t);
+    const r = e[c], g = e[c + 1], m = o(c), h = (g.x - r.x) / m, f = (g.y - r.y) / m, y = t.map(([k, w]) => vc(r, g, k, w)).filter((k) => k !== null).filter((k) => k.t * m > s[c] + n + 1 && (1 - k.t) * m > s[c + 1] + n + 1).sort((k, w) => k.t - w.t);
     let x = -1 / 0;
     for (const k of y)
       k.t * m - n <= x + 2 || (a += ` L ${k.x - h * n} ${k.y - f * n}`, a += ` A ${n} ${n} 0 0 1 ${k.x + h * n} ${k.y + f * n}`, x = k.t * m + n);
@@ -6244,10 +6244,10 @@ function ym(e, t, i = 4, n = 5) {
   }
   return a;
 }
-function Im(e, t, i = 7) {
+function bm(e, t, i = 7) {
   let n = `M ${e[0].x} ${e[0].y}`;
   for (let o = 0; o < e.length - 1; o++) {
-    const s = e[o], a = e[o + 1], c = Math.hypot(a.x - s.x, a.y - s.y) || 1, r = (a.x - s.x) / c, g = (a.y - s.y) / c, m = t.map(([f, y]) => hc(s, a, f, y)).filter((f) => f !== null).filter((f) => f.t * c > i + 2 && (1 - f.t) * c > i + 2).sort((f, y) => f.t - y.t);
+    const s = e[o], a = e[o + 1], c = Math.hypot(a.x - s.x, a.y - s.y) || 1, r = (a.x - s.x) / c, g = (a.y - s.y) / c, m = t.map(([f, y]) => vc(s, a, f, y)).filter((f) => f !== null).filter((f) => f.t * c > i + 2 && (1 - f.t) * c > i + 2).sort((f, y) => f.t - y.t);
     let h = -1 / 0;
     for (const f of m)
       f.t * c - i <= h + 2 || (n += ` L ${f.x - r * i} ${f.y - g * i}`, n += ` A ${i} ${i} 0 0 1 ${f.x + r * i} ${f.y + g * i}`, h = f.t * c + i);
@@ -6374,7 +6374,7 @@ const ci = {
   "amx-plateau": J`<path d="M4 2.4 H11.2 M2.4 6 H9.6 M0.8 9.6 H8"></path>`,
   "amx-gap": J`<ellipse cx="6" cy="6" rx="4.6" ry="3.6"></ellipse><path d="M0.4 4.8 H11.6 M0.4 7.2 H11.6"></path>`,
   "amx-location": J`<path d="M6 11.4 C2.4 7 1.8 5.6 1.8 4.4 A4.2 4.2 0 0 1 10.2 4.4 C10.2 5.6 9.6 7 6 11.4 Z"></path>`
-}, bm = /* @__PURE__ */ new Set([
+}, xm = /* @__PURE__ */ new Set([
   "usecase",
   "policy",
   "workflow",
@@ -6386,15 +6386,15 @@ const ci = {
   "integration-event",
   "notification",
   "api-operation"
-]), xm = /* @__PURE__ */ new Set(["service", "query-service"]);
-function km(e, t) {
-  const i = bs(e);
-  return i ? i.rounded ? Math.min(9, t) : 0 : xm.has(e) || bm.has(e) ? Math.min(9, t) : 0;
+]), km = /* @__PURE__ */ new Set(["service", "query-service"]);
+function Cm(e, t) {
+  const i = xs(e);
+  return i ? i.rounded ? Math.min(9, t) : 0 : km.has(e) || xm.has(e) ? Math.min(9, t) : 0;
 }
-const Cm = "#5C5C5C", Sm = "#000000";
-function $m(e) {
+const Sm = "#5C5C5C", $m = "#000000";
+function Am(e) {
   const t = /^#([0-9a-f]{6})$/i.exec(e.trim());
-  if (!t) return Cm;
+  if (!t) return Sm;
   const i = parseInt(t[1], 16), n = (o) => Math.floor((i >> o & 255) * 0.7).toString(16).padStart(2, "0");
   return `#${n(16)}${n(8)}${n(0)}`;
 }
@@ -6469,7 +6469,7 @@ let Be = class extends wt {
   }
   firstUpdated() {
     const e = this.renderRoot.querySelector("svg.main");
-    this._zoomBehavior = am().scaleExtent([0.15, 4]).wheelDelta((t) => {
+    this._zoomBehavior = rm().scaleExtent([0.15, 4]).wheelDelta((t) => {
       const i = t.deltaMode === 1 ? t.deltaY * 16 : t.deltaMode === 2 ? t.deltaY * 400 : t.deltaY;
       return -Math.max(-40, Math.min(40, i)) * 5e-3;
     }).filter((t) => t.type === "wheel" ? !0 : this._spaceDown && t.button === 0).on("start", () => {
@@ -6789,7 +6789,7 @@ let Be = class extends wt {
               for (let P = S.parentId; P; P = (R = this.scene.nodes.find((Y) => Y.id === P)) == null ? void 0 : R.parentId)
                 if (P === t.id) return !1;
               return !0;
-            }), _ = lm({ ...C, w: t.w, h: t.h }, M, {
+            }), _ = dm({ ...C, w: t.w, h: t.h }, M, {
               threshold: 5 / this._t.k
             });
             this._dragPos = { id: t.id, x: _.x, y: _.y }, this._guides = _.guides.v.length || _.guides.h.length ? _.guides : null;
@@ -6865,7 +6865,7 @@ let Be = class extends wt {
   onResizePointerDown(e, t, i, n) {
     if (e.button !== 0 || (e.buttons & 1) === 0) return;
     e.stopPropagation(), this.focus();
-    const o = t.kind === "area", s = t.container && !t.parentId, a = o ? 30 : s ? 160 : 90, c = o ? 20 : s ? 90 : 30, r = { x: t.x, y: t.y, w: t.w, h: t.h }, g = s ? this.scene.nodes.filter((d) => d.parentId === t.id) : [], m = Math.min(...g.map((d) => d.x - d.w / 2)), h = Math.max(...g.map((d) => d.x + d.w / 2)), f = Math.min(...g.map((d) => d.y - d.h / 2)), y = Math.max(...g.map((d) => d.y + d.h / 2)), x = kl(
+    const o = t.kind === "area", s = t.container && !t.parentId, a = o ? 30 : s ? 160 : 90, c = o ? 20 : s ? 90 : 30, r = { x: t.x, y: t.y, w: t.w, h: t.h }, g = s ? this.scene.nodes.filter((d) => d.parentId === t.id) : [], m = Math.min(...g.map((d) => d.x - d.w / 2)), h = Math.max(...g.map((d) => d.x + d.w / 2)), f = Math.min(...g.map((d) => d.y - d.h / 2)), y = Math.max(...g.map((d) => d.y + d.h / 2)), x = Cl(
       g.map((d) => ({ dx: d.x - r.x, dy: d.y - r.y, w: d.w, h: d.h })),
       { w: a, h: c }
     ), k = (d) => {
@@ -7019,14 +7019,14 @@ let Be = class extends wt {
       if (!t) return null;
       const m = e.targetId.slice(11), h = this.scene.edges.find((x) => x.id === m), f = h && h.id !== e.id ? this.edgePolyline(h) : null;
       if (!f || f.length < 2) return null;
-      const y = vm(f);
+      const y = wm(f);
       return [this.borderPoint(t, y.x, y.y), y];
     }
     const i = this.scene.nodes.find((m) => m.id === e.targetId);
     if (!t || !i) return null;
     const n = this._wpDrag && this._wpDrag.edgeId === e.id ? this._wpDrag.points : this.edgePoints[e.id] ?? [], o = this.nodePos(t), s = this.nodePos(i);
     if (!n.length)
-      return this.archimate ? [this.borderPoint(t, s.x, s.y), this.borderPoint(i, o.x, o.y)] : pc(
+      return this.archimate ? [this.borderPoint(t, s.x, s.y), this.borderPoint(i, o.x, o.y)] : uc(
         { x: o.x, y: o.y, w: t.w, h: t.h },
         { x: s.x, y: s.y, w: i.w, h: i.h },
         this.edgeOffset(e)
@@ -7055,7 +7055,7 @@ let Be = class extends wt {
   nearestSegment(e, t) {
     let i = { seg: 0, dist: 1 / 0 };
     for (let n = 0; n < e.length - 1; n++) {
-      const { dist: o } = hm(t, e[n], e[n + 1]);
+      const { dist: o } = vm(t, e[n], e[n + 1]);
       o < i.dist && (i = { seg: n, dist: o });
     }
     return i.seg;
@@ -7106,7 +7106,7 @@ let Be = class extends wt {
         const a = this.orthoBorderPoint(n, i[0].x, i[0].y), c = this.orthoBorderPoint(o, i[i.length - 1].x, i[i.length - 1].y), r = [a, ...i, c];
         let g = -1;
         for (let m = 0; m < i.length; m++)
-          if (wm(r[m], r[m + 1], r[m + 2]) < e) {
+          if (ym(r[m], r[m + 1], r[m + 2]) < e) {
             g = m;
             break;
           }
@@ -7188,7 +7188,7 @@ let Be = class extends wt {
     }, r = t.slice(1, -1), g = this.spotlighting && !this._focusEdges.has(e.id);
     return J`
       <g data-edge-ink=${e.id} pointer-events="none" opacity=${e.dim ? 0.18 : g ? 0.1 : e.faint ? 0.4 : 1}>
-        <path d=${this.archimate ? ym(t, i) : Im(t, i)}
+        <path d=${this.archimate ? Im(t, i) : bm(t, i)}
               fill="none"
               stroke=${n} stroke-width=${this.archimate ? s ? 2 : 1 : s ? 3 : 1.6}
               stroke-dasharray=${e.dashArray ?? (e.dashed ? "6 4" : "")}
@@ -7253,7 +7253,7 @@ let Be = class extends wt {
    * url(#…) marker references.
    */
   edgeColor(e) {
-    return e.color ?? (this.archimate ? Sm : getComputedStyle(this).getPropertyValue("--modux-edge").trim() || "#64748b");
+    return e.color ?? (this.archimate ? $m : getComputedStyle(this).getPropertyValue("--modux-edge").trim() || "#64748b");
   }
   measureLabel(e, t) {
     return this._measureCtx === void 0 && (this._measureCtx = document.createElement("canvas").getContext("2d")), this._measureCtx ? (this._measureCtx.font = t, this._measureCtx.measureText(e).width) : e.length * 7.3;
@@ -7360,7 +7360,7 @@ let Be = class extends wt {
         a = !P || !this.connectValidator || this.connectValidator(P.kind, e.kind, this.tool.rel) ? this.archimate ? s : "#16a34a" : this.archimate ? null : "#dc2626";
       }
     }
-    const c = this.spotlighting && !this._focusNodes.has(e.id), r = !!e.container, g = !!e.parentId, m = ((M = this._resize) == null ? void 0 : M.id) === e.id ? this._resize.w : e.w, h = ((_ = this._resize) == null ? void 0 : _.id) === e.id ? this._resize.h : e.h, f = m / 2, y = h / 2, x = g && e.label.length > 14 ? `${e.label.slice(0, 13)}…` : e.label, k = e.derived ? `${e.tooltip ? `${e.tooltip} — ` : ""}${l("canvas.node.derivedTooltip")}` : e.tooltip, w = e.fill ?? (e.kind === "note" ? "var(--modux-note-fill, #fef9c3)" : "var(--modux-node-fill, #ffffff)"), d = a ?? (this.archimate ? $m(w) : o || n ? s : e.stroke ?? "var(--modux-node-stroke, #94a3b8)"), u = a ? 2 : this.archimate ? 1 : n || o ? 2 : 1.4, v = this.archimate ? km(e.kind, y) : g ? 6 : 10, C = -y + 17;
+    const c = this.spotlighting && !this._focusNodes.has(e.id), r = !!e.container, g = !!e.parentId, m = ((M = this._resize) == null ? void 0 : M.id) === e.id ? this._resize.w : e.w, h = ((_ = this._resize) == null ? void 0 : _.id) === e.id ? this._resize.h : e.h, f = m / 2, y = h / 2, x = g && e.label.length > 14 ? `${e.label.slice(0, 13)}…` : e.label, k = e.derived ? `${e.tooltip ? `${e.tooltip} — ` : ""}${l("canvas.node.derivedTooltip")}` : e.tooltip, w = e.fill ?? (e.kind === "note" ? "var(--modux-note-fill, #fef9c3)" : "var(--modux-node-fill, #ffffff)"), d = a ?? (this.archimate ? Am(w) : o || n ? s : e.stroke ?? "var(--modux-node-stroke, #94a3b8)"), u = a ? 2 : this.archimate ? 1 : n || o ? 2 : 1.4, v = this.archimate ? Cm(e.kind, y) : g ? 6 : 10, C = -y + 17;
     if (this.archimate && e.kind === "junction") {
       const P = a ?? (o || n ? s : "#5C5C5C");
       return J`
@@ -7453,7 +7453,7 @@ let Be = class extends wt {
               <rect x=${-f - 5} y=${-y + 13} width="12" height="8"></rect>
               <rect x=${-f - 5} y=${-y + 27} width="12" height="8"></rect>
             </g>` : ""}
-        ${n && this.connectable && !this.archimate && pm(e.kind, g) ? [
+        ${n && this.connectable && !this.archimate && um(e.kind, g) ? [
       [f, 0],
       [-f, 0],
       [0, y],
@@ -7926,7 +7926,7 @@ Ne([
 Be = Ne([
   Qt("modux-canvas")
 ], Be);
-const vc = Bt`
+const wc = Bt`
   :host {
     --modux-canvas-bg: #fafafa;
     --modux-surface: #ffffff;
@@ -7988,7 +7988,7 @@ function Fe(e, t) {
   e.edges.some((i) => i.id === t.id) || e.edges.push(t);
 }
 const hi = (e) => e.trim().toLowerCase();
-function ka(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
+function Ca(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   var b, $, T, A, K;
   const o = { nodes: /* @__PURE__ */ new Map(), edges: [] }, s = new Map(e.boundedContexts.map((I) => [I.id, I.name])), a = e.boundedContexts.flatMap(
     (I) => (I.useCases ?? []).map((B) => ({ ...B, boundedContextId: I.id }))
@@ -8623,7 +8623,7 @@ function ka(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   }
   return { nodes: M, edges: o.edges };
 }
-const Ca = /* @__PURE__ */ new Set([
+const Sa = /* @__PURE__ */ new Set([
   "note",
   "area",
   "ui",
@@ -8659,8 +8659,8 @@ const Ca = /* @__PURE__ */ new Set([
   "proxy-api",
   "api-operation",
   "notification"
-]), Am = 190, Em = 56, Sa = 180, _m = 56, zm = 150, Mm = 44, $a = 250, Aa = 100;
-function Pm(e, t) {
+]), Em = 190, _m = 56, $a = 180, zm = 56, Mm = 150, Pm = 44, Aa = 250, Ea = 100;
+function Tm(e, t) {
   const i = /* @__PURE__ */ new Set(), n = (o) => {
     if (i.has(o.id)) return 0;
     i.add(o.id);
@@ -8669,7 +8669,7 @@ function Pm(e, t) {
   };
   return n(e);
 }
-function Tm(e, t) {
+function Om(e, t) {
   if (t.triggerAggregateId) {
     const i = (e.aggregates ?? []).find((n) => n.id === t.triggerAggregateId);
     if (i) return { id: i.id, label: i.name, kind: "aggregate", symbol: "aggregate" };
@@ -8684,7 +8684,7 @@ function Tm(e, t) {
   }
   return null;
 }
-function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
+function Bm(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   var k;
   const o = [], s = [], a = /* @__PURE__ */ new Set(), c = (w) => {
     var d;
@@ -8693,12 +8693,12 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   let r = 140;
   (e.workflows ?? []).forEach((w) => {
     var Y;
-    const d = new Map(w.steps.map((b) => [b.id, b])), u = new Map(w.steps.map((b) => [b.id, Pm(b, d)])), v = /* @__PURE__ */ new Map();
+    const d = new Map(w.steps.map((b) => [b.id, b])), u = new Map(w.steps.map((b) => [b.id, Tm(b, d)])), v = /* @__PURE__ */ new Map();
     for (const b of w.steps) {
       const $ = u.get(b.id) ?? 0;
       v.set($, (v.get($) ?? 0) + 1);
     }
-    const C = Math.max(1, ...v.values()), M = Tm(e, w);
+    const C = Math.max(1, ...v.values()), M = Om(e, w);
     if (M && !a.has(M.id)) {
       a.add(M.id);
       const b = t[M.id] ?? { x: 140, y: r };
@@ -8707,8 +8707,8 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
         label: M.label,
         x: b.x,
         y: b.y,
-        w: zm,
-        h: Mm,
+        w: Mm,
+        h: Pm,
         kind: M.kind,
         symbol: M.symbol,
         fill: "#ffffff",
@@ -8722,8 +8722,8 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
       label: w.name,
       x: _.x,
       y: _.y,
-      w: Am,
-      h: Em,
+      w: Em,
+      h: _m,
       kind: "workflow",
       symbol: "process",
       fill: "#ede9fe",
@@ -8751,8 +8751,8 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
       const T = R.get($) ?? 0;
       R.set($, T + 1);
       const A = t[b.id] ?? {
-        x: _.x + ($ + 1) * $a,
-        y: r + (T - (v.get($) - 1) / 2) * Aa
+        x: _.x + ($ + 1) * Aa,
+        y: r + (T - (v.get($) - 1) / 2) * Ea
       }, K = c(b.targetUseCaseId);
       o.push({
         ownerId: w.id,
@@ -8760,8 +8760,8 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
         label: b.name,
         x: A.x,
         y: A.y,
-        w: b.type === "JOIN" || b.type === "SPLIT" ? 100 : Sa,
-        h: b.type === "JOIN" || b.type === "SPLIT" ? 48 : _m,
+        w: b.type === "JOIN" || b.type === "SPLIT" ? 100 : $a,
+        h: b.type === "JOIN" || b.type === "SPLIT" ? 48 : zm,
         kind: "workflow-step",
         symbol: b.type === "JOIN" || b.type === "SPLIT" ? "flow" : b.roleId ? "actor" : "event",
         fill: b.type === "JOIN" || b.type === "SPLIT" ? "#f5f3ff" : b.roleId ? "#fef9c3" : "#ffffff",
@@ -8793,13 +8793,13 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
         });
     }
     if (w.onCompletionEventName) {
-      const b = `done:${w.id}`, $ = t[b] ?? { x: _.x + (P + 2) * $a, y: r };
+      const b = `done:${w.id}`, $ = t[b] ?? { x: _.x + (P + 2) * Aa, y: r };
       o.push({
         id: b,
         label: w.onCompletionEventName,
         x: $.x,
         y: $.y,
-        w: Sa,
+        w: $a,
         h: 40,
         kind: "completion-event",
         symbol: "event",
@@ -8826,7 +8826,7 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
         arrow: !0
       });
     }
-    r += Math.max(2, C + 1) * Aa + 60;
+    r += Math.max(2, C + 1) * Ea + 60;
   });
   const g = new Set(o.map((w) => w.id));
   (e.workflowGateways ?? []).forEach((w, d) => {
@@ -8979,12 +8979,12 @@ function Om(e, t, i = /* @__PURE__ */ new Set(), n = !1) {
   }
   return { nodes: o, edges: x };
 }
-const Co = 560, yn = 34, In = 14, So = 150, bn = 40, xn = 12, kn = 150, Lt = 40, Bm = (e) => e.startsWith("SOURCE") ? 0 : e === "TRANSFORM" ? 1 : 2, Dm = {
+const So = 560, yn = 34, In = 14, $o = 150, bn = 40, xn = 12, kn = 150, Lt = 40, Dm = (e) => e.startsWith("SOURCE") ? 0 : e === "TRANSFORM" ? 1 : 2, Rm = {
   0: { fill: "#f0f9ff", stroke: "#0284c7", symbol: "lens" },
   1: { fill: "#f0fdfa", stroke: "#0f766e", symbol: "gear" },
   2: { fill: "#f5f3ff", stroke: "#7c3aed", symbol: "event" }
 };
-function Rm(e, t) {
+function Nm(e, t) {
   const i = [], n = [], o = e.etlFlows ?? [], s = new Map(e.boundedContexts.map((k) => [k.id, k.name])), a = new Map(
     e.boundedContexts.flatMap((k) => [
       ...(k.domainEvents ?? []).map((w) => [w.id, w.name]),
@@ -8994,14 +8994,14 @@ function Rm(e, t) {
   let c = 140;
   for (const k of o) {
     const w = k.steps ?? [], d = [[], [], []];
-    w.forEach((M) => d[Bm(M.type)].push(M));
+    w.forEach((M) => d[Dm(M.type)].push(M));
     const u = Math.max(1, ...d.map((M) => M.length)), v = yn + In + u * (bn + xn), C = t[k.id] ?? { x: 420, y: c };
     c = C.y + v + 110, i.push({
       id: k.id,
       label: k.name,
       x: C.x,
       y: C.y,
-      w: Co,
+      w: So,
       h: v,
       kind: "etl-flow",
       symbol: "gear",
@@ -9011,15 +9011,15 @@ function Rm(e, t) {
       stroke: "#0f766e",
       tooltip: k.ownerBoundedContextId ? l("views.integrations.flowTooltipOwned", { name: k.name, context: s.get(k.ownerBoundedContextId) ?? k.ownerBoundedContextId }) : l("views.integrations.flowTooltip", { name: k.name })
     }), d.forEach((M, _) => {
-      const S = C.x - Co / 2 + In + So / 2 + _ * (Co - 2 * In - So) / 2;
+      const S = C.x - So / 2 + In + $o / 2 + _ * (So - 2 * In - $o) / 2;
       M.forEach((R, P) => {
-        const Y = Dm[_];
+        const Y = Rm[_];
         if (i.push({
           id: R.id,
           label: R.name ?? R.id,
           x: S,
           y: C.y - v / 2 + yn + bn / 2 + P * (bn + xn),
-          w: So,
+          w: $o,
           h: bn,
           kind: "etl-step",
           symbol: Y.symbol,
@@ -9137,7 +9137,7 @@ function Rm(e, t) {
     }
   return { nodes: i, edges: n };
 }
-async function Nm(e, t) {
+async function Lm(e, t) {
   var g, m;
   const { default: i } = await import("./elk.bundled-94VUq91b.js").then((h) => h.e), n = new i(), o = t == null ? void 0 : t.partitions, s = {
     id: "root",
@@ -9175,7 +9175,7 @@ async function Nm(e, t) {
   }
   return { nodes: c, edges: r };
 }
-const Lm = 90, Ea = 40, Fm = {
+const Fm = 90, _a = 40, Um = {
   actor: 0,
   "ai-agent": 0,
   ui: 2,
@@ -9213,31 +9213,31 @@ const Lm = 90, Ea = 40, Fm = {
   infrastructure: 9,
   url: 9,
   "mcp-server": 9
-}, Um = 1, qm = 9, jm = 5;
-function Gm(e, t) {
+}, qm = 1, jm = 9, Gm = 5;
+function Vm(e, t) {
   let i = 0, n = 0;
   for (const o of t.edges)
-    o.sourceId === e.id && !_a(o.targetId, t) && i++, o.targetId === e.id && !_a(o.sourceId, t) && n++;
-  return i > n ? Um : qm;
+    o.sourceId === e.id && !za(o.targetId, t) && i++, o.targetId === e.id && !za(o.sourceId, t) && n++;
+  return i > n ? qm : jm;
 }
-function _a(e, t) {
+function za(e, t) {
   var i;
   return ((i = t.nodes.find((n) => n.id === e)) == null ? void 0 : i.kind) === "external-system";
 }
-function Vm(e, t) {
-  return e.kind === "external-system" ? Gm(e, t) : Fm[e.kind] ?? jm;
+function Hm(e, t) {
+  return e.kind === "external-system" ? Vm(e, t) : Um[e.kind] ?? Gm;
 }
-function Hm(e) {
+function Wm(e) {
   const t = [...new Set(Object.values(e).map((o) => Math.round(o.x)))].sort((o, s) => o - s), i = new Map(t.map((o, s) => [o, s])), n = {};
   for (const [o, s] of Object.entries(e)) n[o] = i.get(Math.round(s.x)) ?? 0;
   return n;
 }
-function Wm(e) {
+function Km(e) {
   const t = e.nodes.filter((h) => !h.parentId && h.kind !== "area"), i = {};
   if (!t.length) return i;
   const n = /* @__PURE__ */ new Map();
   for (const h of t) {
-    const f = Vm(h, e);
+    const f = Hm(h, e);
     n.has(f) || n.set(f, []), n.get(f).push(h);
   }
   const o = [...n.entries()].sort((h, f) => h[0] - f[0]).map(([, h]) => h);
@@ -9265,7 +9265,7 @@ function Wm(e) {
       }), a();
   }
   const r = o.map(
-    (h) => h.reduce((f, y) => f + y.h, 0) + Ea * (h.length - 1)
+    (h) => h.reduce((f, y) => f + y.h, 0) + _a * (h.length - 1)
   ), g = Math.max(...r);
   let m = 0;
   return o.forEach((h, f) => {
@@ -9273,18 +9273,18 @@ function Wm(e) {
     m += y / 2;
     let x = (g - r[f]) / 2;
     for (const k of h)
-      x += k.h / 2, i[k.id] = { x: m, y: x }, x += k.h / 2 + Ea;
-    m += y / 2 + Lm;
+      x += k.h / 2, i[k.id] = { x: m, y: x }, x += k.h / 2 + _a;
+    m += y / 2 + Fm;
   }), i;
 }
-function wc(e) {
+function yc(e) {
   return e.nodes.filter((t) => !t.parentId && t.kind !== "area");
 }
-function za(e, t) {
-  const i = wc(e);
+function Ma(e, t) {
+  const i = yc(e);
   return i.length < 2 ? !1 : !i.some((n) => n.id in t.nodes);
 }
-function Km(e) {
+function Ym(e) {
   const t = /* @__PURE__ */ new Set();
   for (const i of e.boundedContexts ?? []) {
     for (const n of i.useCases ?? []) n.derived && t.add(n.id);
@@ -9293,13 +9293,13 @@ function Km(e) {
   }
   return t;
 }
-function Ym(e, t) {
+function Xm(e, t) {
   return t.size ? {
     ...e,
     nodes: e.nodes.map((i) => t.has(i.id) && !i.derived ? { ...i, derived: !0 } : i)
   } : e;
 }
-function Xm(e) {
+function Jm(e) {
   const t = new Set(e.nodes.filter((i) => i.derived).map((i) => i.id));
   return t.size ? {
     ...e,
@@ -9307,12 +9307,12 @@ function Xm(e) {
     edges: e.edges.filter((i) => !t.has(i.sourceId) && !t.has(i.targetId))
   } : e;
 }
-var Jm = Object.defineProperty, Qm = Object.getOwnPropertyDescriptor, ut = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? Qm(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var Qm = Object.defineProperty, Zm = Object.getOwnPropertyDescriptor, ut = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? Zm(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && Jm(t, i, o), o;
+  return n && o && Qm(t, i, o), o;
 };
-const Zm = /* @__PURE__ */ new Set([
+const ef = /* @__PURE__ */ new Set([
   "external-system",
   "actor",
   "ai-agent",
@@ -9655,7 +9655,7 @@ let st = class extends wt {
     })}
           ${(() => {
       const w = this.connectable && this.selectedId ? i.get(this.selectedId) : void 0;
-      if (!w || !Zm.has(w.kind)) return "";
+      if (!w || !ef.has(w.kind)) return "";
       const d = (t.get(w.id) ?? 0) * f + 4;
       return [
         [x(w) + w.w / 2, k(w)],
@@ -9921,12 +9921,12 @@ ut([
 st = ut([
   Qt("modux-tilt")
 ], st);
-var ef = Object.defineProperty, tf = Object.getOwnPropertyDescriptor, ct = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? tf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var tf = Object.defineProperty, nf = Object.getOwnPropertyDescriptor, ct = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? nf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && ef(t, i, o), o;
+  return n && o && tf(t, i, o), o;
 };
-const nf = {
+const of = {
   root: "#334155",
   boundedContext: "#0369a1",
   group: "#6366f1",
@@ -9956,7 +9956,7 @@ const nf = {
   "external-use-case": "#a855f7",
   "external-table": "#94a3b8",
   "mcp-server": "#c026d3"
-}, of = {
+}, sf = {
   root: "explorer.kind.root",
   boundedContext: "explorer.kind.boundedContext",
   group: "explorer.kind.group",
@@ -9985,7 +9985,7 @@ const nf = {
   "external-use-case": "explorer.kind.externalUseCase",
   "external-table": "explorer.kind.externalTable",
   "mcp-server": "explorer.kind.mcpServer"
-}, sf = {
+}, af = {
   boundedContext: "explorer.kindPlural.boundedContext",
   "external-system": "explorer.kindPlural.externalSystem",
   "ui-app": "explorer.kindPlural.uiApp",
@@ -10013,15 +10013,15 @@ const nf = {
   "external-table": "explorer.kindPlural.externalTable",
   "mcp-server": "explorer.kindPlural.mcpServer"
 };
-function $o(e) {
-  const t = of[e];
-  return t ? l(t) : e;
-}
-function af(e) {
+function Ao(e) {
   const t = sf[e];
   return t ? l(t) : e;
 }
-const Ma = [30, 20, 13, 9.5, 7.5], Pa = [0, 180, 118, 80, 58], rf = 0.055, cf = 0.86, lf = 2600, Cn = 240, Ta = 0.16, Oa = 0.015;
+function rf(e) {
+  const t = af[e];
+  return t ? l(t) : e;
+}
+const Pa = [30, 20, 13, 9.5, 7.5], Ta = [0, 180, 118, 80, 58], cf = 0.055, lf = 0.86, df = 2600, Cn = 240, Oa = 0.16, Ba = 0.015;
 let Ye = class extends wt {
   constructor() {
     super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.shifted = !1, this.scene = null, this.model = {
@@ -10218,7 +10218,7 @@ let Ye = class extends wt {
       refId: t,
       kind: e,
       label: i,
-      color: nf[e] ?? this.pal("--modux-text-dim", "#64748b"),
+      color: of[e] ?? this.pal("--modux-text-dim", "#64748b"),
       depth: n,
       parent: o,
       expanded: (a == null ? void 0 : a.expanded) ?? !1,
@@ -10380,17 +10380,17 @@ let Ye = class extends wt {
     const t = this.t;
     for (const a of e) {
       if (a.parent) {
-        const c = (Pa[Math.min(a.depth, Pa.length - 1)] ?? 60) + Math.min(60, ((((s = a.parent.children) == null ? void 0 : s.length) ?? 1) - 1) * 2.5);
+        const c = (Ta[Math.min(a.depth, Ta.length - 1)] ?? 60) + Math.min(60, ((((s = a.parent.children) == null ? void 0 : s.length) ?? 1) - 1) * 2.5);
         let r = a.x - a.parent.x, g = a.y - a.parent.y, m = Math.hypot(r, g);
         if (m < 0.01) {
           const x = Math.random() * Math.PI * 2;
           r = Math.cos(x) * 0.1, g = Math.sin(x) * 0.1, m = 0.1;
         }
-        const h = rf * (m - c), f = r / m * h, y = g / m * h;
+        const h = cf * (m - c), f = r / m * h, y = g / m * h;
         a.vx -= f, a.vy -= y, a.parent.vx += f * 0.4, a.parent.vy += y * 0.4;
       } else
-        a.vx -= a.x * Oa, a.vy -= a.y * Oa;
-      !this.reducedMotion && this._motion > 0 && (a.vx += Math.sin(t * a.f1 * Math.PI * 2 + a.p1) * Ta * this._motion, a.vy += Math.cos(t * a.f2 * Math.PI * 2 + a.p2) * Ta * this._motion);
+        a.vx -= a.x * Ba, a.vy -= a.y * Ba;
+      !this.reducedMotion && this._motion > 0 && (a.vx += Math.sin(t * a.f1 * Math.PI * 2 + a.p1) * Oa * this._motion, a.vy += Math.cos(t * a.f2 * Math.PI * 2 + a.p2) * Oa * this._motion);
     }
     for (let a = 0; a < e.length; a++) {
       const c = e[a];
@@ -10399,11 +10399,11 @@ let Ye = class extends wt {
         if (Math.abs(m) > Cn || Math.abs(h) > Cn) continue;
         const f = m * m + h * h;
         if (f > Cn * Cn || f < 0.01) continue;
-        const y = Math.sqrt(f), x = c.depth <= 1 && g.depth <= 1 ? 3 : 1, k = lf * x / f, w = m / y * k, d = h / y * k;
+        const y = Math.sqrt(f), x = c.depth <= 1 && g.depth <= 1 ? 3 : 1, k = df * x / f, w = m / y * k, d = h / y * k;
         c.vx -= w, c.vy -= d, g.vx += w, g.vy += d;
       }
     }
-    const i = this._motion, n = cf * i + 0.5 * (1 - i), o = (1 - i) * 0.7;
+    const i = this._motion, n = lf * i + 0.5 * (1 - i), o = (1 - i) * 0.7;
     for (const a of e) {
       if (a === this.dragNode) {
         a.vx = 0, a.vy = 0;
@@ -10422,7 +10422,7 @@ let Ye = class extends wt {
   }
   // ── Drawing ───────────────────────────────────────────────────────────
   radiusOf(e) {
-    return (Ma[Math.min(e.depth, Ma.length - 1)] ?? 7) * e.scale;
+    return (Pa[Math.min(e.depth, Pa.length - 1)] ?? 7) * e.scale;
   }
   /**
    * Theme palette lookup: the palette rides in on CSS custom properties (they
@@ -10685,12 +10685,12 @@ let Ye = class extends wt {
     for (const P of o) s.set(P.kind, (s.get(P.kind) ?? 0) + 1);
     const a = [];
     for (const [P, Y] of s)
-      if (a.push(`${Y} ${Y === 1 ? $o(P).toLowerCase() : af(P)}`), a.length === 4) {
+      if (a.push(`${Y} ${Y === 1 ? Ao(P).toLowerCase() : rf(P)}`), a.length === 4) {
         const b = [...s.keys()].length - 4;
         b > 0 && (a[3] += ` ${l("explorer.card.moreKinds", { count: b })}`);
         break;
       }
-    const c = o.slice(0, 6).map((P) => ({ label: P.label.length > 30 ? P.label.slice(0, 29) + "…" : P.label, color: P.color })), r = o.length - c.length, g = t.label, m = $o(t.kind), h = ((S = t.children) != null && S.length ? t.expanded ? l("explorer.card.clickCollapse") : l("explorer.card.clickExpand") : "") + (t.kind !== "root" ? ((R = t.children) != null && R.length ? " · " : "") + l("explorer.card.doubleClickOpen") : "");
+    const c = o.slice(0, 6).map((P) => ({ label: P.label.length > 30 ? P.label.slice(0, 29) + "…" : P.label, color: P.color })), r = o.length - c.length, g = t.label, m = Ao(t.kind), h = ((S = t.children) != null && S.length ? t.expanded ? l("explorer.card.clickCollapse") : l("explorer.card.clickExpand") : "") + (t.kind !== "root" ? ((R = t.children) != null && R.length ? " · " : "") + l("explorer.card.doubleClickOpen") : "");
     e.save(), e.font = "600 13px system-ui, sans-serif";
     const f = e.measureText(g).width;
     e.font = "11px system-ui, sans-serif";
@@ -10920,7 +10920,7 @@ let Ye = class extends wt {
                 >
                   <span class="dot" style="background:${e.color}"></span>
                   <span class="name">${e.label}</span>
-                  <span class="path">${this.pathOf(e) || $o(e.kind)}</span>
+                  <span class="path">${this.pathOf(e) || Ao(e.kind)}</span>
                 </li>`
     )}
             </ul>` : this._q.trim().length >= 2 ? q`<ul class="sugs"><li class="empty">${l("explorer.search.noResults")}</li></ul>` : null}
@@ -11181,7 +11181,7 @@ Ye = ct([
 function Ri(e) {
   return [...e.model.aggregates ?? [], ...e.model.entities ?? []];
 }
-function df(e, t) {
+function gf(e, t) {
   var i, n, o, s, a, c, r, g, m, h, f, y, x, k, w;
   switch (t.kind) {
     case "invert-archimate-relation":
@@ -12507,7 +12507,7 @@ function df(e, t) {
   return null;
 }
 const Te = (e) => e.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
-function gf() {
+function pf() {
   return [
     { id: "uc-call", label: l("gestures.relation.ucCall.label"), hint: l("gestures.relation.ucCall.hint") },
     { id: "query-call", label: l("gestures.relation.queryCall.label"), hint: l("gestures.relation.queryCall.hint") },
@@ -12538,13 +12538,13 @@ function gf() {
     { id: "projection", label: l("gestures.relation.projection.label"), hint: l("gestures.relation.projection.hint") }
   ];
 }
-function Ba(e, t) {
+function Da(e, t) {
   const i = e.model, n = i.boundedContexts.find((o) => o.id === t) ?? (i.systems ?? []).find((o) => o.id === t) ?? i.externalSystems.find((o) => o.id === t) ?? (i.actors ?? []).find((o) => o.id === t) ?? (i.aggregates ?? []).find((o) => o.id === t) ?? (i.apis ?? []).find((o) => o.id === t) ?? (i.proxyApis ?? []).find((o) => o.id === t);
   return (n == null ? void 0 : n.name) ?? t;
 }
 function to(e, t, i) {
-  const n = Ba(e, t), o = Ba(e, i);
-  return Object.entries(Tr).map(([s, a]) => ({
+  const n = Da(e, t), o = Da(e, i);
+  return Object.entries(Or).map(([s, a]) => ({
     id: `archimate:${s}`,
     label: `${a} — ${n} → ${o}`,
     hint: l("gestures.archimate.hint", { label: a, source: n, target: o }),
@@ -12553,7 +12553,7 @@ function to(e, t, i) {
     }
   }));
 }
-function yc(e, t, i) {
+function Ic(e, t, i) {
   var R, P, Y, b;
   const n = e.model, o = [], s = ($, T) => o.push({ id: $, apply: T }), a = new Set(n.boundedContexts.flatMap(($) => ($.useCases ?? []).map((T) => T.id))), c = new Set(n.boundedContexts.flatMap(($) => ($.queryServices ?? []).map((T) => T.id))), r = new Set(n.boundedContexts.flatMap(($) => ($.domainEvents ?? []).map((T) => T.id))), g = new Set(n.boundedContexts.flatMap(($) => [...$.applicationEvents ?? [], ...$.integrationEvents ?? []].map((T) => T.id))), m = /* @__PURE__ */ new Set([
     ...(n.aggregates ?? []).map(($) => $.id),
@@ -12660,13 +12660,13 @@ function yc(e, t, i) {
     });
   }
   (($) => (n.identityProviders ?? []).some((T) => T.id === $))(i) && (k(t) || (n.etlFlows ?? []).some(($) => $.id === t) || (n.uiApps ?? []).some(($) => $.id === t)) && s("idp-trust", () => ji(e, "context-map", t, i, void 0, void 0, "__classic"));
-  const _ = /* @__PURE__ */ new Set(), S = gf();
+  const _ = /* @__PURE__ */ new Set(), S = pf();
   return o.filter(($) => _.has($.id) ? !1 : (_.add($.id), !0)).map(($) => {
     const T = S.find((A) => A.id === $.id);
     return { ...$, label: T.label, hint: T.hint };
   });
 }
-const pf = /* @__PURE__ */ new Set([
+const uf = /* @__PURE__ */ new Set([
   "toolbar",
   "bottom",
   "home",
@@ -12677,8 +12677,8 @@ const pf = /* @__PURE__ */ new Set([
   "view",
   "edit"
 ]);
-function uf(e, t, i, n) {
-  if (n && pf.has(n)) return "ui";
+function mf(e, t, i, n) {
+  if (n && uf.has(n)) return "ui";
   if (n != null && n.startsWith("es-")) return "eventstorming";
   const o = e.model, s = (m, h) => (m ?? []).some((f) => f.id === h), a = (m) => s(o.workflows, m) || (o.workflows ?? []).some((h) => (h.steps ?? []).some((f) => f.id === m)) || s(o.workflowGateways, m);
   if (a(t) || a(i)) return "workflows";
@@ -12750,7 +12750,7 @@ function ji(e, t, i, n, o, s, a) {
       }
     }
   }
-  if (t === "context-map" && a !== "__classic" && (t = uf(e, i, n, a)), t === "distribution") {
+  if (t === "context-map" && a !== "__classic" && (t = mf(e, i, n, a)), t === "distribution") {
     const D = e.sceneFor("distribution"), N = e.model.modules ?? [], H = (se) => {
       for (let oe = se; oe; ) {
         if (N.some((ke) => ke.id === oe)) return oe;
@@ -13127,7 +13127,7 @@ function ji(e, t, i, n, o, s, a) {
   }
   if (t !== "context-map") return;
   if (a !== "__classic" && a === void 0) {
-    const D = yc(e, i, n);
+    const D = Ic(e, i, n);
     if (D.length === 1 && D[0].id !== "system-composition") {
       D[0].apply();
       return;
@@ -13688,7 +13688,7 @@ function ji(e, t, i, n, o, s, a) {
     return;
   }
 }
-function mf(e, t) {
+function ff(e, t) {
   const i = /* @__PURE__ */ new Set(["workflow-dependency", "workflow-start", "workflow-gateway", "wf-role", "wf-form", "wf-link"]), n = /* @__PURE__ */ new Set([
     "model-mapping",
     "mapping-rule",
@@ -13703,9 +13703,9 @@ function mf(e, t) {
   ]);
   return i.has(t) ? "workflows" : n.has(t) ? "mappings" : t === "es-custom" ? "eventstorming" : t === "deploys" ? "distribution" : e.startsWith("menu:") || t === "menu-item" || t === "menu-group" ? "ui" : "context-map";
 }
-function ff(e, t, i, n, o) {
+function hf(e, t, i, n, o) {
   var s, a, c;
-  if (t === "context-map" && (t = mf(n, o)), i === "node" && (e.model.looseElements ?? []).some((r) => r.id === n)) {
+  if (t === "context-map" && (t = ff(n, o)), i === "node" && (e.model.looseElements ?? []).some((r) => r.id === n)) {
     e.clearSelection(), e.command({ kind: "remove-loose-element", id: n });
     return;
   }
@@ -14424,7 +14424,7 @@ function ff(e, t, i, n, o) {
     e.clearSelection(), e.command({ kind: "remove-process-step", processId: r.id, id: n });
   }
 }
-const hf = [
+const vf = [
   "Estratégico",
   "Dominio",
   "Distribución",
@@ -14437,7 +14437,7 @@ const hf = [
   "Layouts",
   "Componentes",
   "Display"
-], vf = {
+], wf = {
   Estratégico: "palette.group.strategic",
   Dominio: "palette.group.domain",
   Distribución: "palette.group.distribution",
@@ -14451,21 +14451,21 @@ const hf = [
   Componentes: "palette.group.components",
   Display: "palette.group.display"
 };
-function wf(e) {
-  const t = vf[e];
+function yf(e) {
+  const t = wf[e];
   return t ? l(t) : e;
 }
-function yf(e) {
+function If(e) {
   const [t, ...i] = e.split(/[-:]/);
   return `palette.item.${t}${i.map((n) => n.charAt(0).toUpperCase() + n.slice(1)).join("")}`;
 }
 function _t(e) {
-  return l(yf(e.type));
+  return l(If(e.type));
 }
-function Da(e) {
+function Ra(e) {
   return _t(e).replace(/^(Layout|Componente|Component) · /, "");
 }
-const Ra = [
+const Na = [
   { type: "system", symbol: "component", color: "#475569", group: "Estratégico" },
   { type: "boundedContext", symbol: "component", color: "#94a3b8", group: "Estratégico" },
   { type: "actor", symbol: "person", color: "#64748b", group: "Estratégico" },
@@ -14609,26 +14609,26 @@ const Ra = [
   { type: "cmp:markdown", symbol: "readmodel", color: "#0284c7", group: "Display" },
   { type: "cmp:breadcrumbs", symbol: "flow", color: "#0284c7", group: "Display" }
 ];
-function If(e) {
+function bf(e) {
   const t = e.trim();
   return /^[a-z][a-z0-9+.-]*:\/\//i.test(t) || /^[^/]+@[^/]+:/.test(t) ? !1 : t.startsWith(".") || t.startsWith("/") || t.startsWith("~") || !t.includes(":");
 }
-function bf(e) {
-  const t = e.trim();
-  return If(t) ? { path: t } : { gitUrl: t };
-}
 function xf(e) {
+  const t = e.trim();
+  return bf(t) ? { path: t } : { gitUrl: t };
+}
+function kf(e) {
   const t = e.trim().replace(/\.git\/*$/, "").split(/[/:]/).filter(Boolean);
   for (; t.length > 1 && ["modux", ".", "..", "~"].includes(t.at(-1)); ) t.pop();
   const i = (t.at(-1) ?? "").replace(/[^A-Za-z0-9._-]/g, "-");
   return i && i !== "modux" ? i : "referencia";
 }
-var kf = Object.defineProperty, Cf = Object.getOwnPropertyDescriptor, ze = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? Cf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var Cf = Object.defineProperty, Sf = Object.getOwnPropertyDescriptor, ze = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? Sf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && kf(t, i, o), o;
+  return n && o && Cf(t, i, o), o;
 };
-const is = {
+const ns = {
   PARTNERSHIP: { abbr: "P", name: "Partnership" },
   SHARED_KERNEL: { abbr: "SK", name: "Shared Kernel" },
   CUSTOMER_SUPPLIER: { abbr: "C/S", name: "Customer / Supplier" },
@@ -14637,8 +14637,8 @@ const is = {
   ANTI_CORRUPTION_LAYER: { abbr: "ACL", name: "Anti-Corruption Layer" },
   PUBLISHED_LANGUAGE: { abbr: "PL", name: "Published Language" },
   SEPARATE_WAYS: { abbr: "SW", name: "Separate Ways" }
-}, Sf = Object.keys(is);
-function $f(e, t) {
+}, $f = Object.keys(ns);
+function Af(e, t) {
   switch (t) {
     case "boundedContext":
       return { elementType: "boundedContext", id: e.replace(/^tgt:/, "") };
@@ -14718,7 +14718,7 @@ function $f(e, t) {
       return null;
   }
 }
-const Af = {
+const Ef = {
   boundedContext: "editor.elementType.context",
   aggregate: "editor.elementType.aggregate",
   entity: "editor.elementType.entity",
@@ -14750,15 +14750,15 @@ const Af = {
   "mcp-gateway": "editor.elementType.mcpGateway",
   "identity-provider": "editor.elementType.identityProvider"
 };
-function Ef(e) {
-  const t = Af[e];
-  return t ? l(t) : Ic(e);
+function _f(e) {
+  const t = Ef[e];
+  return t ? l(t) : bc(e);
 }
-function Ic(e) {
+function bc(e) {
   const t = e.replace(/[-_]/g, " ").replace(/([a-z0-9])([A-Z])/g, "$1 $2").toLowerCase().trim();
   return t.charAt(0).toUpperCase() + t.slice(1);
 }
-function _f(e, t) {
+function zf(e, t) {
   const i = (e ?? []).find((n) => n.steps.some((o) => o.id === t));
   return i ? { elementType: "process", id: i.id } : null;
 }
@@ -14923,7 +14923,7 @@ let Ae = class extends wt {
   }
   writeViewLayout(e, t) {
     const i = this.layoutKey(e);
-    i === "base" && (t = Gl(this.model, t)), this.layout = { ...this.layout, [i]: t }, this.emit("layout-changed", { layout: this.layout });
+    i === "base" && (t = Vl(this.model, t)), this.layout = { ...this.layout, [i]: t }, this.emit("layout-changed", { layout: this.layout });
   }
   /**
    * Drops every trace of a node's geometry across ALL views: position and size.
@@ -14960,7 +14960,7 @@ let Ae = class extends wt {
     const e = this._view, t = `${this.layoutKey(e)}|${e}|${this._canvasMode}`;
     if (this._initialLayoutTried.has(t)) return;
     const i = this.sceneFor(e);
-    i.nodes.length && (this._initialLayoutTried.add(t), za(i, this.viewLayout(e)) && this.runAutoLayout({ initial: !0 }));
+    i.nodes.length && (this._initialLayoutTried.add(t), Ma(i, this.viewLayout(e)) && this.runAutoLayout({ initial: !0 }));
   }
   /**
    * One-shot migration to the Archi-style flat sheets: pre-flat layouts stored a
@@ -14978,7 +14978,7 @@ let Ae = class extends wt {
     for (const n of e) {
       const o = ni(i[n]);
       if (o.flat) continue;
-      const s = cs(
+      const s = ls(
         this.model,
         n.startsWith("distribution") ? "distribution" : "unified"
       ), a = /* @__PURE__ */ new Map(), c = (h, f = 0) => {
@@ -15077,7 +15077,7 @@ let Ae = class extends wt {
   declumpView(e) {
     const t = this.viewLayout(e), i = this.sceneFor(e).nodes.filter(
       (a) => !a.parentId && !a.ownerId && a.kind !== "area"
-    ), n = xl(i), o = [...n.keys()].map((a) => ({
+    ), n = kl(i), o = [...n.keys()].map((a) => ({
       kind: "move-node",
       view: e,
       id: a,
@@ -15102,7 +15102,7 @@ let Ae = class extends wt {
   routedEdgePoints(e) {
     const t = this.viewLayout(this._view).edges;
     if (!e.edges.length) return t;
-    const i = cm(e, t);
+    const i = lm(e, t);
     return i.size ? { ...t, ...Object.fromEntries(i) } : t;
   }
   pushUndoEntry(e) {
@@ -15395,7 +15395,7 @@ let Ae = class extends wt {
   stepReorderCommand(e) {
     const t = this.owningProcessOf(e);
     if (!t) return null;
-    const i = Gs(this.model, this.viewLayout("processes").nodes), n = new Map(i.nodes.map((a) => [a.id, a.x])), o = [...t.steps].sort(
+    const i = Vs(this.model, this.viewLayout("processes").nodes), n = new Map(i.nodes.map((a) => [a.id, a.x])), o = [...t.steps].sort(
       (a, c) => (n.get(a.id) ?? 0) - (n.get(c.id) ?? 0)
     );
     if (o.every((a, c) => a.id === t.steps[c].id)) return null;
@@ -15480,7 +15480,7 @@ let Ae = class extends wt {
     }
   }
   inverseOf(e) {
-    return df(this.gestureHost(), e);
+    return gf(this.gestureHost(), e);
   }
   applyConnection(e, t, i, n, o) {
     const s = this._gestureEffects, a = !!this._connectPicker, c = () => !!(this._connectPicker || this._relationPicker || this._extDepPicker || this._deletePicker || this._invariantCondEditor), r = c(), g = this._canvasMode === "distribution" ? "distribution" : this._canvasMode === "eventstorming" ? "eventstorming" : "context-map";
@@ -15508,7 +15508,7 @@ let Ae = class extends wt {
     });
   }
   performDelete(e, t, i) {
-    ff(this.gestureHost(), this._view, e, t, i);
+    hf(this.gestureHost(), this._view, e, t, i);
   }
   /** The thin surface the extracted gesture/undo vocabulary works against. */
   gestureHost() {
@@ -15600,7 +15600,7 @@ let Ae = class extends wt {
       n != null && n.modelId && this.command({ kind: "set-model-field", modelId: n.modelId, fieldId: e, name: i });
       return;
     }
-    Ca.has(t) && this.command({ kind: "rename-element", type: t, id: e.replace(/^tgt:/, ""), name: i });
+    Sa.has(t) && this.command({ kind: "rename-element", type: t, id: e.replace(/^tgt:/, ""), name: i });
   }
   addRagContentSourceFromToolbar() {
     const e = this._newRagSourceUri.trim(), t = this._selectedId;
@@ -15903,10 +15903,10 @@ let Ae = class extends wt {
       });
       return;
     }
-    const t = e.detail.kind === "process-step" ? _f(this.model.processes, e.detail.id) : e.detail.kind === "workflow-step" ? (() => {
+    const t = e.detail.kind === "process-step" ? zf(this.model.processes, e.detail.id) : e.detail.kind === "workflow-step" ? (() => {
       const o = this.owningWorkflowOf(e.detail.id);
       return o ? { elementType: "workflow", id: o.id } : null;
-    })() : $f(e.detail.id, e.detail.kind), i = e.detail.kind === "process-step" ? "process" : e.detail.kind === "workflow-step" ? "workflow" : e.detail.kind;
+    })() : Af(e.detail.id, e.detail.kind), i = e.detail.kind === "process-step" ? "process" : e.detail.kind === "workflow-step" ? "workflow" : e.detail.kind;
     t && this.openInDrawer(t, i);
   }
   /** A fresh menu-entry id, unique across every app's tree (client-generated, like node ids). */
@@ -16325,7 +16325,7 @@ let Ae = class extends wt {
   }
   createFromPalette(e, t, i, n = null) {
     var f, y, x, k, w, d;
-    const o = Ra.find((u) => u.type === e);
+    const o = Na.find((u) => u.type === e);
     if (!o) return;
     if (e === "project-reference") {
       this._repoPicker = { pos: t, coordinate: "" };
@@ -16810,7 +16810,7 @@ let Ae = class extends wt {
     if (!e) return "";
     const t = /^cmp:([^:]+):(.+)$/.exec(e.id);
     if (t) return this.renderComponentDrawer(t[1], t[2]);
-    const i = this.findElement(e.id), n = () => this._drawer = null, o = (i == null ? void 0 : i.name) ?? (i == null ? void 0 : i.label) ?? e.id, s = i != null && (e.kind === "field" || Ca.has(e.kind)), a = (c) => {
+    const i = this.findElement(e.id), n = () => this._drawer = null, o = (i == null ? void 0 : i.name) ?? (i == null ? void 0 : i.label) ?? e.id, s = i != null && (e.kind === "field" || Sa.has(e.kind)), a = (c) => {
       const r = c.trim();
       r && r !== o && this.renameElement(e.id, e.kind, r);
     };
@@ -16819,7 +16819,7 @@ let Ae = class extends wt {
       <aside class="drawer" @pointerdown=${(c) => c.stopPropagation()}>
         <header class="drawer-head">
           <div class="drawer-head-text">
-            <div class="drawer-type">${Ef(e.elementType)}</div>
+            <div class="drawer-type">${_f(e.elementType)}</div>
             ${s ? q`<input
                   class="drawer-title-input"
                   .value=${o}
@@ -16938,13 +16938,13 @@ let Ae = class extends wt {
         const a = o;
         s = a.name ?? a.label ?? a.id ?? "—";
       } else typeof o == "boolean" ? s = o ? l("editor.drawer.yes") : l("editor.drawer.no") : s = String(o);
-      i.push({ label: Ic(n), value: s });
+      i.push({ label: bc(n), value: s });
     }
     return i;
   }
   renderPalette() {
     if (!this._paletteOpen || !["context-map", "distribution", "workflows", "ui", "mappings", "integrations", "aggregates"].includes(this._view)) return "";
-    const e = this._paletteFilter.trim().toLowerCase(), t = Ra.filter(
+    const e = this._paletteFilter.trim().toLowerCase(), t = Na.filter(
       (n) => (this._view === "aggregates" ? ["entity", "value-object", "invariant", "field", "operation"].includes(n.type) : this._view === "workflows" ? ["workflow", "workflow-step", "workflow-join", "workflow-split"].includes(n.type) : this._view === "ui" ? ["ui", "ui-app", "ui-app-orchestrator", "ui-app-masterdetail", "ui-app-vieweditor", "page", "ui-page-crud", "ui-page-wizard", "ui-wizard-step", "menu-item", "ui-model", "identity-provider", "custom-code", "button-group", "ui-button"].includes(n.type) : this._view === "integrations" ? ["etl-flow", "etl-transform", "external-system", "external-table"].includes(n.type) : this._view === "mappings" ? ["ui-model", "model-field", "transformation", "custom-code"].includes(n.type) : !["page", "menu-item", "model-field", "transformation", "ui-button"].includes(n.type) && (n.type !== "ui-model" || !!this._activeViewId)) && (!e || _t(n).toLowerCase().includes(e))
     ), i = this._view === "workflows" ? "new" : this._paletteTab;
     return q`
@@ -16958,21 +16958,21 @@ let Ae = class extends wt {
           />
           ${i === "new" ? q`
                 <div class="palette-h">${l("editor.palette.newHeader")}</div>
-                ${hf.map((n) => {
+                ${vf.map((n) => {
       const o = t.filter((s) => s.group === n);
       return o.length ? q`
-                        <div class="palette-g">${wf(n)}</div>
+                        <div class="palette-g">${yf(n)}</div>
                         ${o.map(
         (s) => q`
                             <div
                               class="palette-item ${s.child ? "palette-child" : ""}"
                               title=${s.type === "workflow-step" ? l("editor.palette.dropWorkflowStep") : s.child ? l("editor.palette.dropOnContainer") : l("editor.palette.dropOnCanvas")}
-                              @pointerdown=${(a) => this.startPaletteDrag(a, { new: s.type }, Da(s))}
+                              @pointerdown=${(a) => this.startPaletteDrag(a, { new: s.type }, Ra(s))}
                             >
                               <svg class="pal-ico" viewBox="0 0 12 12" style="color: ${s.color}">
                                 ${ci[s.symbol]}
                               </svg>
-                              <span class="pal-label">${Da(s)}</span>
+                              <span class="pal-label">${Ra(s)}</span>
                             </div>
                           `
       )}
@@ -17025,22 +17025,22 @@ let Ae = class extends wt {
     `;
   }
   sceneFor(e, t) {
-    const i = this.viewLayout(e), n = this.filteredModel(), o = (t == null ? void 0 : t.expandAll) ?? !1, s = this._activeViewId ? Rl(this.model, this._canvasMode === "distribution" ? "distribution" : "unified") : void 0, a = e === "aggregates" ? ed(n, i.nodes) : e === "flows" ? ld(n, i.nodes) : e === "processes" ? Gs(n, i.nodes) : e === "workflows" ? Om(n, i.nodes, new Set(i.expanded ?? []), o) : e === "ui" ? Al(n, i.nodes, new Set(i.expanded ?? []), o) : e === "integrations" ? Rm(n, i.nodes) : e === "mappings" ? El(n, i.nodes) : e === "eventstorming" ? ka(n, i.nodes, new Set(i.expanded ?? []), o) : e === "distribution" ? js(n, i.nodes, i.sizes ?? {}, new Set(i.expanded ?? []), o, s) : e === "context-map" && this._canvasMode === "eventstorming" ? ka(n, i.nodes, new Set(i.expanded ?? []), o) : e === "context-map" && this._canvasMode === "distribution" ? js(n, i.nodes, i.sizes ?? {}, new Set(i.expanded ?? []), o, s) : Vl(
+    const i = this.viewLayout(e), n = this.filteredModel(), o = (t == null ? void 0 : t.expandAll) ?? !1, s = this._activeViewId ? Nl(this.model, this._canvasMode === "distribution" ? "distribution" : "unified") : void 0, a = e === "aggregates" ? td(n, i.nodes) : e === "flows" ? dd(n, i.nodes) : e === "processes" ? Vs(n, i.nodes) : e === "workflows" ? Bm(n, i.nodes, new Set(i.expanded ?? []), o) : e === "ui" ? El(n, i.nodes, new Set(i.expanded ?? []), o) : e === "integrations" ? Nm(n, i.nodes) : e === "mappings" ? _l(n, i.nodes) : e === "eventstorming" ? Ca(n, i.nodes, new Set(i.expanded ?? []), o) : e === "distribution" ? Gs(n, i.nodes, i.sizes ?? {}, new Set(i.expanded ?? []), o, s) : e === "context-map" && this._canvasMode === "eventstorming" ? Ca(n, i.nodes, new Set(i.expanded ?? []), o) : e === "context-map" && this._canvasMode === "distribution" ? Gs(n, i.nodes, i.sizes ?? {}, new Set(i.expanded ?? []), o, s) : Hl(
       n,
       i.nodes,
       i.sizes ?? {},
       new Set(i.expanded ?? []),
       o,
       s,
-      jl(n, this.activeViewMemberIds())
+      Gl(n, this.activeViewMemberIds())
     );
     if (this.withAreas(a, e), this.withNotes(a, e), this.withDescriptions(a), this.diff)
       for (const r of a.nodes) {
         const g = this.diff[r.id] ?? this.diff[r.id.replace(/^(tgt:|flow:)/, "")];
         g && (r.diffKind = g);
       }
-    const c = Ym(a, Km(n));
-    return this._showDerived ? c : Xm(c);
+    const c = Xm(a, Ym(n));
+    return this._showDerived ? c : Jm(c);
   }
   /**
    * The area layer, per view: an area shows only in the view where it was dropped (its
@@ -17151,13 +17151,13 @@ ${n}` : n);
     var v;
     const t = (e == null ? void 0 : e.initial) ?? !1, i = this._view, n = this.layoutKey(i), o = this.sceneFor(i);
     if (!o.nodes.length) return;
-    const s = wc(o), a = t ? [] : this._multi.length ? this._multi : this._selectedId ? [this._selectedId] : [], c = a.length > 0, r = new Set(a), g = c ? s.filter((C) => r.has(C.id)) : s;
+    const s = yc(o), a = t ? [] : this._multi.length ? this._multi : this._selectedId ? [this._selectedId] : [], c = a.length > 0, r = new Set(a), g = c ? s.filter((C) => r.has(C.id)) : s;
     if (g.length < 2) return;
     const m = new Set(g.map((C) => C.id)), h = {
       nodes: g,
       edges: o.edges.filter((C) => m.has(C.sourceId) && m.has(C.targetId))
-    }, y = i === "flows" || i === "processes" || i === "workflows" || i === "eventstorming" ? void 0 : Hm(Wm(h)), x = await Nm(h, y ? { partitions: y } : void 0);
-    if (t && (this._view !== i || this.layoutKey(i) !== n || !za(this.sceneFor(i), this.viewLayout(i)))) return;
+    }, y = i === "flows" || i === "processes" || i === "workflows" || i === "eventstorming" ? void 0 : Wm(Km(h)), x = await Lm(h, y ? { partitions: y } : void 0);
+    if (t && (this._view !== i || this.layoutKey(i) !== n || !Ma(this.sceneFor(i), this.viewLayout(i)))) return;
     const k = this.viewLayout(i);
     if (c) {
       let C = 0, M = 0, _ = 0, S = 0;
@@ -17780,7 +17780,7 @@ ${n}` : n);
       var a;
       const i = (a = this._repoPicker) == null ? void 0 : a.coordinate.trim();
       if (!i) return;
-      const n = bf(i), o = `proj-${xf(i)}`;
+      const n = xf(i), o = `proj-${kf(i)}`;
       this._repoPicker = null, this.command({ kind: "add-project-reference", referencedProject: n, id: o }, !1);
       const s = this.viewLayout(this._view);
       this.writeViewLayout(this._view, {
@@ -17945,15 +17945,15 @@ ${n}` : n);
         <div class="picker-title">
           ${e.mode === "create" ? l("editor.relation.typeTitle") : l("editor.relation.changeType")}
         </div>
-        ${Sf.map(
+        ${$f.map(
       (n) => q`
             <button
               class="picker-item ${n === t ? "current" : ""}"
               title=${n}
               @click=${() => this.pickRelationType(n)}
             >
-              <span class="abbr">${is[n].abbr}</span>
-              <span class="name">${is[n].name}</span>
+              <span class="abbr">${ns[n].abbr}</span>
+              <span class="name">${ns[n].name}</span>
             </button>
           `
     )}
@@ -17962,7 +17962,7 @@ ${n}` : n);
   }
 };
 Ae.styles = [
-  vc,
+  wc,
   Bt`
     .canvas-wrap {
       position: relative;
@@ -18574,10 +18574,10 @@ ze([
 Ae = ze([
   Qt("modux-editor")
 ], Ae);
-var zf = Object.defineProperty, Mf = Object.getOwnPropertyDescriptor, Dt = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? Mf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var Mf = Object.defineProperty, Pf = Object.getOwnPropertyDescriptor, Dt = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? Pf(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && zf(t, i, o), o;
+  return n && o && Mf(t, i, o), o;
 };
 let xt = class extends wt {
   constructor() {
@@ -18594,13 +18594,27 @@ let xt = class extends wt {
     }, this._commandChain = Promise.resolve();
   }
   sessionToken() {
-    return this.token ? Promise.resolve(this.token) : (this._tokenPromise ?? (this._tokenPromise = fetch(`${this.base}/session`).then(async (e) => e.ok ? (await e.json()).token : void 0).catch(() => {
-    }).then((e) => (e || (this._tokenPromise = void 0), e))), this._tokenPromise);
+    if (this.token) return Promise.resolve(this.token);
+    const e = Tf();
+    return e ? Promise.resolve(e) : (this._tokenPromise ?? (this._tokenPromise = fetch(`${this.base}/session`).then(async (t) => {
+      if (t.ok) return (await t.json()).token;
+      if (t.status === 404) return Of();
+    }).catch(() => {
+    }).then((t) => (t || (this._tokenPromise = void 0), t))), this._tokenPromise);
   }
   /** fetch() against the editor API, carrying the session token. */
   async api(e, t = {}) {
     const i = await this.sessionToken(), n = new Headers(t.headers);
-    return i && n.set("X-Modux-Token", i), fetch(`${this.base}${e}`, { ...t, headers: n });
+    i && n.set("X-Modux-Token", i);
+    const o = await fetch(`${this.base}${e}`, { ...t, headers: n });
+    if (o.status === 401 && !this.token) {
+      try {
+        sessionStorage.removeItem(io);
+      } catch {
+      }
+      this._tokenPromise = void 0;
+    }
+    return o;
   }
   connectedCallback() {
     super.connectedCallback(), this.addEventListener("pointerdown", this._onPointerDown, !0), window.addEventListener("pointerup", this._onPointerUp, !0), window.addEventListener("pagehide", this._onPageHide), this.reload(), this.startLiveUpdates(), this._dark = (document.documentElement.getAttribute("theme") ?? localStorage.getItem("mateu-theme")) === "dark", this._themeObserver = new MutationObserver(() => {
@@ -18753,7 +18767,7 @@ let xt = class extends wt {
   }
 };
 xt.styles = [
-  vc,
+  wc,
   Bt`
     :host {
       display: flex;
@@ -18827,6 +18841,29 @@ Dt([
 xt = Dt([
   Qt("modux-editor-connected")
 ], xt);
+const io = "modux-editor-token";
+function Tf() {
+  var e;
+  try {
+    const t = /(?:^#|&)token=([^&]+)/.exec(((e = globalThis.location) == null ? void 0 : e.hash) ?? "");
+    if (t) {
+      const i = decodeURIComponent(t[1]);
+      return sessionStorage.setItem(io, i), history.replaceState(null, "", location.pathname + location.search), i;
+    }
+    return sessionStorage.getItem(io) ?? void 0;
+  } catch {
+    return;
+  }
+}
+function Of() {
+  var e, t;
+  try {
+    const i = (t = (e = globalThis.prompt) == null ? void 0 : e.call(globalThis, "Editor token (ask whoever runs this modux server):")) == null ? void 0 : t.trim();
+    return i ? (sessionStorage.setItem(io, i), i) : void 0;
+  } catch {
+    return;
+  }
+}
 class L extends Error {
 }
 function _e(e) {
@@ -18835,7 +18872,7 @@ function _e(e) {
     const n = String(i[e.idFrom ?? "id"] ?? "");
     if (!n) throw new L(`${i.kind}: missing id`);
     if (t.has(e.type, n)) return;
-    const o = Bf(t, e.parent, i);
+    const o = Nf(t, e.parent, i);
     for (const g of ((s = e.stubs) == null ? void 0 : s.call(e, i, t)) ?? [])
       t.has(g.type, g.element.id) || t.put(g.type, g.element);
     t.put(e.type, {
@@ -18845,7 +18882,7 @@ function _e(e) {
     }), o && ((c = e.parent) != null && c.list) && t.addToList(e.parent.type, o.id, e.parent.list, n), (r = e.after) == null || r.call(e, n, t, i);
   };
 }
-function Pf(e) {
+function Bf(e) {
   const t = Array.isArray(e.ownerFrom) ? e.ownerFrom : [e.ownerFrom];
   return (i, n) => {
     var a;
@@ -18864,7 +18901,7 @@ function Pf(e) {
     throw new L(`${n.kind}: unknown owner ${s}`);
   };
 }
-function Tf(e) {
+function Df(e) {
   return (t, i) => {
     const n = String(i[e.idFrom ?? "id"] ?? ""), o = t.findOwner(e.owners, e.list, n);
     o && t.patch(o.type, o.element.id, {
@@ -18899,7 +18936,7 @@ function ii(e) {
     throw new L(`${n.kind}: unknown element ${o}`);
   };
 }
-function Of(e) {
+function Rf(e) {
   return (t, i) => {
     const n = String(i[e.idFrom ?? "id"] ?? ""), o = t.findOwner(e.owners, e.list, n);
     if (!o) throw new L(`${i.kind}: unknown element ${n}`);
@@ -18907,7 +18944,7 @@ function Of(e) {
     t.patch(o.type, o.element.id, { [e.list]: s });
   };
 }
-function Bf(e, t, i) {
+function Nf(e, t, i) {
   if (!t) return;
   const n = i[t.from];
   if (n == null || n === "") {
@@ -18919,10 +18956,10 @@ function Bf(e, t, i) {
     throw new L(`${i.kind}: unknown ${t.type} ${n}`);
   return o;
 }
-const Na = [
+const La = [
   { type: "useCases", list: "allowedUseCaseIds" },
   { type: "queryServices", list: "allowedQueryServiceIds" }
-], Df = {
+], Lf = {
   "add-actor": _e({ type: "roles", init: () => ({ allowedUseCaseIds: [] }) }),
   /**
    * An actor cannot simply vanish from under the things that name it: a process step assigned to
@@ -18938,7 +18975,7 @@ const Na = [
   },
   /** An actor uses a use case or a query service directly — the seed of a derived UI. */
   "add-actor-use": (e, t) => {
-    const i = La(e, t.sourceId), n = String(t.targetId), o = Na.find((s) => e.has(s.type, n));
+    const i = Fa(e, t.sourceId), n = String(t.targetId), o = La.find((s) => e.has(s.type, n));
     if (!o)
       throw new L(
         l("store.actor.invalidUseTarget", { target: n })
@@ -18949,12 +18986,12 @@ const Na = [
   "remove-actor-use": (e, t) => {
     const i = e.get("roles", String(t.sourceId));
     if (i)
-      for (const n of Na)
+      for (const n of La)
         e.removeFromList("roles", i.id, n.list, String(t.targetId));
   },
   /** An actor depends on an external system — drawn on the context map as a dependency. */
   "add-actor-external": (e, t) => {
-    const i = La(e, t.sourceId), n = String(t.targetId);
+    const i = Fa(e, t.sourceId), n = String(t.targetId);
     if (!e.has("externalSystems", n))
       throw new L(l("store.unknown.externalSystem", { id: n }));
     e.addToList("roles", i.id, "externalSystemIds", n);
@@ -19019,17 +19056,17 @@ const Na = [
     e.removeFromList("services", String(t.serviceId), "urlIds", String(t.id));
   }
 };
-function La(e, t) {
+function Fa(e, t) {
   const i = e.get("roles", String(t));
   if (!i) throw new L(l("store.unknown.actor", { id: String(t) }));
   return i;
 }
-const Rf = {
+const Ff = {
   "value-object": "valueObjectId",
   entity: "entityId",
   model: "modelId",
   enum: "enumId"
-}, Fa = ["NotNull", "NotEmpty", "NotBlank"], Nf = {
+}, Ua = ["NotNull", "NotEmpty", "NotBlank"], Uf = {
   "add-model": _e({ type: "models", init: () => ({ fields: [], validations: [] }) }),
   /** The model goes, and whoever used it as a viewmodel stops claiming to. */
   "remove-model": (e, t) => {
@@ -19037,7 +19074,7 @@ const Rf = {
     for (const n of e.all("pages")) {
       const o = {};
       n.modelId === i && (o.modelId = null);
-      const s = bc(j(n.content), "modelId", i);
+      const s = xc(j(n.content), "modelId", i);
       s && (o.content = s), Object.keys(o).length && e.patch("pages", n.id, o);
     }
     for (const n of e.all("uiAdapters"))
@@ -19061,7 +19098,7 @@ const Rf = {
     const i = ne(e, "models", t.modelId, "store.kind.model"), n = String(t.fieldId);
     e.patch("models", i.id, {
       fields: j(i.fields).filter((o) => o.id !== n)
-    }), qa(e, i.id, n);
+    }), ja(e, i.id, n);
   },
   /**
    * Points a field at a TYPE: a value object (which brings invariants), an entity, another
@@ -19070,7 +19107,7 @@ const Rf = {
    */
   "set-model-field-type": (e, t) => {
     Sn(e, t, (i) => {
-      const n = String(t.type ?? "primitive"), o = Rf[n], s = { valueObjectId: null, entityId: null, modelId: null, enumId: null };
+      const n = String(t.type ?? "primitive"), o = Ff[n], s = { valueObjectId: null, entityId: null, modelId: null, enumId: null };
       return o ? {
         ...s,
         basicType: !1,
@@ -19087,10 +19124,10 @@ const Rf = {
   /** Mandatory is not a flag on the field: it is a validation, so that is what gets toggled. */
   "set-model-field-required": (e, t) => {
     Sn(e, t, (i) => {
-      const n = j(i.validations), o = n.some((s) => Fa.includes(String(s.type)));
+      const n = j(i.validations), o = n.some((s) => Ua.includes(String(s.type)));
       return t.required === !0 ? o ? {} : {
         validations: [...n, { id: `${i.id}-required`, type: "NotNull" }]
-      } : o ? { validations: n.filter((s) => !Fa.includes(String(s.type))) } : {};
+      } : o ? { validations: n.filter((s) => !Ua.includes(String(s.type))) } : {};
     });
   },
   "set-model-field-collection": (e, t) => {
@@ -19117,7 +19154,7 @@ const Rf = {
       fields: j(i.fields).filter((a) => a.id !== o)
     }), e.patch("models", n.id, {
       fields: [...j(e.get("models", n.id).fields), s]
-    }), qa(e, i.id, o);
+    }), ja(e, i.id, o);
   },
   // ---- mappings ------------------------------------------------------------
   "add-model-mapping": (e, t) => {
@@ -19137,7 +19174,7 @@ const Rf = {
     const i = ne(e, "modelMappings", t.id, "store.kind.mapping"), n = j(i.rules);
     n.some((s) => s.sourceFieldId === t.sourceId && s.targetFieldId === t.targetId) || e.patch("modelMappings", i.id, {
       rules: [...n, {
-        id: Ff(n),
+        id: jf(n),
         sourceFieldId: t.sourceId,
         targetFieldId: t.targetId
       }]
@@ -19155,8 +19192,8 @@ const Rf = {
     e.remove("transformations", String(t.id));
   },
   "add-transformation-input": (e, t) => {
-    const i = ne(e, "transformations", t.id, "store.kind.transformation"), n = Ua(e, t), o = j(i.inputs);
-    o.some((s) => Lf(s, n)) || e.patch("transformations", i.id, { inputs: [...o, n] });
+    const i = ne(e, "transformations", t.id, "store.kind.transformation"), n = qa(e, t), o = j(i.inputs);
+    o.some((s) => qf(s, n)) || e.patch("transformations", i.id, { inputs: [...o, n] });
   },
   "remove-transformation-input": (e, t) => {
     const i = ne(e, "transformations", t.id, "store.kind.transformation"), n = be(t.fieldId) ? null : t.fieldId;
@@ -19168,7 +19205,7 @@ const Rf = {
   "set-transformation-output": (e, t) => {
     const i = ne(e, "transformations", t.id, "store.kind.transformation");
     e.patch("transformations", i.id, {
-      output: be(t.modelId) ? null : Ua(e, t)
+      output: be(t.modelId) ? null : qa(e, t)
     });
   }
 };
@@ -19178,27 +19215,27 @@ function Sn(e, t, i) {
     fields: j(n.fields).map((s) => s.id === o ? { ...s, ...i(s) } : s)
   });
 }
-function Ua(e, t) {
+function qa(e, t) {
   return ne(e, "models", t.modelId, "store.kind.model"), {
     id: String(t.modelId),
     modelId: t.modelId,
     fieldId: be(t.fieldId) ? null : t.fieldId
   };
 }
-const Lf = (e, t) => e.modelId === t.modelId && (e.fieldId ?? null) === (t.fieldId ?? null);
-function qa(e, t, i) {
+const qf = (e, t) => e.modelId === t.modelId && (e.fieldId ?? null) === (t.fieldId ?? null);
+function ja(e, t, i) {
   for (const n of e.all("modelMappings")) {
     if (n.sourceModelId !== t && n.targetModelId !== t) continue;
     const o = j(n.rules), s = o.filter((a) => a.sourceFieldId !== i && a.targetFieldId !== i);
     s.length !== o.length && e.patch("modelMappings", n.id, { rules: s });
   }
 }
-function Ff(e) {
+function jf(e) {
   const t = new Set(e.map((i) => String(i.id)));
   for (let i = e.length + 1; ; i++)
     if (!t.has(`mr-${i}`)) return `mr-${i}`;
 }
-function bc(e, t, i) {
+function xc(e, t, i) {
   let n = !1;
   const o = (a) => a.map((c) => {
     const r = j(c.children), g = c[t] === i;
@@ -19213,19 +19250,19 @@ function ne(e, t, i, n) {
   if (!o) throw new L(l("store.error.unknownKind", { kind: l(n), id: String(i) }));
   return o;
 }
-const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
+const be = (e) => e == null || typeof e == "string" && !e.trim(), Ga = [
   { list: "mcpServerIds", matches: (e, t) => ki(e, "externalSystems", "mcpServers", t) },
   { list: "apiIds", matches: (e, t) => e.has("apis", t) },
   { list: "apiOperationIds", matches: (e, t) => ki(e, "apis", "operations", t) },
   { list: "useCaseIds", matches: (e, t) => e.has("useCases", t) },
   { list: "ragIds", matches: (e, t) => e.has("rags", t) }
-], Ga = [
+], Va = [
   { list: "sourceReadModelIds", matches: (e, t) => e.has("readModels", t) },
   { list: "sourceExternalTableIds", matches: (e, t) => ki(e, "externalSystems", "tables", t) },
   { list: "sourceApiIds", matches: (e, t) => e.has("apis", t) || e.has("proxyApis", t) },
   { list: "sourceExternalSystemIds", matches: (e, t) => e.has("externalSystems", t) },
   { list: "sourceBoundedContextIds", matches: (e, t) => e.has("boundedContexts", t) }
-], Uf = {
+], Gf = {
   "add-ai-agent": _e({
     type: "aiAgents",
     init: (e) => ({ external: e.external === !0 })
@@ -19236,7 +19273,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
     if (!n) return;
     const o = ae(n.allowedUseCaseIds);
     e.removeFromAllLists("aiAgents", "delegateAgentIds", i), e.removeFromAllLists("roles", "aiAgentIds", i), e.remove("aiAgents", i);
-    for (const s of o) Va(e, s);
+    for (const s of o) Ha(e, s);
   },
   "add-mcp-gateway": _e({ type: "mcpGateways" }),
   "remove-mcp-gateway": (e, t) => {
@@ -19249,7 +19286,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
    * model works out what it meant.
    */
   "add-gateway-exposure": (e, t) => {
-    const i = ne(e, "mcpGateways", t.sourceId, "store.kind.mcpGateway"), n = String(t.targetId), o = ja.find((s) => s.matches(e, n));
+    const i = ne(e, "mcpGateways", t.sourceId, "store.kind.mcpGateway"), n = String(t.targetId), o = Ga.find((s) => s.matches(e, n));
     if (!o)
       throw new L(l("store.agent.invalidExposureTarget", { target: n }));
     e.addToList("mcpGateways", i.id, o.list, n);
@@ -19258,15 +19295,15 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
   "remove-gateway-exposure": (e, t) => {
     const i = e.get("mcpGateways", String(t.sourceId));
     if (i)
-      for (const n of ja)
+      for (const n of Ga)
         e.removeFromList("mcpGateways", i.id, n.list, String(t.targetId));
   },
   // ---- what an agent may reach --------------------------------------------
-  "add-agent-gateway": Ao("mcpGatewayIds", "mcpGateways", "store.kind.mcpGateway"),
+  "add-agent-gateway": Eo("mcpGatewayIds", "mcpGateways", "store.kind.mcpGateway"),
   "remove-agent-gateway": Ft("mcpGatewayIds"),
-  "add-agent-query": Ao("allowedQueryServiceIds", "queryServices", "store.kind.queryService"),
+  "add-agent-query": Eo("allowedQueryServiceIds", "queryServices", "store.kind.queryService"),
   "remove-agent-query": Ft("allowedQueryServiceIds"),
-  "add-agent-rag": Ao("ragIds", "rags", "store.kind.rag"),
+  "add-agent-rag": Eo("ragIds", "rags", "store.kind.rag"),
   "remove-agent-rag": Ft("ragIds"),
   /** The whole API as a tool: every operation of it, present and future. */
   "add-agent-api": (e, t) => {
@@ -19307,7 +19344,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
   },
   "remove-agent-use": (e, t) => {
     const i = String(t.targetId);
-    e.removeFromList("aiAgents", String(t.sourceId), "allowedUseCaseIds", i), Va(e, i);
+    e.removeFromList("aiAgents", String(t.sourceId), "allowedUseCaseIds", i), Ha(e, i);
   },
   /** Agent → agent. Self-delegation is refused; longer cycles are the linter's job. */
   "add-agent-delegate": (e, t) => {
@@ -19347,7 +19384,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
     e.removeFromAllLists("aiAgents", "ragIds", i), e.removeFromAllLists("mcpGateways", "ragIds", i), e.remove("rags", i);
   },
   "add-rag-source": (e, t) => {
-    const i = ne(e, "rags", t.sourceId, "store.kind.rag"), n = String(t.targetId), o = Ga.find((s) => s.matches(e, n));
+    const i = ne(e, "rags", t.sourceId, "store.kind.rag"), n = String(t.targetId), o = Va.find((s) => s.matches(e, n));
     if (!o)
       throw new L(l("store.agent.invalidRagSource", { target: n }));
     e.addToList("rags", i.id, o.list, n);
@@ -19355,7 +19392,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
   "remove-rag-source": (e, t) => {
     const i = e.get("rags", String(t.sourceId));
     if (i)
-      for (const n of Ga)
+      for (const n of Va)
         e.removeFromList("rags", i.id, n.list, String(t.targetId));
   },
   /** External content: a repo, a web site, an FTP server. Identified by its URI, not by an id. */
@@ -19445,7 +19482,7 @@ const be = (e) => e == null || typeof e == "string" && !e.trim(), ja = [
     });
   }
 };
-function Ao(e, t, i) {
+function Eo(e, t, i) {
   return (n, o) => {
     const s = jt(n, o.sourceId);
     ne(n, t, o.targetId, i), n.addToList("aiAgents", s.id, e, String(o.targetId));
@@ -19456,7 +19493,7 @@ function Ft(e) {
     t.removeFromList("aiAgents", String(i.sourceId), e, String(i.targetId));
   };
 }
-function Va(e, t) {
+function Ha(e, t) {
   if (e.all("aiAgents").some((o) => ae(o.allowedUseCaseIds).includes(t))) return;
   const n = e.get("useCases", t);
   (n == null ? void 0 : n.exposedAsMcp) === !0 && e.patch("useCases", t, { exposedAsMcp: !1 });
@@ -19467,13 +19504,13 @@ function jt(e, t) {
   if (!i) throw new L(l("store.unknown.agent", { id: String(t) }));
   return i;
 }
-const qf = [
+const Vf = [
   { type: "externalSystems", list: "dependsOnApiIds" },
   { type: "mcpGateways", list: "apiIds" }
-], jf = [
+], Hf = [
   { type: "mcpGateways", list: "apiOperationIds" },
   { type: "aiAgents", list: "allowedApiOperationIds" }
-], Gf = {
+], Wf = {
   "add-api": _e({ type: "apis", init: () => ({ operations: [] }) }),
   "remove-api": (e, t) => {
     const i = String(t.id), n = e.get("apis", i);
@@ -19483,12 +19520,12 @@ const qf = [
     if (e.all("proxyApis").find((c) => c.targetApiId === i))
       throw new L(l("store.api.removeHasProxies", { id: i }));
     const a = new Set(j(n.operations).map((c) => c.id));
-    for (const c of qf)
+    for (const c of Vf)
       e.removeFromAllLists(c.type, c.list, i);
-    Ha(e, a), e.remove("apis", i);
+    Wa(e, a), e.remove("apis", i);
   },
   "add-api-operation": (e, t) => {
-    const i = _o(e, t.apiId), n = String(t.id), o = j(i.operations);
+    const i = zo(e, t.apiId), n = String(t.id), o = j(i.operations);
     o.some((s) => s.id === n) || e.patch("apis", i.id, {
       operations: [...o, {
         id: n,
@@ -19501,14 +19538,14 @@ const qf = [
     });
   },
   "remove-api-operation": (e, t) => {
-    const i = _o(e, t.apiId), n = String(t.id);
-    Ha(e, /* @__PURE__ */ new Set([n])), e.patch("apis", i.id, {
+    const i = zo(e, t.apiId), n = String(t.id);
+    Wa(e, /* @__PURE__ */ new Set([n])), e.patch("apis", i.id, {
       operations: j(i.operations).filter((o) => o.id !== n)
     });
   },
   /** What an operation actually runs: a use case, in a bounded context. Both must exist. */
   "set-api-operation-target": (e, t) => {
-    const i = _o(e, t.apiId), n = t.targetUseCaseId;
+    const i = zo(e, t.apiId), n = t.targetUseCaseId;
     if (n && !e.has("useCases", n))
       throw new L(l("store.unknown.useCase", { id: n }));
     const o = t.boundedContextId;
@@ -19538,10 +19575,10 @@ const qf = [
   "add-proxy-api": (e, t) => {
     const i = String(t.id);
     if (e.has("proxyApis", i)) return;
-    const n = zo(t.targetId);
+    const n = Mo(t.targetId);
     if (n && !e.has("apis", n))
       throw new L(l("store.unknown.api", { id: n }));
-    const o = zo(t.boundedContextId);
+    const o = Mo(t.boundedContextId);
     if (o && !e.has("externalSystems", o))
       throw new L(l("store.unknown.externalSystem", { id: o }));
     e.put("proxyApis", {
@@ -19549,7 +19586,7 @@ const qf = [
       name: t.name,
       targetApiId: n,
       publishedByExternalSystemId: o
-    }), n && Eo(e, n, i, o);
+    }), n && _o(e, n, i, o);
   },
   /**
    * A proxy with consumers cannot just go: they would be left pointing at nothing. When it fronts
@@ -19561,21 +19598,21 @@ const qf = [
     const o = e.all("externalSystems").some((s) => ae(s.dependsOnApiIds).includes(i));
     if (o && !n.targetApiId)
       throw new L(l("store.api.removeProxyHasDependants", { id: i }));
-    o && Eo(e, i, String(n.targetApiId), null), e.remove("proxyApis", i);
+    o && _o(e, i, String(n.targetApiId), null), e.remove("proxyApis", i);
   },
   "set-proxy-target": (e, t) => {
     const i = String(t.id), n = e.get("proxyApis", i);
     if (!n) throw new L(l("store.unknown.proxy", { id: i }));
-    const o = zo(t.targetId);
+    const o = Mo(t.targetId);
     if (!o) {
       e.patch("proxyApis", i, { targetApiId: null });
       return;
     }
     if (!e.has("apis", o)) throw new L(l("store.unknown.api", { id: o }));
-    e.patch("proxyApis", i, { targetApiId: o }), Eo(e, o, i, n.publishedByExternalSystemId);
+    e.patch("proxyApis", i, { targetApiId: o }), _o(e, o, i, n.publishedByExternalSystemId);
   }
 };
-function Eo(e, t, i, n) {
+function _o(e, t, i, n) {
   for (const o of e.all("externalSystems")) {
     const s = ae(o.dependsOnApiIds);
     if (!s.includes(t) || n && o.id === n) continue;
@@ -19585,9 +19622,9 @@ function Eo(e, t, i, n) {
     });
   }
 }
-function Ha(e, t) {
+function Wa(e, t) {
   if (t.size)
-    for (const i of jf)
+    for (const i of Hf)
       for (const n of e.all(i.type)) {
         const o = ae(n[i.list]);
         o.some((s) => t.has(s)) && e.patch(i.type, n.id, {
@@ -19595,12 +19632,12 @@ function Ha(e, t) {
         });
       }
 }
-function _o(e, t) {
+function zo(e, t) {
   const i = e.get("apis", String(t));
   if (!i) throw new L(l("store.unknown.api", { id: String(t) }));
   return i;
 }
-const zo = (e) => typeof e == "string" && e.trim() ? e : null, Ct = (e) => (t) => t.id === e, dn = (e) => Array.isArray(e.children) ? e.children : [], xs = (e, t) => ({ ...e, children: t });
+const Mo = (e) => typeof e == "string" && e.trim() ? e : null, Ct = (e) => (t) => t.id === e, dn = (e) => Array.isArray(e.children) ? e.children : [], ks = (e, t) => ({ ...e, children: t });
 function Kt(e, t) {
   for (const i of e) {
     if (t(i)) return i;
@@ -19621,7 +19658,7 @@ function gn(e, t, i) {
     const o = gn(dn(e[n]), t, i);
     if (o) {
       const s = [...e];
-      return s[n] = xs(e[n], o), s;
+      return s[n] = ks(e[n], o), s;
     }
   }
 }
@@ -19631,33 +19668,33 @@ function an(e, t) {
     const n = an(dn(e[i]), t);
     if (n) {
       const o = [...e];
-      return o[i] = xs(e[i], n), o;
+      return o[i] = ks(e[i], n), o;
     }
   }
 }
-function io(e, t, i, n) {
-  return gn(e, t, (o) => xs(o, Ci(dn(o), i, n)));
+function no(e, t, i, n) {
+  return gn(e, t, (o) => ks(o, Ci(dn(o), i, n)));
 }
-function xc(e, t = /* @__PURE__ */ new Set()) {
+function kc(e, t = /* @__PURE__ */ new Set()) {
   for (const i of e)
-    i.id && t.add(String(i.id)), xc(dn(i), t);
+    i.id && t.add(String(i.id)), kc(dn(i), t);
   return t;
 }
-function Vf(e, t) {
+function Kf(e, t) {
   if (!t.has(e)) return e;
   for (let i = 2; ; i++) {
     const n = `${e}-${i}`;
     if (!t.has(n)) return n;
   }
 }
-const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || t, kc = [
+const Yf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || t, Cc = [
   "pageId",
   "uiAdapterId",
   "useCaseId",
   "aggregateId",
   "queryServiceId",
   "queryOperationId"
-], Wf = {
+], Xf = {
   "create-ui-app": (e, t) => {
     const i = String(t.id);
     e.has("uiAdapters", i) || (e.put("uiAdapters", {
@@ -19679,7 +19716,7 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
     for (const n of e.all("uiAdapters")) {
       if (n.id === i) continue;
       const o = {}, s = Gt(n);
-      Kt(s, (a) => a.uiAdapterId === i) && (o.menuItems = $c(s, (a) => a.uiAdapterId === i ? { ...a, uiAdapterId: null } : a)), n.homeAppId === i && (o.homeAppId = null), Object.keys(o).length && e.patch("uiAdapters", n.id, o);
+      Kt(s, (a) => a.uiAdapterId === i) && (o.menuItems = Ac(s, (a) => a.uiAdapterId === i ? { ...a, uiAdapterId: null } : a)), n.homeAppId === i && (o.homeAppId = null), Object.keys(o).length && e.patch("uiAdapters", n.id, o);
     }
     for (const n of e.all("pages")) {
       const o = {};
@@ -19712,12 +19749,12 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
       homeAppId: o
     });
   },
-  "set-app-view-page": Wa("viewPageId"),
-  "set-app-edit-page": Wa("editPageId"),
+  "set-app-view-page": Ka("viewPageId"),
+  "set-app-edit-page": Ka("editPageId"),
   // ---- menu entries --------------------------------------------------------
   "add-menu-item": (e, t) => {
     const i = ne(e, "uiAdapters", t.appId, "store.kind.uiApp"), n = Gt(i), o = {
-      id: be(t.itemId) ? Vf(`mi-${Hf(t.label, "entrada")}`, xc(n)) : String(t.itemId),
+      id: be(t.itemId) ? Kf(`mi-${Yf(t.label, "entrada")}`, kc(n)) : String(t.itemId),
       label: t.label,
       pageId: t.pageId ?? null
     }, s = qn(t.parentId, t.parentLabel);
@@ -19725,13 +19762,13 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
       e.patch("uiAdapters", i.id, { menuItems: Ci(n, o) });
       return;
     }
-    const a = io(n, s, o);
+    const a = no(n, s, o);
     if (!a)
       throw new L(
         l("store.unknown.menuItem", { id: t.parentId ?? t.parentLabel })
       );
     e.patch("uiAdapters", i.id, {
-      menuItems: gn(a, s, Sc)
+      menuItems: gn(a, s, $c)
     });
   },
   "remove-menu-item": (e, t) => {
@@ -19754,7 +19791,7 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
       if (!j(n.operations).some((s) => s.id === t.queryOperationId))
         throw new L(l("store.unknown.queryOperation", { operation: t.queryOperationId, service: t.queryServiceId }));
     }
-    Cc(e, i, t, {
+    Sc(e, i, t, {
       queryServiceId: t.queryOperationId ? t.queryServiceId : null,
       queryOperationId: t.queryOperationId ?? null
     });
@@ -19774,7 +19811,7 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
       throw new L(l("store.menu.moveIntoItself"));
     const c = an(Gt(i), o) ?? Gt(i);
     e.patch("uiAdapters", i.id, { menuItems: c });
-    const r = e.get("uiAdapters", n.id), g = Gt(r), m = be(t.beforeItemId) ? void 0 : (f) => f.id === t.beforeItemId, h = a ? io(g, (f) => f.id === a, s, m) : Ci(g, s, m);
+    const r = e.get("uiAdapters", n.id), g = Gt(r), m = be(t.beforeItemId) ? void 0 : (f) => f.id === t.beforeItemId, h = a ? no(g, (f) => f.id === a, s, m) : Ci(g, s, m);
     if (!h) throw new L(l("store.unknown.menuItem", { id: a }));
     e.patch("uiAdapters", r.id, { menuItems: h });
   },
@@ -19787,7 +19824,7 @@ const Hf = (e, t) => String(e ?? "").toLowerCase().replace(/[^a-z0-9]+/g, "-").r
     e.removeFromList("roles", String(t.actorId), "uiAdapterIds", String(t.appId));
   }
 };
-function Wa(e) {
+function Ka(e) {
   return (t, i) => {
     const n = ne(t, "uiAdapters", i.appId, "store.kind.uiApp");
     if (n.appType !== "VIEW_EDITOR")
@@ -19799,15 +19836,15 @@ function Wa(e) {
 function $n(e, t, i, n) {
   return (o, s) => {
     const a = ne(o, "uiAdapters", s.appId, "store.kind.uiApp"), c = s[t];
-    c && ne(o, i, c, n), Cc(o, a, s, { [e]: c ?? null });
+    c && ne(o, i, c, n), Sc(o, a, s, { [e]: c ?? null });
   };
 }
-function Cc(e, t, i, n) {
+function Sc(e, t, i, n) {
   const o = qn(i.itemId, i.label);
   if (!o) throw new L(l("store.menu.missingItem"));
   const s = gn(Gt(t), o, (a) => {
-    const c = { ...Sc(a), ...n };
-    if (kc.some((g) => c[g] != null) && Ac(a).length)
+    const c = { ...$c(a), ...n };
+    if (Cc.some((g) => c[g] != null) && Ec(a).length)
       throw new L(l("store.menu.hasSubmenu", { label: String(a.label) }));
     return c;
   });
@@ -19815,22 +19852,22 @@ function Cc(e, t, i, n) {
     throw new L(l("store.unknown.menuItem", { id: i.itemId ?? i.label }));
   e.patch("uiAdapters", t.id, { menuItems: s });
 }
-const Sc = (e) => {
+const $c = (e) => {
   const t = { ...e };
-  for (const i of kc) t[i] = null;
+  for (const i of Cc) t[i] = null;
   return t;
 };
 function qn(e, t) {
   if (!be(e)) return (i) => i.id === e;
   if (!be(t)) return (i) => i.label === t;
 }
-function $c(e, t) {
+function Ac(e, t) {
   return e.map((i) => {
-    const n = t(i), o = Ac(i);
-    return o.length ? { ...n, children: $c(o, t) } : n;
+    const n = t(i), o = Ec(i);
+    return o.length ? { ...n, children: Ac(o, t) } : n;
   });
 }
-const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.children : [], Ka = ["CallAggregateOperation", "SaveAggregate"], Kf = {
+const Gt = (e) => j(e.menuItems), Ec = (e) => Array.isArray(e.children) ? e.children : [], Ya = ["CallAggregateOperation", "SaveAggregate"], Jf = {
   "add-operation": (e, t) => {
     const i = yt(e, "aggregates", t.aggregateId, "store.kind.aggregate"), n = String(t.id), o = j(i.operations);
     o.some((s) => s.id === n) || e.patch("aggregates", i.id, {
@@ -19891,7 +19928,7 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
       });
       return;
     }
-    const s = Jf(e, String(t.sourceId)), a = Yf(j(s.element.operations), n);
+    const s = eh(e, String(t.sourceId)), a = Qf(j(s.element.operations), n);
     a && e.patch(s.type, s.element.id, { operations: a });
   },
   "remove-emission": (e, t) => {
@@ -19916,19 +19953,19 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
     for (const s of ["aggregates", "domainServices"]) {
       const a = e.get(s, String(t.sourceId));
       a && e.patch(s, a.id, {
-        operations: Xf(j(a.operations), n)
+        operations: Zf(j(a.operations), n)
       });
     }
   },
   /** A use case reaches into an aggregate. Wired to its only operation when there is just one. */
   "add-aggregate-call": (e, t) => {
     const i = yt(e, "useCases", t.sourceId, "store.kind.useCase"), n = yt(e, "aggregates", t.targetId, "store.kind.aggregate"), o = j(i.steps);
-    if (o.some((c) => Ka.includes(String(c.type)) && c.aggregateId === n.id)) return;
+    if (o.some((c) => Ya.includes(String(c.type)) && c.aggregateId === n.id)) return;
     const a = j(n.operations);
     e.patch("useCases", i.id, {
       steps: [...o, {
         id: `step-call-${n.id}`,
-        name: `call${Mo(String(n.name ?? n.id))}`,
+        name: `call${Po(String(n.name ?? n.id))}`,
         type: "CallAggregateOperation",
         aggregateId: n.id,
         // an unambiguous choice is made for you; anything else is left to be chosen
@@ -19939,7 +19976,7 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
   "remove-aggregate-call": (e, t) => {
     const i = e.get("useCases", String(t.sourceId));
     i && e.patch("useCases", i.id, {
-      steps: j(i.steps).filter((n) => !(Ka.includes(String(n.type)) && n.aggregateId === t.targetId))
+      steps: j(i.steps).filter((n) => !(Ya.includes(String(n.type)) && n.aggregateId === t.targetId))
     });
   },
   "add-use-case-call": (e, t) => {
@@ -19950,7 +19987,7 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
     if (o.some((r) => r.type === "CallUseCase" && r.useCaseId === n.id)) return;
     const s = {
       id: `step-call-${n.id}`,
-      name: `call${Mo(String(n.name ?? n.id))}`,
+      name: `call${Po(String(n.name ?? n.id))}`,
       type: "CallUseCase",
       useCaseId: n.id
     }, a = (r) => o.findIndex((g) => g.type === r), c = [a("Custom"), a("PublishDomainEvent")].find((r) => r >= 0) ?? o.length;
@@ -19967,7 +20004,7 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
     o.some((s) => s.queryServiceId === n.id) || e.patch("useCases", i.id, {
       steps: [...o, {
         id: `step-query-${n.id}`,
-        name: `query${Mo(String(n.name ?? n.id))}`,
+        name: `query${Po(String(n.name ?? n.id))}`,
         type: "CallQueryService",
         queryServiceId: n.id
       }]
@@ -20019,9 +20056,9 @@ const Gt = (e) => j(e.menuItems), Ac = (e) => Array.isArray(e.children) ? e.chil
     });
   }
 };
-function Yf(e, t) {
+function Qf(e, t) {
   const i = String(t.name ?? "").trim();
-  if (e.some((c) => Ec(c).some((r) => r.toLowerCase() === i.toLowerCase()))) return null;
+  if (e.some((c) => _c(c).some((r) => r.toLowerCase() === i.toLowerCase()))) return null;
   if (!e.length)
     return [{
       id: `op-emit-${t.id}`,
@@ -20032,15 +20069,15 @@ function Yf(e, t) {
   const [o, ...s] = e, a = o.emits && String(o.emits).trim() ? `${o.emits},${i}` : i;
   return [{ ...o, emits: a }, ...s];
 }
-function Xf(e, t) {
+function Zf(e, t) {
   const i = String(t.name ?? "").trim().toLowerCase();
   return e.map((n) => ({
     ...n,
-    emits: Ec(n).filter((o) => o.toLowerCase() !== i).join(",")
+    emits: _c(n).filter((o) => o.toLowerCase() !== i).join(",")
   })).filter((n) => !(String(n.id).startsWith("op-emit-") && !n.emits));
 }
-const Ec = (e) => String(e.emits ?? "").split(",").map((t) => t.trim()).filter(Boolean);
-function Jf(e, t) {
+const _c = (e) => String(e.emits ?? "").split(",").map((t) => t.trim()).filter(Boolean);
+function eh(e, t) {
   for (const i of ["aggregates", "domainServices"]) {
     const n = e.get(i, t);
     if (n) return { type: i, element: n };
@@ -20052,9 +20089,9 @@ function yt(e, t, i, n) {
   if (!o) throw new L(l("store.error.unknownKind", { kind: l(n), id: String(i) }));
   return o;
 }
-const Mo = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), Qf = (e) => `${e}-main`;
-function Zf(e, t) {
-  const i = Qf(e), n = t.get("boundedContexts", e);
+const Po = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), th = (e) => `${e}-main`;
+function ih(e, t) {
+  const i = th(e), n = t.get("boundedContexts", e);
   if (t.has("modules", i) || t.put("modules", {
     id: i,
     name: (n == null ? void 0 : n.name) ?? e,
@@ -20064,7 +20101,7 @@ function Zf(e, t) {
   const s = t.all("services")[0];
   s && t.addToList("services", s.id, "moduleIds", i);
 }
-const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates", "valueObjects", "entities"], Xa = (e) => `model-${e.replace(/^agg-/, "")}`, eh = {
+const Xa = (e) => e.includes("->") ? "edgeRefs" : "targetIds", To = ["aggregates", "valueObjects", "entities"], Ja = (e) => `model-${e.replace(/^agg-/, "")}`, nh = {
   aggregates: { list: "aggregateIds" },
   useCases: { list: "useCaseIds" },
   domainEvents: { list: "domainEventIds" },
@@ -20075,7 +20112,7 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
   integrationEvents: {},
   queryServices: {},
   scheduledTriggers: { list: "scheduledTriggerIds" }
-}, th = {
+}, oh = {
   // ---- bounded contexts --------------------------------------------------
   "add-boundedContext": _e({
     type: "boundedContexts",
@@ -20085,7 +20122,7 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
       useCaseIds: [],
       valueObjectIds: []
     }),
-    after: (e, t) => Zf(e, t)
+    after: (e, t) => ih(e, t)
   }),
   "remove-boundedContext": (e, t) => {
     const i = String(t.id), n = e.get("boundedContexts", i);
@@ -20162,10 +20199,10 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
     parent: { type: "boundedContexts", from: "boundedContextId", list: "aggregateIds", required: !1 },
     stubs: (e) => [{
       type: "models",
-      element: { id: Xa(String(e.id)), name: e.name, fields: [], mappings: [] }
+      element: { id: Ja(String(e.id)), name: e.name, fields: [], mappings: [] }
     }],
     init: (e) => ({
-      modelId: Xa(String(e.id)),
+      modelId: Ja(String(e.id)),
       eventSourced: !1,
       invariants: [],
       operations: [],
@@ -20232,15 +20269,15 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
     e.removeFromAllLists("aggregates", "valueObjectIds", i), n && e.addToList("aggregates", n, "valueObjectIds", i);
   },
   // ---- invariants: nested, with three possible owners ---------------------
-  "add-invariant": Pf({
-    owners: Po,
+  "add-invariant": Bf({
+    owners: To,
     list: "invariants",
     ownerFrom: ["ownerId", "aggregateId"],
     init: () => ({ conditions: [] })
   }),
-  "remove-invariant": Tf({ owners: Po, list: "invariants" }),
-  "set-invariant-condition": Of({
-    owners: Po,
+  "remove-invariant": Df({ owners: To, list: "invariants" }),
+  "set-invariant-condition": Rf({
+    owners: To,
     list: "invariants",
     patch: (e, t) => {
       const i = String(t.expression ?? "").trim(), n = String(t.errorMessage ?? "").trim();
@@ -20297,7 +20334,7 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
    * into a context.
    */
   "set-element-context": (e, t) => {
-    const i = String(t.type ?? ""), n = eh[i];
+    const i = String(t.type ?? ""), n = nh[i];
     if (!n) throw new L(l("store.core.setContextUnsupported", { type: i }));
     const o = String(t.id), s = e.get(i, o);
     if (!s) throw new L(l("store.unknown.element", { id: `${i}/${o}` }));
@@ -20362,13 +20399,13 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
     const i = e.get("notes", String(t.id));
     if (!i) throw new L(l("store.unknown.note", { id: t.id }));
     const n = String(t.targetId);
-    e.addToList("notes", i.id, Ya(n), n);
+    e.addToList("notes", i.id, Xa(n), n);
   },
   "note-detach": (e, t) => {
     const i = e.get("notes", String(t.id));
     if (!i) return;
     const n = String(t.targetId);
-    e.removeFromList("notes", i.id, Ya(n), n);
+    e.removeFromList("notes", i.id, Xa(n), n);
   },
   // ---- topology ----------------------------------------------------------
   "add-module": _e({
@@ -20417,28 +20454,28 @@ const Ya = (e) => e.includes("->") ? "edgeRefs" : "targetIds", Po = ["aggregates
   "remove-service-module": (e, t) => {
     e.removeFromList("services", String(t.id), "moduleIds", String(t.targetId));
   }
-}, go = (e) => {
+}, po = (e) => {
   const t = String(e ?? "");
   return t && t.charAt(0).toUpperCase() + t.slice(1);
-}, ih = (e) => String(e ?? "").trim().endsWith("a"), nh = (e, t) => t + (ih(e) ? "a" : "o");
-function _c(e) {
+}, sh = (e) => String(e ?? "").trim().endsWith("a"), ah = (e, t) => t + (sh(e) ? "a" : "o");
+function zc(e) {
   return ["Cread", "Modificad", "Eliminad"].map((t) => {
-    const i = nh(e.name, t);
+    const i = ah(e.name, t);
     return { id: `ev-${e.id}${i}`, name: `${e.name}${i}` };
   });
 }
-const To = (e) => ({
+const Oo = (e) => ({
   id: `step-publish-${e.id}`,
   name: `publish${e.name}`,
   type: "PublishDomainEvent",
   domainEventId: e.id
 });
 function Xi(e) {
-  const t = go(e);
+  const t = po(e);
   return [`uc-crear${t}`, `uc-actualizar${t}`, `uc-eliminar${t}`];
 }
-function oh(e) {
-  const t = _c(e), i = Xi(e.id), n = go(e.name), o = {
+function rh(e) {
+  const t = zc(e), i = Xi(e.id), n = po(e.name), o = {
     id: "step-save",
     name: `save${n}`,
     type: "SaveAggregate",
@@ -20450,39 +20487,39 @@ function oh(e) {
     aggregateId: e.id
   };
   return [
-    Oo(i[0], `Crear${n}`, e.modelId, [o, To(t[0])]),
-    Oo(i[1], `Actualizar${n}`, e.modelId, [s, o, To(t[1])]),
+    Bo(i[0], `Crear${n}`, e.modelId, [o, Oo(t[0])]),
+    Bo(i[1], `Actualizar${n}`, e.modelId, [s, o, Oo(t[1])]),
     // delete takes no input model: the id is the whole request
-    Oo(i[2], `Eliminar${n}`, null, [{
+    Bo(i[2], `Eliminar${n}`, null, [{
       id: "step-delete",
       name: `delete${n}`,
       type: "Custom",
       aggregateId: e.id,
       description: l("store.default.deleteAggregateDescription", { name: n })
-    }, To(t[2])])
+    }, Oo(t[2])])
   ];
 }
-const Oo = (e, t, i, n) => ({
+const Bo = (e, t, i, n) => ({
   id: e,
   name: t,
   transactional: !0,
   inputModelId: i ?? null,
   steps: n
-}), po = (e) => `qs-crud-${e}`, zc = (e) => `${po(e)}-list`, sh = (e, t) => ({
-  id: po(e.id),
-  name: `${go(e.name)}Queries`,
+}), uo = (e) => `qs-crud-${e}`, Mc = (e) => `${uo(e)}-list`, ch = (e, t) => ({
+  id: uo(e.id),
+  name: `${po(e.name)}Queries`,
   boundedContextId: t,
   description: l("store.default.queriesDescription", { name: e.name }),
   operations: [{
-    id: zc(e.id),
+    id: Mc(e.id),
     name: "list",
     description: l("store.default.listDescription", { name: e.name }),
     responseModelId: e.modelId ?? null,
     cardinality: "Page"
   }]
-}), ks = (e) => `api-crud-${e}`;
-function ah(e, t) {
-  const i = Xi(e.id), n = ks(e.id), o = e.modelId ?? null, s = `/${Te(String(e.name ?? "")) || e.id}`, a = go(e.name), c = An(
+}), Cs = (e) => `api-crud-${e}`;
+function lh(e, t) {
+  const i = Xi(e.id), n = Cs(e.id), o = e.modelId ?? null, s = `/${Te(String(e.name ?? "")) || e.id}`, a = po(e.name), c = An(
     `${n}-create`,
     `Crear${a}`,
     "POST",
@@ -20505,8 +20542,8 @@ function ah(e, t) {
     { targetUseCaseId: i[2] }
   ), m = An(`${n}-list`, `Listar${a}`, "GET", s, t, {
     responseModelId: o,
-    targetQueryServiceId: po(e.id),
-    targetQueryOperationId: zc(e.id)
+    targetQueryServiceId: uo(e.id),
+    targetQueryOperationId: Mc(e.id)
   });
   return {
     id: n,
@@ -20521,13 +20558,13 @@ function ah(e, t) {
     }))
   };
 }
-const An = (e, t, i, n, o, s) => ({ id: e, name: t, httpMethod: i, path: n, targetBoundedContextId: o, ...s }), rh = {
+const An = (e, t, i, n, o, s) => ({ id: e, name: t, httpMethod: i, path: n, targetBoundedContextId: o, ...s }), dh = {
   /** An actor may run the aggregate's CRUD. */
   "add-actor-crud": (e, t) => {
     const i = e.get("roles", String(t.sourceId));
     if (!i) throw new L(l("store.unknown.actor", { id: t.sourceId }));
     const n = En(e, t.targetId);
-    ns(e, n);
+    os(e, n);
     for (const o of Xi(n.id))
       e.addToList("roles", i.id, "allowedUseCaseIds", o);
   },
@@ -20546,7 +20583,7 @@ const An = (e, t, i, n, o, s) => ({ id: e, name: t, httpMethod: i, path: n, targ
   "add-context-crud": (e, t) => {
     if (!e.has("boundedContexts", String(t.sourceId)))
       throw new L(l("store.unknown.boundedContext", { id: t.sourceId }));
-    Ja(e, En(e, t.targetId));
+    Qa(e, En(e, t.targetId));
   },
   /** Nothing to undo: the API is shared, so unrelating one consumer leaves it standing. */
   "remove-context-crud": () => {
@@ -20558,37 +20595,37 @@ const An = (e, t, i, n, o, s) => ({ id: e, name: t, httpMethod: i, path: n, targ
   "add-external-crud": (e, t) => {
     const i = e.get("externalSystems", String(t.sourceId));
     if (!i) throw new L(l("store.unknown.externalSystem", { id: t.sourceId }));
-    const n = En(e, t.targetId), o = Ja(e, n), s = ns(e, n);
-    ch(e, s, i, Xi(n.id)), e.addToList("externalSystems", i.id, "dependsOnApiIds", o);
+    const n = En(e, t.targetId), o = Qa(e, n), s = os(e, n);
+    gh(e, s, i, Xi(n.id)), e.addToList("externalSystems", i.id, "dependsOnApiIds", o);
   },
   "remove-external-crud": (e, t) => {
     e.removeFromList(
       "externalSystems",
       String(t.sourceId),
       "dependsOnApiIds",
-      ks(String(t.targetId))
+      Cs(String(t.targetId))
     );
   }
 };
-function ns(e, t) {
+function os(e, t) {
   const i = e.findByListMember("boundedContexts", "aggregateIds", t.id);
   if (!i)
     throw new L(
       l("store.crud.aggregateWithoutContext", { id: t.id })
     );
-  for (const n of oh(t))
+  for (const n of rh(t))
     e.has("useCases", n.id) || e.put("useCases", n), e.addToList("boundedContexts", i.id, "useCaseIds", n.id);
-  for (const n of _c(t))
+  for (const n of zc(t))
     e.has("domainEvents", n.id) || e.put("domainEvents", { ...n }), e.addToList("boundedContexts", i.id, "domainEventIds", n.id);
   return e.get("boundedContexts", i.id);
 }
-function Ja(e, t) {
-  const i = ns(e, t);
-  e.has("queryServices", po(t.id)) || e.put("queryServices", sh(t, i.id));
-  const n = ks(t.id);
-  return e.has("apis", n) || e.put("apis", ah(t, i.id)), n;
+function Qa(e, t) {
+  const i = os(e, t);
+  e.has("queryServices", uo(t.id)) || e.put("queryServices", ch(t, i.id));
+  const n = Cs(t.id);
+  return e.has("apis", n) || e.put("apis", lh(t, i.id)), n;
 }
-function ch(e, t, i, n) {
+function gh(e, t, i, n) {
   const o = j(t.acls), s = o.find((a) => a.externalSystem === i.id && String(a.direction).toUpperCase() === "INBOUND");
   if (s) {
     const a = ae(s.translatedUseCaseIds), c = n.filter((r) => !a.includes(r));
@@ -20601,7 +20638,7 @@ function ch(e, t, i, n) {
   e.patch("boundedContexts", t.id, {
     acls: [...o, {
       id: `acl-${i.id}-${t.id}`,
-      name: `Acl${lh(String(i.name ?? i.id))}`,
+      name: `Acl${ph(String(i.name ?? i.id))}`,
       externalSystem: i.id,
       direction: "INBOUND",
       translatedDomainEventIds: [],
@@ -20614,16 +20651,16 @@ function En(e, t) {
   if (!i) throw new L(l("store.unknown.aggregate", { id: String(t) }));
   return i;
 }
-const lh = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), dh = ["exposedAsRest", "exposedAsGrpc", "exposedAsMcp", "exposedAsAsync"];
-function gh(e, t) {
+const ph = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), uh = ["exposedAsRest", "exposedAsGrpc", "exposedAsMcp", "exposedAsAsync"];
+function mh(e, t) {
   const i = e.all("projects")[0];
   return {
     name: typeof (i == null ? void 0 : i.name) == "string" && i.name ? i.name : t,
-    useCases: e.all("useCases").filter(ph).map((o) => ({ id: o.id, name: typeof o.name == "string" ? o.name : o.id }))
+    useCases: e.all("useCases").filter(fh).map((o) => ({ id: o.id, name: typeof o.name == "string" ? o.name : o.id }))
   };
 }
-const ph = (e) => dh.some((t) => e[t] === !0);
-function uh(e, t, i) {
+const fh = (e) => uh.some((t) => e[t] === !0);
+function hh(e, t, i) {
   return {
     id: e,
     name: t.name,
@@ -20633,13 +20670,13 @@ function uh(e, t, i) {
     referencedProject: i
   };
 }
-function mh(e) {
+function vh(e) {
   const i = (e.gitUrl ?? e.path ?? "").replace(/\.git\/*$/, "").split(/[/:]/).filter(Boolean);
   for (; i.length > 1 && ["modux", ".", "..", "~"].includes(i.at(-1)); ) i.pop();
   const n = (i.at(-1) ?? "").replace(/[^A-Za-z0-9._-]/g, "-");
   return `proj-${n && n !== "modux" ? n : "referencia"}`;
 }
-const _n = "INBOUND", fh = {
+const _n = "INBOUND", wh = {
   "add-external-system": (e, t) => {
     const i = String(t.id);
     if (e.has("externalSystems", i)) return;
@@ -20667,7 +20704,7 @@ const _n = "INBOUND", fh = {
       throw new L(l("store.external.removeHasDependantActors", { id: i }));
     if (e.all("externalSystems").some((s) => ae(s.dependsOnExternalSystemIds).includes(i) || ae(s.cqrsExternalSystemIds).includes(i)))
       throw new L(l("store.external.removeHasDependantSystems", { id: i }));
-    Qa(e, new Set(j(n.mcpServers).map((s) => s.id))), e.removeFromAllLists("rags", "sourceExternalSystemIds", i);
+    Za(e, new Set(j(n.mcpServers).map((s) => s.id))), e.removeFromAllLists("rags", "sourceExternalSystemIds", i);
     for (const s of ["apis", "proxyApis"])
       for (const a of e.all(s).filter((c) => c.publishedByExternalSystemId === i))
         e.patch(s, a.id, { publishedByExternalSystemId: null });
@@ -20692,30 +20729,30 @@ const _n = "INBOUND", fh = {
         s = ((o = e.get("externalSystems", s)) == null ? void 0 : o.parentExternalSystemId) ?? null;
       }
     }
-    e.patch("externalSystems", i, { parentExternalSystemId: n }), n && (Za(e, i, n), Za(e, n, i));
+    e.patch("externalSystems", i, { parentExternalSystemId: n }), n && (er(e, i, n), er(e, n, i));
   },
   // ---- what a system offers ------------------------------------------------
-  "add-external-use-case": Bo("useCases", (e) => ({ id: String(e.id), name: e.name })),
+  "add-external-use-case": Do("useCases", (e) => ({ id: String(e.id), name: e.name })),
   "remove-external-use-case": (e, t) => {
     const i = String(t.id);
     if (e.all("useCases").some((o) => j(o.steps).some((s) => s.externalUseCaseId === i)))
       throw new L(l("store.external.removeUseCaseIsCalled", { id: i }));
-    Do(e, "useCases", i);
+    Ro(e, "useCases", i);
   },
-  "add-external-table": Bo("tables", (e) => ({ id: String(e.id), name: e.name })),
+  "add-external-table": Do("tables", (e) => ({ id: String(e.id), name: e.name })),
   "remove-external-table": (e, t) => {
     const i = String(t.id);
     if (e.all("projections").some((o) => o.externalTableId === i))
       throw new L(l("store.external.removeTableIsProjected", { id: i }));
-    e.removeFromAllLists("rags", "sourceExternalTableIds", i), Do(e, "tables", i);
+    e.removeFromAllLists("rags", "sourceExternalTableIds", i), Ro(e, "tables", i);
   },
-  "add-mcp-server": Bo(
+  "add-mcp-server": Do(
     "mcpServers",
     (e) => ({ id: String(e.id), name: e.name, uri: e.uri ?? null })
   ),
   "remove-mcp-server": (e, t) => {
     const i = String(t.id);
-    Qa(e, /* @__PURE__ */ new Set([i])), Do(e, "mcpServers", i);
+    Za(e, /* @__PURE__ */ new Set([i])), Ro(e, "mcpServers", i);
   },
   // ---- who calls whom ------------------------------------------------------
   /**
@@ -20724,7 +20761,7 @@ const _n = "INBOUND", fh = {
    * boundary, which is the whole point of an ACL.
    */
   "add-external-call": (e, t) => {
-    const i = os(e, t.sourceId), n = String(t.targetId);
+    const i = ss(e, t.sourceId), n = String(t.targetId);
     if (!e.has("useCases", n))
       throw new L(l("store.unknown.useCase", { id: n }));
     const o = e.findByListMember("boundedContexts", "useCaseIds", n);
@@ -20744,7 +20781,7 @@ const _n = "INBOUND", fh = {
     e.patch("boundedContexts", o.id, {
       acls: [...s, {
         id: `acl-${i.id}-${o.id}`,
-        name: `Acl${er(String(i.name ?? i.id))}`,
+        name: `Acl${tr(String(i.name ?? i.id))}`,
         externalSystem: i.id,
         direction: _n,
         translatedDomainEventIds: [],
@@ -20771,7 +20808,7 @@ const _n = "INBOUND", fh = {
     if (s.some((g) => g.externalUseCaseId === n)) return;
     const a = {
       id: `step-ext-${n}`,
-      name: `call${er(String(o.name ?? o.id))}`,
+      name: `call${tr(String(o.name ?? o.id))}`,
       type: "CallExternalUseCase",
       externalUseCaseId: n
     }, c = (g) => s.findIndex((m) => m.type === g), r = [c("Custom"), c("PublishDomainEvent")].find((g) => g >= 0) ?? s.length;
@@ -20792,7 +20829,7 @@ const _n = "INBOUND", fh = {
     const i = String(t.sourceId), n = String(t.targetId);
     if (i === n)
       throw new L(l("store.external.dependsOnSelf"));
-    const o = os(e, i), s = t.type === "CQRS";
+    const o = ss(e, i), s = t.type === "CQRS";
     if (e.has("apis", n) || e.has("proxyApis", n)) {
       if (s) throw new L(l("store.external.cqrsBetweenExternals"));
       e.addToList("externalSystems", o.id, "dependsOnApiIds", n);
@@ -20821,8 +20858,8 @@ const _n = "INBOUND", fh = {
     const n = t.snapshot;
     if (!n)
       throw new L(l("store.external.referenceUnreadable"));
-    const o = be(t.id) ? mh(i) : String(t.id);
-    e.put("externalSystems", uh(o, n, i));
+    const o = be(t.id) ? vh(i) : String(t.id);
+    e.put("externalSystems", hh(o, n, i));
   },
   "remove-external-dependency": (e, t) => {
     const i = String(t.sourceId), n = String(t.targetId);
@@ -20830,13 +20867,13 @@ const _n = "INBOUND", fh = {
       e.removeFromList("externalSystems", i, o, n);
   }
 };
-function Bo(e, t) {
+function Do(e, t) {
   return (i, n) => {
-    const o = os(i, n.boundedContextId), s = j(o[e]), a = t(n);
+    const o = ss(i, n.boundedContextId), s = j(o[e]), a = t(n);
     s.some((c) => c.id === a.id) || i.patch("externalSystems", o.id, { [e]: [...s, a] });
   };
 }
-function Do(e, t, i) {
+function Ro(e, t, i) {
   for (const n of e.all("externalSystems")) {
     const o = j(n[t]);
     o.some((s) => s.id === i) && e.patch("externalSystems", n.id, {
@@ -20844,7 +20881,7 @@ function Do(e, t, i) {
     });
   }
 }
-function Qa(e, t) {
+function Za(e, t) {
   if (!t.size) return;
   const i = [
     ["aiAgents", "allowedMcpServerIds"],
@@ -20856,16 +20893,16 @@ function Qa(e, t) {
       a.some((c) => t.has(c)) && e.patch(n, s.id, { [o]: a.filter((c) => !t.has(c)) });
     }
 }
-function Za(e, t, i) {
+function er(e, t, i) {
   for (const n of ["dependsOnExternalSystemIds", "cqrsExternalSystemIds"])
     e.removeFromList("externalSystems", t, n, i);
 }
-function os(e, t) {
+function ss(e, t) {
   const i = e.get("externalSystems", String(t));
   if (!i) throw new L(l("store.unknown.externalSystem", { id: String(t) }));
   return i;
 }
-const er = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), hh = {
+const tr = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), yh = {
   "add-flow": _e({
     type: "flows",
     init: (e) => ({
@@ -20912,7 +20949,7 @@ const er = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), hh = {
       compensationUseCaseId: t.compensationUseCaseId ?? null
     };
     e.patch("processes", i.id, {
-      steps: tr(o, s, t.afterStepId, o.length)
+      steps: ir(o, s, t.afterStepId, o.length)
     });
   },
   "remove-process-step": (e, t) => {
@@ -20927,7 +20964,7 @@ const er = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), hh = {
     if (!o) throw new L(l("store.unknown.step", { id: t.id }));
     const s = n.filter((a) => a.id !== t.id);
     e.patch("processes", i.id, {
-      steps: tr(s, o, t.afterStepId, 0)
+      steps: ir(s, o, t.afterStepId, 0)
     });
   },
   /**
@@ -20946,7 +20983,7 @@ const er = (e) => e && e.charAt(0).toUpperCase() + e.slice(1), hh = {
     });
   }
 };
-function tr(e, t, i, n) {
+function ir(e, t, i, n) {
   const o = i == null ? -1 : e.findIndex((a) => a.id === i), s = i == null ? n : o < 0 ? e.length : o + 1;
   return [...e.slice(0, s), t, ...e.slice(s)];
 }
@@ -20959,8 +20996,8 @@ const yi = (e, t, i, n) => {
   const o = e.get(t, i == null ? void 0 : String(i));
   if (!o) throw new L(l("store.error.unknownKind", { kind: l(n), id: String(i) }));
   return o;
-}, vh = ["aggregates", "valueObjects", "entities"];
-function wh(e, t, i, n, o) {
+}, Ih = ["aggregates", "valueObjects", "entities"];
+function bh(e, t, i, n, o) {
   var s;
   if (n === "operation") {
     const a = yi(e, "aggregates", o, "store.kind.aggregate"), c = j(a.operations);
@@ -20974,7 +21011,7 @@ function wh(e, t, i, n, o) {
       fields: [...c, { id: t, name: i, basicType: !0, type: "string", validations: [] }]
     });
   } else if (n === "invariant") {
-    const a = vh.find((g) => e.has(g, o));
+    const a = Ih.find((g) => e.has(g, o));
     if (!a) throw new L(l("store.loose.invariantOwner"));
     const c = e.get(a, o), r = j(c.invariants);
     r.some((g) => g.id === t) || e.patch(a, o, { invariants: [...r, { id: t, name: i, conditions: [] }] });
@@ -20994,7 +21031,7 @@ function wh(e, t, i, n, o) {
   else
     throw new L(l("store.unknown.looseType", { id: n }));
 }
-const yh = {
+const xh = {
   "add-loose-element": (e, t) => {
     const i = String(t.id);
     e.has("looseElements", i) || e.put("looseElements", {
@@ -21009,9 +21046,9 @@ const yh = {
   /** Compose a loose element into a parent: graft it into the parent's nested array, drop the loose. */
   "adopt-loose-element": (e, t) => {
     const i = String(t.id), n = yi(e, "looseElements", i, "store.kind.looseElement");
-    wh(e, i, String(n.name ?? ""), String(n.elementType), String(t.ownerId)), e.remove("looseElements", i);
+    bh(e, i, String(n.name ?? ""), String(n.elementType), String(t.ownerId)), e.remove("looseElements", i);
   }
-}, ss = "tabLayout", no = "tab", Ih = {
+}, as = "tabLayout", oo = "tab", kh = {
   "create-ui-page": (e, t) => {
     const i = String(t.id);
     if (e.has("pages", i) || (e.put("pages", {
@@ -21023,7 +21060,7 @@ const yh = {
     }), be(t.appId))) return;
     const n = ne(e, "uiAdapters", t.appId, "store.kind.uiApp"), o = be(t.menuLabel) ? t.name : t.menuLabel;
     e.patch("uiAdapters", n.id, {
-      menuItems: [...nr(n), { id: `mi-${i}`, label: o, pageId: i }]
+      menuItems: [...or(n), { id: `mi-${i}`, label: o, pageId: i }]
     });
   },
   /**
@@ -21034,7 +21071,7 @@ const yh = {
   "delete-ui-page": (e, t) => {
     const i = String(t.id);
     for (const n of e.all("uiAdapters")) {
-      const o = {}, s = nr(n), a = s.filter((c) => c.pageId !== i);
+      const o = {}, s = or(n), a = s.filter((c) => c.pageId !== i);
       a.length !== s.length && (o.menuItems = a), n.headerPageId === i && (o.headerPageId = null), n.homePageId === i && (o.homePageId = null), n.viewPageId === i && (o.viewPageId = null), n.editPageId === i && (o.editPageId = null), Object.keys(o).length && e.patch("uiAdapters", n.id, o);
     }
     for (const n of e.all("pages")) {
@@ -21067,11 +21104,11 @@ const yh = {
     t.queryServiceId && ne(e, "queryServices", t.queryServiceId, "store.kind.queryService"), e.patch("pages", i.id, { listingQueryServiceId: t.queryServiceId ?? null });
   },
   /** CRUD: what opens a row, or the new-record form — a page OR an app, never both. */
-  "set-crud-detail": ir("crudDetailPageId", "crudDetailAppId"),
-  "set-crud-create": ir("crudCreatePageId", "crudCreateAppId"),
+  "set-crud-detail": nr("crudDetailPageId", "crudDetailAppId"),
+  "set-crud-create": nr("crudCreatePageId", "crudCreateAppId"),
   // ---- the content tree ----------------------------------------------------
   "add-page-component": (e, t) => {
-    const { type: i, el: n } = Tn(e, t), o = String(t.componentKind), s = bh(String(t.componentId), o), a = Pn(n);
+    const { type: i, el: n } = Tn(e, t), o = String(t.componentKind), s = Ch(String(t.componentId), o), a = Pn(n);
     if (be(t.parentComponentId)) {
       Mn(o, void 0), e.patch(i, n.id, { content: Ci(a, s) });
       return;
@@ -21079,7 +21116,7 @@ const yh = {
     const c = String(t.parentComponentId), r = Kt(a, Ct(c));
     if (!r) throw new L(l("store.unknown.component", { id: c }));
     Mn(o, String(r.kind)), e.patch(i, n.id, {
-      content: io(a, Ct(c), s)
+      content: no(a, Ct(c), s)
     });
   },
   "remove-page-component": (e, t) => {
@@ -21136,7 +21173,7 @@ const yh = {
     const m = Kt(r, Ct(c));
     if (!m) throw new L(l("store.unknown.component", { id: c }));
     Mn(String(a.kind), String(m.kind)), e.patch(i, n.id, {
-      content: io(r, Ct(c), a, g)
+      content: no(r, Ct(c), a, g)
     });
   },
   // ---- buttons -------------------------------------------------------------
@@ -21259,7 +21296,7 @@ const yh = {
     e.patch("pages", i.id, { wizardSteps: Ci(s, o, a) });
   }
 };
-function ir(e, t) {
+function nr(e, t) {
   return (i, n) => {
     const o = ne(i, "pages", n.pageId, "store.kind.page");
     if (String(o.type ?? "").toUpperCase() !== "CRUD")
@@ -21271,28 +21308,28 @@ function ir(e, t) {
     });
   };
 }
-function bh(e, t) {
-  const i = t === ss ? [
-    { id: `${e}-tab-1`, kind: no, title: l("store.default.tabN", { n: 1 }), children: [] },
-    { id: `${e}-tab-2`, kind: no, title: l("store.default.tabN", { n: 2 }), children: [] }
+function Ch(e, t) {
+  const i = t === as ? [
+    { id: `${e}-tab-1`, kind: oo, title: l("store.default.tabN", { n: 1 }), children: [] },
+    { id: `${e}-tab-2`, kind: oo, title: l("store.default.tabN", { n: 2 }), children: [] }
   ] : [];
   return { id: e, kind: t, children: i };
 }
 function Mn(e, t) {
-  if (t === ss && e !== no)
+  if (t === as && e !== oo)
     throw new L(l("store.page.tabLayoutOnlyTabs"));
-  if (e === no && t !== ss)
+  if (e === oo && t !== as)
     throw new L(l("store.page.tabOnlyInTabLayout"));
 }
-const Pn = (e) => j(e.content), nr = (e) => j(e.menuItems);
+const Pn = (e) => j(e.content), or = (e) => j(e.menuItems);
 function Tn(e, t) {
   return be(t.mockupId) ? { type: "pages", el: ne(e, "pages", t.pageId, "store.kind.page") } : { type: "mockups", el: ne(e, "mockups", t.mockupId, "store.kind.mockup") };
 }
-const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
+const sr = ["uiAdapters", "boundedContexts", "etlFlows"], Sh = [
   ["modelMappings", "customCodeId"],
   ["transformations", "customCodeId"],
   ["pages", "customCodeId"]
-], kh = {
+], $h = {
   // ---- identity ------------------------------------------------------------
   "add-identity-provider": _e({
     type: "identityProviders",
@@ -21301,7 +21338,7 @@ const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
   /** The IdP goes and every trust edge pointing at it is cleared. */
   "remove-identity-provider": (e, t) => {
     const i = String(t.id);
-    for (const n of or)
+    for (const n of sr)
       for (const o of e.all(n))
         o.identityProviderId === i && e.patch(n, o.id, { identityProviderId: null });
     e.remove("identityProviders", i);
@@ -21316,7 +21353,7 @@ const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
     const i = be(t.targetId) ? null : String(t.targetId);
     i && ne(e, "identityProviders", i, "store.kind.idp");
     const n = String(t.id);
-    for (const o of or)
+    for (const o of sr)
       if (e.has(o, n)) {
         e.patch(o, n, { identityProviderId: i });
         return;
@@ -21476,7 +21513,7 @@ const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
   /** Whoever delegated to this code lets go of it; none of them go with it. */
   "remove-custom-code": (e, t) => {
     const i = String(t.id);
-    for (const [n, o] of xh)
+    for (const [n, o] of Sh)
       for (const s of e.all(n))
         s[o] === i && e.patch(n, s.id, { [o]: null });
     for (const n of e.all("useCases")) {
@@ -21486,23 +21523,23 @@ const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
       });
     }
     for (const n of e.all("pages")) {
-      const o = bc(j(n.content), "customCodeId", i);
+      const o = xc(j(n.content), "customCodeId", i);
       o && e.patch("pages", n.id, { content: o });
     }
     e.remove("customCodes", i);
   },
-  "set-mapping-custom-code": Ro("modelMappings", "store.kind.mapping"),
-  "set-transformation-custom-code": Ro("transformations", "store.kind.transformation"),
-  "set-page-custom-code": Ro("pages", "store.kind.page"),
+  "set-mapping-custom-code": No("modelMappings", "store.kind.mapping"),
+  "set-transformation-custom-code": No("transformations", "store.kind.transformation"),
+  "set-page-custom-code": No("pages", "store.kind.page"),
   /** The step delegates to hand-written code — that is what makes it a Custom step. */
   "set-use-case-step-custom-code": (e, t) => {
-    const i = ne(e, "useCases", t.useCaseId, "store.kind.useCase"), n = as(e, t);
+    const i = ne(e, "useCases", t.useCaseId, "store.kind.useCase"), n = rs(e, t);
     e.patch("useCases", i.id, {
       steps: j(i.steps).map((o) => o.id === t.id ? { ...o, customCodeId: n } : o)
     });
   },
   "set-page-component-custom-code": (e, t) => {
-    const i = ne(e, "pages", t.pageId, "store.kind.page"), n = as(e, t), o = String(t.componentId), s = (a) => a.map((c) => ({
+    const i = ne(e, "pages", t.pageId, "store.kind.page"), n = rs(e, t), o = String(t.componentId), s = (a) => a.map((c) => ({
       ...c,
       ...c.id === o ? { customCodeId: n } : {},
       ...Array.isArray(c.children) ? { children: s(c.children) } : {}
@@ -21519,16 +21556,16 @@ const or = ["uiAdapters", "boundedContexts", "etlFlows"], xh = [
     e.removeFromList("customCodes", i.id, "usedElementIds", String(t.elementId));
   }
 };
-function Ro(e, t) {
+function No(e, t) {
   return (i, n) => {
     const o = ne(i, e, n.id, t);
-    i.patch(e, o.id, { customCodeId: as(i, n) });
+    i.patch(e, o.id, { customCodeId: rs(i, n) });
   };
 }
-function as(e, t) {
+function rs(e, t) {
   return be(t.targetId) ? null : (ne(e, "customCodes", t.targetId, "store.kind.customCode"), String(t.targetId));
 }
-const Ch = {
+const Ah = {
   "add-query-service": _e({
     type: "queryServices",
     parent: { type: "boundedContexts", from: "boundedContextId" },
@@ -21551,7 +21588,7 @@ const Ch = {
     var c;
     const i = String(t.id);
     if (e.has("projections", i)) return;
-    const n = Sh(e, t);
+    const n = Eh(e, t);
     let o, s;
     const a = t.targetId;
     if (a && e.has("readModels", a)) {
@@ -21631,7 +21668,7 @@ const Ch = {
     e.patch("scheduledTriggers", i, { cronExpression: n });
   }
 };
-function Sh(e, t) {
+function Eh(e, t) {
   if (t.aggregateId) {
     const i = e.get("aggregates", String(t.aggregateId));
     if (!i) throw new L(l("store.unknown.aggregate", { id: t.aggregateId }));
@@ -21648,7 +21685,7 @@ function Sh(e, t) {
   }
   throw new L(l("store.readside.projectionNeedsSource"));
 }
-const Cs = {
+const Ss = {
   boundedContext: { type: "boundedContexts" },
   "archimate-element": { type: "archimateElements" },
   system: { type: "systems" },
@@ -21691,10 +21728,10 @@ const Cs = {
   notification: { type: "notifications" },
   process: { type: "processes" },
   "scheduled-trigger": { type: "scheduledTriggers" }
-}, No = {
+}, Lo = {
   boundedContexts: (e, t) => e.all("modules").filter((i) => i.boundedContextId === t.id && i.main === !0).map((i) => ({ type: "modules", id: i.id })),
   aggregates: (e, t) => typeof t.modelId == "string" && t.modelId ? [{ type: "models", id: t.modelId }] : []
-}, Ss = {
+}, $s = {
   operation: { owners: ["aggregates"], list: "operations" },
   "api-operation": { owners: ["apis"], list: "operations" },
   "external-table": { owners: ["externalSystems"], list: "tables" },
@@ -21702,7 +21739,7 @@ const Cs = {
   "external-use-case": { owners: ["externalSystems"], list: "useCases" },
   "process-step": { owners: ["processes"], list: "steps" },
   "workflow-step": { owners: ["workflows"], list: "steps" }
-}, $h = {
+}, _h = {
   /**
    * The `type` says which kind of thing is being renamed — the canvas knows it, and without it
    * the id alone could match elements of different types.
@@ -21716,35 +21753,35 @@ const Cs = {
       e.patch("looseElements", n, { name: t.name });
       return;
     }
-    const o = Cs[i];
+    const o = Ss[i];
     if (o) {
       const r = e.get(o.type, n);
       if (r) {
         const g = o.type === "uiAdapters" && r.title === r.name;
         e.patch(o.type, n, { [o.field ?? "name"]: t.name, ...g ? { title: t.name } : {} });
-        for (const m of ((a = No[o.type]) == null ? void 0 : a.call(No, e, r)) ?? [])
+        for (const m of ((a = Lo[o.type]) == null ? void 0 : a.call(Lo, e, r)) ?? [])
           ((c = e.get(m.type, m.id)) == null ? void 0 : c.name) === r.name && e.patch(m.type, m.id, { name: t.name });
       }
       return;
     }
-    const s = Ss[i];
+    const s = $s[i];
     if (!s)
       throw new L(l("store.rename.unsupported", { type: i }));
-    Eh(e, s, n, t.name);
+    Mh(e, s, n, t.name);
   }
-}, Ah = {
+}, zh = {
   "set-element-description": (e, t) => {
     const i = String(t.type ?? ""), n = String(t.id), o = typeof t.description == "string" && t.description.trim() ? t.description : null;
     if (e.has("looseElements", n)) {
       e.patch("looseElements", n, { description: o });
       return;
     }
-    const s = Cs[i];
+    const s = Ss[i];
     if (s) {
       e.has(s.type, n) && e.patch(s.type, n, { description: o });
       return;
     }
-    const a = Ss[i];
+    const a = $s[i];
     if (!a) throw new L(l("store.rename.describeUnsupported", { type: i }));
     const c = e.findOwner(a.owners, a.list, n);
     c && e.patch(c.type, c.element.id, {
@@ -21752,7 +21789,7 @@ const Cs = {
     });
   }
 };
-function Eh(e, t, i, n) {
+function Mh(e, t, i, n) {
   const o = e.findOwner(t.owners, t.list, i);
   if (!o) return;
   const s = j(o.element[t.list]);
@@ -21760,7 +21797,7 @@ function Eh(e, t, i, n) {
     [t.list]: s.map((a) => a.id === i ? { ...a, [t.field ?? "name"]: n } : a)
   });
 }
-[...Object.keys(Cs), ...Object.keys(Ss)];
+[...Object.keys(Ss), ...Object.keys($s)];
 const gi = {
   aggregate: { type: "aggregates", family: "structure", get label() {
     return l("store.retype.type.aggregate");
@@ -21787,11 +21824,11 @@ const gi = {
     return l("store.retype.type.policy");
   }, policy: !0 }
 };
-function _h(e) {
+function Ph(e) {
   const t = gi[e];
   return t ? Object.keys(gi).filter((i) => i !== e && gi[i].family === t.family) : [];
 }
-const sr = {
+const ar = {
   structure: ["modelId", "invariants"],
   event: [
     "topicName",
@@ -21804,7 +21841,7 @@ const sr = {
     "compressionType"
   ],
   behavior: []
-}, ar = {
+}, rr = {
   aggregates: () => ({ eventSourced: !1, invariants: [], operations: [], valueObjectIds: [] }),
   entities: () => ({ isCollection: !1, invariants: [] }),
   valueObjects: () => ({ type: "Record", valuesJson: "[]", fieldsJson: "[]", invariants: [] }),
@@ -21815,7 +21852,7 @@ const sr = {
   aggregates: "aggregateIds",
   domainEvents: "domainEventIds",
   applicationEvents: "applicationEventIds"
-}, zh = /* @__PURE__ */ new Set(["views", "notes", "areas", "archimateRelations", "looseElements"]), Mh = {
+}, Th = /* @__PURE__ */ new Set(["views", "notes", "areas", "archimateRelations", "looseElements"]), Oh = {
   "change-element-type": (e, t) => {
     const i = String(t.id ?? ""), n = gi[String(t.from ?? "")], o = gi[String(t.to ?? "")];
     if (!n || !o) throw new L(l("store.retype.unknownTypes", { from: String(t.from), to: String(t.to) }));
@@ -21827,18 +21864,18 @@ const sr = {
       e.patch(n.type, i, { policy: o.policy === !0 });
       return;
     }
-    const a = Ph(e, i, n.type);
+    const a = Bh(e, i, n.type);
     if (a.length) {
       const h = a.slice(0, 5).join(", ") + (a.length > 5 ? l("store.retype.andMore", { count: a.length - 5 }) : "");
-      throw new L(l("store.retype.referenced", { name: rr(s), refs: h }));
+      throw new L(l("store.retype.referenced", { name: cr(s), refs: h }));
     }
-    const c = Object.entries(s).filter(([h, f]) => Array.isArray(f) && f.length > 0 && !sr[o.family].includes(h) && !(h in ar[o.type]())).map(([h]) => h);
+    const c = Object.entries(s).filter(([h, f]) => Array.isArray(f) && f.length > 0 && !ar[o.family].includes(h) && !(h in rr[o.type]())).map(([h]) => h);
     if (c.length)
-      throw new L(l("store.retype.wouldLose", { name: rr(s), fields: c.join(", ") }));
-    const r = Th(e, n.type, s), g = Oh(e, n.type, s) ?? (r ? Bh(e, r) : void 0);
+      throw new L(l("store.retype.wouldLose", { name: cr(s), fields: c.join(", ") }));
+    const r = Dh(e, n.type, s), g = Rh(e, n.type, s) ?? (r ? Nh(e, r) : void 0);
     Ii[n.type] && e.removeFromAllLists("boundedContexts", Ii[n.type], i), n.type === "valueObjects" && e.removeFromAllLists("aggregates", "valueObjectIds", i), e.remove(n.type, i);
-    const m = { ...ar[o.type](), id: i };
-    for (const h of ["name", "description", ...sr[o.family]]) s[h] !== void 0 && (m[h] = s[h]);
+    const m = { ...rr[o.type](), id: i };
+    for (const h of ["name", "description", ...ar[o.family]]) s[h] !== void 0 && (m[h] = s[h]);
     if (o.family === "event") {
       const h = s.modelId ?? s.payloadModelId;
       h !== void 0 && (m[o.type === "integrationEvents" ? "payloadModelId" : "modelId"] = h);
@@ -21846,10 +21883,10 @@ const sr = {
     o.type === "entities" && (m.parentAggregateId = r ?? null), o.type === "integrationEvents" && (m.boundedContextId = g ?? null), e.put(o.type, m), Ii[o.type] && g && e.addToList("boundedContexts", g, Ii[o.type], i), o.type === "valueObjects" && r && e.addToList("aggregates", r, "valueObjectIds", i);
   }
 };
-function Ph(e, t, i) {
+function Bh(e, t, i) {
   const n = [], o = (a, c) => a === "boundedContexts" && c === Ii[i] || a === "aggregates" && i === "valueObjects" && c === "valueObjectIds";
   for (const a of e.types())
-    if (!zh.has(a))
+    if (!Th.has(a))
       for (const c of e.all(a))
         a === i && c.id === t || s(c, "", (r) => {
           o(a, r.replace(/\[\d+\]$/, "")) || n.push(`${a}/${c.id}${r ? "." + r : ""}`);
@@ -21865,25 +21902,25 @@ function Ph(e, t, i) {
       for (const [g, m] of Object.entries(a)) c === "" && g === "id" || s(m, c ? `${c}.${g}` : g, r);
   }
 }
-function Th(e, t, i) {
+function Dh(e, t, i) {
   var n;
-  if (t === "entities") return $s(i.parentAggregateId);
+  if (t === "entities") return As(i.parentAggregateId);
   if (t === "valueObjects") return (n = e.all("aggregates").find((o) => ae(o.valueObjectIds).includes(i.id))) == null ? void 0 : n.id;
 }
-function Oh(e, t, i) {
+function Rh(e, t, i) {
   var s;
-  const n = $s(i.boundedContextId);
+  const n = As(i.boundedContextId);
   if (n) return n;
   const o = Ii[t];
   return o ? (s = e.all("boundedContexts").find((a) => ae(a[o]).includes(i.id))) == null ? void 0 : s.id : void 0;
 }
-const Bh = (e, t) => {
+const Nh = (e, t) => {
   var i;
   return (i = e.all("boundedContexts").find((n) => ae(n.aggregateIds).includes(t))) == null ? void 0 : i.id;
-}, $s = (e) => typeof e == "string" && e ? e : void 0, rr = (e) => $s(e.name) ?? e.id, cr = [
+}, As = (e) => typeof e == "string" && e ? e : void 0, cr = (e) => As(e.name) ?? e.id, lr = [
   { type: "uiAdapters", list: "appIds" },
   { type: "pages", list: "pageIds" }
-], Dh = {
+], Lh = {
   "add-ui": _e({
     type: "uis",
     parent: { type: "boundedContexts", from: "boundedContextId", required: !1 },
@@ -21891,14 +21928,14 @@ const Bh = (e, t) => {
   }),
   "remove-ui": Ge({ type: "uis" }),
   "add-ui-assignment": (e, t) => {
-    const i = Ni(e, t.id), n = String(t.targetId), o = cr.find((s) => e.has(s.type, n));
+    const i = Ni(e, t.id), n = String(t.targetId), o = lr.find((s) => e.has(s.type, n));
     if (!o) throw new L(l("store.ui.assignTarget", { target: n }));
     e.addToList("uis", i.id, o.list, n);
   },
   /** The target may be either kind, and the caller does not say which. */
   "remove-ui-assignment": (e, t) => {
     const i = Ni(e, t.id);
-    for (const n of cr)
+    for (const n of lr)
       e.removeFromList("uis", i.id, n.list, String(t.targetId));
   },
   "add-ui-serving": (e, t) => {
@@ -21925,10 +21962,10 @@ const Bh = (e, t) => {
    * `docs/design/ide-plugin.md` §8.
    */
   "add-ui-crud": (e, t) => {
-    const i = Rh(e, t.sourceId), n = e.get("aggregates", String(t.targetId));
+    const i = Fh(e, t.sourceId), n = e.get("aggregates", String(t.targetId));
     if (!n) throw new L(l("store.unknown.aggregate", { id: t.targetId }));
-    Mc(Lo(i), `pg-crud-${n.id}`, n.id) || e.patch("uiAdapters", i.id, {
-      menuItems: [...Lo(i), {
+    Pc(Fo(i), `pg-crud-${n.id}`, n.id) || e.patch("uiAdapters", i.id, {
+      menuItems: [...Fo(i), {
         id: `mi-crud-${n.id}`,
         label: n.name,
         aggregateId: n.id
@@ -21941,7 +21978,7 @@ const Bh = (e, t) => {
     if (!i) return;
     const n = String(t.targetId);
     e.patch("uiAdapters", i.id, {
-      menuItems: Pc(Lo(i), `pg-crud-${n}`, n)
+      menuItems: Tc(Fo(i), `pg-crud-${n}`, n)
     });
   },
   // ---- mockups: the page's visual, a first-class node linked to its page ----
@@ -21954,24 +21991,24 @@ const Bh = (e, t) => {
     e.patch("mockups", i.id, { pageId: t.pageId ? String(t.pageId) : null });
   }
 };
-function Mc(e, t, i) {
-  return e.some((n) => n.pageId === t || n.aggregateId === i || Mc(Tc(n), t, i));
-}
 function Pc(e, t, i) {
-  return e.filter((n) => n.pageId !== t && n.aggregateId !== i).map((n) => Array.isArray(n.children) ? { ...n, children: Pc(Tc(n), t, i) } : n);
+  return e.some((n) => n.pageId === t || n.aggregateId === i || Pc(Oc(n), t, i));
 }
-const Lo = (e) => Array.isArray(e.menuItems) ? e.menuItems : [], Tc = (e) => Array.isArray(e.children) ? e.children : [];
+function Tc(e, t, i) {
+  return e.filter((n) => n.pageId !== t && n.aggregateId !== i).map((n) => Array.isArray(n.children) ? { ...n, children: Tc(Oc(n), t, i) } : n);
+}
+const Fo = (e) => Array.isArray(e.menuItems) ? e.menuItems : [], Oc = (e) => Array.isArray(e.children) ? e.children : [];
 function Ni(e, t) {
   const i = e.get("uis", String(t));
   if (!i) throw new L(l("store.unknown.ui", { id: String(t) }));
   return i;
 }
-function Rh(e, t) {
+function Fh(e, t) {
   const i = e.get("uiAdapters", String(t));
   if (!i) throw new L(l("store.unknown.uiApp", { id: String(t) }));
   return i;
 }
-function rs(e, t) {
+function cs(e, t) {
   const i = (n, o) => {
     if (e.has("workflows", n)) return n;
     const s = e.all("workflows").find((c) => j(c.steps).some((r) => r.id === n));
@@ -21993,10 +22030,10 @@ function rs(e, t) {
   };
   return i(t, /* @__PURE__ */ new Set());
 }
-function Oc(e, t) {
-  return t ? e.all("workflowGateways").filter((i) => rs(e, i.id) === t) : [];
+function Bc(e, t) {
+  return t ? e.all("workflowGateways").filter((i) => cs(e, i.id) === t) : [];
 }
-function Bc(e, t, i = []) {
+function Dc(e, t, i = []) {
   const n = /* @__PURE__ */ new Map(), o = /* @__PURE__ */ new Map(), s = (c, r, g) => {
     n.has(c) || n.set(c, []), n.has(r) || n.set(r, []), n.get(c).push({ to: r, conditioned: g });
   }, a = (c, r) => {
@@ -22015,24 +22052,24 @@ function Bc(e, t, i = []) {
   }
   for (const [c, r] of i)
     a(c, c), a(r, r), s(c, r, !1);
-  for (const c of Fh(n)) {
-    if (!Nh(c, n) || Lh(c, n)) continue;
+  for (const c of jh(n)) {
+    if (!Uh(c, n) || qh(c, n)) continue;
     const r = [...c].map((g) => o.get(g) ?? g).sort();
     return l("store.workflow.unboundedLoop", { cycle: r.join(" → ") });
   }
 }
-function Nh(e, t) {
+function Uh(e, t) {
   if (e.size > 1) return !0;
   const [i] = e;
   return (t.get(i) ?? []).some((n) => n.to === i);
 }
-function Lh(e, t) {
+function qh(e, t) {
   for (const i of e)
     for (const n of t.get(i) ?? [])
       if (n.conditioned && !e.has(n.to)) return !0;
   return !1;
 }
-function Fh(e) {
+function jh(e) {
   const t = /* @__PURE__ */ new Map(), i = /* @__PURE__ */ new Map(), n = /* @__PURE__ */ new Set(), o = [], s = [];
   let a = 0;
   for (const c of e.keys()) {
@@ -22063,10 +22100,10 @@ function Fh(e) {
   }
   return s;
 }
-const Uh = {
+const Gh = {
   JOIN: ["ALL", "ANY"],
   SPLIT: ["PARALLEL", "EXCLUSIVE"]
-}, qh = {
+}, Vh = {
   "add-workflow": (e, t) => {
     const i = String(t.id);
     e.has("workflows", i) || e.put("workflows", {
@@ -22115,7 +22152,7 @@ const Uh = {
       roleId: t.roleId ?? null,
       deadline: t.deadline ?? null,
       compensationUseCaseId: t.compensationUseCaseId ?? null
-    }, a = be(t.afterStepId) ? n.length : Vh(n, String(t.afterStepId));
+    }, a = be(t.afterStepId) ? n.length : Kh(n, String(t.afterStepId));
     e.patch("workflows", i.id, {
       steps: [...n.slice(0, a), s, ...n.slice(a)]
     });
@@ -22160,9 +22197,9 @@ const Uh = {
     });
   },
   /** Who works the task. A step with a role is a human step; clearing it makes it a system one. */
-  "set-workflow-step-role": lr("roleId", "roles", "store.kind.role"),
+  "set-workflow-step-role": dr("roleId", "roles", "store.kind.role"),
   /** The page the forms engine renders as the task's form. */
-  "set-workflow-step-form": lr("formPageId", "pages", "store.kind.page"),
+  "set-workflow-step-form": dr("formPageId", "pages", "store.kind.page"),
   // ---- dependencies --------------------------------------------------------
   "add-workflow-dependency": (e, t) => {
     const i = zt(e, t.workflowId), n = String(t.id), o = String(t.dependsOnStepId);
@@ -22171,7 +22208,7 @@ const Uh = {
     if (!s.some((c) => c.id === o))
       throw new L(l("store.unknown.step", { id: o }));
     const a = s.map((c) => c.id === n && !ae(c.dependsOnStepIds).includes(o) ? { ...c, dependsOnStepIds: [...ae(c.dependsOnStepIds), o] } : c);
-    jh(e, i.id, a), e.patch("workflows", i.id, { steps: a });
+    Hh(e, i.id, a), e.patch("workflows", i.id, { steps: a });
   },
   "remove-workflow-dependency": (e, t) => {
     const i = zt(e, t.workflowId);
@@ -22204,7 +22241,7 @@ const Uh = {
   "set-gateway-semantics": (e, t) => {
     var o;
     const i = ne(e, "workflowGateways", t.id, "store.kind.gateway"), n = be(t.type) ? null : String(t.type);
-    if (n && !((o = Uh[String(i.type)]) != null && o.includes(n)))
+    if (n && !((o = Gh[String(i.type)]) != null && o.includes(n)))
       throw new L(l("store.workflow.invalidSemantics", { type: String(i.type), semantics: n }));
     e.patch("workflowGateways", i.id, { semantics: n });
   },
@@ -22231,27 +22268,27 @@ const Uh = {
    * is also why the two ends may legitimately belong to different ones.
    */
   "add-workflow-link": (e, t) => {
-    const i = String(t.sourceId), n = String(t.targetId), o = e.get("workflowGateways", i), s = e.get("workflowGateways", n), a = e.has("workflows", n), c = rs(e, i), r = a ? void 0 : rs(e, n);
+    const i = String(t.sourceId), n = String(t.targetId), o = e.get("workflowGateways", i), s = e.get("workflowGateways", n), a = e.has("workflows", n), c = cs(e, i), r = a ? void 0 : cs(e, n);
     if (c && r && c !== r)
       throw new L(l("store.workflow.endpointsInDifferentWorkflows"));
-    if (a || Gh(e, c ?? r, i, n), s) {
+    if (a || Wh(e, c ?? r, i, n), s) {
       if (s.type === "SPLIT" && ae(s.sourceIds).length && !ae(s.sourceIds).includes(i))
         throw new L(l("store.workflow.splitSingleInput"));
-      if (!o && gr(e, i))
+      if (!o && pr(e, i))
         throw new L(
           l("store.workflow.nodeAlreadyFlows")
         );
-      o && dr(e, o, n), e.addToList("workflowGateways", s.id, "sourceIds", i);
+      o && gr(e, o, n), e.addToList("workflowGateways", s.id, "sourceIds", i);
       return;
     }
     if (o) {
-      dr(e, o, n);
+      gr(e, o, n);
       return;
     }
     if (a) {
       const g = e.all("workflows").find((m) => j(m.steps).some((h) => h.id === i));
       if (!g) throw new L(l("store.unknown.step", { id: i }));
-      if (gr(e, i))
+      if (pr(e, i))
         throw new L(l("store.workflow.stepAlreadyFlows"));
       e.patch("workflows", g.id, {
         steps: j(g.steps).map((m) => m.id === i ? { ...m, handoffWorkflowId: n } : m)
@@ -22341,7 +22378,7 @@ const Uh = {
     }
   }
 };
-function lr(e, t, i) {
+function dr(e, t, i) {
   return (n, o) => {
     const s = zt(n, o.workflowId), a = String(o.id);
     if (!j(s.steps).some((c) => c.id === a))
@@ -22351,24 +22388,24 @@ function lr(e, t, i) {
     });
   };
 }
-function dr(e, t, i) {
+function gr(e, t, i) {
   if (t.type === "JOIN" && ae(t.targetIds).length && !ae(t.targetIds).includes(i))
     throw new L(l("store.workflow.joinSingleOutput"));
   e.addToList("workflowGateways", t.id, "targetIds", i);
 }
-function gr(e, t) {
+function pr(e, t) {
   return e.all("workflowGateways").some((i) => ae(i.sourceIds).includes(t)) ? !0 : e.all("workflows").some((i) => j(i.steps).some((n) => n.id === t && n.handoffWorkflowId || ae(n.dependsOnStepIds).includes(t)));
 }
-function jh(e, t, i) {
-  const n = Bc(i, Oc(e, t));
+function Hh(e, t, i) {
+  const n = Dc(i, Bc(e, t));
   if (n) throw new L(n);
 }
-function Gh(e, t, i, n) {
+function Wh(e, t, i, n) {
   var c;
-  const o = t ? j((c = e.get("workflows", t)) == null ? void 0 : c.steps) : e.all("workflows").flatMap((r) => j(r.steps)), s = t ? Oc(e, t) : e.all("workflowGateways"), a = Bc(o, s, [[i, n]]);
+  const o = t ? j((c = e.get("workflows", t)) == null ? void 0 : c.steps) : e.all("workflows").flatMap((r) => j(r.steps)), s = t ? Bc(e, t) : e.all("workflowGateways"), a = Dc(o, s, [[i, n]]);
   if (a) throw new L(a);
 }
-const Vh = (e, t) => {
+const Kh = (e, t) => {
   const i = e.findIndex((n) => n.id === t);
   return i < 0 ? e.length : i + 1;
 };
@@ -22377,46 +22414,46 @@ function zt(e, t) {
   if (!i) throw new L(l("store.unknown.workflow", { id: String(t) }));
   return i;
 }
-const As = {
-  ...th,
-  ...Df,
-  ...Gf,
-  ...Kf,
-  ...fh,
-  ...hh,
-  ...Ch,
-  ...rh,
-  ...Dh,
-  ...$h,
-  ...Ah,
-  ...Mh,
-  // the UI block
+const Es = {
+  ...oh,
+  ...Lf,
   ...Wf,
-  ...Ih,
-  ...Nf,
+  ...Jf,
+  ...wh,
+  ...yh,
+  ...Ah,
+  ...dh,
+  ...Lh,
+  ..._h,
+  ...zh,
+  ...Oh,
+  // the UI block
+  ...Xf,
   ...kh,
-  // orchestration and agents
-  ...qh,
   ...Uf,
-  ...yh
+  ...$h,
+  // orchestration and agents
+  ...Vh,
+  ...Gf,
+  ...xh
 };
-function Hh(e) {
-  return e in As;
+function Yh(e) {
+  return e in Es;
 }
-function ay(e) {
-  return e.filter((t) => !Hh(t));
+function ly(e) {
+  return e.filter((t) => !Yh(t));
 }
-function ry(e, t) {
-  const i = As[t.kind];
+function dy(e, t) {
+  const i = Es[t.kind];
   if (!i) throw new L(l("store.apply.unsupportedCommand", { kind: t.kind }));
   return e.clearChanges(), i(e, t), e.changes();
 }
-function Dc(e, t) {
+function Rc(e, t) {
   const i = e.toData();
   e.clearChanges();
   try {
     for (const n of t) {
-      const o = As[n.kind];
+      const o = Es[n.kind];
       if (!o) throw new L(l("store.apply.unsupportedCommand", { kind: n.kind }));
       o(e, n);
     }
@@ -22425,22 +22462,22 @@ function Dc(e, t) {
   }
   return e.changes();
 }
-const Wh = [
+const Xh = [
   "subscriptions",
   "sagas",
   "enums",
   "businessRules",
   "integrationEvents",
   "gateways"
-], pr = [
+], ur = [
   { types: ["CallUseCase"], field: "useCaseId", edge: "useCaseCalls" },
   { types: ["CallQueryService"], field: "queryServiceId", edge: "queryCalls" },
   { types: ["CallAggregateOperation", "SaveAggregate"], field: "aggregateId", edge: "aggregateCalls" },
   { types: ["CallExternalUseCase"], field: "externalUseCaseId", edge: "externalUseCaseCalls" }
 ];
-function Kh(e) {
+function Jh(e) {
   return {
-    ...Yh(e),
+    ...Qh(e),
     apis: e.all("apis").map((i) => ({
       id: i.id,
       name: rt(i),
@@ -22601,33 +22638,33 @@ function Kh(e) {
      * which is why this is not just a field read.
      */
     emissions: [
-      ...ur(e, "aggregates"),
-      ...ur(e, "domainServices"),
+      ...mr(e, "aggregates"),
+      ...mr(e, "domainServices"),
       // a use case emits an APPLICATION event as a step of its pipeline
       ...e.all("useCases").flatMap((i) => j(i.steps).filter((n) => n.type === "PublishApplicationEvent" && n.applicationEventId).map((n) => ({ sourceId: i.id, domainEventId: String(n.applicationEventId) })))
     ],
     useCaseEmissions: e.all("useCases").flatMap((i) => j(i.steps).filter((n) => n.type === "PublishDomainEvent" && n.domainEventId).map((n) => ({ sourceId: i.id, domainEventId: String(n.domainEventId) }))),
     /** An aggregate naming another through a field of its state model. */
-    aggregateReferences: Xh(e),
-    descriptions: Jh(e)
+    aggregateReferences: Zh(e),
+    descriptions: ev(e)
   };
 }
-function Yh(e) {
-  const t = Object.fromEntries(pr.map((i) => [i.edge, []]));
+function Qh(e) {
+  const t = Object.fromEntries(ur.map((i) => [i.edge, []]));
   for (const i of e.all("useCases"))
     for (const n of j(i.steps))
-      for (const o of pr) {
+      for (const o of ur) {
         if (!o.types.includes(String(n.type))) continue;
         const s = n[o.field];
         s && t[o.edge].push({ sourceId: i.id, targetId: String(s) });
       }
   return t;
 }
-function ur(e, t) {
+function mr(e, t) {
   const i = new Map(e.all("domainEvents").filter((n) => typeof n.name == "string").map((n) => [String(n.name).trim().toLowerCase(), n.id]));
   return e.all(t).flatMap((n) => j(n.operations).flatMap((o) => String(o.emits ?? "").split(",")).map((o) => i.get(o.trim().toLowerCase())).filter((o) => !!o).map((o) => ({ sourceId: n.id, domainEventId: o })));
 }
-function Xh(e) {
+function Zh(e) {
   const t = new Map(e.all("aggregates").filter((n) => n.modelId).map((n) => [String(n.modelId), n.id])), i = [];
   for (const n of e.all("aggregates")) {
     const o = e.get("models", me(n.modelId));
@@ -22639,7 +22676,7 @@ function Xh(e) {
   }
   return i;
 }
-function Jh(e) {
+function ev(e) {
   const t = {};
   for (const i of e.types())
     for (const n of e.all(i)) {
@@ -22648,13 +22685,13 @@ function Jh(e) {
     }
   return t;
 }
-const rt = (e) => me(e.name) ?? e.id, me = (e) => typeof e == "string" && e ? e : void 0, Qh = [
+const rt = (e) => me(e.name) ?? e.id, me = (e) => typeof e == "string" && e ? e : void 0, tv = [
   "workflows",
   "workflowGateways",
   "aiAgents",
   "mcpGateways",
   "rags"
-], Zh = [
+], iv = [
   ["agentUses", "allowedUseCaseIds", "useCaseId"],
   ["agentExternalUses", "allowedExternalUseCaseIds", "externalUseCaseId"],
   ["agentMcpUses", "allowedMcpServerIds", "mcpServerId"],
@@ -22665,9 +22702,9 @@ const rt = (e) => me(e.name) ?? e.id, me = (e) => typeof e == "string" && e ? e 
   ["agentDelegations", "delegateAgentIds", "delegateAgentId"],
   ["agentRags", "ragIds", "ragId"]
 ];
-function ev(e) {
+function nv(e) {
   return {
-    ...Object.fromEntries(Zh.map(([i, n, o]) => [
+    ...Object.fromEntries(iv.map(([i, n, o]) => [
       i,
       e.all("aiAgents").flatMap((s) => ae(s[n]).map((a) => ({ agentId: s.id, [o]: a })))
     ])),
@@ -22735,7 +22772,7 @@ function ev(e) {
     agentTriggers: e.all("aiAgents").flatMap((i) => ae(i.reactsToEventIds).map((n) => ({ eventId: n, agentId: i.id })))
   };
 }
-const vi = (e) => Xe(e.name) ?? e.id, Xe = (e) => typeof e == "string" && e ? e : void 0, tv = [
+const vi = (e) => Xe(e.name) ?? e.id, Xe = (e) => typeof e == "string" && e ? e : void 0, ov = [
   "uiAdapters",
   "pages",
   "mockups",
@@ -22748,7 +22785,7 @@ const vi = (e) => Xe(e.name) ?? e.id, Xe = (e) => typeof e == "string" && e ? e 
   "documents",
   "etlFlows"
 ];
-function iv(e) {
+function sv(e) {
   return {
     mockups: e.all("mockups").map((t) => ({
       id: t.id,
@@ -22761,7 +22798,7 @@ function iv(e) {
       name: Mt(t),
       title: he(t.title),
       type: he(t.appType),
-      menuItems: Rc(j(t.menuItems)),
+      menuItems: Nc(j(t.menuItems)),
       headerPageId: he(t.headerPageId),
       homePageId: he(t.homePageId),
       homeAppId: he(t.homeAppId),
@@ -22781,10 +22818,10 @@ function iv(e) {
         modelName: he((i = e.get("models", he(t.modelId))) == null ? void 0 : i.name),
         listingQueryServiceId: he(t.listingQueryServiceId),
         buttons: [
-          ...mr(j(t.toolbar), "toolbar"),
-          ...mr(j(t.bottomBar), "bottom")
+          ...fr(j(t.toolbar), "toolbar"),
+          ...fr(j(t.bottomBar), "bottom")
         ],
-        viewmodelFields: nv(e, t),
+        viewmodelFields: av(e, t),
         content: j(t.content),
         wizardSteps: j(t.wizardSteps).map((n) => ({
           id: he(n.key) ?? he(n.id),
@@ -22835,8 +22872,8 @@ function iv(e) {
     transformations: e.all("transformations").map((t) => ({
       id: t.id,
       name: Mt(t),
-      inputs: j(t.inputs).map(fr),
-      output: t.output ? fr(t.output) : null,
+      inputs: j(t.inputs).map(hr),
+      output: t.output ? hr(t.output) : null,
       customCodeId: he(t.customCodeId)
     })),
     uis: e.all("uis").map((t) => ({
@@ -22849,7 +22886,7 @@ function iv(e) {
     }))
   };
 }
-function nv(e, t) {
+function av(e, t) {
   const i = e.get("models", he(t.modelId));
   if (!i) return [];
   const n = j(i.fields), o = new Map(n.map((r) => [String(r.id ?? r.name), r])), s = j(t.fieldConfigs), a = /* @__PURE__ */ new Map();
@@ -22865,7 +22902,7 @@ function nv(e, t) {
     return {
       id: r,
       name: Mt(g),
-      type: ov(g),
+      type: rv(g),
       stereotype: he(m == null ? void 0 : m.stereotype),
       colspan: m == null ? void 0 : m.colspan,
       label: he(m == null ? void 0 : m.label),
@@ -22873,10 +22910,10 @@ function nv(e, t) {
     };
   });
 }
-function ov(e) {
+function rv(e) {
   return e.basicType ? String(e.type ?? "string") : e.isEnum ? "ENUM" : "MODEL";
 }
-function Rc(e) {
+function Nc(e) {
   return e.map((t) => ({
     id: he(t.id),
     label: he(t.label) ?? "",
@@ -22887,16 +22924,16 @@ function Rc(e) {
     aggregateId: he(t.aggregateId),
     queryServiceId: he(t.queryServiceId),
     queryOperationId: he(t.queryOperationId),
-    children: Rc(j(t.children))
+    children: Nc(j(t.children))
   }));
 }
-const mr = (e, t) => e.map((i) => ({
+const fr = (e, t) => e.map((i) => ({
   label: he(i.label) ?? "",
   useCaseId: he(i.useCaseId),
   mappingId: he(i.mappingId),
   bar: t
-})), fr = (e) => ({ modelId: String(e.modelId), fieldId: he(e.fieldId) ?? null }), Mt = (e) => he(e.name) ?? e.id, he = (e) => typeof e == "string" && e ? e : void 0;
-function sv() {
+})), hr = (e) => ({ modelId: String(e.modelId), fieldId: he(e.fieldId) ?? null }), Mt = (e) => he(e.name) ?? e.id, he = (e) => typeof e == "string" && e ? e : void 0;
+function cv() {
   return [
     "projects",
     "services",
@@ -22930,32 +22967,32 @@ function sv() {
     "scheduledTriggers",
     "flows",
     "looseElements",
+    ...ov,
     ...tv,
-    ...Qh,
-    ...Wh
+    ...Xh
   ];
 }
-function av(e) {
-  const t = new Set(sv());
+function lv(e) {
+  const t = new Set(cv());
   return e.types().filter((i) => !t.has(i)).sort();
 }
-function Nc(e) {
-  const t = dv(e);
+function Lc(e) {
+  const t = uv(e);
   return {
-    boundedContexts: e.all("boundedContexts").map((i) => gv(e, i, t)),
-    relations: e.all("contextMapRelations").map(hv),
-    aggregates: e.all("aggregates").map((i) => uv(i, t)),
+    boundedContexts: e.all("boundedContexts").map((i) => mv(e, i, t)),
+    relations: e.all("contextMapRelations").map(yv),
+    aggregates: e.all("aggregates").map((i) => hv(i, t)),
     // Use cases with no owning context: they only nest under a context, so they'd vanish. Surface
     // them here for the canvas to draw top-level with a «sin asociar» badge until composed.
-    looseUseCases: e.all("useCases").filter((i) => !t.of.get(i.id)).map(Fc),
-    unownedElements: Lc.filter((i) => lv.has(i)).flatMap((i) => e.all(i).filter((n) => !t.of.get(n.id)).map((n) => ({ id: n.id, name: Ke(n), type: i }))),
+    looseUseCases: e.all("useCases").filter((i) => !t.of.get(i.id)).map(Uc),
+    unownedElements: Fc.filter((i) => pv.has(i)).flatMap((i) => e.all(i).filter((n) => !t.of.get(n.id)).map((n) => ({ id: n.id, name: Ke(n), type: i }))),
     looseElements: e.all("looseElements").map((i) => ({
       id: i.id,
       name: Ie(i.name) ?? "",
       elementType: Ie(i.elementType) ?? ""
     })),
-    entities: e.all("entities").map(mv),
-    valueObjects: e.all("valueObjects").map((i) => fv(i, t)),
+    entities: e.all("entities").map(vv),
+    valueObjects: e.all("valueObjects").map((i) => wv(i, t)),
     externalSystems: e.all("externalSystems").map(Si),
     systems: e.all("systems").map((i) => ({
       id: i.id,
@@ -23008,13 +23045,13 @@ function Nc(e) {
       label: Ie(i.name),
       nature: i.nature === "intent" || i.nature === "fact" ? i.nature : void 0
     })),
-    flows: e.all("flows").map((i) => rv(i, t)).filter(cv),
-    ...iv(e),
-    ...ev(e),
-    ...Kh(e)
+    flows: e.all("flows").map((i) => dv(i, t)).filter(gv),
+    ...sv(e),
+    ...nv(e),
+    ...Jh(e)
   };
 }
-function rv(e, t) {
+function dv(e, t) {
   const i = Ie(e.triggerAggregateId) ?? Ie(e.triggerDomainServiceId) ?? Ie(e.triggerUseCaseId);
   return {
     id: e.id,
@@ -23028,7 +23065,7 @@ function rv(e, t) {
     readModelName: Ie(e.readModelName)
   };
 }
-const cv = (e) => !!(e.sourceId && e.targetId), Lc = [
+const gv = (e) => !!(e.sourceId && e.targetId), Fc = [
   "useCases",
   "domainEvents",
   "applicationEvents",
@@ -23038,7 +23075,7 @@ const cv = (e) => !!(e.sourceId && e.targetId), Lc = [
   "queryServices",
   "projections",
   "scheduledTriggers"
-], lv = /* @__PURE__ */ new Set([
+], pv = /* @__PURE__ */ new Set([
   "domainEvents",
   "applicationEvents",
   "integrationEvents",
@@ -23047,7 +23084,7 @@ const cv = (e) => !!(e.sourceId && e.targetId), Lc = [
   "queryServices",
   "scheduledTriggers"
 ]);
-function dv(e) {
+function uv(e) {
   const t = /* @__PURE__ */ new Map();
   for (const n of e.all("boundedContexts"))
     for (const o of [
@@ -23062,7 +23099,7 @@ function dv(e) {
       "scheduledTriggerIds"
     ])
       for (const s of ae(n[o])) t.set(s, n.id);
-  for (const n of Lc)
+  for (const n of Fc)
     for (const o of e.all(n)) {
       const s = Ie(o.boundedContextId);
       s && t.set(o.id, s);
@@ -23072,7 +23109,7 @@ function dv(e) {
     for (const o of ae(n.valueObjectIds)) i.set(o, n.id);
   return { of: t, voAgg: i };
 }
-function gv(e, t, i) {
+function mv(e, t, i) {
   const n = (s) => i.of.get(s.id) === t.id, o = e.all("services").find((s) => ae(s.moduleIds).some((a) => {
     var c;
     return ((c = e.get("modules", a)) == null ? void 0 : c.boundedContextId) === t.id;
@@ -23083,8 +23120,8 @@ function gv(e, t, i) {
     subdomainType: t.subdomainType,
     parentSystemId: Ie(t.parentSystemId),
     serviceId: o == null ? void 0 : o.id,
-    useCases: e.all("useCases").filter(n).map(Fc),
-    domainEvents: e.all("domainEvents").filter(n).map(pv),
+    useCases: e.all("useCases").filter(n).map(Uc),
+    domainEvents: e.all("domainEvents").filter(n).map(fv),
     applicationEvents: e.all("applicationEvents").filter(n).map(Si),
     integrationEvents: e.all("integrationEvents").filter(n).map(Si),
     domainServices: e.all("domainServices").filter(n).map(Si),
@@ -23096,7 +23133,7 @@ function gv(e, t, i) {
     queryServices: e.all("queryServices").filter(n).map((s) => ({
       id: s.id,
       name: Ke(s),
-      operations: uo(s.operations)
+      operations: mo(s.operations)
     })),
     scheduledTriggers: e.all("scheduledTriggers").filter(n).map((s) => ({
       id: s.id,
@@ -23106,7 +23143,7 @@ function gv(e, t, i) {
     }))
   };
 }
-function Fc(e) {
+function Uc(e) {
   const t = Array.isArray(e.steps) ? e.steps : [];
   return {
     id: e.id,
@@ -23135,30 +23172,30 @@ function Fc(e) {
     exposedAsRest: e.exposedAsRest === !0
   };
 }
-const pv = (e) => ({ id: e.id, name: Ke(e) }), uv = (e, t) => ({
+const fv = (e) => ({ id: e.id, name: Ke(e) }), hv = (e, t) => ({
   id: e.id,
   name: Ke(e),
   boundedContextId: t.of.get(e.id) ?? "",
   modelId: Ie(e.modelId),
-  invariants: uo(e.invariants),
+  invariants: mo(e.invariants),
   operations: (Array.isArray(e.operations) ? e.operations : []).map((i) => ({ id: i.id, name: Ke(i), intent: Ie(i.intent) }))
-}), mv = (e) => ({
+}), vv = (e) => ({
   id: e.id,
   name: Ke(e),
   aggregateId: Ie(e.parentAggregateId) ?? "",
   modelId: Ie(e.modelId),
-  invariants: uo(e.invariants)
-}), fv = (e, t) => ({
+  invariants: mo(e.invariants)
+}), wv = (e, t) => ({
   id: e.id,
   name: Ke(e),
   aggregateId: t.voAgg.get(e.id) ?? "",
   type: Ie(e.type),
-  invariants: uo(e.invariants)
+  invariants: mo(e.invariants)
 }), Si = (e) => ({ id: e.id, name: Ke(e) });
-function uo(e) {
+function mo(e) {
   return Array.isArray(e) ? e.map((t) => ({ id: t.id, name: Ke(t) })) : [];
 }
-function hv(e) {
+function yv(e) {
   return {
     sourceId: Ie(e.sourceBoundedContextId) ?? "",
     targetId: Ie(e.targetBoundedContextId) ?? "",
@@ -23167,18 +23204,18 @@ function hv(e) {
   };
 }
 const Ke = (e) => Ie(e.name) ?? e.id, Ie = (e) => typeof e == "string" && e ? e : void 0;
-var vv = Object.defineProperty, wv = Object.getOwnPropertyDescriptor, Pi = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? wv(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var Iv = Object.defineProperty, bv = Object.getOwnPropertyDescriptor, Pi = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? bv(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && vv(t, i, o), o;
+  return n && o && Iv(t, i, o), o;
 };
-function yv(e) {
+function xv(e) {
   return e ? `view:${e}` : "base";
 }
-const Fo = "";
+const Uo = "";
 let Xt = class extends wt {
   constructor() {
-    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.model = null, this.layout = {}, this.error = null, this.notice = null, this.open = null, this.store = new kr(), this.fs = null, this.doc = {}, this.viewKey = "base", this.chain = Promise.resolve(), this.dirty = !1, this.boundSave = () => this.save();
+    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.model = null, this.layout = {}, this.error = null, this.notice = null, this.open = null, this.store = new Cr(), this.fs = null, this.doc = {}, this.viewKey = "base", this.chain = Promise.resolve(), this.dirty = !1, this.boundSave = () => this.save();
   }
   connectedCallback() {
     super.connectedCallback(), this.load();
@@ -23189,9 +23226,9 @@ let Xt = class extends wt {
       this.error = l("hosts.ide.noBridge");
       return;
     }
-    this.fs = Cr(e);
+    this.fs = Sr(e);
     try {
-      this.doc = Sr(await $r(e)) ?? {}, this.viewKey = yv(this.doc.viewId), this.store = await Gn(this.fs, Fo), this.seedView(), this.layout = this.doc.geometry ? { [this.viewKey]: this.doc.geometry } : {}, this.open = { activeViewId: this.doc.viewId, mode: this.doc.mode }, this.canvasMode = this.doc.mode;
+      this.doc = $r(await Ar(e)) ?? {}, this.viewKey = xv(this.doc.viewId), this.store = await Gn(this.fs, Uo), this.seedView(), this.layout = this.doc.geometry ? { [this.viewKey]: this.doc.geometry } : {}, this.open = { activeViewId: this.doc.viewId, mode: this.doc.mode }, this.canvasMode = this.doc.mode;
       const t = window, i = () => this.renderRoot.querySelector("modux-editor");
       t.__moduxSave = this.boundSave, t.__moduxUndo = () => {
         var n;
@@ -23199,15 +23236,15 @@ let Xt = class extends wt {
       }, t.__moduxRedo = () => {
         var n;
         return (n = i()) == null ? void 0 : n.hostRedo();
-      }, this.refresh(), console.info(`modux: vista abierta — corte=${this.doc.viewId ?? "(todo)"} — ${Iv(this.store)}`);
+      }, this.refresh(), console.info(`modux: vista abierta — corte=${this.doc.viewId ?? "(todo)"} — ${kv(this.store)}`);
     } catch (t) {
       this.error = l("hosts.ide.openViewFailed", { message: On(t) }), console.error(`modux: no se pudo abrir la vista: ${On(t)}`);
     }
   }
   /** Re-derive what the editor draws, and warn about anything not projected yet. */
   refresh() {
-    this.model = Nc(this.store);
-    const e = av(this.store);
+    this.model = Lc(this.store);
+    const e = lv(this.store);
     this.notice = e.length ? l("hosts.ide.unprojectedTypes", { types: e.join(", ") }) : null;
   }
   onCommand(e) {
@@ -23256,13 +23293,13 @@ let Xt = class extends wt {
     if (e.kind !== "add-project-reference") return e;
     const t = Pt(), i = e.referencedProject ?? {};
     if (!t) throw new L(l("hosts.ide.noBridgeShort"));
-    const n = await Il(t, i);
+    const n = await bl(t, i);
     if (!n)
       throw new L(
         l("hosts.ide.referencedModelNotFound", { project: i.gitUrl ?? i.path })
       );
-    const o = await Gn(bl(t, n), Fo), s = n.split("/").filter(Boolean).at(-1) ?? l("hosts.default.project");
-    return { ...e, snapshot: gh(o, s) };
+    const o = await Gn(xl(t, n), Uo), s = n.split("/").filter(Boolean).at(-1) ?? l("hosts.default.project");
+    return { ...e, snapshot: mh(o, s) };
   }
   /**
    * The geometry belongs to the view DOCUMENT now (§12), not to the catalog's `diagrams`. So a
@@ -23302,7 +23339,7 @@ let Xt = class extends wt {
           memberIds: ae(i == null ? void 0 : i.memberIds),
           geometry: this.layout[this.viewKey] ?? { nodes: {}, edges: {} },
           ...this.canvasMode && this.canvasMode !== "unified" ? { mode: this.canvasMode } : {}
-        }, await Ar(e, Er(this.doc)), t) {
+        }, await Er(e, _r(this.doc)), t) {
           const n = `views/${t}.yaml`;
           await this.fs.exists(n) && await this.fs.delete(n);
         }
@@ -23326,7 +23363,7 @@ let Xt = class extends wt {
     if (this.fs)
       try {
         const t = await this.enrich(e);
-        Dc(this.store, [t]), await _r(this.fs, Fo, this.store), this.error = null, this.refresh(), this.markDirty();
+        Rc(this.store, [t]), await zr(this.fs, Uo, this.store), this.error = null, this.refresh(), this.markDirty();
       } catch (t) {
         this.error = t instanceof L ? t.message : l("hosts.ide.applyFailed", { message: On(t) });
       }
@@ -23378,11 +23415,11 @@ Pi([
 Xt = Pi([
   Qt("modux-editor-ide")
 ], Xt);
-const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.types().map((t) => `${t}=${e.all(t).length}`).join(" ") || "vacío", bv = {
+const On = (e) => e instanceof Error ? e.message : String(e), kv = (e) => e.types().map((t) => `${t}=${e.all(t).length}`).join(" ") || "vacío", Cv = {
   invariant: "invariant",
   "read-model": "read-model",
   "integration-event": "integration-event"
-}, xv = [
+}, Sv = [
   { field: "boundedContexts", kind: "component" },
   { field: "aggregates", kind: "aggregate" },
   { field: "entities", kind: "entity" },
@@ -23411,7 +23448,7 @@ const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.type
   { field: "subscriptions", kind: "subscription" },
   { field: "notifications", kind: "notification" },
   { field: "processes", kind: "process" }
-], kv = [
+], $v = [
   { field: "useCases", kind: "usecase" },
   { field: "domainEvents", kind: "event" },
   { field: "applicationEvents", kind: "event" },
@@ -23420,7 +23457,7 @@ const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.type
   { field: "readModels", kind: "read-model" },
   { field: "queryServices", kind: "query-service" },
   { field: "scheduledTriggers", kind: "scheduler" }
-], Cv = {
+], Av = {
   domainEvents: "event",
   applicationEvents: "event",
   integrationEvents: "integration-event",
@@ -23428,7 +23465,7 @@ const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.type
   readModels: "read-model",
   queryServices: "query-service",
   scheduledTriggers: "scheduler"
-}, Uo = {
+}, qo = {
   aggregates: "aggregates",
   looseUseCases: "useCases",
   useCases: "useCases",
@@ -23440,7 +23477,7 @@ const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.type
   readModels: "readModels",
   queryServices: "queryServices",
   scheduledTriggers: "scheduledTriggers"
-}, qo = {
+}, jo = {
   boundedContexts: "boundedContext",
   aggregates: "aggregate",
   entities: "entity",
@@ -23477,37 +23514,37 @@ const On = (e) => e instanceof Error ? e.message : String(e), Iv = (e) => e.type
   readModels: "read-model",
   queryServices: "query-service",
   scheduledTriggers: "scheduled-trigger"
-}, hr = /* @__PURE__ */ new WeakMap();
-function jo(e) {
-  const t = hr.get(e);
+}, vr = /* @__PURE__ */ new WeakMap();
+function Go(e) {
+  const t = vr.get(e);
   if (t) return t;
   const i = /* @__PURE__ */ new Map(), n = (a) => {
     a.id && !i.has(a.id) && i.set(a.id, a);
   }, o = (a, c) => a.policy ? "policy" : c;
-  for (const { field: a, kind: c } of xv)
+  for (const { field: a, kind: c } of Sv)
     for (const r of e[a] ?? [])
-      n({ id: r.id, kind: a === "looseUseCases" ? o(r, c) : c, label: r.name || r.id, renameType: qo[a], contextType: Uo[a] });
+      n({ id: r.id, kind: a === "looseUseCases" ? o(r, c) : c, label: r.name || r.id, renameType: jo[a], contextType: qo[a] });
   for (const a of e.aggregates ?? []) {
     const c = i.get(a.id);
     c && a.boundedContextId && (c.ownerId = a.boundedContextId);
   }
   for (const a of e.boundedContexts ?? [])
-    for (const { field: c, kind: r } of kv)
+    for (const { field: c, kind: r } of $v)
       for (const g of a[c] ?? [])
-        n({ id: g.id, kind: c === "useCases" ? o(g, r) : r, label: g.name || g.id, ownerId: a.id, renameType: qo[c], contextType: Uo[c] });
+        n({ id: g.id, kind: c === "useCases" ? o(g, r) : r, label: g.name || g.id, ownerId: a.id, renameType: jo[c], contextType: qo[c] });
   for (const a of e.unownedElements ?? []) {
-    const c = Cv[a.type];
-    c && n({ id: a.id, kind: c, label: a.name || a.id, renameType: qo[a.type], contextType: Uo[a.type] });
+    const c = Av[a.type];
+    c && n({ id: a.id, kind: c, label: a.name || a.id, renameType: jo[a.type], contextType: qo[a.type] });
   }
   for (const a of e.apis ?? [])
     for (const c of a.operations ?? []) n({ id: c.id, kind: "api-operation", label: c.name || c.id, ownerId: a.id });
   for (const a of e.archimateElements ?? [])
     n({ id: a.id, kind: `am:${a.concept}`, label: a.name || a.id, renameType: "archimate-element" });
-  for (const a of e.looseElements ?? []) n({ id: a.id, kind: bv[a.elementType] ?? a.elementType, label: a.name || a.id, renameType: a.elementType, loose: !0 });
+  for (const a of e.looseElements ?? []) n({ id: a.id, kind: Cv[a.elementType] ?? a.elementType, label: a.name || a.id, renameType: a.elementType, loose: !0 });
   const s = [...i.values()];
-  return hr.set(e, s), s;
+  return vr.set(e, s), s;
 }
-function Sv(e) {
+function Ev(e) {
   if (!e.loose)
     return e.kind === "policy" ? "policy" : e.renameType;
 }
@@ -23582,7 +23619,7 @@ const jn = {
   notification: "am-event",
   process: "process",
   // ArchiMate elements with no modux concept: `am:<Concept>` → its type icon.
-  ...Object.fromEntries(Is.map((e) => [mc(e.concept), e.symbol]))
+  ...Object.fromEntries(bs.map((e) => [fc(e.concept), e.symbol]))
 }, Ut = (e, t, i, n, o, s, a, c, r = {}) => ({
   id: e,
   label: t,
@@ -23595,7 +23632,7 @@ const jn = {
   fill: ft[n].fill,
   stroke: ft[n].stroke,
   ...r
-}), $v = {
+}), _v = {
   nodes: [
     Ut(
       "ctx-ventas",
@@ -23676,70 +23713,70 @@ const jn = {
       label: "notifica"
     }
   ]
-}, Av = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationComponent: ["flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ev = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, _v = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, zv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Mv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Pv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Tv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ov = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Bv = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["composition", "aggregation", "association", "realization", "specialization"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Dv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["composition", "aggregation", "influence", "association", "specialization"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Rv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, Nv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "aggregation", "association", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, Lv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Fv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Uv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, qv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, jv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["composition", "aggregation", "association", "specialization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "specialization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Gv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Vv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, Hv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Wv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "association", "triggering", "serving"], WorkPackage: ["association"] }, Kv = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "realization", "triggering", "serving"], Facility: ["flow", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Yv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["composition", "aggregation", "influence", "association", "specialization"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["composition", "aggregation", "influence", "association", "specialization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Xv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["composition", "aggregation", "association", "specialization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "specialization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Jv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "association", "triggering", "serving"], WorkPackage: ["association"] }, Qv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association", "realization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["composition", "aggregation", "association", "specialization"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Zv = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association", "realization"], BusinessCollaboration: ["association", "realization"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association", "realization"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association", "realization"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["composition", "aggregation", "association", "specialization"], Device: ["association", "realization"], DistributionNetwork: ["association", "realization"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association", "realization"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association", "realization"], Material: ["association", "realization"], Meaning: ["influence", "association"], Node: ["association", "realization"], Outcome: ["influence", "association", "realization"], Path: ["association", "realization"], Plateau: ["association", "realization"], Principle: ["influence", "association", "realization"], Product: ["association", "realization"], Relationship: ["association"], Representation: ["association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association", "realization"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, ew = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, tw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, iw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["composition", "aggregation", "influence", "association", "specialization"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, nw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, ow = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, sw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["association"], Equipment: ["association"], Facility: ["association"], Gap: ["composition", "aggregation", "association", "specialization"], Goal: ["association"], Grouping: ["composition", "aggregation", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["association"], Node: ["association"], Outcome: ["association"], Path: ["association"], Plateau: ["association"], Principle: ["association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["association"], Resource: ["association"], Stakeholder: ["association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["association"], ValueStream: ["association"], WorkPackage: ["association"] }, aw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["composition", "aggregation", "influence", "association", "specialization"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, rw = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "assignment", "association", "realization", "specialization"], Assessment: ["composition", "aggregation", "influence", "association", "specialization"], BusinessActor: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association", "realization", "specialization"], BusinessProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Capability: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Constraint: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Contract: ["access", "composition", "aggregation", "association", "realization", "specialization"], CourseOfAction: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], DataObject: ["access", "composition", "aggregation", "association", "realization", "specialization"], Deliverable: ["access", "composition", "aggregation", "association", "realization", "specialization"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Driver: ["composition", "aggregation", "influence", "association", "specialization"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Gap: ["composition", "aggregation", "association", "specialization"], Goal: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Material: ["access", "composition", "aggregation", "assignment", "association", "realization", "specialization"], Meaning: ["composition", "aggregation", "influence", "association", "specialization"], Node: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Outcome: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Path: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Plateau: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering"], Principle: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Product: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Relationship: ["composition", "aggregation", "association"], Representation: ["access", "composition", "aggregation", "association", "realization", "specialization"], Requirement: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Resource: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Stakeholder: ["composition", "aggregation", "assignment", "influence", "association", "realization", "specialization"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Value: ["composition", "aggregation", "influence", "association", "specialization"], ValueStream: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], WorkPackage: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering"] }, cw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["access", "association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "specialization", "triggering"], ImplementationEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["flow", "association", "triggering"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["flow", "association", "triggering"] }, lw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association", "realization"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["flow", "assignment", "association", "realization", "triggering", "serving"], CommunicationNetwork: ["flow", "association", "realization", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association", "realization"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["access", "association", "realization"], Deliverable: ["access", "association", "realization"], Device: ["flow", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "realization", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "assignment", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "flow", "assignment", "influence", "association", "realization", "triggering", "serving"], ImplementationEvent: ["flow", "assignment", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "realization", "triggering", "serving"], Material: ["access", "assignment", "association", "realization"], Meaning: ["influence", "association"], Node: ["flow", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["flow", "association", "realization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "realization", "triggering", "serving"], Relationship: [], Representation: ["access", "association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "realization", "triggering", "serving"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["flow", "assignment", "association", "realization", "triggering", "serving"], WorkPackage: ["flow", "assignment", "association", "triggering"] }, dw = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "assignment", "association"], Assessment: ["composition", "aggregation", "influence", "association"], BusinessActor: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association"], BusinessProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Capability: ["composition", "aggregation", "association", "realization"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Constraint: ["composition", "aggregation", "influence", "association", "realization"], Contract: ["access", "composition", "aggregation", "association"], CourseOfAction: ["composition", "aggregation", "association", "realization"], DataObject: ["access", "composition", "aggregation", "association"], Deliverable: ["composition", "aggregation", "association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Driver: ["composition", "aggregation", "influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Gap: ["composition", "aggregation", "association"], Goal: ["composition", "aggregation", "influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["composition", "aggregation", "assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Material: ["access", "composition", "aggregation", "assignment", "association"], Meaning: ["composition", "aggregation", "influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["composition", "aggregation", "influence", "association", "realization"], Path: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Plateau: ["composition", "aggregation", "association"], Principle: ["composition", "aggregation", "influence", "association", "realization"], Product: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Relationship: ["composition", "aggregation", "association"], Representation: ["access", "composition", "aggregation", "association"], Requirement: ["composition", "aggregation", "influence", "association", "realization"], Resource: ["composition", "aggregation", "association", "realization"], Stakeholder: ["composition", "aggregation", "assignment", "influence", "association", "realization"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Value: ["composition", "aggregation", "influence", "association"], ValueStream: ["composition", "aggregation", "association", "realization"], WorkPackage: ["composition", "aggregation", "assignment", "association"] }, gw = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["association"], Device: ["association", "realization"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["composition", "aggregation", "association", "realization", "specialization"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, pw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["composition", "aggregation", "influence", "association", "specialization"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, uw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, mw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["composition", "aggregation", "influence", "association", "specialization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, fw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "aggregation", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, hw = { ApplicationCollaboration: ["composition", "aggregation", "association", "realization"], ApplicationComponent: ["composition", "aggregation", "association", "realization"], ApplicationEvent: ["composition", "aggregation", "association", "realization"], ApplicationFunction: ["composition", "aggregation", "association", "realization"], ApplicationInteraction: ["composition", "aggregation", "association", "realization"], ApplicationInterface: ["composition", "aggregation", "association", "realization"], ApplicationProcess: ["composition", "aggregation", "association", "realization"], ApplicationService: ["composition", "aggregation", "association", "realization"], Artifact: ["composition", "aggregation", "association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["composition", "aggregation", "association", "realization"], BusinessCollaboration: ["composition", "aggregation", "association", "realization"], BusinessEvent: ["composition", "aggregation", "association", "realization"], BusinessFunction: ["composition", "aggregation", "association", "realization"], BusinessInteraction: ["composition", "aggregation", "association", "realization"], BusinessInterface: ["composition", "aggregation", "association", "realization"], BusinessObject: ["composition", "aggregation", "association", "realization"], BusinessProcess: ["composition", "aggregation", "association", "realization"], BusinessRole: ["composition", "aggregation", "association", "realization"], BusinessService: ["composition", "aggregation", "association", "realization"], Capability: ["composition", "aggregation", "association", "realization"], CommunicationNetwork: ["composition", "aggregation", "association", "realization"], Constraint: ["composition", "aggregation", "influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "realization"], CourseOfAction: ["composition", "aggregation", "association", "realization"], DataObject: ["composition", "aggregation", "association", "realization"], Deliverable: ["access", "association"], Device: ["composition", "aggregation", "association", "realization"], DistributionNetwork: ["composition", "aggregation", "association", "realization"], Driver: ["influence", "association"], Equipment: ["composition", "aggregation", "association", "realization"], Facility: ["composition", "aggregation", "association", "realization"], Gap: ["association"], Goal: ["composition", "aggregation", "influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering"], ImplementationEvent: ["flow", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "aggregation", "association", "realization"], Material: ["composition", "aggregation", "association", "realization"], Meaning: ["influence", "association"], Node: ["composition", "aggregation", "association", "realization"], Outcome: ["composition", "aggregation", "influence", "association", "realization"], Path: ["composition", "aggregation", "association", "realization"], Plateau: ["composition", "flow", "aggregation", "association", "specialization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["composition", "aggregation", "association", "realization"], Relationship: ["composition", "aggregation", "association"], Representation: ["composition", "aggregation", "association", "realization"], Requirement: ["composition", "aggregation", "influence", "association", "realization"], Resource: ["composition", "aggregation", "association", "realization"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["composition", "aggregation", "association", "realization"], TechnologyCollaboration: ["composition", "aggregation", "association", "realization"], TechnologyEvent: ["composition", "aggregation", "association", "realization"], TechnologyFunction: ["composition", "aggregation", "association", "realization"], TechnologyInteraction: ["composition", "aggregation", "association", "realization"], TechnologyInterface: ["composition", "aggregation", "association", "realization"], TechnologyProcess: ["composition", "aggregation", "association", "realization"], TechnologyService: ["composition", "aggregation", "association", "realization"], Value: ["influence", "association"], ValueStream: ["composition", "aggregation", "association", "realization"], WorkPackage: ["flow", "association", "triggering"] }, vw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["composition", "aggregation", "influence", "association", "specialization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, ww = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "composition", "aggregation", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "composition", "aggregation", "association"], Deliverable: ["association"], Device: ["flow", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "realization", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "composition", "aggregation", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "composition", "aggregation", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "association", "realization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, yw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["association"], Grouping: ["association"], ImplementationEvent: ["association"], Junction: [], Location: ["association"], Material: ["association"], Meaning: ["association"], Node: ["association"], Outcome: ["association"], Path: ["association"], Plateau: ["association"], Principle: ["association"], Product: ["association"], Relationship: [], Representation: ["association"], Requirement: ["association"], Resource: ["association"], Stakeholder: ["association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["association"], ValueStream: ["association"], WorkPackage: ["association"] }, Iw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association", "realization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["composition", "aggregation", "association", "specialization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, bw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["composition", "aggregation", "influence", "association", "specialization"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["composition", "aggregation", "influence", "association", "specialization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, xw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "assignment", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "assignment", "association", "triggering", "serving"], WorkPackage: ["association"] }, kw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["composition", "aggregation", "influence", "association", "specialization"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Cw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Sw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, $w = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Aw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ew = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, _w = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, zw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Mw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Pw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["composition", "aggregation", "influence", "association", "specialization"], ValueStream: ["association"], WorkPackage: ["association"] }, Tw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], WorkPackage: ["association"] }, Ow = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association", "realization"], BusinessCollaboration: ["association", "realization"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association", "realization"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association", "realization"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["access", "association", "realization"], Device: ["association", "realization"], DistributionNetwork: ["association", "realization"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association", "realization"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering"], ImplementationEvent: ["flow", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association", "realization"], Material: ["association", "realization"], Meaning: ["influence", "association"], Node: ["association", "realization"], Outcome: ["influence", "association", "realization"], Path: ["association", "realization"], Plateau: ["flow", "association", "realization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["association", "realization"], Relationship: ["association"], Representation: ["association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association", "realization"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["composition", "flow", "aggregation", "association", "specialization", "triggering"] }, Bw = {
-  ApplicationCollaboration: Av,
-  ApplicationComponent: Ev,
-  ApplicationEvent: _v,
-  ApplicationFunction: zv,
-  ApplicationInteraction: Mv,
-  ApplicationInterface: Pv,
-  ApplicationProcess: Tv,
-  ApplicationService: Ov,
-  Artifact: Bv,
-  Assessment: Dv,
-  BusinessActor: Rv,
-  BusinessCollaboration: Nv,
-  BusinessEvent: Lv,
-  BusinessFunction: Fv,
-  BusinessInteraction: Uv,
-  BusinessInterface: qv,
-  BusinessObject: jv,
-  BusinessProcess: Gv,
-  BusinessRole: Vv,
-  BusinessService: Hv,
-  Capability: Wv,
-  CommunicationNetwork: Kv,
-  Constraint: Yv,
-  Contract: Xv,
-  CourseOfAction: Jv,
-  DataObject: Qv,
-  Deliverable: Zv,
-  Device: ew,
-  DistributionNetwork: tw,
-  Driver: iw,
-  Equipment: nw,
-  Facility: ow,
-  Gap: sw,
-  Goal: aw,
-  Grouping: rw,
-  ImplementationEvent: cw,
-  Junction: lw,
-  Location: dw,
-  Material: gw,
-  Meaning: pw,
-  Node: uw,
-  Outcome: mw,
-  Path: fw,
-  Plateau: hw,
-  Principle: vw,
-  Product: ww,
-  Relationship: yw,
-  Representation: Iw,
-  Requirement: bw,
-  Resource: xw,
-  Stakeholder: kw,
-  SystemSoftware: Cw,
-  TechnologyCollaboration: Sw,
-  TechnologyEvent: $w,
-  TechnologyFunction: Aw,
-  TechnologyInteraction: Ew,
-  TechnologyInterface: _w,
-  TechnologyProcess: zw,
-  TechnologyService: Mw,
-  Value: Pw,
-  ValueStream: Tw,
-  WorkPackage: Ow
-}, Dw = {
+}, zv = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationComponent: ["flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Mv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Pv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Tv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ov = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Bv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Dv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Rv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Nv = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["composition", "aggregation", "association", "realization", "specialization"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Lv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["composition", "aggregation", "influence", "association", "specialization"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Fv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, Uv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "aggregation", "association", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, qv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, jv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Gv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Vv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Hv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["composition", "aggregation", "association", "specialization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "specialization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Wv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Kv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, Yv = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Xv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "association", "triggering", "serving"], WorkPackage: ["association"] }, Jv = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "realization", "triggering", "serving"], Facility: ["flow", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Qv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["composition", "aggregation", "influence", "association", "specialization"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["composition", "aggregation", "influence", "association", "specialization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Zv = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["composition", "aggregation", "association", "specialization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "specialization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, ew = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "association", "triggering", "serving"], WorkPackage: ["association"] }, tw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association", "realization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["composition", "aggregation", "association", "specialization"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, iw = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association", "realization"], BusinessCollaboration: ["association", "realization"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association", "realization"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association", "realization"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["composition", "aggregation", "association", "specialization"], Device: ["association", "realization"], DistributionNetwork: ["association", "realization"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association", "realization"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association", "realization"], Material: ["association", "realization"], Meaning: ["influence", "association"], Node: ["association", "realization"], Outcome: ["influence", "association", "realization"], Path: ["association", "realization"], Plateau: ["association", "realization"], Principle: ["influence", "association", "realization"], Product: ["association", "realization"], Relationship: ["association"], Representation: ["association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association", "realization"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, nw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, ow = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, sw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["composition", "aggregation", "influence", "association", "specialization"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, aw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, rw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, cw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["association"], Equipment: ["association"], Facility: ["association"], Gap: ["composition", "aggregation", "association", "specialization"], Goal: ["association"], Grouping: ["composition", "aggregation", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["association"], Node: ["association"], Outcome: ["association"], Path: ["association"], Plateau: ["association"], Principle: ["association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["association"], Resource: ["association"], Stakeholder: ["association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["association"], ValueStream: ["association"], WorkPackage: ["association"] }, lw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["composition", "aggregation", "influence", "association", "specialization"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, dw = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "assignment", "association", "realization", "specialization"], Assessment: ["composition", "aggregation", "influence", "association", "specialization"], BusinessActor: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association", "realization", "specialization"], BusinessProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Capability: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Constraint: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Contract: ["access", "composition", "aggregation", "association", "realization", "specialization"], CourseOfAction: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], DataObject: ["access", "composition", "aggregation", "association", "realization", "specialization"], Deliverable: ["access", "composition", "aggregation", "association", "realization", "specialization"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Driver: ["composition", "aggregation", "influence", "association", "specialization"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Gap: ["composition", "aggregation", "association", "specialization"], Goal: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Material: ["access", "composition", "aggregation", "assignment", "association", "realization", "specialization"], Meaning: ["composition", "aggregation", "influence", "association", "specialization"], Node: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Outcome: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Path: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Plateau: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering"], Principle: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Product: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Relationship: ["composition", "aggregation", "association"], Representation: ["access", "composition", "aggregation", "association", "realization", "specialization"], Requirement: ["composition", "aggregation", "influence", "association", "realization", "specialization"], Resource: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], Stakeholder: ["composition", "aggregation", "assignment", "influence", "association", "realization", "specialization"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "realization", "specialization", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], Value: ["composition", "aggregation", "influence", "association", "specialization"], ValueStream: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], WorkPackage: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering"] }, gw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["access", "association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "specialization", "triggering"], ImplementationEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["flow", "association", "triggering"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["flow", "association", "triggering"] }, pw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association", "realization"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["flow", "assignment", "association", "realization", "triggering", "serving"], CommunicationNetwork: ["flow", "association", "realization", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association", "realization"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["access", "association", "realization"], Deliverable: ["access", "association", "realization"], Device: ["flow", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "realization", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "assignment", "association", "realization", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "flow", "assignment", "influence", "association", "realization", "triggering", "serving"], ImplementationEvent: ["flow", "assignment", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "realization", "triggering", "serving"], Material: ["access", "assignment", "association", "realization"], Meaning: ["influence", "association"], Node: ["flow", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "realization", "triggering", "serving"], Plateau: ["flow", "association", "realization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "realization", "triggering", "serving"], Relationship: [], Representation: ["access", "association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "realization", "triggering", "serving"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "realization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["flow", "assignment", "association", "realization", "triggering", "serving"], WorkPackage: ["flow", "assignment", "association", "triggering"] }, uw = { ApplicationCollaboration: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationComponent: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationInterface: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], ApplicationProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "assignment", "association"], Assessment: ["composition", "aggregation", "influence", "association"], BusinessActor: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessCollaboration: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association"], BusinessProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Capability: ["composition", "aggregation", "association", "realization"], CommunicationNetwork: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Constraint: ["composition", "aggregation", "influence", "association", "realization"], Contract: ["access", "composition", "aggregation", "association"], CourseOfAction: ["composition", "aggregation", "association", "realization"], DataObject: ["access", "composition", "aggregation", "association"], Deliverable: ["composition", "aggregation", "association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Driver: ["composition", "aggregation", "influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Gap: ["composition", "aggregation", "association"], Goal: ["composition", "aggregation", "influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["composition", "aggregation", "assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Material: ["access", "composition", "aggregation", "assignment", "association"], Meaning: ["composition", "aggregation", "influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Outcome: ["composition", "aggregation", "influence", "association", "realization"], Path: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Plateau: ["composition", "aggregation", "association"], Principle: ["composition", "aggregation", "influence", "association", "realization"], Product: ["composition", "flow", "aggregation", "association", "triggering", "serving"], Relationship: ["composition", "aggregation", "association"], Representation: ["access", "composition", "aggregation", "association"], Requirement: ["composition", "aggregation", "influence", "association", "realization"], Resource: ["composition", "aggregation", "association", "realization"], Stakeholder: ["composition", "aggregation", "assignment", "influence", "association", "realization"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Value: ["composition", "aggregation", "influence", "association"], ValueStream: ["composition", "aggregation", "association", "realization"], WorkPackage: ["composition", "aggregation", "assignment", "association"] }, mw = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["association"], Device: ["association", "realization"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["composition", "aggregation", "association", "realization", "specialization"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, fw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["composition", "aggregation", "influence", "association", "specialization"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, hw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["composition", "flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["composition", "flow", "aggregation", "assignment", "association", "specialization", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, vw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["composition", "aggregation", "influence", "association", "specialization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, ww = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "aggregation", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, yw = { ApplicationCollaboration: ["composition", "aggregation", "association", "realization"], ApplicationComponent: ["composition", "aggregation", "association", "realization"], ApplicationEvent: ["composition", "aggregation", "association", "realization"], ApplicationFunction: ["composition", "aggregation", "association", "realization"], ApplicationInteraction: ["composition", "aggregation", "association", "realization"], ApplicationInterface: ["composition", "aggregation", "association", "realization"], ApplicationProcess: ["composition", "aggregation", "association", "realization"], ApplicationService: ["composition", "aggregation", "association", "realization"], Artifact: ["composition", "aggregation", "association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["composition", "aggregation", "association", "realization"], BusinessCollaboration: ["composition", "aggregation", "association", "realization"], BusinessEvent: ["composition", "aggregation", "association", "realization"], BusinessFunction: ["composition", "aggregation", "association", "realization"], BusinessInteraction: ["composition", "aggregation", "association", "realization"], BusinessInterface: ["composition", "aggregation", "association", "realization"], BusinessObject: ["composition", "aggregation", "association", "realization"], BusinessProcess: ["composition", "aggregation", "association", "realization"], BusinessRole: ["composition", "aggregation", "association", "realization"], BusinessService: ["composition", "aggregation", "association", "realization"], Capability: ["composition", "aggregation", "association", "realization"], CommunicationNetwork: ["composition", "aggregation", "association", "realization"], Constraint: ["composition", "aggregation", "influence", "association", "realization"], Contract: ["composition", "aggregation", "association", "realization"], CourseOfAction: ["composition", "aggregation", "association", "realization"], DataObject: ["composition", "aggregation", "association", "realization"], Deliverable: ["access", "association"], Device: ["composition", "aggregation", "association", "realization"], DistributionNetwork: ["composition", "aggregation", "association", "realization"], Driver: ["influence", "association"], Equipment: ["composition", "aggregation", "association", "realization"], Facility: ["composition", "aggregation", "association", "realization"], Gap: ["association"], Goal: ["composition", "aggregation", "influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering"], ImplementationEvent: ["flow", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["composition", "aggregation", "association", "realization"], Material: ["composition", "aggregation", "association", "realization"], Meaning: ["influence", "association"], Node: ["composition", "aggregation", "association", "realization"], Outcome: ["composition", "aggregation", "influence", "association", "realization"], Path: ["composition", "aggregation", "association", "realization"], Plateau: ["composition", "flow", "aggregation", "association", "specialization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["composition", "aggregation", "association", "realization"], Relationship: ["composition", "aggregation", "association"], Representation: ["composition", "aggregation", "association", "realization"], Requirement: ["composition", "aggregation", "influence", "association", "realization"], Resource: ["composition", "aggregation", "association", "realization"], Stakeholder: ["assignment", "influence", "association", "realization"], SystemSoftware: ["composition", "aggregation", "association", "realization"], TechnologyCollaboration: ["composition", "aggregation", "association", "realization"], TechnologyEvent: ["composition", "aggregation", "association", "realization"], TechnologyFunction: ["composition", "aggregation", "association", "realization"], TechnologyInteraction: ["composition", "aggregation", "association", "realization"], TechnologyInterface: ["composition", "aggregation", "association", "realization"], TechnologyProcess: ["composition", "aggregation", "association", "realization"], TechnologyService: ["composition", "aggregation", "association", "realization"], Value: ["influence", "association"], ValueStream: ["composition", "aggregation", "association", "realization"], WorkPackage: ["flow", "association", "triggering"] }, Iw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["composition", "aggregation", "influence", "association", "specialization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, bw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Artifact: ["access", "composition", "aggregation", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "composition", "aggregation", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "composition", "aggregation", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "composition", "aggregation", "association"], Deliverable: ["association"], Device: ["flow", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "realization", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "composition", "aggregation", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "composition", "aggregation", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "realization", "triggering", "serving"], TechnologyInterface: ["flow", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "association", "realization", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, xw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["association"], Grouping: ["association"], ImplementationEvent: ["association"], Junction: [], Location: ["association"], Material: ["association"], Meaning: ["association"], Node: ["association"], Outcome: ["association"], Path: ["association"], Plateau: ["association"], Principle: ["association"], Product: ["association"], Relationship: [], Representation: ["association"], Requirement: ["association"], Resource: ["association"], Stakeholder: ["association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["association"], ValueStream: ["association"], WorkPackage: ["association"] }, kw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association", "realization"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association", "realization"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["composition", "aggregation", "association", "specialization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Cw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["composition", "aggregation", "influence", "association", "specialization"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "aggregation", "influence", "association", "realization", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["composition", "aggregation", "influence", "association", "specialization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Sw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "assignment", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["flow", "assignment", "association", "triggering", "serving"], WorkPackage: ["association"] }, $w = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["composition", "aggregation", "influence", "association", "specialization"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, Aw = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["composition", "flow", "aggregation", "assignment", "association", "realization", "specialization", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ew = { ApplicationCollaboration: ["flow", "association", "realization", "triggering", "serving"], ApplicationComponent: ["flow", "association", "realization", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "assignment", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "assignment", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "assignment", "association", "triggering", "serving"], BusinessEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "assignment", "association", "triggering", "serving"], BusinessService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], Facility: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["assignment", "association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "assignment", "association"], Meaning: ["influence", "association"], Node: ["flow", "aggregation", "assignment", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["assignment", "influence", "association"], SystemSoftware: ["flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyCollaboration: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyEvent: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyFunction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInteraction: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "assignment", "association", "realization", "triggering", "serving"], TechnologyProcess: ["flow", "assignment", "association", "realization", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["assignment", "association"] }, _w = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "realization", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "realization", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "triggering", "serving"], Capability: ["association"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association"], WorkPackage: ["association"] }, zw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Mw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Pw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "realization", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "realization", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["flow", "assignment", "association", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Tw = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "realization", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "realization", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "realization", "triggering", "serving"], BusinessInteraction: ["flow", "association", "realization", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "realization", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInteraction: ["composition", "flow", "aggregation", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], TechnologyService: ["flow", "association", "realization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Ow = { ApplicationCollaboration: ["flow", "association", "triggering", "serving"], ApplicationComponent: ["flow", "association", "triggering", "serving"], ApplicationEvent: ["flow", "association", "triggering", "serving"], ApplicationFunction: ["flow", "association", "triggering", "serving"], ApplicationInteraction: ["flow", "association", "triggering", "serving"], ApplicationInterface: ["flow", "association", "triggering", "serving"], ApplicationProcess: ["flow", "association", "triggering", "serving"], ApplicationService: ["flow", "association", "realization", "triggering", "serving"], Artifact: ["access", "association"], Assessment: ["influence", "association"], BusinessActor: ["flow", "association", "triggering", "serving"], BusinessCollaboration: ["flow", "association", "triggering", "serving"], BusinessEvent: ["flow", "association", "triggering", "serving"], BusinessFunction: ["flow", "association", "triggering", "serving"], BusinessInteraction: ["flow", "association", "triggering", "serving"], BusinessInterface: ["flow", "association", "triggering", "serving"], BusinessObject: ["access", "association"], BusinessProcess: ["flow", "association", "triggering", "serving"], BusinessRole: ["flow", "association", "triggering", "serving"], BusinessService: ["flow", "association", "realization", "triggering", "serving"], Capability: ["association", "realization"], CommunicationNetwork: ["flow", "association", "triggering", "serving"], Constraint: ["influence", "association", "realization"], Contract: ["access", "association"], CourseOfAction: ["association", "realization"], DataObject: ["access", "association"], Deliverable: ["association"], Device: ["flow", "association", "triggering", "serving"], DistributionNetwork: ["flow", "association", "triggering", "serving"], Driver: ["influence", "association"], Equipment: ["flow", "association", "triggering", "serving"], Facility: ["flow", "association", "triggering", "serving"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["flow", "association", "triggering", "serving"], Material: ["access", "association"], Meaning: ["influence", "association"], Node: ["flow", "association", "triggering", "serving"], Outcome: ["influence", "association", "realization"], Path: ["flow", "association", "triggering", "serving"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["flow", "association", "triggering", "serving"], Relationship: ["association"], Representation: ["access", "association"], Requirement: ["influence", "association", "realization"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["flow", "association", "triggering", "serving"], TechnologyCollaboration: ["flow", "association", "triggering", "serving"], TechnologyEvent: ["flow", "association", "triggering", "serving"], TechnologyFunction: ["flow", "association", "triggering", "serving"], TechnologyInteraction: ["flow", "association", "triggering", "serving"], TechnologyInterface: ["flow", "association", "triggering", "serving"], TechnologyProcess: ["flow", "association", "triggering", "serving"], TechnologyService: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["association"] }, Bw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["association"], CommunicationNetwork: ["association"], Constraint: ["influence", "association"], Contract: ["association"], CourseOfAction: ["association"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association"], Grouping: ["composition", "aggregation", "influence", "association", "specialization"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association"], Resource: ["association"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["composition", "aggregation", "influence", "association", "specialization"], ValueStream: ["association"], WorkPackage: ["association"] }, Dw = { ApplicationCollaboration: ["association"], ApplicationComponent: ["association"], ApplicationEvent: ["association"], ApplicationFunction: ["association"], ApplicationInteraction: ["association"], ApplicationInterface: ["association"], ApplicationProcess: ["association"], ApplicationService: ["association"], Artifact: ["association"], Assessment: ["influence", "association"], BusinessActor: ["association"], BusinessCollaboration: ["association"], BusinessEvent: ["association"], BusinessFunction: ["association"], BusinessInteraction: ["association"], BusinessInterface: ["association"], BusinessObject: ["association"], BusinessProcess: ["association"], BusinessRole: ["association"], BusinessService: ["association"], Capability: ["flow", "association", "triggering", "serving"], CommunicationNetwork: ["association"], Constraint: ["influence", "association", "realization"], Contract: ["association"], CourseOfAction: ["flow", "association", "realization", "triggering", "serving"], DataObject: ["association"], Deliverable: ["association"], Device: ["association"], DistributionNetwork: ["association"], Driver: ["influence", "association"], Equipment: ["association"], Facility: ["association"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering", "serving"], ImplementationEvent: ["association"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association"], Material: ["association"], Meaning: ["influence", "association"], Node: ["association"], Outcome: ["influence", "association", "realization"], Path: ["association"], Plateau: ["association"], Principle: ["influence", "association", "realization"], Product: ["association"], Relationship: ["association"], Representation: ["association"], Requirement: ["influence", "association", "realization"], Resource: ["flow", "association", "triggering", "serving"], Stakeholder: ["influence", "association"], SystemSoftware: ["association"], TechnologyCollaboration: ["association"], TechnologyEvent: ["association"], TechnologyFunction: ["association"], TechnologyInteraction: ["association"], TechnologyInterface: ["association"], TechnologyProcess: ["association"], TechnologyService: ["association"], Value: ["influence", "association"], ValueStream: ["composition", "flow", "aggregation", "association", "specialization", "triggering", "serving"], WorkPackage: ["association"] }, Rw = { ApplicationCollaboration: ["association", "realization"], ApplicationComponent: ["association", "realization"], ApplicationEvent: ["association", "realization"], ApplicationFunction: ["association", "realization"], ApplicationInteraction: ["association", "realization"], ApplicationInterface: ["association", "realization"], ApplicationProcess: ["association", "realization"], ApplicationService: ["association", "realization"], Artifact: ["association", "realization"], Assessment: ["influence", "association"], BusinessActor: ["association", "realization"], BusinessCollaboration: ["association", "realization"], BusinessEvent: ["association", "realization"], BusinessFunction: ["association", "realization"], BusinessInteraction: ["association", "realization"], BusinessInterface: ["association", "realization"], BusinessObject: ["association", "realization"], BusinessProcess: ["association", "realization"], BusinessRole: ["association", "realization"], BusinessService: ["association", "realization"], Capability: ["association", "realization"], CommunicationNetwork: ["association", "realization"], Constraint: ["influence", "association", "realization"], Contract: ["association", "realization"], CourseOfAction: ["association", "realization"], DataObject: ["association", "realization"], Deliverable: ["access", "association", "realization"], Device: ["association", "realization"], DistributionNetwork: ["association", "realization"], Driver: ["influence", "association"], Equipment: ["association", "realization"], Facility: ["association", "realization"], Gap: ["association"], Goal: ["influence", "association", "realization"], Grouping: ["access", "composition", "flow", "aggregation", "influence", "association", "realization", "specialization", "triggering"], ImplementationEvent: ["flow", "association", "triggering"], Junction: ["access", "composition", "flow", "aggregation", "assignment", "influence", "association", "realization", "specialization", "triggering", "serving"], Location: ["association", "realization"], Material: ["association", "realization"], Meaning: ["influence", "association"], Node: ["association", "realization"], Outcome: ["influence", "association", "realization"], Path: ["association", "realization"], Plateau: ["flow", "association", "realization", "triggering"], Principle: ["influence", "association", "realization"], Product: ["association", "realization"], Relationship: ["association"], Representation: ["association", "realization"], Requirement: ["influence", "association", "realization"], Resource: ["association", "realization"], Stakeholder: ["influence", "association", "realization"], SystemSoftware: ["association", "realization"], TechnologyCollaboration: ["association", "realization"], TechnologyEvent: ["association", "realization"], TechnologyFunction: ["association", "realization"], TechnologyInteraction: ["association", "realization"], TechnologyInterface: ["association", "realization"], TechnologyProcess: ["association", "realization"], TechnologyService: ["association", "realization"], Value: ["influence", "association"], ValueStream: ["association", "realization"], WorkPackage: ["composition", "flow", "aggregation", "association", "specialization", "triggering"] }, Nw = {
+  ApplicationCollaboration: zv,
+  ApplicationComponent: Mv,
+  ApplicationEvent: Pv,
+  ApplicationFunction: Tv,
+  ApplicationInteraction: Ov,
+  ApplicationInterface: Bv,
+  ApplicationProcess: Dv,
+  ApplicationService: Rv,
+  Artifact: Nv,
+  Assessment: Lv,
+  BusinessActor: Fv,
+  BusinessCollaboration: Uv,
+  BusinessEvent: qv,
+  BusinessFunction: jv,
+  BusinessInteraction: Gv,
+  BusinessInterface: Vv,
+  BusinessObject: Hv,
+  BusinessProcess: Wv,
+  BusinessRole: Kv,
+  BusinessService: Yv,
+  Capability: Xv,
+  CommunicationNetwork: Jv,
+  Constraint: Qv,
+  Contract: Zv,
+  CourseOfAction: ew,
+  DataObject: tw,
+  Deliverable: iw,
+  Device: nw,
+  DistributionNetwork: ow,
+  Driver: sw,
+  Equipment: aw,
+  Facility: rw,
+  Gap: cw,
+  Goal: lw,
+  Grouping: dw,
+  ImplementationEvent: gw,
+  Junction: pw,
+  Location: uw,
+  Material: mw,
+  Meaning: fw,
+  Node: hw,
+  Outcome: vw,
+  Path: ww,
+  Plateau: yw,
+  Principle: Iw,
+  Product: bw,
+  Relationship: xw,
+  Representation: kw,
+  Requirement: Cw,
+  Resource: Sw,
+  Stakeholder: $w,
+  SystemSoftware: Aw,
+  TechnologyCollaboration: Ew,
+  TechnologyEvent: _w,
+  TechnologyFunction: zw,
+  TechnologyInteraction: Mw,
+  TechnologyInterface: Pw,
+  TechnologyProcess: Tw,
+  TechnologyService: Ow,
+  Value: Bw,
+  ValueStream: Dw,
+  WorkPackage: Rw
+}, Lw = {
   // Estratégico / contexto
   component: "ApplicationComponent",
   // bounded context / system
@@ -23792,7 +23829,7 @@ const jn = {
   model: "DataObject",
   notification: "ApplicationEvent",
   process: "BusinessProcess"
-}, Rw = Bw, Bn = {
+}, Fw = Nw, Bn = {
   composition: { markerStart: "diamond" },
   aggregation: { markerStart: "diamond-hollow" },
   assignment: { markerStart: "ball", markerEnd: "arrow" },
@@ -23804,7 +23841,7 @@ const jn = {
   flow: { markerEnd: "arrow", dashed: !0, dashArray: "6 3" },
   specialization: { markerEnd: "hollow-triangle" },
   association: {}
-}, Nw = {
+}, Uw = {
   composition: "archi.relation.composition",
   aggregation: "archi.relation.aggregation",
   assignment: "archi.relation.assignment",
@@ -23818,10 +23855,10 @@ const jn = {
   association: "archi.relation.association"
 };
 function mt(e) {
-  const t = Nw[e];
+  const t = Uw[e];
   return t ? l(t) : e;
 }
-const vr = [
+const wr = [
   "composition",
   "aggregation",
   "assignment",
@@ -23834,27 +23871,27 @@ const vr = [
   "specialization",
   "association"
 ];
-function wr(e) {
-  return Dw[e] ?? (e.startsWith("am:") ? e.slice(3) : void 0);
+function yr(e) {
+  return Lw[e] ?? (e.startsWith("am:") ? e.slice(3) : void 0);
 }
-function oo(e, t) {
+function so(e, t) {
   var o;
-  const i = wr(e), n = wr(t);
-  return !i || !n ? [] : ((o = Rw[i]) == null ? void 0 : o[n]) ?? [];
+  const i = yr(e), n = yr(t);
+  return !i || !n ? [] : ((o = Fw[i]) == null ? void 0 : o[n]) ?? [];
 }
-function Go(e, t) {
-  const i = oo(e, t).map((o) => ({ type: o, label: mt(o), reverse: !1 })), n = oo(t, e).filter((o) => !i.some((s) => s.type === o)).map((o) => ({ type: o, label: mt(o), reverse: !0 }));
+function Vo(e, t) {
+  const i = so(e, t).map((o) => ({ type: o, label: mt(o), reverse: !1 })), n = so(t, e).filter((o) => !i.some((s) => s.type === o)).map((o) => ({ type: o, label: mt(o), reverse: !0 }));
   return [...i, ...n];
 }
-function so(e, t, i) {
-  return oo(t, i).includes(e) ? "forward" : oo(i, t).includes(e) ? "reverse" : null;
+function ao(e, t, i) {
+  return so(t, i).includes(e) ? "forward" : so(i, t).includes(e) ? "reverse" : null;
 }
-var Lw = Object.defineProperty, Fw = Object.getOwnPropertyDescriptor, He = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? Fw(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var qw = Object.defineProperty, jw = Object.getOwnPropertyDescriptor, He = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? jw(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && Lw(t, i, o), o;
+  return n && o && qw(t, i, o), o;
 };
-const Uw = [
+const Gw = [
   "strategic",
   "domain",
   "behavior",
@@ -23874,7 +23911,7 @@ const Uw = [
   "am-strategy",
   "am-implementation",
   "am-other"
-], yr = {
+], Ir = {
   strategic: "archi.group.strategic",
   domain: "archi.group.domain",
   behavior: "archi.group.behavior",
@@ -23934,12 +23971,12 @@ const Uw = [
   { kind: "scheduler", defaultName: "Scheduler", layer: "tech", w: Me, h: Pe, group: "modules" },
   { kind: "junction", defaultName: "Junction", layer: "behavior", w: 16, h: 16, group: "other" }
 ];
-for (const e of Is)
-  Ji.push({ kind: mc(e.concept), defaultName: e.es, layer: `am-${e.layer}`, w: Me, h: Pe, group: `am-${e.layer}` });
-const Ir = [
+for (const e of bs)
+  Ji.push({ kind: fc(e.concept), defaultName: e.es, layer: `am-${e.layer}`, w: Me, h: Pe, group: `am-${e.layer}` });
+const br = [
   { kind: "group", defaultName: "Grupo", layer: "context", w: 240, h: 150, container: !0, group: "extras" },
   { kind: "note", defaultName: "Nota", layer: "event", w: Me, h: Pe, group: "extras" }
-], Uc = {
+], qc = {
   component: "archi.element.context",
   aggregate: "archi.element.aggregate",
   entity: "archi.element.entity",
@@ -23981,11 +24018,11 @@ const Ir = [
   note: "archi.element.note"
 };
 function Et(e) {
-  if (zi(e.kind)) return fc(e.kind, Gi());
-  const t = Uc[e.kind];
+  if (zi(e.kind)) return hc(e.kind, Gi());
+  const t = qc[e.kind];
   return t ? l(t) : e.defaultName;
 }
-const qw = {
+const Vw = {
   component: "context",
   area: "context",
   system: "context",
@@ -24025,10 +24062,10 @@ const qw = {
   scheduler: "tech"
 };
 function qt(e) {
-  const t = bs(e);
-  return t ? `am-${t.layer}` : qw[e] ?? "domain";
+  const t = xs(e);
+  return t ? `am-${t.layer}` : Vw[e] ?? "domain";
 }
-const br = {
+const xr = {
   system: (e, t) => ({ kind: "add-system", id: e, name: t }),
   component: (e, t) => ({ kind: "add-boundedContext", id: e, name: t, subdomainType: "GENERIC" }),
   aggregate: (e, t) => ({ kind: "add-aggregate", id: e, name: t }),
@@ -24062,8 +24099,8 @@ const br = {
   invariant: (e, t) => ({ kind: "add-loose-element", id: e, name: t, elementType: "invariant" }),
   "read-model": (e, t) => ({ kind: "add-loose-element", id: e, name: t, elementType: "read-model" }),
   "integration-event": (e, t) => ({ kind: "add-loose-element", id: e, name: t, elementType: "integration-event" })
-}, jw = {
-  ...Uc,
+}, Hw = {
+  ...qc,
   deployment: "archi.kind.deployment",
   service: "archi.kind.domainService",
   "query-service": "archi.kind.queryService",
@@ -24077,25 +24114,25 @@ const br = {
   process: "archi.kind.process"
 };
 function Dn(e) {
-  if (zi(e)) return fc(e, Gi());
-  const t = jw[e];
+  if (zi(e)) return hc(e, Gi());
+  const t = Hw[e];
   return t ? l(t) : e;
 }
-const Gw = {
+const Ww = {
   aggregate: "aggregates",
   usecase: "useCases",
   policy: "useCases",
   event: "domainEvents",
   scheduler: "scheduledTriggers"
-}, Vw = ["string", "integer", "number", "money", "bool", "date", "time", "dateTime"];
-function Vo(e, t, i) {
-  return t !== "person" && so(e, t, i) === "forward" ? "forward" : i !== "person" && so(e, i, t) === "forward" ? "reverse" : null;
+}, Kw = ["string", "integer", "number", "money", "bool", "date", "time", "dateTime"];
+function Ho(e, t, i) {
+  return t !== "person" && ao(e, t, i) === "forward" ? "forward" : i !== "person" && ao(e, i, t) === "forward" ? "reverse" : null;
 }
-function Hw(e) {
+function Yw(e) {
   const t = Ji.find((i) => i.kind === e);
   return t ? { w: t.w, h: t.h } : { w: Me, h: Pe };
 }
-const Ww = {
+const Xw = {
   component: "boundedContext",
   aggregate: "aggregate",
   entity: "entity",
@@ -24116,26 +24153,26 @@ const Ww = {
   event: "domain-event",
   policy: "use-case",
   scheduler: "scheduled-trigger"
-}, qc = "modux-archi-clipboard";
-let jc = null;
-function Kw(e) {
-  jc = e;
+}, jc = "modux-archi-clipboard";
+let Gc = null;
+function Jw(e) {
+  Gc = e;
   try {
-    localStorage.setItem(qc, JSON.stringify(e));
+    localStorage.setItem(jc, JSON.stringify(e));
   } catch {
   }
 }
-function Yw() {
+function Qw() {
   try {
-    const e = localStorage.getItem(qc);
+    const e = localStorage.getItem(jc);
     if (e) return JSON.parse(e);
   } catch {
   }
-  return jc;
+  return Gc;
 }
-let Xw = 0, Ue = class extends wt {
+let Zw = 0, Ue = class extends wt {
   constructor() {
-    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.scene = structuredClone($v), this.model = null, this.view = { members: [] }, this._viewKey = `v-${++Xw}-${Date.now()}`, this._catalogIndex = null, this.selectedId = null, this.selectedIds = [], this.edgePoints = {}, this.collapsed = /* @__PURE__ */ new Set(), this.tab = "main", this.treeQuery = "", this.paletteWidth = 236, this.tool = { kind: "select" }, this.menu = null, this.connectMenu = null, this.createMenu = null, this.createExpand = null, this.toast = null, this.ctx = null, this.meta = {}, this.sticky = !1, this._catalogDrag = null, this._paletteDrag = null, this.painter = null, this.seq = 0, this.toastTimer = 0, this.onKey = (e) => {
+    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.scene = structuredClone(_v), this.model = null, this.view = { members: [] }, this._viewKey = `v-${++Zw}-${Date.now()}`, this._catalogIndex = null, this.selectedId = null, this.selectedIds = [], this.edgePoints = {}, this.collapsed = /* @__PURE__ */ new Set(), this.tab = "main", this.treeQuery = "", this.paletteWidth = 236, this.tool = { kind: "select" }, this.menu = null, this.connectMenu = null, this.createMenu = null, this.createExpand = null, this.toast = null, this.ctx = null, this.meta = {}, this.sticky = !1, this._catalogDrag = null, this._paletteDrag = null, this.painter = null, this.seq = 0, this.toastTimer = 0, this.onKey = (e) => {
       var n;
       if (e.key === "Escape") {
         this.resetTool();
@@ -24168,7 +24205,7 @@ let Xw = 0, Ue = class extends wt {
       this.selectedIds = t, this.selectedId = t[0] ?? null;
     }, this.onSelCleared = () => {
       this.selectedIds = [], this.selectedId = null;
-    }, this.validator = (e, t, i) => this.bound ? i === null || Vo(i, e, t) !== null : i === null ? Go(e, t).length > 0 : so(i, e, t) !== null, this.history = [], this.future = [], this.onNodeMoved = (e) => {
+    }, this.validator = (e, t, i) => this.bound ? i === null || Ho(i, e, t) !== null : i === null ? Vo(e, t).length > 0 : ao(i, e, t) !== null, this.history = [], this.future = [], this.onNodeMoved = (e) => {
       const t = e.detail;
       this.moveNodes([t]), this.bound ? this.adoptIntoContext(t.id, t.x, t.y) : this.maybeNest(t.id);
     }, this.onNodesMoved = (e) => {
@@ -24211,14 +24248,14 @@ let Xw = 0, Ue = class extends wt {
       }
       e.preventDefault(), this.select(t), this.ctx = { x: e.clientX, y: e.clientY, id: t, isEdge: !1 };
     }, this.onPlace = (e) => {
-      const t = e.detail, i = Ji.find((n) => n.kind === t.nodeKind) ?? Ir.find((n) => n.kind === t.nodeKind) ?? { kind: t.nodeKind, defaultName: t.nodeKind, layer: "domain", w: t.w, h: t.h };
+      const t = e.detail, i = Ji.find((n) => n.kind === t.nodeKind) ?? br.find((n) => n.kind === t.nodeKind) ?? { kind: t.nodeKind, defaultName: t.nodeKind, layer: "domain", w: t.w, h: t.h };
       this.commit(), this.addNodeAt(i, t.x, t.y), this.sticky || (this.tool = { kind: "select" });
     }, this.onCommitted = (e) => {
       const t = e.detail, i = this.node(t.sourceId), n = this.node(t.targetId);
       if (this.bound) {
         const o = i.kind, s = n.kind, a = (g) => this.emit("modux-command", { command: g });
         if (t.rel) {
-          const g = Vo(t.rel, o, s);
+          const g = Ho(t.rel, o, s);
           g ? this.addArchimateRelation(t.rel, g === "forward" ? i : n, g === "forward" ? n : i) : this.flash(l("archi.toast.relationNotValid", { relation: mt(t.rel), source: i.label, target: n.label })), this.afterConnect();
           return;
         }
@@ -24228,7 +24265,7 @@ let Xw = 0, Ue = class extends wt {
           a({ kind: "set-scheduled-trigger-target", id: i.id, targetUseCaseId: n.id }), this.flash(l("archi.toast.triggers", { source: i.label, target: n.label }));
         else if (c && r) a({ kind: r.kind === "entity" ? "set-entity-aggregate" : "set-value-object-aggregate", id: r.id, aggregateId: c.id });
         else {
-          const g = yc(this.gestureHost(), i.id, n.id), m = g.length === 1 ? g : [...g, ...this.archimateConnectOptions(i, n)];
+          const g = Ic(this.gestureHost(), i.id, n.id), m = g.length === 1 ? g : [...g, ...this.archimateConnectOptions(i, n)];
           if (!m.length) this.flash(l("archi.toast.cannotConnect", { source: i.label, target: n.label }));
           else if (m.length === 1) this.applyConnect(m[0], i, n);
           else {
@@ -24240,14 +24277,14 @@ let Xw = 0, Ue = class extends wt {
         return;
       }
       if (t.rel === null) {
-        const o = Go(i.kind, n.kind);
+        const o = Vo(i.kind, n.kind);
         if (!o.length) {
           this.flash(l("archi.toast.noValidRelation", { source: i.label, target: n.label })), this.afterConnect();
           return;
         }
         this.menu = { x: t.x, y: t.y, src: i, tgt: n, opts: o };
       } else {
-        const o = so(t.rel, i.kind, n.kind);
+        const o = ao(t.rel, i.kind, n.kind);
         o && (this.commit(), this.addEdge(t.rel, o === "forward" ? i : n, o === "forward" ? n : i)), this.afterConnect();
       }
     }, this.onRejected = (e) => {
@@ -24314,7 +24351,7 @@ let Xw = 0, Ue = class extends wt {
   /** kind de nodo → tipo del modelo (para rename-element). */
   modelType(e) {
     var t;
-    return (this.bound ? (t = this.catalogById().get(e.id)) == null ? void 0 : t.renameType : void 0) ?? Ww[e.kind] ?? e.kind;
+    return (this.bound ? (t = this.catalogById().get(e.id)) == null ? void 0 : t.renameType : void 0) ?? Xw[e.kind] ?? e.kind;
   }
   /** Resuelve un id del modelo a { kind de nodo, label }, recorriendo el modelo proyectado. */
   resolveElement(e) {
@@ -24324,7 +24361,7 @@ let Xw = 0, Ue = class extends wt {
   catalogById() {
     var t;
     const e = this.model;
-    return ((t = this._catalogIndex) == null ? void 0 : t.model) !== e && (this._catalogIndex = { model: e, byId: new Map(jo(e).map((i) => [i.id, i])) }), this._catalogIndex.byId;
+    return ((t = this._catalogIndex) == null ? void 0 : t.model) !== e && (this._catalogIndex = { model: e, byId: new Map(Go(e).map((i) => [i.id, i])) }), this._catalogIndex.byId;
   }
   /** Escena = miembros de la vista (resueltos contra el modelo) + relaciones entre ellos. */
   buildViewScene() {
@@ -24352,7 +24389,7 @@ let Xw = 0, Ue = class extends wt {
     for (const a of e.aggregates ?? []) a.boundedContextId && t.has(a.id) && t.has(a.boundedContextId) && !s(a.id, a.boundedContextId) && n.push({ id: `agg-ctx:${a.id}`, sourceId: a.boundedContextId, targetId: a.id, kind: "composition", markerStart: "diamond" });
     for (const a of e.entities ?? []) a.aggregateId && t.has(a.id) && t.has(a.aggregateId) && n.push({ id: `ent-agg:${a.id}`, sourceId: a.aggregateId, targetId: a.id, kind: "composition", markerStart: "diamond" });
     for (const a of e.valueObjects ?? []) a.aggregateId && t.has(a.id) && t.has(a.aggregateId) && n.push({ id: `vo-agg:${a.id}`, sourceId: a.aggregateId, targetId: a.id, kind: "composition", markerStart: "diamond" });
-    for (const a of jo(e)) a.ownerId && a.kind !== "aggregate" && t.has(a.id) && t.has(a.ownerId) && !s(a.id, a.ownerId) && n.push({ id: `nest-ctx:${a.id}`, sourceId: a.ownerId, targetId: a.id, kind: "composition", markerStart: "diamond" });
+    for (const a of Go(e)) a.ownerId && a.kind !== "aggregate" && t.has(a.id) && t.has(a.ownerId) && !s(a.id, a.ownerId) && n.push({ id: `nest-ctx:${a.id}`, sourceId: a.ownerId, targetId: a.id, kind: "composition", markerStart: "diamond" });
     for (const a of e.archimateRelations ?? []) t.has(a.sourceId) && t.has(a.targetId) && n.push({ id: `ar:${a.id}`, sourceId: a.sourceId, targetId: a.targetId, kind: a.type, label: a.label, ...Bn[a.type] ?? {} });
     for (const a of e.actorAppUses ?? []) t.has(a.appId) && t.has(a.actorId) && n.push({ id: `actor-app:${a.actorId}->${a.appId}`, sourceId: a.appId, targetId: a.actorId, kind: "serving", markerEnd: "open-arrow" });
     for (const a of e.projections ?? []) a.readModelId && t.has(a.id) && t.has(a.readModelId) && n.push({ id: `proj-rm:${a.id}`, sourceId: a.id, targetId: a.readModelId, kind: "access", markerEnd: "open-arrow", dashed: !0, dashArray: "2 3" });
@@ -24490,7 +24527,7 @@ let Xw = 0, Ue = class extends wt {
       this.deployInto(e, t, i, o == null ? void 0 : o.label);
       return;
     }
-    const s = (o == null ? void 0 : o.contextType) ?? Gw[this.pendingKinds.get(e) ?? ""];
+    const s = (o == null ? void 0 : o.contextType) ?? Ww[this.pendingKinds.get(e) ?? ""];
     if (!s) return;
     const a = this.contextAt(t, i, e);
     !a || (o == null ? void 0 : o.ownerId) === a.id || (this.emit("modux-command", { command: { kind: "set-element-context", type: s, id: e, boundedContextId: a.id } }), this.flash(l("archi.toast.movedToContext", { element: (o == null ? void 0 : o.label) ?? n ?? ((c = this.node(e)) == null ? void 0 : c.label) ?? e, context: a.label })));
@@ -24561,7 +24598,7 @@ let Xw = 0, Ue = class extends wt {
         const s = this.resolveElement(o.id);
         s && n.push({ id: o.id, kind: s.kind, label: s.label, x: o.x, y: o.y, w: o.w, h: o.h });
       }
-      n.length && Kw({ sourceView: this.vk, items: n });
+      n.length && Jw({ sourceView: this.vk, items: n });
       return;
     }
     const t = this.scene.nodes.filter((n) => e.has(n.id)), i = this.scene.edges.filter((n) => e.has(n.sourceId) && e.has(n.targetId));
@@ -24598,12 +24635,12 @@ let Xw = 0, Ue = class extends wt {
    */
   pasteBound() {
     var s, a;
-    const e = Yw();
+    const e = Qw();
     if (!((s = e == null ? void 0 : e.items) != null && s.length)) return;
     const t = e.sourceView === this.vk, i = new Set(this.view.members.map((c) => c.id)), n = [], o = Date.now();
     e.items.forEach((c, r) => {
       if (t) {
-        const g = br[c.kind];
+        const g = xr[c.kind];
         if (!g) return;
         const m = `${c.kind}-${o}-${r}`;
         this.emit("modux-command", { command: g(m, c.label) }), n.push({ id: m, x: c.x + 24, y: c.y + 24, w: c.w, h: c.h });
@@ -24756,7 +24793,7 @@ let Xw = 0, Ue = class extends wt {
         const f = { x: m.x, y: m.y + m.h / 2 + e.h / 2 + 30 };
         return this.view = { members: [...this.view.members, { id: a, ...f, w: e.w, h: e.h }] }, this.emit("view-changed", { view: this.view }), this.pendingKinds.set(a, e.kind), this.select(a), { id: a, label: h, kind: e.kind, symbol: e.kind, ...f, w: e.w, h: e.h };
       }
-      const g = br[e.kind] ?? (r ? (m, h) => ({ kind: "add-archimate-element", id: m, name: h, concept: r }) : void 0);
+      const g = xr[e.kind] ?? (r ? (m, h) => ({ kind: "add-archimate-element", id: m, name: h, concept: r }) : void 0);
       return g ? (this.emit("modux-command", { command: g(a, c) }), this.view = { members: [...this.view.members, { id: a, x: t, y: i, w: e.w, h: e.h }] }, this.emit("view-changed", { view: this.view }), this.pendingKinds.set(a, e.kind), this.adoptIntoContext(a, t, i, c), this.select(a)) : this.flash(l("archi.toast.cannotCreateStandalone", { element: Et(e) })), { id: a, label: c, kind: e.kind, symbol: e.kind, x: t, y: i, w: e.w, h: e.h };
     }
     const n = ft[e.layer], o = e.kind === "group", s = {
@@ -24824,7 +24861,7 @@ let Xw = 0, Ue = class extends wt {
    * dragging them onto the canvas (or double-clicking: dropped at the centre of what is visible).
    */
   renderCatalogTree() {
-    const e = this.treeQuery.trim().toLowerCase(), t = new Set(this.view.members.map((n) => n.id)), i = jo(this.model).filter((n) => !e || n.label.toLowerCase().includes(e));
+    const e = this.treeQuery.trim().toLowerCase(), t = new Set(this.view.members.map((n) => n.id)), i = Go(this.model).filter((n) => !e || n.label.toLowerCase().includes(e));
     return q`${Object.keys(ft).map((n) => {
       const o = i.filter((a) => qt(a.kind) === n).sort((a, c) => a.label.localeCompare(c.label));
       if (!o.length) return fe;
@@ -24862,7 +24899,7 @@ let Xw = 0, Ue = class extends wt {
    */
   addCatalogMember(e, t, i) {
     if (this.view.members.some((c) => c.id === e.id)) return;
-    const { w: n, h: o } = Hw(e.kind), s = t !== void 0 && i !== void 0;
+    const { w: n, h: o } = Yw(e.kind), s = t !== void 0 && i !== void 0;
     if (!s) {
       const c = this.canvasEl, r = c == null ? void 0 : c.getBoundingClientRect(), g = c && r ? c.sceneFromClient(r.left + r.width / 2, r.top + r.height / 2) : { x: 0, y: 0 };
       ({ x: t, y: i } = this.freeSpot(Je(g.x), Je(g.y), n, o));
@@ -24930,17 +24967,17 @@ let Xw = 0, Ue = class extends wt {
         <div class="pitem ${e ? "on" : ""}" @click=${(t) => this.pickTool({ kind: "connect", rel: null }, t)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">${l("archi.tool.magicConnector")}</span></div>
       </div>
 
-      ${this.palGroup("rel", l("archi.palette.relations"), vr.map((t) => {
+      ${this.palGroup("rel", l("archi.palette.relations"), wr.map((t) => {
       const i = this.tool.kind === "connect" && this.tool.rel === t, n = mt(t);
       return q`<div class="pitem ${i ? "on" : ""}" title=${n} @click=${(o) => this.pickTool({ kind: "connect", rel: t }, o)}>${this.relPreview(t)}<span class="lbl">${n}</span></div>`;
     }))}
 
-      ${Uw.map((t, i) => {
+      ${Gw.map((t, i) => {
       const n = Ji.filter((o) => o.group === t);
-      return n.length ? this.palGroup("el:" + t, l(yr[t]), n.map((o) => this.elItem(o)), i === 0 ? l("archi.palette.stickyHint") : "") : fe;
+      return n.length ? this.palGroup("el:" + t, l(Ir[t]), n.map((o) => this.elItem(o)), i === 0 ? l("archi.palette.stickyHint") : "") : fe;
     })}
 
-      ${this.palGroup("extras", l(yr.extras), Ir.map((t) => this.elItem(t)))}
+      ${this.palGroup("extras", l(Ir.extras), br.map((t) => this.elItem(t)))}
     `;
   }
   // ---- properties ----------------------------------------------------------
@@ -24950,7 +24987,7 @@ let Xw = 0, Ue = class extends wt {
    * it can become. The model refuses (and says why) when something still points at the element.
    */
   typeField(e, t) {
-    const i = this.catalogById().get(e), n = i ? Sv(i) : void 0, o = n ? _h(n) : [];
+    const i = this.catalogById().get(e), n = i ? Ev(i) : void 0, o = n ? Ph(n) : [];
     if (!n || !o.length) return q`<label>${l("archi.props.type")}</label><div class="ro">${t}</div>`;
     const s = (a) => {
       const c = a.target, r = c.value;
@@ -25000,7 +25037,7 @@ let Xw = 0, Ue = class extends wt {
       ${(t.fields ?? []).map((s) => q`<div class="rowx">
         <input .value=${s.name} @change=${(a) => i(s.id, a.target.value, s.type ?? "string")} />
         <select @change=${(a) => i(s.id, s.name, a.target.value)}>
-          ${Vw.map((a) => q`<option value=${a} ?selected=${a === (s.type ?? "string")}>${a}</option>`)}
+          ${Kw.map((a) => q`<option value=${a} ?selected=${a === (s.type ?? "string")}>${a}</option>`)}
         </select>
         <button title=${l("archi.props.removeField")} @click=${() => this.cmd({ kind: "remove-model-field", modelId: e, fieldId: s.id })}>✕</button></div>`)}
       ${(o = t.fields) != null && o.length ? fe : q`<div class="hintx">${l("archi.props.noFields")}</div>`}`;
@@ -25199,8 +25236,8 @@ let Xw = 0, Ue = class extends wt {
   }
   /** Every ArchiMate relation drawable between two nodes, as connect-menu options. */
   archimateConnectOptions(e, t) {
-    return vr.flatMap((i) => {
-      const n = Vo(i, e.kind, t.kind);
+    return wr.flatMap((i) => {
+      const n = Ho(i, e.kind, t.kind);
       if (!n) return [];
       const [o, s] = n === "forward" ? [e, t] : [t, e], a = `${mt(i)} — ${o.label} → ${s.label}`;
       return [{ id: `archimate:${i}`, label: a, hint: a, apply: () => this.addArchimateRelation(i, o, s) }];
@@ -25251,7 +25288,7 @@ let Xw = 0, Ue = class extends wt {
     return q`<div class="menu" style="left:${e.x}px;top:${e.y}px">
       <div class="mhead">${l("archi.menu.createFrom", { name: e.src.label })}</div>
       ${Ji.filter((t) => t.kind !== "junction").map((t) => {
-      const i = Go(e.src.kind, t.kind), n = this.createExpand === t.kind;
+      const i = Vo(e.src.kind, t.kind), n = this.createExpand === t.kind;
       return q`
           <div class="mi" @click=${() => this.toggleCreateExpand(t.kind)}>
             ${this.elIcon(t.kind)}<span>${Et(t)}</span><span class="rev">${i.length ? n ? "▾" : "▸" : ""}</span>
@@ -25549,15 +25586,15 @@ He([
 Ue = He([
   Qt("archi-shell")
 ], Ue);
-var Jw = Object.defineProperty, Qw = Object.getOwnPropertyDescriptor, mo = (e, t, i, n) => {
-  for (var o = n > 1 ? void 0 : n ? Qw(t, i) : t, s = e.length - 1, a; s >= 0; s--)
+var ey = Object.defineProperty, ty = Object.getOwnPropertyDescriptor, fo = (e, t, i, n) => {
+  for (var o = n > 1 ? void 0 : n ? ty(t, i) : t, s = e.length - 1, a; s >= 0; s--)
     (a = e[s]) && (o = (n ? a(t, i, o) : a(o)) || o);
-  return n && o && Jw(t, i, o), o;
+  return n && o && ey(t, i, o), o;
 };
-const Ho = "", Zw = 200, ey = 110;
+const Wo = "", iy = 200, ny = 110;
 let Mi = class extends wt {
   constructor() {
-    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.model = null, this.members = [], this.error = null, this.store = new kr(), this.fs = null, this.doc = {}, this.chain = Promise.resolve(), this.dirty = !1, this.boundSave = () => this.save(), this.textFocused = !1, this.onFocusChange = () => {
+    super(...arguments), this._i18n = new Jt(this, { root: !0 }), this.model = null, this.members = [], this.error = null, this.store = new Cr(), this.fs = null, this.doc = {}, this.chain = Promise.resolve(), this.dirty = !1, this.boundSave = () => this.save(), this.textFocused = !1, this.onFocusChange = () => {
       var s;
       let t = document.activeElement;
       for (; t && ((s = t.shadowRoot) != null && s.activeElement); )
@@ -25578,9 +25615,9 @@ let Mi = class extends wt {
       this.error = l("hosts.ide.noBridge");
       return;
     }
-    this.fs = Cr(e);
+    this.fs = Sr(e);
     try {
-      this.doc = Sr(await $r(e)) ?? {}, this.store = await Gn(this.fs, Ho), this.members = this.membersFromDoc();
+      this.doc = $r(await Ar(e)) ?? {}, this.store = await Gn(this.fs, Wo), this.members = this.membersFromDoc();
       const t = window, i = () => this.renderRoot.querySelector("archi-shell");
       t.__moduxSave = this.boundSave, t.__moduxUndo = () => {
         var n;
@@ -25594,7 +25631,7 @@ let Mi = class extends wt {
       }, t.__moduxPaste = () => {
         var n;
         return (n = i()) == null ? void 0 : n.hostPaste();
-      }, t.__moduxReload = () => void this.reloadFromDisk(), document.addEventListener("focusin", this.onFocusChange, !0), document.addEventListener("focusout", this.onFocusChange, !0), this.refresh(), console.info(`modux archi: vista abierta — corte=${this.doc.viewId ?? "(todo)"} — ${ty(this.store)}`);
+      }, t.__moduxReload = () => void this.reloadFromDisk(), document.addEventListener("focusin", this.onFocusChange, !0), document.addEventListener("focusout", this.onFocusChange, !0), this.refresh(), console.info(`modux archi: vista abierta — corte=${this.doc.viewId ?? "(todo)"} — ${oy(this.store)}`);
     } catch (t) {
       this.error = l("hosts.ide.openViewFailed", { message: Fi(t) }), console.error(`modux archi: no se pudo abrir la vista: ${Fi(t)}`);
     }
@@ -25610,15 +25647,15 @@ let Mi = class extends wt {
         x: (o == null ? void 0 : o.x) ?? 140 + n % 4 * 260,
         // auto-grid anything without saved geometry
         y: (o == null ? void 0 : o.y) ?? 120 + Math.floor(n / 4) * 180,
-        w: (s == null ? void 0 : s.w) ?? Zw,
-        h: (s == null ? void 0 : s.h) ?? ey,
+        w: (s == null ? void 0 : s.w) ?? iy,
+        h: (s == null ? void 0 : s.h) ?? ny,
         ...(c = e.fills) != null && c[i] ? { fill: e.fills[i] } : {}
       };
     });
   }
   /** Re-derive the catalog projection the shell draws. */
   refresh() {
-    this.model = Nc(this.store);
+    this.model = Lc(this.store);
   }
   /**
    * Re-read the catalog from disk after another view changed it, and re-derive. The view document
@@ -25628,7 +25665,7 @@ let Mi = class extends wt {
   async reloadFromDisk() {
     if (!(!this.fs || this.dirty))
       try {
-        this.store = await Gn(this.fs, Ho), this.refresh();
+        this.store = await Gn(this.fs, Wo), this.refresh();
       } catch (e) {
         console.error(`modux archi: no se pudo recargar tras cambio externo: ${Fi(e)}`);
       }
@@ -25660,7 +25697,7 @@ let Mi = class extends wt {
   async run(e) {
     if (this.fs)
       try {
-        Dc(this.store, [e]), await _r(this.fs, Ho, this.store), this.error = null, this.refresh(), this.markDirty();
+        Rc(this.store, [e]), await zr(this.fs, Wo, this.store), this.error = null, this.refresh(), this.markDirty();
       } catch (t) {
         this.error = t instanceof L ? t.message : l("hosts.ide.applyFailed", { message: Fi(t) });
       }
@@ -25684,7 +25721,7 @@ let Mi = class extends wt {
           ...this.doc.name ? { name: this.doc.name } : {},
           memberIds: this.members.map((o) => o.id),
           geometry: { nodes: t, edges: {}, sizes: i, ...Object.keys(n).length ? { fills: n } : {} }
-        }, await Ar(e, Er(this.doc)), await this.fs.commit(), this.dirty = !1, e({ op: "setModified", modified: !1 });
+        }, await Er(e, _r(this.doc)), await this.fs.commit(), this.dirty = !1, e({ op: "setModified", modified: !1 });
       } catch (t) {
         this.error = l("hosts.ide.saveFailed", { message: Fi(t) });
       }
@@ -25719,57 +25756,57 @@ Mi.styles = Bt`
     }
     archi-shell { height: 100%; }
   `;
-mo([
+fo([
   ie()
 ], Mi.prototype, "model", 2);
-mo([
+fo([
   ie()
 ], Mi.prototype, "members", 2);
-mo([
+fo([
   ie()
 ], Mi.prototype, "error", 2);
-Mi = mo([
+Mi = fo([
   Qt("modux-archi-ide")
 ], Mi);
-const Fi = (e) => e instanceof Error ? e.message : String(e), ty = (e) => e.types().map((t) => `${t}=${e.all(t).length}`).join(" ") || "vacío";
+const Fi = (e) => e instanceof Error ? e.message : String(e), oy = (e) => e.types().map((t) => `${t}=${e.all(t).length}`).join(" ") || "vacío";
 export {
-  Tr as ARCHIMATE_LABEL,
-  Ul as ARCHIMATE_NOTATION,
+  Or as ARCHIMATE_LABEL,
+  ql as ARCHIMATE_NOTATION,
   Vi as CONTAINER_HEADER,
   Qe as CONTAINER_INSET,
   L as CommandError,
-  kr as ModelStore,
+  Cr as ModelStore,
   Mi as ModuxArchiIde,
   Be as ModuxCanvas,
   Ae as ModuxEditor,
   xt as ModuxEditorConnected,
   Xt as ModuxEditorIde,
-  ed as aggregatesScene,
+  td as aggregatesScene,
   oi as apiImplNodeId,
   si as apiOpOccurrenceId,
-  ry as apply,
-  Dc as applyAll,
-  ny as containerFit,
-  kl as containerMinSize,
-  Vl as contextMapScene,
-  js as distributionScene,
-  Dl as flowCoherence,
-  ld as flowsScene,
-  _r as flush,
-  dy as isModelRoot,
+  dy as apply,
+  Rc as applyAll,
+  ay as containerFit,
+  Cl as containerMinSize,
+  Hl as contextMapScene,
+  Gs as distributionScene,
+  Rl as flowCoherence,
+  dd as flowsScene,
+  zr as flush,
+  uy as isModelRoot,
   Gn as loadTree,
   ni as normalizeViewLayout,
-  cs as ownershipIndex,
-  Gs as processesScene,
-  Nc as project,
-  sv as projectedTypes,
-  Bl as relationEdgeId,
-  xl as resolveOverlaps,
-  Rl as rollupOwnershipIndex,
-  jl as stageDataModelIds,
-  Hh as supports,
-  av as unprojectedTypes,
-  ay as unsupported,
-  Gl as withoutOffStageDataModels,
-  gy as writeTree
+  ls as ownershipIndex,
+  Vs as processesScene,
+  Lc as project,
+  cv as projectedTypes,
+  Dl as relationEdgeId,
+  kl as resolveOverlaps,
+  Nl as rollupOwnershipIndex,
+  Gl as stageDataModelIds,
+  Yh as supports,
+  lv as unprojectedTypes,
+  ly as unsupported,
+  Vl as withoutOffStageDataModels,
+  my as writeTree
 };

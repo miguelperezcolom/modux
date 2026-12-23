@@ -127,7 +127,7 @@ class ApiOnlyGenerationTest {
         assertFalse(subscription.contains("TODO"), subscription);
         // nobody is signed in on a consumer: it acts as the system, and roles decide as everywhere
         var compact = subscription.replaceAll("\\s+", "");
-        assertTrue(compact.contains("returnmessage->asSystem(()->{"), subscription);
+        assertTrue(compact.contains("returnmessage->asSystem(systemIdentity(),()->{"), subscription);
         assertTrue(compact.contains("SimpleGrantedAuthority(\"ROLE_SISTEMA\")"), subscription);
         assertTrue(read(out, "BibliotecaApplication.java").contains("WRITE_DATES_AS_TIMESTAMPS"), "dates must travel as ISO");
     }

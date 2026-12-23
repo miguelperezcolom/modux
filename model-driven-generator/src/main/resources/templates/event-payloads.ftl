@@ -33,7 +33,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * id), anything else is JSON — so a consumer keeps working while its producer moves to Avro, and
  * events from systems outside (JSON) still arrive.
  */
-@Component("${module.slug?replace("[^A-Za-z0-9]", "", "r")}EventPayloads")
+@Component("${jstr(module.slug?replace("[^A-Za-z0-9]", "", "r"))}EventPayloads")
 public class EventPayloads {
 
     private final String registry;

@@ -45,6 +45,7 @@ public final class LintRules {
 
     private static List<LintRule> catalog() {
         return List.of(
+                new NoAuthorizationDeclared(),
                 new FlowContextRelation(),
                 new SubscriptionIdempotency(),
                 new IntegrationEventDlq(),
@@ -236,6 +237,33 @@ public final class LintRules {
                                     + " operations (API or external), MCP servers or gateways"
                                     + " and delegates to no other agent — it cannot act."))
                     .toList();
+        }
+    }
+
+    /**
+     * A system with services but no roles and no identity provider declares no authorization: its
+     * generated services answer everyone. Legitimate for a demo or an internal tool, never by accident.
+     */
+    static class NoAuthorizationDeclared implements LintRule {
+        public String id() { return "no-authorization-declared"; }
+        public String description() { return "A system with services should declare roles or an identity provider"; }
+        public List<LintFinding> apply(ModelSnapshot m) {
+            var findings = new java.util.ArrayList<LintFinding>();
+            for (var project : m.projects()) {
+                var pid = project.id();
+                java.util.function.Predicate<String> mine = id -> id == null || id.equals(pid);
+                var hasServices = m.services().stream().anyMatch(s -> mine.test(s.projectId()))
+                        || m.boundedContexts().stream().anyMatch(b -> mine.test(b.projectId()));
+                var hasRoles = m.roles().stream().anyMatch(r -> mine.test(r.projectId()));
+                var hasIdp = m.uiAdapters().stream().anyMatch(a -> mine.test(a.projectId())
+                        && a.identityProviderId() != null && !a.identityProviderId().isBlank());
+                if (hasServices && !hasRoles && !hasIdp) {
+                    findings.add(new LintFinding(id(), LintSeverity.WARNING, "Project", pid, project.name(),
+                            "No authorization declared: every endpoint is public. Declare roles or an identity"
+                                    + " provider to require a signed-in caller."));
+                }
+            }
+            return findings;
         }
     }
 

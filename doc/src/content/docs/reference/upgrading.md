@@ -1,0 +1,182 @@
+---
+title: Upgrade notes
+description: "What changes for the applications you generate, and for a Modux server you run, when you upgrade Modux."
+---
+
+Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
+regenerated code does differently and what you may need to do.
+
+## 0.7.0 — stricter security defaults
+
+These changes are **breaking** for some setups. They make the generated defaults safe to deploy, and
+they fix security issues of 0.6.8 and earlier (see the
+[advisories](https://github.com/miguelperezcolom/modux/security/advisories)): upgrade and regenerate.
+
+### How to upgrade
+
+1. **Back up** the databases of every environment you will redeploy, and keep the current images, so
+   you can go back.
+2. **Change the plugin version** in your project's `pom.xml` (`io.mateu.modux:modux-maven-plugin`,
+   `<version>0.7.0</version>`). If you installed Modux from source, check out the tag first:
+   `git checkout v0.7.0`, then `./install.sh`.
+3. **Regenerate**: `mvn modux:generate`. It writes the new random secrets into `.env` (git-ignored)
+   and adds only the ones missing, so existing values are kept. Review the diff of the generated zone.
+4. **Drain the topics** if the system has roles or an identity provider and uses the bus (see
+   *Signed messages* below): stop what publishes (the gateway and the services' entry points), wait
+   until every consumer group has caught up, then redeploy everything. To check that a group has
+   caught up, its `LAG` column must be 0 for every partition:
+
+   ```sh
+   docker compose exec kafka kafka-consumer-groups \
+     --bootstrap-server localhost:9092 --describe --all-groups
+   ```
+
+   (On Kubernetes, run the same command with `kubectl exec` in the broker's pod.)
+5. **Redeploy every service, shell, gateway and the IDP catalogue together**, with the same
+   `MODUX_AUTH_SECRET` everywhere (`mvn modux:deploy`, or `docker compose up -d --build`). Expect the
+   consumers to take a little while to rejoin their groups after the restart (under a minute is
+   normal); events published meanwhile wait in the topics and are processed afterwards.
+6. **Sign in** with the new passwords: `.env` for compose and `up.sh`; on Kubernetes, the
+   namespace's Secret (see *Scaffold users* below).
+
+### Generated applications
+
+- **Use-case REST endpoints need a signed-in caller.** `/v1/...` (and SOAP `/ws/...`) now answer
+  only authenticated callers — the system's login cookie, the identity provider's JWT, or HTTP
+  Basic — when the model declares roles or an identity provider. Anonymous calls get `401`.
+  Mark a use case `publicAccess: true` in the model if it really must be callable without signing
+  in. A model with no roles and no identity provider is unchanged (it declares no authorization),
+  but the linter now warns about it (`no-authorization-declared`) and its services log at startup
+  that every endpoint is public.
+- **Requests a browser sends for another site are refused.** Services, shells and the gateway
+  answer `403` to a state-changing request (anything but GET, HEAD, OPTIONS, TRACE) whose
+  `Sec-Fetch-Site` says another site, or whose `Origin` is another host. Clients that send neither
+  header (services, the workflow engine, scripts, webhooks) are not affected. If pages of another
+  origin must call the API from a browser, list those origins in `MODUX_TRUSTED_ORIGINS`
+  (comma-separated, e.g. `https://ops.example.com`).
+- **A role's `allowedUseCaseIds` is enforced.** A use case that a role grants through its
+  `allowedUseCaseIds` (and that lists no `allowedRoles` of its own) can now be run only by the roles
+  that grant it, plus the system identity. Before, it was open to any signed-in caller. Check that
+  every role that should run such a use case lists it.
+- **The IDP catalogue** (the generated `idp-catalog` app: services, APIs, events, roles and findings,
+  at `/_idp-catalog` through the gateway, port 8099 on its own) **requires the system's login** when
+  the system declares roles or an identity provider: it takes the login cookie the shell or any service leaves, and sends whoever has none to
+  `/login` (`MODUX_LOGIN_URL` changes it): the shell's login, through the gateway. In a system
+  without a shell, the compose file points it at the first service's login
+  (`http://localhost:<port>/login`); sign in there and come back, since the login cookie belongs to
+  the host whatever the port. It needs `MODUX_AUTH_SECRET`, like the services.
+- **gRPC follows the same rules.** With roles or an identity provider, every rpc needs a signed-in
+  caller — `authorization: Bearer <JWT>` or `Basic …` metadata, the system's login cookie, or a
+  sibling service's identity — except the rpcs of `publicAccess` use cases. Others get
+  `UNAUTHENTICATED`; a caller without the use case's role gets `PERMISSION_DENIED`.
+- **`MODUX_AUTH_SECRET` is required.** Every service, shell and the API gateway refuses to start
+  without it (at least 32 characters, the same everywhere), except under the `local` profile on a
+  developer machine (never in Kubernetes). Generation writes a random one into the output's `.env`
+  (git-ignored), which `docker compose` and `up.sh` read. `mvn modux:deploy` adds it to the
+  namespace's Secret if an older version created that Secret without it. For manifests you apply
+  yourself (`<service>/k8s/*.yaml`), create it once:
+  `kubectl create secret generic modux-auth --from-literal=secret="$(openssl rand -hex 32)"`.
+  Changing the secret signs everyone out.
+- **Scaffold users have no known password.** With roles and no identity provider, each role's
+  user takes its password from `MODUX_USER_<ROLE>_PASSWORD` (at least 12 characters, not the user
+  name). `.env` holds generated ones for compose and `up.sh`; under the `local` profile a missing
+  one is generated for that run and printed once in the log; anywhere else that user is not
+  created. On Kubernetes, `mvn modux:deploy` makes up each password once in the deployment's Secret
+  (`<project>-db`, key `modux-user-<role>-password`) and the manifests pass it on: read it with
+  `kubectl -n <namespace> get secret <project>-db -o jsonpath='{.data.modux-user-<role>-password}' | base64 -d`.
+  After 5 failed sign-ins of a user from one client address, that user is refused
+  (`429`) from that address for 15 minutes; after 50 failures from one address, every sign-in
+  from it is. HTTP Basic, the login form and gRPC's Basic metadata are all counted. The client
+  address is the one the gateway signs (`X-Modux-Client`), never a client's own `X-Forwarded-For`.
+  Behind an ingress controller, the gateway takes the address the controller wrote:
+  `MODUX_TRUSTED_PROXY_HOPS` sets how many trusted proxies stand in front of it (the generated
+  Kubernetes manifests set 1 for a gateway with public hosts; compose runs with 0).
+- **Generated Keycloak realms** (an identity provider on `localhost`) take the users' passwords and
+  the confidential clients' secrets from `.env` as well, and public clients no longer allow the
+  password grant. If you integrate Baton with the generated realm, configure its clients with the
+  `BATON_*_CLIENT_SECRET` values from `.env`.
+- **Compose needs its `.env`.** `docker compose up` stops with a message naming the missing
+  variable if `.env` lacks one: run `mvn modux:generate` again (it only adds what is missing,
+  never changes a value) or set it yourself. The workflow engine's system password
+  (`MODUX_SYSTEM_PASSWORD`) and console password (`EC_ADMIN_PASSWORD`) no longer have defaults.
+- **Calls between services carry the caller's identity, not their credentials.** A use case
+  calling another service's use case passes on the identity provider's bearer token, or a
+  short-lived identity assertion signed with `MODUX_AUTH_SECRET`; calls to external systems carry
+  nothing of the caller's. Configure an external system's own credentials explicitly.
+- **The gateway's proxy cache only serves anonymous requests.** Requests with credentials always
+  reach the service (`X-Cache: BYPASS`).
+- **Generated e2e suites** read the scaffold passwords from the environment: run them with the
+  system's `.env` loaded (`set -a; . ../.env; set +a`).
+- **Signed messages between services** (systems with roles or an identity provider). Every
+  message a generated service publishes is signed with `MODUX_AUTH_SECRET`, and consumers refuse
+  unsigned or invalid ones (logged, never run). Regenerate and redeploy **all** services of a
+  system together, with the same `MODUX_AUTH_SECRET` everywhere, and drain the topics first:
+  messages queued by older versions are refused. Subscriptions to events from outside the project
+  (a `sourceService` that is not one of its services) still accept unsigned events, with a warning.
+  Async use-case commands run as the user who sent them, and are bean-validated. Projections and
+  email notifications check the signature too. A signature holds only on the topic it was signed
+  for and for `MODUX_BUS_MAX_AGE` (7 days by default): to reprocess older dead letters, raise it for
+  that run. Subscriptions with idempotency now skip repeated deliveries by message id. See
+  [Domain events](/manual/domain-events/#who-may-put-a-message-on-the-bus) for what remains
+  possible within the window.
+- **Outbox.** A service with the transactional outbox gets a migration that adds the `sent_by`
+  column: the relay sends each event as the caller it was stored for, so the signature names them.
+- **Kafka.** Topic auto-creation is off unless `MODUX_KAFKA_AUTO_CREATE_TOPICS=true` (the generated
+  compose, `up.sh` and the single-node Kubernetes broker set it); create the topics of a production
+  broker in advance. For a secured broker set `KAFKA_SECURITY_PROTOCOL` (e.g. `SASL_SSL`),
+  `KAFKA_SASL_MECHANISM` and `KAFKA_SASL_JAAS_CONFIG`.
+- **Local infrastructure listens on 127.0.0.1.** Postgres, Kafka, Keycloak, the workflow engine,
+  Mailpit and the schema registry of the compose file and `up.sh` are published on loopback only.
+- **Workflow engine.** Requests authenticated as the system user are logged by
+  `<package>.audit.SystemCaller`. Outside the `local` environment, `mvn modux:deploy` warns when
+  the engine would use Baton's development client secret: set `BATON_WORKFLOW_CLIENT_SECRET`.
+- **Kubernetes manifests are locked down.** Pods run as numeric non-root user 10001 with a
+  read-only root filesystem (only `/tmp` is writable), no service-account token, no capabilities
+  and the RuntimeDefault seccomp profile: rebuild the images from the regenerated Dockerfiles
+  (older images with a named user fail `runAsNonRoot`), and move custom code that writes outside
+  `/tmp`. A default-deny NetworkPolicy admits only the gateway, the shell, sibling services and,
+  for pods with public hosts, the ingress controller (it needs a CNI that enforces policies).
+  Per-service manifests tag images with the project version instead of `latest`.
+- **The API gateway runs on Spring Boot 4 / Spring Cloud 2025.1**, like the services: custom
+  gateway code must compile on Spring Framework 7.
+- **Model text is escaped for where it lands** (Java, XML, JSON, Markdown, shell). Names nested in
+  elements, field references and configuration values that could not be written safely are now
+  refused at generation, with the element named.
+- **Cron expressions, time zones and external table names are validated.** A scheduled trigger's
+  `cronExpression` must be a cron expression (or a macro such as `@daily`), its `timezone` a zone id,
+  and an external system's table name an identifier; otherwise the model is not generated
+  (`unsafe-name`).
+- **Model names must be identifiers.** Element names and ids containing `/`, `\`, `..` or control
+  characters are a lint error (`unsafe-name`) and the model is not generated.
+
+### A Modux server you run
+
+- **Beyond loopback, the editor API needs a configured token.** A server bound to a non-loopback
+  address, or whose allowed hosts are not loopback only, refuses to start without
+  `MODUX_EDITOR_TOKEN` (24+ characters) and no longer hands the token out at `/modux/editor/session`.
+  Give the token to the page hosting the editor.
+- **Helm chart:** see below.
+- **Container image:** the application files are no longer writable by the runtime user; the
+  working directory is `/data`. The `modux` user is uid 1001 in group 1001.
+
+### The Helm chart
+
+- `editor.allowedHosts` has no default and must be set (`--set editor.allowedHosts=modux.example.com`).
+- The editor token and the database password are generated into Secrets on install and kept
+  across upgrades. The pod runs as uid/gid 1001 (the image's user and group) with a read-only root
+  filesystem.
+- **An existing release keeps its database password**, because the database was initialised with
+  it. If it is still the chart's old default (`modux`), the upgrade says so; rotate it:
+
+  ```sh
+  NEW=$(openssl rand -hex 20)
+  kubectl -n <namespace> exec <release>-postgresql-0 -- env PGPASSWORD=modux \
+    psql -h 127.0.0.1 -U modux -d modux -c "ALTER USER modux PASSWORD '$NEW'"
+  kubectl -n <namespace> patch secret <fullname>-db --type=merge \
+    -p "{\"stringData\":{\"MODUX_DB_PASSWORD\":\"$NEW\",\"password\":\"$NEW\"}}"
+  kubectl -n <namespace> rollout restart deployment/<fullname>
+  ```
+
+  The `modux` user changes its own password, so no admin password is needed. `<fullname>` is the
+  release's full name (`kubectl get secret,deploy` lists it). A fresh install always gets a random
+  password.

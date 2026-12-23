@@ -86,19 +86,19 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * UI page of the ${usecase.name} use case (exposedAsUi): the fields are its command, the
+ * UI page of the ${javaComment(usecase.name)} use case (exposedAsUi): the fields are its command, the
  * primary action executes it. View model only — the behaviour lives in the use case.
  */
 @Service
 @Scope("prototype")
 @RequiredArgsConstructor
-@Title("${usecase.title!usecase.className}")
+@Title("${jstr(usecase.title!usecase.className)}")
 @Style(StyleConstants.CONTAINER)
 public class ${ucClass}Page {
 
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
-<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + field.label + '")\n    ', '')>
+<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '")\n    ', '')>
 <#-- required indicator: the model's validations become jakarta annotations Mateu reads
      (NotNull/NotEmpty → FormFieldDto.required → the vaadin required marker) -->
 <#assign req = ''>
@@ -168,7 +168,7 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
     String resultado = "";
 <#list outputRendered as field>
 
-    /** ${field.name}: shown rendered (${field.stereotype}), not as text in the notice. */
+    /** ${javaComment(field.name)}: shown rendered (${javaComment(field.stereotype)}), not as text in the notice. */
     @io.mateu.uidl.annotations.ReadOnly
     @Label("${((field.label?? && field.label?has_content)?then(field.label, field.name?cap_first))?j_string}")
     @Stereotype(FieldStereotype.${(field.stereotype == "richText")?then("html", field.stereotype)})
@@ -208,10 +208,10 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 <#list field.validations as v>
 <#assign lbl = ((field.label?? && field.label?has_content)?then(field.label, field.name))?j_string>
 <#if v.type == "NotNull">
-        if (${field.name} == null) missing.add("${lbl}");
+        if (${field.name} == null) missing.add("${jstr(lbl)}");
 <#elseif v.type == "NotBlank" || v.type == "NotEmpty">
 <#if !(field.type?? && (field.type == "integer" || field.type == "number" || field.type == "money" || field.type == "bool" || field.type == "date" || field.type == "time" || field.type == "dateTime"))>
-        if (${field.name} == null || ${field.name}.isBlank()) missing.add("${lbl}");
+        if (${field.name} == null || ${field.name}.isBlank()) missing.add("${jstr(lbl)}");
 </#if>
 </#if>
 </#list>
@@ -234,12 +234,12 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#list>
 <#assign renderedNames = outputRendered?map(f -> f.name)>
 <#assign scalarOut = (outputModel.fields![])?filter(f -> !isGrid(f) && !renderedNames?seq_contains(f.name))>
-        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${usecase.title!usecase.className}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${(f.label?? && f.label?has_content)?then(f.label, f.name?cap_first)}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
+        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${jstr(usecase.title!usecase.className)}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${jstr((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
 <#else>
         useCase.handle(new ${ucClass}Command(${args}));
-        resultado = "${usecase.name} <#if uiEs>ejecutado<#else>done</#if>";
+        resultado = "${jstr(usecase.name)} <#if uiEs>ejecutado<#else>done</#if>";
 </#if>
-        return List.of(new Message("${usecase.title!usecase.className}: <#if uiEs>hecho<#else>done</#if>"), new State(this));
+        return List.of(new Message("${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"), new State(this));
     }
 <#if parts?has_content>
 

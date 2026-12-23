@@ -25,6 +25,11 @@ public class ${className} {
 <#list mappers as m>
     final ${m.mapperType} ${m.var};
 </#list>
+<#if busIdentity!false>
+    final org.springframework.core.env.Environment env;
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(${className}.class);
+</#if>
 
 <#if enrichedHandlers?has_content>
 <#list enrichedHandlers as handler>
@@ -32,7 +37,25 @@ public class ${className} {
     <#-- Qualified with the projection: two projections may handle the same event, and the
          function bean name must be unique in the shared application context. -->
     public Consumer<Message<String>> ${className?uncap_first}${handler.name?cap_first?replace("[^a-zA-Z0-9]","",'r')}() {
+<#if busIdentity!false>
+        var identities = new ${project.packageName}.${module.slug}.infra.in.async.MessageIdentity(env);
+</#if>
         return message -> {
+<#if busIdentity!false>
+<#if handler.trustUnsigned!false>
+            // its event comes from outside the system: unsigned
+            if (identities.verify(message) == null) {
+                log.warn("${jstr(className)}.${jstr(handler.name)}: an unsigned event from an external source");
+            }
+<#else>
+            if (identities.verify(message) == null) {
+                // not put on the bus by a service of this system (no valid signature): the read model is not touched
+                log.error("${jstr(className)}.${jstr(handler.name)}: refused a message without a valid identity (topic {})",
+                        message.getHeaders().get("kafka_receivedTopic"));
+                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity");
+            }
+</#if>
+</#if>
             try {
 <#if handler.idField?? || handler.matchedFields?has_content>
                 var row = Payloads.row(message.getPayload());
@@ -43,7 +66,7 @@ public class ${className} {
 </#if>
 </#if>
 <#if handler.idField??>
-                var id = Payloads.text(Payloads.get(payload, "${handler.idField}"));
+                var id = Payloads.text(Payloads.get(payload, "${jstr(handler.idField)}"));
 <#elseif handler.type == "Delete" || handler.type == "Update">
                 String id = null; // TODO: payload model has no basic field to use as id
 <#elseif !(appendOnly!false) && hasReadModel>
@@ -70,11 +93,11 @@ public class ${className} {
                 entity.setId(<#if appendOnly>java.util.UUID.randomUUID().toString()<#else>id</#if>);
 <#if handler.matchedFields??>
 <#list handler.matchedFields as f>
-                entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(payload, "${f.name}")));
+                entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(payload, "${jstr(f.name)}")));
 </#list>
 </#if>
 <#if handler.unmatchedFields?? && handler.unmatchedFields?has_content>
-                // TODO: read model has fields with no source in payload: <#list handler.unmatchedFields as u>${u}<#sep>, </#sep></#list>
+                // TODO: read model has fields with no source in payload: <#list handler.unmatchedFields as u>${javaComment(u)}<#sep>, </#sep></#list>
 </#if>
 <#if handler.type == "Update">
                     repository.save(entity);
@@ -86,7 +109,7 @@ public class ${className} {
                 // TODO: no ReadModel linked to this projection
 </#if>
             } catch (Exception e) {
-                throw new IllegalStateException("Error in ${className}.${handler.name}", e);
+                throw new IllegalStateException("Error in ${jstr(className)}.${jstr(handler.name)}", e);
             }
         };
     }

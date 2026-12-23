@@ -20,12 +20,21 @@ set -e
 
 PRE="${project.name?lower_case?replace("[^a-z0-9]","-",'r')}"
 
+# <#if uiEs>los secretos de esta máquina (el generador los escribe al azar en .env, que git ignora)<#else>this machine's secrets (written at random into .env by the generator; git-ignored)</#if>
+if [ -f .env ]; then set -a; . ./.env; set +a; fi
+# this machine's broker: the services create their topics
+export MODUX_KAFKA_AUTO_CREATE_TOPICS=true
+if [ -z "$MODUX_AUTH_SECRET" ]; then
+  echo "!! MODUX_AUTH_SECRET <#if uiEs>no está definido (falta .env): ejecuta mvn modux:generate<#else>is not set (.env is missing): run mvn modux:generate</#if>"
+  exit 1
+fi
+
 echo "==> infra: postgres + kafka<#if localIdp> + keycloak</#if>"
 docker rm -f $PRE-postgres $PRE-kafka <#if localIdp>$PRE-keycloak </#if>>/dev/null 2>&1 || true
 docker run -d --name $PRE-postgres \
   -e POSTGRES_USER=user_app -e POSTGRES_PASSWORD=user_password \
-  -p 5432:5432 postgres:16-alpine > /dev/null
-docker run -d --name $PRE-kafka -p 29092:9092 \
+  -p 127.0.0.1:5432:5432 postgres:16-alpine > /dev/null
+docker run -d --name $PRE-kafka -p 127.0.0.1:29092:9092 \
   -e KAFKA_NODE_ID=1 -e KAFKA_PROCESS_ROLES=broker,controller \
   -e KAFKA_LISTENERS=PLAINTEXT://0.0.0.0:9092,CONTROLLER://0.0.0.0:9093 \
   -e KAFKA_ADVERTISED_LISTENERS=PLAINTEXT://localhost:29092 \
@@ -42,10 +51,10 @@ docker run -d --name $PRE-content-store -p 127.0.0.1:8333:8333 -v $PRE-content:/
   'printf '"'"'{"identities":[{"name":"modux","credentials":[{"accessKey":"%s","secretKey":"%s"}],"actions":["Admin","Read","Write","List","Tagging"]}]}'"'"' "$ACCESS_KEY" "$SECRET_KEY" > /tmp/s3.json && exec weed server -dir=/data -ip=127.0.0.1 -ip.bind=127.0.0.1 -s3 -s3.ip.bind=0.0.0.0 -s3.config=/tmp/s3.json' > /dev/null
 </#if>
 <#if localIdp>
-docker run -d --name $PRE-keycloak -p 8080:8080 \
+docker run -d --name $PRE-keycloak -p 127.0.0.1:8080:8080 --env-file .env \
   -e KC_BOOTSTRAP_ADMIN_USERNAME=admin -e KC_BOOTSTRAP_ADMIN_PASSWORD=admin \
   -v "$PWD/keycloak:/opt/keycloak/data/import:ro" \
-  quay.io/keycloak/keycloak:26.0 start-dev --import-realm > /dev/null
+  quay.io/keycloak/keycloak:26.4 start-dev --import-realm > /dev/null
 </#if>
 
 echo "==> <#if uiEs>esperando a postgres<#else>waiting for postgres</#if>"
@@ -53,7 +62,7 @@ until docker exec $PRE-postgres pg_isready -U user_app > /dev/null 2>&1; do slee
 <#if localIdp>
 
 echo "==> keycloak: <#if uiEs>el realm ${idp.realm} (roles, un usuario por rol y los clientes) se importa al arrancar<#else>the ${idp.realm} realm (roles, one user per role and the clients) is imported on startup</#if>"
-until curl -sf ${idp.issuer}/.well-known/openid-configuration > /dev/null 2>&1; do sleep 2; done
+until curl -sf "${idp.issuer}/.well-known/openid-configuration" > /dev/null 2>&1; do sleep 2; done
 </#if>
 
 <#list services as s>
@@ -63,26 +72,26 @@ docker exec $PRE-postgres psql -U user_app -d postgres -tc "SELECT 1 FROM pg_dat
 
 <#list services as s>
 echo "==> ${s.name} (:${s.port?c})"
-if [ ! -f ${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar ]; then
-  (cd ${s.name} && mvn -q -DskipTests package > /dev/null)
+if [ ! -f "${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar" ]; then
+  (cd "${s.name}" && mvn -q -DskipTests package > /dev/null)
 fi
-java -jar ${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar > .up-${s.name}.log 2>&1 &
+java -jar "${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar" > ".up-${s.name}.log" 2>&1 &
 
 </#list>
 <#list shells as sh>
 echo "==> ${sh.slug} (shell, :8100)"
-if [ ! -f ${sh.slug}/target/${sh.slug}-0.0.1-SNAPSHOT.jar ]; then
-  (cd ${sh.slug} && mvn -q -DskipTests package > /dev/null)
+if [ ! -f "${sh.slug}/target/${sh.slug}-0.0.1-SNAPSHOT.jar" ]; then
+  (cd "${sh.slug}" && mvn -q -DskipTests package > /dev/null)
 fi
-java -jar ${sh.slug}/target/${sh.slug}-0.0.1-SNAPSHOT.jar > .up-${sh.slug}.log 2>&1 &
+java -jar "${sh.slug}/target/${sh.slug}-0.0.1-SNAPSHOT.jar" > ".up-${sh.slug}.log" 2>&1 &
 
 </#list>
 <#if catalogApp??>
 echo "==> <#if uiEs>catálogo IDP<#else>IDP catalogue</#if> (:${catalogApp.port?c})"
-if [ ! -f ${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar ]; then
-  (cd ${catalogApp.dir} && mvn -q -DskipTests package > /dev/null)
+if [ ! -f "${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" ]; then
+  (cd "${catalogApp.dir}" && mvn -q -DskipTests package > /dev/null)
 fi
-java -jar ${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar > .up-${catalogApp.dir}.log 2>&1 &
+java -jar "${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" > ".up-${catalogApp.dir}.log" 2>&1 &
 
 </#if>
 <#if shells?has_content>
@@ -106,13 +115,13 @@ wait_started() {
   return 1
 }
 <#list services as s>
-wait_started ${s.name}
+wait_started "${s.name}"
 </#list>
 <#list shells as sh>
-wait_started ${sh.slug}
+wait_started "${sh.slug}"
 </#list>
 <#if catalogApp??>
-wait_started ${catalogApp.dir}
+wait_started "${catalogApp.dir}"
 </#if>
 <#if shells?has_content>
 wait_started gateway
@@ -135,11 +144,11 @@ cat <<EOF
 </#if>
 <#if localIdp>
 <#if uiEs>
-  keycloak → ${idp.url} (admin/admin); un usuario por rol, con su nombre como contraseña
+  keycloak → ${idp.url} (admin/admin); un usuario por rol (contraseñas en .env: MODUX_USER_<ROL>_PASSWORD)
   Nota: los menús remotos de la shell se resuelven a través del api gateway o del ingress —
   cada app también se abre directa en su puerto.
 <#else>
-  keycloak → ${idp.url} (admin/admin); one user per role, with its name as the password
+  keycloak → ${idp.url} (admin/admin); one user per role (passwords in .env: MODUX_USER_<ROLE>_PASSWORD)
   Note: the shell's remote menus resolve through the api gateway or the ingress —
   each app also opens directly on its own port.
 </#if>

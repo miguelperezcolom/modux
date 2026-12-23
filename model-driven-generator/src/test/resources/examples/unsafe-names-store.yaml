@@ -1,0 +1,21 @@
+# Names that are not identifiers are refused: the name below is replaced by the test.
+projects:
+- id: "biblioteca"
+  name: "Biblioteca"
+  outputPath: "generated"
+  packageName: "es.biblioteca"
+boundedContexts:
+- id: "bc-prestamos"
+  name: "Prestamos"
+  aggregateIds: ["agg-libro"]
+modules:
+- {id: "bc-prestamos-main", name: "Prestamos", boundedContextId: "bc-prestamos", main: true}
+aggregates:
+- id: "agg-libro"
+  name: "__NAME__"
+  modelId: "model-libro"
+models:
+- id: "model-libro"
+  name: "Libro"
+  fields:
+  - {id: "f-isbn", name: "isbn", basicType: true, type: "string"}

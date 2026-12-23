@@ -5,11 +5,11 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
 
-    <groupId>${project.packageName}</groupId>
-    <artifactId>${project.name?lower_case?replace("[^a-z0-9]","-",'r')}-api-gateway</artifactId>
+    <groupId>${xmlText(project.packageName)}</groupId>
+    <artifactId>${xmlText(project.name?lower_case?replace("[^a-z0-9]","-",'r'))}-api-gateway</artifactId>
     <version>1.0.0</version>
     <packaging>jar</packaging>
-    <name>${project.name} — API gateway</name>
+    <name>${xmlText(project.name)} — API gateway</name>
 
     <!--
 <#if uiEs>
@@ -26,13 +26,13 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.7</version>
+        <version>${springBootVersion}</version>
         <relativePath/>
     </parent>
 
     <properties>
         <java.version>21</java.version>
-        <spring-cloud.version>2025.0.0</spring-cloud.version>
+        <spring-cloud.version>${springCloudVersion}</spring-cloud.version>
     </properties>
 
     <dependencyManagement>

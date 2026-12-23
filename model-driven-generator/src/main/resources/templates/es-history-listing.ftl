@@ -16,9 +16,9 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
 /**
- * The history of every ${aggregateName}, read from its event store in order: what happened to each
- * one, when. ${aggregateName} is event-sourced, so this is its source of truth, not a log. Search by
- * the ${aggregateName}'s id to follow one of them.
+ * The history of every ${javaComment(aggregateName)}, read from its event store in order: what happened to each
+ * one, when. ${javaComment(aggregateName)} is event-sourced, so this is its source of truth, not a log. Search by
+ * the ${javaComment(aggregateName)}'s id to follow one of them.
  */
 @Service
 @Scope("prototype")
@@ -28,7 +28,7 @@ public class ${className} extends Crud<
         ${className}.Row, ${className}.Row, ${className}.Row, NoFilters, ${className}.Row, String> {
 
     public record Row(
-            @Label("${aggregateName}") String aggregateId,
+            @Label("${jstr(aggregateName)}") String aggregateId,
             @Label("<#if uiEs>Nº<#else>#</#if>") String sequence,
             @Label("<#if uiEs>Qué pasó<#else>What happened</#if>") String event,
             @Label("<#if uiEs>Cuándo<#else>When</#if>") String occurredAt,

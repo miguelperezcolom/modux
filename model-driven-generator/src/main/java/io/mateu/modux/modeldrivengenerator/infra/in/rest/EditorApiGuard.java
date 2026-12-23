@@ -38,6 +38,14 @@ import org.springframework.web.filter.OncePerRequestFilter;
  *   <li>{@code GET /session} hands the token out, but only to a same-origin request or one from
  *       {@code modux.editor.allowed-origins}: the browser refuses other origins the CORS read.
  * </ul>
+ *
+ * <p><b>Exposed mode.</b> When the server is reachable from other machines — it binds to a
+ * non-loopback address ({@code server.address}, {@code MODUX_BIND_ADDRESS}) or answers Host names
+ * other than the loopback ones ({@code *} included) — the loopback assumptions no longer hold. Then
+ * the token must be configured by the operator ({@code modux.editor.token}, {@code
+ * MODUX_EDITOR_TOKEN}, at least {@value #MIN_EXPOSED_TOKEN_LENGTH} characters) or the server refuses
+ * to start, it is always required, and {@code /session} does not hand it out: people enter it in the
+ * editor (or open it with {@code #token=…}).
  */
 @Slf4j
 @Component
@@ -46,12 +54,14 @@ public class EditorApiGuard extends OncePerRequestFilter {
 
     public static final String HEADER = "X-Modux-Token";
     static final String PREFIX = "/modux/editor";
+    static final int MIN_EXPOSED_TOKEN_LENGTH = 24;
 
     private final byte[] token;
     private final String tokenText;
     private final List<String> allowedHosts;
     private final List<String> allowedOrigins;
     private final boolean tokenRequired;
+    private final boolean exposed;
     private final Path moduxHome;
 
     public EditorApiGuard(
@@ -59,14 +69,32 @@ public class EditorApiGuard extends OncePerRequestFilter {
             @Value("${modux.editor.token-required:true}") boolean tokenRequired,
             @Value("${modux.editor.allowed-hosts:localhost,127.0.0.1,[::1]}") List<String> allowedHosts,
             @Value("${modux.editor.allowed-origins:}") List<String> allowedOrigins,
-            @Value("${modux.home:${user.home}/.modux}") String moduxHome) {
+            @Value("${modux.home:${user.home}/.modux}") String moduxHome,
+            @Value("${server.address:}") String bindAddress) {
+        this.allowedHosts = allowedHosts.stream().map(s -> s.trim().toLowerCase(Locale.ROOT))
+                .filter(s -> !s.isEmpty()).toList();
+        this.exposed = !isLoopback(bindAddress) || this.allowedHosts.stream().anyMatch(h -> !isLoopback(h));
+        if (exposed) {
+            if (configuredToken == null || configuredToken.isBlank()) {
+                throw new IllegalStateException("The modux server is reachable beyond loopback (bind address '"
+                        + bindAddress + "', allowed hosts " + this.allowedHosts + "): set MODUX_EDITOR_TOKEN"
+                        + " (modux.editor.token) to a random value of at least " + MIN_EXPOSED_TOKEN_LENGTH
+                        + " characters, e.g. `openssl rand -hex 32`.");
+            }
+            if (configuredToken.trim().length() < MIN_EXPOSED_TOKEN_LENGTH) {
+                throw new IllegalStateException("MODUX_EDITOR_TOKEN is too short for a server reachable beyond"
+                        + " loopback: use at least " + MIN_EXPOSED_TOKEN_LENGTH + " random characters.");
+            }
+            if (!tokenRequired) {
+                throw new IllegalStateException("modux.editor.token-required=false is only allowed on a"
+                        + " loopback-only server.");
+            }
+        }
         this.tokenText = configuredToken == null || configuredToken.isBlank()
                 ? HexFormat.of().formatHex(randomBytes())
                 : configuredToken.trim();
         this.token = tokenText.getBytes(StandardCharsets.UTF_8);
         this.tokenRequired = tokenRequired;
-        this.allowedHosts = allowedHosts.stream().map(s -> s.trim().toLowerCase(Locale.ROOT))
-                .filter(s -> !s.isEmpty()).toList();
         this.allowedOrigins = allowedOrigins.stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
         this.moduxHome = Path.of(moduxHome);
     }
@@ -74,7 +102,21 @@ public class EditorApiGuard extends OncePerRequestFilter {
     /** Only a real server publishes the token file: tests (mock environment) leave the home alone. */
     @EventListener
     public void onServerStarted(WebServerInitializedEvent event) {
-        writeTokenFile(moduxHome);
+        // exposed: the operator configured the token and keeps it; it is not copied to disk
+        if (!exposed) writeTokenFile(moduxHome);
+    }
+
+    /** Whether a bind address or Host name only ever means this machine. Blank = every interface. */
+    static boolean isLoopback(String hostOrAddress) {
+        if (hostOrAddress == null || hostOrAddress.isBlank()) return false;
+        var h = hostOrAddress.trim().toLowerCase(Locale.ROOT);
+        if (h.startsWith("[") && h.endsWith("]")) h = h.substring(1, h.length() - 1);
+        return h.equals("localhost") || h.endsWith(".localhost") || h.equals("::1")
+                || h.equals("0:0:0:0:0:0:0:1") || h.matches("127(\\.\\d{1,3}){3}");
+    }
+
+    boolean exposed() {
+        return exposed;
     }
 
     private static byte[] randomBytes() {
@@ -107,8 +149,50 @@ public class EditorApiGuard extends OncePerRequestFilter {
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        var path = request.getRequestURI().substring(request.getContextPath().length());
-        return !(path.equals(PREFIX) || path.startsWith(PREFIX + "/"));
+        return !isEditorPath(request);
+    }
+
+    /**
+     * Whether a request is for the editor API, judged on the path as the dispatcher will route it,
+     * not on its raw spelling: percent-encoded characters decoded (repeatedly, in case something
+     * downstream decodes again), path parameters ({@code ;…}) dropped, {@code .} and {@code ..}
+     * segments resolved, case and repeated slashes ignored. Anything that cannot be read that way is
+     * treated as an editor request: the guard fails closed.
+     */
+    static boolean isEditorPath(HttpServletRequest request) {
+        var normalized = normalizedPath(request);
+        return normalized == null || normalized.equals(PREFIX) || normalized.startsWith(PREFIX + "/");
+    }
+
+    /** The path within the application, normalized as {@link #isEditorPath} describes; null when unreadable. */
+    static String normalizedPath(HttpServletRequest request) {
+        var uri = request.getRequestURI();
+        var context = request.getContextPath();
+        if (uri == null) return null;
+        if (context != null && !context.isEmpty() && uri.startsWith(context)) uri = uri.substring(context.length());
+        var segments = new java.util.ArrayDeque<String>();
+        for (var raw : uri.split("/", -1)) {
+            var semicolon = raw.indexOf(';');
+            var segment = semicolon >= 0 ? raw.substring(0, semicolon) : raw;
+            for (int i = 0; i < 3 && segment.indexOf('%') >= 0; i++) {
+                try {
+                    segment = java.net.URLDecoder.decode(segment.replace("+", "%2B"), StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException malformed) {
+                    return null;
+                }
+                var again = segment.indexOf(';');
+                if (again >= 0) segment = segment.substring(0, again);
+            }
+            if (segment.indexOf('%') >= 0 || segment.indexOf('\\') >= 0 || segment.indexOf('/') >= 0) return null;
+            if (segment.isEmpty() || segment.equals(".")) continue;
+            if (segment.equals("..")) {
+                if (segments.isEmpty()) return null;
+                segments.removeLast();
+                continue;
+            }
+            segments.addLast(segment.toLowerCase(Locale.ROOT));
+        }
+        return "/" + String.join("/", segments);
     }
 
     @Override
@@ -118,7 +202,8 @@ public class EditorApiGuard extends OncePerRequestFilter {
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "host not allowed");
             return;
         }
-        var path = req.getRequestURI().substring(req.getContextPath().length() + PREFIX.length());
+        var normalized = normalizedPath(req);
+        var path = normalized == null || normalized.length() < PREFIX.length() ? "" : normalized.substring(PREFIX.length());
         var origin = req.getHeader("Origin");
         if (origin != null && !sameOrigin(req, origin) && !allowedOrigins.contains(origin)) {
             res.sendError(HttpServletResponse.SC_FORBIDDEN, "origin not allowed");
@@ -133,6 +218,12 @@ public class EditorApiGuard extends OncePerRequestFilter {
                 res.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
                 return;
             }
+            if (exposed) {
+                // beyond loopback the token is the operator's: it is entered, never handed out
+                res.setHeader("Cache-Control", "no-store");
+                res.sendError(HttpServletResponse.SC_NOT_FOUND, "the editor token is provided by the operator");
+                return;
+            }
             res.setContentType("application/json");
             res.setHeader("Cache-Control", "no-store");
             res.setHeader("Vary", "Origin");
@@ -143,7 +234,7 @@ public class EditorApiGuard extends OncePerRequestFilter {
             res.getWriter().write("{\"header\":\"" + HEADER + "\",\"token\":\"" + tokenText + "\"}");
             return;
         }
-        if (tokenRequired && !tokenMatches(req.getHeader(HEADER))) {
+        if ((tokenRequired || exposed) && !tokenMatches(req.getHeader(HEADER))) {
             res.sendError(HttpServletResponse.SC_UNAUTHORIZED, "missing or wrong " + HEADER);
             return;
         }

@@ -3,6 +3,12 @@ server:
   # behind the gateway: a redirect (the login) must not name this container's host
   tomcat:
     use-relative-redirects: true
+  # the session cookie, like the system's login cookie: not sent with requests other sites make
+  servlet:
+    session:
+      cookie:
+        http-only: true
+        same-site: lax
 
 spring:
   application:

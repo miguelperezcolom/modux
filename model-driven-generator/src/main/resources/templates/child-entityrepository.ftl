@@ -4,7 +4,7 @@ package ${pkg}.infra.out.persistence;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
 
-/** The rows of ${aggregate.name}'s «${child.field}» collection, by parent and by any column. */
+/** The rows of ${javaComment(aggregate.name)}'s «${javaComment(child.field)}» collection, by parent and by any column. */
 public interface ${child.className}Repository extends JpaRepository<${child.className}, Long> {
 
     List<${child.className}> findByParentIdOrderByLineNoAsc(Long parentId);

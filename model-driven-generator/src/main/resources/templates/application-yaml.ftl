@@ -4,6 +4,12 @@ server:
     # behind the gateway: a redirect (the login) must not name this container's host
     tomcat:
         use-relative-redirects: true
+    # the session cookie, like the system's login cookie: not sent with requests other sites make
+    servlet:
+        session:
+            cookie:
+                http-only: true
+                same-site: lax
 
 spring:
     application:
@@ -132,14 +138,29 @@ spring:
                     # One source of truth for the broker address: the docker profile overrides
                     # spring.kafka.bootstrap-servers via env and the binder follows it.
                     brokers: ${r"${spring.kafka.bootstrap-servers}"}
-                    auto-create-topics: true
+                    # topics are provisioned by the deployment; the generated compose and Kubernetes
+                    # brokers let the binder create them (MODUX_KAFKA_AUTO_CREATE_TOPICS=true)
+                    auto-create-topics: ${r"${MODUX_KAFKA_AUTO_CREATE_TOPICS:false}"}
                     consumer-properties:
                         # as they come: an event may be Avro, and what fails is put aside exactly as it was
                         value.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
+<#if busIdentity!false>
+                    producer-properties:
+                        # every message is signed with who it is on behalf of (BusIdentityInterceptor)
+                        interceptor.classes: ${project.packageName}.infra.in.security.BusIdentityInterceptor
+                        modux.bus.secret: ${r"${modux.bus.secret}"}
+</#if>
 
     kafka:
         # Host-run default: kafka's host listener, which docker-compose.host-ports.yml publishes on 29092.
         bootstrap-servers: localhost:29092
+        # A broker with TLS and SASL: KAFKA_SECURITY_PROTOCOL=SASL_SSL, KAFKA_SASL_MECHANISM
+        # (SCRAM-SHA-512, PLAIN…) and KAFKA_SASL_JAAS_CONFIG, from the deployment's secrets
+        security:
+            protocol: ${r"${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}"}
+        properties:
+            sasl.mechanism: ${r"${KAFKA_SASL_MECHANISM:PLAIN}"}
+            sasl.jaas.config: ${r"${KAFKA_SASL_JAAS_CONFIG:}"}
         consumer:
             group-id: ${service.name?lower_case?replace(" ","-")}-group
             auto-offset-reset: earliest
@@ -171,6 +192,13 @@ logging:
     level:
         org.hibernate.SQL: DEBUG
         org.springframework.kafka: INFO
+<#if busIdentity!false>
+
+# the key that signs the messages this service puts on the bus (the system's: MODUX_AUTH_SECRET)
+modux:
+    bus:
+        secret: ${r"${MODUX_AUTH_SECRET:}"}
+</#if>
 
 ---
 # Local profile: H2 in-memory database. Kafka/stream stays auto-configured (so beans like
@@ -217,3 +245,9 @@ spring:
                         request.timeout.ms: 3000
                         retries: 1
                         retry.backoff.ms: 500
+<#if busIdentity!false>
+modux:
+    bus:
+        # a developer's machine: the development key when MODUX_AUTH_SECRET is not set
+        secret: ${r"${MODUX_AUTH_SECRET:modux-dev-secret-change-me}"}
+</#if>

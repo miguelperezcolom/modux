@@ -179,8 +179,14 @@ class HighLevelPatternsTest {
         var client = read("ConsultarPrecioRestClient.java");
         assertTrue(client.contains("${CATALOGO_URL:http://localhost:8091}"), client);
         assertTrue(client.contains(".uri(\"/v1/consultarprecio\")"), client);
-        // whoever asked travels along: the callee checks its roles too
-        assertTrue(client.contains("List.of(\"Authorization\", \"Cookie\")"), client);
+        // whoever asked travels along as an identity, not as credentials: the callee checks its roles too
+        assertFalse(client.contains("\"Cookie\""), client);
+        assertTrue(client.contains("identity.apply(request.getHeaders())"), client);
+        var identity = read("IdentityPropagation.java");
+        assertTrue(identity.contains("regionMatches(true, 0, \"Bearer \", 0, 7)"), "only a bearer token is passed on: " + identity);
+        assertTrue(identity.contains("X-Modux-Identity"), identity);
+        assertFalse(identity.contains("getHeader(\"Cookie\")"), identity);
+        assertTrue(read("ModuxAuthCookie.java").contains("request.getHeader(IDENTITY_HEADER)"));
         // a rule the other side applies reaches the person as that rule, not as an unexpected error
         assertTrue(client.contains("onStatus(status -> status.is4xxClientError(), (req, res) -> { throw rejected(res); })"), client);
         // the callee answers over REST, though nobody flagged it exposedAsRest
@@ -197,7 +203,13 @@ class HighLevelPatternsTest {
         assertTrue(yaml.contains("${CATALOGO_URL:http://localhost:8091}"), yaml);
         try (var s = Files.walk(all.resolve("gateway"))) {
             var filter = s.filter(p -> p.getFileName().toString().equals("ProxyCacheFilter.java")).findFirst().orElseThrow();
-            assertTrue(Files.readString(filter).contains("\"/public/agenda/\", Duration.ofSeconds(60)"));
+            var source = Files.readString(filter);
+            assertTrue(source.contains("\"/public/agenda/\", Duration.ofSeconds(60)"));
+            // only anonymous answers are shared: a caller with credentials is never served nor stored
+            assertTrue(source.contains("if (carriesCredentials(request))"), source);
+            assertTrue(source.contains("request.getHeader(\"Cookie\") != null"), source);
+            assertFalse(source.contains("Objects.hashCode(request.getHeader(\"Authorization\"))"), source);
+            assertTrue(source.contains("MAX_ENTRIES"), "the cache is bounded: " + source);
         }
     }
 
@@ -207,8 +219,8 @@ class HighLevelPatternsTest {
         generateCodeUseCase.handle(new GenerateCodeCommand("entradas", all.toString(), null, false));
         try (var s = Files.walk(all)) {
             var cookies = s.filter(p -> p.getFileName().toString().equals("ModuxAuthCookie.java")).toList();
-            // the four services and the shell
-            assertTrue(cookies.size() == 5, cookies.toString());
+            // the four services, the shell and the IDP catalogue
+            assertTrue(cookies.size() == 6, cookies.toString());
         }
         var shell = Files.readString(all.resolve("entradas/src/main/java/es/entradas/entradas/infra/config/SecurityConfig.java"));
         assertTrue(shell.contains(".formLogin(login -> login.successHandler(authCookie.loginSuccess(\"/\")))"), shell);
@@ -250,6 +262,9 @@ class HighLevelPatternsTest {
         assertTrue(client.contains("${PASARELA_URL:http://localhost:9099}"), client);
         assertTrue(client.contains(".uri(\"/cobrar\")"), client);
         assertTrue(client.contains("BufferingClientHttpRequestFactory"), "with its Content-Length: " + client);
+        // nothing of the caller's credentials or identity goes to a third party
+        assertFalse(client.contains("Authorization") || client.contains("Cookie") || client.contains("IdentityPropagation"), client);
+        assertFalse(client.contains("requestInterceptor"), client);
         assertTrue(read("PasarelaCobrarClient.java").contains("record Response(Boolean aceptado, String motivo)"));
         var all = Files.createTempDirectory("modux-patterns-ext");
         generateCodeUseCase.handle(new GenerateCodeCommand("entradas", all.toString(), null, false));
@@ -452,8 +467,9 @@ class HighLevelPatternsTest {
         var compose = Files.readString(all.resolve("docker-compose.yml"));
         assertTrue(compose.contains("image: axllent/mailpit"), compose);
         assertTrue(compose.contains("MAIL_HOST: mailpit"), compose);
-        assertTrue(compose.contains("- \"8025:8025\"") && !compose.contains("- \"1025:1025\""), compose);
-        assertTrue(Files.readString(all.resolve("docker-compose.host-ports.yml")).contains("- \"1025:1025\""));
+        // on this machine only
+        assertTrue(compose.contains("- \"127.0.0.1:8025:8025\"") && !compose.contains("1025:1025\""), compose);
+        assertTrue(Files.readString(all.resolve("docker-compose.host-ports.yml")).contains("- \"127.0.0.1:1025:1025\""));
         // a notification of the model: its event in, an email out
         var notification = read("AvisoDeCompraNotification.java");
         assertTrue(notification.contains("event.get(\"cliente\")"), "to the event's recipient: " + notification);

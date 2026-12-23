@@ -173,3 +173,31 @@ Two checks in `modux:validate`:
   `modux/schemas/avro/<Event>.avsc` (copy it from `generated/docs/avro/` when you release). The
   build fails if the current schema cannot read what the released one wrote (BACKWARD) — a type
   change, a removed default. Add optional fields, or publish a new event.
+
+## Who may put a message on the bus
+
+In a system that declares roles or an identity provider, every message a generated service
+publishes is signed with the system's key (`MODUX_AUTH_SECRET`), in the `modux-identity` header.
+The signature covers who the message was sent on behalf of, the payload, the topic, a fresh message
+id and the time it was signed. Every generated consumer (subscriptions, use cases taken from the
+bus, projections and email notifications) checks it before acting, and refuses (logs and never
+runs) a message that:
+
+- carries no signature, or one made with another key;
+- has a payload different from the one that was signed;
+- is read from a topic other than the one it was signed for;
+- was signed more than `MODUX_BUS_MAX_AGE` ago (an ISO-8601 duration, `P7D` by default; `PT0S`
+  turns the limit off), or more than 5 minutes in the future.
+
+Redeliveries, retries and reprocessing a dead-letter topic back to the original topic keep the
+original signature, so they pass as long as they fall within `MODUX_BUS_MAX_AGE`. Raise it if you
+reprocess older dead letters.
+
+**What it does not stop.** Within that window, someone who can write to the broker can put a copy
+of a signed message back on its own topic. A consumer with idempotency (an inbox) runs each message
+id once, so the copy is skipped there; a consumer without one runs it again. Turn on idempotency
+for the subscriptions where running twice matters, and restrict who can write to the broker (ACLs,
+SASL).
+
+Events from outside the system — those that no module of a service of the project emits — arrive
+unsigned. Their consumers accept them and log a warning.

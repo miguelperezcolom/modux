@@ -29,11 +29,11 @@ import ${project.packageName}.${pg.moduleSlug}.infra.in.ui.pages.${pg.pageSlug}.
 </#if>
 <#if ui??>
 <#assign uiPath = (ui.path?has_content)?then(ui.path, '')>
-@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${uiPath}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${ui.indexHtmlPath}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${ui.frontendComponentPath}"</#if><#else>"${uiPath}"</#if>)
-@Title("${ui.name}")
+@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${jstr(uiPath)}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${jstr(ui.indexHtmlPath)}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${jstr(ui.frontendComponentPath)}"</#if><#else>"${jstr(uiPath)}"</#if>)
+@Title("${jstr(ui.name)}")
 <#else>
 @UI("")
-@Title("${service.name}")
+@Title("${jstr(service.name)}")
 </#if>
 public class Home<#if idp??> implements WidgetSupplier</#if> {
 
@@ -54,7 +54,7 @@ public class Home<#if idp??> implements WidgetSupplier</#if> {
 <#if welcomeLines?has_content>
 
     /** Default home: what this part of the system is about (its bounded contexts). */
-    Text welcome = new Text("${welcomeLines?join("\n\n")?j_string}");
+    io.mateu.uidl.data.Text welcome = new io.mateu.uidl.data.Text("${welcomeLines?join("\n\n")?j_string}");
 </#if>
 <#if idp??>
 

@@ -24,10 +24,25 @@ public final class EventCatalog {
      */
     public record Api(String service, String useCase, String title, String method, String path, String version,
                       String inputModelId, String outputModelId, List<String> roles,
+                      @com.fasterxml.jackson.annotation.JsonIgnore boolean signedIn,
                       @com.fasterxml.jackson.annotation.JsonIgnore Served served) {
+        /** Without the sign-in requirement: an operation with roles needs a signed-in caller, one without is public. */
         public Api(String service, String useCase, String title, String method, String path, String version,
                    String inputModelId, String outputModelId, List<String> roles) {
-            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles, null);
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles,
+                    roles != null && !roles.isEmpty(), null);
+        }
+
+        public Api(String service, String useCase, String title, String method, String path, String version,
+                   String inputModelId, String outputModelId, List<String> roles, Served served) {
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles,
+                    roles != null && !roles.isEmpty(), served);
+        }
+
+        /** Whether a signed-in caller is needed, as the generated security says (no answering API behind it). */
+        public Api(String service, String useCase, String title, String method, String path, String version,
+                   String inputModelId, String outputModelId, List<String> roles, boolean signedIn) {
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles, signedIn, null);
         }
     }
 
@@ -212,17 +227,23 @@ public final class EventCatalog {
             if (served != null && served.kind().equals("Single")) responses.put("404", error("There is none."));
             responses.put("400", error("The request is malformed, or breaks the model's validations or a business rule."));
             var roles = api.roles() == null ? List.<String>of() : api.roles();
-            if (!roles.isEmpty()) {
+            // a signed-in caller is needed when the use case lists roles, and in a system with a login
+            // unless the model declares it public (publicAccess)
+            var signedIn = api.signedIn() || !roles.isEmpty();
+            if (signedIn) {
                 secured = true;
                 responses.put("401", error("Authentication is required, or failed."));
+            }
+            if (!roles.isEmpty()) {
                 responses.put("403", error("The caller is not allowed to run it."));
             }
             responses.put("500", error("An unexpected error."));
             operation.put("responses", responses);
             // public: [{}], the OpenAPI way to say «no credentials needed» (an empty list would be
             // dropped by the YAML writer, which leaves empty values out, and the contract would be open by omission)
-            operation.put("security", roles.isEmpty() ? List.of(Map.of()) : List.of(Map.of(scheme, List.of())));
+            operation.put("security", signedIn ? List.of(Map.of(scheme, List.of())) : List.of(Map.of()));
             if (!roles.isEmpty()) operation.put("x-roles", roles);
+            if (!signedIn) operation.put("x-public", true);
             @SuppressWarnings("unchecked")
             var path = (Map<String, Object>) paths.computeIfAbsent(api.path(), k -> new LinkedHashMap<String, Object>());
             path.put(api.method().toLowerCase(), operation);

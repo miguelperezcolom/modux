@@ -196,7 +196,7 @@ public final class AccessPolicyExpression {
         }
 
         static String javaString(String s) {
-            return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+            return TemplateEscapes.javaStringLiteral(s);
         }
     }
 }

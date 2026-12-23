@@ -31,7 +31,7 @@ public class ${mapperClass}Mapper {
 </#list>
         );
 <#else>
-        // TODO: implement the declarative mapping from ${sourceModel.name} to ${targetModel.name}
+        // TODO: implement the declarative mapping from ${javaComment(sourceModel.name)} to ${javaComment(targetModel.name)}
         var mapped = new ${targetTypeName}(<#if targetModel?? && targetModel.fields?has_content><#list targetModel.fields as f>null<#sep>, </#sep></#list></#if>);
 </#if>
 <#if hasCustom>

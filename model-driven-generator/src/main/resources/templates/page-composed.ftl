@@ -34,25 +34,25 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
 /**
- * Composed page: ${page.name} — <#if layoutSpec??>drawn in Mateu's visual editor (specs/ui/${page.layoutFile} of the model): its fields and actions bind by name.<#else>generated from its designed component tree.</#if>
- * Route: ${page.route!''}
- * Generated from PageEntity id=${page.id}
+ * Composed page: ${javaComment(page.name)} — <#if layoutSpec??>drawn in Mateu's visual editor (specs/ui/${javaComment(page.layoutFile)} of the model): its fields and actions bind by name.<#else>generated from its designed component tree.</#if>
+ * Route: ${javaComment(page.route!'')}
+ * Generated from PageEntity id=${javaComment(page.id)}
  */
 @Service
 @Scope("prototype")
 <#if ui??>
 <#assign uiPath = (ui.path?has_content)?then(ui.path, '')>
-@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${uiPath}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${ui.indexHtmlPath}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${ui.frontendComponentPath}"</#if><#else>"${uiPath}"</#if>)
+@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${jstr(uiPath)}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${jstr(ui.indexHtmlPath)}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${jstr(ui.frontendComponentPath)}"</#if><#else>"${jstr(uiPath)}"</#if>)
 </#if>
-@Title("${page.title!page.name}")
+@Title("${jstr(page.title!page.name)}")
 <#if layoutSpec??>
-@UISpec("${layoutSpec}")
+@UISpec("${jstr(layoutSpec)}")
 </#if>
 <#if pageRoute??>
-@Route("${pageRoute}")
+@Route("${jstr(pageRoute)}")
 </#if>
 <#if page.favicon?has_content>
-@FavIcon("${page.favicon}")
+@FavIcon("${jstr(page.favicon)}")
 </#if>
 <#if page.style?has_content>
 @Style(StyleConstants.${page.style})

@@ -11,7 +11,7 @@ import io.mateu.uidl.annotations.Priority;
 public record ${aggregate.name}Row(
         String id<#if visibleFields?has_content>,</#if>
 <#list visibleFields as field>
-        <#if (field.primitiveType!"") == "json">@io.mateu.uidl.annotations.HiddenInList </#if><#if field.label?? && field.label?has_content>@Label("${field.label}") </#if><#if field.priority??>@Priority(value = ${field.priority}<#if field.identifier!false>, identifier = true</#if>) </#if><#if (field.isEnum!false) && field.type != "Entity">${enumPackage}${field.name?cap_first} ${field.name}<#else>String ${field.name}<#if field.type == "Entity">Id</#if></#if><#sep>,</#sep>
+        <#if (field.primitiveType!"") == "json">@io.mateu.uidl.annotations.HiddenInList </#if><#if field.label?? && field.label?has_content>@Label("${jstr(field.label)}") </#if><#if field.priority??>@Priority(value = ${field.priority}<#if field.identifier!false>, identifier = true</#if>) </#if><#if (field.isEnum!false) && field.type != "Entity">${enumPackage}${field.name?cap_first} ${field.name}<#else>String ${field.name}<#if field.type == "Entity">Id</#if></#if><#sep>,</#sep>
 </#list>
 ) {
 }

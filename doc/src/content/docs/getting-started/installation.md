@@ -29,7 +29,7 @@ version you want:
 ```bash
 git clone https://github.com/miguelperezcolom/modux.git
 cd modux
-git checkout v0.6.8          # or stay on main for the latest
+git checkout v0.7.0          # or stay on main for the latest
 mvn -f model-driven-generator/pom.xml install -DskipTests
 mvn -f plugin/pom.xml install
 ```
@@ -41,7 +41,7 @@ Then declare it in the `pom.xml` of the project that holds the model — see the
 <plugin>
   <groupId>io.mateu.modux</groupId>
   <artifactId>modux-maven-plugin</artifactId>
-  <version>0.6.8</version>
+  <version>0.7.0</version>
 </plugin>
 ```
 
@@ -112,14 +112,22 @@ boot:
 mvn -f model-driven-generator/pom.xml package -DskipTests
 docker build -t modux:dev .
 
+# the container listens on every interface, so the editor API needs a token of your own
+export MODUX_EDITOR_TOKEN=$(openssl rand -hex 32)
+
 # against the filesystem:
-docker run -p 8192:8192 -v ~/.modux:/data/modux-home modux:dev
+docker run -p 127.0.0.1:8192:8192 -e MODUX_EDITOR_TOKEN -v ~/.modux:/data/modux-home modux:dev
 
 # against a database:
-docker run -p 8192:8192 \
+docker run -p 127.0.0.1:8192:8192 -e MODUX_EDITOR_TOKEN \
   -e MODUX_BOOTSTRAP_DB='jdbc:postgresql://host:5432/modux' \
   -e MODUX_DB_USER=modux -e MODUX_DB_PASSWORD=… modux:dev
 ```
+
+Bound beyond loopback, the server refuses to start without `MODUX_EDITOR_TOKEN` (at least 24
+characters) and does not hand the token out at `/modux/editor/session`: the page hosting the
+editor gets it from its `token` attribute, a `#token=…` fragment in its URL, or the person typing
+it when asked. The `modux --docker` launcher generates one per start and prints it.
 
 A Helm chart for modux plus PostgreSQL lives at
 [`deploy/chart/modux`](https://github.com/miguelperezcolom/modux/tree/main/deploy/chart/modux):
@@ -127,14 +135,26 @@ A Helm chart for modux plus PostgreSQL lives at
 ```bash
 cd deploy/chart/modux
 helm dependency update
-helm install modux . --namespace modux --create-namespace
+helm install modux . --namespace modux --create-namespace \
+  --set editor.allowedHosts=modux.example.com
+```
+
+`editor.allowedHosts` has no default: name the host(s) the editor is reached by (`*` accepts any
+`Host` header; the token still guards the API). The editor API token is generated into the Secret
+`<release>-editor` on install and kept across upgrades (or give your own with `editor.token` /
+`editor.existingSecret`):
+
+```bash
+kubectl -n modux get secret modux-editor -o jsonpath='{.data.token}' | base64 -d
 ```
 
 For an external database: `--set postgresql.enabled=false
 --set externalDatabase.jdbcUrl=jdbc:postgresql://…`. The image must be visible to the
 cluster (push it to your registry and `--set image.repository=…`; on a local k3s,
-`docker save modux:dev | sudo k3s ctr images import -` also works). The chart ships default
-`modux/modux` database credentials: override them for anything real.
+`docker save modux:dev | sudo k3s ctr images import -` also works). The database password is
+generated into the Secret `<release>-db` on install (or set `postgresql.auth.password`); an
+existing installation keeps the password it already has — rotate it if it is still the old
+`modux` default. The pod runs as a non-root user with a read-only root filesystem.
 
 ## The modux repository
 

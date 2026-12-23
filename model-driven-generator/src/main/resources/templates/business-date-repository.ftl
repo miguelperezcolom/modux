@@ -13,6 +13,6 @@ public interface ${prefix}BusinessDateRepository extends JpaRepository<${prefix}
 
     /** The row, locked while the day is rolled: two night audits of the same scope do not both move it. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select d from ${prefix}BusinessDate d where d.scope = :scope")
+    @Query("select d from ${jstr(prefix)}BusinessDate d where d.scope = :scope")
     Optional<${prefix}BusinessDateEntity> lockByScope(@Param("scope") String scope);
 }
