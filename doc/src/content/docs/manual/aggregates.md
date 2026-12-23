@@ -335,6 +335,22 @@ its APIs.
 
 A `Booking` aggregate with fields `reference`, `customer`, `startDate`, `endDate`, and a `status` enum generates all of the above artefacts, giving you a fully working CRUD application ready to customise.
 
+## Who changed what
+
+`audited: true` writes down each change of an aggregate: who did it, when, and every field before and after.
+It goes in the table `modux_history`, in the same transaction, so there is never a change without its entry
+nor an entry of something that was undone. It stays after the row is deleted.
+
+- **Personal data** (`piiClassification`): that the field changed is written down, never what it said. A list
+  with personal data inside is treated the same.
+- **Nobody signed in** (an event, a scheduled job): the entry has no user.
+- What is copied from a system that is [being taken over](/manual/taking-over/) is not written down: it was
+  not done here.
+- An event-sourced aggregate does not need it: its events are its history.
+
+The generated `History` bean of the context reads it, with `of("Customer", id)`. It is not published by any
+endpoint or screen yet: whoever shows it has to check who may see it.
+
 ## Next steps
 
 - Add [Operations](/manual/operations/) for custom commands and queries

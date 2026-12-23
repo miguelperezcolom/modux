@@ -1,0 +1,46 @@
+---
+# Customers with their discounts and contacts: who changed what, and when. Pinned by HistoryGenerationTest.
+projects:
+- {id: "shop", name: "Shop", outputPath: "out", packageName: "com.example.audited", dbMigrationTool: Flyway, serviceIds: ["svc-shop"]}
+services:
+- {id: "svc-shop", name: "Shop", port: 8098, moduleIds: ["mod-shop"]}
+modules:
+- {id: "mod-shop", name: "Shop", boundedContextId: "bc-shop", main: true}
+boundedContexts:
+- {id: "bc-shop", name: "Shop", subdomainType: "GENERIC", aggregateIds: ["customer", "note"], useCaseIds: ["uc-new"]}
+aggregates:
+- {id: "customer", name: "Customer", modelId: "model-customer", audited: true}
+- {id: "note", name: "Note", modelId: "model-note"}
+entities:
+- {id: "ent-discount", name: "Discount", modelId: "model-discount", parentAggregateId: "customer", isCollection: true}
+- {id: "ent-contact", name: "Contact", modelId: "model-contact", parentAggregateId: "customer", isCollection: true}
+enums:
+- {id: "enum-kind", name: "CustomerKind", values: [{id: "VIP", name: "VIP"}, {id: "NORMAL", name: "NORMAL"}]}
+models:
+- id: "model-customer"
+  name: "Customer"
+  fields:
+  - {id: "c-code", name: "code", basicType: true, type: "string"}
+  - {id: "c-kind", name: "kind", basicType: false, enumId: "enum-kind"}
+  - {id: "c-credit", name: "credit", basicType: true, type: "number"}
+  - {id: "c-phone", name: "phone", basicType: true, type: "string", piiClassification: "PII", anonymizationStrategy: "MASK"}
+  - {id: "c-discounts", name: "discounts", basicType: false, entityId: "ent-discount", collection: true}
+  - {id: "c-contacts", name: "contacts", basicType: false, entityId: "ent-contact", collection: true}
+- id: "model-discount"
+  name: "Discount"
+  fields:
+  - {id: "d-what", name: "what", basicType: true, type: "string"}
+  - {id: "d-percent", name: "percent", basicType: true, type: "number"}
+- id: "model-contact"
+  name: "Contact"
+  fields:
+  - {id: "o-name", name: "name", basicType: true, type: "string", piiClassification: "PII", anonymizationStrategy: "MASK"}
+- {id: "model-note", name: "Note", fields: [{id: "t-text", name: "text", basicType: true, type: "string"}, {id: "t-kind", name: "kind", basicType: false, enumId: "enum-kind"}]}
+useCases:
+- id: "uc-new"
+  name: "WriteNote"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-note"
+  steps:
+  - {id: "s-new", name: "Save", type: "SaveAggregate", aggregateId: "note"}

@@ -71,6 +71,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     /** The files its rows hold. */
     final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.content.${contentsClass} contents;
 </#if>
+<#if aggregate.audited!false>
+    /** What happens to each row, written down in this transaction. */
+    final ${aggregate.name}History history;
+</#if>
 <#list (aggregate.counters![]) as counter>
     /** Derived counts kept in this transaction (X-21): «${counter.projectionName}». */
     final ${counter.className} ${counter.beanName};
@@ -255,6 +259,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
 </#list>
     @Override
+<#if aggregate.audited!false>
+    @org.springframework.transaction.annotation.Transactional
+</#if>
     public ${aggregate.name}Id save(${aggregate.name} domain) {
 <#if aggregate.kept??>
         takeover.mustBeHere("${aggregate.name}", "${aggregate.kept.system?j_string}");
@@ -283,6 +290,11 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         // what the row counted before it changes (its stored state), for the derived counts
         var countedBefore = domain.getId() == null || domain.getId().value() == null ? null : findById(domain.getId()).orElse(null);
 </#if>
+<#if aggregate.audited!false>
+        // what it said until now: read before saving, which overwrites it
+        var saidBefore = domain.getId() == null || domain.getId().value() == null ? null
+                : repository.findById(domain.getId().value()).map(history::said).orElse(null);
+</#if>
 <#if dataAccess == "JPA">
         var saved = repository.save(<#if ownEntity>entity<#else>toEntity(domain)</#if>);
 <#else>
@@ -291,6 +303,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         var saved = repository.saveAndFlush(<#if ownEntity>entity<#else>toEntity(domain)</#if>);
 </#if>
         var id = new ${aggregate.name}Id(saved.getId());
+<#if aggregate.audited!false>
+        history.saved(saved, saidBefore);
+</#if>
 <#list contentFields as f>
         contents.attach("${aggregate.name}", "${f.name}", saved.getId(), <#if aggregate.scope??>saved.scope()<#else>null</#if>, saved.get${f.name?cap_first}());
 </#list>
@@ -307,6 +322,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     }
 
     @Override
+<#if aggregate.audited!false>
+    @org.springframework.transaction.annotation.Transactional
+</#if>
     public void deleteAllById(List<${aggregate.name}Id> selectedIds) {
 <#if aggregate.kept??>
         takeover.mustBeHere("${aggregate.name}", "${aggregate.kept.system?j_string}");
@@ -324,6 +342,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#list>
             });
         }
+</#if>
+<#if aggregate.audited!false>
+        repository.findAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList()).forEach(history::deleted);
 </#if>
         repository.deleteAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList());
 <#if contentFields?has_content>

@@ -688,6 +688,13 @@ public class GenerateCodeUseCase {
             }
         }
 
+        // What happened to each row of the audited aggregates
+        if (contextAudits(boundedContext)) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/history");
+            createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "history.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/history/History.java");
+        }
+
         // What is taken over from a system that was already there
         var takenOver = keeping(boundedContext);
         if (!takenOver.isEmpty()) {
@@ -1383,6 +1390,10 @@ public class GenerateCodeUseCase {
 
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "dbentity.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Entity.java");
+        if (isAudited(aggregate)) {
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-history.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "History.java");
+        }
         // The repository port has a single implementation: JPA for a normal aggregate, event-sourced
         // (events as the source of truth, with a state snapshot for reads) for an event-sourced one.
         if (!isEventSourced(aggregate)) {
@@ -5759,6 +5770,17 @@ public class GenerateCodeUseCase {
             held.put("constraints", List.of("PRIMARY KEY (subscription_name, order_key, sequence_number)"));
             tables.add(held);
         }
+        if (deployedUnits(service).stream().anyMatch(this::contextAudits)) {
+            var history = new HashMap<String, Object>();
+            history.put("name", "modux_history");
+            history.put("columns", List.of(column("change_id", "varchar(36) not null", false), column("aggregate_name", "varchar(255) not null", false),
+                    column("aggregate_id", "varchar(255) not null", false), column("scope_id", "varchar(255)", false), column("happened_at", "timestamp not null", false),
+                    column("username", "varchar(255)", false), column("what", "varchar(20) not null", false), column("changes", "text not null", false)));
+            history.put("constraints", List.of("PRIMARY KEY (change_id)"));
+            history.put("indexes", List.of(Map.of("name", "ix_modux_history_of", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_history_of ON modux_history (aggregate_name, aggregate_id, happened_at)")));
+            tables.add(history);
+        }
         if (deployedUnits(service).stream().anyMatch(bc -> !keeping(bc).isEmpty())) {
             var takeover = new HashMap<String, Object>();
             takeover.put("name", "modux_takeover");
@@ -6334,6 +6356,24 @@ public class GenerateCodeUseCase {
     }
 
     /** Whether an aggregate is event-sourced (by persistence type or the explicit flag). */
+    /** Whether each change of its rows is written down. An event-sourced one has its events for that. */
+    private boolean isAudited(AggregateEntity aggregate) {
+        return aggregate != null && aggregate.audited() && !isEventSourced(aggregate);
+    }
+
+    /** Whether a field, or anything inside what it holds, is personal data. */
+    private boolean isPersonal(ModelFieldEntity f, java.util.Set<String> seen) {
+        if (f.piiClassification() != null && !"NONE".equals(f.piiClassification().name())) return true;
+        var inside = !blank(f.modelId()) ? f.modelId() : blank(f.entityId()) ? null
+                : repository.findById(f.entityId(), EntityEntity.class).map(EntityEntity::modelId).orElse(null);
+        return !blank(inside) && seen.add(inside) && fieldsOf(inside).stream().anyMatch(x -> isPersonal(x, seen));
+    }
+
+    private boolean contextAudits(BoundedContextEntity context) {
+        return context.aggregateIds() != null && context.aggregateIds().stream()
+                .anyMatch(id -> isAudited(repository.findById(id, AggregateEntity.class).orElse(null)));
+    }
+
     private boolean isEventSourced(AggregateEntity aggregate) {
         return aggregate.eventSourcingEnabled()
                 || (aggregate.persistenceType() != null && "EVENT_SOURCED".equals(aggregate.persistenceType().name()));
@@ -9566,6 +9606,8 @@ public class GenerateCodeUseCase {
         map.put("moneyFields", amounts);
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
         map.put("counters", countersOf(aggregate));
+        map.put("audited", isAudited(aggregate));
+        map.put("personalFields", fieldsOf(aggregate.modelId()).stream().filter(f -> isPersonal(f, new HashSet<>())).map(ModelFieldEntity::name).toList());
         if (!isEventSourced(aggregate)) keptIn(aggregate).ifPresent(system -> map.put("kept", Map.of("system", system)));
 
         return map;

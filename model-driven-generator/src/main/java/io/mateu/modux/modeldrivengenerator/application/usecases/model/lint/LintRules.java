@@ -804,7 +804,7 @@ public final class LintRules {
             return m.aggregates().stream()
                     .filter(a -> a.audited() && !a.eventSourcingEnabled())
                     .map(a -> new LintFinding(id(), LintSeverity.INFO, "Aggregate", a.id(), a.name(),
-                            "Audited without event sourcing — consider ES: the event log IS the audit trail."))
+                            "Audited: each change is written down (modux_history) and kept in the same transaction. If what happened matters more than how it is now, consider event sourcing."))
                     .toList();
         }
     }
