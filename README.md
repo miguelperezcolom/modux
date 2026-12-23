@@ -120,8 +120,8 @@ Each service is a Maven project with one module per bounded context, one that st
 └── {service}-custom/                     # Your code: written once, never overwritten
 ```
 
-The use case is the inbound port: REST, the UI or a scheduled job call its class directly, with no interface in
-between. What goes out does have one, in `application/out/`, so that the application does not depend on `infra`.
+REST, the UI and scheduled jobs call the use cases. What the application needs from outside is behind the
+interfaces of `application/out/`, so that it does not depend on `infra`.
 
 Only what the model uses is generated: a context without domain services has no `services/`.
 
