@@ -355,6 +355,33 @@ A field of the aggregate's model with `computed` is worked out from others of th
 Whatever cannot be worked out is an error of the validation. Rows that were already there get theirs the
 next time they are saved.
 
+## Numbers the system gives
+
+A field of the aggregate's model with `systemValue: SEQUENCE` takes the next number when the row is saved for
+the first time, from a form, a use case or an API. `numbering` says how it is written and what counts on its own:
+
+```yaml
+- id: "r-number"
+  name: "number"
+  basicType: true
+  type: "string"
+  systemValue: "SEQUENCE"
+  numbering: {pattern: "{scope}-{yyyy}-{n:6}", per: ["SCOPE", "YEAR"]}     # NORTH-2026-000001
+```
+
+- **`pattern`**: `{n}` is the number, `{n:6}` with zeros up to six; `{yyyy}`, `{yy}`, `{MM}` and `{dd}`, the
+  [business date](/manual/business-date/); `{scope}`, the [scope](/manual/scopes/) of the row; `{kind}`, what
+  another field of it says. Without a pattern, it is the number alone, in a text or an integer.
+- **`per`**: what starts from 1 on its own: `SCOPE`, `YEAR`, `MONTH`, or a field. Without it, each scope when
+  the aggregate has them, or a single series.
+- There are no gaps: a save that is undone gives its number back. For that, two of the same series wait for
+  each other.
+- Nobody types it: it is read-only in the forms, and what comes in a call is ignored.
+- When the pattern has a field, or the series is per field, that field is required.
+
+It needs a database with `on conflict do nothing`, such as PostgreSQL. In an operation's input,
+`systemValue: SEQUENCE` still gives [a plain number](/manual/operations/).
+
 ## Who changed what
 
 `audited: true` writes down each change of an aggregate: who did it, when, and every field before and after.

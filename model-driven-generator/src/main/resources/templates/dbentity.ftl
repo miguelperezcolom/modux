@@ -50,7 +50,7 @@ public class ${aggregate.name}Entity {
 
 <#list safeFields as field>
     <#-- what the system works out is written on the row too -->
-    <#if (aggregate.computedFields![])?map(c -> c.name)?seq_contains(field.name)>
+    <#if ((aggregate.computedFields![]) + (aggregate.numbers![]))?map(c -> c.name)?seq_contains(field.name)>
     @lombok.Setter
     </#if>
     <#if field.children!false>

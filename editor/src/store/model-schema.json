@@ -3232,6 +3232,9 @@
         "name" : {
           "type" : "string"
         },
+        "numbering" : {
+          "$ref" : "#/$defs/NumberingEntity"
+        },
         "piiClassification" : {
           "$ref" : "#/$defs/PiiClassification"
         },
@@ -3563,6 +3566,21 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "NumberingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "pattern" : {
+          "type" : "string"
+        },
+        "per" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
       "additionalProperties" : false
     },
     "OnTimeout" : {
