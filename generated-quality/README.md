@@ -65,8 +65,7 @@ PMD from its own launcher, ArchUnit as a single-file Java program.
   one rule family per pull request, until it is empty.
 - **Security patterns** (SpotBugs' security category with Find Security Bugs, PMD's security rules) are
   a separate pass, switched on after the pending security release, as plan §3.7 orders.
-- **Left out**: projects that do not compile on `main` today (the `SKIP` list in the workflow), until
-  their generator bug is fixed; code that protoc or annotation processors write.
+- **Left out**: code that protoc or annotation processors write.
 
 ## Supply chain and security
 

@@ -18,4 +18,13 @@
   <Match>
     <Package name="~.*\.grpc\.proto(\..*)?"/>
   </Match>
+  <!-- The controllers Mateu's annotation processor writes for each screen: not a Modux template. -->
+  <Match>
+    <Class name="~.*MateuController"/>
+  </Match>
+  <!-- A home screen: Mateu reads its fields (the menu, the welcome text) to draw the screen. -->
+  <Match>
+    <Class name="~.*\.infra\.in\.ui\.[A-Za-z]*Home"/>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+  </Match>
 </FindBugsFilter>

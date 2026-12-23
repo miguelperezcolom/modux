@@ -119,8 +119,6 @@ jobs:
       OUT: ${{ github.workspace }}/target/generated-samples
       PMD_VERSION: 7.30.0
       PMD_SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
-      # Projects that do not compile on main today; each comes back as soon as its generator bug is fixed.
-      SKIP: saga/tienda cqrs/ventaswrite hla-booking/reservas
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
@@ -176,7 +174,6 @@ jobs:
     timeout-minutes: 30
     env:
       OUT: ${{ github.workspace }}/target/generated-samples
-      SKIP: saga/tienda cqrs/ventaswrite hla-booking/reservas
     steps:
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
         with:
