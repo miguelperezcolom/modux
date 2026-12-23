@@ -2242,13 +2242,20 @@ public class GenerateCodeUseCase {
                 }
 
                 String stepType = (String) stepMap.get("type");
+                // which one it is about: called like its aggregate, unless there are two of a kind
+                var kind = stepMap.get("aggregate") instanceof Map<?, ?> a ? (String) a.get("name") : null;
+                var at = kind == null ? null : instanceName(step.as(), kind);
+                if (at != null) stepMap.put("at", at);
                 // The aggregate to load: the command's id, or its {aggregate}Id (a lookup on screen)
                 if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> readAgg) {
-                    var ref = uncapitalize((String) readAgg.get("name")) + "Id";
+                    var ref = uncapitalize(at) + "Id";
                     var explicitRef = step.aggregateId() == null ? null : fieldsOf(useCase.inputModelId()).stream()
                             .filter(f -> step.aggregateId().equals(f.referenceAggregateId()))
                             .map(ModelFieldEntity::name).findFirst().orElse(null);
-                    if (commandFieldNames.contains("id")) stepMap.put("idField", "id");
+                    if (!at.equals(kind)) {
+                        // one of two: only its own id says which
+                        if (commandFieldNames.contains(ref)) stepMap.put("idField", ref);
+                    } else if (commandFieldNames.contains("id")) stepMap.put("idField", "id");
                     else if (commandFieldNames.contains(ref)) stepMap.put("idField", ref);
                     else if (explicitRef != null) stepMap.put("idField", explicitRef);
                     else if (step.aggregateId() != null) {
@@ -2265,14 +2272,14 @@ public class GenerateCodeUseCase {
                     if ((stepMap.containsKey("idField") || stepMap.containsKey("keyField")) && step.aggregateId() != null) {
                         // what it holds is at hand for the steps after it and for the result
                         repository.findById(step.aggregateId(), AggregateEntity.class)
-                                .ifPresent(a -> values.add(aggregateValue(a)));
+                                .ifPresent(a -> values.add(aggregateValue(a, uncapitalize(at))));
                     }
                 }
                 // An operation on an aggregate the use case loaded, with everything it needs in the
                 // command, is a real call: its rules live in the operation, not in a use-case hook.
                 if ("CallAggregateOperation".equals(stepType)
                         && stepMap.get("aggregate") instanceof Map<?, ?> callAgg
-                        && loadedAggregates.contains((String) callAgg.get("name"))
+                        && loadedAggregates.contains(at)
                         && stepMap.get("operation") instanceof Map<?, ?> callOp
                         && "CUSTOM".equals(callOp.get("type"))) {
                     var input = operationInputOf((String) callOp.get("inputModelId"));
@@ -2317,22 +2324,22 @@ public class GenerateCodeUseCase {
                     var domainService = step.domainServiceId() == null ? null : repository.findById(step.domainServiceId(), DomainServiceEntity.class).orElse(null);
                     var operation = domainService == null ? null : domainService.operations().stream()
                             .filter(o -> step.operationId() == null ? domainService.operations().size() == 1 : step.operationId().equals(o.id())).findFirst().orElse(null);
-                    var needs = operation == null ? List.<AggregateEntity>of() : participantsOf(operation);
+                    var needs = operation == null ? List.<Participant>of() : participantsOf(operation);
                     var brings = commandFieldNames;
                     var receives = operation == null || operationInputOf(operation.inputModelId()) == null ? List.<ModelFieldEntity>of() : fieldsOf(operation.inputModelId());
-                    if (operation != null && needs.stream().allMatch(a -> loadedAggregates.contains(a.name()))
+                    if (operation != null && needs.stream().allMatch(p -> loadedAggregates.contains(p.name()))
                             && receives.stream().allMatch(f -> brings.contains(f.name()) && blank(f.systemValue()))) {
                         var serviceClass = toTypeName(domainService.name());
                         var method = sanitizeIdentifier(operation.name());
-                        var arguments = new ArrayList<>(needs.stream().map(a -> uncapitalize(a.name())).toList());
+                        var arguments = new ArrayList<>(needs.stream().map(Participant::var).toList());
                         if (!receives.isEmpty()) arguments.add("new " + packageOf(currentProject, contextOfDomainService(domainService.id())) + ".domain.services." + serviceClass + "."
                                 + capitalize(method) + "Input(" + receives.stream().map(f -> command.read(f.name())).collect(java.util.stream.Collectors.joining(", ")) + ")");
                         stepMap.put("serviceClass", serviceClass);
                         stepMap.put("serviceCall", method + "(" + String.join(", ", arguments) + ")");
                         eachStep(operation.steps(), inner -> {
                             if (inner.type() != UseCaseStepType.CallAggregateOperation || inner.aggregateId() == null) return;
-                            var registered = needs.stream().filter(a -> a.id().equals(inner.aggregateId())).findFirst()
-                                    .map(a -> registeredEvents.computeIfAbsent(a.name(), k -> new java.util.LinkedHashMap<>())).orElse(new java.util.LinkedHashMap<>());
+                            var registered = needs.stream().filter(p -> p.aggregate().id().equals(inner.aggregateId()) && p.name().equals(instanceName(inner.as(), p.aggregate().name()))).findFirst()
+                                    .map(p -> registeredEvents.computeIfAbsent(p.name(), k -> new java.util.LinkedHashMap<>())).orElse(new java.util.LinkedHashMap<>());
                             eventsRegisteredBy(inner.aggregateId(), inner.operationId()).keySet().forEach(event -> registered.putIfAbsent(event, true));
                         });
                     } else {
@@ -2345,7 +2352,7 @@ public class GenerateCodeUseCase {
                 // A pure lifecycle transition on an aggregate the use case loaded: a plain call, no hook
                 if ("CallAggregateOperation".equals(stepType)
                         && stepMap.get("aggregate") instanceof Map<?, ?> trAgg
-                        && loadedAggregates.contains((String) trAgg.get("name"))
+                        && loadedAggregates.contains(at)
                         && step.aggregateId() != null && step.operationId() != null) {
                     var trAggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
                     var trOp = trAggregate == null || trAggregate.operations() == null ? null
@@ -2402,21 +2409,22 @@ public class GenerateCodeUseCase {
                 if (("CallAggregateOperation".equals(stepType) || "SaveAggregate".equals(stepType))
                         && step.aggregateId() != null
                         && stepMap.get("aggregate") instanceof Map<?, ?> newAgg
-                        && !loadedAggregates.contains((String) newAgg.get("name"))
+                        && !loadedAggregates.contains(at)
                         && ("SaveAggregate".equals(stepType) || isCreate(stepMap.get("operation")))) {
                     var aggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
                     var creation = aggregateCreation(aggregate, values);
                     if (creation != null) {
                         stepMap.put("create", creation);
-                        loadedAggregates.add(aggregate.name());
-                        createdAggregates.add(aggregate.name());
-                        values.add(aggregateValue(aggregate));
+                        creation.put("var", uncapitalize(at));
+                        loadedAggregates.add(at);
+                        createdAggregates.add(at);
+                        values.add(aggregateValue(aggregate, uncapitalize(at)));
                     }
                 }
                 // What an operation the use case runs registers, dispatched after the aggregate's save
                 if ("CallAggregateOperation".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> opAgg
                         && (stepMap.containsKey("create") || Boolean.TRUE.equals(stepMap.get("operationCall")))) {
-                    var registered = registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.LinkedHashMap<>());
+                    var registered = registeredEvents.computeIfAbsent(at, k -> new java.util.LinkedHashMap<>());
                     // one that is only announced in a branch goes out when the operation went through it
                     eventsRegisteredBy(step.aggregateId(), step.operationId()).forEach((event, sometimes) ->
                             registered.merge(event, sometimes && !stepMap.containsKey("create"), Boolean::logicalAnd));
@@ -2478,11 +2486,17 @@ public class GenerateCodeUseCase {
                 } else if ("PublishDomainEvent".equals(stepType) && stepMap.get("domainEvent") instanceof Map<?, ?>) {
                     publishSteps.add(new PendingPublish(stepMap, enrichedSteps.size(), List.copyOf(values)));
                 } else if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
-                    var aggName = (String) aggMap.get("name");
-                    if (aggName != null) loadedAggregates.add(aggName);
+                    if (at != null) {
+                        // two of a kind have to be two: each is saved whole, and the second would undo the first
+                        if (stepMap.get("idField") instanceof String field) {
+                            enrichedSteps.stream().filter(s -> "ReadAggregate".equals(s.get("type")) && s.get("idField") != null
+                                    && s.get("aggregate") instanceof Map<?, ?> other && kind.equals(other.get("name")) && !at.equals(s.get("at")))
+                                    .findFirst().ifPresent(s -> stepMap.put("notThe", Map.of("field", s.get("idField"), "at", uncapitalize((String) s.get("at")))));
+                        }
+                        loadedAggregates.add(at);
+                    }
                 } else if ("SaveAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
-                    var aggName = (String) aggMap.get("name");
-                    stepMap.put("aggregateLoaded", aggName != null && loadedAggregates.contains(aggName));
+                    stepMap.put("aggregateLoaded", at != null && loadedAggregates.contains(at));
                 }
 
                 enrichedSteps.add(stepMap);
@@ -2490,7 +2504,7 @@ public class GenerateCodeUseCase {
                     needsStreamBridge = true;
                 }
                 if ("SaveAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> savedAgg) {
-                    var aggName = (String) savedAgg.get("name");
+                    var aggName = at;
                     // a new aggregate's id exists once saved: at hand for the events and the result
                     if (createdAggregates.remove(aggName)) {
                         var idVar = uncapitalize(toTypeName(aggName)) + "Id";
@@ -2505,7 +2519,16 @@ public class GenerateCodeUseCase {
                         if (!(dispatch.get("domainEvent") instanceof Map<?, ?>)) continue;
                         if (registered.getValue()) dispatch.put("onlyIf", uncapitalize(aggName) + ".announced(\"" + eventNameOf(eventId) + "\")");
                         if (stepMap.get("savedIdVar") instanceof String idVar) dispatch.put("aggregateIdExpr", idVar + ".value()");
-                        publishSteps.add(new PendingPublish(dispatch, enrichedSteps.size(), List.copyOf(values)));
+                        var said = new ArrayList<>(values);
+                        if (!at.equals(kind)) {
+                            // of two of a kind, what the event says is of the one that announced it
+                            var id = uncapitalize(at) + ".getId().value()";
+                            dispatch.putIfAbsent("aggregateIdExpr", id);
+                            repository.findById(step.aggregateId(), AggregateEntity.class).ifPresent(a -> said.add(aggregateValue(a, uncapitalize(at))));
+                            said.add(new PipelineValue(uncapitalize(at), null, List.of(uncapitalize(kind) + "Id"),
+                                    Map.of(uncapitalize(kind) + "Id", "String.valueOf(" + id + ")")));
+                        }
+                        publishSteps.add(new PendingPublish(dispatch, enrichedSteps.size(), List.copyOf(said)));
                         enrichedSteps.add(dispatch);
                         if (!dispatch.containsKey("integrationClass")) needsStreamBridge = true;
                     }
@@ -2618,7 +2641,7 @@ public class GenerateCodeUseCase {
                 yield op != null ? "Invoca la operación «" + op + "» de " + agg + " con los datos del comando"
                         : "Opera sobre " + agg + " (carga el agregado, aplica el cambio y guárdalo)";
             }
-            case "SaveAggregate" -> loadedAggregates.contains(agg) ? null
+            case "SaveAggregate" -> loadedAggregates.contains((String) stepMap.get("at")) ? null
                     : "Construye " + agg + " a partir del comando y guárdalo";
             case "ReadAggregate" -> stepMap.containsKey("idField") || stepMap.containsKey("keyField") ? null
                     : "Carga " + agg + " a partir de los datos del comando";
@@ -3734,8 +3757,7 @@ public class GenerateCodeUseCase {
     }
 
     /** A loaded or new aggregate as a pipeline value: its fields are read through its getters. */
-    private PipelineValue aggregateValue(AggregateEntity aggregate) {
-        var var = uncapitalize(aggregate.name());
+    private PipelineValue aggregateValue(AggregateEntity aggregate, String var) {
         var names = new java.util.ArrayList<String>();
         var exprs = new HashMap<String, String>();
         for (var f : fieldsOf(aggregate.modelId())) {
@@ -9690,8 +9712,8 @@ public class GenerateCodeUseCase {
         var readsLists = false;
         for (var op : domainService.operations()) {
             Map<String, Object> m = new HashMap<>();
-            m.put("participants", participantsOf(op).stream().map(a -> Map.of("var", uncapitalize(a.name()), "type",
-                    packageOf(project, boundedContext) + ".domain.aggregates." + a.name().toLowerCase() + "." + a.name())).toList());
+            m.put("participants", participantsOf(op).stream().map(p -> Map.of("var", p.var(), "type",
+                    packageOf(project, boundedContext) + ".domain.aggregates." + p.aggregate().name().toLowerCase() + "." + p.aggregate().name())).toList());
             if (operationInputOf(op.inputModelId()) != null) m.put("inputFields", operationInputOf(op.inputModelId()).get("fields"));
             if (OperationBodyDesugar.hasModeledBody(op)) {
                 var hooks = new java.util.LinkedHashMap<String, Map<String, Object>>();
@@ -9725,11 +9747,18 @@ public class GenerateCodeUseCase {
     /**
      * What the body of an operation can name, how each thing is read, and the date the business is on.
      * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
-     * what each element is.
+     * what each element is; {@code saves}: an element that can be changed → what puts its list back.
      */
     private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
             String arguments, String aggregateId, Map<String, String> lists, Map<String, String> listModels, String contextPackage,
-            java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+            Map<String, String> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+
+        BodyScope saving(String itemVar, String save) {
+            var saves = new HashMap<>(this.saves);
+            if (save == null) saves.remove(itemVar);
+            else saves.put(itemVar, save);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, listModels, contextPackage, saves, callable);
+        }
 
         BodyScope with(Map<String, String> moreOperands, Map<String, String> moreLists, Map<String, String> moreModels) {
             var operands = new HashMap<>(this.operands);
@@ -9738,7 +9767,7 @@ public class GenerateCodeUseCase {
             operands.putAll(moreOperands);
             lists.putAll(moreLists);
             models.putAll(moreModels);
-            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, callable);
+            return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, saves, callable);
         }
     }
 
@@ -9770,7 +9799,7 @@ public class GenerateCodeUseCase {
     }
 
     private static boolean readsLists(List<Map<String, Object>> steps) {
-        return steps.stream().anyMatch(s -> s.containsKey("readsList")
+        return steps.stream().anyMatch(s -> s.containsKey("readsList") || String.valueOf(s.get("java")).contains(".domain.ListItem.")
                 || java.util.stream.Stream.of("then", "elseBranch", "body").anyMatch(b -> s.get(b) != null && readsLists(asSteps(s.get(b)))));
     }
 
@@ -9849,6 +9878,8 @@ public class GenerateCodeUseCase {
                 listModels.put(name, f.modelId());
             }
         }
+        // one thing received whole: an element to add to a list
+        for (var f : input) if (holds(f)) listModels.put("input." + f.name(), f.modelId());
         return !input.isEmpty();
     }
 
@@ -9879,7 +9910,7 @@ public class GenerateCodeUseCase {
             listModels.put(f.name(), f.modelId());
         }
         return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input ? "context, input" : "context", aggregate.id(),
-                lists, listModels, contextPackage, callable);
+                lists, listModels, contextPackage, Map.of(), callable);
     }
 
     /**
@@ -9922,10 +9953,29 @@ public class GenerateCodeUseCase {
     }
 
     /** The aggregates an operation of a domain service works on, in the order its steps name them. */
-    private List<AggregateEntity> participantsOf(OperationEntity operation) {
-        var ids = new java.util.LinkedHashSet<String>();
-        eachStep(operation.steps(), step -> { if (step.aggregateId() != null) ids.add(step.aggregateId()); });
-        return ids.stream().map(id -> repository.findById(id, AggregateEntity.class).orElse(null)).filter(java.util.Objects::nonNull).toList();
+    private List<Participant> participantsOf(OperationEntity operation) {
+        var found = new java.util.LinkedHashMap<String, Participant>();
+        eachStep(operation.steps(), step -> {
+            if (step.aggregateId() == null) return;
+            repository.findById(step.aggregateId(), AggregateEntity.class).ifPresent(aggregate -> {
+                var name = instanceName(step.as(), aggregate.name());
+                found.putIfAbsent(name, new Participant(name, aggregate));
+            });
+        });
+        return List.copyOf(found.values());
+    }
+
+    /** One of the aggregates a domain service works on. */
+    private record Participant(String name, AggregateEntity aggregate) {
+        String var() {
+            return Character.toLowerCase(name.charAt(0)) + name.substring(1);
+        }
+    }
+
+    /** What an aggregate is called where there may be two of its kind: what the step says, or like its kind. */
+    private String instanceName(String as, String kind) {
+        var said = sanitizeIdentifier(as);
+        return said.isEmpty() ? kind : capitalize(said);
     }
 
     private static void eachStep(List<OperationStepEntity> steps, java.util.function.Consumer<OperationStepEntity> what) {
@@ -9945,8 +9995,9 @@ public class GenerateCodeUseCase {
         var listModels = new HashMap<String, String>();
         var input = inputScope(operation, operands, lists, listModels);
         var arguments = new ArrayList<String>();
-        for (var aggregate : participantsOf(operation)) {
-            var at = uncapitalize(aggregate.name());
+        for (var participant : participantsOf(operation)) {
+            var aggregate = participant.aggregate();
+            var at = participant.var();
             arguments.add(at);
             for (var o : asList(aggregateToMap(aggregate).get("fields"))) {
                 var f = (Map<?, ?>) o;
@@ -9962,7 +10013,7 @@ public class GenerateCodeUseCase {
         if (input) arguments.add("input");
         operands.putAll(featureOperands(boundedContext));
         return new BodyScope(operands, Map.of(), Map.of(), businessDateCall(boundedContext, "today"), String.join(", ", arguments), null,
-                lists, listModels, contextPackage, step -> step.aggregateId() == null || step.operationId() == null ? java.util.Optional.empty()
+                lists, listModels, contextPackage, Map.of(), step -> step.aggregateId() == null || step.operationId() == null ? java.util.Optional.empty()
                 : operationOf(step.aggregateId(), step.operationId()));
     }
 
@@ -9971,7 +10022,7 @@ public class GenerateCodeUseCase {
         var called = scope.callable().apply(step).orElse(null);
         if (called == null || !"CUSTOM".equals(called.type())) return java.util.Optional.empty();
         var aggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElseThrow();
-        var call = uncapitalize(aggregate.name()) + "." + uncapitalize(called.name());
+        var call = uncapitalize(instanceName(step.as(), aggregate.name())) + "." + uncapitalize(called.name());
         if (isPureTransition(called, aggregate)) return java.util.Optional.of(call + "();");
         if (!OperationBodyDesugar.hasModeledBody(called) || flowChangeTarget(aggregate, called.id()) != null
                 || !((List<?>) executableBodyModel(called, aggregate, contextOfAggregate(aggregate.id()), scope.contextPackage()).get("hooks")).isEmpty()) {
@@ -9991,10 +10042,86 @@ public class GenerateCodeUseCase {
                 && scope.lists().get(step.fieldName()).startsWith("context.")) {
             return java.util.Optional.of("context." + step.fieldName() + "(" + scope.lists().get(list) + ");");
         }
+        var more = blank(step.value()) ? null : LONGER_LIST.matcher(step.value().trim());
+        if (more != null && more.matches() && scope.lists().getOrDefault(step.fieldName(), "").startsWith("context.")) {
+            var model = scope.listModels().get(step.fieldName());
+            var parts = java.util.stream.Stream.of(more.group(1), more.group(2)).map(part -> elements(part, model, scope)).toList();
+            if (parts.stream().allMatch(java.util.Optional::isPresent)) {
+                return java.util.Optional.of("context." + step.fieldName() + "(" + scope.contextPackage() + ".domain.ListItem.join("
+                        + parts.get(0).get() + ", " + parts.get(1).get() + "));");
+            }
+        }
+        if (step.fieldName() != null && step.fieldName().contains(".")) return elementSetter(step, scope);
         if (type == null) return java.util.Optional.empty();
         var value = blank(step.value()) ? "input." + step.fieldName() : step.value();
         return ValueExpression.toJava(value, type, scope.operands(), scope.today())
                 .map(java -> "context." + scope.setters().get(step.fieldName()) + "(" + java + ");");
+    }
+
+    /** A list and what is added at its end: {@code lines + input.line}. */
+    private static final java.util.regex.Pattern LONGER_LIST = java.util.regex.Pattern.compile("([\\w.]+)\\s*\\+\\s*([\\w.]+)");
+
+    /** The elements something has, when they are of that model: the ones of a list, or the one it is. */
+    private java.util.Optional<String> elements(String name, String model, BodyScope scope) {
+        if (model == null || !model.equals(scope.listModels().get(name))) return java.util.Optional.empty();
+        var item = scope.contextPackage() + ".domain.ListItem";
+        if (scope.lists().containsKey(name)) return java.util.Optional.of(item + ".of(" + scope.lists().get(name) + ")");
+        return java.util.Optional.of(name.startsWith("input.") ? item + ".one(" + name + "())" : "java.util.List.of(" + name + ")");
+    }
+
+    /** A field of the element a loop is at ({@code line.picked}): it changes, and its list is kept with the change. */
+    private java.util.Optional<String> elementSetter(OperationStepEntity step, BodyScope scope) {
+        var dot = step.fieldName().lastIndexOf('.');
+        var item = step.fieldName().substring(0, dot);
+        var name = step.fieldName().substring(dot + 1);
+        var save = scope.saves().get(item);
+        if (save == null) return java.util.Optional.empty();
+        var field = fieldsOf(scope.listModels().get(item)).stream().filter(f -> name.equals(f.name()) && !isListOfModels(f)
+                && (f.basicType() || !blank(f.enumId()))).findFirst().orElse(null);
+        if (field == null) return java.util.Optional.empty();
+        var value = blank(step.value()) ? "input." + name : step.value().trim();
+        // the element keeps an enumeration as text
+        if (!field.basicType() && enumConstantsOf(field.enumId()).contains(value)) value = "'" + value + "'";
+        var type = field.basicType() ? mapFieldDataType(field.type()) : "string";
+        if (!java.util.Set.of("integer", "decimal", "bool", "date", "time", "datetime").contains(type)) type = "string";
+        return ValueExpression.toJava(value, type, scope.operands(), scope.today())
+                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save);
+    }
+
+    /** Whether a loop changes the elements it goes through, or the ones inside them. */
+    private boolean changesElements(List<OperationStepEntity> body, String itemVar) {
+        var found = new boolean[1];
+        eachStep(body, step -> {
+            if (step.type() == UseCaseStepType.SetField && step.fieldName() != null && step.fieldName().startsWith(itemVar + ".")) found[0] = true;
+            if (step.type() == UseCaseStepType.ForEach && step.collection() != null && step.collection().trim().startsWith(itemVar + ".")
+                    && !blank(step.itemVar()) && changesElements(step.body(), sanitizeIdentifier(step.itemVar()))) found[0] = true;
+        });
+        return found[0];
+    }
+
+    /** Whether some step changes that list otherwise, itself or through an operation it runs: the loop would undo it. */
+    private boolean changesList(List<OperationStepEntity> steps, String list, BodyScope scope, java.util.Set<String> seen) {
+        var found = new boolean[1];
+        eachStep(steps, step -> {
+            if (step.type() == UseCaseStepType.SetField && list.equals(step.fieldName())) found[0] = true;
+            if (step.type() == UseCaseStepType.ForEach && step.collection() != null && list.equals(step.collection().trim())
+                    && !blank(step.itemVar()) && changesElements(step.body(), sanitizeIdentifier(step.itemVar()))) found[0] = true;
+            if (step.type() == UseCaseStepType.CallAggregateOperation && step.operationId() != null && seen.add(step.operationId())) {
+                scope.callable().apply(step).ifPresent(called -> { if (changesList(called.steps(), list, scope, seen)) found[0] = true; });
+            }
+        });
+        return found[0];
+    }
+
+    /** What puts a list back once one of its elements has changed; null when it cannot be: a list received is not the aggregate's. */
+    private String saveOf(String list, String items, List<OperationStepEntity> body, BodyScope scope) {
+        if (changesList(body, list, scope, new HashSet<>())) return null;
+        var dot = list.lastIndexOf('.');
+        if (dot > 0) {
+            var outer = scope.saves().get(list.substring(0, dot));
+            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer;
+        }
+        return scope.lists().get(list).startsWith("context.") ? "context." + list + "(" + scope.contextPackage() + ".domain.ListItem.json(" + items + "));" : null;
     }
 
     private List<Map<String, Object>> executableSteps(List<OperationStepEntity> steps,
@@ -10040,7 +10167,10 @@ public class GenerateCodeUseCase {
                 if (known == null) registerHook(hooks, name, "Iterable<Object>", params, step.collection());
                 else node.put("readsList", true);
                 node.put("java", known == null ? call : scope.contextPackage() + ".domain.ListItem.of(" + known + ")");
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar)));
+                var items = name + "Items";
+                var save = known != null && changesElements(step.body(), itemVar) ? saveOf(list, items, step.body(), scope) : null;
+                if (save != null) node.put("items", items);
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save)));
             } else {
                 node.put("render", "call");
                 var written = type == UseCaseStepType.SetField ? setterCall(step, scope)

@@ -93,6 +93,35 @@ class OperationBodiesGenerationTest {
     }
 
     @Test
+    void one_element_of_a_list_changes_and_another_is_added() throws Exception {
+        assertThat(file("GastarArticuloOperation.java"))
+                .contains("var buscarelloteItems = com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes());", "for (var lote : buscarelloteItems) {")
+                .contains("lote.set(\"unidades\", lote.integer(\"unidades\") == null || input.cantidad() == null ? null : lote.integer(\"unidades\") - input.cantidad());",
+                        "context.lotes(com.ejemplos.almacen.almacen.domain.ListItem.json(buscarelloteItems));")
+                .doesNotContain("Written by hand");
+        assertThat(file("AnadirArticuloOperation.java"))
+                .contains("context.lotes(com.ejemplos.almacen.almacen.domain.ListItem.join(com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes()), "
+                        + "com.ejemplos.almacen.almacen.domain.ListItem.one(input.lote())));")
+                .doesNotContain("Written by hand");
+        assertThat(file("GastarLoteUseCase.java")).contains("articulo.gastar(").doesNotContain("steps.");
+        assertThat(file("AnadirLoteUseCase.java")).contains("articulo.anadir(").doesNotContain("steps.");
+    }
+
+    @Test
+    void two_aggregates_of_a_kind_are_told_apart_by_what_each_is_called() throws Exception {
+        assertThat(file("Almacenaje.java").replaceAll("\\s+", ""))
+                .contains("Huecoorigen,com.ejemplos.almacen.almacen.domain.aggregates.hueco.Huecodestino,MoverInputinput)")
+                .contains("destino.getLibres()", "origen.getLibres()", "origen.liberar(new", "destino.ocupar(new");
+        assertThat(file("MoverEntreHuecosUseCase.java").replaceAll("\\s+", ""))
+                .contains("HuecoId(Long.valueOf(String.valueOf(command.origenId())))", "HuecoId(Long.valueOf(String.valueOf(command.destinoId())))")
+                .as("saved one after the other, the same one twice would keep only half of it").contains("origenanddestinoarethesameHueco")
+                .contains("almacenaje.mover(origen,destino,new", "huecoRepository.save(origen);", "huecoRepository.save(destino);", "@Transactional")
+                .as("the event is of the one that announced it").contains("if(origen.announced(\"HuecoLiberado\"))",
+                        "HuecoLiberadoEvent(String.valueOf(origen.getId().value()),String.valueOf(origen.getId().value()),origen.getLibres())")
+                .doesNotContain("destino.announced");
+    }
+
+    @Test
     void what_it_does_not_say_is_a_hook() throws Exception {
         assertThat(file("ArchivarArticuloOperation.java")).contains("limpiar(context);", "default void limpiar(ArticuloOperationContext context) {");
         assertThat(file("DefaultArchivarArticuloOperation.java"))

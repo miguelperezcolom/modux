@@ -940,7 +940,7 @@ export type ModuxCommand =
   | { kind: 'remove-operation-step'; id: string }
   | { kind: 'set-operation-step-target'; id: string; targetId: string | null; reads?: boolean }
   | { kind: 'order-operation-step'; id: string; afterId: string }
-  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string }
+  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string; as?: string }
   | { kind: 'set-operation-step-branch'; id: string; branch: 'then' | 'else' }
   | { kind: 'set-model-field-validation'; modelId: string; fieldId: string; type: string; params?: string }
   | { kind: 'remove-model-field-validation'; modelId: string; fieldId: string; type: string }

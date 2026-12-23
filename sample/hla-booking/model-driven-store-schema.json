@@ -3608,6 +3608,9 @@
           "description" : "Reference to an existing 'applicationEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "as" : {
+          "type" : "string"
+        },
         "body" : {
           "type" : "array",
           "items" : {
@@ -6102,6 +6105,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'applicationEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "as" : {
+          "type" : "string"
         },
         "customCodeId" : {
           "type" : "string",

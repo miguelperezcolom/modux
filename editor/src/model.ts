@@ -49,6 +49,8 @@ export interface UseCaseRef {
     gatewayOperationId?: string;
     /** CallDomainService: with `operationId`, which of its operations. */
     domainServiceId?: string;
+    /** Which one, when there are two aggregates of the same kind. */
+    as?: string;
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
@@ -551,6 +553,8 @@ export interface OperationStepRef {
   domainEventId?: string;
   modelMappingId?: string;
   domainServiceId?: string;
+  /** Which one, when there are two aggregates of the same kind. */
+  as?: string;
   fieldName?: string;
   value?: string;
   condition?: string;

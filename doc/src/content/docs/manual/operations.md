@@ -118,7 +118,8 @@ left as a method to write in the custom module.
 
 A `value` is a literal, a field of the aggregate, `input.<field>`, `today`, a value of an enumeration
 (`SOLD_OUT`) or sums, subtractions and products of those (`price * units`, `today + 7`, `'n-' + code`).
-A list of the aggregate takes a whole list of the same model (`input.lines`).
+A list of the aggregate takes a whole list of the same model (`input.lines`), or itself with something
+added at its end: `lines + input.line`, `lines + input.lines`.
 If something it uses is empty, the result is empty. A division is not translated, because how it
 rounds is a decision: that step, like any condition or value outside these languages, becomes a
 method to write.
@@ -138,6 +139,29 @@ steps:
   - {id: "s4", name: "There are units", type: CheckPrecondition, condition: "line.quantity > 0"}
   - {id: "s5", name: "add up", type: SetField, fieldName: "total", value: "total + line.price * line.quantity"}
 ```
+
+Inside the loop, a `SetField` can change **the element it is at**, and only that one: name the field
+after `itemVar`. An order with some units of one line picked:
+
+```yaml
+- id: "p1"
+  name: "find the line"
+  type: ForEach
+  collection: "lines"
+  itemVar: "line"
+  body:
+  - id: "p2"
+    name: "this one"
+    type: If
+    condition: "line.code == input.code"
+    then:
+    - {id: "p3", name: "less to pick", type: SetField, fieldName: "line.pending", value: "line.pending - input.quantity"}
+```
+
+It works on the lists of the aggregate and on the ones inside their elements. If no line has that code,
+nothing changes and nothing fails. It is left as a method to write in a loop over a list the operation
+received, or when something else in the loop also changes the list. Taking an element out of a list
+is not described this way yet.
 
 In the graphical editor, drop an **Operation step** on the operation, or on a step that decides or
 repeats to put it inside. A line to a field, to an event or to another operation says what it does.
@@ -279,10 +303,19 @@ steps:
 - {id: "u5", name: "save the shelf", type: SaveAggregate, aggregateId: "shelf"}
 ```
 
+To work with **two aggregates of the same kind**, each step says which one with `as`, both in the
+service and in the use case, and conditions name it that way (`destination.room >= origin.room`). The
+command brings one id for each: `originId` and `destinationId`. If both are the same one, the use case
+answers 409, because the second save would undo the first.
+
+```yaml
+- {id: "m1", name: "out", type: CallAggregateOperation, aggregateId: "shelf", as: "origin", operationId: "op-free"}
+- {id: "m2", name: "in", type: CallAggregateOperation, aggregateId: "shelf", as: "destination", operationId: "op-take"}
+```
+
 Left as a method to write: an event published by the service itself (let an aggregate announce it),
 a mapping, a call to another domain service, and an operation of an aggregate that has a step to
-write. It works on one aggregate of each kind, so moving something between two shelves is not
-described this way yet.
+write.
 
 In the graphical editor, drop a **Domain service** on the context, its operations on it, and draw a
 line from a step of the use case to the operation it runs.
