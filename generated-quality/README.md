@@ -16,6 +16,10 @@ ruleset, with its reason next to it.
 | `lint-contracts.sh [OUT]` | Spectral on every generated OpenAPI and AsyncAPI with `spectral/modux.spectral.yaml` (`spectral:oas`, `spectral:asyncapi`, OWASP API Security Top 10 2023, modux's rules); then a contract that breaks the ruleset on purpose (`spectral/fixtures/`) must fail | errors fail; warnings are listed |
 | `oasdiff-check.sh [WORK]` | Generates the ipaas example and two edited versions of its model: a compatible edit must pass `oasdiff breaking`, a breaking one must be reported | both outcomes |
 | `client-roundtrip.sh [OUT]` | OpenAPI Generator writes a Java client from each generated OpenAPI, and Maven compiles it | any failure |
+| `sbom.sh [OUT]` | A CycloneDX SBOM (JSON) for every generated project, with the CycloneDX Maven plugin named on the command line | a missing or empty SBOM |
+| `security/scan.sh [OUT]` | gitleaks (`security/gitleaks.toml`) on every generated tree, then a planted token it must catch; Trivy config (Dockerfiles, Compose, Kubernetes, Terraform) and Trivy fs (dependencies); scanners in containers pinned by digest; `ONLY=secrets\|config\|dependencies` | secrets: any; config: HIGH/CRITICAL; dependencies: fixable HIGH/CRITICAL |
+| `security/zap.sh [OUT]` | Boots the generated `ipaas/reservas` (local profile) and runs the ZAP baseline and the ZAP API scan from its generated OpenAPI; accepted findings in `security/zap-rules.tsv` | a FAIL |
+| `static-analysis.sh [OUT]` | Builds every generated project and runs SpotBugs (`java/spotbugs-exclude.xml`), Checkstyle (`java/checkstyle.xml`) and PMD 7 (`java/pmd-ruleset.xml`) on the Java the templates wrote; ArchUnit (`java/ArchitectureCheck.java`) on the compiled classes, then on a forbidden dependency added on purpose | SpotBugs, Checkstyle, PMD: no count above `java/baseline.json`; ArchUnit: no violation |
 
 ## Run it locally
 
@@ -26,10 +30,11 @@ generated-quality/generate-samples.sh
 generated-quality/lint-contracts.sh
 OASDIFF=/path/to/oasdiff generated-quality/oasdiff-check.sh
 generated-quality/client-roundtrip.sh
+PMD=/path/to/pmd-bin-7.30.0/bin/pmd generated-quality/static-analysis.sh
 ```
 
-The tool versions are pinned: Spectral and its rulesets in `package-lock.json`, oasdiff (version and
-SHA-256) in the workflow, OpenAPI Generator in `client-roundtrip.sh`.
+The tool versions are pinned: Spectral and its rulesets in `package-lock.json`, oasdiff and PMD (version
+and SHA-256) in the workflow, OpenAPI Generator, SpotBugs, Checkstyle and ArchUnit in the scripts.
 
 ## The Spectral ruleset
 
@@ -43,3 +48,32 @@ SHA-256) in the workflow, OpenAPI Generator in `client-roundtrip.sh`.
   (public).
 - **Off**, with the reason: licences, string patterns for free text, and rate limits and CORS, which the
   generated services do not provide yet.
+
+## The Java checks
+
+The generated poms are not changed: SpotBugs and Checkstyle run as Maven goals named on the command line,
+PMD from its own launcher, ArchUnit as a single-file Java program.
+
+- **ArchUnit** has no baseline. Per bounded context: the domain depends on no application, adapter or
+  framework class; the application uses no adapter; an inbound adapter reaches outbound ones only through
+  the application (projections and the inbox are the two exceptions by design); no bounded context uses
+  another one's classes. For the service: the custom zone implements hooks and never uses an adapter's
+  classes. A violation names the rule and the bounded context.
+- **SpotBugs, Checkstyle and PMD** start from a baseline (`java/baseline.json`, counts per rule over all
+  the examples): a pull request that raises a count fails, one that lowers it is told to lower the
+  baseline (`python3 -I java/baseline.py OUT java/baseline.json --write`). The baseline only goes down,
+  one rule family per pull request, until it is empty.
+- **Security patterns** (SpotBugs' security category with Find Security Bugs, PMD's security rules) are
+  a separate pass, switched on after the pending security release, as plan §3.7 orders.
+- **Left out**: projects that do not compile on `main` today (the `SKIP` list in the workflow), until
+  their generator bug is fixed; code that protoc or annotation processors write.
+
+## Supply chain and security
+
+- **SBOM** and **secrets** run on every pull request (job *SBOM and secrets of the generated projects*).
+  gitleaks allow-lists only the two-zone manifest (`.modux/generated-manifest.json`, file hashes that look
+  like keys) and build output.
+- **Trivy config, Trivy fs and ZAP** are wired in the job *Security scans of the generated projects*,
+  which stays off until the repository variable `GENERATED_SECURITY_SCANS` is `true`: plan §3.7 switches
+  them on after the pending security release. They run locally the same way (`security/scan.sh`,
+  `security/zap.sh`; on Docker Desktop set `ZAP_HOST=host.docker.internal`).
