@@ -49,7 +49,8 @@ class EventAggregationGenerationTest {
     void it_listens_to_every_source_and_publishes_one_event(@TempDir Path out) throws Exception {
         generate(out);
 
-        assertThat(file(out, "PedidoCompletoAggregation.java"))
+        // model text reaches Java as an escaped string literal ('importe' as \'importe\')
+        assertThat(file(out, "PedidoCompletoAggregation.java").replace("\\'", "'"))
                 .contains("pedidoCompletoPedido()", "pedidoCompletoLineas()", "pedidoCompletoPago()", "pedidoConfirmadoPublisher.publish(e)")
                 .contains("Payloads.num(Payloads.value(\"#sum(lineas, 'importe')\", joined))", "\"unidades:integer\"");
         assertThat(file(out, "application.yaml")).contains("destination: cdc.erp.lineas", "enable-dlq: true");

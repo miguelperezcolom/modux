@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
 <#list pendingInvariants as inv>
  *
  * <p>Invariant «${javaComment(inv.name)}»:
- * <ul><li>${inv.text?html}<#if inv.message?has_content> — rejected with «${inv.message?html}»</#if></li></ul>
+ * <ul><li>${javaComment(inv.text?html)}<#if inv.message?has_content> — rejected with «${javaComment(inv.message?html)}»</#if></li></ul>
 </#list>
  */
 @Component

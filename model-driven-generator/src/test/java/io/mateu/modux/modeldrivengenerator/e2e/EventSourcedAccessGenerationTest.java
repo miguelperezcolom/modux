@@ -42,11 +42,11 @@ class EventSourcedAccessGenerationTest {
 
         var esRepo = flat(read(output, "VehicleEventSourcedRepository.java"));
         assertThat(esRepo).contains("final VehicleAccess access;",
-                "if (current.isPresent() && !access.visible(current.get())) return Optional.empty();",
+                "if (current.isPresent() && !access.visible(current.get())) { return Optional.empty();",
                 "repository.findAll().stream().filter(access::visible)",
                 "access.prepare(entity,",
                 "forEach(access::checkVisible)");
-        assertThat(flat(read(output, "VehicleAccess.java"))).contains("if (!scopes.canSee(e.scope())) return false;",
+        assertThat(flat(read(output, "VehicleAccess.java"))).contains("if (!scopes.canSee(e.scope())) { return false;",
                 "(blank(e.getRegion()) || subject(\"regions\").has(e.getRegion()))");
         assertThat(read(output, "VehicleEntity.java")).contains("public void assignScope(String scope)");
         assertThat(flat(read(output, "VehicleDBQueryService.java"))).contains(".filter(access::visible)");

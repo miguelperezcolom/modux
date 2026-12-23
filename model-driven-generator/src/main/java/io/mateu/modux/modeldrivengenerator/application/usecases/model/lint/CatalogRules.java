@@ -339,6 +339,13 @@ public final class CatalogRules {
                     }
                     continue;
                 }
+                // an external system's table is named as its database names it (schema.table): a SQL identifier
+                if ("name".equals(key) && value.isTextual() && path.matches("(?:.*\\.)?tables\\[\\d+\\]\\.")) {
+                    if (!SQL_IDENTIFIER.matcher(value.asText()).matches()) {
+                        return path + key + " '" + printable(value.asText()) + "' is not a table name (letters, digits and _, optionally schema.table)";
+                    }
+                    continue;
+                }
                 if (!top && ("name".equals(key) || "id".equals(key)) && value.isTextual() && !isNestedNameSafe(value.asText())) {
                     return path + key + " '" + printable(value.asText()) + "' may only hold letters, digits, '_', '-' and spaces";
                 }
