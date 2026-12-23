@@ -1,7 +1,7 @@
 {
   "name": "modux-generated-quality",
   "private": true,
-  "description": "Pinned tools that check what Modux generates (see README.md).",
+  "description": "Pinned tools that check what Modux generates.",
   "license": "Apache-2.0",
   "devDependencies": {
     "@stoplight/spectral-cli": "6.16.3",

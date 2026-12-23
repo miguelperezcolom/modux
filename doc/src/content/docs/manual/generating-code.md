@@ -107,7 +107,7 @@ from the project's and services' configuration:
 | **Dockerfile** | `{service}/Dockerfile` | multi-stage build; `service.javaVersion`, `service.port` |
 | **docker-compose** | `docker-compose.yml` | one entry per service + Postgres + Kafka |
 | **Kubernetes manifests** | `{service}/k8s/{service}.yaml` | Deployment + Service + optional HPA; replicas, CPU/memory requests & limits, probes, HPA thresholds |
-| **CI workflow** | `.github/workflows/ci.yml` | builds and tests every service |
+| **CI workflow** | `.github/workflows/ci.yml`, `.modux/quality/` | builds and tests every service, then checks the API contracts (Spectral, oasdiff), the layering (ArchUnit), the code (SpotBugs, Checkstyle), the SBOM (CycloneDX) and the history for secrets (gitleaks); see [Security of generated applications](/reference/generated-app-security/#the-generated-ci) |
 | **Terraform skeleton** | `terraform/main.tf` | `project.terraformProvider`, `terraformBackendType` |
 | **Code coverage** | inherited in every module pom | JaCoCo (prepare-agent + report) |
 

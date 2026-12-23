@@ -42,7 +42,7 @@ generated yet. **Yours**: outside what a generator can decide.
 | V12 Secure communication | TLS is terminated by your ingress or gateway | Yours |
 | V13 Configuration | Environment-specific configuration, and secrets taken from the environment or Kubernetes secrets | Under review |
 | V14 Data protection | Personal data can be classified in the model, and the IDP catalogue shows it | Planned: masking and erasure driven by that classification |
-| V15 Secure coding and architecture | Hexagonal structure, generated and custom code in separate zones, dependencies managed by the generated build | Planned: dependency scanning and pinned actions in the generated CI |
+| V15 Secure coding and architecture | Hexagonal structure, checked by ArchUnit in the generated CI; generated and custom code in separate zones; dependencies managed by the generated build, listed in a CycloneDX SBOM; CI actions pinned by commit | Partial: dependency scanning planned |
 | V16 Security logging and error handling | Logging configuration of the generated services | Under review |
 | V17 WebRTC | Not generated | Not applicable |
 
@@ -61,12 +61,38 @@ generated yet. **Yours**: outside what a generator can decide.
 | API9 Improper inventory management | The IDP catalogue lists every service, API, gateway and owner from the model | Provided |
 | API10 Unsafe consumption of APIs | Generated clients for declared external systems | Under review |
 
-## The generated CI and supply chain
+## The generated CI
 
-The generated project includes a CI workflow (GitHub Actions, GitLab CI or Jenkins: see
-[CI/CD Integration](/getting-started/cicd/)). Today it **builds and tests**. Scanners (dependency and secret scanning,
-container and configuration scanning), actions pinned by commit, an SBOM and signed images for what you ship are
-**planned**. Until then, enable your platform's own scanning on the repository that holds the generated code
+The generated project includes a GitHub Actions workflow, `.github/workflows/ci.yml` (for GitLab CI or Jenkins,
+see [CI/CD Integration](/getting-started/cicd/)). Every action in it is pinned to a commit SHA and every tool it
+downloads to a SHA-256, and its token can only read (`permissions: contents: read`, no persisted credentials).
+It builds and tests every service, then runs these checks:
+
+| Check (id) | Tool | What fails the build |
+|---|---|---|
+| `contracts` | [Spectral](https://github.com/stoplightio/spectral) on `docs/openapi` and `docs/asyncapi`: `spectral:oas`, `spectral:asyncapi`, the [OWASP API Security ruleset](https://github.com/stoplightio/spectral-owasp-ruleset) and Modux's rules (`.spectral.yaml`) | an error |
+| `breaking-changes` | [oasdiff](https://github.com/oasdiff/oasdiff), on pull requests, between each OpenAPI contract on the target branch and in the pull request | a breaking change |
+| `architecture` | [ArchUnit](https://www.archunit.org/) on each service's classes: the domain uses no application, adapter or framework class; the application uses no adapter; inbound adapters reach outbound ones only through the application; no bounded context uses another one's classes; the custom zone uses no adapter class | a violation, named with its rule and bounded context |
+| `static-analysis` | [SpotBugs](https://spotbugs.github.io/) and [Checkstyle](https://checkstyle.org/) (bug-prone constructs, not layout) | nothing: reported |
+| `sbom` | a [CycloneDX](https://cyclonedx.org/) SBOM (JSON) per Maven project, kept with the run | a failed build |
+| `secrets` | [gitleaks](https://github.com/gitleaks/gitleaks) on the whole git history (`.gitleaks.toml`) | a secret |
+
+The checks run from `.modux/quality/check.sh`, so they also run on your machine (`sh .modux/quality/check.sh`
+lists the commands); their reports go to `target/quality/`. Like the rest of the generated zone, these files are
+rewritten on every generation. To leave a check out, list its id in the project's deployment:
+
+```yaml
+# deployments/deployment-<project>.yaml
+ciChecksOff:
+  - static-analysis
+```
+
+Modux runs the same tools, with the same configuration, on the projects it generates from its examples. A template
+change that makes a contract, the layering or the static-analysis counts worse fails in Modux's own CI, before it
+reaches your project.
+
+Not in the generated workflow yet: dependency scanning (SCA), container and configuration scanning, DAST and
+signed images. Until then, enable your platform's own scanning on the repository that holds the generated code
 (for example GitHub's Dependabot, CodeQL and secret scanning).
 
 Modux's own release signatures and provenance (see [Security](/reference/security/#verify-what-you-download))
