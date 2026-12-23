@@ -88,26 +88,35 @@ A **Project** contains one or more **Bounded Contexts** — each born with a mai
 
 ## Generated code structure
 
+Each service is a Maven project with one module per bounded context, one that starts it, and one for your own code:
+
 ```
-src/main/java/{package}
-├── domain/
-│   └── aggregates/{aggregate}/
-│       ├── {Aggregate}.java          # Aggregate root
-│       ├── vo/
-│       │   ├── {Aggregate}Id.java
-│       │   └── {Field}.java          # Typed value objects
-│       └── events/
-├── application/
-│   ├── usecases/                     # Create / Update / Delete use cases
-│   ├── query/                        # Query services and DTOs
-│   └── out/                          # Repository interfaces
-└── infra/
-    ├── in/ui/                        # CRUD pages and adapters
-    └── out/persistence/              # JPA entities, Spring Data repos
-src/main/resources/
-└── application.yaml
-pom.xml
+{service}/
+├── {context}/                            # One per bounded context, generated
+│   └── src/main/java/{package}/{context}/
+│       ├── domain/
+│       │   ├── aggregates/{aggregate}/
+│       │   │   ├── {Aggregate}.java      # Aggregate root: its invariants and operations
+│       │   │   └── vo/                   # Its id and typed value objects
+│       │   ├── services/                 # Domain services: rules that span several aggregates
+│       │   ├── events/                   # Domain events
+│       │   ├── vo/                       # Value objects shared by the context
+│       │   └── shared/                   # Money, date ranges, business date
+│       ├── application/
+│       │   ├── usecases/                 # Create / update / delete, and your use cases
+│       │   ├── sagas/                    # Processes that span several steps
+│       │   ├── rules/                    # Business rules that can change while it runs
+│       │   ├── mappers/                  # Conversions between models
+│       │   ├── query/                    # Query services and DTOs
+│       │   └── out/                      # Ports: repositories, gateways, messaging
+│       └── infra/
+│           ├── in/                       # What comes in: ui, rest, grpc, soap, mcp, async, scheduler
+│           └── out/                      # What goes out: persistence, gateway, integration, outbox
+├── {service}-app/                        # Spring Boot application, application.yaml, migrations
+└── {service}-custom/                     # Your code: written once, never overwritten
 ```
+
+Only what the model uses is generated: a context without domain services has no `services/`.
 
 ---
 

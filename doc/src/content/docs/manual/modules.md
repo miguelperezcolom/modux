@@ -170,6 +170,7 @@ com.example.myservice.
 └── bookings/              ← module package
     ├── domain/
     │   ├── aggregates/
+    │   ├── services/      ← domain services
     │   └── events/
     ├── application/
     │   ├── usecases/
