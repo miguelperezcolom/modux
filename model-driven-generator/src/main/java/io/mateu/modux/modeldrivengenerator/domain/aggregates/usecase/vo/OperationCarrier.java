@@ -12,15 +12,15 @@ import java.util.Set;
  * ({@code operation-step-illegal-for-carrier}) today and the palette the graphical editor offers
  * per carrier tomorrow (§8). The rule is opinionated by design (decision A): I/O to infrastructure
  * ({@code CallGateway}, external/use-case/query calls) lives only in the use case; the aggregate
- * stays pure (only its own state, invariants and events); {@code SetField} — mutating owned state —
- * is the aggregate's alone. Control flow ({@code If}/{@code ForEach}) and {@code Custom} are legal
+ * stays pure (only its own state, invariants and events); {@code SetField} and {@code RemoveItem} — mutating owned state —
+ * are the aggregate's alone. Control flow ({@code If}/{@code ForEach}) and {@code Custom} are legal
  * everywhere; they only structure the action steps that are already legal for the carrier.
  */
 public enum OperationCarrier {
 
     /** An aggregate method: pure domain, mutates only its own state. */
     AGGREGATE(Set.of(
-            CheckPrecondition, SetField, PublishDomainEvent, CallAggregateOperation,
+            CheckPrecondition, SetField, RemoveItem, PublishDomainEvent, CallAggregateOperation,
             If, ForEach, Custom)),
 
     /** A domain-service operation: coordinates aggregates, stateless, no infrastructure I/O. */

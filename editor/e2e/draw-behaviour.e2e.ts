@@ -179,14 +179,16 @@ it('one line of a list changes: a loop, and a step that sets a field of the elem
     await editor.connect(mark, picked, /sets/);
     await pick(mark);
     await form.locator('input').last().fill("'yes'"); await form.locator('input').last().blur();
+    const drop = await editor.drop('Operation step', 'takeOut', 0, 0, each);
+    await form.locator('select[data-step-kind]').selectOption('RemoveItem');
     await editor.picture('list-element-drawn');
 
     const steps = async () => list(list((await editor.system()).aggregates.find((a) => a.id === order)!.operations)[0].steps);
-    expect(await steps()).toMatchObject([{ id: each, type: 'ForEach', collection: 'lines', itemVar: 'line', body: [{ id: mark, type: 'SetField', fieldName: 'line.picked', value: "'yes'" }] }]);
+    expect(await steps()).toMatchObject([{ id: each, type: 'ForEach', collection: 'lines', itemVar: 'line', body: [{ id: mark, type: 'SetField', fieldName: 'line.picked', value: "'yes'" }, { id: drop, type: 'RemoveItem' }] }]);
     // and it follows the field when that is called something else
     await pick(line);
     await form.locator('.fieldrow input').first().fill('collected'); await form.locator('.fieldrow input').first().blur();
-    await expect.poll(steps).toMatchObject([{ body: [{ fieldName: 'line.collected' }] }]);
+    await expect.poll(steps).toMatchObject([{ body: [{ fieldName: 'line.collected' }, { id: drop }] }]);
     expect(editor.errors).toEqual([]);
   } catch (e) { await editor.picture('list-element-failed', true); throw e; } finally { await editor.leave('list-element-drawn'); }
 });

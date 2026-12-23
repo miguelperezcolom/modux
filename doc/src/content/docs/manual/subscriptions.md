@@ -145,6 +145,7 @@ A Subscription has one or more **actions**, each defining how the event is dispa
 |---|---|---|
 | `CallUseCase` | Invokes a use case, which executes a command on an **Aggregate** | Subscription + UseCase → Aggregate (the destination has commands/invariants) |
 | `UpdateProjection` | Drives a **Projection** that writes to a **ReadModel** | Projection → ReadModel (the destination is read-only) |
+| `KeepAggregate` | Keeps an **Aggregate** as a copy of what another system has, until it is [taken over](/manual/taking-over/) | Replacing an old system part by part |
 | `StartSaga` | Triggers a saga to coordinate a long-running process across services | Saga orchestration |
 | `Custom` | Custom handler when none of the above fits | — |
 

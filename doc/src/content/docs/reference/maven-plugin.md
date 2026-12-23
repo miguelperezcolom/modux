@@ -264,6 +264,26 @@ mvn modux:import-asyncapi \
 
 See [Importing Existing Specs](/manual/importers/) for the full guide.
 
+## Goal: `import-database`
+
+**Default phase:** none (run explicitly)
+
+Reads the tables of a database that already exists, only their structure, and upserts an external system with them and a model for the rows of each one.
+
+### Parameters
+
+| Parameter | Property | Default | Required | Description |
+|---|---|---|---|---|
+| `system` | `modux.system` | — | **Yes** | The name of the system the database belongs to |
+| `dbUrl` | `modux.dbUrl` | — | **Yes** | JDBC URL. Not written to the model |
+| `dbUser` | `modux.dbUser` | — | No | The user to read with. Not written to the model |
+| `dbPasswordVariable` | `modux.dbPasswordVariable` | `MODUX_DB_PASSWORD` | No | The environment variable that holds the password |
+| `dbSchema` | `modux.dbSchema` | the connection's | No | The schema (the database, in MySQL and MariaDB) |
+| `dbTables` | `modux.dbTables` | all | No | A regular expression the whole name of a table has to match |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | Where the model is |
+
+See [Importing Existing Specs](/manual/importers/#import-database-a-system-that-already-exists-from-its-tables) for the full guide.
+
 ## Running from the command line
 
 ```bash

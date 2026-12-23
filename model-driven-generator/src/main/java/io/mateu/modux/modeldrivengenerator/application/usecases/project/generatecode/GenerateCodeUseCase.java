@@ -491,6 +491,16 @@ public class GenerateCodeUseCase {
                         "src/main/java/" + bcPackageDir + "/application/out/ScopeContext.java");
                 createFile(boundedContextDir, scopeModel, "scope-context-request.ftl",
                         "src/main/java/" + bcPackageDir + "/infra/out/security/RequestScopeContext.java");
+                if (triggersOf(boundedContext).anyMatch(t -> perScope(t, boundedContext))) {
+                    var values = scopeOf(project).values();
+                    if (values != null && boundedContext.aggregateIds().contains(values.aggregateId())) {
+                        var holder = repository.findById(values.aggregateId(), AggregateEntity.class).orElseThrow();
+                        scopeModel.put("scopeTable", holder.name().toLowerCase() + "_entity");
+                        scopeModel.put("scopeColumn", "id".equals(values.field()) ? "id" : snakeCase("col_" + values.field()));
+                    }
+                    createFile(boundedContextDir, scopeModel, "scopes.ftl", "src/main/java/" + bcPackageDir + "/application/out/Scopes.java");
+                    createFile(boundedContextDir, scopeModel, "scopes-kept.ftl", "src/main/java/" + bcPackageDir + "/infra/out/security/KeptScopes.java");
+                }
             }
         }
         if (usesBusinessDate(boundedContext) || usesDateRanges(boundedContext)) {
@@ -686,6 +696,28 @@ public class GenerateCodeUseCase {
                 createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/Inbox.java");
             }
+        }
+
+        // What happened to each row of the audited aggregates
+        if (contextAudits(boundedContext)) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/history");
+            createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "history.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/history/History.java");
+        }
+
+        // What is taken over from a system that was already there
+        var takenOver = keeping(boundedContext);
+        if (!takenOver.isEmpty()) {
+            var takeoverModel = buildBaseModel(project, service, boundedContext);
+            takeoverModel.put("es", speaksSpanish(project));
+            takeoverModel.put("takeoverRoles", takenOver.stream().map(Map.Entry::getValue).flatMap(a -> a.roles() == null ? java.util.stream.Stream.empty() : a.roles().stream())
+                    .map(id -> repository.findById(id, RoleEntity.class).map(RoleEntity::name).orElse(id)).distinct().toList());
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+            createFile(boundedContextDir, takeoverModel, "takeover.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover/TakeoverRegister.java");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/application/out");
+            createFile(boundedContextDir, takeoverModel, "takeover-port.ftl", "src/main/java/" + boundedContextPackageDir + "/application/out/Takeover.java");
+            createFile(boundedContextDir, takeoverModel, "takeover-controller.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/TakeoverController.java");
         }
 
         // Scheduled triggers
@@ -1370,12 +1402,18 @@ public class GenerateCodeUseCase {
 
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "dbentity.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Entity.java");
+        if (isAudited(aggregate)) {
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "aggregate-history.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "History.java");
+        }
         // The repository port has a single implementation: JPA for a normal aggregate, event-sourced
         // (events as the source of truth, with a state snapshot for reads) for an event-sourced one.
         if (!isEventSourced(aggregate)) {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "dbrepository.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBRepository.java");
         }
+        // while it is still kept in the system it is taken over from
+        generateCopy(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, aggregate);
         // which rows the caller may reach: its scope (tenancy) and the aggregate's access policies
         // (an event-sourced one through its current-state snapshot)
         if (isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty()) {
@@ -2708,6 +2746,7 @@ public class GenerateCodeUseCase {
      * input field with systemValue SEQUENCE.
      */
     private boolean usesSequences(BoundedContextEntity boundedContext) {
+        if (aggregatesOf(boundedContext).anyMatch(a -> !numbersOf(a).isEmpty())) return true;
         return (boundedContext.aggregateIds() == null ? List.<String>of() : boundedContext.aggregateIds()).stream()
                 .flatMap(id -> repository.findById(id, AggregateEntity.class).stream())
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
@@ -2715,6 +2754,29 @@ public class GenerateCodeUseCase {
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
                 .flatMap(m -> m.fields() == null ? java.util.stream.Stream.empty() : m.fields().stream())
                 .anyMatch(f -> "SEQUENCE".equals(f.systemValue()));
+    }
+
+    private java.util.stream.Stream<ScheduledTriggerEntity> triggersOf(BoundedContextEntity context) {
+        return (context.scheduledTriggerIds() == null ? List.<String>of() : context.scheduledTriggerIds()).stream()
+                .flatMap(id -> repository.findById(id, ScheduledTriggerEntity.class).stream());
+    }
+
+    /** Whether it runs in one scope at a time: it says so, or it follows the business date, which each scope has. */
+    private boolean perScope(ScheduledTriggerEntity trigger, BoundedContextEntity context) {
+        return (Boolean.TRUE.equals(trigger.perScope()) || trigger.afterBusinessDate()) && scopeOf(currentProject) != null && needsScopeContext(context);
+    }
+
+    private java.util.stream.Stream<AggregateEntity> aggregatesOf(BoundedContextEntity context) {
+        return (context.aggregateIds() == null ? List.<String>of() : context.aggregateIds()).stream()
+                .flatMap(id -> repository.findById(id, AggregateEntity.class).stream());
+    }
+
+    /** The fields of its rows that take a number when they are new. */
+    private List<Numbering.Numbered> numbersOf(AggregateEntity aggregate) {
+        var fields = fieldsOf(aggregate.modelId());
+        if (fields.stream().noneMatch(ModelFieldEntity::numbered)) return List.of();
+        if (isEventSourced(aggregate)) throw new IllegalStateException(aggregate.name() + " is event-sourced: its fields cannot take a number from the system when it is saved. Give it to the operation that creates it.");
+        return fields.stream().filter(ModelFieldEntity::numbered).map(f -> Numbering.of(aggregate.name(), isScoped(aggregate), fields, f)).toList();
     }
 
     private static final java.util.regex.Pattern TODAY_WORD = java.util.regex.Pattern.compile("(?i)\\b(today|businessDate)\\b");
@@ -2733,7 +2795,7 @@ public class GenerateCodeUseCase {
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
                         .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
-        return inRules || aggregates.stream()
+        return inRules || triggersOf(boundedContext).anyMatch(ScheduledTriggerEntity::afterBusinessDate) || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
@@ -3519,11 +3581,15 @@ public class GenerateCodeUseCase {
 
     /** {@code LEGADO_JDBC_URL/_USER/_PASSWORD}: what the projections polling a legacy table need. */
     private List<String> externalJdbcEnvs() {
-        return repository.findAllOfType(ProjectionEntity.class).stream()
+        var polled = repository.findAllOfType(ProjectionEntity.class).stream()
                 .map(this::pollSourceOf).filter(java.util.Objects::nonNull)
                 .filter(m -> "table".equals(m.get("kind")))
-                .flatMap(m -> java.util.stream.Stream.of((String) m.get("jdbcProperty"), (String) m.get("userProperty"), (String) m.get("passwordProperty")))
-                .distinct().toList();
+                .flatMap(m -> java.util.stream.Stream.of((String) m.get("jdbcProperty"), (String) m.get("userProperty"), (String) m.get("passwordProperty")));
+        // and what is taken over is compared with
+        var takenOver = repository.findAllOfType(BoundedContextEntity.class).stream().flatMap(c -> keeping(c).stream())
+                .map(e -> e.getKey().externalTableId()).filter(id -> capturedTable(id) != null)
+                .flatMap(id -> java.util.stream.Stream.of("_JDBC_URL", "_JDBC_USER", "_JDBC_PASSWORD").map(x -> jdbcPrefix(id) + x));
+        return java.util.stream.Stream.concat(polled, takenOver).distinct().toList();
     }
 
     /** {@code PASARELA_URL → its baseUrl}, for every external system some use case calls or a projection polls. */
@@ -3654,8 +3720,10 @@ public class GenerateCodeUseCase {
         var args = new java.util.ArrayList<String>();
         for (var f : fieldsOf(aggregate.modelId())) {
             if ("id".equals(f.name())) continue;
-            var expr = f.basicType() ? exprFor(values, null, f.name()) : same(aggregate, f, values);
-            if (expr == null && f.name().equals(stateField)) expr = "null";
+            var enumerated = !f.basicType() && !blank(f.enumId()) && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection());
+            var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
+            if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
+            if (f.workedOut() || f.numbered() || expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
         }
@@ -3664,6 +3732,13 @@ public class GenerateCodeUseCase {
         creation.put("var", uncapitalize(aggregate.name()));
         creation.put("args", args);
         return creation;
+    }
+
+    /** What came as text, as the enumeration the aggregate keeps it in; what is not one of its values is refused. */
+    private String oneOf(AggregateEntity aggregate, ModelFieldEntity f, String expr) {
+        // the template knows the packages
+        return "{package}.application.BusinessRuleException.oneOf({context}.domain.aggregates." + aggregate.name().toLowerCase() + ".vo." + capitalize(f.name())
+                + ".class, \"" + f.name() + "\", " + expr + ")";
     }
 
     /** A list of the same things, or the same thing held, in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
@@ -5390,7 +5465,7 @@ public class GenerateCodeUseCase {
                         case dateTime -> "java.time.LocalDateTime";
                         default -> "String";
                     };
-            return Map.<String, Object>of("name", f.basicType() || nested != null ? JavaNames.safe(f.name()) : f.name() + "Id", "type", type);
+            return Map.<String, Object>of("name", f.basicType() || nested != null || !blank(f.enumId()) ? JavaNames.safe(f.name()) : f.name() + "Id", "type", type);
         }).toList();
     }
 
@@ -5533,7 +5608,7 @@ public class GenerateCodeUseCase {
         } else {
             sf = ruleField(targeted.source(), rule.sourceFieldId());
             // a reference, or a list nobody goes into, is kept as text in the mapper's own records
-            var own = sf != null && !sf.basicType() && !entered.contains(targeted.source().id() + "." + sf.name())
+            var own = sf != null && !sf.basicType() && blank(sf.enumId()) && !entered.contains(targeted.source().id() + "." + sf.name())
                     && String.valueOf(types.get(targeted.source().id())).contains(".application.mappers.dto.");
             read = sf == null ? "null" : "source." + (own ? sf.name() + "Id" : JavaNames.safe(sf.name())) + "()";
         }
@@ -5730,6 +5805,33 @@ public class GenerateCodeUseCase {
                     column("held_at", "timestamp not null", false), column("failed_at", "timestamp", false), column("error", "text", false)));
             held.put("constraints", List.of("PRIMARY KEY (subscription_name, order_key, sequence_number)"));
             tables.add(held);
+        }
+        if (deployedUnits(service).stream().anyMatch(this::contextAudits)) {
+            var history = new HashMap<String, Object>();
+            history.put("name", "modux_history");
+            history.put("columns", List.of(column("change_id", "varchar(36) not null", false), column("aggregate_name", "varchar(255) not null", false),
+                    column("aggregate_id", "varchar(255) not null", false), column("scope_id", "varchar(255)", false), column("happened_at", "timestamp not null", false),
+                    column("username", "varchar(255)", false), column("what", "varchar(20) not null", false), column("changes", "text not null", false)));
+            history.put("constraints", List.of("PRIMARY KEY (change_id)"));
+            history.put("indexes", List.of(Map.of("name", "ix_modux_history_of", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_history_of ON modux_history (aggregate_name, aggregate_id, happened_at)")));
+            tables.add(history);
+        }
+        if (deployedUnits(service).stream().anyMatch(bc -> !keeping(bc).isEmpty())) {
+            var takeover = new HashMap<String, Object>();
+            takeover.put("name", "modux_takeover");
+            takeover.put("columns", List.of(column("copy_name", "varchar(255) not null", false), column("here", "boolean not null", false),
+                    column("since", "timestamp", false), column("ignored", "bigint not null", false), column("ignored_at", "timestamp", false)));
+            takeover.put("constraints", List.of("PRIMARY KEY (copy_name)"));
+            tables.add(takeover);
+            var waiting = new HashMap<String, Object>();
+            waiting.put("name", "modux_takeover_waiting");
+            waiting.put("columns", List.of(column("copy_name", "varchar(255) not null", false), column("row_id", "bigint not null", false),
+                    column("field_name", "varchar(255) not null", false), column("other_name", "varchar(255) not null", false), column("other_key", "varchar(255) not null", false)));
+            waiting.put("constraints", List.of("PRIMARY KEY (copy_name, row_id, field_name)"));
+            waiting.put("indexes", List.of(Map.of("name", "ix_modux_takeover_waiting_for", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_takeover_waiting_for ON modux_takeover_waiting (other_name, other_key)")));
+            tables.add(waiting);
         }
         if (deployedUnits(service).stream().anyMatch(bc -> !aggregationsOf(bc).isEmpty())) {
             var groups = new HashMap<String, Object>();
@@ -6290,6 +6392,24 @@ public class GenerateCodeUseCase {
     }
 
     /** Whether an aggregate is event-sourced (by persistence type or the explicit flag). */
+    /** Whether each change of its rows is written down. An event-sourced one has its events for that. */
+    private boolean isAudited(AggregateEntity aggregate) {
+        return aggregate != null && aggregate.audited() && !isEventSourced(aggregate);
+    }
+
+    /** Whether a field, or anything inside what it holds, is personal data. */
+    private boolean isPersonal(ModelFieldEntity f, java.util.Set<String> seen) {
+        if (f.piiClassification() != null && !"NONE".equals(f.piiClassification().name())) return true;
+        var inside = !blank(f.modelId()) ? f.modelId() : blank(f.entityId()) ? null
+                : repository.findById(f.entityId(), EntityEntity.class).map(EntityEntity::modelId).orElse(null);
+        return !blank(inside) && seen.add(inside) && fieldsOf(inside).stream().anyMatch(x -> isPersonal(x, seen));
+    }
+
+    private boolean contextAudits(BoundedContextEntity context) {
+        return context.aggregateIds() != null && context.aggregateIds().stream()
+                .anyMatch(id -> isAudited(repository.findById(id, AggregateEntity.class).orElse(null)));
+    }
+
     private boolean isEventSourced(AggregateEntity aggregate) {
         return aggregate.eventSourcingEnabled()
                 || (aggregate.persistenceType() != null && "EVENT_SOURCED".equals(aggregate.persistenceType().name()));
@@ -8002,6 +8122,15 @@ public class GenerateCodeUseCase {
             model.put("contentStores", contentStores);
             model.put("avro", usesAvro(project));
             model.put("schemaRegistryUrl", env.schemaRegistryUrl() == null || env.schemaRegistryUrl().isBlank() ? null : env.schemaRegistryUrl());
+            var backup = backupModel(env.backup(), projectSlug, envName, contentStores);
+            if (backup != null) {
+                model.put("backup", backup);
+                model.put("environment", envName);
+                model.put("context", env.kubernetesContext());
+                model.put("services", runnables.stream().filter(r -> "service".equals(r.get("kind"))).map(r -> r.get("name")).toList());
+                createFile(project.outputPath(), model, "deploy-backup-sh.ftl", "deploy/backup-" + envName + ".sh");
+                new File(project.outputPath(), "deploy/backup-" + envName + ".sh").setExecutable(true);
+            }
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();
@@ -8017,6 +8146,7 @@ public class GenerateCodeUseCase {
             if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
             t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
                     .map(c -> projectSlug + "-content-" + c.get("name")).toList());
+            if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
             t.put("images", envRunnables.stream().map(r -> Map.of(
@@ -8031,6 +8161,28 @@ public class GenerateCodeUseCase {
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+    }
+
+    /** Where the copies of an environment go and when; null when it does not say where, or has nothing to copy. */
+    private static Map<String, Object> backupModel(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BackupEntity backup,
+            String projectSlug, String envName, List<Map<String, Object>> contentStores) {
+        if (backup == null || !backup.usable()) return null;
+        var schedule = blank(backup.schedule()) ? "0 3 * * *" : backup.schedule().trim();
+        Map<String, Object> m = new HashMap<>();
+        m.put("bucket", backup.bucket().trim());
+        if (!blank(backup.endpoint())) m.put("endpoint", backup.endpoint().trim());
+        m.put("region", blank(backup.region()) ? "us-east-1" : backup.region().trim());
+        m.put("folder", blank(backup.folder()) ? projectSlug + "/" + envName : backup.folder().trim().replaceAll("^/+|/+$", ""));
+        m.put("schedule", schedule);
+        m.put("keepDays", backup.keepDays() == null ? 30 : backup.keepDays());
+        m.put("checkSchedule", blank(backup.checkSchedule()) ? "0 5 * * 0" : backup.checkSchedule().trim());
+        // a copy older than that is a sign that they have stopped being made
+        var when = schedule.split("\\s+");
+        m.put("maxAgeHours", when.length == 5 && (!"*".equals(when[2]) || !"*".equals(when[3])) ? 32 * 24
+                : when.length == 5 && !"*".equals(when[4]) ? 8 * 24 : 48);
+        m.put("stores", contentStores.stream().filter(c -> (boolean) c.get("deployed"))
+                .map(c -> Map.of("name", c.get("name"), "bucket", c.get("bucket"))).toList());
+        return m;
     }
 
     private static String dnsOwner(ProjectEntity project) {
@@ -8685,6 +8837,13 @@ public class GenerateCodeUseCase {
                         }
                     }
                 }
+                if (a.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.subscription.vo.SubscriptionActionType.KeepAggregate) {
+                    var aggregate = a.aggregateId() == null ? null : repository.findById(a.aggregateId(), AggregateEntity.class).orElse(null);
+                    if (aggregate == null || boundedContext.aggregateIds() == null || !boundedContext.aggregateIds().contains(aggregate.id())) {
+                        throw new IllegalStateException("Subscription '" + subscription.name() + "': '" + a.aggregateId() + "' is not an aggregate of " + boundedContext.name());
+                    }
+                    action.put("copy", Map.of("aggregate", aggregate.name(), "var", uncapitalize(aggregate.name()) + "Copy"));
+                }
                 enrichedActions.add(action);
             }
         }
@@ -8697,6 +8856,140 @@ public class GenerateCodeUseCase {
         model.put("waits", waits(subscription));
         createFile(boundedContextDir, model, "subscription.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/async/" + capitalize(subscription.name()) + "Subscription.java");
+    }
+
+    // ─── Taking over what a system that was already there keeps ────────────────
+
+    /** The subscriptions of a context that keep an aggregate as a copy, with the action that says so. */
+    private List<Map.Entry<SubscriptionEntity, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionActionEntity>> keeping(BoundedContextEntity context) {
+        return (context.subscriptionIds() == null ? List.<String>of() : context.subscriptionIds()).stream()
+                .map(id -> repository.findById(id, SubscriptionEntity.class).orElse(null)).filter(s -> s != null && s.actions() != null)
+                .flatMap(s -> s.actions().stream()
+                        .filter(a -> a.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.subscription.vo.SubscriptionActionType.KeepAggregate && a.aggregateId() != null)
+                        .map(a -> Map.entry(s, a)))
+                .toList();
+    }
+
+    /** The system an aggregate is taken over from. */
+    private java.util.Optional<String> keptIn(AggregateEntity aggregate) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream().flatMap(c -> keeping(c).stream())
+                .filter(e -> aggregate.id().equals(e.getValue().aggregateId())).findFirst()
+                .map(e -> {
+                    var table = capturedTable(e.getKey().externalTableId());
+                    return table != null ? (String) table.get("system") : !blank(e.getKey().sourceService()) ? e.getKey().sourceService() : e.getKey().name();
+                });
+    }
+
+    /**
+     * The copy of an aggregate that is still kept somewhere else: how a row there is one here. Only the fields
+     * the mapping fills, or that are called the same there, come from there.
+     */
+    private void generateCopy(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                              String boundedContextDir, String boundedContextPackageDir, AggregateEntity aggregate) {
+        var keeping = keeping(boundedContext).stream().filter(e -> aggregate.id().equals(e.getValue().aggregateId())).toList();
+        if (keeping.isEmpty()) return;
+        var subscription = keeping.get(0).getKey();
+        var model = aggregateModel(project, service, boundedContext, aggregate);
+        @SuppressWarnings("unchecked")
+        var aggregateMap = (Map<String, Object>) model.get("aggregate");
+        var keys = uniqueKeysOf(aggregate);
+        java.util.function.Function<String, IllegalStateException> no = why -> new IllegalStateException("'" + aggregate.name() + "' cannot be taken over by '" + subscription.name() + "': " + why);
+        if (keeping.size() > 1) throw no.apply("there are two subscriptions that keep it");
+        if (isEventSourced(aggregate)) throw no.apply("it is event-sourced, and there are no events of what it was before");
+        if (keys.isEmpty()) throw no.apply("it needs a unique key (uniqueKeys), to know which one each row is");
+        if (aggregateMap.get("scope") instanceof Map<?, ?> scope && !Boolean.TRUE.equals(scope.get("declared"))) {
+            throw no.apply("its rows belong to a scope that is not a field of its model: nobody could say whose each one is");
+        }
+        var table = capturedTable(subscription.externalTableId());
+        var translated = arriving(project, boundedContext, keeping.get(0).getValue().modelMappingId());
+        var payloadModelId = !blank(subscription.inputModelId()) ? subscription.inputModelId() : table == null ? null : (String) table.get("modelId");
+        var called = fieldsOf(payloadModelId).stream().map(f -> f.name().toLowerCase()).collect(java.util.stream.Collectors.toSet());
+        var filled = translated.map(t -> (Set<?>) t.get("filled")).orElse(Set.of());
+        var anything = translated.map(t -> ((ModelMappingEntity) t.get("mapping")).hasCustomPart()).orElse(false) || payloadModelId == null;
+
+        var kept = new HashMap<String, Object>();
+        kept.put("system", keptIn(aggregate).orElseThrow());
+        var others = new java.util.LinkedHashMap<String, Map<String, Object>>();
+        var fields = new ArrayList<Map<String, Object>>();
+        var lifecycle = aggregateMap.get("lifecycle") instanceof Map<?, ?> lc ? lc : null;
+        for (var f : fieldsOf(aggregate.modelId())) {
+            if ("id".equals(f.name())) continue;
+            @SuppressWarnings("unchecked")
+            var shape = ((List<Map<String, Object>>) aggregateMap.get("fields")).stream().filter(x -> f.name().equals(x.get("name"))).findFirst().orElseThrow();
+            var state = lifecycle != null && f.name().equals(lifecycle.get("stateField"));
+            var m = new HashMap<String, Object>();
+            m.put("name", f.name());
+            m.put("taken", shape.get("content") == null && (anything || filled.contains(f.name()) || called.contains(f.name().toLowerCase())));
+            m.put("as", copiedAs(shape));
+            m.put("knows", table == null ? "" : comesFrom(translated, f.name()));
+            m.put("personal", f.piiClassification() != null && !"NONE".equals(f.piiClassification().name()));
+            m.put("initial", state ? javaStringLiteral(String.valueOf(lifecycle.get("initialState"))) : Boolean.TRUE.equals(shape.get("children")) ? "new ArrayList<>()" : "null");
+            if (Boolean.TRUE.equals(shape.get("children"))) m.put("childClass", shape.get("childClass"));
+            if (shape.get("enumConstants") != null) m.put("enumeration", shape.get("enumConstants"));
+            else if (state && lifecycle.get("flow") == null && aggregate.lifecycle().states() != null && !aggregate.lifecycle().states().isEmpty()) m.put("enumeration", aggregate.lifecycle().states());
+            // what it points to is called there by its key, and here by its id
+            var other = blank(f.referenceAggregateId()) ? null : repository.findById(f.referenceAggregateId(), AggregateEntity.class).orElse(null);
+            if (other != null && boundedContext.aggregateIds().contains(other.id())) {
+                var otherKey = uniqueKeysOf(other).stream().filter(k -> ((List<?>) k.get("fields")).size() == 1).findFirst().orElse(null);
+                if (otherKey != null) {
+                    m.put("other", other.name());
+                    others.put(other.name(), Map.of("name", other.name(), "var", uncapitalize(other.name()) + "Rows", "finder", otherKey.get("entityMethod"),
+                            "as", keyAs(other, (String) ((Map<?, ?>) ((List<?>) otherKey.get("fields")).get(0)).get("name"))));
+                }
+            }
+            fields.add(m);
+        }
+        kept.put("fields", fields);
+        kept.put("others", List.copyOf(others.values()));
+        var key = keys.get(0);
+        kept.put("finder", key.get("entityMethod"));
+        kept.put("key", ((List<?>) key.get("fields")).stream().map(k -> (String) ((Map<?, ?>) k).get("name"))
+                .map(name -> Map.of("name", name, "as", keyAs(aggregate, name))).toList());
+        for (var k : (List<?>) key.get("fields")) {
+            var name = String.valueOf(((Map<?, ?>) k).get("name"));
+            if (fields.stream().noneMatch(f -> name.equals(f.get("name")) && Boolean.TRUE.equals(f.get("taken")))) throw no.apply("nothing that comes says its " + name + ", which is part of its key");
+        }
+        kept.put("keyColumns", ((List<?>) key.get("fields")).stream().map(k -> comesFrom(translated, (String) ((Map<?, ?>) k).get("name")))
+                .filter(c -> !c.isBlank()).collect(java.util.stream.Collectors.joining(", ")));
+        translated.ifPresent(t -> {
+            kept.put("translate", t.get("translate"));
+            kept.put("mapper", mapperField(t));
+        });
+        if (table != null) {
+            kept.put("table", table.get("name"));
+            changeFields(payloadModelId, kept);
+            for (var part : List.of("jdbcProperty:_JDBC_URL", "userProperty:_JDBC_USER", "passwordProperty:_JDBC_PASSWORD")) {
+                kept.put(part.split(":")[0], jdbcPrefix(subscription.externalTableId()) + part.split(":")[1]);
+            }
+        }
+        if (!blank(subscription.filterExpression())) kept.put("filter", javaStringLiteral(subscription.filterExpression().strip()));
+        model.put("kept", kept);
+        createFile(boundedContextDir, model, "aggregate-copy.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Copy.java");
+    }
+
+    /** The conversion of {@code Payloads} that gives a field of an aggregate the type its row has. */
+    private static String copiedAs(Map<String, Object> field) {
+        return switch (String.valueOf(field.get("primitiveType"))) {
+            case "integer" -> "integer";
+            case "decimal" -> "num";
+            case "bool" -> "bool";
+            case "date" -> "date";
+            case "time" -> "time";
+            case "datetime" -> "dateTime";
+            default -> "text";
+        };
+    }
+
+    private String keyAs(AggregateEntity aggregate, String field) {
+        return fieldsOf(aggregate.modelId()).stream().filter(f -> field.equals(f.name())).findFirst()
+                .map(f -> copiedAs(Map.of("primitiveType", mapFieldDataType(f.type())))).orElse("text");
+    }
+
+    /** {@code ERP}: what the variables that say where the database of a table is begin with. */
+    private String jdbcPrefix(String tableId) {
+        return repository.findAllOfType(ExternalSystemEntity.class).stream().filter(x -> x.tables() != null && x.tables().stream().anyMatch(t -> tableId.equals(t.id())))
+                .findFirst().map(x -> externalUrlProperty(x).replaceAll("_URL$", "")).orElseThrow();
     }
 
     private void generateScheduledTrigger(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
@@ -8719,6 +9012,12 @@ public class GenerateCodeUseCase {
         uc.put("commandArity", inputFields);
         model.put("useCase", uc);
         model.put("triggerClass", toTypeName(trigger.name()) + "Scheduler");
+        var each = perScope(trigger, boundedContext);
+        if (Boolean.TRUE.equals(trigger.perScope()) && !each) {
+            throw new IllegalStateException(trigger.name() + " runs once for each scope, and " + boundedContext.name() + " has nothing kept by scope.");
+        }
+        model.put("perScope", each);
+        model.put("afterBusinessDate", trigger.afterBusinessDate());
 
         createFile(boundedContextDir, model, "scheduled-trigger.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/scheduler/" + toTypeName(trigger.name()) + "Scheduler.java");
@@ -9234,7 +9533,7 @@ public class GenerateCodeUseCase {
                                     .anyMatch(v -> List.of("NotNull", "NotEmpty", "NotBlank").contains(String.valueOf(v.type()))));
                             // kept by the system (a state, a number, who asked): read-only in the form,
                             // and the generic update keeps what is stored
-                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()));
+                            fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut() || f.numbered());
                             fieldMap.put("label", f.label());
                             fieldMap.put("priority", f.priority());
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
@@ -9349,6 +9648,18 @@ public class GenerateCodeUseCase {
         map.put("moneyFields", amounts);
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
         map.put("counters", countersOf(aggregate));
+        map.put("audited", isAudited(aggregate));
+        var numbers = numbersOf(aggregate);
+        numbers.stream().filter(n -> !n.errors().isEmpty()).findFirst().ifPresent(n -> {
+            throw new IllegalStateException(aggregate.name() + ": " + String.join(" ", n.errors()));
+        });
+        map.put("numbers", numbers.stream().map(n -> Map.of("name", n.name(), "series", n.series(), "value", n.value(), "needs", n.needs(), "scoped", n.scoped())).toList());
+        if (numbers.stream().anyMatch(Numbering.Numbered::dated)) map.put("numbersDay", businessDateCall(contextOfAggregate(aggregate.id()), "today"));
+        var computed = ComputedFields.of(fieldsOf(aggregate.modelId()));
+        if (!computed.errors().isEmpty()) throw new IllegalStateException(aggregate.name() + ": " + String.join(" ", computed.errors()));
+        map.put("computedFields", computed.fields().stream().map(c -> Map.of("name", c.name(), "expression", c.expression(), "java", c.java())).toList());
+        map.put("personalFields", fieldsOf(aggregate.modelId()).stream().filter(f -> isPersonal(f, new HashSet<>())).map(ModelFieldEntity::name).toList());
+        if (!isEventSourced(aggregate)) keptIn(aggregate).ifPresent(system -> map.put("kept", Map.of("system", system)));
 
         return map;
     }
@@ -9747,13 +10058,13 @@ public class GenerateCodeUseCase {
     /**
      * What the body of an operation can name, how each thing is read, and the date the business is on.
      * {@code lists}: the ones that can be gone through → how their JSON text is read; {@code listModels}:
-     * what each element is; {@code saves}: an element that can be changed → what puts its list back.
+     * what each element is; {@code saves}: an element that can be changed → its list, and what puts it back.
      */
     private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today,
             String arguments, String aggregateId, Map<String, String> lists, Map<String, String> listModels, String contextPackage,
-            Map<String, String> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
+            Map<String, KeptList> saves, java.util.function.Function<OperationStepEntity, java.util.Optional<OperationEntity>> callable) {
 
-        BodyScope saving(String itemVar, String save) {
+        BodyScope saving(String itemVar, KeptList save) {
             var saves = new HashMap<>(this.saves);
             if (save == null) saves.remove(itemVar);
             else saves.put(itemVar, save);
@@ -9770,6 +10081,9 @@ public class GenerateCodeUseCase {
             return new BodyScope(operands, fieldTypes, setters, today, arguments, aggregateId, lists, models, contextPackage, saves, callable);
         }
     }
+
+    /** The list a loop goes through, in a variable, and the statements that keep it once it changes. */
+    private record KeptList(String items, String save) {}
 
     /** A list of models, which is kept as JSON text. */
     private static boolean isListOfModels(ModelFieldEntity f) {
@@ -10085,11 +10399,27 @@ public class GenerateCodeUseCase {
         var type = field.basicType() ? mapFieldDataType(field.type()) : "string";
         if (!java.util.Set.of("integer", "decimal", "bool", "date", "time", "datetime").contains(type)) type = "string";
         return ValueExpression.toJava(value, type, scope.operands(), scope.today())
-                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save);
+                .map(java -> item + ".set(\"" + name + "\", " + java + ");\n" + save.save());
+    }
+
+    /** The step takes the element of its loop out of the list: the inner one, unless it says which. */
+    private java.util.Optional<String> removal(OperationStepEntity step, List<String> loopVars, BodyScope scope) {
+        var item = !blank(step.itemVar()) ? sanitizeIdentifier(step.itemVar()) : loopVars.isEmpty() ? null : loopVars.get(loopVars.size() - 1);
+        var list = item == null ? null : scope.saves().get(item);
+        return java.util.Optional.ofNullable(list).map(kept -> kept.items() + ".removeIf(other -> other == " + item + ");\n" + kept.save());
+    }
+
+    /** Whether a loop takes out some of the elements it goes through. */
+    private boolean removesElements(List<OperationStepEntity> body, String itemVar, boolean inner) {
+        return body != null && body.stream().anyMatch(step -> step.type() == UseCaseStepType.RemoveItem
+                        && (blank(step.itemVar()) ? inner : sanitizeIdentifier(step.itemVar()).equals(itemVar))
+                || removesElements(step.then(), itemVar, inner) || removesElements(step.elseSteps(), itemVar, inner)
+                || removesElements(step.body(), itemVar, false));
     }
 
     /** Whether a loop changes the elements it goes through, or the ones inside them. */
     private boolean changesElements(List<OperationStepEntity> body, String itemVar) {
+        if (removesElements(body, itemVar, true)) return true;
         var found = new boolean[1];
         eachStep(body, step -> {
             if (step.type() == UseCaseStepType.SetField && step.fieldName() != null && step.fieldName().startsWith(itemVar + ".")) found[0] = true;
@@ -10119,7 +10449,7 @@ public class GenerateCodeUseCase {
         var dot = list.lastIndexOf('.');
         if (dot > 0) {
             var outer = scope.saves().get(list.substring(0, dot));
-            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer;
+            return outer == null ? null : list.substring(0, dot) + ".set(\"" + list.substring(dot + 1) + "\", " + items + ");\n" + outer.save();
         }
         return scope.lists().get(list).startsWith("context.") ? "context." + list + "(" + scope.contextPackage() + ".domain.ListItem.json(" + items + "));" : null;
     }
@@ -10170,10 +10500,12 @@ public class GenerateCodeUseCase {
                 var items = name + "Items";
                 var save = known != null && changesElements(step.body(), itemVar) ? saveOf(list, items, step.body(), scope) : null;
                 if (save != null) node.put("items", items);
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save)));
+                if (save != null && removesElements(step.body(), itemVar, true)) node.put("removes", true);
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, known == null ? scope : inside(scope, list, itemVar).saving(itemVar, save == null ? null : new KeptList(items, save))));
             } else {
                 node.put("render", "call");
                 var written = type == UseCaseStepType.SetField ? setterCall(step, scope)
+                        : type == UseCaseStepType.RemoveItem ? removal(step, loopVars, scope)
                         : type == UseCaseStepType.PublishDomainEvent && step.domainEventId() != null && scope.aggregateId() != null
                         ? java.util.Optional.of("context.announce(\"" + javaText(eventNameOf(step.domainEventId())) + "\");")
                         : type == UseCaseStepType.CallAggregateOperation && scope.aggregateId() == null ? participantCall(step, loopVars, scope)

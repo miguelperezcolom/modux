@@ -95,6 +95,16 @@ class DeployerTest {
         assertFalse(stdins.stream().anyMatch(i -> i.contains("image: acme/")), "the manifest is not applied");
     }
 
+    @Test
+    void copies_without_the_keys_of_their_bucket_stop_before_applying() throws Exception {
+        targets("kind-lab");
+        contentKeys("\"backupSecret\": \"tienda-backup\"");
+        var e = assertThrows(IOException.class,
+                () -> deployer(false).deploy(output, new Deployer.Settings("dev", "t1", true, "linux/amd64")));
+        assertTrue(e.getMessage().contains("create secret generic tienda-backup"), e.getMessage());
+        assertFalse(stdins.stream().anyMatch(i -> i.contains("image: acme/")), "the manifest is not applied");
+    }
+
     /** Adds the content stores' secrets to the target {@link #targets} wrote. */
     void contentKeys(String json) throws IOException {
         var file = output.resolve("deploy/targets.json");

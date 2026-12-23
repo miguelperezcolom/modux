@@ -1,0 +1,42 @@
+---
+# A rental, with what nobody types: its last day and what it costs. Pinned by ComputedFieldsTest.
+projects:
+- {id: "rental", name: "Rental", outputPath: "out", packageName: "com.example.computed", dbMigrationTool: Flyway, serviceIds: ["svc-rental"]}
+services:
+- {id: "svc-rental", name: "Rental", port: 8099, moduleIds: ["mod-rental"]}
+modules:
+- {id: "mod-rental", name: "Rental", boundedContextId: "bc-rental", main: true}
+boundedContexts:
+- {id: "bc-rental", name: "Rental", subdomainType: "GENERIC", aggregateIds: ["hire"], useCaseIds: ["uc-hire"]}
+aggregates:
+- {id: "hire", name: "Hire", modelId: "model-hire"}
+models:
+- id: "model-hire"
+  name: "Hire"
+  fields:
+  # worked out from others that are worked out too, whatever their order
+  - {id: "h-total", name: "total", basicType: true, type: "number", computed: "price + insurance"}
+  - {id: "h-price", name: "price", basicType: true, type: "number", computed: "days * pricePerDay"}
+  - {id: "h-start", name: "start", basicType: true, type: "date"}
+  - {id: "h-days", name: "days", basicType: true, type: "integer"}
+  - {id: "h-back", name: "back", basicType: true, type: "date", computed: "start + days"}
+  - {id: "h-paid", name: "paidUntil", basicType: true, type: "date"}
+  - {id: "h-unpaid", name: "daysToPay", basicType: true, type: "integer", computed: "back - paidUntil"}
+  - {id: "h-per-day", name: "pricePerDay", basicType: true, type: "number"}
+  - {id: "h-insurance", name: "insurance", basicType: true, type: "number"}
+- id: "model-new-hire"
+  name: "NewHire"
+  fields:
+  - {id: "n-start", name: "start", basicType: true, type: "date"}
+  - {id: "n-days", name: "days", basicType: true, type: "integer"}
+  - {id: "n-paid", name: "paidUntil", basicType: true, type: "date"}
+  - {id: "n-per-day", name: "pricePerDay", basicType: true, type: "number"}
+  - {id: "n-insurance", name: "insurance", basicType: true, type: "number"}
+useCases:
+- id: "uc-hire"
+  name: "TakeHire"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-new-hire"
+  steps:
+  - {id: "s-hire", name: "Save", type: "SaveAggregate", aggregateId: "hire"}

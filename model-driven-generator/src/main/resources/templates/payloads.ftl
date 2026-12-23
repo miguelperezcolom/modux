@@ -30,7 +30,7 @@ import java.util.stream.Collectors;
 /**
  * What comes from outside (a message, a row of somebody else's table) read as the model it is, and back:
  * what the mappers of this module need to translate anything they are given. Names match ignoring case
- * and underscores ({@code precio_unitario} is {@code precioUnitario}); a list can come as such or as JSON text.
+ * and what is not a letter or a digit ({@code precio_unitario} is {@code precioUnitario}); a list can come as such or as JSON text.
  */
 public final class Payloads {
 
@@ -176,7 +176,8 @@ public final class Payloads {
     }
 
     private static String plain(Object name) {
-        return String.valueOf(name).replace("_", "").toLowerCase(java.util.Locale.ROOT);
+        return String.valueOf(name).chars().filter(Character::isLetterOrDigit)
+                .collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString().toLowerCase(java.util.Locale.ROOT);
     }
 
     /** As text; what has something inside, as JSON. */

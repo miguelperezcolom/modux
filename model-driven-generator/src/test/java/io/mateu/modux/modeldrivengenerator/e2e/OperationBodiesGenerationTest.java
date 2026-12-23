@@ -93,9 +93,10 @@ class OperationBodiesGenerationTest {
     }
 
     @Test
-    void one_element_of_a_list_changes_and_another_is_added() throws Exception {
+    void one_element_of_a_list_changes_or_goes_and_another_is_added() throws Exception {
         assertThat(file("GastarArticuloOperation.java"))
-                .contains("var buscarelloteItems = com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes());", "for (var lote : buscarelloteItems) {")
+                .contains("var buscarelloteItems = new java.util.ArrayList<>(com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes()));",
+                        "for (var lote : java.util.List.copyOf(buscarelloteItems)) {", "buscarelloteItems.removeIf(other -> other == lote);")
                 .contains("lote.set(\"unidades\", lote.integer(\"unidades\") == null || input.cantidad() == null ? null : lote.integer(\"unidades\") - input.cantidad());",
                         "context.lotes(com.ejemplos.almacen.almacen.domain.ListItem.json(buscarelloteItems));")
                 .doesNotContain("Written by hand");

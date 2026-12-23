@@ -109,7 +109,8 @@ Whatever Modux generates, these belong to the people who run the system:
   development Helm and Compose files.
 - **The custom zone**: the code you, or an AI assistant, write in the `-custom` modules is yours to review. Modux never
   overwrites it, so it never fixes it either.
-- **Operations**: patching base images and dependencies (regenerate on each Modux release), backups, monitoring and
+- **Operations**: patching base images and dependencies (regenerate on each Modux release), saying where the
+  [copies of the data](/manual/deploying/#copies-of-the-data) go and watching that they are made, monitoring and
   audit retention.
 - **Assurance**: a penetration test or review before production, and your own ASVS level decision.
 

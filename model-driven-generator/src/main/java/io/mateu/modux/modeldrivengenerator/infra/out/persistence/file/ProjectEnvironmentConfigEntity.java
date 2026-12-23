@@ -59,5 +59,7 @@ public record ProjectEnvironmentConfigEntity(
          * Confluent-compatible API. None: one is installed next to the system. Its user and
          * password, if any, are in the environment's secrets.
          */
-        String schemaRegistryUrl
+        String schemaRegistryUrl,
+        /** The copies of its data: its databases and the files it keeps. None: it has no copies. */
+        BackupEntity backup
 ) {}

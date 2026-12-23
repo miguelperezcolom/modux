@@ -165,8 +165,8 @@ spec:
 </#if>
 <#if (contentStores![])?filter(c -> c.deployed)?has_content>
 ---
-# the contents (files, images, videos): SeaweedFS, S3-compatible. One node and one volume: back the
-# volume up, or let the provider keep them (environments[].contentStores with mode PROVIDED)
+# the contents (files, images, videos): SeaweedFS, S3-compatible. One node and one volume: say in
+# the environment's backup where its copies go, or let the provider keep them (contentStores with mode PROVIDED)
 apiVersion: apps/v1
 kind: StatefulSet
 metadata:
@@ -218,6 +218,9 @@ metadata:
 spec:
   selector: {app: content-store}
   ports: [{port: 8333}]
+</#if>
+<#if backup??>
+<#include "deploy-k8s-backup.ftl">
 </#if>
 <#list runnables as r>
 ---

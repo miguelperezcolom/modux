@@ -288,7 +288,7 @@ function gatewayPanel({ model: m, run }: PropsHost, id: string): TemplateResult 
 function operationStepPanel({ model: m, run, select }: PropsHost, id: string): TemplateResult | typeof nothing {
   const all = operationSteps(m), at = all.find((x) => x.step.id === id);
   if (!at) return nothing;
-  const s = at.step, kinds = ['Custom', 'CheckPrecondition', 'If', 'ForEach'];
+  const s = at.step, kinds = ['Custom', 'CheckPrecondition', 'If', 'ForEach', ...(at.items.length ? ['RemoveItem'] : [])];
   const set = (patch: Partial<Record<'type' | 'intent' | 'condition' | 'collection' | 'itemVar' | 'value' | 'as', string>>) => run({ kind: 'set-operation-step', id, ...patch });
   const inside = (branch: 'then' | 'else' | 'body', title: string) => html`<div class="sec"><span>${title}</span>
       <button data-branch=${branch} @click=${() => run({ kind: 'add-operation-step', ownerId: id, id: `operation-step-${Date.now()}`, name: t('archi.default.stepN', { n: (s[branch]?.length ?? 0) + 1 }), ...(branch === 'else' ? { branch } : {}) })}>${t('archi.operationStep.add')}</button></div>

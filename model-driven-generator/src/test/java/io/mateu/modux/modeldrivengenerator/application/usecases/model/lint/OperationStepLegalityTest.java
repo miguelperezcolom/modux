@@ -64,6 +64,15 @@ class OperationStepLegalityTest {
     }
 
     @Test
+    void only_a_loop_takes_an_element_out_of_its_list() throws Exception {
+        var out = "{\"id\":\"s1\",\"name\":\"out\",\"type\":\"RemoveItem\"}";
+
+        assertTrue(lintAggregate("[{\"id\":\"l\",\"name\":\"each\",\"type\":\"ForEach\",\"body\":["
+                + "{\"id\":\"i\",\"name\":\"none left\",\"type\":\"If\",\"then\":[" + out + "]}]}]").isEmpty());
+        assertEquals(1, lintAggregate("[" + out + "]").size());
+    }
+
+    @Test
     void domain_service_may_not_set_a_field() throws Exception {
         var findings = lintDomainService("[{\"id\":\"s1\",\"name\":\"mutate\",\"type\":\"SetField\"}]");
 

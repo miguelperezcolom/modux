@@ -5,6 +5,7 @@ import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -14,4 +15,8 @@ public interface ${slug?cap_first}SequenceRepository extends JpaRepository<${slu
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select s from ${slug?cap_first}Sequence s where s.name = :name")
     Optional<${slug?cap_first}SequenceEntity> lockByName(@Param("name") String name);
+
+    @Modifying
+    @Query(value = "insert into ${slug}_sequence (name, last_value) values (:name, 0) on conflict do nothing", nativeQuery = true)
+    void start(@Param("name") String name);
 }

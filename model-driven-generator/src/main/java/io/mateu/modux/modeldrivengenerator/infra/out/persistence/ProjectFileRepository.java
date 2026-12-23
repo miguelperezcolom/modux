@@ -214,7 +214,9 @@ public class ProjectFileRepository implements ProjectRepository {
                                 // the domain does not model them yet: carried over
                                 contentStoresOf(entity.getId().id(), e.environment() != null ? e.environment().name() : null),
                                 stored(entity.getId().id(), e.environment() != null ? e.environment().name() : null)
-                                        .map(ProjectEnvironmentConfigEntity::schemaRegistryUrl).orElse(null)
+                                        .map(ProjectEnvironmentConfigEntity::schemaRegistryUrl).orElse(null),
+                                stored(entity.getId().id(), e.environment() != null ? e.environment().name() : null)
+                                        .map(ProjectEnvironmentConfigEntity::backup).orElse(null)
                         )).toList())
                 .build());
     }

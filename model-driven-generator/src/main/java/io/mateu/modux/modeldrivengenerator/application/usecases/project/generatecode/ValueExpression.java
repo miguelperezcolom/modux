@@ -17,6 +17,7 @@ import java.util.stream.Collectors;
  *   CONFIRMED                    stock - input.quantity
  *   (price + extra) * units      today + 30
  *   'ref-' + number              total &gt; 100
+ *   departure - arrival          (the days between them)
  * </pre>
  *
  * With an operand that is empty the result is empty. A division is not translated (how it rounds is a
@@ -149,7 +150,9 @@ public final class ValueExpression {
         Term combine(Term a, String op, Term b) {
             combined = true;
             if (op.equals("+") && a.type().equals("string") && b.type().equals("string")) return new Term(a.code() + " + " + b.code(), "string", false);
-            // a date and a number of days
+            // the days from one date to another, and a date and a number of days
+            if (op.equals("-") && a.type().equals("date") && b.type().equals("date"))
+                return new Term("(int) java.time.temporal.ChronoUnit.DAYS.between(" + b.code() + ", " + a.code() + ")", "integer", false);
             if (!op.equals("*") && a.type().equals("date") && b.type().equals("integer"))
                 return new Term(a.code() + (op.equals("+") ? ".plusDays(" : ".minusDays(") + b.code() + ")", "date", false);
             if (a.type().equals("integer") && b.type().equals("integer") && !target.equals("decimal"))

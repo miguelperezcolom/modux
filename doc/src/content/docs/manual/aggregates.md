@@ -335,6 +335,69 @@ its APIs.
 
 A `Booking` aggregate with fields `reference`, `customer`, `startDate`, `endDate`, and a `status` enum generates all of the above artefacts, giving you a fully working CRUD application ready to customise.
 
+## Fields nobody types
+
+A field of the aggregate's model with `computed` is worked out from others of the same model:
+
+```yaml
+- {id: "h-back", name: "back", basicType: true, type: "date", computed: "start + days"}
+- {id: "h-price", name: "price", basicType: true, type: "number", computed: "days * pricePerDay"}
+```
+
+- It takes fields, numbers, texts, `+`, `-`, `*` and parentheses; a date plus or minus days, and the days
+  between two dates (`departure - arrival`). There is no division: how it rounds is a decision.
+- It can use other computed fields. The order does not matter.
+- If something it needs is empty, it is empty.
+- It is kept in the row and worked out again on every change, so it can be searched and sorted. It is
+  read-only in the forms, and a value that comes in a call is ignored.
+- It cannot use `today`: it would be wrong tomorrow.
+
+Whatever cannot be worked out is an error of the validation. Rows that were already there get theirs the
+next time they are saved.
+
+## Numbers the system gives
+
+A field of the aggregate's model with `systemValue: SEQUENCE` takes the next number when the row is saved for
+the first time, from a form, a use case or an API. `numbering` says how it is written and what counts on its own:
+
+```yaml
+- id: "r-number"
+  name: "number"
+  basicType: true
+  type: "string"
+  systemValue: "SEQUENCE"
+  numbering: {pattern: "{scope}-{yyyy}-{n:6}", per: ["SCOPE", "YEAR"]}     # NORTH-2026-000001
+```
+
+- **`pattern`**: `{n}` is the number, `{n:6}` with zeros up to six; `{yyyy}`, `{yy}`, `{MM}` and `{dd}`, the
+  [business date](/manual/business-date/); `{scope}`, the [scope](/manual/scopes/) of the row; `{kind}`, what
+  another field of it says. Without a pattern, it is the number alone, in a text or an integer.
+- **`per`**: what starts from 1 on its own: `SCOPE`, `YEAR`, `MONTH`, or a field. Without it, each scope when
+  the aggregate has them, or a single series.
+- There are no gaps: a save that is undone gives its number back. For that, two of the same series wait for
+  each other.
+- Nobody types it: it is read-only in the forms, and what comes in a call is ignored.
+- When the pattern has a field, or the series is per field, that field is required.
+
+It needs a database with `on conflict do nothing`, such as PostgreSQL. In an operation's input,
+`systemValue: SEQUENCE` still gives [a plain number](/manual/operations/).
+
+## Who changed what
+
+`audited: true` writes down each change of an aggregate: who did it, when, and every field before and after.
+It goes in the table `modux_history`, in the same transaction, so there is never a change without its entry
+nor an entry of something that was undone. It stays after the row is deleted.
+
+- **Personal data** (`piiClassification`): that the field changed is written down, never what it said. A list
+  with personal data inside is treated the same.
+- **Nobody signed in** (an event, a scheduled job): the entry has no user.
+- What is copied from a system that is [being taken over](/manual/taking-over/) is not written down: it was
+  not done here.
+- An event-sourced aggregate does not need it: its events are its history.
+
+The generated `History` bean of the context reads it, with `of("Customer", id)`. It is not published by any
+endpoint or screen yet: whoever shows it has to check who may see it.
+
 ## Next steps
 
 - Add [Operations](/manual/operations/) for custom commands and queries

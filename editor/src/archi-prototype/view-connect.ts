@@ -127,6 +127,8 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
     offer('subscribe', 'archi.connect.listens', p[1], p[0], { kind: 'set-subscription-event', id: p[1].id, eventId: p[0].id });
   for (const kind of ['useCase', 'saga', 'projection']) if ((p = pair('subscription', kind)))
     offer('subscription-action', 'archi.connect.fires', p[0], p[1], { kind: 'add-subscription-action', id: p[0].id, targetId: p[1].id });
+  if ((p = pair('subscription', 'aggregate')))
+    offer('subscription-copy', 'archi.connect.keepsCopy', p[0], p[1], { kind: 'add-subscription-action', id: p[0].id, targetId: p[1].id });
   if ((p = pair('subscription', 'table'))) offer('subscribe-table', 'archi.connect.listensTable', p[0], p[1], { kind: 'set-subscription-table', id: p[0].id, tableId: p[1].id });
   if ((p = pair('subscription', 'model'))) offer('subscription-model', 'archi.connect.shapedBy', p[0], p[1], set('subscriptions', p[0].id, 'inputModelId', p[1].id));
   // several changes, or events, that are one for the business

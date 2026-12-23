@@ -12,6 +12,7 @@ import io.mateu.modux.modeldrivengenerator.domain.aggregates.boundedcontext.vo.K
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.process.vo.ProcessStepType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.saga.vo.SagaStepType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.OperationCarrier;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.OperationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.OperationStepEntity;
@@ -803,7 +804,7 @@ public final class LintRules {
             return m.aggregates().stream()
                     .filter(a -> a.audited() && !a.eventSourcingEnabled())
                     .map(a -> new LintFinding(id(), LintSeverity.INFO, "Aggregate", a.id(), a.name(),
-                            "Audited without event sourcing — consider ES: the event log IS the audit trail."))
+                            "Audited: each change is written down (modux_history) and kept in the same transaction. If what happened matters more than how it is now, consider event sourcing."))
                     .toList();
         }
     }
@@ -1272,21 +1273,25 @@ public final class LintRules {
             if (op.steps() == null) {
                 return;
             }
-            checkSteps(op.steps(), carrier, ownerName + "." + op.name(), out);
+            checkSteps(op.steps(), carrier, ownerName + "." + op.name(), false, out);
         }
 
         private void checkSteps(List<OperationStepEntity> steps, OperationCarrier carrier,
-                                String path, List<LintFinding> out) {
+                                String path, boolean inLoop, List<LintFinding> out) {
             for (var step : steps) {
                 if (!carrier.allows(step.type())) {
                     out.add(new LintFinding(id(), LintSeverity.ERROR, "OperationStep", step.id(),
                             path + " › " + step.name(),
                             "Step type " + step.type() + " is not legal in " + carrierLabel(carrier)
                                     + " — it stays pure (see operation-body.md §3)."));
+                } else if (step.type() == UseCaseStepType.RemoveItem && !inLoop) {
+                    out.add(new LintFinding(id(), LintSeverity.ERROR, "OperationStep", step.id(),
+                            path + " › " + step.name(),
+                            "RemoveItem takes out the element a loop is at: put it inside a ForEach."));
                 }
-                if (step.then() != null) checkSteps(step.then(), carrier, path, out);
-                if (step.elseSteps() != null) checkSteps(step.elseSteps(), carrier, path, out);
-                if (step.body() != null) checkSteps(step.body(), carrier, path, out);
+                if (step.then() != null) checkSteps(step.then(), carrier, path, inLoop, out);
+                if (step.elseSteps() != null) checkSteps(step.elseSteps(), carrier, path, inLoop, out);
+                if (step.body() != null) checkSteps(step.body(), carrier, path, true, out);
             }
         }
 

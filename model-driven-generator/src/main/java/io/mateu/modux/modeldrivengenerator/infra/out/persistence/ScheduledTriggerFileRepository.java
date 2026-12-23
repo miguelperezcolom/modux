@@ -53,7 +53,8 @@ public class ScheduledTriggerFileRepository implements ScheduledTriggerRepositor
                 entity.getFailureNotificationEmail(),
                 entity.getMisfirePolicy() != null ? entity.getMisfirePolicy().name() : null,
                 entity.isAllowConcurrentExecution(),
-                entity.isRetryOnFailure(), entity.getRetryCount(), null));
+                entity.isRetryOnFailure(), entity.getRetryCount(), null)
+                .runAs(repository.findById(entity.getId().id(), ScheduledTriggerEntity.class).orElse(null)));
         return entity;
     }
 

@@ -633,10 +633,12 @@ export interface AggregateCallRef {
 export interface SubscriptionActionRef {
   id?: string;
   name?: string;
-  type: 'CallUseCase' | 'StartSaga' | 'UpdateProjection' | 'Custom' | string;
+  type: 'CallUseCase' | 'StartSaga' | 'UpdateProjection' | 'KeepAggregate' | 'Custom' | string;
   useCaseId?: string;
   sagaId?: string;
   projectionId?: string;
+  /** KeepAggregate: a copy of what the other system keeps, until it is turned. */
+  aggregateId?: string;
   modelMappingId?: string;
 }
 

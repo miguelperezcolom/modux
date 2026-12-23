@@ -323,7 +323,7 @@ public class Deployer {
     /**
      * The keys of the content stores (files, images, videos). The store installed with the system gets
      * random ones, once. A provider's cannot be made up: without them the deploy stops before applying
-     * the manifest, saying how to create them.
+     * the manifest, saying how to create them. The same goes for the bucket of the copies.
      */
     private void contentSecrets(JsonNode target, List<String> kubectl, String namespace, Path output)
             throws IOException, InterruptedException {
@@ -333,6 +333,15 @@ public class Deployer {
             } catch (IOException missing) {
                 throw new IOException("The content store's provider keys are missing. Create them with: kubectl -n " + namespace
                         + " create secret generic " + secret.asText() + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
+            }
+        }
+        var copies = target.path("backupSecret").asText("");
+        if (!copies.isEmpty()) {
+            try {
+                shell.run(concat(kubectl, "-n", namespace, "get", "secret", copies), output, null);
+            } catch (IOException missing) {
+                throw new IOException("The keys of the bucket where the copies go are missing. Create them with: kubectl -n " + namespace
+                        + " create secret generic " + copies + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
             }
         }
         var own = target.path("contentSecret").asText("");

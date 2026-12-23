@@ -67,9 +67,13 @@ public class ModelLintService {
         }
         findings.addAll(EventFormatRules.check(repository.allElements(), modelDir));
         findings.addAll(WhenNotFoundRules.check(repository.allElements()));
+        findings.addAll(ComputedRules.check(repository.allElements()));
+        findings.addAll(NumberingRules.check(repository.allElements()));
+        findings.addAll(JobRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));
+        findings.addAll(BackupRules.check(repository.allElements()));
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));
