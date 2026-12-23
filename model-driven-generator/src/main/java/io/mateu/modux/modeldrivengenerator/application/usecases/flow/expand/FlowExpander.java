@@ -149,9 +149,11 @@ public class FlowExpander {
 
         // skeleton saga triggered by the event with one placeholder step; the author fills in the
         // real steps and compensations (it is generated as an EventConductor workflow definition)
+        // (one that names the use case it goes to starts with it, and is a workflow the engine runs)
+        var target = flow.getTargetUseCaseId() == null || flow.getTargetUseCaseId().isBlank() ? null : flow.getTargetUseCaseId();
         var firstStep = new SagaStepEntity(
-                "step-" + base, "process", SagaStepType.Custom,
-                null, null, null, null, null, null, null, null);
+                "step-" + base, target == null ? "process" : flow.getName().name(), target == null ? SagaStepType.Custom : SagaStepType.CallUseCase,
+                null, null, null, null, null, null, target, null);
         var saga = new SagaEntity(
                 sagaId, flow.getName().name() + "Saga",
                 null, null, List.of(eventId), List.of(firstStep),

@@ -5,6 +5,7 @@ import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.Aggreg
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.AggregatePersistenceType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.ModelFieldValidationType;
 import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
+import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.Fusion;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
@@ -13,8 +14,11 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EntityEnti
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainPolicyEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProcessEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RoleEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SagaEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScheduledTriggerEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
@@ -61,7 +65,57 @@ public class ModelSugar {
         materializeMixins();
         materializeCurrencies();
         materializeFeatureSettings();
+        materializeWorkflows();
         materializeRolePermissions();
+    }
+
+    /**
+     * A process, and a saga made only of use cases, are workflows, and the engine runs them: the event
+     * starts the workflow itself, so the subscription that started the saga has nothing left to do. A
+     * saga with steps written by hand stays one, and its subscription runs it.
+     */
+    private void materializeWorkflows() {
+        var known = new HashSet<String>();
+        repository.findAllOfType(WorkflowEntity.class).forEach(w -> known.add(w.id()));
+        repository.findAllOfType(ProcessEntity.class).stream().filter(p -> !known.contains(p.id()) && p.steps() != null && !p.steps().isEmpty())
+                .forEach(p -> repository.putTransient(Fusion.workflowOf(p)));
+        var fused = new HashSet<String>();
+        for (var saga : repository.findAllOfType(SagaEntity.class)) {
+            if (known.contains(saga.id()) || !Fusion.runs(saga)) continue;
+            var workflow = Fusion.workflowOf(saga, repository);
+            // the subscription names the event; the saga, by an id that may be of the one a flow would have made
+            if (eventNamed(workflow.triggerEvent()).isEmpty()) {
+                workflow = workflow.toBuilder().triggerEvent(repository.findAllOfType(SubscriptionEntity.class).stream()
+                        .filter(x -> starts(x, saga.id())).map(SubscriptionEntity::eventName).findFirst().orElse(workflow.triggerEvent())).build();
+            }
+            if (workflow.triggerEvent() == null) continue;
+            repository.putTransient(workflow);
+            fused.add(saga.id());
+        }
+        if (fused.isEmpty()) return;
+        var idle = new HashSet<String>();
+        for (var x : repository.findAllOfType(SubscriptionEntity.class)) {
+            if (fused.stream().noneMatch(id -> starts(x, id))) continue;
+            var left = x.actions().stream().filter(a -> a.sagaId() == null || !fused.contains(a.sagaId())).toList();
+            if (left.isEmpty()) idle.add(x.id());
+            else repository.putTransient(x.toBuilder().actions(left).build());
+        }
+        for (var context : repository.findAllOfType(BoundedContextEntity.class)) {
+            repository.putTransient(context.toBuilder().sagaIds(without(context.sagaIds(), fused))
+                    .subscriptionIds(without(context.subscriptionIds(), idle)).build());
+        }
+    }
+
+    private java.util.Optional<DomainEventEntity> eventNamed(String name) {
+        return repository.findAllOfType(DomainEventEntity.class).stream().filter(e -> e.name() != null && e.name().equals(name)).findFirst();
+    }
+
+    private static boolean starts(SubscriptionEntity subscription, String sagaId) {
+        return subscription.actions() != null && subscription.actions().stream().anyMatch(a -> sagaId.equals(a.sagaId()));
+    }
+
+    private static List<String> without(List<String> ids, Set<String> gone) {
+        return ids == null ? null : ids.stream().filter(id -> !gone.contains(id)).toList();
     }
 
     /**

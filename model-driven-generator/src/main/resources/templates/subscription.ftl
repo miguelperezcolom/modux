@@ -43,6 +43,9 @@ public class ${subscription.name?cap_first}Subscription {
 <#list calls as action>
     final ${action.useCaseClassName} ${action.useCaseFieldName};
 </#list>
+<#list enrichedActions?filter(a -> a.sagaClass??) as action>
+    final ${project.packageName}.${module.slug}.application.sagas.${action.sagaClass} ${action.sagaClass?uncap_first};
+</#list>
 <#list mappers as m>
     final ${m.mapperType} ${m.var};
 </#list>
@@ -130,8 +133,10 @@ public class ${subscription.name?cap_first}Subscription {
 <#if action.unmatchedFields?has_content>
         // TODO: command has fields with no source in payload: <#list action.unmatchedFields as u>${u}<#sep>, </#sep></#list>
 </#if>
+<#elseif action.type == "StartSaga" && action.sagaClass??>
+        ${action.sagaClass?uncap_first}.execute(payload);
 <#elseif action.type == "StartSaga">
-        // TODO: start saga for action "${action.name}"
+        // TODO: «${action.name}» starts a saga this context does not have
 <#elseif action.type == "UpdateProjection">
         // the projection of «${action.name}» listens to the event itself
 <#else>

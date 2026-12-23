@@ -3264,11 +3264,11 @@ public class GenerateCodeUseCase {
         return template;
     }
 
-    /** Whether a workflow step runs this use case: the engine reaches it over REST (HTTP_CALL). */
+    /** Whether a workflow step runs this use case, or undoes another with it: the engine reaches it over REST (HTTP_CALL). */
     private boolean targetOfAWorkflow(UseCaseEntity useCase) {
         return repository.findAllOfType(WorkflowEntity.class).stream()
                 .flatMap(wf -> wf.steps() == null ? java.util.stream.Stream.<WorkflowStepEntity>empty() : wf.steps().stream())
-                .anyMatch(st -> useCase.id().equals(st.targetUseCaseId()));
+                .anyMatch(st -> useCase.id().equals(st.targetUseCaseId()) || useCase.id().equals(st.compensationUseCaseId()));
     }
 
     /** Whether a use case of another service calls this one: then it answers over REST. */
@@ -4678,9 +4678,7 @@ public class GenerateCodeUseCase {
                         + capitalize(saga.name()) + "Saga.java");
 
         // custom-steps hook: a port in the generated boundedContext, default implementation in the custom boundedContext
-        var hasCustomStep = saga.steps() != null
-                && saga.steps().stream().anyMatch(s -> s.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.saga.vo.SagaStepType.Custom);
-        if (hasCustomStep) {
+        if (saga.steps() != null && !saga.steps().isEmpty()) {
             createFile(boundedContextDir, model, "saga-steps.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/application/sagas/"
                             + capitalize(saga.name()) + "Steps.java");
@@ -4689,10 +4687,6 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + project.packageName().replace(".", "/")
                             + "/custom/Default" + capitalize(saga.name()) + "Steps.java");
         }
-
-        // EventConductor workflow definition (the workflow engine owns the orchestration)
-        createFile(boundedContextDir, model, "workflow-definition.ftl",
-                "src/main/resources/workflows/" + capitalize(saga.name()) + ".workflow.json");
     }
 
     /**
@@ -8426,7 +8420,10 @@ public class GenerateCodeUseCase {
                 action.put("type", a.type() != null ? a.type().name() : null);
                 action.put("useCaseId", a.useCaseId());
                 action.put("projectionId", a.projectionId());
-                action.put("sagaId", a.sagaId());
+                if ("StartSaga".equals(action.get("type")) && a.sagaId() != null && boundedContext.sagaIds() != null
+                        && boundedContext.sagaIds().contains(a.sagaId())) {
+                    repository.findById(a.sagaId(), SagaEntity.class).ifPresent(saga -> action.put("sagaClass", capitalize(saga.name()) + "Saga"));
+                }
                 var translated = arriving(project, boundedContext, a.modelMappingId());
 
                 if (a.type() != null && "CallUseCase".equals(a.type().name()) && a.useCaseId() != null) {
