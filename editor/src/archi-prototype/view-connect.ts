@@ -211,7 +211,7 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   const useCaseOf = (stepId: string) => [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => (u.steps ?? []).some((s) => s.id === stepId))!.id;
   const stepDoes = (step: ConnectEnd, target: ConnectEnd, key: MessageKey, id = 'step-target', reads?: boolean) =>
     offer(id, key, step, target, { kind: 'set-use-case-step-target', useCaseId: useCaseOf(step.id), id: step.id, targetId: target.id, ...(reads ? { reads } : {}) });
-  for (const kind of ['useCase', 'operation', 'gatewayOperation', 'queryOperation']) if ((p = pair('ucStep', kind))) stepDoes(p[0], p[1], 'archi.connect.callsIt');
+  for (const kind of ['useCase', 'operation', 'gatewayOperation', 'queryOperation', 'domainService', 'serviceOperation']) if ((p = pair('ucStep', kind))) stepDoes(p[0], p[1], 'archi.connect.callsIt');
   if ((p = pair('ucStep', 'event'))) stepDoes(p[0], p[1], 'archi.connect.publishes');
   if ((p = pair('ucStep', 'mapping'))) stepDoes(p[0], p[1], 'archi.connect.applies');
   if ((p = pair('ucStep', 'aggregate'))) {

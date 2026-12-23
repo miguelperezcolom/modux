@@ -121,6 +121,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('step-does', s.id, s.useCaseId ?? s.domainEventId ?? s.applicationEventId, 'triggering', { remove });
     line('step-does', s.id, s.operationId ?? s.aggregateId, 'access', { reads: s.type === 'ReadAggregate', remove });
     line('step-does', s.queryOperationId ?? s.queryServiceId, s.id, 'serving', { remove });
+    if (!s.operationId) line('step-does', s.domainServiceId, s.id, 'serving', { remove });
     line('step-uses', s.gatewayOperationId, s.id, 'serving', { remove });
     line('step-uses', s.modelMappingId, s.id, 'serving', { remove });
   }

@@ -243,3 +243,46 @@ Side effects:
 ```
 
 This generates a use case that validates the precondition, updates the aggregate, and publishes the event — all in a single transactional boundary.
+
+## What two aggregates do together
+
+What no aggregate can do alone goes in an operation of a **domain service**. Its steps are the same,
+with two differences: it has no fields of its own to set, and each aggregate is named before what is
+read from it (`shelf.room`).
+
+```yaml
+domainServices:
+- id: "ds-storage"
+  name: "Storage"
+  operations:
+  - id: "op-store"
+    name: "store"
+    type: "CUSTOM"
+    inputModelId: "m-store"         # quantity
+    steps:
+    - {id: "s1", name: "It is still sold", type: CheckPrecondition, condition: "item.status != RETIRED"}
+    - {id: "s2", name: "take room", type: CallAggregateOperation, aggregateId: "shelf", operationId: "op-take"}
+    - {id: "s3", name: "count them", type: CallAggregateOperation, aggregateId: "item", operationId: "op-add"}
+```
+
+It is given the aggregates its steps name, and its input. It neither loads nor saves them: the use
+case that calls it does, with a `CallDomainService` step between its `ReadAggregate` and its
+`SaveAggregate` steps. Both saves are done or neither is, and the events the aggregates announced go
+out when each one is saved.
+
+```yaml
+steps:
+- {id: "u1", name: "read the item", type: ReadAggregate, aggregateId: "item"}
+- {id: "u2", name: "read the shelf", type: ReadAggregate, aggregateId: "shelf"}
+- {id: "u3", name: "store it", type: CallDomainService, domainServiceId: "ds-storage", operationId: "op-store"}
+- {id: "u4", name: "save the item", type: SaveAggregate, aggregateId: "item"}
+- {id: "u5", name: "save the shelf", type: SaveAggregate, aggregateId: "shelf"}
+```
+
+Left as a method to write: an event published by the service itself (let an aggregate announce it),
+a mapping, a call to another domain service, and an operation of an aggregate that has a step to
+write. It works on one aggregate of each kind, so moving something between two shelves is not
+described this way yet.
+
+In the graphical editor, drop a **Domain service** on the context, its operations on it, and draw a
+line from a step of the use case to the operation it runs.

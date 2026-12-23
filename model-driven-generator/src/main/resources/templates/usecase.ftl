@@ -3,10 +3,11 @@ package ${project.packageName}.${module.slug}.application.usecases.${usecase.nam
 <#-- With an outbox the event is stored with the state change, so a use case that may publish is one
      transaction: a PublishDomainEvent step, a save (the repository publishes the aggregate's state) or
      custom steps (they inject publishers themselves); a correlative number (SEQUENCE) is taken inside
-     the transaction that saves it -->
+     the transaction that saves it; and two saves are both done or neither -->
 <#assign usecaseTransactional = (usecase.transactionBoundary?? && usecase.transactionBoundary?has_content)
     || ((service.outboxEnabled!false) && (usecase.steps![])?filter(s -> s.type == "PublishDomainEvent" || s.type == "SaveAggregate" || s.type == "Custom")?has_content)
-    || (usecase.usesSequences!false)>
+    || (usecase.usesSequences!false)
+    || (usecase.steps![])?filter(s -> s.type == "SaveAggregate")?size gt 1>
 <#-- Aggregate-level imports for ReadAggregate / SaveAggregate / CallAggregateOperation steps -->
 <#assign aggregateImports = []>
 <#if usecase.steps?has_content>
@@ -131,6 +132,12 @@ public class ${usecase.className}UseCase {
 <#list (usecase.steps![])?filter(s -> s.operationCall??) as step>
     final ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass} ${step.operationClass?uncap_first};
 </#list>
+<#list (usecase.steps![])?filter(s -> s.serviceCall??) as step>
+<#if !addedFields?seq_contains(step.serviceClass)>
+    <#assign addedFields = addedFields + [step.serviceClass]>
+    final ${project.packageName}.${module.slug}.domain.services.${step.serviceClass} ${step.serviceClass?uncap_first};
+</#if>
+</#list>
 <#if usecase.steps?has_content && usecase.steps?filter(s -> s.type == "Custom")?has_content>
     final ${usecase.className}Steps steps;
 </#if>
@@ -207,6 +214,8 @@ public class ${usecase.className}UseCase {
 <#if step.onlyIf??>
         }
 </#if>
+<#elseif step.serviceCall??>
+        ${step.serviceClass?uncap_first}.${step.serviceCall};
 <#elseif step.type == "CallRemoteUseCase">
         <#if step.remote.hasResponse>var ${step.remote.var} = </#if>${step.remote.var}Client.call(new ${project.packageName}.${module.slug}.application.out.remote.${step.remote.className}Client.Request(<#list step.remote.request as f>${f.expr}<#sep>, </#sep></#list>));
 <#elseif step.type == "CallUseCase" && step.useCase??>

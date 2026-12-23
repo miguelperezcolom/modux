@@ -79,6 +79,20 @@ class OperationBodiesGenerationTest {
     }
 
     @Test
+    void a_domain_service_works_on_the_aggregates_the_use_case_loads_and_saves() throws Exception {
+        assertThat(file("Almacenaje.java").replaceAll("\\s+", ""))
+                .contains("recordGuardarInput(Integerunidades,Stringmotivo){}")
+                .as("in the order its steps name them").contains("defaultvoidguardar(com.ejemplos.almacen.almacen.domain.aggregates.hueco.Huecohueco,com.ejemplos.almacen.almacen.domain.aggregates.articulo.Articuloarticulo,GuardarInputinput){")
+                .contains("articulo.getEstado()", "hueco.ocupar(new", "OcuparHuecoOperation.Input(input.unidades()));")
+                .contains("ApuntarArticuloOperation.Input(input.unidades(),input.motivo()));", "hueco.getLibres()", "ponerelcartel(hueco,articulo,input);")
+                .as("it is who calls it who saves").doesNotContain("guardarelhueco", "Repository");
+        assertThat(file("DefaultAlmacenaje.java")).contains("Manda imprimir el cartel de completo", "void ponerelcartel(").doesNotContain("void guardar(");
+        assertThat(file("GuardarEnHuecoUseCase.java").replaceAll("\\s+", ""))
+                .contains("almacenaje.guardar(hueco,articulo,new", "Almacenaje.GuardarInput(command.unidades(),command.motivo()));")
+                .as("what an aggregate announced inside goes out").contains("if(articulo.announced(\"ArticuloRepuesto\"))");
+    }
+
+    @Test
     void what_it_does_not_say_is_a_hook() throws Exception {
         assertThat(file("ArchivarArticuloOperation.java")).contains("limpiar(context);", "default void limpiar(ArticuloOperationContext context) {");
         assertThat(file("DefaultArchivarArticuloOperation.java"))

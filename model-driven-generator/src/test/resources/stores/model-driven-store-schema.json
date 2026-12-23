@@ -6107,6 +6107,11 @@
           "description" : "Reference to an existing 'domainEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "domainServiceId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'domainService' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "externalUseCaseId" : {
           "type" : "string",
           "description" : "Reference to an existing 'externalUseCase' id (referential integrity is checked by the linter).",

@@ -6,7 +6,7 @@ services:
 modules:
 - {id: "mod-almacen", name: "Almacen", boundedContextId: "almacen", main: true}
 boundedContexts:
-- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-recibir", "uc-reponer", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado", "ev-repuesto"]}
+- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo", "hueco"], domainServiceIds: ["ds-almacenaje"], useCaseIds: ["uc-retirar", "uc-guardar", "uc-recibir", "uc-reponer", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado", "ev-repuesto"]}
 enums:
 - {id: "estado", name: "Estado", values: [{id: "ACTIVO", name: "ACTIVO"}, {id: "BAJO", name: "BAJO"}, {id: "AGOTADO", name: "AGOTADO"}]}
 models:
@@ -34,6 +34,20 @@ models:
   fields:
   - {id: "rk-id", name: "articuloId", basicType: true, type: "string"}
   - {id: "rk-lotes", name: "lotes", basicType: false, type: "array", modelId: "m-lote"}
+- {id: "m-hueco", name: "HuecoState", fields: [{id: "h-pasillo", name: "pasillo", basicType: true, type: "string"}, {id: "h-libres", name: "libres", basicType: true, type: "integer"}]}
+- {id: "m-ocupar", name: "OcuparInput", fields: [{id: "oc-unidades", name: "unidades", basicType: true, type: "integer"}]}
+- id: "m-guardar"
+  name: "GuardarInput"
+  fields:
+  - {id: "gu-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "gu-motivo", name: "motivo", basicType: true, type: "string"}
+- id: "m-guardar-cmd"
+  name: "GuardarCommandModel"
+  fields:
+  - {id: "gc-articulo", name: "articuloId", basicType: true, type: "string"}
+  - {id: "gc-hueco", name: "huecoId", basicType: true, type: "string"}
+  - {id: "gc-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "gc-motivo", name: "motivo", basicType: true, type: "string"}
 - id: "m-apuntar"
   name: "ApuntarInput"
   fields:
@@ -143,6 +157,37 @@ aggregates:
     type: "CUSTOM"
     steps:
     - {id: "t1", name: "limpiar", type: "Custom", intent: "Quita del nombre lo que sobra"}
+- id: "hueco"
+  name: "Hueco"
+  modelId: "m-hueco"
+  operations:
+  - id: "op-ocupar"
+    name: "ocupar"
+    type: "CUSTOM"
+    inputModelId: "m-ocupar"
+    steps:
+    - {id: "y1", name: "cabe", type: "CheckPrecondition", condition: "input.unidades <= libres"}
+    - {id: "y2", name: "quitar sitio", type: "SetField", fieldName: "libres", value: "libres - input.unidades"}
+# neither of the two aggregates can do this alone
+domainServices:
+- id: "ds-almacenaje"
+  name: "Almacenaje"
+  operations:
+  - id: "ds-guardar"
+    name: "guardar"
+    type: "CUSTOM"
+    inputModelId: "m-guardar"
+    steps:
+    - {id: "z1", name: "El articulo no esta agotado", type: "CheckPrecondition", condition: "articulo.estado != AGOTADO"}
+    - {id: "z2", name: "ocupar el hueco", type: "CallAggregateOperation", aggregateId: "hueco", operationId: "op-ocupar"}
+    - {id: "z3", name: "apuntar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-apuntar"}
+    - id: "z4"
+      name: "queda lleno"
+      type: "If"
+      condition: "hueco.libres == 0"
+      then:
+      - {id: "z5", name: "poner el cartel", type: "Custom", intent: "Manda imprimir el cartel de completo"}
+    - {id: "z6", name: "guardar el hueco", type: "SaveAggregate", aggregateId: "hueco"}
 domainEvents:
 - {id: "ev-agotado", name: "ArticuloAgotado", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
 - {id: "ev-repuesto", name: "ArticuloRepuesto", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
@@ -156,6 +201,16 @@ useCases:
   - {id: "u1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
   - {id: "u2", name: "retirar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-retirar"}
   - {id: "u3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
+- id: "uc-guardar"
+  name: "GuardarEnHueco"
+  exposedAsRest: true
+  inputModelId: "m-guardar-cmd"
+  steps:
+  - {id: "k1", name: "leer articulo", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "k2", name: "leer hueco", type: "ReadAggregate", aggregateId: "hueco"}
+  - {id: "k3", name: "guardarlo", type: "CallDomainService", domainServiceId: "ds-almacenaje", operationId: "ds-guardar"}
+  - {id: "k4", name: "guardar articulo", type: "SaveAggregate", aggregateId: "articulo"}
+  - {id: "k5", name: "guardar hueco", type: "SaveAggregate", aggregateId: "hueco"}
 - id: "uc-recibir"
   name: "RecibirLotes"
   exposedAsRest: true

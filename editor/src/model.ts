@@ -47,6 +47,8 @@ export interface UseCaseRef {
     externalUseCaseId?: string;
     modelMappingId?: string;
     gatewayOperationId?: string;
+    /** CallDomainService: with `operationId`, which of its operations. */
+    domainServiceId?: string;
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];

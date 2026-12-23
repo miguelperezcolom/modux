@@ -288,13 +288,15 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     else if (store.has('applicationEvents', at)) does = { type: 'PublishApplicationEvent', applicationEventId: at };
     else if (store.has('modelMappings', at)) does = { type: 'ApplyModelMapping', modelMappingId: at };
     else if ((owner = inside('aggregates'))) does = { type: 'CallAggregateOperation', aggregateId: owner, operationId: at };
+    else if (store.has('domainServices', at)) does = { type: 'CallDomainService', domainServiceId: at };
+    else if ((owner = inside('domainServices'))) does = { type: 'CallDomainService', domainServiceId: owner, operationId: at };
     else if ((owner = inside('gateways'))) does = { type: 'CallGateway', gatewayId: owner, gatewayOperationId: at };
     else if ((owner = inside('queryServices'))) does = { type: 'CallQueryService', queryServiceId: owner, queryOperationId: at };
     if (!does) throw new CommandError(t('store.unknown.element', { id: at }));
     store.patch('useCases', useCase.id, {
       steps: nested(useCase.steps).map((step) => {
         if (step.id !== command.id) return step;
-        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, ...rest } = step;
+        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, domainServiceId, ...rest } = step;
         return { ...rest, ...does };
       }),
     });

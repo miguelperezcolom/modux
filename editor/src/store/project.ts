@@ -324,6 +324,7 @@ function useCase(uc: Element): UseCaseRef {
       applicationEventId: str(s.applicationEventId),
       externalUseCaseId: str(s.externalUseCaseId),
       modelMappingId: str(s.modelMappingId),
+      domainServiceId: str(s.domainServiceId),
       gatewayOperationId: str(s.gatewayOperationId),
       intent: str(s.intent),
     })),

@@ -106,3 +106,35 @@ it('steps of an operation, a flow that splits, and what is not allowed', async (
     expect(editor.errors).toEqual([]);
   } catch (e) { await editor.picture('behaviour-failed', true); throw e; } finally { await editor.leave('behaviour-drawn'); }
 });
+
+it('what two aggregates do together: a domain service, called by a use case', async () => {
+  const editor = await browsing.open({ width: 2400, height: 1500 });
+  try {
+    const stock = await editor.drop('Context', 'Stock', 0, 0);
+    await editor.zoomOut(4);
+    await editor.move(stock, -700, -400);
+    await editor.grow(stock, 900, 560);
+    const item = await editor.drop('Aggregate', 'Item', -700, -240);
+    const shelf = await editor.drop('Aggregate', 'Shelf', -450, -240);
+    const add = await editor.drop('Operation', 'add', 0, 0, item);
+    const take = await editor.drop('Operation', 'takeRoom', 0, 0, shelf);
+    const storage = await editor.drop('Domain service', 'Storage', -200, -240);
+    const store = await editor.drop('Operation', 'store', 0, 0, storage);
+    const room = await editor.drop('Operation step', 'makeRoom', 0, 0, store);
+    const count = await editor.drop('Operation step', 'count', 0, 0, store);
+    await editor.connect(room, take, /calls/);
+    await editor.connect(count, add, /calls/);
+    const useCase = await editor.drop('Use case', 'StoreItem', 60, -240);
+    const call = await editor.drop('Use case step', 'storeIt', 0, 0, useCase);
+    await editor.connect(call, store, /calls/);
+    await editor.picture('domain-service-drawn');
+
+    const drawn = await editor.system();
+    expect(drawn.domainServices).toMatchObject([{ id: storage, name: 'Storage', operations: [{ id: store, steps: [
+      { type: 'CallAggregateOperation', aggregateId: shelf, operationId: take },
+      { type: 'CallAggregateOperation', aggregateId: item, operationId: add },
+    ] }] }]);
+    expect(drawn.useCases.find((u) => u.id === useCase)!.steps).toMatchObject([{ id: call, type: 'CallDomainService', domainServiceId: storage, operationId: store }]);
+    expect(editor.errors).toEqual([]);
+  } catch (e) { await editor.picture('domain-service-failed', true); throw e; } finally { await editor.leave('domain-service-drawn'); }
+});
