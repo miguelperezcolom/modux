@@ -171,6 +171,26 @@ public class CommonFileRepository implements io.mateu.modux.modeldrivengenerator
         init();
     }
 
+    /** How many generations hold here what they derive from the model. */
+    private int deriving;
+
+    @Override
+    public synchronized void beginDerived() {
+        deriving++;
+    }
+
+    @Override
+    public synchronized void endDerived() {
+        deriving--;
+    }
+
+    /** Re-reads the catalog unless a generation is using it: that would take away what it derived. False: not now. */
+    public synchronized boolean reloadUnlessDerived() {
+        if (deriving > 0) return false;
+        reload();
+        return true;
+    }
+
     /** Open a DATABASE-backed repository: the catalog loads from rows and persists to rows. */
     public synchronized void openDatabase(io.mateu.modux.modeldrivengenerator.infra.out.db.JdbcModelDatabase db) {
         this.jdbc = db;

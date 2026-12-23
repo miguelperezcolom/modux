@@ -121,8 +121,8 @@ public class GenerateCodeUseCase {
         // Desugar high-level flow intents into structural pieces in the store so the rest of the
         // generator picks them up like hand-declared ones; rolled back afterwards (flows stay the
         // single source of truth on disk).
-        flowStoreMaterializer.materialize();
         try {
+            flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
             generate(command);

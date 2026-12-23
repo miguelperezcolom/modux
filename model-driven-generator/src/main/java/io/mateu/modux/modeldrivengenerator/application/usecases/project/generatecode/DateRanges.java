@@ -115,6 +115,8 @@ public final class DateRanges {
             @Override public Path storePath() { return store.get().storePath(); }
             @Override public boolean startedFromScratch() { return store.get().startedFromScratch(); }
             @Override public void reload() { store.get().reload(); }
+            @Override public void beginDerived() { store.get().beginDerived(); }
+            @Override public void endDerived() { store.get().endDerived(); }
         };
     }
 }
