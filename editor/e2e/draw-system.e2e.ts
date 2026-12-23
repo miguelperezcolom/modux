@@ -124,6 +124,8 @@ it('the library, drawn: boxes from the palette and lines between them; the panel
     // what the drawing does not give yet: pieces and lines, not texts
     writeFileSync(join(import.meta.dirname, '.out/library-drawn.in-the-panel.json'), JSON.stringify(editor.structure(), null, 1));
     writeFileSync(join(import.meta.dirname, '.out/library-drawn.written.json'), JSON.stringify(editor.written, null, 1));
+    // the project is not something to draw, and a step written in words already tells what the drawn line says
+    expect(editor.structure()).toEqual({ '+ projects': 1, '- UseCaseStepEntity': 1, '→ ProjectEntity.serviceIds': 2 });
     expect(await editor.expectSame(wanted)).toEqual([]);
   } catch (e) { await editor.picture('library-failed', true); throw e; } finally { await editor.leave('library-drawn'); }
 });

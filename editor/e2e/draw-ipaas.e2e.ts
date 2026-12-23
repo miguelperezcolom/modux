@@ -20,6 +20,8 @@ it('an iPaaS, drawn', async () => {
   const editor = await browsing.open({ width: 2400, height: 1500 });
   /** The id here of what the original calls otherwise. */
   const at = new Map<string, string>();
+  const form = editor.page.locator('archi-shell .props .form');
+  const pick = async (one: string) => { await editor.nothingSelected(); await editor.page.locator(`archi-shell .tree .row[data-id="${one}"]`).click(); };
   const id = (original: unknown) => at.get(original as string) ?? (() => { throw new Error(`${String(original)} is not drawn`); })();
   const put = async (tool: string, e: Piece, x: number, y: number, inside?: string) => {
     at.set(e.id as string, await editor.drop(tool, named(e), x, y, inside));
@@ -34,7 +36,10 @@ it('an iPaaS, drawn', async () => {
       for (const [j, uc] of (bc.useCaseIds as string[]).entries()) await put('Use case', IPAAS.useCases.find((u) => u.id === uc)!, x - 30 + j * 160, -960);
       for (const a of IPAAS.aggregates.filter((a) => (bc.aggregateIds as string[] | undefined)?.includes(a.id as string))) {
         await put('Aggregate', a, x + 150, -960);
-        for (const op of list(a.operations)) await put('Operation', op, 0, 0, id(a.id));
+        for (const op of list(a.operations)) {
+          await put('Operation', op, 0, 0, id(a.id));
+          for (const step of list(op.steps)) await put('Operation step', step, 0, 0, id(op.id));
+        }
       }
       for (const e of IPAAS.domainEvents.filter((e) => (bc.domainEventIds as string[] | undefined)?.includes(e.id as string))) await put('Event', e, x + 150, -780);
     }
@@ -42,6 +47,10 @@ it('an iPaaS, drawn', async () => {
     // the data: an aggregate already has its model
     const state = IPAAS.aggregates[0];
     const models = IPAAS.models.filter((m) => m.id !== state.modelId);
+    const own = (await editor.system()).aggregates.find((a) => a.id === id(state.id))!.modelId as string;
+    at.set(state.modelId as string, own);
+    await editor.place(own, named(IPAAS.models.find((m) => m.id === state.modelId)!), -140, -420);
+    for (const field of list(IPAAS.models.find((m) => m.id === state.modelId)!.fields)) await put('Field', field, 0, 0, own);
     for (const [i, model] of models.entries()) {
       await put('Model', model, -1700 + (i % 6) * 260, i < 6 ? -420 : 0);
       for (const field of list(model.fields)) await put('Field', field, 0, 0, id(model.id));
@@ -54,6 +63,13 @@ it('an iPaaS, drawn', async () => {
     }
     for (const [i, system] of IPAAS.externalSystems.entries()) await put('External system', system, -1700 + i * 300, 780);
     for (const [i, service] of IPAAS.services.entries()) await put('Service (deployment)', service, -600 + i * 340, 780);
+    // the first service took every context: each one runs what is its own
+    const modules = (await editor.system()).modules;
+    for (const [i, service] of IPAAS.services.entries()) if (i) for (const [j, module] of (service.moduleIds as string[]).entries()) {
+      const original = IPAAS.modules.find((m) => m.id === module)!;
+      const mine = modules.find((m) => m.boundedContextId === id(original.boundedContextId))!;
+      await editor.place(mine.id as string, named(original), 0, -30 + j * 40, id(service.id));
+    }
     // and what happens afterwards
     const [process] = IPAAS.workflows;
     await put('Workflow', process, 600, 480);
@@ -75,7 +91,15 @@ it('an iPaaS, drawn', async () => {
       await editor.connect(id(mapping.sourceModelId), id(mapping.id), /is the input of/);
       await editor.connect(id(mapping.id), id(mapping.targetModelId), /is the output of/);
       for (const rule of list(mapping.rules)) await editor.connect(id(rule.sourceFieldId), id(rule.targetFieldId), /is mapped to/);
+      // and what is done to a value on its way: a date written otherwise, a text made of several
+      await pick(id(mapping.id));
+      for (const rule of list(mapping.rules)) for (const how of list(rule.expressions)) {
+        const row = form.locator(`[data-target="${id(rule.targetFieldId)}"]`);
+        await row.locator('select').nth(1).selectOption(how.transform as string);
+        await row.locator('input').last().fill(how.argument as string); await row.locator('input').last().blur();
+      }
     }
+    for (const op of list(state.operations)) for (const step of list(op.steps)) if (step.domainEventId) await editor.connect(id(step.id), id(step.domainEventId), /publishes/);
     for (const uc of IPAAS.useCases) for (const step of list(uc.steps)) {
       if (step.operationId) await editor.connect(id(step.id), id(step.operationId), /calls/);
       if (step.modelMappingId) await editor.connect(id(step.id), id(step.modelMappingId), /applies/);
@@ -100,6 +124,9 @@ it('an iPaaS, drawn', async () => {
     await editor.picture('ipaas-drawn');
     await editor.complete(IPAAS);
     writeFileSync(join(import.meta.dirname, '.out/ipaas-drawn.in-the-panel.json'), JSON.stringify(editor.structure(), null, 1));
+    writeFileSync(join(import.meta.dirname, '.out/ipaas-drawn.written.json'), JSON.stringify(editor.written, null, 1));
+    // the project is not something to draw: everything else is
+    expect(editor.structure()).toEqual({ '+ projects': 1, '→ ProjectEntity.serviceIds': 2 });
     expect(await editor.expectSame(IPAAS)).toEqual([]);
   } catch (e) { await editor.picture('ipaas-failed', true); throw e; } finally { await editor.leave('ipaas-drawn'); }
 });

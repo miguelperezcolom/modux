@@ -133,7 +133,7 @@ export function mappingPanel({ model: m, run }: PropsHost, id: string): Template
       const set = (patch: { sourceId?: string | null; transform?: string | null; argument?: string | null }) =>
         run({ kind: 'set-mapping-field', id, targetId: f.id, sourceId: rule?.sourceFieldId ?? null, transform: rule?.transform ?? null, argument: rule?.argument ?? null, ...patch });
       const how = rule?.transform;
-      return html`<div class="rowx" style="grid-template-columns:1fr 1fr 1fr">
+      return html`<div class="rowx" data-target=${f.id} style="grid-template-columns:1fr 1fr 1fr">
         <div class="ro">${f.name}</div>
         <select title=${t('archi.props.comesFrom')} @change=${(e: Event) => set({ sourceId: value(e) || null })}>
           <option value="" ?selected=${!rule?.sourceFieldId}>${how && NO_SOURCE.includes(how) ? '—' : t('archi.props.notFilled')}</option>${options(source?.fields ?? [], rule?.sourceFieldId)}</select>
@@ -318,6 +318,7 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
   if (kind === 'invariant') return invariantPanel(host, id);
   if (kind === 'workflow-split' || kind === 'workflow-join') return gatewayPanel(host, id);
   if (kind === 'operation-step') return operationStepPanel(host, id);
+  if (kind === 'model-mapping') return mappingPanel(host, id);
   const ui = m.uis?.find((x) => x.id === id);
   if (ui) return field(t('archi.props.path'), ui.path, (path) => run({ kind: 'set-ui-path', id, path }), '/');
   const url = m.urls?.find((x) => x.id === id);
