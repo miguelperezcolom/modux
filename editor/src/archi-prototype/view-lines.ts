@@ -79,7 +79,7 @@ export function modelLines(m: ModuxModel): ModelLine[] {
     line('sub-table', s.externalTableId, s.id, 'triggering', { label: t('archi.edge.captures'), remove: clearSub(['externalTableId']) });
     line('sub-model', s.id, s.inputModelId, 'access', { reads: true, remove: clearSub(['inputModelId']) });
     for (const a of s.actions ?? []) {
-      line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId, 'triggering', a.id ? { remove: { kind: 'remove-piece', type: 'subscriptions', id: s.id, list: 'actions', pieceId: a.id } } : {});
+      line('sub-action', s.id, a.useCaseId ?? a.sagaId ?? a.projectionId ?? a.aggregateId, 'triggering', a.id ? { remove: { kind: 'remove-piece', type: 'subscriptions', id: s.id, list: 'actions', pieceId: a.id }, ...(a.aggregateId ? { label: t('archi.edge.keepsCopy') } : {}) } : {});
       line('sub-applies', a.modelMappingId, s.id, 'serving', a.id ? { remove: clearSub(['actions', a.id, 'modelMappingId']) } : {});
     }
   }

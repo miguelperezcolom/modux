@@ -688,6 +688,19 @@ public class GenerateCodeUseCase {
             }
         }
 
+        // What is taken over from a system that was already there
+        var takenOver = keeping(boundedContext);
+        if (!takenOver.isEmpty()) {
+            var takeoverModel = buildBaseModel(project, service, boundedContext);
+            takeoverModel.put("es", speaksSpanish(project));
+            takeoverModel.put("takeoverRoles", takenOver.stream().map(Map.Entry::getValue).flatMap(a -> a.roles() == null ? java.util.stream.Stream.empty() : a.roles().stream())
+                    .map(id -> repository.findById(id, RoleEntity.class).map(RoleEntity::name).orElse(id)).distinct().toList());
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover");
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+            createFile(boundedContextDir, takeoverModel, "takeover.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/out/takeover/Takeover.java");
+            createFile(boundedContextDir, takeoverModel, "takeover-controller.ftl", "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/TakeoverController.java");
+        }
+
         // Scheduled triggers
         if (boundedContext.scheduledTriggerIds() != null) {
             boundedContext.scheduledTriggerIds().stream()
@@ -1376,6 +1389,8 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "dbrepository.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "DBRepository.java");
         }
+        // while it is still kept in the system it is taken over from
+        generateCopy(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, aggregate);
         // which rows the caller may reach: its scope (tenancy) and the aggregate's access policies
         // (an event-sourced one through its current-state snapshot)
         if (isScoped(aggregate) || !accessPoliciesOf(aggregate).isEmpty()) {
@@ -3519,11 +3534,15 @@ public class GenerateCodeUseCase {
 
     /** {@code LEGADO_JDBC_URL/_USER/_PASSWORD}: what the projections polling a legacy table need. */
     private List<String> externalJdbcEnvs() {
-        return repository.findAllOfType(ProjectionEntity.class).stream()
+        var polled = repository.findAllOfType(ProjectionEntity.class).stream()
                 .map(this::pollSourceOf).filter(java.util.Objects::nonNull)
                 .filter(m -> "table".equals(m.get("kind")))
-                .flatMap(m -> java.util.stream.Stream.of((String) m.get("jdbcProperty"), (String) m.get("userProperty"), (String) m.get("passwordProperty")))
-                .distinct().toList();
+                .flatMap(m -> java.util.stream.Stream.of((String) m.get("jdbcProperty"), (String) m.get("userProperty"), (String) m.get("passwordProperty")));
+        // and what is taken over is compared with
+        var takenOver = repository.findAllOfType(BoundedContextEntity.class).stream().flatMap(c -> keeping(c).stream())
+                .map(e -> e.getKey().externalTableId()).filter(id -> capturedTable(id) != null)
+                .flatMap(id -> java.util.stream.Stream.of("_JDBC_URL", "_JDBC_USER", "_JDBC_PASSWORD").map(x -> jdbcPrefix(id) + x));
+        return java.util.stream.Stream.concat(polled, takenOver).distinct().toList();
     }
 
     /** {@code PASARELA_URL → its baseUrl}, for every external system some use case calls or a projection polls. */
@@ -5730,6 +5749,22 @@ public class GenerateCodeUseCase {
                     column("held_at", "timestamp not null", false), column("failed_at", "timestamp", false), column("error", "text", false)));
             held.put("constraints", List.of("PRIMARY KEY (subscription_name, order_key, sequence_number)"));
             tables.add(held);
+        }
+        if (deployedUnits(service).stream().anyMatch(bc -> !keeping(bc).isEmpty())) {
+            var takeover = new HashMap<String, Object>();
+            takeover.put("name", "modux_takeover");
+            takeover.put("columns", List.of(column("copy_name", "varchar(255) not null", false), column("here", "boolean not null", false),
+                    column("since", "timestamp", false), column("ignored", "bigint not null", false), column("ignored_at", "timestamp", false)));
+            takeover.put("constraints", List.of("PRIMARY KEY (copy_name)"));
+            tables.add(takeover);
+            var waiting = new HashMap<String, Object>();
+            waiting.put("name", "modux_takeover_waiting");
+            waiting.put("columns", List.of(column("copy_name", "varchar(255) not null", false), column("row_id", "bigint not null", false),
+                    column("field_name", "varchar(255) not null", false), column("other_name", "varchar(255) not null", false), column("other_key", "varchar(255) not null", false)));
+            waiting.put("constraints", List.of("PRIMARY KEY (copy_name, row_id, field_name)"));
+            waiting.put("indexes", List.of(Map.of("name", "ix_modux_takeover_waiting_for", "sql",
+                    "CREATE INDEX IF NOT EXISTS ix_modux_takeover_waiting_for ON modux_takeover_waiting (other_name, other_key)")));
+            tables.add(waiting);
         }
         if (deployedUnits(service).stream().anyMatch(bc -> !aggregationsOf(bc).isEmpty())) {
             var groups = new HashMap<String, Object>();
@@ -8717,6 +8752,13 @@ public class GenerateCodeUseCase {
                         }
                     }
                 }
+                if (a.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.subscription.vo.SubscriptionActionType.KeepAggregate) {
+                    var aggregate = a.aggregateId() == null ? null : repository.findById(a.aggregateId(), AggregateEntity.class).orElse(null);
+                    if (aggregate == null || boundedContext.aggregateIds() == null || !boundedContext.aggregateIds().contains(aggregate.id())) {
+                        throw new IllegalStateException("Subscription '" + subscription.name() + "': '" + a.aggregateId() + "' is not an aggregate of " + boundedContext.name());
+                    }
+                    action.put("copy", Map.of("aggregate", aggregate.name(), "var", uncapitalize(aggregate.name()) + "Copy"));
+                }
                 enrichedActions.add(action);
             }
         }
@@ -8729,6 +8771,140 @@ public class GenerateCodeUseCase {
         model.put("waits", waits(subscription));
         createFile(boundedContextDir, model, "subscription.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/async/" + capitalize(subscription.name()) + "Subscription.java");
+    }
+
+    // ─── Taking over what a system that was already there keeps ────────────────
+
+    /** The subscriptions of a context that keep an aggregate as a copy, with the action that says so. */
+    private List<Map.Entry<SubscriptionEntity, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionActionEntity>> keeping(BoundedContextEntity context) {
+        return (context.subscriptionIds() == null ? List.<String>of() : context.subscriptionIds()).stream()
+                .map(id -> repository.findById(id, SubscriptionEntity.class).orElse(null)).filter(s -> s != null && s.actions() != null)
+                .flatMap(s -> s.actions().stream()
+                        .filter(a -> a.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.subscription.vo.SubscriptionActionType.KeepAggregate && a.aggregateId() != null)
+                        .map(a -> Map.entry(s, a)))
+                .toList();
+    }
+
+    /** The system an aggregate is taken over from. */
+    private java.util.Optional<String> keptIn(AggregateEntity aggregate) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream().flatMap(c -> keeping(c).stream())
+                .filter(e -> aggregate.id().equals(e.getValue().aggregateId())).findFirst()
+                .map(e -> {
+                    var table = capturedTable(e.getKey().externalTableId());
+                    return table != null ? (String) table.get("system") : !blank(e.getKey().sourceService()) ? e.getKey().sourceService() : e.getKey().name();
+                });
+    }
+
+    /**
+     * The copy of an aggregate that is still kept somewhere else: how a row there is one here. Only the fields
+     * the mapping fills, or that are called the same there, come from there.
+     */
+    private void generateCopy(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
+                              String boundedContextDir, String boundedContextPackageDir, AggregateEntity aggregate) {
+        var keeping = keeping(boundedContext).stream().filter(e -> aggregate.id().equals(e.getValue().aggregateId())).toList();
+        if (keeping.isEmpty()) return;
+        var subscription = keeping.get(0).getKey();
+        var model = aggregateModel(project, service, boundedContext, aggregate);
+        @SuppressWarnings("unchecked")
+        var aggregateMap = (Map<String, Object>) model.get("aggregate");
+        var keys = uniqueKeysOf(aggregate);
+        java.util.function.Function<String, IllegalStateException> no = why -> new IllegalStateException("'" + aggregate.name() + "' cannot be taken over by '" + subscription.name() + "': " + why);
+        if (keeping.size() > 1) throw no.apply("there are two subscriptions that keep it");
+        if (isEventSourced(aggregate)) throw no.apply("it is event-sourced, and there are no events of what it was before");
+        if (keys.isEmpty()) throw no.apply("it needs a unique key (uniqueKeys), to know which one each row is");
+        if (aggregateMap.get("scope") instanceof Map<?, ?> scope && !Boolean.TRUE.equals(scope.get("declared"))) {
+            throw no.apply("its rows belong to a scope that is not a field of its model: nobody could say whose each one is");
+        }
+        var table = capturedTable(subscription.externalTableId());
+        var translated = arriving(project, boundedContext, keeping.get(0).getValue().modelMappingId());
+        var payloadModelId = !blank(subscription.inputModelId()) ? subscription.inputModelId() : table == null ? null : (String) table.get("modelId");
+        var called = fieldsOf(payloadModelId).stream().map(f -> f.name().toLowerCase()).collect(java.util.stream.Collectors.toSet());
+        var filled = translated.map(t -> (Set<?>) t.get("filled")).orElse(Set.of());
+        var anything = translated.map(t -> ((ModelMappingEntity) t.get("mapping")).hasCustomPart()).orElse(false) || payloadModelId == null;
+
+        var kept = new HashMap<String, Object>();
+        kept.put("system", keptIn(aggregate).orElseThrow());
+        var others = new java.util.LinkedHashMap<String, Map<String, Object>>();
+        var fields = new ArrayList<Map<String, Object>>();
+        var lifecycle = aggregateMap.get("lifecycle") instanceof Map<?, ?> lc ? lc : null;
+        for (var f : fieldsOf(aggregate.modelId())) {
+            if ("id".equals(f.name())) continue;
+            @SuppressWarnings("unchecked")
+            var shape = ((List<Map<String, Object>>) aggregateMap.get("fields")).stream().filter(x -> f.name().equals(x.get("name"))).findFirst().orElseThrow();
+            var state = lifecycle != null && f.name().equals(lifecycle.get("stateField"));
+            var m = new HashMap<String, Object>();
+            m.put("name", f.name());
+            m.put("taken", shape.get("content") == null && (anything || filled.contains(f.name()) || called.contains(f.name().toLowerCase())));
+            m.put("as", copiedAs(shape));
+            m.put("knows", table == null ? "" : comesFrom(translated, f.name()));
+            m.put("personal", f.piiClassification() != null && !"NONE".equals(f.piiClassification().name()));
+            m.put("initial", state ? javaStringLiteral(String.valueOf(lifecycle.get("initialState"))) : Boolean.TRUE.equals(shape.get("children")) ? "new ArrayList<>()" : "null");
+            if (Boolean.TRUE.equals(shape.get("children"))) m.put("childClass", shape.get("childClass"));
+            if (shape.get("enumConstants") != null) m.put("enumeration", shape.get("enumConstants"));
+            else if (state && lifecycle.get("flow") == null && aggregate.lifecycle().states() != null && !aggregate.lifecycle().states().isEmpty()) m.put("enumeration", aggregate.lifecycle().states());
+            // what it points to is called there by its key, and here by its id
+            var other = blank(f.referenceAggregateId()) ? null : repository.findById(f.referenceAggregateId(), AggregateEntity.class).orElse(null);
+            if (other != null && boundedContext.aggregateIds().contains(other.id())) {
+                var otherKey = uniqueKeysOf(other).stream().filter(k -> ((List<?>) k.get("fields")).size() == 1).findFirst().orElse(null);
+                if (otherKey != null) {
+                    m.put("other", other.name());
+                    others.put(other.name(), Map.of("name", other.name(), "var", uncapitalize(other.name()) + "Rows", "finder", otherKey.get("entityMethod"),
+                            "as", keyAs(other, (String) ((Map<?, ?>) ((List<?>) otherKey.get("fields")).get(0)).get("name"))));
+                }
+            }
+            fields.add(m);
+        }
+        kept.put("fields", fields);
+        kept.put("others", List.copyOf(others.values()));
+        var key = keys.get(0);
+        kept.put("finder", key.get("entityMethod"));
+        kept.put("key", ((List<?>) key.get("fields")).stream().map(k -> (String) ((Map<?, ?>) k).get("name"))
+                .map(name -> Map.of("name", name, "as", keyAs(aggregate, name))).toList());
+        for (var k : (List<?>) key.get("fields")) {
+            var name = String.valueOf(((Map<?, ?>) k).get("name"));
+            if (fields.stream().noneMatch(f -> name.equals(f.get("name")) && Boolean.TRUE.equals(f.get("taken")))) throw no.apply("nothing that comes says its " + name + ", which is part of its key");
+        }
+        kept.put("keyColumns", ((List<?>) key.get("fields")).stream().map(k -> comesFrom(translated, (String) ((Map<?, ?>) k).get("name")))
+                .filter(c -> !c.isBlank()).collect(java.util.stream.Collectors.joining(", ")));
+        translated.ifPresent(t -> {
+            kept.put("translate", t.get("translate"));
+            kept.put("mapper", mapperField(t));
+        });
+        if (table != null) {
+            kept.put("table", table.get("name"));
+            changeFields(payloadModelId, kept);
+            for (var part : List.of("jdbcProperty:_JDBC_URL", "userProperty:_JDBC_USER", "passwordProperty:_JDBC_PASSWORD")) {
+                kept.put(part.split(":")[0], jdbcPrefix(subscription.externalTableId()) + part.split(":")[1]);
+            }
+        }
+        if (!blank(subscription.filterExpression())) kept.put("filter", javaStringLiteral(subscription.filterExpression().strip()));
+        model.put("kept", kept);
+        createFile(boundedContextDir, model, "aggregate-copy.ftl",
+                "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "Copy.java");
+    }
+
+    /** The conversion of {@code Payloads} that gives a field of an aggregate the type its row has. */
+    private static String copiedAs(Map<String, Object> field) {
+        return switch (String.valueOf(field.get("primitiveType"))) {
+            case "integer" -> "integer";
+            case "decimal" -> "num";
+            case "bool" -> "bool";
+            case "date" -> "date";
+            case "time" -> "time";
+            case "datetime" -> "dateTime";
+            default -> "text";
+        };
+    }
+
+    private String keyAs(AggregateEntity aggregate, String field) {
+        return fieldsOf(aggregate.modelId()).stream().filter(f -> field.equals(f.name())).findFirst()
+                .map(f -> copiedAs(Map.of("primitiveType", mapFieldDataType(f.type())))).orElse("text");
+    }
+
+    /** {@code ERP}: what the variables that say where the database of a table is begin with. */
+    private String jdbcPrefix(String tableId) {
+        return repository.findAllOfType(ExternalSystemEntity.class).stream().filter(x -> x.tables() != null && x.tables().stream().anyMatch(t -> tableId.equals(t.id())))
+                .findFirst().map(x -> externalUrlProperty(x).replaceAll("_URL$", "")).orElseThrow();
     }
 
     private void generateScheduledTrigger(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
@@ -9381,6 +9557,7 @@ public class GenerateCodeUseCase {
         map.put("moneyFields", amounts);
         map.put("moneyCurrencies", amounts.stream().map(a -> (String) a.get("currency")).filter(c -> !c.isEmpty()).distinct().toList());
         map.put("counters", countersOf(aggregate));
+        if (!isEventSourced(aggregate)) keptIn(aggregate).ifPresent(system -> map.put("kept", Map.of("system", system)));
 
         return map;
     }

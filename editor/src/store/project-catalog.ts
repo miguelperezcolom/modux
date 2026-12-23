@@ -111,6 +111,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
         useCaseId: str(a.useCaseId),
         sagaId: str(a.sagaId),
         projectionId: str(a.projectionId),
+        aggregateId: str(a.aggregateId),
         modelMappingId: str(a.modelMappingId),
       })),
     })),

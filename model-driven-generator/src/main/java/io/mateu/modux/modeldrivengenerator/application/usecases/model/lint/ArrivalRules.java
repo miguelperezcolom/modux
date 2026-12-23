@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.subscription.vo.SubscriptionActionType;
 import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 import org.springframework.expression.ParseException;
@@ -48,7 +49,8 @@ public final class ArrivalRules {
         }
         var payload = model(elements, !blank(s.inputModelId()) ? s.inputModelId() : table == null ? null : table.modelId());
         if (table != null && payload == null) said.warn("Nobody says what a row of '" + table.name() + "' is: give the table a model (modelId), or it cannot be translated nor checked.");
-        if (table != null && payload != null && fields(payload).noneMatch(f -> "CHANGE_KIND".equals(f.systemValue()))) {
+        var keeps = (s.actions() == null ? List.<SubscriptionActionEntity>of() : s.actions()).stream().anyMatch(a -> a.type() == SubscriptionActionType.KeepAggregate);
+        if (table != null && payload != null && !keeps && fields(payload).noneMatch(f -> "CHANGE_KIND".equals(f.systemValue()))) {
             said.warn("Deletions are not told: no field of '" + payload.name() + "' says what happened to the row (systemValue CHANGE_KIND).");
         }
         if (!blank(s.filterExpression())) {
@@ -68,8 +70,40 @@ public final class ArrivalRules {
         if (s.ordering() != null) ordering(s, payload, said);
         for (var a : s.actions() == null ? List.<SubscriptionActionEntity>of() : s.actions()) {
             var useCase = blank(a.useCaseId()) ? null : all(elements, UseCaseEntity.class).filter(u -> a.useCaseId().equals(u.id())).findFirst().orElse(null);
-            mapping(a.modelMappingId(), payload == null ? null : payload.id(), useCase == null ? null : useCase.inputModelId(), "Action '" + a.name() + "'", elements, said);
+            var kept = a.type() == SubscriptionActionType.KeepAggregate ? takenOver(s, a, payload, elements, said) : null;
+            mapping(a.modelMappingId(), payload == null ? null : payload.id(), useCase != null ? useCase.inputModelId() : kept != null ? kept.modelId() : null, "Action '" + a.name() + "'", elements, said);
         }
+    }
+
+    /** An aggregate that is a copy of what another system keeps: that each row can be told which one it is, and who decides. */
+    private static AggregateEntity takenOver(SubscriptionEntity s, SubscriptionActionEntity a, ModelEntity payload, Collection<?> elements, Said said) {
+        var context = all(elements, BoundedContextEntity.class).filter(c -> c.subscriptionIds() != null && c.subscriptionIds().contains(s.id())).findFirst().orElse(null);
+        var aggregate = all(elements, AggregateEntity.class).filter(x -> x.id().equals(a.aggregateId())).findFirst().orElse(null);
+        if (aggregate == null || context != null && (context.aggregateIds() == null || !context.aggregateIds().contains(aggregate.id()))) {
+            said.error("Action '" + a.name() + "': it does not say which aggregate of its context is taken over (aggregateId).");
+            return null;
+        }
+        if (aggregate.eventSourcingEnabled()) said.error("'" + aggregate.name() + "' is event-sourced: there are no events of what it was in the other system.");
+        var key = aggregate.uniqueKeys() == null ? null : aggregate.uniqueKeys().stream().filter(k -> k != null && !k.isEmpty()).findFirst().orElse(null);
+        if (key == null) said.error("'" + aggregate.name() + "' needs a unique key (uniqueKeys): without it nobody knows which one each row is.");
+        else {
+            var mapping = all(elements, ModelMappingEntity.class).filter(m -> m.id().equals(a.modelMappingId())).findFirst().orElse(null);
+            var model = model(elements, aggregate.modelId());
+            for (var name : key) {
+                var field = field(model, name);
+                var filled = mapping != null && (mapping.hasCustomPart() || field != null && mapping.rules() != null
+                        && mapping.rules().stream().anyMatch(r -> field.id().equals(r.targetFieldId()) || name.equals(r.targetFieldId()) || name.equals(r.targetPath())));
+                if (!filled && payload != null && field(payload, name) == null) said.error("Nothing that comes says the '" + name + "' of '" + aggregate.name() + "', which is part of its unique key.");
+            }
+        }
+        if (all(elements, SubscriptionEntity.class).filter(x -> x.actions() != null).flatMap(x -> x.actions().stream())
+                .filter(x -> x.type() == SubscriptionActionType.KeepAggregate && aggregate.id().equals(x.aggregateId())).count() > 1) {
+            said.error("'" + aggregate.name() + "' is taken over twice: it can only be a copy of one thing.");
+        }
+        if ((a.roles() == null || a.roles().isEmpty()) && all(elements, RoleEntity.class).findAny().isPresent()) {
+            said.error("Action '" + a.name() + "': it does not say who decides where '" + aggregate.name() + "' is kept (roles); anybody who signs in could.");
+        }
+        return aggregate;
     }
 
     private static void ordering(SubscriptionEntity s, ModelEntity payload, Said said) {

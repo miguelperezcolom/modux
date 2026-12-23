@@ -1,0 +1,122 @@
+---
+# ============================================================================
+# Relevo: una tienda nueva sustituye por partes a un ERP que ya existe.
+#
+# Los clientes y los pedidos se siguen llevando en el ERP. Aquí hay una copia que
+# nadie puede cambiar (KeepAggregate) hasta que se dice que esa parte se lleva
+# aquí: POST /takeover/tienda/pedido/here. Hay vuelta atrás.
+#
+# Generar:
+#   ./mvnw -pl model-driven-generator spring-boot:run \
+#     -Dspring-boot.run.arguments="--modux.model-file=sample/patterns/relevo/model-driven-store.yaml
+#         --modux.generate=relevo"
+# ============================================================================
+projects:
+- id: "relevo"
+  name: "Tienda"
+  outputPath: "sample/out-relevo"
+  packageName: "com.ejemplos.relevo"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-tienda"]
+externalSystems:
+- id: "erp"
+  name: "ERP"
+  protocol: "DATABASE"
+  direction: "INBOUND"
+  tables:
+  - {id: "tbl-clientes", name: "clientes", changeCapture: "POSTGRES", modelId: "row-cliente"}
+  - {id: "tbl-pedidos", name: "pedidos", changeCapture: "POSTGRES", modelId: "row-pedido"}
+services:
+- {id: "svc-tienda", name: "Tienda", port: 8097, moduleIds: ["mod-tienda"]}
+modules:
+- {id: "mod-tienda", name: "Tienda", boundedContextId: "bc-tienda", main: true}
+boundedContexts:
+- id: "bc-tienda"
+  name: "Tienda"
+  subdomainType: "GENERIC"
+  aggregateIds: ["cliente", "pedido"]
+  useCaseIds: ["uc-alta"]
+  subscriptionIds: ["sub-clientes", "sub-pedidos"]
+aggregates:
+- {id: "cliente", name: "Cliente", modelId: "model-cliente", uniqueKeys: [[codigo]]}
+- id: "pedido"
+  name: "Pedido"
+  modelId: "model-pedido"
+  dataAccess: "JPA"
+  uniqueKeys: [[numero]]
+  lifecycle: {stateField: "estado", initialState: "ABIERTO", states: ["ABIERTO", "SERVIDO"]}
+enums:
+- id: "enum-tipo"
+  name: "TipoDeCliente"
+  values: [{id: "VIP"}, {id: "NORMAL"}]
+models:
+- id: "row-cliente"
+  name: "FilaDeCliente"
+  fields:
+  - {id: "rc-cod", name: "codCli", basicType: true, type: "string"}
+  - {id: "rc-nom", name: "nomCli", basicType: true, type: "string"}
+  - {id: "rc-tip", name: "tipCli", basicType: true, type: "string"}
+  - {id: "rc-tel", name: "telefono", basicType: true, type: "string"}
+- id: "row-pedido"
+  name: "FilaDePedido"
+  fields:
+  - {id: "rp-id", name: "id", basicType: true, type: "integer"}
+  - {id: "rp-cli", name: "codCli", basicType: true, type: "string"}
+  - {id: "rp-tot", name: "total", basicType: true, type: "number"}
+  - {id: "rp-est", name: "est", basicType: true, type: "string"}
+  - {id: "rp-cre", name: "creadoEn", basicType: true, type: "dateTime"}
+- id: "model-cliente"
+  name: "Cliente"
+  fields:
+  - {id: "c-cod", name: "codigo", basicType: true, type: "string"}
+  - {id: "c-nom", name: "nombre", basicType: true, type: "string"}
+  - {id: "c-tip", name: "tipo", basicType: false, enumId: "enum-tipo"}
+  - {id: "c-tel", name: "telefono", basicType: true, type: "string", piiClassification: "PII"}
+  - {id: "c-not", name: "notas", basicType: true, type: "string"}
+- id: "model-pedido"
+  name: "Pedido"
+  fields:
+  - {id: "p-num", name: "numero", basicType: true, type: "integer"}
+  - {id: "p-cli", name: "cliente", basicType: true, type: "string", referenceAggregateId: "cliente"}
+  - {id: "p-tot", name: "total", basicType: true, type: "money"}
+  - {id: "p-est", name: "estado", basicType: true, type: "string"}
+  - {id: "p-cre", name: "creadoEn", basicType: true, type: "dateTime"}
+useCases:
+- id: "uc-alta"
+  name: "AltaDePedido"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-pedido"
+  steps:
+  - {id: "s-alta", name: "Guardar", type: "SaveAggregate", aggregateId: "pedido"}
+modelMappings:
+- id: "map-cliente"
+  name: "ClienteDelErp"
+  sourceModelId: "row-cliente"
+  targetModelId: "model-cliente"
+  rules:
+  - {id: "m1", sourceFieldId: "rc-cod", targetFieldId: "c-cod"}
+  - {id: "m2", sourceFieldId: "rc-nom", targetFieldId: "c-nom"}
+  - {id: "m3", sourceFieldId: "rc-tip", targetFieldId: "c-tip", expressions: [{id: "x3", transform: "LOOKUP", argument: "V=VIP; N=NORMAL"}]}
+- id: "map-pedido"
+  name: "PedidoDelErp"
+  sourceModelId: "row-pedido"
+  targetModelId: "model-pedido"
+  rules:
+  - {id: "n1", sourceFieldId: "rp-id", targetFieldId: "p-num"}
+  - {id: "n2", sourceFieldId: "rp-cli", targetFieldId: "p-cli"}
+  - {id: "n3", sourceFieldId: "rp-est", targetFieldId: "p-est", expressions: [{id: "x4", transform: "LOOKUP", argument: "A=ABIERTO; S=SERVIDO"}]}
+subscriptions:
+- id: "sub-clientes"
+  name: "ClientesDelErp"
+  externalTableId: "tbl-clientes"
+  filterExpression: "codCli != 'PRUEBA'"
+  idempotencyEnabled: true
+  actions:
+  - {id: "a1", name: "copiar", type: "KeepAggregate", aggregateId: "cliente", modelMappingId: "map-cliente"}
+- id: "sub-pedidos"
+  name: "PedidosDelErp"
+  externalTableId: "tbl-pedidos"
+  idempotencyEnabled: true
+  actions:
+  - {id: "a2", name: "copiar", type: "KeepAggregate", aggregateId: "pedido", modelMappingId: "map-pedido"}

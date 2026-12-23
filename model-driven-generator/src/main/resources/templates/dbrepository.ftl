@@ -59,6 +59,10 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
     final ${aggregate.name}EntityRepository repository;
     final ApplicationEventPublisher domainEvents;
+<#if aggregate.kept??>
+    /** It is still kept in ${aggregate.kept.system}, until it is turned: see ${aggregate.name}Copy. */
+    final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.takeover.Takeover takeover;
+</#if>
 <#if guarded>
     /** Which rows the caller may reach (its scope, the access policies). */
     final ${aggregate.name}Access access;
@@ -252,6 +256,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 </#list>
     @Override
     public ${aggregate.name}Id save(${aggregate.name} domain) {
+<#if aggregate.kept??>
+        takeover.mustBeHere("${aggregate.name}", "${aggregate.kept.system?j_string}");
+</#if>
 <#if ownEntity>
         var entity = toEntity(domain);
 </#if>
@@ -301,6 +308,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
     @Override
     public void deleteAllById(List<${aggregate.name}Id> selectedIds) {
+<#if aggregate.kept??>
+        takeover.mustBeHere("${aggregate.name}", "${aggregate.kept.system?j_string}");
+</#if>
 <#if guarded>
         // a row out of the caller's reach is not deleted: the whole request is refused
         repository.findAllById(selectedIds.stream().map(${aggregate.name}Id::value).toList()).forEach(access::checkVisible);
@@ -323,6 +333,35 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         selectedIds.forEach(selected -> publishDeleted(selected.value()));
 </#if>
     }
+<#if aggregate.kept??>
+
+    /** Written as it is where it is still kept: no rules, no events, whoever is calling. */
+    public ${aggregate.name}Entity keep(${aggregate.name}Entity before, ${aggregate.name}Entity entity) {
+<#if (aggregate.counters![])?has_content>
+        var countedBefore = before == null ? null : toDomain(before);
+</#if>
+        var saved = repository.saveAndFlush(entity);
+<#list (aggregate.counters![]) as counter>
+        ${counter.beanName}.apply(countedBefore, toDomain(saved));
+</#list>
+<#if stateTopic??>
+        publishState(saved);
+</#if>
+        return saved;
+    }
+
+    /** Gone where it is still kept. */
+    public void drop(${aggregate.name}Entity entity) {
+<#list (aggregate.counters![]) as counter>
+        ${counter.beanName}.apply(toDomain(entity), null);
+</#list>
+        repository.deleteById(entity.getId());
+        repository.flush();
+<#if deletedTopic??>
+        publishDeleted(entity.getId());
+</#if>
+    }
+</#if>
 <#if stateTopic??>
 
     /** This aggregate feeds a read model: its whole state travels on every change (event-carried state transfer). */

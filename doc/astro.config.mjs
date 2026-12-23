@@ -75,6 +75,7 @@ export default defineConfig({
 						{ label: 'AI Agents & RAGs', slug: 'manual/ai-agents' },
 						{ label: 'Starter Recipes', slug: 'manual/recipes' },
 						{ label: 'Importing Existing Specs', slug: 'manual/importers' },
+						{ label: 'Taking Over an Existing System', slug: 'manual/taking-over' },
 					],
 				},
 				{

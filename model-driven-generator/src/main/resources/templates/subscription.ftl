@@ -46,6 +46,10 @@ public class ${subscription.name?cap_first}Subscription {
 <#list enrichedActions?filter(a -> a.sagaClass??) as action>
     final ${project.packageName}.${module.slug}.application.sagas.${action.sagaClass} ${action.sagaClass?uncap_first};
 </#list>
+<#list enrichedActions?filter(a -> a.copy??) as action>
+    /** ${action.copy.aggregate}, as long as it is kept there. */
+    final ${project.packageName}.${module.slug}.infra.out.persistence.${action.copy.aggregate}Copy ${action.copy.var};
+</#list>
 <#list mappers as m>
     final ${m.mapperType} ${m.var};
 </#list>
@@ -66,17 +70,19 @@ public class ${subscription.name?cap_first}Subscription {
             var payload = <#if avro!false>eventPayloads.json(message.getPayload())<#else>message.getPayload()</#if>;
 <#if table??>
             var change = Payloads.change(payload, null, null);
-<#if !subscription.includeExisting>
+<#if !subscription.includeExisting && !enrichedActions?filter(a -> a.copy??)?has_content>
             // it was already there the first time the table was read: it is not news
             if (change.existing()) return;
 </#if>
-<#if !table.kindField??>
+<#if !table.kindField?? && !enrichedActions?filter(a -> a.copy??)?has_content>
             // nothing in its model says what happened to the row: only what is there now is told
             if (change.deleted()) return;
 </#if>
+<#if !enrichedActions?filter(a -> a.copy??)?has_content>
             if (!change.knows()) {
                 log.warn("A change of ${table.name} came without the long columns that did not change ({}); to receive them: ALTER TABLE ${table.name} REPLICA IDENTITY FULL", change.missing());
             }
+</#if>
 </#if>
 <#if ordering?? || keyField??>
             var row = <#if table??>change.row()<#else>Payloads.row(payload)</#if>;
@@ -129,6 +135,8 @@ public class ${subscription.name?cap_first}Subscription {
 <#if action.unmatchedFields?has_content>
         // TODO: command has fields with no source in payload: <#list action.unmatchedFields as u>${u}<#sep>, </#sep></#list>
 </#if>
+<#elseif action.copy??>
+        ${action.copy.var}.told(<#if table??>Payloads.change(payload, ${table.kindField!"null"}, ${table.atField!"null"})<#else>new Payloads.Change(row, "UPDATED", null, java.util.Set.of())</#if>);
 <#elseif action.type == "StartSaga" && action.sagaClass??>
         ${action.sagaClass?uncap_first}.execute(payload);
 <#elseif action.type == "StartSaga">

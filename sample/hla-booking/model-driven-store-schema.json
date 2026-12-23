@@ -5344,6 +5344,11 @@
     "SubscriptionActionEntity" : {
       "type" : "object",
       "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
@@ -5361,6 +5366,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'projection' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "roles" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
         },
         "sagaId" : {
           "type" : "string",
@@ -5380,7 +5391,7 @@
     },
     "SubscriptionActionType" : {
       "type" : "string",
-      "enum" : [ "CallUseCase", "StartSaga", "UpdateProjection", "Custom" ]
+      "enum" : [ "CallUseCase", "StartSaga", "UpdateProjection", "KeepAggregate", "Custom" ]
     },
     "SubscriptionEntity" : {
       "type" : "object",
