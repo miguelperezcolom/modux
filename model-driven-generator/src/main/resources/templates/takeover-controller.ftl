@@ -1,6 +1,6 @@
 package ${project.packageName}.${module.slug}.infra.in.rest;
 
-import ${project.packageName}.${module.slug}.infra.out.takeover.Takeover;
+import ${project.packageName}.${module.slug}.application.out.Takeover;
 import ${project.packageName}.application.BusinessRuleException;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
