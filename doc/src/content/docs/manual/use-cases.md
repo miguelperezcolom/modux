@@ -298,8 +298,9 @@ identity provider's JWT, or HTTP Basic (scaffold users, the workflow engine's sy
 Anonymous calls get `401`. On top of that, `allowedRoles` decides which of them may run it.
 
 Mark a use case `publicAccess: true` only when it really is public — a price lookup a public
-web page calls, say. Its endpoint (that method and path, nothing else) then answers without
-signing in:
+web page calls, say. Its endpoints (its own and the operations of drawn APIs that run it: that
+method and path, nothing else) then answer without signing in. It lifts the sign-in only: a use
+case that also names roles still runs only for them, so an anonymous caller gets `403`.
 
 ```yaml
 name: ConsultarPrecio

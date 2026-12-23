@@ -47,6 +47,12 @@ public class BusIdentityInterceptor implements ProducerInterceptor<Object, Objec
 
     @Override
     public ProducerRecord<Object, Object> onSend(ProducerRecord<Object, Object> record) {
+        // a dead letter (the binder puts what failed aside, with the topic it came from) is never signed:
+        // what came unsigned, or forged, must not come out of the dead-letter topic as the system's
+        if (record.headers().lastHeader("x-original-topic") != null || record.headers().lastHeader("x-exception-message") != null
+                || record.headers().lastHeader("kafka_dlt-original-topic") != null) {
+            return record;
+        }
         if (record.headers().lastHeader(HEADER) == null) {
             // a message already signed (reprocessed from a dead-letter topic, forwarded) keeps its signature
             record.headers().add(HEADER, sign(who(), payloadBytes(record.value()), record.topic(),

@@ -27,6 +27,8 @@ public class ${className} {
 
     @Bean
     public Consumer<Message<String>> ${className?uncap_first}Changes() {
+        // unsigned by nature: a table's change feed (Debezium) cannot carry the system's signature, so who
+        // may write to its topics is the broker's to restrict (ACLs)
         return message -> {
             try {
                 apply(Payloads.change(message.getPayload(), ${poll.kindField!"null"}, ${poll.atField!"null"}));

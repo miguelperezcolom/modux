@@ -169,17 +169,25 @@ public class ${usecase.className}UseCase {
                 .${step.keyMethod}(command.${step.keyField}())
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
                         "${jstr(step.aggregate.name)} " + command.${step.keyField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
-<#elseif step.type == "ReadAggregate" && step.aggregate??>
 <#if step.notThe??>
-        if (String.valueOf(command.${step.idField}()).equals(String.valueOf(command.${step.notThe.field}()))) {
+        // two of a kind have to be two (each is saved whole: the second save would undo the first)
+        if (java.util.Objects.equals(${step.notThe.at}.getId(), ${step.at?uncap_first}.getId())) {
             throw ${project.packageName}.application.BusinessRuleException.conflict(
-                    "<#if uiEs>${step.notThe.at} y ${step.at?uncap_first} son el mismo ${step.aggregate.name}<#else>${step.notThe.at} and ${step.at?uncap_first} are the same ${step.aggregate.name}</#if>");
+                    "<#if uiEs>${jstr(step.notThe.at)} y ${jstr(step.at?uncap_first)} son el mismo ${jstr(step.aggregate.name)}<#else>${jstr(step.notThe.at)} and ${jstr(step.at?uncap_first)} are the same ${jstr(step.aggregate.name)}</#if>");
         }
 </#if>
+<#elseif step.type == "ReadAggregate" && step.aggregate??>
         var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
                 .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
                         "${jstr(step.aggregate.name)} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+<#if step.notThe??>
+        // two of a kind have to be two (each is saved whole: the second save would undo the first)
+        if (java.util.Objects.equals(${step.notThe.at}.getId(), ${step.at?uncap_first}.getId())) {
+            throw ${project.packageName}.application.BusinessRuleException.conflict(
+                    "<#if uiEs>${jstr(step.notThe.at)} y ${jstr(step.at?uncap_first)} son el mismo ${jstr(step.aggregate.name)}<#else>${jstr(step.notThe.at)} and ${jstr(step.at?uncap_first)} are the same ${jstr(step.aggregate.name)}</#if>");
+        }
+</#if>
 <#elseif step.type == "CallAggregateOperation" && step.aggregate?? && step.create??>
         <#-- a CREATE operation is the aggregate's factory; the events it registers go out after the save -->
         var ${step.create.var} = ${step.aggregate.name}.of(<#list step.create.args as a>${a}<#sep>, </#sep></#list>);

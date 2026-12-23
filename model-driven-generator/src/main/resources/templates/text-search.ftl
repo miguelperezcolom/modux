@@ -33,9 +33,14 @@ final class TextSearch {
         this.fields = List.of(fields);
     }
 
+    static final int MAX_TEXT = 200;
+    static final int MAX_WORDS = 10;
+
     Match match(JdbcTemplate jdbc, String text) {
-        var words = List.of(text.replaceAll("[^\\p{L}\\p{N}" + java.util.regex.Pattern.quote("-_@./:#+") + "]+", " ").trim().split(" ")).stream()
-                .filter(w -> w.chars().anyMatch(Character::isLetterOrDigit)).toList();
+        // what is looked for is bounded: a search is a few words, not a way to make the database work
+        var bounded = text.length() > MAX_TEXT ? text.substring(0, MAX_TEXT) : text;
+        var words = List.of(bounded.replaceAll("[^\\p{L}\\p{N}" + java.util.regex.Pattern.quote("-_@./:#+") + "]+", " ").trim().split(" ")).stream()
+                .filter(w -> w.chars().anyMatch(Character::isLetterOrDigit)).limit(MAX_WORDS).toList();
         if (words.isEmpty()) return new Match("1 = 0", List.of(), "id", List.of());
         return isPostgres(jdbc) ? postgres(words) : like(words);
     }

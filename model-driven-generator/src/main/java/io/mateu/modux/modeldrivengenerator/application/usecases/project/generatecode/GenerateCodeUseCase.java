@@ -2531,11 +2531,10 @@ public class GenerateCodeUseCase {
                 } else if ("ReadAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
                     if (at != null) {
                         // two of a kind have to be two: each is saved whole, and the second would undo the first
-                        if (stepMap.get("idField") instanceof String field) {
-                            enrichedSteps.stream().filter(s -> "ReadAggregate".equals(s.get("type")) && s.get("idField") != null
-                                    && s.get("aggregate") instanceof Map<?, ?> other && kind.equals(other.get("name")) && !at.equals(s.get("at")))
-                                    .findFirst().ifPresent(s -> stepMap.put("notThe", Map.of("field", s.get("idField"), "at", uncapitalize((String) s.get("at")))));
-                        }
+                        // (compared once loaded: however the command spells the ids, by id or by natural key)
+                        enrichedSteps.stream().filter(s -> "ReadAggregate".equals(s.get("type")) && s.get("at") != null
+                                && s.get("aggregate") instanceof Map<?, ?> other && kind.equals(other.get("name")) && !at.equals(s.get("at")))
+                                .findFirst().ifPresent(s -> stepMap.put("notThe", Map.of("at", uncapitalize((String) s.get("at")))));
                         loadedAggregates.add(at);
                     }
                 } else if ("SaveAggregate".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> aggMap) {
@@ -4351,6 +4350,22 @@ public class GenerateCodeUseCase {
                 && subscription.ordering().mode() == io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.SubscriptionOrderingEntity.Mode.CONSECUTIVE;
     }
 
+    /**
+     * Whether an aggregation's source event comes from outside the system: an integration event whose
+     * bounded context no service of this project deploys, or a domain event no module emits.
+     */
+    private boolean sourceFromOutside(ProjectEntity project, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation, String sourceName) {
+        var source = aggregation.sources().stream().filter(x -> sourceName.equals(x.name())).findFirst().orElse(null);
+        if (source == null || source.eventId() == null) return true;
+        var integration = repository.findById(source.eventId(), IntegrationEventEntity.class).orElse(null);
+        if (integration != null) {
+            return integration.boundedContextId() == null || effectiveServices(project).stream()
+                    .noneMatch(sv -> deployedUnits(sv).stream().anyMatch(bc -> bc.id().equals(integration.boundedContextId())));
+        }
+        var domain = repository.findById(source.eventId(), DomainEventEntity.class).orElse(null);
+        return domain == null || eventFromOutside(project, domain);
+    }
+
     private static boolean waits(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationEntity aggregation) {
         return aggregation.quietSeconds() != null || aggregation.timeoutSeconds() != null;
     }
@@ -4381,6 +4396,17 @@ public class GenerateCodeUseCase {
             mappers.add(mapperField(t));
         }));
         model.put("mappers", mappers);
+        // a source a service of this system sends must carry its signature; a table's change feed and an
+        // external system's event cannot, and are joined (and the combined event published) as such
+        for (var x : sources) {
+            x.put("external", Boolean.TRUE.equals(x.get("table")) || sourceFromOutside(project, aggregation, (String) x.get("name")));
+        }
+        model.put("busIdentity", hasLogin(project));
+        if (hasLogin(project)) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/async");
+            createFile(boundedContextDir, model, "message-identity.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/async/MessageIdentity.java");
+        }
         model.put("sources", sources);
         model.put("events", events);
         model.put("completeWhen", aggregation.completeWhen() == null || aggregation.completeWhen().isBlank() ? "null" : javaStringLiteral(aggregation.completeWhen().strip()));
@@ -6601,6 +6627,25 @@ public class GenerateCodeUseCase {
                 .toList();
         var apiPrefixes = new java.util.TreeSet<String>(List.of("/v1/**"));
         unitUseCases.forEach(uc -> apiPrefixes.add(apiVersionOf(uc).map(v -> "/" + v + "/**").orElse("/v1/**")));
+        // the operations of the APIs drawn in the model that this service answers: machine borders too,
+        // with the same rules (a signed-in caller, but for the operations of public use cases)
+        var drawnPublic = new ArrayList<Map<String, Object>>();
+        for (var bc : deployedUnits(service)) {
+            for (var api : repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class)) {
+                var crud = api.id() != null && api.id().startsWith("api-crud-");
+                if (!inScope(api.id()) || !blank(api.publishedByExternalSystemId())
+                        || crud && !api.implementedByBoundedContextIds().contains(bc.id())) continue;
+                for (var map : servedOperations(project, bc, api, false)) {
+                    var path = String.valueOf(map.get("path"));
+                    var method = String.valueOf(map.get("method")).toUpperCase(java.util.Locale.ROOT);
+                    if (!SAFE_REST_PATH.matcher(path).matches() || !java.util.Set.of("GET", "POST", "PUT", "PATCH", "DELETE").contains(method)) continue;
+                    apiPrefixes.add(path);
+                    if (map.get("useCase") instanceof UseCaseEntity target && target.publicAccess()) {
+                        drawnPublic.add(Map.of("method", method, "path", path, "useCase", target.name()));
+                    }
+                }
+            }
+        }
         model.put("apiPrefixes", List.copyOf(apiPrefixes));
         model.put("publicEndpoints", unitUseCases.stream()
                 .filter(UseCaseEntity::publicAccess)
@@ -6610,7 +6655,10 @@ public class GenerateCodeUseCase {
                         "useCase", uc.name()))
                 .filter(e -> SAFE_REST_PATH.matcher((String) e.get("path")).matches()
                         && java.util.Set.of("GET", "POST", "PUT", "PATCH", "DELETE").contains((String) e.get("method")))
-                .toList());
+                .collect(java.util.stream.Collectors.collectingAndThen(java.util.stream.Collectors.toList(), l -> {
+                    l.addAll(drawnPublic);
+                    return List.copyOf(l);
+                })));
         // the workflow engine calls the use cases as the system identity (HTTP Basic), also with an IdP
         model.put("systemUser", unitUseCases.stream().anyMatch(this::targetOfAWorkflow));
         // the gRPC border follows the same rules: a signed-in caller, but for the rpcs of public use cases
@@ -8911,9 +8959,10 @@ public class GenerateCodeUseCase {
         model.put("busIdentity", hasLogin(project));
         // an event from outside the system (its source is no service of this project) comes unsigned
         var source = subscription.sourceService();
-        model.put("trustUnsigned", source != null && !source.isBlank() && effectiveServices(project).stream()
+        // (a table's change feed, too: Debezium's messages carry no signature)
+        model.put("trustUnsigned", model.get("table") != null || (source != null && !source.isBlank() && effectiveServices(project).stream()
                 .noneMatch(sv -> source.equalsIgnoreCase(sv.id()) || source.equalsIgnoreCase(sv.name())
-                        || source.equalsIgnoreCase(serviceName(sv))));
+                        || source.equalsIgnoreCase(serviceName(sv)))));
         if (hasLogin(project)) {
             createFile(boundedContextDir, model, "message-identity.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/async/MessageIdentity.java");
@@ -10311,7 +10360,14 @@ public class GenerateCodeUseCase {
         if (model == null || !model.equals(scope.listModels().get(name))) return java.util.Optional.empty();
         var item = scope.contextPackage() + ".domain.ListItem";
         if (scope.lists().containsKey(name)) return java.util.Optional.of(item + ".of(" + scope.lists().get(name) + ")");
-        return java.util.Optional.of(name.startsWith("input.") ? item + ".one(" + name + "())" : "java.util.List.of(" + name + ")");
+        if (name.startsWith("input.")) {
+            // what a caller sends as one element: exactly one object, with the element's fields and their types
+            var spec = fieldsOf(model).stream()
+                    .map(f -> "\"" + f.name() + ":" + (f.basicType() && f.type() != null ? f.type().name().toLowerCase(java.util.Locale.ROOT) : "object") + "\"")
+                    .collect(java.util.stream.Collectors.joining(", "));
+            return java.util.Optional.of(item + ".one(" + name + "()" + (spec.isEmpty() ? "" : ", " + spec) + ")");
+        }
+        return java.util.Optional.of("java.util.List.of(" + name + ")");
     }
 
     /** A field of the element a loop is at ({@code line.picked}): it changes, and its list is kept with the change. */

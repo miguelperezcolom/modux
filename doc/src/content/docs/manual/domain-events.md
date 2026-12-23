@@ -180,8 +180,8 @@ In a system that declares roles or an identity provider, every message a generat
 publishes is signed with the system's key (`MODUX_AUTH_SECRET`), in the `modux-identity` header.
 The signature covers who the message was sent on behalf of, the payload, the topic, a fresh message
 id and the time it was signed. Every generated consumer (subscriptions, use cases taken from the
-bus, projections and email notifications) checks it before acting, and refuses (logs and never
-runs) a message that:
+bus, projections, email notifications and event aggregations) checks it before acting, and refuses
+(logs and never runs) a message that:
 
 - carries no signature, or one made with another key;
 - has a payload different from the one that was signed;
@@ -200,4 +200,11 @@ for the subscriptions where running twice matters, and restrict who can write to
 SASL).
 
 Events from outside the system — those that no module of a service of the project emits — arrive
-unsigned. Their consumers accept them and log a warning.
+unsigned. Their consumers accept them and log a warning. So do the changes a table's change feed
+(Debezium) brings to a subscription, a projection or an aggregation: they cannot carry the
+signature, so who may write to those topics is for the broker to restrict. An aggregation that
+joined anything unsigned publishes its event under the name `external-input`, so the signature of
+what it publishes says that part of it came from outside the system.
+
+A message that fails and is put aside in a dead-letter topic keeps the signature it came with: the
+dead letter is never signed again, so what arrived unsigned stays unsigned when it is reprocessed.

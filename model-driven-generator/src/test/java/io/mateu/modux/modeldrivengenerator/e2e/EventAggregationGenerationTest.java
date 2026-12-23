@@ -237,6 +237,26 @@ class EventAggregationGenerationTest {
         }
     }
 
+    @Test
+    void with_a_login_each_source_is_checked_and_a_change_feed_is_joined_as_unsigned(@TempDir Path out) throws Exception {
+        var store = Files.createTempFile("modux-agg-login", ".yaml");
+        Files.writeString(store, Files.readString(MODEL)
+                + "\nroles:\n- {id: \"role-operador\", name: \"Operador\", projectId: \"agregacion\"}\n");
+        repository.loadFrom(store.toString());
+        try {
+            generateCodeUseCase.handle(new GenerateCodeCommand("agregacion", out.toString(), null, false));
+        } finally {
+            repository.loadFrom(MODEL.toString());
+        }
+        var aggregation = file(out, "PedidoCompletoAggregation.java").replaceAll("\\s+", " ");
+        // every source is checked; the tables' change feeds cannot be signed: joined, and marked
+        assertThat(aggregation).contains("var signed = identities.verify(message);", "row.put(UNSIGNED, true);",
+                "joined an unsigned message from outside the system");
+        // what is published from them is signed under a name that says so, never as the system
+        assertThat(aggregation).contains("EXTERNAL_INPUT = \"external-input\"", "if (FROM_OUTSIDE.get()) {",
+                "FROM_OUTSIDE.set(unsigned(marked));", "withoutMarks(marked)");
+    }
+
     private void generate(Path out) {
         repository.loadFrom(MODEL.toString());
         generateCodeUseCase.handle(new GenerateCodeCommand("agregacion", out.toString(), null, false));

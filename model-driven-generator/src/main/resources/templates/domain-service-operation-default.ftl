@@ -52,7 +52,7 @@ public class Default${domainService.name} implements ${domainService.name} {
 <#list op.executableBody.hooks as h>
 
 <#if h.what??>
-    /** ${h.what} */
+    /** ${javaComment(h.what)} */
 </#if>
     @Override
     public ${h.returnType} ${h.name}(${parameters(op, h.params)}) {

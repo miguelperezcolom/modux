@@ -132,6 +132,10 @@ spring:
                                 configuration:
                                     # keys are read as text: with the default (bytes) one that has a key could not be put aside
                                     key.serializer: org.apache.kafka.common.serialization.StringSerializer
+<#if busIdentity!false>
+                                    # a dead letter keeps the signature it came with: never signed here
+                                    interceptor.classes: ""
+</#if>
 </#list>
 </#if>
                 binder:

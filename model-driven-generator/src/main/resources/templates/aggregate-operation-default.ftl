@@ -57,7 +57,7 @@ public class Default${operation.name?cap_first}${aggregate.name}Operation implem
 <#if (executable!false) && !(flowChange!false)>
 <#list executableBody.hooks as h>
 <#if h.what??>
-    /** ${h.what} */
+    /** ${javaComment(h.what)} */
 </#if>
     public ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, ${operation.name?cap_first}${aggregate.name}Operation.Input input</#if><#list h.params as p>, ${p}</#list>) {
         // Tip: `mvn modux:ai-complete` implements this hook from the model.

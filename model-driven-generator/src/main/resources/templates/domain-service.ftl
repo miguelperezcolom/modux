@@ -29,7 +29,7 @@ public interface ${domainService.name} {
     }
 <#list op.executableBody.hooks as h>
 
-    /** <#if h.what??>${h.what}<#else>A step the model names and does not describe</#if>. Written by hand, in the custom module. */
+    /** <#if h.what??>${javaComment(h.what)}<#else>A step the model names and does not describe</#if>. Written by hand, in the custom module. */
     default ${h.returnType} ${h.name}(${parameters(op, h.params)}) {
         throw new UnsupportedOperationException("${h.name}");
     }
