@@ -49,6 +49,17 @@ class ComputedFieldsTest {
     }
 
     @Test
+    void in_a_copy_of_what_another_system_keeps_too() throws Exception {
+        var text = Files.readString(Path.of("../sample/patterns/relevo/model-driven-store.yaml"));
+        var field = "- {id: \"p-tot\"";
+        assertThat(text).contains(field);
+        repository.loadFrom(Files.writeString(out.resolve("model.yaml"), text.replace(field, "- {id: \"p-double\", name: \"doble\", basicType: true, type: \"integer\", computed: \"numero * 2\"}\n  " + field)).toString());
+        generateCodeUseCase.handle(new GenerateCodeCommand("relevo", out.toString(), null, false));
+        assertThat(file("PedidoDBRepository.java")).containsSubsequence("whole.compute();", "entity.setDoble(whole.getDoble());", "repository.saveAndFlush(entity)");
+        assertThat(file("PedidoEntity.java")).contains("@lombok.Setter@Column(name=\"col_doble\")Integerdoble;");
+    }
+
+    @Test
     void nobody_has_to_give_it() throws Exception {
         generate(MODEL);
         assertThat(file("TakeHireUseCase.java")).contains("Hire.of(null,null,command.start(),command.days(),null,command.paidUntil(),null,command.pricePerDay(),command.insurance())");
