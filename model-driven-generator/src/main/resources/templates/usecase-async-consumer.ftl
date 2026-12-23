@@ -37,7 +37,9 @@ public class ${usecase.className}Consumer {
             if (signed == null) {
                 log.error("${usecase.className}Consumer: refused a message without a valid identity (topic {})",
                         message.getHeaders().get("kafka_receivedTopic"));
-                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity");
+                // with a cause, so the binder can put it aside in the dead-letter topic; never retried (a bad signature never turns good)
+                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity",
+                        new SecurityException("message without a valid identity"));
             }
 </#if>
             var command = deserialize(message.getPayload());

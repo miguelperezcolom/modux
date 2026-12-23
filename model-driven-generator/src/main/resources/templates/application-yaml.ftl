@@ -117,6 +117,12 @@ spring:
                 ${c.function}-in-0:
                     destination: ${c.topic}
                     group: ${c.group}
+<#if busIdentity!false>
+                    consumer:
+                        # a message refused for its identity is not retried: it goes straight to the dead letters (if any)
+                        retryable-exceptions:
+                            java.lang.SecurityException: false
+</#if>
 </#list>
 </#if>
             kafka:

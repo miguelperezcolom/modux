@@ -28,7 +28,8 @@ import java.util.function.Consumer;
  * <p>What a service of this system sends is joined only when its signature holds (MessageIdentity);
  * what comes from outside the system (a table's change feed, an external system's event) carries no
  * signature and is joined as such. An event joined from any of those is published under the name
- * {@value #EXTERNAL_INPUT}, so its signature says that part of it came from outside.
+ * {@value #EXTERNAL_INPUT}, so its signature says that part of it came from outside; joined again
+ * into another event, it keeps that name.
 </#if>
  */
 @Configuration
@@ -88,7 +89,9 @@ public class ${className} implements Aggregations.Publication {
                 // not put on the bus by a service of this system (no valid signature): never joined
                 log.error("${jstr(className)}: refused a message without a valid identity (topic {})",
                         message.getHeaders().get("kafka_receivedTopic"));
-                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity");
+                // with a cause, so the binder can put it aside in the dead-letter topic; never retried (a bad signature never turns good)
+                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity",
+                        new SecurityException("message without a valid identity"));
             }
 </#if>
 </#if>
@@ -120,11 +123,14 @@ public class ${className} implements Aggregations.Publication {
 </#if>
 <#if busIdentity!false>
             row.remove(UNSIGNED);
+            // an event that was itself built with something from outside keeps saying so
 <#if s.external!false>
-            if (signed == null) {
+            if (signed == null || EXTERNAL_INPUT.equals(signed.name())) {
+<#else>
+            if (EXTERNAL_INPUT.equals(signed.name())) {
+</#if>
                 row.put(UNSIGNED, true);
             }
-</#if>
 </#if>
             aggregations.changed(DEFINITION, ${literal(s.name)}, id, key, row, true, this);
 </#if>

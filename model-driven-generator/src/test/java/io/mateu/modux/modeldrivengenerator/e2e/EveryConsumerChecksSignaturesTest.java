@@ -25,6 +25,10 @@ import static org.assertj.core.api.Assertions.assertThat;
  * that read a table's change feed (Debezium cannot carry the signature), and they say so. A new kind
  * of consumer that forgets the check fails here. Every example with consumers is generated with a
  * login (a role is added where it declares none).
+ *
+ * <p>What a consumer refuses is put aside in its dead-letter topic, not lost: the refusal carries a
+ * cause (the binder needs one to write the dead letter) and is never retried (a bad signature never
+ * turns good) — every consumer binding says so.
  */
 @SpringBootTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -67,10 +71,13 @@ class EveryConsumerChecksSignaturesTest {
         generateCodeUseCase.handle(new GenerateCodeCommand(projectId, out.toString(), null, false));
 
         var unchecked = new ArrayList<String>();
+        var withoutCause = new ArrayList<String>();
+        var bindingsRetryingRefusals = new ArrayList<String>();
         var consumers = 0;
         try (Stream<Path> files = Files.walk(out)) {
             for (var file : files.filter(p -> p.toString().endsWith(".java") && p.toString().contains("/src/main/java/")).toList()) {
                 var source = Files.readString(file);
+                if (source.contains("\"message without a valid identity\");")) withoutCause.add(out.relativize(file).toString());
                 var matcher = CONSUMER.matcher(source);
                 var starts = new ArrayList<int[]>();
                 while (matcher.find()) starts.add(new int[]{matcher.start(), matcher.end()});
@@ -84,7 +91,17 @@ class EveryConsumerChecksSignaturesTest {
                 }
             }
         }
+        try (Stream<Path> files = Files.walk(out)) {
+            for (var file : files.filter(p -> p.toString().endsWith("src/main/resources/application.yaml")).toList()) {
+                var yaml = Files.readString(file);
+                var bindings = Pattern.compile("-in-0:\\n\\s+destination: ").matcher(yaml).results().count();
+                var notRetried = Pattern.compile("retryable-exceptions:\\n\\s+java\\.lang\\.SecurityException: false").matcher(yaml).results().count();
+                if (bindings != notRetried) bindingsRetryingRefusals.add(out.relativize(file) + " " + bindings + " bindings, " + notRetried + " not retrying a refusal");
+            }
+        }
         assertThat(consumers).as("the example has consumers").isPositive();
+        assertThat(withoutCause).as("refusals the binder cannot put in the dead-letter topic (no cause)").isEmpty();
+        assertThat(bindingsRetryingRefusals).as("consumer bindings that retry a refused message").isEmpty();
         assertThat(unchecked).as("consumers that act on a message without checking its signature").isEmpty();
     }
 }

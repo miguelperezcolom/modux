@@ -240,7 +240,11 @@ class EventAggregationGenerationTest {
     @Test
     void with_a_login_each_source_is_checked_and_a_change_feed_is_joined_as_unsigned(@TempDir Path out) throws Exception {
         var store = Files.createTempFile("modux-agg-login", ".yaml");
+        // the payment comes as an event of this system (signed) instead of from a table
         Files.writeString(store, Files.readString(MODEL)
+                .replace("{id: \"src-pago\", name: \"pago\", externalTableId: \"tbl-pagos\", keyField: \"pedido_id\"}",
+                        "{id: \"src-pago\", name: \"pago\", eventId: \"ev-pago\", keyField: \"pedido_id\"}")
+                .replace("integrationEvents:\n", "integrationEvents:\n- {id: \"ev-pago\", name: \"PagoRecibido\", boundedContextId: \"pedidos\", payloadModelId: \"model-pedido\", topicName: \"pedidos.pago.v1\"}\n")
                 + "\nroles:\n- {id: \"role-operador\", name: \"Operador\", projectId: \"agregacion\"}\n");
         repository.loadFrom(store.toString());
         try {
@@ -255,6 +259,12 @@ class EventAggregationGenerationTest {
         // what is published from them is signed under a name that says so, never as the system
         assertThat(aggregation).contains("EXTERNAL_INPUT = \"external-input\"", "if (FROM_OUTSIDE.get()) {",
                 "FROM_OUTSIDE.set(unsigned(marked));", "withoutMarks(marked)");
+        // joined again into another event, what came from outside keeps saying so
+        assertThat(aggregation).contains("if (EXTERNAL_INPUT.equals(signed.name())) { row.put(UNSIGNED, true); }");
+        // a source of this system without a valid signature is refused
+        // a refused source is put aside in its dead-letter topic, at once
+        assertThat(aggregation).contains("new SecurityException(\"message without a valid identity\")");
+        assertThat(file(out, "application.yaml")).contains("java.lang.SecurityException: false", "enable-dlq: true");
     }
 
     private void generate(Path out) {

@@ -116,7 +116,8 @@ they fix security issues of 0.6.8 and earlier (see the
   Async use-case commands run as the user who sent them, and are bean-validated. Projections and
   email notifications check the signature too. A signature holds only on the topic it was signed
   for and for `MODUX_BUS_MAX_AGE` (7 days by default): to reprocess older dead letters, raise it for
-  that run. Subscriptions with idempotency now skip repeated deliveries by message id. See
+  that run. A refused message is not retried; where the consumer has a dead-letter topic it goes
+  there at once, ready to be reprocessed. Subscriptions with idempotency now skip repeated deliveries by message id. See
   [Domain events](/manual/domain-events/#who-may-put-a-message-on-the-bus) for what remains
   possible within the window.
 - **Outbox.** A service with the transactional outbox gets a migration that adds the `sent_by`
