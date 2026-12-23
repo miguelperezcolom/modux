@@ -195,10 +195,16 @@ public class ${usecase.className}UseCase {
         // TODO: call gateway ${step.gateway.className?uncap_first}Gateway (operation not resolved)
 </#if>
 <#elseif step.type == "PublishDomainEvent" && step.domainEvent??>
+<#if step.onlyIf??>
+        if (${step.onlyIf}) {
+</#if>
 <#if step.integrationClass??>
         ${step.integrationClass?uncap_first}Publisher.publish(new ${project.packageName}.${module.slug}.application.out.integration.${step.integrationClass}(<#if step.argFields??><#list step.argFields as a><#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if><#sep>, </#sep></#list></#if>));
 <#else>
         streamBridge.send("${step.domainEvent.name?lower_case?replace("[^a-z0-9]","-",'r')}", new ${step.domainEvent.className}Event(<#if step.aggregateIdExpr??>String.valueOf(${step.aggregateIdExpr})<#else>null /* TODO: aggregateId */</#if><#if step.argFields??><#list step.argFields as a>, <#if a.expr??>${a.expr}<#elseif a.matched>command.${a.name}()<#else>null /* TODO: ${a.name} */</#if></#list></#if>));
+</#if>
+<#if step.onlyIf??>
+        }
 </#if>
 <#elseif step.type == "CallRemoteUseCase">
         <#if step.remote.hasResponse>var ${step.remote.var} = </#if>${step.remote.var}Client.call(new ${project.packageName}.${module.slug}.application.out.remote.${step.remote.className}Client.Request(<#list step.remote.request as f>${f.expr}<#sep>, </#sep></#list>));

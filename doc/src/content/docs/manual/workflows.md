@@ -92,6 +92,10 @@ gestures:
 - **Supr** deletes steps, dependencies, links, roles and forms (each edge knows what
   its deletion means); **F2** renames; everything is undoable.
 
+In a view of the system, **Split** and **Join** are tools of the palette too: drop them in the box of
+the workflow and draw a line from each step to the next. For a split that takes one branch, the panel
+asks for the condition of each one, and the line shows it.
+
 ## On the context map
 
 Workflows are strategic elements too: the context map shows each one as a lilac

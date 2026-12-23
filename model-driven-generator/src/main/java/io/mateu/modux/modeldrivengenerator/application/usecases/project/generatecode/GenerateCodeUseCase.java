@@ -1330,7 +1330,7 @@ public class GenerateCodeUseCase {
                 boolean executable = OperationBodyDesugar.hasModeledBody(operationEntity);
                 model.put("executable", executable);
                 if (executable) {
-                    model.put("executableBody", executableBodyModel(operationEntity));
+                    model.put("executableBody", executableBodyModel(operationEntity, aggregate, boundedContext, packageOf(project, boundedContext)));
                 }
 
                 createFile(boundedContextDir, model, "custom-operation.ftl",
@@ -2212,7 +2212,7 @@ public class GenerateCodeUseCase {
         var publishSteps = new java.util.ArrayList<PendingPublish>();
         // The domain events an aggregate operation registered (its PublishDomainEvent steps), by
         // aggregate: the use case dispatches them once that aggregate is saved (DEC-02).
-        var registeredEvents = new java.util.LinkedHashMap<String, java.util.List<String>>();
+        var registeredEvents = new java.util.LinkedHashMap<String, java.util.Map<String, Boolean>>();
         // the aggregates this use case creates: their id exists only once saved
         var createdAggregates = new java.util.HashSet<String>();
 
@@ -2373,10 +2373,10 @@ public class GenerateCodeUseCase {
                 // What an operation the use case runs registers, dispatched after the aggregate's save
                 if ("CallAggregateOperation".equals(stepType) && stepMap.get("aggregate") instanceof Map<?, ?> opAgg
                         && (stepMap.containsKey("create") || Boolean.TRUE.equals(stepMap.get("operationCall")))) {
-                    var events = eventsRegisteredBy(step.aggregateId(), step.operationId());
-                    if (!events.isEmpty()) {
-                        registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.ArrayList<>()).addAll(events);
-                    }
+                    var registered = registeredEvents.computeIfAbsent((String) opAgg.get("name"), k -> new java.util.LinkedHashMap<>());
+                    // one that is only announced in a branch goes out when the operation went through it
+                    eventsRegisteredBy(step.aggregateId(), step.operationId()).forEach((event, sometimes) ->
+                            registered.merge(event, sometimes && !stepMap.containsKey("create"), Boolean::logicalAnd));
                 }
                 // A step this template cannot write for real becomes a hook (two-zone rule: no TODO
                 // business logic in the generated zone). Its intent says what it has to do.
@@ -2455,10 +2455,12 @@ public class GenerateCodeUseCase {
                         var idExpr = "String.valueOf(" + idVar + ".value())";
                         values.add(new PipelineValue(idVar, null, List.of(idVar, "id"), Map.of(idVar, idExpr, "id", idExpr)));
                     }
-                    for (var eventId : registeredEvents.getOrDefault(aggName, List.of())) {
+                    for (var registered : registeredEvents.getOrDefault(aggName, Map.of()).entrySet()) {
+                        var eventId = registered.getKey();
                         var dispatch = enrichStep(step.id() + "-" + eventId, "Dispatch " + eventId, "PublishDomainEvent",
                                 null, null, null, null, eventId, null, null);
                         if (!(dispatch.get("domainEvent") instanceof Map<?, ?>)) continue;
+                        if (registered.getValue()) dispatch.put("onlyIf", uncapitalize(aggName) + ".announced(\"" + eventNameOf(eventId) + "\")");
                         if (stepMap.get("savedIdVar") instanceof String idVar) dispatch.put("aggregateIdExpr", idVar + ".value()");
                         publishSteps.add(new PendingPublish(dispatch, enrichedSteps.size(), List.copyOf(values)));
                         enrichedSteps.add(dispatch);
@@ -2672,13 +2674,18 @@ public class GenerateCodeUseCase {
                         .flatMap(i -> i.conditions() == null ? java.util.stream.Stream.empty() : i.conditions().stream())
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
-                        .anyMatch(o -> o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()));
+                        .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
         return inRules || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
                 .flatMap(m -> m.fields() == null ? java.util.stream.Stream.empty() : m.fields().stream())
                 .anyMatch(f -> f.systemValue() != null && BUSINESS_DATE_VALUES.contains(f.systemValue()));
+    }
+
+    private static boolean saysToday(List<OperationStepEntity> steps) {
+        return steps != null && steps.stream().anyMatch(s -> java.util.stream.Stream.of(s.condition(), s.value())
+                .anyMatch(x -> x != null && TODAY_WORD.matcher(x).find()) || saysToday(s.then()) || saysToday(s.elseSteps()) || saysToday(s.body()));
     }
 
     /** The bounded context that owns the aggregate. */
@@ -3698,25 +3705,32 @@ public class GenerateCodeUseCase {
         return new PipelineValue(var, aggregate.modelId(), names, exprs);
     }
 
-    /** The domain events an aggregate operation registers: its PublishDomainEvent steps, nested ones included. */
-    private List<String> eventsRegisteredBy(String aggregateId, String operationId) {
-        if (aggregateId == null || operationId == null) return List.of();
+    private String eventNameOf(String eventId) {
+        return repository.findById(eventId, DomainEventEntity.class).map(DomainEventEntity::name).orElse(eventId);
+    }
+
+    /**
+     * The domain events an aggregate operation registers: its PublishDomainEvent steps, nested ones
+     * included, and whether it only does so sometimes (inside a decision or a loop).
+     */
+    private Map<String, Boolean> eventsRegisteredBy(String aggregateId, String operationId) {
+        if (aggregateId == null || operationId == null) return Map.of();
         var operation = repository.findById(aggregateId, AggregateEntity.class)
                 .flatMap(a -> (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
                         .filter(op -> operationId.equals(op.id())).findFirst())
                 .orElse(null);
-        var out = new java.util.ArrayList<String>();
-        if (operation != null) collectEvents(operation.steps(), out);
+        var out = new java.util.LinkedHashMap<String, Boolean>();
+        if (operation != null) collectEvents(operation.steps(), false, out);
         return out;
     }
 
-    private static void collectEvents(List<OperationStepEntity> steps, List<String> out) {
+    private static void collectEvents(List<OperationStepEntity> steps, boolean sometimes, Map<String, Boolean> out) {
         if (steps == null) return;
         for (var st : steps) {
-            if (st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null) out.add(st.domainEventId());
-            collectEvents(st.then(), out);
-            collectEvents(st.elseSteps(), out);
-            collectEvents(st.body(), out);
+            if (st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null) out.merge(st.domainEventId(), sometimes, Boolean::logicalAnd);
+            collectEvents(st.then(), true, out);
+            collectEvents(st.elseSteps(), true, out);
+            collectEvents(st.body(), true, out);
         }
     }
 
@@ -4929,6 +4943,11 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, model, "aggregate-enum.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/domain/aggregates/" + aggregate.name().toLowerCase()
                         + "/vo/" + capitalize(fieldName) + ".java");
+    }
+
+    private List<String> enumConstantsOf(String enumId) {
+        return repository.findById(enumId, EnumEntity.class).map(EnumEntity::values).orElse(List.of())
+                .stream().map(v -> toEnumConstant(v.id())).toList();
     }
 
     /** Turns an enum value id (e.g. "B2C", "pago-front") into a valid Java enum constant. */
@@ -8695,13 +8714,17 @@ public class GenerateCodeUseCase {
 
     /** The aggregate's plain fields and their primitive types: what a modeled condition may name. */
     @SuppressWarnings("unchecked")
-    private static Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
+    private Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
         var types = new HashMap<String, String>();
         if (aggregateMap.get("fields") instanceof List<?> fields) {
             for (var f : fields) {
                 var field = (Map<String, Object>) f;
                 if ("Wrapper".equals(field.get("type")) && field.get("primitiveType") != null) {
                     types.put(String.valueOf(field.get("name")), String.valueOf(field.get("primitiveType")));
+                }
+                // one of a closed list: the class of its values is imported where the aggregate is
+                if (field.get("enumConstants") instanceof List<?> constants) {
+                    types.put(String.valueOf(field.get("name")), InvariantExpression.enumType(capitalize(String.valueOf(field.get("name"))), (List<String>) constants));
                 }
             }
         }
@@ -8952,6 +8975,10 @@ public class GenerateCodeUseCase {
                     })
                     .toList());
         }
+        // whether an operation says, while it runs, which events happened
+        map.put("announces", aggregate.operations() != null && aggregate.operations().stream()
+                .filter(o -> "CUSTOM".equals(o.type()))
+                .anyMatch(o -> o.id() != null && !eventsRegisteredBy(aggregate.id(), o.id()).isEmpty()));
         // The explicit state machine: where it is born, which operations move it, when it can be edited
         if (aggregate.lifecycle() != null && aggregate.lifecycle().initialState() != null
                 && !aggregate.lifecycle().initialState().isBlank()) {
@@ -9061,6 +9088,7 @@ public class GenerateCodeUseCase {
                                 fieldMap.put("primitiveType", single != null ? mapFieldDataType(single) : "json");
                                 fieldMap.put("money", single == FieldDataType.money);
                             }
+                            if (!f.basicType() && f.enumId() != null && !f.enumId().isBlank()) fieldMap.put("enumConstants", enumConstantsOf(f.enumId()));
                             fieldMap.put("isEnum",
                                     !f.basicType() && f.enumId() != null && !f.enumId().isBlank());
                             return (Object) fieldMap;
@@ -9480,65 +9508,134 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + project.packageName().replace(".", "/") + "/custom/Default" + typeName + ".java");
     }
 
+    /** What the body of an operation can name, how each thing is read, and the date the business is on. */
+    private record BodyScope(Map<String, String> operands, Map<String, String> fieldTypes, Map<String, String> setters, String today, String arguments) {}
+
     /**
      * The executable-body model of an operation with an explicit modeled body (operation-body.md
-     * §5, Phase 3b). Generates real control-flow structure — {@code if}, {@code for},
-     * precondition guards — that delegates every leaf (predicate, collection, effect) to a typed
-     * {@code (context, loopVars…)} hook the developer implements. Always compiles: the structure is
-     * closed and the hooks are stubbed. Returns {@code {body, hooks}} for the template.
+     * §5). Generates real control-flow structure — {@code if}, {@code for}, precondition guards —
+     * and, inside it, everything the model says completely: a condition written as a comparison, a
+     * field set to a value ({@link ValueExpression}), an event announced. What it does not say is a
+     * typed {@code (context, input, loopVars…)} hook the developer writes. Returns {@code {body, hooks}}.
      */
-    private Map<String, Object> executableBodyModel(OperationEntity operation) {
+    private Map<String, Object> executableBodyModel(OperationEntity operation, AggregateEntity aggregate,
+            BoundedContextEntity boundedContext, String contextPackage) {
         var hooks = new java.util.LinkedHashMap<String, Map<String, Object>>();
-        var body = executableSteps(operation.steps(), List.of(), hooks, new HashSet<>());
+        var scope = bodyScope(operation, aggregate, boundedContext, contextPackage);
+        // «execute» is the operation itself
+        var body = executableSteps(operation.steps(), List.of(), hooks, new HashSet<>(java.util.Set.of("execute")), scope);
         return Map.of("body", body, "hooks", new ArrayList<>(hooks.values()));
     }
 
+    private String packageOf(ProjectEntity project, BoundedContextEntity boundedContext) {
+        return project.packageName() + "." + boundedContextSlug(boundedContext.name());
+    }
+
+    private BodyScope bodyScope(OperationEntity operation, AggregateEntity aggregate, BoundedContextEntity boundedContext, String contextPackage) {
+        var operands = new HashMap<String, String>();
+        var fieldTypes = new HashMap<String, String>();
+        var setters = new HashMap<String, String>();
+        var input = operationInputOf(operation.inputModelId()) == null ? List.<ModelFieldEntity>of() : fieldsOf(operation.inputModelId());
+        for (var f : input) {
+            var enumerated = !f.basicType() && f.enumId() != null && !f.enumId().isBlank();
+            if (f.type() == FieldDataType.array || Boolean.TRUE.equals(f.collection())) continue;
+            var reference = !f.basicType() && !enumerated && !holds(f);
+            if (!f.basicType() && !enumerated && !reference) continue;
+            // the Input record takes an enumeration as text and a reference as its id
+            var type = (reference ? "ref" : enumerated ? "string" : mapFieldDataType(f.type())) + "|input." + f.name() + (reference ? "Id" : "") + "()";
+            operands.put("input." + f.name(), type);
+            operands.put(f.name(), type);
+        }
+        // a field of the aggregate wins over what is received with the same name
+        for (var o : asList(aggregateToMap(aggregate).get("fields"))) {
+            var f = (Map<?, ?>) o;
+            var name = String.valueOf(f.get("name"));
+            if ("id".equals(name)) continue;
+            var reference = "Entity".equals(f.get("type"));
+            var type = f.get("enumConstants") instanceof List<?> constants
+                    ? InvariantExpression.enumType(contextPackage + ".domain.aggregates." + aggregate.name().toLowerCase() + ".vo." + capitalize(name), constants.stream().map(String::valueOf).toList())
+                    : reference ? "ref" : "Wrapper".equals(f.get("type")) && f.get("primitiveType") != null ? String.valueOf(f.get("primitiveType")) : null;
+            if (type == null) continue;
+            var accessor = reference ? name + "Id" : name;
+            operands.put(name, type + "|context." + accessor + "()");
+            fieldTypes.put(name, type);
+            setters.put(name, accessor);
+        }
+        operands.putAll(featureOperands(boundedContext));
+        return new BodyScope(operands, fieldTypes, setters, businessDateCall(boundedContext, "today"), input.isEmpty() ? "context" : "context, input");
+    }
+
+    /** What a SetField puts in its field: the value it says or, when it says none, what is received with that name. */
+    private java.util.Optional<String> setterCall(OperationStepEntity step, BodyScope scope) {
+        var type = scope.fieldTypes().get(step.fieldName());
+        if (type == null) return java.util.Optional.empty();
+        var value = blank(step.value()) ? "input." + step.fieldName() : step.value();
+        return ValueExpression.toJava(value, type, scope.operands(), scope.today())
+                .map(java -> "context." + scope.setters().get(step.fieldName()) + "(" + java + ");");
+    }
+
     private List<Map<String, Object>> executableSteps(List<OperationStepEntity> steps,
-            List<String> loopVars, Map<String, Map<String, Object>> hooks, java.util.Set<String> usedNames) {
+            List<String> loopVars, Map<String, Map<String, Object>> hooks, java.util.Set<String> usedNames, BodyScope scope) {
         if (steps == null || steps.isEmpty()) return List.of();
         var out = new ArrayList<Map<String, Object>>();
         for (var step : steps) {
             var type = step.type();
             var name = uniqueHookName(step, usedNames);
-            var call = "context" + loopVars.stream().map(v -> ", " + v).reduce("", String::concat);
+            var call = name + "(" + scope.arguments() + loopVars.stream().map(v -> ", " + v).reduce("", String::concat) + ")";
             Map<String, Object> node = new HashMap<>();
             node.put("name", name);
-            node.put("call", call);
             node.put("label", (type == null ? "step" : type.name()) + (step.name() != null ? " " + step.name() : ""));
-            if (type == UseCaseStepType.CheckPrecondition) {
-                node.put("render", "precondition");
-                registerHook(hooks, name, "boolean", loopVars);
-            } else if (type == UseCaseStepType.If) {
-                node.put("render", "if");
-                registerHook(hooks, name, "boolean", loopVars);
-                node.put("then", executableSteps(step.then(), loopVars, hooks, usedNames));
-                if (step.elseSteps() != null && !step.elseSteps().isEmpty()) {
-                    node.put("elseBranch", executableSteps(step.elseSteps(), loopVars, hooks, usedNames));
+            if (type == UseCaseStepType.CheckPrecondition || type == UseCaseStepType.If) {
+                var condition = type == UseCaseStepType.If
+                        ? InvariantExpression.decisionToJava(step.condition(), scope.operands(), scope.today())
+                        : InvariantExpression.toJava(step.condition(), scope.operands(), scope.today());
+                if (condition.isEmpty()) registerHook(hooks, name, "boolean", loopVars, blank(step.condition()) ? step.intent() : step.condition());
+                node.put("java", condition.orElse(call));
+                if (type == UseCaseStepType.CheckPrecondition) {
+                    node.put("render", "precondition");
+                    node.put("message", javaText(!blank(step.name()) ? step.name() : step.condition()));
+                } else {
+                    node.put("render", "if");
+                    node.put("then", executableSteps(step.then(), loopVars, hooks, usedNames, scope));
+                    if (step.elseSteps() != null && !step.elseSteps().isEmpty()) {
+                        node.put("elseBranch", executableSteps(step.elseSteps(), loopVars, hooks, usedNames, scope));
+                    }
                 }
             } else if (type == UseCaseStepType.ForEach) {
                 node.put("render", "foreach");
-                registerHook(hooks, name, "Iterable<Object>", loopVars);
+                registerHook(hooks, name, "Iterable<Object>", loopVars, step.collection());
+                node.put("java", call);
                 var itemVar = (step.itemVar() == null || step.itemVar().isBlank())
                         ? "item" + (loopVars.size() + 1) : sanitizeIdentifier(step.itemVar());
                 node.put("itemVar", itemVar);
                 var inner = new ArrayList<>(loopVars);
                 inner.add(itemVar);
-                node.put("body", executableSteps(step.body(), inner, hooks, usedNames));
+                node.put("body", executableSteps(step.body(), inner, hooks, usedNames, scope));
             } else {
-                // Every leaf (mutation, event, call, custom) is a typed two-zone hook: the developer
-                // writes the body with the right types/imports. Inlining a free-text value/expression
-                // is not compile-safe (type of the context setter, imports) — dogfooding confirmed it.
                 node.put("render", "call");
-                registerHook(hooks, name, "void", loopVars);
+                var written = type == UseCaseStepType.SetField ? setterCall(step, scope)
+                        : type == UseCaseStepType.PublishDomainEvent && step.domainEventId() != null
+                        ? java.util.Optional.of("context.announce(\"" + javaText(eventNameOf(step.domainEventId())) + "\");")
+                        : java.util.Optional.<String>empty();
+                // what the model does not say completely is a typed hook: inlining a text nobody
+                // understood would not compile
+                if (written.isEmpty()) registerHook(hooks, name, "void", loopVars,
+                        !blank(step.intent()) ? step.intent() : step.fieldName() == null ? null : step.fieldName() + " = " + (blank(step.value()) ? "…" : step.value()));
+                node.put("java", written.orElse(call + ";"));
             }
             out.add(node);
         }
         return out;
     }
 
+    private static String javaText(String s) {
+        return s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"").replaceAll("\\s+", " ");
+    }
+
     private void registerHook(Map<String, Map<String, Object>> hooks, String name, String returnType,
-            List<String> params) {
+            List<String> params, String what) {
         Map<String, Object> hook = new HashMap<>();
+        if (!blank(what)) hook.put("what", what.replaceAll("\\s+", " ").replace("*/", "* /"));
         hook.put("name", name);
         hook.put("returnType", returnType);
         hook.put("params", new ArrayList<>(params));

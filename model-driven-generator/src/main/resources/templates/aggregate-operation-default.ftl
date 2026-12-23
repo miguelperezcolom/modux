@@ -35,29 +35,6 @@
 </#if>
 </#list>
 </#macro>
-<#-- EXECUTABLE path (explicit modeled body): real control-flow structure; every leaf is a typed
-     two-zone hook the developer implements. Always compiles — the structure is closed, hooks stubbed. -->
-<#macro exec steps>
-<#list steps as s>
-<#if s.render == "precondition">
-        if (!${s.name}(${s.call})) throw new IllegalStateException("precondition '${s.name}' not met");
-<#elseif s.render == "if">
-        if (${s.name}(${s.call})) {
-<@exec s.then![]/>
-<#if s.elseBranch??>
-        } else {
-<@exec s.elseBranch/>
-</#if>
-        }
-<#elseif s.render == "foreach">
-        for (var ${s.itemVar} : ${s.name}(${s.call})) {
-<@exec s.body![]/>
-        }
-<#else>
-        ${s.name}(${s.call});
-</#if>
-</#list>
-</#macro>
 package ${project.packageName}.custom;
 
 import ${modpkg}.domain.aggregates.${aggregate.name?lower_case}.${operation.name?cap_first}${aggregate.name}Operation;
@@ -67,10 +44,28 @@ import org.springframework.stereotype.Component;
 /**
  * Developer-owned implementation of the {@code ${operation.name}} operation of ${aggregate.name}.
  * Scaffolded once by Modux and never overwritten.
+<#if executable?? && executable>
+ *
+ * What it does comes from the model: the steps are in {@link ${operation.name?cap_first}${aggregate.name}Operation#execute},
+ * generated every time. <#if executableBody.hooks?has_content>What the model does not say is written here, step by step.<#else>There is nothing to write here; to do it otherwise, override it.</#if>
+</#if>
  */
 @Component
 public class Default${operation.name?cap_first}${aggregate.name}Operation implements ${operation.name?cap_first}${aggregate.name}Operation {
 
+<#assign withInput = operationInput?? && operationInput.fields?has_content>
+<#if (executable!false) && !(flowChange!false)>
+<#list executableBody.hooks as h>
+<#if h.what??>
+    /** ${h.what} */
+</#if>
+    public ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#if withInput>, ${operation.name?cap_first}${aggregate.name}Operation.Input input</#if><#list h.params as p>, Object ${p}</#list>) {
+        // Tip: `mvn modux:ai-complete` implements this hook from the model.
+        throw new UnsupportedOperationException("<#if uiEs>Pendiente de escribir<#else>Not written yet</#if>: ${h.name}<#if h.what??> (${h.what?j_string})</#if>");
+    }
+
+</#list>
+<#else>
 <#if operation.intent?? && operation.intent?has_content>
     /** Intent (from the model): ${operation.intent} */
 </#if>
@@ -82,10 +77,6 @@ public class Default${operation.name?cap_first}${aggregate.name}Operation implem
 <#if flowChange!false>
         // The aggregate moves to the state the input names, checked against the status flow: nothing
         // else is needed here. Add what else changing the status must do (a reason, a timestamp).
-<#elseif executable?? && executable>
-        // Generated control-flow structure (docs/design/operation-body.md §5). The leaf logic below
-        // is yours to implement — replace each hook's throw.
-<@exec executableBody.body/>
 <#else>
 <#if steps?? && (steps?size > 0)>
         // Modeled body (docs/design/operation-body.md) — implement these steps on `context`,
@@ -101,13 +92,5 @@ public class Default${operation.name?cap_first}${aggregate.name}Operation implem
 </#if>
 </#if>
     }
-<#if executable?? && executable>
-
-    // --- developer-owned leaf logic (Modux scaffolded these; implement them, remove the throws) ---
-<#list executableBody.hooks as h>
-    private ${h.returnType} ${h.name}(${aggregate.name}OperationContext context<#list h.params as p>, Object ${p}</#list>) {
-        throw new UnsupportedOperationException("TODO: ${h.name}");
-    }
-</#list>
 </#if>
 }

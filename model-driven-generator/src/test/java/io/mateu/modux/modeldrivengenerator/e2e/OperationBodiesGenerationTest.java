@@ -1,0 +1,95 @@
+package io.mateu.modux.modeldrivengenerator.e2e;
+
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+/** What an operation does is written from its model: conditions, values and events; only what it does not say is a hook. */
+@SpringBootTest
+class OperationBodiesGenerationTest {
+
+    static final Path MODEL = Path.of("src/test/resources/stores/operation-bodies.yaml").toAbsolutePath();
+
+    static {
+        System.setProperty("modux.model-file", MODEL.toString());
+    }
+
+    @Autowired
+    GenerateCodeUseCase generateCodeUseCase;
+
+    @Autowired
+    CommonFileRepository repository;
+
+    @TempDir
+    static Path out;
+
+    static boolean generated;
+
+    @BeforeEach
+    void generate() {
+        if (generated) return;
+        repository.loadFrom(MODEL.toString());
+        generateCodeUseCase.handle(new GenerateCodeCommand("proyecto", out.toString(), null, false));
+        generated = true;
+    }
+
+    @Test
+    void the_body_says_everything_the_model_says() throws Exception {
+        var body = file("RetirarArticuloOperation.java");
+        assertThat(body)
+                .contains("input.cantidad().compareTo(context.unidades()) <= 0", "BusinessRuleException.conflict(\"Hay bastantes\")")
+                .contains("context.unidades() - input.cantidad()")
+                .contains("context.precio().multiply(java.math.BigDecimal.valueOf(context.unidades()))")
+                .as("without a value, what is received with that name").contains("context.motivo(input.motivo());")
+                .contains("BusinessDate.today().plusDays(7)")
+                .contains("Estado.AGOTADO);", "Estado.BAJO);", "Estado.ACTIVO);")
+                .as("without units it cannot be said that few are left").contains("if ((context.unidades() != null && context.unidades().compareTo(Integer.valueOf(10)) < 0))")
+                .doesNotContain("UnsupportedOperationException", "@FunctionalInterface");
+        assertThat(file("DefaultRetirarArticuloOperation.java")).doesNotContain("UnsupportedOperationException");
+        assertThat(exists("BusinessDate.java")).as("a step says today").isTrue();
+    }
+
+    @Test
+    void what_it_does_not_say_is_a_hook() throws Exception {
+        assertThat(file("ArchivarArticuloOperation.java")).contains("limpiar(context);", "default void limpiar(ArticuloOperationContext context) {");
+        assertThat(file("DefaultArchivarArticuloOperation.java"))
+                .contains("public void limpiar(ArticuloOperationContext context) {", "Quita del nombre lo que sobra", "throw new UnsupportedOperationException(");
+    }
+
+    @Test
+    void an_event_of_a_branch_goes_out_only_when_the_operation_went_through_it() throws Exception {
+        assertThat(file("RetirarArticuloOperation.java")).contains("context.announce(\"ArticuloAgotado\");");
+        var useCase = file("RetirarUnidadesUseCase.java");
+        assertThat(useCase).contains("if (articulo.announced(\"ArticuloAgotado\")) { streamBridge.send(\"articuloagotado\"")
+                .doesNotContain("announced(\"UnidadesRetiradas\")");
+    }
+
+    @Test
+    void a_rule_can_compare_with_a_value_of_an_enumeration() throws Exception {
+        assertThat(file("Articulo.java")).contains("Objects.equals(this.estado, Estado.AGOTADO)", "Agotado, y quedan unidades");
+    }
+
+    private static boolean exists(String name) throws Exception {
+        try (var files = Files.walk(out)) {
+            return files.anyMatch(f -> f.endsWith(name));
+        }
+    }
+
+    /** The file in one line: how it is formatted is not what is tested. */
+    private static String file(String name) throws Exception {
+        try (var files = Files.walk(out)) {
+            return Files.readString(files.filter(f -> f.endsWith(name) && !f.toString().contains("idp-catalog")).findFirst().orElseThrow())
+                    .replaceAll("\\s+", " ").replace("( ", "(");
+        }
+    }
+}

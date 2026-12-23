@@ -1,0 +1,94 @@
+# Operations whose body the model says: nothing of it is left to write, except the one that only has a name.
+projects:
+- {id: "proyecto", name: "Almacen", outputPath: "sample/out-almacen", packageName: "com.ejemplos.almacen", dbMigrationTool: Flyway, serviceIds: ["svc-almacen"]}
+services:
+- {id: "svc-almacen", name: "Almacen", port: 8096, moduleIds: ["mod-almacen"], outboxEnabled: true}
+modules:
+- {id: "mod-almacen", name: "Almacen", boundedContextId: "almacen", main: true}
+boundedContexts:
+- {id: "almacen", name: "Almacen", subdomainType: "CORE", aggregateIds: ["articulo"], useCaseIds: ["uc-retirar", "uc-archivar"], domainEventIds: ["ev-agotado", "ev-retirado"]}
+enums:
+- {id: "estado", name: "Estado", values: [{id: "ACTIVO", name: "ACTIVO"}, {id: "BAJO", name: "BAJO"}, {id: "AGOTADO", name: "AGOTADO"}]}
+models:
+- id: "m-articulo"
+  name: "ArticuloState"
+  fields:
+  - {id: "f-nombre", name: "nombre", basicType: true, type: "string"}
+  - {id: "f-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "f-precio", name: "precio", basicType: true, type: "money"}
+  - {id: "f-valor", name: "valor", basicType: true, type: "money"}
+  - {id: "f-estado", name: "estado", enumId: "estado"}
+  - {id: "f-revisar", name: "revisarEl", basicType: true, type: "date"}
+  - {id: "f-motivo", name: "motivo", basicType: true, type: "string"}
+- id: "m-retirar"
+  name: "RetirarInput"
+  fields:
+  - {id: "r-cantidad", name: "cantidad", basicType: true, type: "integer"}
+  - {id: "r-motivo", name: "motivo", basicType: true, type: "string"}
+- id: "m-retirar-cmd"
+  name: "RetirarCommandModel"
+  fields:
+  - {id: "c-id", name: "articuloId", basicType: true, type: "string"}
+  - {id: "c-cantidad", name: "cantidad", basicType: true, type: "integer"}
+  - {id: "c-motivo", name: "motivo", basicType: true, type: "string"}
+- {id: "m-archivar-cmd", name: "ArchivarCommandModel", fields: [{id: "a-id", name: "articuloId", basicType: true, type: "string"}]}
+- {id: "m-retirado", name: "RetiradoPayload", fields: [{id: "e-id", name: "articuloId", basicType: true, type: "string"}, {id: "e-unidades", name: "unidades", basicType: true, type: "integer"}]}
+aggregates:
+- id: "articulo"
+  name: "Articulo"
+  modelId: "m-articulo"
+  invariants:
+  - {id: "inv-agotado", name: "Agotado es que no queda", conditions: [{id: "c1", expression: "estado != AGOTADO or unidades <= 0", errorMessage: "Agotado, y quedan unidades"}]}
+  operations:
+  - id: "op-retirar"
+    name: "retirar"
+    type: "CUSTOM"
+    inputModelId: "m-retirar"
+    steps:
+    - {id: "s1", name: "Hay bastantes", type: "CheckPrecondition", condition: "input.cantidad <= unidades"}
+    - {id: "s2", name: "descontar", type: "SetField", fieldName: "unidades", value: "unidades - input.cantidad"}
+    - {id: "s3", name: "revalorar", type: "SetField", fieldName: "valor", value: "precio * unidades"}
+    - {id: "s4", name: "apuntar el motivo", type: "SetField", fieldName: "motivo"}
+    - {id: "s5", name: "avisar", type: "PublishDomainEvent", domainEventId: "ev-retirado"}
+    - id: "s6"
+      name: "quedan pocas"
+      type: "If"
+      condition: "unidades < 10"
+      then:
+      - {id: "s7", name: "revisar pronto", type: "SetField", fieldName: "revisarEl", value: "today + 7"}
+      - id: "s8"
+        name: "no queda ninguna"
+        type: "If"
+        condition: "unidades == 0"
+        then:
+        - {id: "s9", name: "agotar", type: "SetField", fieldName: "estado", value: "AGOTADO"}
+        - {id: "s10", name: "avisar de que se acabo", type: "PublishDomainEvent", domainEventId: "ev-agotado"}
+        else:
+        - {id: "s11", name: "marcar", type: "SetField", fieldName: "estado", value: "BAJO"}
+      else:
+      - {id: "s12", name: "activar", type: "SetField", fieldName: "estado", value: "ACTIVO"}
+  - id: "op-archivar"
+    name: "archivar"
+    type: "CUSTOM"
+    steps:
+    - {id: "t1", name: "limpiar", type: "Custom", intent: "Quita del nombre lo que sobra"}
+domainEvents:
+- {id: "ev-agotado", name: "ArticuloAgotado", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
+- {id: "ev-retirado", name: "UnidadesRetiradas", boundedContextId: "almacen", aggregateId: "articulo", modelId: "m-retirado"}
+useCases:
+- id: "uc-retirar"
+  name: "RetirarUnidades"
+  exposedAsRest: true
+  inputModelId: "m-retirar-cmd"
+  steps:
+  - {id: "u1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "u2", name: "retirar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-retirar"}
+  - {id: "u3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
+- id: "uc-archivar"
+  name: "ArchivarArticulo"
+  exposedAsRest: true
+  inputModelId: "m-archivar-cmd"
+  steps:
+  - {id: "v1", name: "leer", type: "ReadAggregate", aggregateId: "articulo"}
+  - {id: "v2", name: "archivar", type: "CallAggregateOperation", aggregateId: "articulo", operationId: "op-archivar"}
+  - {id: "v3", name: "guardar", type: "SaveAggregate", aggregateId: "articulo"}
