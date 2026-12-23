@@ -61,7 +61,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     final ApplicationEventPublisher domainEvents;
 <#if aggregate.kept??>
     /** It is still kept in ${aggregate.kept.system}, until it is turned: see ${aggregate.name}Copy. */
-    final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.takeover.Takeover takeover;
+    final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.takeover.TakeoverRegister takeover;
 </#if>
 <#if guarded>
     /** Which rows the caller may reach (its scope, the access policies). */

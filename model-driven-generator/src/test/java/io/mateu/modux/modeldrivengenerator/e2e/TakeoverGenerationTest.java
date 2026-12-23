@@ -35,14 +35,14 @@ class TakeoverGenerationTest {
         generate(out, MODEL);
         assertThat(file(out, "ClienteCopy.java")).contains(
                 "Payloads.text(Payloads.get(said,\"codigo\"))",
-                "Takeover.oneOf(\"tipo\",Payloads.text(Payloads.get(said,\"tipo\")),java.util.List.of(\"VIP\",\"NORMAL\"))",
+                "TakeoverRegister.oneOf(\"tipo\",Payloads.text(Payloads.get(said,\"tipo\")),java.util.List.of(\"VIP\",\"NORMAL\"))",
                 // nobody there fills it
                 "before==null?null:before.getNotas()",
                 // that it is not the same is told, not what it says
                 "compare(\"telefono\",theirs.getTelefono(),ours.getTelefono(),true",
                 "Payloads.holds(\"codCli!='PRUEBA'\",row)");
         // born where the lifecycle says when nobody says otherwise, and in no state it does not have
-        assertThat(file(out, "PedidoCopy.java")).contains("Takeover.oneOf(\"estado\"", "java.util.List.of(\"ABIERTO\",\"SERVIDO\")");
+        assertThat(file(out, "PedidoCopy.java")).contains("TakeoverRegister.oneOf(\"estado\"", "java.util.List.of(\"ABIERTO\",\"SERVIDO\")");
     }
 
     @Test
@@ -65,7 +65,7 @@ class TakeoverGenerationTest {
         }
         var subscription = file(out, "ClientesDelErpSubscription.java");
         // what was there the first time, and what is deleted, matter too
-        assertThat(subscription).contains("clienteCopy.told(Payloads.change(payload,null,null))").doesNotContain("change.existing()", "change.deleted()");
+        assertThat(subscription).contains("takeover.copy(\"Cliente\").told(Payloads.change(payload,null,null))").doesNotContain("change.existing()", "change.deleted()");
         assertThat(Files.readString(out.resolve("docker-compose.yml"))).contains("ERP_JDBC_URL", "ERP_JDBC_PASSWORD");
         try (var files = Files.walk(out)) {
             assertThat(files.filter(f -> f.toString().endsWith(".sql")).map(TakeoverGenerationTest::read)).anyMatch(sql -> sql.contains("modux_takeover_waiting"));
