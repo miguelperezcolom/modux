@@ -49,6 +49,10 @@ public class ${aggregate.name}Entity {
     Long id;
 
 <#list safeFields as field>
+    <#-- what the system works out is written on the row too -->
+    <#if (aggregate.computedFields![])?map(c -> c.name)?seq_contains(field.name)>
+    @lombok.Setter
+    </#if>
     <#if field.children!false>
     /** The rows of «${field.name}»: a child table, written, ordered and deleted with this row. */
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
