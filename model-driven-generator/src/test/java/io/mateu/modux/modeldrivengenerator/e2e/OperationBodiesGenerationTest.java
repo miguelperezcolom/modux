@@ -101,7 +101,7 @@ class OperationBodiesGenerationTest {
                 .doesNotContain("Written by hand");
         assertThat(file("AnadirArticuloOperation.java"))
                 .contains("context.lotes(com.ejemplos.almacen.almacen.domain.ListItem.join(com.ejemplos.almacen.almacen.domain.ListItem.of(context.lotes()), "
-                        + "com.ejemplos.almacen.almacen.domain.ListItem.one(input.lote())));")
+                        + "com.ejemplos.almacen.almacen.domain.ListItem.one(input.lote(), \"codigo:string\", \"unidades:integer\", \"coste:money\", \"caduca:date\")));")
                 .doesNotContain("Written by hand");
         assertThat(file("GastarLoteUseCase.java")).contains("articulo.gastar(").doesNotContain("steps.");
         assertThat(file("AnadirLoteUseCase.java")).contains("articulo.anadir(").doesNotContain("steps.");
@@ -115,6 +115,9 @@ class OperationBodiesGenerationTest {
         assertThat(file("MoverEntreHuecosUseCase.java").replaceAll("\\s+", ""))
                 .contains("HuecoId(Long.valueOf(String.valueOf(command.origenId())))", "HuecoId(Long.valueOf(String.valueOf(command.destinoId())))")
                 .as("saved one after the other, the same one twice would keep only half of it").contains("origenanddestinoarethesameHueco")
+                // compared once loaded: "1" and "01" name the same record
+                .contains("if(java.util.Objects.equals(origen.getId(),destino.getId())){")
+                .doesNotContain("String.valueOf(command.destinoId()).equals(String.valueOf(command.origenId()))")
                 .contains("almacenaje.mover(origen,destino,new", "huecoRepository.save(origen);", "huecoRepository.save(destino);", "@Transactional")
                 .as("the event is of the one that announced it").contains("if(origen.announced(\"HuecoLiberado\"))",
                         "HuecoLiberadoEvent(String.valueOf(origen.getId().value()),String.valueOf(origen.getId().value()),origen.getLibres())")
@@ -148,6 +151,15 @@ class OperationBodiesGenerationTest {
     }
 
     /** The file in one line: how it is formatted is not what is tested. */
+    @Test
+    void an_element_added_to_a_list_is_one_object_of_the_elements_fields() throws Exception {
+        var item = file("ListItem.java");
+        assertThat(item).contains("public static List<ListItem> one(String json, String... fields)",
+                "One element is expected: a JSON object", "\" is not a \" + type");
+        var operation = file("AnadirArticuloOperation.java").replaceAll("\\s+", "");
+        assertThat(operation).contains("ListItem.one(input.lote(),\"codigo:string\",\"unidades:integer\",\"coste:money\",\"caduca:date\")");
+    }
+
     private static String file(String name) throws Exception {
         try (var files = Files.walk(out)) {
             return Files.readString(files.filter(f -> f.endsWith(name) && !f.toString().contains("idp-catalog")).findFirst().orElseThrow())
