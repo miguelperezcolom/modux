@@ -379,8 +379,8 @@ const valueObject = (vo: Element, owner: OwnerIndex): ValueObjectRef => ({
 
 const REQUIRED = new Set(['NotNull', 'NotEmpty', 'NotBlank']);
 function validations(f: Element): Pick<ModelFieldRef, 'required' | 'validations'> {
-  const all = Array.isArray(f.validations) ? (f.validations as Element[]) : [], rest = all.filter((v) => !REQUIRED.has(String(v.type)));
-  return { ...(rest.length < all.length ? { required: true } : {}),
+  const all = Array.isArray(f.validations) ? (f.validations as Element[]) : [], rest = all.filter((v) => v.type !== 'NotNull');
+  return { ...(all.some((v) => REQUIRED.has(String(v.type))) ? { required: true } : {}),
     ...(rest.length ? { validations: rest.map((v) => ({ type: String(v.type), ...(str(v.params) ? { params: str(v.params) } : {}) })) } : {}) };
 }
 

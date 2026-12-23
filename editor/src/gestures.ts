@@ -1883,13 +1883,15 @@ export function applyConnectionGesture(
       const domainServiceIds = new Set(
         host.model.boundedContexts.flatMap((m) => (m.domainServices ?? []).map((ds) => ds.id)),
       );
-      const emitter = (host.model.emissions ?? []).find(
-        (em) =>
-          em.domainEventId === sourceId &&
-          (isApplicationEvent
-            ? ucIds.has(em.sourceId)
-            : aggregateIds.has(em.sourceId) || domainServiceIds.has(em.sourceId)),
+      // who announces it: what holds the state when it is known, and otherwise the use case that publishes it
+      const announced = [...(host.model.emissions ?? []), ...(host.model.useCaseEmissions ?? [])].filter(
+        (em) => em.domainEventId === sourceId,
       );
+      const emitter =
+        (isApplicationEvent
+          ? undefined
+          : announced.find((em) => aggregateIds.has(em.sourceId) || domainServiceIds.has(em.sourceId))) ??
+        announced.find((em) => ucIds.has(em.sourceId));
       if (!emitter) {
         host.emit('modux-notice', {
           message: isApplicationEvent
@@ -1899,7 +1901,11 @@ export function applyConnectionGesture(
         });
         return;
       }
-      const emitterIsAggregate = !isApplicationEvent && aggregateIds.has(emitter.sourceId);
+      const trigger = {
+        triggerAggregateId: aggregateIds.has(emitter.sourceId) ? emitter.sourceId : '',
+        triggerDomainServiceId: domainServiceIds.has(emitter.sourceId) ? emitter.sourceId : undefined,
+        triggerUseCaseId: ucIds.has(emitter.sourceId) ? emitter.sourceId : undefined,
+      };
       if (targetUseCase) {
         // Event onto a use case: the TRIGGERS archetype (subscription + CallUseCase derive later).
         const exists = host.model.flows.some(
@@ -1914,10 +1920,7 @@ export function applyConnectionGesture(
           id: `flow-${slug(event.name)}-${slug(targetUseCase.u.name)}`,
           name: targetUseCase.u.name,
           archetype: 'TRIGGERS',
-          triggerAggregateId: emitterIsAggregate ? emitter.sourceId : '',
-          triggerDomainServiceId:
-            !isApplicationEvent && !emitterIsAggregate ? emitter.sourceId : undefined,
-          triggerUseCaseId: isApplicationEvent ? emitter.sourceId : undefined,
+          ...trigger,
           triggerEvent: event.name,
           targetId: targetBoundedContext.id,
           targetUseCaseId: targetUseCase.u.id,
@@ -1938,10 +1941,7 @@ export function applyConnectionGesture(
         id: `flow-${slug(event.name)}-${slug(readModelName)}`,
         name: readModelName,
         archetype: 'MATERIALIZES',
-        triggerAggregateId: emitterIsAggregate ? emitter.sourceId : '',
-        triggerDomainServiceId:
-          !isApplicationEvent && !emitterIsAggregate ? emitter.sourceId : undefined,
-        triggerUseCaseId: isApplicationEvent ? emitter.sourceId : undefined,
+        ...trigger,
         triggerEvent: event.name,
         targetId: targetBoundedContext.id,
         readModelName,

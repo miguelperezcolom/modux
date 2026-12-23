@@ -38,7 +38,7 @@ const useCases = (m: ModuxModel) => named(allUseCases(m));
 export const FIELD_TYPES = ['string', 'integer', 'number', 'money', 'bool', 'date', 'time', 'dateTime', 'file'];
 
 /** The rules a value can be asked to keep, and what the ones with a detail take. */
-const RULES = ['Size', 'Min', 'Max', 'DecimalMin', 'DecimalMax', 'Digits', 'Pattern', 'Email', 'Positive', 'PositiveOrZero', 'Negative', 'NegativeOrZero', 'Past', 'PastOrPresent', 'Future', 'FutureOrPresent'];
+const RULES = ['NotEmpty', 'NotBlank', 'Size', 'Min', 'Max', 'DecimalMin', 'DecimalMax', 'Digits', 'Pattern', 'Email', 'Positive', 'PositiveOrZero', 'Negative', 'NegativeOrZero', 'Past', 'PastOrPresent', 'Future', 'FutureOrPresent'];
 const RULE_DETAIL: Record<string, string> = { Size: '2..20', Min: '0', Max: '100', DecimalMin: '0.01', DecimalMax: '99.99', Digits: '5,2', Pattern: '[A-Z]{3}-\\d+' };
 const ruleName = (type: string) => t(`archi.rule.${type}` as 'archi.rule.Size');
 

@@ -642,8 +642,8 @@ export class ArchiShell extends LitElement {
   private patchMeta(id: string, patch: Partial<{ doc: string; props: { k: string; v: string }[] }>) {
     this.meta = { ...this.meta, [id]: { ...this.metaOf(id), ...patch } };
   }
-  private flash(msg: string) {
-    this.toast = msg; clearTimeout(this.toastTimer);
+  private flash(msg: string, refused = false) {
+    this.toast = msg; this.refused = refused; clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toast = null), 2600);
   }
   private validator = (s: string, t: string, rel: string | null) => {
@@ -1209,7 +1209,7 @@ export class ArchiShell extends LitElement {
         // for the generator can still be documented, so any system can be described.
         const typed = [...viewConnections(this.model!, src, tgt, (c) => this.cmdHere(c, [src.id, tgt.id])), ...connectionOptions(this.gestureHost(), src.id, tgt.id)] as ConnectOption[];
         const options = typed.length === 1 ? typed : [...typed, ...this.archimateConnectOptions(src, tgt)];
-        if (!options.length) this.flash(t('archi.toast.cannotConnect', { source: src.label, target: tgt.label }));
+        if (!options.length) this.flash(t('archi.toast.cannotConnect', { source: src.label, target: tgt.label }), true);
         else if (options.length === 1) this.applyConnect(options[0], src, tgt);
         else { this.connectMenu = { x: d.x, y: d.y, src, tgt, options }; return; }
       }
@@ -1912,9 +1912,11 @@ export class ArchiShell extends LitElement {
     this.gestureNotice = null;
     o.apply();
     // a gesture that could not go ahead says why (e.g. a flow needs to know who emits the event)
-    this.flash(this.gestureNotice ?? t('archi.toast.connected', { action: o.label, source: src.label, target: tgt.label }));
+    this.flash(this.gestureNotice ?? t('archi.toast.connected', { action: o.label, source: src.label, target: tgt.label }), this.gestureNotice !== null);
   }
   private gestureNotice: string | null = null;
+  /** Whether the toast says that something was not done. */
+  private refused = false;
 
   /** A hand-drawn ArchiMate relation between two elements of the model (`archimateRelations`). */
   private addArchimateRelation(rel: string, a: SceneNode, b: SceneNode) {
@@ -2083,7 +2085,7 @@ export class ArchiShell extends LitElement {
           ${this.renderModelContextItems(this.ctx.id)}
           <div class="mi" @click=${() => this.ctxDelete()}>${t('archi.context.delete')} <span class="rev">${t('archi.context.deleteKey')}</span></div>
         </div>` : nothing}
-      ${this.toast ? html`<div class="toast">${this.toast}</div>` : nothing}
+      ${this.toast ? html`<div class="toast" ?data-refused=${this.refused}>${this.toast}</div>` : nothing}
       ${this._paletteDrag?.moved
         ? html`<div class="drag-ghost" style="left:${this._paletteDrag.x}px;top:${this._paletteDrag.y}px">${toolLabel(this._paletteDrag.el)}</div>`
         : nothing}

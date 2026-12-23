@@ -286,12 +286,12 @@ export class Editor {
     await expect.poll(() => row.locator('.lbl').textContent()).toBe(name);
     return id;
   }
-  /** Drags an element that already exists from the catalog to the canvas, and names it. The point: from the centre of the canvas. */
-  async place(id: string, name: string, dx: number, dy: number) {
+  /** Drags an element that already exists from the catalog to the canvas, and names it. The point: from the centre of `from`, or of the canvas. */
+  async place(id: string, name: string, dx: number, dy: number, from?: string) {
     await this.nothingSelected();
     const row = this.page.locator(`archi-shell .tree .row[data-id="${id}"]`);
     await row.scrollIntoViewIfNeeded();
-    const b = (await row.boundingBox())!, c = await this.canvas();
+    const b = (await row.boundingBox())!, c = from ? await this.centre(from) : await this.canvas();
     await this.drag({ x: b.x + b.width / 2, y: b.y + b.height / 2 }, { x: c.x + dx * this.scale, y: c.y + dy * this.scale });
     await this.node(id).first().waitFor();
     await row.click();
@@ -345,6 +345,8 @@ export class Editor {
     await this.page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
     if (meaning && await menu.count()) await menu.locator('.mi', { hasText: meaning }).first().click();
     await expect.poll(async () => (await menu.count() ? await menu.innerText() : ''), { message: 'several meanings and none chosen' }).toBe('');
+    const refused = this.page.locator('archi-shell .toast[data-refused]');
+    expect(await refused.count() ? await refused.textContent() : '', 'the line was refused').toBe('');
     await this.page.keyboard.press('Escape');
   }
 
@@ -374,13 +376,13 @@ const page = (p: Page, selector: string) => p.locator(selector);
 
 /**
  * `copy` without what does not count: the ids of nested pieces, the project
- * an element is claimed for when there is only one, and the order of the references.
+ * an element is claimed for when there is only one, that what has an enumeration is one, and the order of the references.
  */
 function alike(copy: unknown, original: unknown, project: unknown, def: DefName, nested = false): unknown {
   if (!copy || !original || typeof copy !== 'object' || typeof original !== 'object') return copy;
   return Object.fromEntries(Object.entries(copy)
     // what refers to a piece is compared, so its own id says nothing more (`step-save` is in every use case)
-    .filter(([k, v]) => (k === 'id' ? !nested || def === 'EnumValueEntity' : k in original || !(k === 'projectId' && v === project)))
+    .filter(([k, v]) => (k === 'id' ? !nested || def === 'EnumValueEntity' : k in original || !((k === 'projectId' && v === project) || (k === 'enum' && 'enumId' in original))))
     .map(([k, v]) => {
       const f = fieldsOf(def).find((x) => x.name === k), o = (original as Piece)[k];
       if (f?.kind === 'refs') return [k, [...v as string[]].sort()];
