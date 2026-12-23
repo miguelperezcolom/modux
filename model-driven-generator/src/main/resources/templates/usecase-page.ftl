@@ -4,6 +4,7 @@
 <#assign ucClass = usecase.className>
 <#function isGrid field><#return !(field.basicType?? && field.basicType) && (field.type!"") == "array" && field.modelId?? && gridClasses?? && gridClasses[field.modelId]??></#function>
 <#assign hasGrids = false>
+<#assign parts = heldParts!{}>
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field><#if isGrid(field)><#assign hasGrids = true></#if></#list>
 </#if>
@@ -17,7 +18,8 @@
 </#if>
 package ${project.packageName}.${module.slug}.infra.in.ui.pages.${ucSlug};
 
-<#if hasGrids>
+<#assign writesJson = hasGrids || parts?has_content>
+<#if writesJson>
 import com.fasterxml.jackson.databind.ObjectMapper;
 </#if>
 import ${project.packageName}.${module.slug}.application.usecases.${ucSlug}.${ucClass}Command;
@@ -49,7 +51,7 @@ import io.mateu.uidl.data.ButtonStyle;
 import io.mateu.uidl.data.FieldStereotype;
 import io.mateu.uidl.data.Message;
 import io.mateu.uidl.data.State;
-<#if hasGrids>
+<#if writesJson>
 import lombok.SneakyThrows;
 </#if>
 import lombok.RequiredArgsConstructor;
@@ -138,8 +140,16 @@ ${req}    ${lbl}${field.name?cap_first}Option ${field.name};
 ${req}    ${lbl}@InlineEditing
     @Stereotype(FieldStereotype.grid)
     List<${gridClasses[field.modelId]}> ${field.name} = new ArrayList<>();
+<#elseif parts[field.name]??>
+<#list parts[field.name] as part>
+    @Label(${part.label})
+    ${part.javaType} ${part.field};
+</#list>
+<#elseif field.holds!false>
+${req}    ${lbl}@Stereotype(FieldStereotype.textarea)
+    String ${field.name};
 <#else>
-${req}    ${lbl}String ${field.name}Id;
+${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 </#list>
 <#else>
@@ -173,12 +183,12 @@ ${req}    ${lbl}String ${field.name}Id;
 </#list>
 
     private final ${ucClass}UseCase useCase;
-<#if hasGrids>
+<#if writesJson>
     private final ObjectMapper objectMapper;
 </#if>
 
     @Button(buttonStyle = ButtonStyle.primary)
-<#if hasGrids>
+<#if writesJson>
     @SneakyThrows
 </#if>
     public Object ${usecase.className?uncap_first}() {
@@ -212,7 +222,7 @@ ${req}    ${lbl}String ${field.name}Id;
         }
 </#if>
 </#if>
-<#assign args><#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.basicType?? && field.basicType>${field.name}<#elseif enumOptions?? && enumOptions[field.name]??>${field.name} != null ? ${field.name}.name() : null<#elseif isGrid(field)>objectMapper.writeValueAsString(${field.name})<#else>${field.name}Id</#if><#sep>, </#sep></#list><#else>id</#if></#assign>
+<#assign args><#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.basicType?? && field.basicType>${field.name}<#elseif enumOptions?? && enumOptions[field.name]??>${field.name} != null ? ${field.name}.name() : null<#elseif isGrid(field)>objectMapper.writeValueAsString(${field.name})<#elseif parts[field.name]??>whole(<#list parts[field.name] as part>"${part.name}", ${part.field}<#sep>, </#sep></#list>)<#else>${field.name}<#if !(field.holds!false)>Id</#if></#if><#sep>, </#sep></#list><#else>id</#if></#assign>
 <#if outputModel??>
         ${ucClass}Result result = useCase.handle(new ${ucClass}Command(${args}));
 <#list outputGrids as f>
@@ -224,12 +234,26 @@ ${req}    ${lbl}String ${field.name}Id;
 </#list>
 <#assign renderedNames = outputRendered?map(f -> f.name)>
 <#assign scalarOut = (outputModel.fields![])?filter(f -> !isGrid(f) && !renderedNames?seq_contains(f.name))>
-        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${usecase.title!usecase.className}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${(f.label?? && f.label?has_content)?then(f.label, f.name?cap_first)}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
+        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${usecase.title!usecase.className}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${(f.label?? && f.label?has_content)?then(f.label, f.name?cap_first)}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
 <#else>
         useCase.handle(new ${ucClass}Command(${args}));
         resultado = "${usecase.name} <#if uiEs>ejecutado<#else>done</#if>";
 </#if>
         return List.of(new Message("${usecase.title!usecase.className}: <#if uiEs>hecho<#else>done</#if>"), new State(this));
     }
+<#if parts?has_content>
+
+    /** What was typed field by field, as the JSON the command takes; null when nothing was. */
+    @SneakyThrows
+    private String whole(Object... namesAndValues) {
+        var whole = new java.util.LinkedHashMap<String, Object>();
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            var value = namesAndValues[i + 1];
+            if (value == null || value instanceof String text && text.isBlank()) continue;
+            whole.put((String) namesAndValues[i], value instanceof java.time.temporal.Temporal ? value.toString() : value);
+        }
+        return whole.isEmpty() ? null : objectMapper.writeValueAsString(whole);
+    }
+</#if>
 
 }

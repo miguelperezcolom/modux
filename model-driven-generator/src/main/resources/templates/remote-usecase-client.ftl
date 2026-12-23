@@ -6,7 +6,7 @@ package ${project.packageName}.${module.slug}.application.out.remote;
  */
 public interface ${remote.className}Client {
 
-    record Request(<#list remote.request as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {}
+    record Request(<#list remote.request as f><#if f.raw!false>@com.fasterxml.jackson.annotation.JsonRawValue </#if>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {}
 
 <#if remote.hasResponse>
     /**
@@ -15,7 +15,7 @@ public interface ${remote.className}Client {
      * <p>{@code ${f.name}}: ${f.shape}.
 </#if></#list>
      */
-    record Response(<#list remote.response as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {}
+    record Response(<#list remote.response as f><#if f.structured!false>@tools.jackson.databind.annotation.JsonDeserialize(using = ${project.packageName}.${module.slug}.application.usecases.LenientJsonText.class) </#if>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {}
 
     Response call(Request request);
 <#else>

@@ -80,6 +80,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import io.mateu.modux.modeldrivengenerator.domain.shared.Json;
 import static io.mateu.modux.modeldrivengenerator.domain.shared.Json.*;
 
 @Service
@@ -1434,6 +1435,12 @@ public class GenerateCodeUseCase {
                         + "/" + aggregate.name() + "CrudOrchestrator.java");
         var viewModel = aggregateModel(project, service, boundedContext, aggregate);
         viewModel.put("lookups", lookupsOf(project, service, boundedContext, aggregate.modelId()));
+        // a whole model inside is typed part by part (one shown by a feature switch stays one field)
+        var parts = heldParts(aggregate.modelId());
+        for (var f : (List<?>) ((Map<?, ?>) viewModel.get("aggregate")).get("fields")) {
+            if (f instanceof Map<?, ?> fm && (fm.containsKey("visibleWhenJava") || fm.containsKey("requiredWhenJava"))) parts.remove(fm.get("name"));
+        }
+        viewModel.put("heldParts", parts);
         // a list of value objects is edited as an inline grid: one row class per listed model
         for (var f : (List<?>) ((Map<?, ?>) viewModel.get("aggregate")).get("fields")) {
             if (f instanceof Map<?, ?> fm && fm.get("gridClass") instanceof String gridClass) {
@@ -1540,7 +1547,7 @@ public class GenerateCodeUseCase {
             model.put("outputModel", outputModel != null ? fromJson(toJson(outputModel)) : null);
         }
 
-        if (fieldsOf(useCase.inputModelId()).stream().anyMatch(f -> f.type() == FieldDataType.array)) {
+        if (fieldsOf(useCase.inputModelId()).stream().anyMatch(f -> f.type() == FieldDataType.array || holds(f))) {
             generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
         }
         createFile(boundedContextDir, model, "usecase-command.ftl",
@@ -1570,6 +1577,10 @@ public class GenerateCodeUseCase {
                 if (!"CallRemoteUseCase".equals(st.get("type")) || !(st.get("remote") instanceof Map<?, ?> remote)) continue;
                 Map<String, Object> clientModel = buildBaseModel(project, service, boundedContext);
                 clientModel.put("remote", remote);
+                if (remote.get("response") instanceof List<?> answered
+                        && answered.stream().anyMatch(f -> Boolean.TRUE.equals(((Map<?, ?>) f).get("structured")))) {
+                    generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
+                }
                 createFile(boundedContextDir, clientModel, "remote-usecase-client.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/application/out/remote/" + remote.get("className") + "Client.java");
                 createFile(boundedContextDir, clientModel, "remote-usecase-rest-client.ftl",
@@ -1630,6 +1641,7 @@ public class GenerateCodeUseCase {
                     .forEach(lookups::putIfAbsent);
             model.put("lookups", lookups);
             model.put("enumOptions", enumOptionsOf(useCase));
+            model.put("heldParts", heldParts(useCase.inputModelId()));
 
             var templateFile = pageTemplateFile(useCase);
             if (templateFile != null) {
@@ -2192,7 +2204,10 @@ public class GenerateCodeUseCase {
         // What the pipeline has at hand, newest last: the command, then what each mapping, gateway
         // call or remote call produced. A later step takes its inputs from here, by model and name.
         var values = new java.util.ArrayList<PipelineValue>();
-        values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames)));
+        values.add(new PipelineValue("command", useCase.inputModelId(), List.copyOf(commandFieldNames),
+                referenceReads("command", useCase.inputModelId())));
+        var command = values.getFirst();
+        var result = new PipelineValue("result", useCase.outputModelId(), resultFieldNames, referenceReads("result", useCase.outputModelId()));
         // events are resolved once every step's final shape is known (which ones became hooks)
         var publishSteps = new java.util.ArrayList<PendingPublish>();
         // The domain events an aggregate operation registered (its PublishDomainEvent steps), by
@@ -2275,10 +2290,7 @@ public class GenerateCodeUseCase {
                                 continue;
                             }
                             if (!commandFieldNames.contains(name)) { complete = false; break; }
-                            var basic = Boolean.TRUE.equals(fm.get("basicType"));
-                            var suffixed = !basic && (fm.get("enumId") == null || fm.get("enumId").toString().isBlank())
-                                    && !"array".equals(fm.get("type"));
-                            inputArgs.add("command." + name + (suffixed ? "Id" : "") + "()");
+                            inputArgs.add(command.read(name));
                         }
                     }
                     if (complete) {
@@ -2487,9 +2499,9 @@ public class GenerateCodeUseCase {
                     var n = (String) am.get("name");
                     if (fromResult && resultFieldNames.contains(n)) {
                         am.put("matched", true);
-                        am.put("expr", "result." + n + "()");
+                        am.put("expr", result.read(n));
                     } else if (commandFieldNames.contains(n)) {
-                        am.put("expr", "command." + n + "()");
+                        am.put("expr", command.read(n));
                     } else if (exprFor(pending.values(), null, n) != null) {
                         am.put("matched", true);
                         am.put("expr", exprFor(pending.values(), null, n));
@@ -2505,7 +2517,7 @@ public class GenerateCodeUseCase {
             if (idField.isPresent() && !stepMap.containsKey("aggregateIdExpr")) {
                 var n = idField.get();
                 stepMap.put("aggregateIdExpr",
-                        (fromResult && resultFieldNames.contains(n) ? "result." : "command.") + n + "()");
+                        (fromResult && resultFieldNames.contains(n) ? result : command).read(n));
             }
         }
 
@@ -3296,12 +3308,14 @@ public class GenerateCodeUseCase {
         }
         var className = toTypeName(callee.name());
         var request = new java.util.ArrayList<Map<String, Object>>();
+        var commandReads = repository.findById(callerId, UseCaseEntity.class)
+                .map(caller -> referenceReads("command", caller.inputModelId())).orElse(Map.of());
         fieldsOf(callee.inputModelId()).forEach(f -> request.add(Map.of(
-                "name", f.name(), "javaType", javaTypeOf(f),
-                "expr", commandFieldNames.contains(f.name()) ? "command." + f.name() + "()" : "null")));
+                "name", wireName(f), "javaType", javaTypeOf(f), "raw", holds(f),
+                "expr", commandFieldNames.contains(f.name()) ? commandReads.getOrDefault(f.name(), "command." + JavaNames.safe(f.name()) + "()") : "null")));
         var response = new java.util.ArrayList<Map<String, Object>>();
-        fieldsOf(callee.outputModelId()).forEach(f -> response.add(Map.of("name", f.name(), "javaType", javaTypeOf(f),
-                "shape", jsonListShape(f))));
+        fieldsOf(callee.outputModelId()).forEach(f -> response.add(Map.of("name", wireName(f), "javaType", javaTypeOf(f),
+                "shape", jsonListShape(f), "structured", isStructured(f))));
         var apiVersion = callee.apiVersion() != null && !callee.apiVersion().isBlank() ? callee.apiVersion() : "v1";
         if (!apiVersion.startsWith("v")) apiVersion = "v" + apiVersion;
         var svcSlug = serviceName(calleeService).toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
@@ -3475,11 +3489,13 @@ public class GenerateCodeUseCase {
         var className = toTypeName(system.name()) + capitalize(toTypeName(target.name()));
         var request = new java.util.ArrayList<Map<String, Object>>();
         var inputModelId = target.inputModelId() != null && !target.inputModelId().isBlank() ? target.inputModelId() : caller.inputModelId();
+        var commandReads = referenceReads("command", caller.inputModelId());
         fieldsOf(inputModelId).forEach(f -> request.add(Map.of(
-                "name", f.name(), "javaType", javaTypeOf(f),
-                "expr", commandFieldNames.contains(f.name()) ? "command." + f.name() + "()" : "null")));
+                "name", wireName(f), "javaType", javaTypeOf(f), "raw", isStructured(f),
+                "expr", commandFieldNames.contains(f.name()) ? commandReads.getOrDefault(f.name(), "command." + JavaNames.safe(f.name()) + "()") : "null")));
         var response = new java.util.ArrayList<Map<String, Object>>();
-        fieldsOf(target.outputModelId()).forEach(f -> response.add(Map.of("name", f.name(), "javaType", javaTypeOf(f))));
+        fieldsOf(target.outputModelId()).forEach(f -> response.add(Map.of("name", wireName(f), "javaType", javaTypeOf(f),
+                "structured", isStructured(f))));
         Map<String, Object> remote = new HashMap<>();
         remote.put("className", className);
         remote.put("var", uncapitalize(className));
@@ -3567,7 +3583,7 @@ public class GenerateCodeUseCase {
         var args = new java.util.ArrayList<String>();
         for (var f : fieldsOf(aggregate.modelId())) {
             if ("id".equals(f.name())) continue;
-            var expr = f.basicType() ? exprFor(values, null, f.name()) : sameList(aggregate, f, values);
+            var expr = f.basicType() ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
@@ -3579,11 +3595,11 @@ public class GenerateCodeUseCase {
         return creation;
     }
 
-    /** A list of the same things in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
-    private String sameList(AggregateEntity aggregate, ModelFieldEntity f, List<PipelineValue> values) {
-        if (f.type() != FieldDataType.array || f.modelId() == null || childEntityOf(aggregate, f).isPresent()) return null;
+    /** A list of the same things, or the same thing held, in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
+    private String same(AggregateEntity aggregate, ModelFieldEntity f, List<PipelineValue> values) {
+        if (f.type() != FieldDataType.array && !holds(f) || f.modelId() == null || childEntityOf(aggregate, f).isPresent()) return null;
         return values.stream().filter(v -> "command".equals(v.var()) && fieldsOf(v.modelId()).stream().anyMatch(c -> f.name().equals(c.name())
-                && c.type() == FieldDataType.array && f.modelId().equals(c.modelId()))).findFirst().map(v -> v.read(f.name())).orElse(null);
+                && c.type() == f.type() && f.modelId().equals(c.modelId()))).findFirst().map(v -> v.read(f.name())).orElse(null);
     }
 
     /**
@@ -3747,8 +3763,11 @@ public class GenerateCodeUseCase {
 
     private void addRemoteValue(List<PipelineValue> values, Map<String, Object> remote, String outputModelId) {
         if (!Boolean.TRUE.equals(remote.get("hasResponse")) || !(remote.get("response") instanceof List<?> response)) return;
-        var names = response.stream().map(r -> String.valueOf(((Map<?, ?>) r).get("name"))).toList();
-        values.add(new PipelineValue((String) remote.get("var"), outputModelId, names));
+        var var = (String) remote.get("var");
+        var reads = referenceReads(var, outputModelId);
+        var names = new ArrayList<>(response.stream().map(r -> String.valueOf(((Map<?, ?>) r).get("name"))).toList());
+        names.addAll(reads.keySet());
+        values.add(new PipelineValue(var, outputModelId, names, reads));
     }
 
     /**
@@ -5829,7 +5848,7 @@ public class GenerateCodeUseCase {
                         : f.holdsContent() ? "varchar(" + ContentSupport.REFERENCE_LENGTH + ")"
                         : maxLength != null ? "varchar(" + maxLength + ")"
                         : f.basicType() ? sqlTypeForPrimitive(mapFieldDataType(f.type()))
-                        : jsonList ? "text" : "varchar(255)";
+                        : jsonList || holds(f) ? "text" : valueObjectColumn(f);
                 columns.add(column(snakeCase("col_" + f.name()), type, false));
             }
         }
@@ -5869,6 +5888,15 @@ public class GenerateCodeUseCase {
         table.put("columns", columns);
         table.put("sequence", aggregate.name().toLowerCase() + "_event_sequence");
         return table;
+    }
+
+    /** A value object is kept as its one value, or as JSON when it has several. */
+    private String valueObjectColumn(ModelFieldEntity f) {
+        var valueObject = blank(f.valueObjectId()) || !blank(f.enumId()) ? null
+                : repository.findById(f.valueObjectId(), ValueObjectEntity.class).orElse(null);
+        if (valueObject == null) return "varchar(255)";
+        var single = singleValueType(valueObject);
+        return single == null ? "text" : sqlTypeForPrimitive(mapFieldDataType(single));
     }
 
     private Map<String, Object> readModelTable(ReadModelEntity readModel) {
@@ -6797,7 +6825,7 @@ public class GenerateCodeUseCase {
         for (var service : withApis) {
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
                             io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
-                                    .openApi(inventory, service, models))),
+                                    .openApi(inventory, service, models, this::holds))),
                     "workflow-definition-json.ftl", "docs/openapi/" + service + ".openapi.yaml");
         }
         createDir(project.outputPath(), "docs/backstage");
@@ -7266,15 +7294,15 @@ public class GenerateCodeUseCase {
                     var path = useCase.restPath() != null && !useCase.restPath().isBlank() ? useCase.restPath()
                             : "/" + useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "-");
                     var fields = useCase.inputModelId() == null || useCase.inputModelId().isBlank() ? List.of("id")
-                            : fieldsOf(useCase.inputModelId()).stream().map(ModelFieldEntity::name).toList();
+                            : fieldsOf(useCase.inputModelId()).stream().map(this::wireName).toList();
                     var outputs = useCase.outputModelId() == null || useCase.outputModelId().isBlank() ? List.<String>of()
-                            : fieldsOf(useCase.outputModelId()).stream().map(ModelFieldEntity::name).toList();
+                            : fieldsOf(useCase.outputModelId()).stream().map(this::wireName).toList();
                     return new io.mateu.modux.modeldrivengenerator.application.usecases.workflow
                             .EventConductorWorkflowDefinition.UseCaseCall(slug, "/" + apiVersion + path, fields, outputs);
                 },
                 eventName -> eventNamed(eventName).map(DomainEventEntity::modelId)
                         .or(() -> integrationEventNamed(eventName).map(IntegrationEventEntity::payloadModelId))
-                        .map(model -> fieldsOf(model).stream().map(ModelFieldEntity::name).toList())
+                        .map(model -> fieldsOf(model).stream().map(this::wireName).toList())
                         .orElse(List.of()),
                 roleId -> repository.findById(roleId, RoleEntity.class).map(RoleEntity::name).orElse(roleId),
                 // a step an agent does: the agent as Baton publishes it (only with an output model can
@@ -8554,6 +8582,82 @@ public class GenerateCodeUseCase {
 
     /** A model as the templates read it, each field with the jakarta annotations of its validations (X-13). */
     @SuppressWarnings("unchecked")
+    /**
+     * Whether a field has a whole model inside (an address, an amount with its tax), and is kept as its
+     * JSON text under its own name. The model of an aggregate is another thing with a life of its own:
+     * the field is a reference to it, and is called {@code …Id}.
+     */
+    private boolean holds(ModelFieldEntity f) {
+        return !f.basicType() && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection()) && blank(f.enumId())
+                && blank(f.valueObjectId()) && blank(f.entityId()) && blank(f.referenceAggregateId()) && holdsModel(f.modelId());
+    }
+
+    /**
+     * The fields a form asks for instead of a whole model inside its input: {@code destino} is typed as
+     * {@code destinoCalle} and {@code destinoCiudad}. One with something deeper in it is typed as JSON.
+     */
+    private Map<String, Object> heldParts(String inputModelId) {
+        var parts = new HashMap<String, Object>();
+        for (var f : fieldsOf(inputModelId)) {
+            if (!holds(f)) continue;
+            var inside = fieldsOf(f.modelId());
+            if (inside.isEmpty() || inside.stream().anyMatch(p -> p.type() == FieldDataType.array || !p.basicType() && blank(p.enumId()))) continue;
+            var label = blank(f.label()) ? capitalize(f.name()) : f.label();
+            parts.put(f.name(), inside.stream().map(p -> Map.of("name", p.name(), "javaType", javaTypeOf(p),
+                    "read", switch (javaTypeOf(p)) {
+                        case "String" -> "text -> text";
+                        case "java.math.BigDecimal" -> "java.math.BigDecimal::new";
+                        case "Integer", "Boolean" -> javaTypeOf(p) + "::valueOf";
+                        default -> javaTypeOf(p) + "::parse";
+                    },
+                    "field", JavaNames.safe(f.name() + capitalize(p.name())),
+                    "label", javaStringLiteral(label + ": " + (blank(p.label()) ? p.name() : p.label())))).toList());
+        }
+        return parts;
+    }
+
+    /** A list or a model inside: JSON kept as text. */
+    private boolean isStructured(ModelFieldEntity f) {
+        return f.type() == FieldDataType.array || holds(f);
+    }
+
+    /** The name a field has in the generated records and on the wire: a reference is its id. */
+    private String wireName(ModelFieldEntity f) {
+        return f.basicType() || f.type() == FieldDataType.array || !blank(f.enumId()) || holds(f) ? f.name() : f.name() + "Id";
+    }
+
+    /** How the references of a record are read: {@code command.clienteId()} for the field {@code cliente}. */
+    private Map<String, String> referenceReads(String var, String modelId) {
+        var reads = new HashMap<String, String>();
+        fieldsOf(modelId).stream().filter(f -> !wireName(f).equals(f.name()))
+                .forEach(f -> reads.put(f.name(), var + "." + JavaNames.safe(wireName(f)) + "()"));
+        return reads;
+    }
+
+    private boolean holdsModel(String modelId) {
+        return !blank(modelId) && repository.findById(modelId, ModelEntity.class).isPresent()
+                && repository.findAllOfType(AggregateEntity.class).stream().noneMatch(a -> modelId.equals(a.modelId()));
+    }
+
+    /** An element as the templates see it: a field with a whole model inside says so ({@code holds}). */
+    private Map<String, Object> fromJson(String json) {
+        var map = Json.fromJson(json);
+        markHolding(map);
+        return map;
+    }
+
+    @SuppressWarnings("unchecked")
+    private void markHolding(Object value) {
+        if (value instanceof List<?> items) items.forEach(this::markHolding);
+        if (!(value instanceof Map<?, ?> map)) return;
+        map.values().forEach(this::markHolding);
+        if (!Boolean.FALSE.equals(map.get("basicType")) || "array".equals(map.get("type")) || Boolean.TRUE.equals(map.get("collection"))) return;
+        for (var other : List.of("enumId", "valueObjectId", "entityId", "referenceAggregateId")) {
+            if (map.get(other) instanceof String s && !s.isBlank()) return;
+        }
+        if (map.get("modelId") instanceof String modelId && holdsModel(modelId)) ((Map<String, Object>) map).put("holds", true);
+    }
+
     private Map<String, Object> withConstraints(ModelEntity model) {
         var map = fromJson(toJson(model));
         if (map.get("fields") instanceof List<?> fields && model.fields() != null) {

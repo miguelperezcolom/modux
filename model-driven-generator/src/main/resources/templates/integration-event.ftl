@@ -11,7 +11,7 @@
 </#list>
 </#if>
 <#macro javaType field><#local ft = field.type!"string"><#if field.basicType!false><#if ft == "integer">Integer<#elseif ft == "number" || ft == "money">BigDecimal<#elseif ft == "bool">Boolean<#elseif ft == "date">LocalDate<#elseif ft == "time">LocalTime<#elseif ft == "dateTime">LocalDateTime<#else>String</#if><#else>String</#if></#macro>
-<#function fieldName field><#if (field.basicType!false) || (field.enumId?? && field.enumId?has_content) || (field.type!"") == "array"><#return field.name><#else><#return field.name + "Id"></#if></#function>
+<#function fieldName field><#if (field.basicType!false) || (field.enumId?? && field.enumId?has_content) || (field.type!"") == "array" || (field.holds!false)><#return field.name><#else><#return field.name + "Id"></#if></#function>
 package ${project.packageName}.${module.slug}.application.out.integration;
 
 <#if hasDate>import java.time.LocalDate;

@@ -43,8 +43,8 @@ public record ${usecase.className}Result(
     <#else>
     String ${field.name}<#sep>,</#sep>
     </#if>
-<#elseif field.type?? && field.type == "array">
-    /** JSON array of ${field.modelId!'?'} items. */
+<#elseif (field.type!"") == "array" || (field.holds!false)>
+    /** JSON<#if field.holds!false>: a ${field.modelId}<#else> array of ${field.modelId!'?'} items</#if>. */
     String ${field.name}<#sep>,</#sep>
 <#else>
     String ${field.name}<#if !(field.enumId?has_content)>Id</#if><#sep>,</#sep>

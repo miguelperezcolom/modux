@@ -1,5 +1,5 @@
 <#function schemaType t><#if t == "integer"><#return "integer"><#elseif t == "number" || t == "money"><#return "number"><#elseif t == "bool"><#return "boolean"><#elseif t == "array"><#return "array"><#else><#return "string"></#if></#function>
-<#function mcpArg f><#if f.basicType?? && f.basicType><#if f.type == "integer"><#return 'toInteger(args.get("' + f.name + '"))'><#elseif f.type == "number" || f.type == "money"><#return 'toBigDecimal(args.get("' + f.name + '"))'><#elseif f.type == "bool"><#return 'toBoolean(args.get("' + f.name + '"))'><#elseif f.type == "date"><#return 'toLocalDate(args.get("' + f.name + '"))'><#elseif f.type == "time"><#return 'toLocalTime(args.get("' + f.name + '"))'><#elseif f.type == "dateTime"><#return 'toLocalDateTime(args.get("' + f.name + '"))'><#else><#return 'text(args.get("' + f.name + '"))'></#if><#elseif (f.type!"") == "array"><#return 'jsonText(args.get("' + f.name + '"))'><#else><#return 'text(args.get("' + f.name + 'Id"))'></#if></#function>
+<#function mcpArg f><#if f.basicType?? && f.basicType><#if f.type == "integer"><#return 'toInteger(args.get("' + f.name + '"))'><#elseif f.type == "number" || f.type == "money"><#return 'toBigDecimal(args.get("' + f.name + '"))'><#elseif f.type == "bool"><#return 'toBoolean(args.get("' + f.name + '"))'><#elseif f.type == "date"><#return 'toLocalDate(args.get("' + f.name + '"))'><#elseif f.type == "time"><#return 'toLocalTime(args.get("' + f.name + '"))'><#elseif f.type == "dateTime"><#return 'toLocalDateTime(args.get("' + f.name + '"))'><#else><#return 'text(args.get("' + f.name + '"))'></#if><#elseif (f.type!"") == "array" || (f.holds!false)><#return 'jsonText(args.get("' + f.name + '"))'><#else><#return 'text(args.get("' + f.name + 'Id"))'></#if></#function>
 package ${project.packageName}.${module.slug}.infra.in.mcp;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -78,7 +78,7 @@ public class McpServer {
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.ofEntries(<#if item.inputModel?? && item.inputModel.fields?has_content><#list item.inputModel.fields as f>
-                                Map.entry("${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array">Id</#if>", Map.of("type", "${schemaType(f.type!"string")}"<#if f.label?? && f.label?has_content>, "description", "${f.label?j_string}"</#if>))<#sep>,</#sep></#list><#else>
+                                Map.entry("${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.holds!false)>Id</#if>", Map.of("type", "${(f.holds!false)?then("object", schemaType(f.type!"string"))}"<#if f.label?? && f.label?has_content>, "description", "${f.label?j_string}"</#if>))<#sep>,</#sep></#list><#else>
                                 Map.entry("id", Map.of("type", "string"))</#if>
                         ))));
 </#list>

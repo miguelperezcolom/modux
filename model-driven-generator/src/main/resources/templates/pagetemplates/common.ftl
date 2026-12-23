@@ -17,7 +17,7 @@
 <#-- The name the command gives an input field (a reference to another element is «…Id»). -->
 <#function commandName field>
 <#if (field.basicType?? && field.basicType) || (field.enumId?? && field.enumId?has_content) || (field.type!"") == "array"><#return field.name></#if>
-<#return field.name + "Id">
+<#return field.name + (field.holds!false)?then("", "Id")>
 </#function>
 <#-- The command built from fields that hold the input, prefixed (e.g. «filters.»), or with nothing. -->
 <#function commandArgs prefix>

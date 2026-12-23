@@ -1,4 +1,4 @@
-<#assign lists = ((payloadModel.fields)![])?filter(f -> (f.type!"") == "array")>
+<#assign lists = ((payloadModel.fields)![])?filter(f -> (f.type!"") == "array" || (f.holds!false))>
 package ${project.packageName}.${module.slug}.infra.out.integration;
 
 import ${project.packageName}.${module.slug}.application.out.integration.${className};
@@ -42,14 +42,14 @@ public class ${className}KafkaPublisher implements ${className}Publisher {
 </#if>
 <#if lists?has_content>
 
-    /** The event as it travels: a list is kept here as JSON text, and is sent as the list it is. */
+    /** The event as it travels: a list, or a model inside, is kept here as JSON text and is sent as what it is. */
     private com.fasterxml.jackson.databind.JsonNode said(${className} event) {
         com.fasterxml.jackson.databind.node.ObjectNode said = objectMapper.valueToTree(event);
         for (var list : java.util.List.of(<#list lists as f>"${f.name}"<#sep>, </#sep></#list>)) {
             if (!said.path(list).isTextual()) continue;
             try {
                 var items = objectMapper.readTree(said.path(list).asText());
-                if (items.isArray()) said.set(list, items);
+                if (items.isContainerNode()) said.set(list, items);
             } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
                 // it is not JSON: it goes as it is
             }

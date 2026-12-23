@@ -5,7 +5,8 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#macro lookup field><#if lookups?? && lookups[field.name]??><#assign sup = lookups[field.name].suppliers>@io.mateu.uidl.annotations.Lookup(search = ${sup}IdOptionsSupplier.class, label = ${sup}IdLabelSupplier.class)</#if></#macro>
 <#function isGrid field><#return (field.primitiveType!"") == "json" && field.gridClass??></#function>
 <#assign hasGrids = false><#list safeFields as field><#if isGrid(field)><#assign hasGrids = true></#if></#list>
-<#macro commandArg field><#if isGrid(field)>toJson(${field.name})<#elseif field.isEnum>${field.name} != null ? ${field.name}.name() : null<#else>${field.name}<#if field.type == "Entity">Id</#if></#if></#macro>
+<#assign parts = heldParts!{}>
+<#macro commandArg field><#if parts[field.name]??><#if field.mandatory>needed("${((field.label!"")?has_content?then(field.label, field.name))?j_string}", </#if>whole(<#list parts[field.name] as part>"${part.name}", ${part.field}<#sep>, </#sep></#list>)<#if field.mandatory>)</#if><#elseif isGrid(field)>toJson(${field.name})<#elseif field.isEnum>${field.name} != null ? ${field.name}.name() : null<#else>${field.name}<#if field.type == "Entity">Id</#if></#if></#macro>
 
 <#if hasGrids>
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -80,6 +81,17 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
 </#if>
 
 <#list safeFields as field>
+    <#if parts[field.name]??>
+    <#list parts[field.name] as part>
+    <#if field.readonly>
+    @ReadOnly
+    </#if>
+    @io.mateu.uidl.annotations.Label(${part.label})
+    ${part.javaType} ${part.field};
+
+    </#list>
+    <#continue>
+    </#if>
     <#if field.readonly>
     @ReadOnly
     </#if>
@@ -139,8 +151,42 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
 </#list>
     final Create${aggregate.name}UseCase create${aggregate.name}UseCase;
     final Update${aggregate.name}UseCase update${aggregate.name}UseCase;
+<#if hasGrids || parts?has_content>
+    final com.fasterxml.jackson.databind.ObjectMapper objectMapper;
+</#if>
+<#if parts?has_content>
+
+    /** What was typed field by field, as the JSON the command takes; null when nothing was. */
+    private String whole(Object... namesAndValues) {
+        var whole = new java.util.LinkedHashMap<String, Object>();
+        for (int i = 0; i < namesAndValues.length; i += 2) {
+            var value = namesAndValues[i + 1];
+            if (value == null || value instanceof String text && text.isBlank()) continue;
+            whole.put((String) namesAndValues[i], value instanceof java.time.temporal.Temporal ? value.toString() : value);
+        }
+        return whole.isEmpty() ? null : objectMapper.valueToTree(whole).toString();
+    }
+
+    /** And back: each part of what is stored. */
+    private <T> T part(String json, String name, java.util.function.Function<String, T> read) {
+        if (json == null || json.isBlank()) return null;
+        try {
+            var value = objectMapper.readTree(json).path(name);
+            var text = value.isValueNode() ? value.asText() : value.toString();
+            return value.isMissingNode() || value.isNull() || text.isBlank() ? null : read.apply(text);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+<#if safeFields?filter(f -> f.mandatory && parts[f.name]??)?has_content>
+
+    private static String needed(String what, String value) {
+        if (value == null) throw new IllegalArgumentException("<#if uiEs>Faltan datos obligatorios<#else>Missing required fields</#if>: " + what);
+        return value;
+    }
+</#if>
+</#if>
 <#if hasGrids>
-    final ObjectMapper objectMapper;
 
     private String toJson(List<?> rows) {
         try {
@@ -190,7 +236,11 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
         version = dto.version();
 </#if>
 <#list safeFields as field>
-        <#if isGrid(field)>
+        <#if parts[field.name]??>
+        <#list parts[field.name] as part>
+        ${part.field} = part(dto.${field.name}(), "${part.name}", ${part.read});
+        </#list>
+        <#elseif isGrid(field)>
         ${field.name} = fromJson(dto.${field.name}(), ${field.gridClass}.class);
         <#elseif field.isEnum>
         ${field.name} = dto.${field.name}() != null ? ${enumPackage}${field.name?cap_first}.valueOf(dto.${field.name}()) : null;
@@ -205,7 +255,7 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
 
     @Override
     public String toString() {
-        return id != null ? String.valueOf(<#if safeFields?has_content>${safeFields?first.name}<#else>id</#if>) : "New ${aggregate.name}";
+        return id != null ? String.valueOf(<#if safeFields?has_content && !(parts[safeFields?first.name]??)>${safeFields?first.name}<#else>id</#if>) : "New ${aggregate.name}";
     }
 
 }

@@ -21,7 +21,7 @@ public interface ${operationName?cap_first}${aggregate.name}Operation {
 
 <#if operationInput?? && operationInput.fields?has_content>
     /** What the operation needs to do its job (model «${operationInput.name}»). */
-    record Input(<#list operationInput.fields as f>${jtype(f)} ${f.name}<#if !(f.basicType?? && f.basicType) && !(f.enumId?has_content) && !(f.type?? && f.type == "array")>Id</#if><#sep>, </#sep></#list>) {}
+    record Input(<#list operationInput.fields as f>${jtype(f)} ${f.name}<#if !(f.basicType?? && f.basicType) && !(f.enumId?has_content) && !(f.type?? && f.type == "array") && !(f.holds!false)>Id</#if><#sep>, </#sep></#list>) {}
 
     /**
      * Changes the aggregate through {@code context}, the only door to its state: the aggregate has

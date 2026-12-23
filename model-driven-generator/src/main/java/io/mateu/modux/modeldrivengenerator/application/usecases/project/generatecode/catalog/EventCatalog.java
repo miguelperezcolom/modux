@@ -114,6 +114,12 @@ public final class EventCatalog {
      * without roles is public by the model's decision, and says so with an empty {@code security}.
      */
     public static Map<String, Object> openApi(Inventory inventory, String service, Function<String, ModelEntity> models) {
+        return openApi(inventory, service, models, field -> false);
+    }
+
+    /** The same, knowing which fields hold a whole model ({@code holds}) instead of a reference to it. */
+    public static Map<String, Object> openApi(Inventory inventory, String service, Function<String, ModelEntity> models,
+                                              java.util.function.Predicate<ModelFieldEntity> holds) {
         var contracts = inventory.contracts();
         var contract = contracts.services().get(service);
         var doc = new LinkedHashMap<String, Object>();
@@ -138,7 +144,7 @@ public final class EventCatalog {
             operation.put("tags", List.of(service));
             var input = api.inputModelId() == null ? null : models.apply(api.inputModelId());
             schemas.put(className + "Command", record(input, true, "id", ordered("type", "integer", "format", "int64",
-                    "minimum", Long.MIN_VALUE, "maximum", Long.MAX_VALUE)));
+                    "minimum", Long.MIN_VALUE, "maximum", Long.MAX_VALUE), holds, models, schemas));
             operation.put("requestBody", ordered("required", true, "content",
                     Map.of("application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Command")))));
             var output = api.outputModelId() == null ? null : models.apply(api.outputModelId());
@@ -146,7 +152,7 @@ public final class EventCatalog {
             var ok = new LinkedHashMap<String, Object>();
             ok.put("description", "OK");
             if (output != null) {
-                schemas.put(className + "Result", record(output, false, null, null));
+                schemas.put(className + "Result", record(output, false, null, null, holds, models, schemas));
                 ok.put("content", Map.of("application/json",
                         Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Result"))));
             }
@@ -244,10 +250,12 @@ public final class EventCatalog {
     /**
      * A command or result record as JSON: the fields the generated record has
      * ({@code usecase-command.ftl}, {@code usecase-result.ftl}) — a basic field with its type, a JSON array
-     * as a string, a reference as its id ({@code <field>Id}) — and, for a command, the model's validations.
+     * as a string, a model it holds, a reference as its id ({@code <field>Id}) — and, for a command, the model's validations.
      * Without a model, the record has the one field the template gives it.
      */
-    private static Map<String, Object> record(ModelEntity model, boolean command, String defaultField, Map<String, Object> defaultSchema) {
+    private static Map<String, Object> record(ModelEntity model, boolean command, String defaultField, Map<String, Object> defaultSchema,
+                                              java.util.function.Predicate<ModelFieldEntity> holds, Function<String, ModelEntity> models,
+                                              Map<String, Object> schemas) {
         var properties = new LinkedHashMap<String, Object>();
         var required = new ArrayList<String>();
         var fields = model == null || model.fields() == null ? List.<ModelFieldEntity>of() : model.fields();
@@ -271,6 +279,12 @@ public final class EventCatalog {
             } else if ("array".equals(type)) {
                 property = ordered("type", "string", "description",
                         "A JSON array" + (field.modelId() != null && !field.modelId().isBlank() ? " of " + field.modelId() + " items" : "") + ".");
+            } else if (holds.test(field)) {
+                // it comes as the object it is (or as its JSON text), and is answered as its text
+                var held = models.apply(field.modelId());
+                if (command) schema(held, models, schemas);
+                property = command ? ordered("$ref", "#/components/schemas/" + held.name())
+                        : ordered("type", "string", "description", "A " + held.name() + ", as JSON.", "maxLength", 1_000_000);
             } else {
                 if (field.enumId() == null || field.enumId().isBlank()) name = name + "Id";
                 property = ordered("type", "string");
