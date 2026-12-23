@@ -107,8 +107,8 @@ Each service is a Maven project with one module per bounded context, one that st
 │       │   │   ├── {UseCase}Command.java # What is asked for
 │       │   │   ├── {UseCase}UseCase.java # Its handler, and the way in: handle(command)
 │       │   │   └── {UseCase}Result.java  # What it answers, when it answers something
-│       │   ├── sagas/                    # Processes that span several steps
-│       │   ├── rules/                    # Business rules that can change while it runs
+│       │   ├── sagas/                    # Sagas with hand-written steps; the rest are workflows
+│       │   ├── rules/                    # Business rules: when this holds, do that
 │       │   ├── mappers/                  # Conversions between models
 │       │   ├── query/                    # Reads: {Aggregate}QueryService
 │       │   │   └── dto/                  # What they return: {Aggregate}Dto, {Aggregate}Row
