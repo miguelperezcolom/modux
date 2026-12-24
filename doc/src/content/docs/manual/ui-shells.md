@@ -39,7 +39,7 @@ the default one.
 | **GITHUB_PRIMER** | `mateu-primer` | GitHub Primer (preview in Mateu) |
 | **RED_HAT**, **CUSTOM** | `mateu-vaadin` | Mateu has no renderer for them: the shell falls back to Vaadin |
 
-Generated projects use the Mateu release modux pins (3.3.0), from Maven Central.
+Generated projects use the Mateu release modux pins (3.3.3), from Maven Central.
 
 ### Density
 

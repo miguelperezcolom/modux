@@ -13,7 +13,7 @@ import java.util.Map;
 public final class GeneratedDependencies {
 
     /** Mateu: the UI layer of the generated services and shells ({@code io.mateu:mateu-*}). */
-    public static final String MATEU_VERSION = "3.3.0";
+    public static final String MATEU_VERSION = "3.3.3";
 
     /** EventConductor: the DDD base types and the workflow runtime ({@code io.mateu.workflow:*}). */
     public static final String EVENTCONDUCTOR_VERSION = "2.55.0";
