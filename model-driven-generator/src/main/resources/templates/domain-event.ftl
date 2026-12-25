@@ -19,8 +19,8 @@ package ${project.packageName}.${module.slug}.domain.events;
 </#if><#if hasBigDecimal>import java.math.BigDecimal;
 </#if>
 /**
- * Domain event ${event.name}. Carries its schema version so consumers can detect and upcast
- * older payloads (see ${event.name}EventUpcaster when the version is greater than 1).
+ * Domain event ${javaComment(event.name)}. Carries its schema version so consumers can detect and upcast
+ * older payloads (see ${javaComment(event.name)}EventUpcaster when the version is greater than 1).
  */
 public record ${event.name}Event(
         int schemaVersion,
@@ -31,7 +31,7 @@ public record ${event.name}Event(
 </#if>
 ) {
 
-    /** The schema version this service currently emits for ${event.name}. */
+    /** The schema version this service currently emits for ${javaComment(event.name)}. */
     public static final int CURRENT_SCHEMA_VERSION = ${schemaVersion};
 
     /** Convenience constructor that stamps the current schema version. */

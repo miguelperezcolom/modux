@@ -40,6 +40,10 @@ import org.springframework.stereotype.Service;
 @Scope("prototype")
 @RequiredArgsConstructor
 <#assign conditioned = safeFields?filter(f -> f.visibleWhenJava?? || f.requiredWhenJava??)>
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (aggregate.queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?has_content>, io.mateu.uidl.interfaces.RuleSupplier</#if> {
 <#if conditioned?has_content>
 
@@ -102,7 +106,7 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
     ${constraint}
     </#list>
     <#if field.label?has_content>
-    @io.mateu.uidl.annotations.Label("${field.label}")
+    @io.mateu.uidl.annotations.Label("${jstr(field.label)}")
     </#if>
     <#if isGrid(field)>
     @InlineEditing
@@ -255,7 +259,7 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
 
     @Override
     public String toString() {
-        return id != null ? String.valueOf(<#if safeFields?has_content && !(parts[safeFields?first.name]??)>${safeFields?first.name}<#else>id</#if>) : "New ${aggregate.name}";
+        return id != null ? String.valueOf(<#if safeFields?has_content && !(parts[safeFields?first.name]??)>${safeFields?first.name}<#else>id</#if>) : "New ${jstr(aggregate.name)}";
     }
 
 }

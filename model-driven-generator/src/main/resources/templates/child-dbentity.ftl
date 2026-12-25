@@ -21,13 +21,13 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 /**
- * One row of ${aggregate.name}'s «${child.field}» collection: a child table with a foreign key to
- * ${aggregate.tableName}, written and deleted with its aggregate (${aggregate.name}Entity owns the
- * rows) and queried on its own by ${child.name}DBQueryService. The domain, the commands and the form
+ * One row of ${javaComment(aggregate.name)}'s «${javaComment(child.field)}» collection: a child table with a foreign key to
+ * ${javaComment(aggregate.tableName)}, written and deleted with its aggregate (${javaComment(aggregate.name)}Entity owns the
+ * rows) and queried on its own by ${javaComment(child.name)}DBQueryService. The domain, the commands and the form
  * see the collection as JSON; {@link #fromJson} and {@link #toJson} convert between the two.
  */
 @Entity
-@Table(name = "${child.table}")
+@Table(name = "${jstr(child.table)}")
 @NoArgsConstructor
 @Getter
 @Setter
@@ -40,23 +40,23 @@ public class ${child.className} {
             .build();
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${child.table}_seq_gen")
-    @SequenceGenerator(name = "${child.table}_seq_gen", sequenceName = "${child.table}_sequence", allocationSize = 1)
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${jstr(child.table)}_seq_gen")
+    @SequenceGenerator(name = "${jstr(child.table)}_seq_gen", sequenceName = "${jstr(child.table)}_sequence", allocationSize = 1)
     @JsonIgnore
     Long id;
 
-    /** The aggregate the row belongs to (written by ${aggregate.name}Entity's join column). */
+    /** The aggregate the row belongs to (written by ${javaComment(aggregate.name)}Entity's join column). */
     @Column(name = "parent_id", insertable = false, updatable = false)
     @JsonIgnore
     Long parentId;
 
-    /** The row's position in the collection (written by ${aggregate.name}Entity's order column). */
+    /** The row's position in the collection (written by ${javaComment(aggregate.name)}Entity's order column). */
     @Column(name = "line_no", insertable = false, updatable = false)
     @JsonIgnore
     Integer lineNo;
 
 <#list child.columns as c>
-    @Column(name = "${c.columnName}")
+    @Column(name = "${jstr(c.columnName)}")
     ${c.javaType} ${c.name};
 
 </#list>
@@ -67,7 +67,7 @@ public class ${child.className} {
             return new ArrayList<>(JSON.readValue(json,
                     JSON.getTypeFactory().constructCollectionType(List.class, ${child.className}.class)));
         } catch (Exception e) {
-            throw new IllegalArgumentException("Invalid ${child.field} rows: " + e.getMessage(), e);
+            throw new IllegalArgumentException("Invalid ${jstr(child.field)} rows: " + e.getMessage(), e);
         }
     }
 
@@ -76,7 +76,7 @@ public class ${child.className} {
         try {
             return JSON.writeValueAsString(rows != null ? rows : List.of());
         } catch (Exception e) {
-            throw new IllegalStateException("Cannot write the ${child.field} rows", e);
+            throw new IllegalStateException("Cannot write the ${jstr(child.field)} rows", e);
         }
     }
 }

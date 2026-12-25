@@ -28,8 +28,16 @@ export class ModuxEditorConnected extends LitElement {
 
   private sessionToken(): Promise<string | undefined> {
     if (this.token) return Promise.resolve(this.token);
+    const given = operatorToken();
+    if (given) return Promise.resolve(given);
     this._tokenPromise ??= fetch(`${this.base}/session`)
-      .then(async (r) => (r.ok ? ((await r.json()) as { token?: string }).token : undefined))
+      .then(async (r) => {
+        if (r.ok) return ((await r.json()) as { token?: string }).token;
+        // a server reachable beyond loopback never hands its token out: the operator gave it to
+        // the people who use it, and they enter it once per tab
+        if (r.status === 404) return askForOperatorToken();
+        return undefined;
+      })
       .catch(() => undefined)
       .then((t) => {
         if (!t) this._tokenPromise = undefined; // retry on the next call
@@ -43,7 +51,13 @@ export class ModuxEditorConnected extends LitElement {
     const token = await this.sessionToken();
     const headers = new Headers(init.headers);
     if (token) headers.set('X-Modux-Token', token);
-    return fetch(`${this.base}${path}`, { ...init, headers });
+    const response = await fetch(`${this.base}${path}`, { ...init, headers });
+    if (response.status === 401 && !this.token) {
+      // a mistyped or rotated token: forget it, so the next call asks again
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* no storage */ }
+      this._tokenPromise = undefined;
+    }
+    return response;
   }
 
   readonly _i18n = new LanguageController(this, { root: true });
@@ -357,5 +371,38 @@ export class ModuxEditorConnected extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     'modux-editor-connected': ModuxEditorConnected;
+  }
+}
+
+const TOKEN_KEY = 'modux-editor-token';
+
+/**
+ * The token an operator handed out, for a server that does not serve /session: opened with
+ * `#token=…` (a fragment never reaches the server or its logs) or entered earlier in this tab.
+ */
+function operatorToken(): string | undefined {
+  try {
+    const m = /(?:^#|&)token=([^&]+)/.exec(globalThis.location?.hash ?? '');
+    if (m) {
+      const token = decodeURIComponent(m[1]);
+      sessionStorage.setItem(TOKEN_KEY, token);
+      // out of the address bar (and of the history), now that the tab keeps it
+      history.replaceState(null, '', location.pathname + location.search);
+      return token;
+    }
+    return sessionStorage.getItem(TOKEN_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function askForOperatorToken(): string | undefined {
+  try {
+    const token = globalThis.prompt?.('Editor token (ask whoever runs this modux server):')?.trim();
+    if (!token) return undefined;
+    sessionStorage.setItem(TOKEN_KEY, token);
+    return token;
+  } catch {
+    return undefined;
   }
 }

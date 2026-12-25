@@ -51,8 +51,8 @@ import ${project.packageName}.${m.slug}.infra.in.ui.pages.${aggSlug}.${agg.name}
 </#if>
 
 /**
- * Home page generated from UIAdapter: ${adapter.name}
- * Path: ${adapter.path!''}
+ * Home page generated from UIAdapter: ${javaComment(adapter.name)}
+ * Path: ${javaComment(adapter.path!'')}
  */
 @Service
 @Scope("prototype")
@@ -64,11 +64,11 @@ import ${project.packageName}.${m.slug}.infra.in.ui.pages.${aggSlug}.${agg.name}
 </#if>
 <#if ui??>
 <#assign uiPath = (ui.path?has_content)?then(ui.path, (adapter.path)!'')>
-@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${uiPath}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${ui.indexHtmlPath}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${ui.frontendComponentPath}"</#if><#else>"${uiPath}"</#if>)
-@Title("${adapter.title!ui.name}")
+@UI(<#if ui.indexHtmlPath?has_content || ui.frontendComponentPath?has_content>value = "${jstr(uiPath)}"<#if ui.indexHtmlPath?has_content>, indexHtmlPath = "${jstr(ui.indexHtmlPath)}"</#if><#if ui.frontendComponentPath?has_content>, frontendComponentPath = "${jstr(ui.frontendComponentPath)}"</#if><#else>"${jstr(uiPath)}"</#if>)
+@Title("${jstr(adapter.title!ui.name)}")
 <#else>
-@UI("${adapter.path!''}")
-@Title("${adapter.title!service.name}")
+@UI("${jstr(adapter.path!'')}")
+@Title("${jstr(adapter.title!service.name)}")
 </#if>
 public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.className}</#if><#if idp??> implements WidgetSupplier</#if> {
 <#if scopeSelector??>
@@ -81,6 +81,9 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#if menuPages?? && menuPages?has_content>
 <#list menuPages as pg>
     @Menu
+<#if (pg.roles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pg.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
     ${pg.className} ${pg.field};
 
 </#list>
@@ -89,7 +92,7 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#list menuUseCases as pg>
     @Menu
 <#if pg.roles?has_content>
-    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pg.roles as role>"${role}"<#sep>, </#sep></#list>})
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pg.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
 </#if>
     ${pg.className} ${pg.field};
 
@@ -118,7 +121,7 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#if (listing.roles![])?has_content>
     @io.mateu.uidl.annotations.EyesOnly(roles = {<#list listing.roles as role>"${role}"<#sep>, </#sep></#list>})
 </#if>
-    @io.mateu.uidl.annotations.Label("${listing.label}")
+    @io.mateu.uidl.annotations.Label("${jstr(listing.label)}")
     ${project.packageName}.${listing.moduleSlug}.infra.in.ui.pages.${listing.slug}.${listing.className} ${listing.field};
 
 </#list>
@@ -128,7 +131,7 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
     @io.mateu.uidl.annotations.EyesOnly(roles = {<#list crud.roles as role>"${role}"<#sep>, </#sep></#list>})
 </#if>
 <#if crud.label?has_content>
-    @io.mateu.uidl.annotations.Label("${crud.label}")
+    @io.mateu.uidl.annotations.Label("${jstr(crud.label)}")
 </#if>
     ${crud.name}CrudOrchestrator ${crud.field};
 
@@ -143,7 +146,7 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#if welcomeLines?has_content>
 
     /** Default home: what this part of the system is about (its bounded contexts). */
-    Text welcome = new Text("${welcomeLines?join("\n\n")?j_string}");
+    io.mateu.uidl.data.Text welcome = new io.mateu.uidl.data.Text("${welcomeLines?join("\n\n")?j_string}");
 </#if>
 <#if idp??>
 

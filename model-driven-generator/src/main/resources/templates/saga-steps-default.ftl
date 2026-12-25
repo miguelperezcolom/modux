@@ -4,7 +4,7 @@ import ${project.packageName}.${module.slug}.application.sagas.${saga.name?cap_f
 import org.springframework.stereotype.Component;
 
 /**
- * Developer-owned implementation of the custom steps of the ${saga.name} saga.
+ * Developer-owned implementation of the custom steps of the ${javaComment(saga.name)} saga.
  * Scaffolded once by Modux and never overwritten.
  */
 @Component
@@ -14,7 +14,7 @@ public class Default${saga.name?cap_first}Steps implements ${saga.name?cap_first
 
     @Override
     public void ${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}() {
-        throw new UnsupportedOperationException("«${step.name?j_string}» (${saga.name}) is not implemented yet");
+        throw new UnsupportedOperationException("«${step.name?j_string}» (${javaComment(saga.name)}) is not implemented yet");
     }
 </#if>
 </#list>

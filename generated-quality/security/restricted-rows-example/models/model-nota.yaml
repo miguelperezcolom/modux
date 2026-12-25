@@ -1,0 +1,8 @@
+---
+id: model-nota
+name: Nota
+fields:
+- name: texto
+  basicType: true
+  type: string
+projectId: banca

@@ -199,6 +199,29 @@ The schema guards shape. These are the ones that break a model while still valid
     and neither the result nor the command has (a confirmation link, a token) are handed over by the
     last custom step in a generated `{UseCase}Outcome`. Never reuse the event's model as the output
     when it carries a secret.
+13. **Every border needs a signed-in caller.** In a model with roles or an identity provider, a use
+    case's REST, SOAP, gRPC and MCP borders answer only authenticated callers. `publicAccess: true`
+    opens that use case to anonymous callers: set it only for what is meant to be public, never as a
+    way round a 401. A model with neither roles nor an IdP declares no authorization, and the linter
+    warns (`no-authorization-declared`).
+14. **A role is granted a use case one of two ways, and both are enforced.** Either the use case
+    lists the role in `allowedRoles`, or the role lists the use case in `allowedUseCaseIds`. The
+    roles that may run it are the union of both. A use case granted only through roles also lets in
+    the system identity (workflows, subscriptions, scheduled triggers). One that lists its own
+    `allowedRoles` must add `SYSTEM` if the system runs it. Use role names (`PROMOTORA`) in
+    `allowedRoles` and role ids (`role-promotora`) in references such as a notification's
+    `recipientRoleIds`.
+15. **Values the generated code hands to Spring or to SQL are checked.** A scheduled trigger's
+    `cronExpression` is a Spring cron expression (six fields, or a macro like `@daily`), its
+    `timezone` a zone id (`Europe/Madrid`), and an external system's table name a plain identifier.
+    Anything else is an `unsafe-name` error and the model is not generated.
+16. **Settings are environment variables, not the model.** The generated systems read secrets and
+    deployment choices from the environment: `MODUX_AUTH_SECRET` (login and message signatures),
+    `MODUX_USER_<ROLE>_PASSWORD`, `MODUX_TRUSTED_ORIGINS` (browser pages of other origins that may
+    call the API), `MODUX_TRUSTED_PROXY_HOPS` (proxies in front of the gateway),
+    `MODUX_BUS_MAX_AGE` (how long a message signature holds, `P7D`), `MODUX_KAFKA_AUTO_CREATE_TOPICS`,
+    `KAFKA_SECURITY_PROTOCOL` / `KAFKA_SASL_*`, `MODUX_LOGIN_URL` (the IDP catalogue's login
+    page). Never put them, or a password, in the model.
 
 ## Query use cases are Mateu page templates
 

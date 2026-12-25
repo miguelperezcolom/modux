@@ -17,9 +17,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// An explicit bean name: a use case the model names Update${aggregate.name} is another class with
+// An explicit bean name: a use case the model names Update${javaComment(aggregate.name)} is another class with
 // the same simple name, and Spring's default name would clash.
-@Service("${aggregate.name?uncap_first}CrudUpdateUseCase")
+@Service("${jstr(aggregate.name?uncap_first)}CrudUpdateUseCase")
 @RequiredArgsConstructor
 public class Update${aggregate.name}UseCase {
 
@@ -32,22 +32,22 @@ public class Update${aggregate.name}UseCase {
 
     @Transactional
 <#if aggregate.crudRoles?? && aggregate.crudRoles.update?has_content>
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${aggregate.crudRoles.update?map(r -> "'" + r + "'")?join(", ")})")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(aggregate.crudRoles.update?map(r -> "'" + r + "'")?join(", "))})")
     @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
 </#if>
     public void handle(Update${aggregate.name}Command command) {
 <#if aggregate.behavioural!false>
-        // ${aggregate.name} changes through its operations, each one with its rules: a generic
+        // ${javaComment(aggregate.name)} changes through its operations, each one with its rules: a generic
         // update would overwrite the whole state and skip them.
         throw ${project.packageName}.application.BusinessRuleException.conflict(
-                "${aggregate.name} <#if uiEs>no se edita directamente: usa<#else>is not edited directly: use</#if> <#list aggregate.operations as op>«${op.name}»<#sep>, </#sep></#list>");
+                "${jstr(aggregate.name)} <#if uiEs>no se edita directamente: usa<#else>is not edited directly: use</#if> <#list aggregate.operations as op>«${jstr(op.name)}»<#sep>, </#sep></#list>");
 <#else>
         var entity = repository.findById(new ${aggregate.name}Id(Long.valueOf(command.id()))).orElseThrow();
 <#if aggregate.versioned!false>
         // optimistic locking: the edit was made on the version it sends back, or someone saved since
         if (command.version() != null && !command.version().equals(entity.getVersion())) {
             throw ${project.packageName}.application.BusinessRuleException.conflict(
-                    "<#if uiEs>Otra persona ha modificado ${aggregate.name} mientras lo editabas: vuelve a cargarlo<#else>${aggregate.name} was changed by someone else while you were editing it: reload it</#if>");
+                    "<#if uiEs>Otra persona ha modificado ${jstr(aggregate.name)} mientras lo editabas: vuelve a cargarlo<#else>${jstr(aggregate.name)} was changed by someone else while you were editing it: reload it</#if>");
         }
 </#if>
         entity.update(
@@ -71,13 +71,13 @@ public class Update${aggregate.name}UseCase {
         invariants.check(new ${aggregate.name}Context(entity));
 </#if>
 <#list (aggregate.uniqueKeyFinders![]) as key>
-        // unique key (<#list key.fields as f>${f.name}<#sep>, </#sep></#list>): no other ${aggregate.name} may hold it
+        // unique key (<#list key.fields as f>${javaComment(f.name)}<#sep>, </#sep></#list>): no other ${javaComment(aggregate.name)} may hold it
         if (<#list key.fields as f>entity.get${f.name?cap_first}() != null<#sep> && </#sep></#list>) {
             repository.${key.method}(<#list key.fields as f>entity.get${f.name?cap_first}()<#sep>, </#sep></#list>)
                     .filter(other -> !other.getId().equals(entity.getId()))
                     .ifPresent(other -> {
                         throw ${project.packageName}.application.BusinessRuleException.conflict(
-                                "${aggregate.name} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${f.name} " + entity.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
+                                "${jstr(aggregate.name)} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${jstr(f.name)} " + entity.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
                     });
         }
 </#list>

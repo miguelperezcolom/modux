@@ -17,8 +17,8 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 /**
- * The ${readModel.name} read model mirrors <#if poll.kind == "api">what ${poll.system}'s ${poll.source} answers (GET ${poll.path} at
- * {@code ${poll.urlProperty}})<#else>the ${poll.source} table of ${poll.system} (JDBC at {@code ${poll.jdbcProperty}})</#if>:
+ * The ${javaComment(readModel.name)} read model mirrors <#if poll.kind == "api">what ${javaComment(poll.system)}'s ${javaComment(poll.source)} answers (GET ${javaComment(poll.path)} at
+ * {@code ${javaComment(poll.urlProperty)}})<#else>the ${javaComment(poll.source)} table of ${javaComment(poll.system)} (JDBC at {@code ${javaComment(poll.jdbcProperty)}})</#if>:
  * every {@code modux.poll.interval} (one minute by default) it reads all the rows, upserts them by
  * their {@code id} and drops the ones that are gone. Columns match the read model's fields by name,
  * ignoring case and underscores ({@code precio_unitario} is {@code precioUnitario}).
@@ -49,16 +49,16 @@ public class ${className} {
     }
 
 <#if poll.kind == "api">
-    @Value("${r"${"}${poll.urlProperty}:${poll.defaultUrl}${r"}"}")
+    @Value("${r"${"}${jstr(poll.urlProperty)}:${jstr(poll.defaultUrl)}${r"}"}")
     String baseUrl;
 <#else>
-    @Value("${r"${"}${poll.jdbcProperty}:${r"}"}")
+    @Value("${r"${"}${jstr(poll.jdbcProperty)}:${r"}"}")
     String jdbcUrl;
 
-    @Value("${r"${"}${poll.userProperty}:${r"}"}")
+    @Value("${r"${"}${jstr(poll.userProperty)}:${r"}"}")
     String jdbcUser;
 
-    @Value("${r"${"}${poll.passwordProperty}:${r"}"}")
+    @Value("${r"${"}${jstr(poll.passwordProperty)}:${r"}"}")
     String jdbcPassword;
 </#if>
 
@@ -69,7 +69,7 @@ public class ${className} {
             rows = fetch();
         } catch (Exception e) {
             // the source is down: keep what we have, try again next time
-            log.warn("${className}: could not read the source: {}", e.toString());
+            log.warn("${jstr(className)}: could not read the source: {}", e.toString());
             lastError = e.toString();
             return;
         }
@@ -87,7 +87,7 @@ public class ${className} {
             entity.setId(id);
 <#list fields as f>
 <#if f.name != "id">
-            entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(said, "${f.name}")));
+            entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(said, "${jstr(f.name)}")));
 </#if>
 </#list>
             repository.save(entity);
@@ -96,14 +96,14 @@ public class ${className} {
         repository.deleteAll(gone);
         lastSuccess = java.time.LocalDateTime.now();
         lastError = null;
-        log.debug("${className}: {} rows, {} gone", rows.size(), gone.size());
+        log.debug("${jstr(className)}: {} rows, {} gone", rows.size(), gone.size());
     }
 
 <#if poll.kind == "api">
     /** The rows the source answers: a JSON array, or an object carrying it as items/content/data. */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> fetch() {
-        var body = org.springframework.web.client.RestClient.create(baseUrl).get().uri("${poll.path}").retrieve().body(Object.class);
+        var body = org.springframework.web.client.RestClient.create(baseUrl).get().uri("${jstr(poll.path)}").retrieve().body(Object.class);
         Object list = body;
         if (body instanceof Map<?, ?> map) {
             list = map.containsKey("items") ? map.get("items") : map.containsKey("content") ? map.get("content") : map.get("data");
@@ -117,11 +117,11 @@ public class ${className} {
 <#else>
     /** Every row of the table, column by column. */
     private List<Map<String, Object>> fetch() throws java.sql.SQLException {
-        if (jdbcUrl == null || jdbcUrl.isBlank()) throw new IllegalStateException("${poll.jdbcProperty} is not set");
+        if (jdbcUrl == null || jdbcUrl.isBlank()) throw new IllegalStateException("${jstr(poll.jdbcProperty)} is not set");
         var rows = new ArrayList<Map<String, Object>>();
         try (var connection = java.sql.DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPassword);
              var statement = connection.createStatement();
-             var result = statement.executeQuery("SELECT * FROM ${poll.source}")) {
+             var result = statement.executeQuery("SELECT * FROM ${jstr(poll.source)}")) {
             var meta = result.getMetaData();
             while (result.next()) {
                 var row = new LinkedHashMap<String, Object>();

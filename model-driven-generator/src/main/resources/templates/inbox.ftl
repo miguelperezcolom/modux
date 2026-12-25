@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * <p>With an order, the messages of the same key are done by their number: the old ones are ignored, and
  * (consecutive) what comes early is kept until what is missing arrives.
  */
-@Service("${module.slug}Inbox")
+@Service("${jstr(module.slug)}Inbox")
 public class Inbox {
 
     private static final Logger log = LoggerFactory.getLogger(Inbox.class);

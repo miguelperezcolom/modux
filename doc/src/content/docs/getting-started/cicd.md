@@ -68,7 +68,7 @@ my-system-spec/
             <plugin>
                 <groupId>io.mateu.modux</groupId>
                 <artifactId>modux-maven-plugin</artifactId>
-                <version>0.6.8</version>
+                <version>0.7.0</version>
                 <configuration>
                     <!-- overrides the project's own outputPath -->
                     <outputPath>${project.basedir}/generated</outputPath>
@@ -125,7 +125,7 @@ jobs:
 
       - name: Install modux-maven-plugin from the sources   # until it is on Maven Central
         run: |
-          git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+          git clone --depth 1 --branch v0.7.0 https://github.com/miguelperezcolom/modux.git /tmp/modux
           mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
           mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
 
@@ -227,7 +227,7 @@ generate:
   image: maven:3.9-eclipse-temurin-21
   script:
     # modux-maven-plugin from the sources, until it is on Maven Central
-    - git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+    - git clone --depth 1 --branch v0.7.0 https://github.com/miguelperezcolom/modux.git /tmp/modux
     - mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
     - mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
     - mvn modux:generate --no-transfer-progress
@@ -287,7 +287,7 @@ pipeline {
                 // modux-maven-plugin from the sources, until it is on Maven Central
                 sh '''
                     rm -rf /tmp/modux
-                    git clone --depth 1 --branch v0.6.8 https://github.com/miguelperezcolom/modux.git /tmp/modux
+                    git clone --depth 1 --branch v0.7.0 https://github.com/miguelperezcolom/modux.git /tmp/modux
                     mvn -q -f /tmp/modux/model-driven-generator/pom.xml install -DskipTests
                     mvn -q -f /tmp/modux/plugin/pom.xml install -DskipTests
                 '''

@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.TemplateEscapes;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -254,7 +255,7 @@ public final class SystemCatalogMarkdown {
         md.append("Service `").append(a.service()).append("`, context `").append(a.boundedContext()).append('`');
         if (a.persistence() != null) md.append(", persistence `").append(a.persistence()).append('`');
         md.append(".");
-        if (a.description() != null) md.append(' ').append(a.description().strip());
+        if (a.description() != null) md.append(' ').append(TemplateEscapes.markdownText(a.description().strip()));
         md.append("\n\n");
 
         if (!a.fields().isEmpty()) {
@@ -310,10 +311,10 @@ public final class SystemCatalogMarkdown {
     }
 
     private static String condition(SystemCatalog.Condition c) {
-        var text = c.expression() != null ? "`" + c.expression().replace("`", "'") + "`"
-                : c.description() != null ? c.description() : "(custom)";
-        if (c.message() != null) text += " — " + c.message();
-        else if (c.expression() != null && c.description() != null) text += " — " + c.description();
+        var text = c.expression() != null ? "`" + c.expression().replace("`", "'").replace("\n", " ").replace("\r", " ") + "`"
+                : c.description() != null ? TemplateEscapes.markdownText(c.description()) : "(custom)";
+        if (c.message() != null) text += " — " + TemplateEscapes.markdownText(c.message());
+        else if (c.expression() != null && c.description() != null) text += " — " + TemplateEscapes.markdownText(c.description());
         return text;
     }
 
@@ -391,6 +392,6 @@ public final class SystemCatalogMarkdown {
     }
 
     private static String cell(String s) {
-        return s == null || s.isBlank() ? "" : s.replace("|", "\\|").replace("\n", " ");
+        return s == null || s.isBlank() ? "" : TemplateEscapes.markdownText(s);
     }
 }

@@ -87,6 +87,7 @@ export default defineConfig({
 						{ label: 'Examples Catalog', slug: 'reference/examples' },
 						{ label: 'Case Study: a CRS, End to End', slug: 'reference/case-study-booking' },
 						{ label: 'Maven Plugin', slug: 'reference/maven-plugin' },
+						{ label: 'Upgrade Notes', slug: 'reference/upgrading' },
 					],
 				},
 				{

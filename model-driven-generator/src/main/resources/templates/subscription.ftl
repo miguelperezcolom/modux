@@ -21,7 +21,7 @@ import lombok.RequiredArgsConstructor;
 import java.util.function.Consumer;
 
 /**
- * ${subscription.name}<#if table??>: every change of the table ${table.name} of ${table.system}, captured from the log of its database (Debezium)</#if>.
+ * ${javaComment(subscription.name)}<#if table??>: every change of the table ${javaComment(table.name)} of ${javaComment(table.system)}, captured from the log of its database (Debezium)</#if>.
 <#if guarded>
  *
  * <p>What it does and the note that it was done are one transaction (see {@link Inbox}): a message that comes again is done once.
@@ -30,7 +30,7 @@ import java.util.function.Consumer;
 @Configuration
 @RequiredArgsConstructor
 public class ${subscription.name?cap_first}Subscription {
-<#if table??>
+<#if table?? || busIdentity!false>
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(${subscription.name?cap_first}Subscription.class);
 </#if>
@@ -59,10 +59,39 @@ public class ${subscription.name?cap_first}Subscription {
 <#if waits!false>
     final Arrivals arrivals;
 </#if>
+<#if busIdentity!false>
+    final org.springframework.core.env.Environment env;
+</#if>
 
     @Bean
     public Consumer<Message<<#if avro!false>byte[]<#else>String</#if>>> ${subscription.name?uncap_first}() {
-        return message -> asSystem(() -> {
+<#if busIdentity!false>
+        var identities = new MessageIdentity(env);
+</#if>
+        return message -> {
+<#if busIdentity!false>
+        var signed = identities.verify(message);
+<#if trustUnsigned!false>
+        // ${(subscription.sourceService!"")?replace("[^A-Za-z0-9 ._-]", "", "r")} is not a service of this system: its events come unsigned
+        if (signed == null) {
+            log.warn("${jstr(subscription.name?cap_first)}Subscription: an unsigned event from an external source, run as the system");
+            signed = MessageIdentity.Signed.nobody();
+        }
+<#else>
+        if (signed == null) {
+            // not put on the bus by a service of this system (no valid signature): never run
+            log.error("${jstr(subscription.name?cap_first)}Subscription: refused a message without a valid identity (topic {})",
+                    message.getHeaders().get("kafka_receivedTopic"));
+            // with a cause, so the binder can put it aside in the dead-letter topic; never retried (a bad signature never turns good)
+            throw new org.springframework.messaging.MessagingException(message, "message without a valid identity",
+                    new SecurityException("message without a valid identity"));
+        }
+</#if>
+        final var verified = signed;
+        asSystemAs(verified.asSystemFor("${jstr(project.systemUser!"sistema")}"), () -> {
+<#else>
+        asSystem(() -> {
+</#if>
             var payload = <#if avro!false>eventPayloads.json(message.getPayload())<#else>message.getPayload()</#if>;
 <#if table??>
             var change = Payloads.change(payload, null, null);
@@ -75,7 +104,7 @@ public class ${subscription.name?cap_first}Subscription {
             if (change.deleted()) return;
 </#if>
             if (!change.knows()) {
-                log.warn("A change of ${table.name} came without the long columns that did not change ({}); to receive them: ALTER TABLE ${table.name} REPLICA IDENTITY FULL", change.missing());
+                log.warn("A change of ${jstr(table.name)} came without the long columns that did not change ({}); to receive them: ALTER TABLE ${jstr(table.name)} REPLICA IDENTITY FULL", change.missing());
             }
 </#if>
 <#if ordering?? || keyField??>
@@ -87,28 +116,36 @@ public class ${subscription.name?cap_first}Subscription {
             var said = Payloads.get(row, ${keyField}) != null ? Payloads.get(row, ${keyField}) : message.getHeaders().get(${keyField});
             var id = said == null ? Inbox.dedupKey(message) : Inbox.hashOf("id:" + said);
 <#else>
+<#if busIdentity!false>
+            // a signed message is done once per message id, however often it is delivered (redelivered,
+            // reprocessed, or put on the bus again by someone who copied it); two events that say the
+            // same carry two ids, and both are done (4 → 3 → 4)
+            var id = verified.messageId() != null ? Inbox.hashOf("message:" + verified.messageId()) : Inbox.dedupKey(message);
+<#else>
             // the same delivery: two events may say the same, and both are to be done (4 → 3 → 4)
             var id = Inbox.dedupKey(message);
+</#if>
 </#if>
 </#if>
 <#if ordering??>
             var key = Payloads.text(Payloads.get(row, ${ordering.keyField}));
             var number = Payloads.number(Payloads.get(row, ${ordering.sequenceField}));
             if (key == null || number == null) throw new IllegalArgumentException("It came without " + ${ordering.keyField} + " or " + ${ordering.sequenceField} + ": its order cannot be known");
-            inbox.inOrder("${subscription.name}", ORDER, id, key, number, payload, this::handle);
+            inbox.inOrder("${jstr(subscription.name)}", ORDER, id, key, number, payload, this::handle);
 <#elseif guarded>
-            inbox.once("${subscription.name}", id, payload, this::handle);
+            inbox.once("${jstr(subscription.name)}", id, payload, this::handle);
 <#else>
             handle(payload);
 </#if>
         });
+        };
     }
 <#if ordering?? && ordering.startsAt != "null">
 
     /** What was waiting for something that has arrived, or that is not waited for any longer. */
     @org.springframework.scheduling.annotation.Scheduled(fixedDelayString = "${r"${modux.inbox.check-ms:1000}"}")
     void onTime() {
-        asSystem(() -> inbox.onTime("${subscription.name}", ORDER, <#if waits!false>until -> arrivals.readUntil(until, "${subscription.name?uncap_first}")<#else>until -> true</#if>, this::handle));
+        asSystem(() -> inbox.onTime("${jstr(subscription.name)}", ORDER, <#if waits!false>until -> arrivals.readUntil(until, "${subscription.name?uncap_first}")<#else>until -> true</#if>, this::handle));
     }
 </#if>
 
@@ -150,16 +187,21 @@ public class ${subscription.name?cap_first}Subscription {
 ${work}    }
 
     /**
-     * Nobody is signed in here: the work acts as the system — user «${project.systemUser!"sistema"}», role
-     * SYSTEM (or SISTEMA: both name it). A use case lets it in by listing that role among its roles
-     * (explicit permissions), and its history records «${project.systemUser!"sistema"}».
+     * The work acts as the system — role SYSTEM (or SISTEMA: both name it) — on behalf of whoever
+     * caused the event when its signature says so (that name is what its history records), else as
+     * user «${javaComment(project.systemUser!"sistema")}». A use case lets it in by listing that role among its roles
+     * (explicit permissions).
      */
     static void asSystem(Runnable work) {
-        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
-        context.setAuthentication(org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
-                "${project.systemUser!"sistema"}", null, java.util.List.of(
+        asSystemAs(org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
+                "${jstr(project.systemUser!"sistema")}", null, java.util.List.of(
                         new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SYSTEM"),
-                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SISTEMA"))));
+                        new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SISTEMA"))), work);
+    }
+
+    static void asSystemAs(org.springframework.security.core.Authentication authentication, Runnable work) {
+        var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
+        context.setAuthentication(authentication);
         org.springframework.security.core.context.SecurityContextHolder.setContext(context);
         try {
             work.run();

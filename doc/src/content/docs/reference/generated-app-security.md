@@ -31,11 +31,11 @@ generated yet. **Yours**: outside what a generator can decide.
 | V1 Encoding and sanitization | SQL is parameterised (queries, lists, stored procedures); identifiers come from the model, not from requests. Business-rule and validation expressions are compiled from a whitelisted grammar, and request data never reaches the compiler | Under review |
 | V2 Validation and business logic | Constraints, preconditions and lifecycle guards declared in the model are generated into the code | Under review |
 | V3 Web frontend security | The UI is a [Mateu](https://mateu.io) app, so it inherits Mateu's frontend protections (inert rendering, security headers, CSP support) | Under review |
-| V4 API and web service | REST APIs generated per use case | Under review |
+| V4 API and web service | REST, SOAP, gRPC and MCP borders per use case. In a system with a login every border needs a signed-in caller, except use cases declared `publicAccess`. A state-changing request a browser sends for another site is refused (`Sec-Fetch-Site`/`Origin`; [Roles & Security](/manual/roles/#requests-from-other-sites)) | Under review |
 | V5 File handling | Uploads and stored files where the model declares them | Yours (validate content types and sizes for your files) |
-| V6 Authentication | Sign-in through an OpenID Connect identity provider ([Identity](/manual/identity/)), with a public client using PKCE (S256), or a local login for development | Under review |
-| V7 Session management | Session cookies for the UI shell; tokens for service-to-service calls | Under review |
-| V8 Authorization | Roles and permissions per use case, checked in the backend ([Roles & Security](/manual/roles/)); row-level access by scope, pushed into queries and checked on reads, updates and deletes ([Scopes & Row-Level Access](/manual/scopes/)) | Under review |
+| V6 Authentication | Sign-in through an OpenID Connect identity provider ([Identity](/manual/identity/)), with a public client using PKCE (S256), or a local login whose users' passwords are random and kept out of the model (`.env`, the Kubernetes Secret). Failed sign-ins are throttled per user and client, and per client, on every border | Under review |
+| V7 Session management | One signed login cookie (`HttpOnly`, `SameSite=Lax`) for the whole system, signed with `MODUX_AUTH_SECRET`, which every service requires outside local development; service-to-service calls carry the IdP's token or a short-lived signed identity, never the caller's credentials | Under review |
+| V8 Authorization | Roles per use case — a use case's `allowedRoles` and the roles whose `allowedUseCaseIds` list it — checked in the backend on every border ([Roles & Security](/manual/roles/)); row-level access by scope, pushed into queries and checked on reads, updates and deletes ([Scopes & Row-Level Access](/manual/scopes/)) | Under review |
 | V9 Self-contained tokens | Tokens issued and verified by your identity provider | Under review |
 | V10 OAuth and OIDC | Generated realm configuration for local development with specific redirect URIs | Under review |
 | V11 Cryptography | Secrets for local and Kubernetes environments generated with a secure random source and kept out of git | Partial |
@@ -51,10 +51,10 @@ generated yet. **Yours**: outside what a generator can decide.
 | Risk | What the generated application does | Status |
 |---|---|---|
 | API1 Broken object level authorization | Row-level access by scope on reads, updates and deletes | Under review |
-| API2 Broken authentication | Identity provider integration (OIDC, PKCE) | Under review |
+| API2 Broken authentication | Identity provider integration (OIDC, PKCE); every border needs a signed-in caller unless the model declares the use case public; sign-in throttling; no default secrets or passwords | Under review |
 | API3 Broken object property level authorization | Commands and views generated per use case | Under review |
 | API4 Unrestricted resource consumption | Paged listings in the generated UI | Yours: rate limits and quotas at your gateway |
-| API5 Broken function level authorization | Roles and permissions per use case | Under review |
+| API5 Broken function level authorization | Roles per use case (both ways the model grants them), checked in the backend on every border | Under review |
 | API6 Unrestricted access to sensitive business flows | Operations with preconditions and lifecycle guards | Yours: anti-automation for flows that need it |
 | API7 Server-side request forgery | Outbound calls only to the gateways and external systems declared in the model | Under review |
 | API8 Security misconfiguration | Generated configuration per environment, Kubernetes manifests, Terraform | Under review |
@@ -105,8 +105,8 @@ Whatever Modux generates, these belong to the people who run the system:
 - **Your identity provider**: users, MFA, password policy, token lifetimes, and the trust between it and your services.
 - **The network edge**: TLS, the gateway or WAF, rate limits and quotas, and keeping the generator server off the
   network (it is a local tool, bound to `127.0.0.1` by default).
-- **Secrets**: a real secret store, rotation, and never committing credentials, including the defaults of the
-  development Helm and Compose files.
+- **Secrets**: a real secret store and rotation for `MODUX_AUTH_SECRET`, the users' passwords and the database
+  credentials that Modux generates into `.env` and the Kubernetes Secret, and never committing them.
 - **The custom zone**: the code you, or an AI assistant, write in the `-custom` modules is yours to review. Modux never
   overwrites it, so it never fixes it either.
 - **Operations**: patching base images and dependencies (regenerate on each Modux release), backups, monitoring and

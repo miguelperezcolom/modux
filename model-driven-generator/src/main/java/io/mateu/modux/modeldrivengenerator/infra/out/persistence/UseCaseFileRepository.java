@@ -106,6 +106,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .exposedAsSoap(existing.exposedAsSoap())
                     .notFoundWhenEmpty(existing.notFoundWhenEmpty())
                     .scenarios(existing.scenarios())
+                    .publicAccess(existing.publicAccess())
                     .build();
         }
         repository.save(saved);

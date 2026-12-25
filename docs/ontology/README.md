@@ -204,6 +204,7 @@ ejecuta `mvn modux:validate`.** Las de `editor` solo protegen a quien usa el edi
 | AX-105 | Todo Aggregate, Entity, ValueObject, DomainEvent, Subscription, Saga, Projection y ScheduledTrigger aparece en la lista *Ids de exactamente un Bounde… | ERROR/WARNING | validate | `context-membership` |
 | AX-106 | Los nombres de los elementos que generan tipos Java (Aggregate, Entity, ValueObject, DomainEvent, UseCase, Saga, Subscription, Gateway, Projection) s… | ERROR/WARNING | validate | `java-type-name` |
 | AX-122 | Un elemento sin name no rompe la generación. | ERROR/WARNING | validate | `java-type-name` |
+| AX-123 | Ningún name ni id contiene separadores de ruta, `..` ni caracteres de control: dan nombre a ficheros generados (la generación se niega). | ERROR | validate + generate | `unsafe-name` |
 | AX-214 | Los modelos nuevos no usan Saga ni Process: la orquestación es un Workflow cuyos pasos invocan UseCases (targetUseCaseId) y declaran su compensación… | WARNING | validate | `legacy-orchestration` |
 
 ### Implicit (el generador lo asume, nadie lo valida)

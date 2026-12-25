@@ -4,8 +4,8 @@ package ${project.packageName}.${module.slug}.application.rules;
 import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case}.${aggregate.name?cap_first};
 
 /**
- * Condition and action logic for the "${rule.name}" business rule — the part that can't be derived
- * from the model. Implemented once in the custom module by {@code Default${ruleClass}Logic}.
+ * Condition and action logic for the "${javaComment(rule.name)}" business rule — the part that can't be derived
+ * from the model. Implemented once in the custom module by {@code Default${javaComment(ruleClass)}Logic}.
  */
 public interface ${ruleClass}Logic {
 
@@ -14,7 +14,7 @@ public interface ${ruleClass}Logic {
 <#if rule.conditions?? && rule.conditions?has_content>
      * <p>Conditions (all must hold):
 <#list rule.conditions as c>
-     * <ul><li>{@code ${(c.expression)!''}}<#if c.description?? && c.description?has_content> — ${c.description}</#if></li></ul>
+     * <ul><li>{@code ${javaComment((c.expression)!'')}}<#if c.description?? && c.description?has_content> — ${javaComment(c.description)}</#if></li></ul>
 </#list>
 </#if>
      */
@@ -25,7 +25,7 @@ public interface ${ruleClass}Logic {
 <#if rule.actions?? && rule.actions?has_content>
      * <p>Actions:
 <#list rule.actions as a>
-     * <ul><li>${a.type}<#if a.fieldId?? && a.fieldId?has_content> field={@code ${a.fieldId}}</#if><#if a.expression?? && a.expression?has_content> expression={@code ${a.expression}}</#if><#if a.useCaseId?? && a.useCaseId?has_content> useCase={@code ${a.useCaseId}}</#if><#if a.domainEventId?? && a.domainEventId?has_content> event={@code ${a.domainEventId}}</#if><#if a.description?? && a.description?has_content> — ${a.description}</#if></li></ul>
+     * <ul><li>${javaComment(a.type)}<#if a.fieldId?? && a.fieldId?has_content> field={@code ${javaComment(a.fieldId)}}</#if><#if a.expression?? && a.expression?has_content> expression={@code ${javaComment(a.expression)}}</#if><#if a.useCaseId?? && a.useCaseId?has_content> useCase={@code ${javaComment(a.useCaseId)}}</#if><#if a.domainEventId?? && a.domainEventId?has_content> event={@code ${javaComment(a.domainEventId)}}</#if><#if a.description?? && a.description?has_content> — ${javaComment(a.description)}</#if></li></ul>
 </#list>
 </#if>
      */

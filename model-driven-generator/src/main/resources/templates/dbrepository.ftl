@@ -43,13 +43,13 @@ import java.util.Optional;
 
 /**
  * The repository port's adapter. Writes stay JPA (dirty checking, optimistic locking);
- * reads follow the ${dataAccess} strategy:
+ * reads follow the ${javaComment(dataAccess)} strategy:
 <#if dataAccess == "JPA">
  * plain JPA repositories.
 <#elseif dataAccess == "JDBC">
  * plain JDBC (JdbcTemplate) — no Hibernate session on the read path.
 <#else>
- * the generated stored procedure ${aggregate.name?lower_case}_get(bigint) when available
+ * the generated stored procedure ${javaComment(aggregate.name?lower_case)}_get(bigint) when available
  * (Postgres), falling back to a plain JDBC select when it is not (e.g. local H2).
 </#if>
  */
@@ -68,7 +68,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.content.${contentsClass} contents;
 </#if>
 <#list (aggregate.counters![]) as counter>
-    /** Derived counts kept in this transaction (X-21): «${counter.projectionName}». */
+    /** Derived counts kept in this transaction (X-21): «${javaComment(counter.projectionName)}». */
     final ${counter.className} ${counter.beanName};
 </#list>
 <#if stateTopic??>
@@ -105,7 +105,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 
     @Override
     public List<${aggregate.name}> findAll() {
-        return jdbc.query("SELECT id${selectColumns(columnFields)}${scopeCols} FROM ${aggregate.tableName} ORDER BY id",
+        return jdbc.query("SELECT id${jstr(selectColumns(columnFields))}${jstr(scopeCols)} FROM ${jstr(aggregate.tableName)} ORDER BY id",
                         (rs, n) -> toEntity(rs))
                 .stream()<#if guarded>.filter(access::visible)</#if><#if childFields?has_content>.map(this::withChildren)</#if>.map(this::toDomain).toList();
     }
@@ -124,7 +124,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#if dataAccess == "STORED_PROCEDURE">
         if (!procMissing.get()) {
             try {
-                var json = jdbc.queryForObject("SELECT ${aggregate.name?lower_case}_get(?)::text",
+                var json = jdbc.queryForObject("SELECT ${jstr(aggregate.name?lower_case)}_get(?)::text",
                         String.class, id);
                 if (json == null) return Optional.empty();
                 return Optional.of(mapper.readValue(json, ${aggregate.name}Entity.class));
@@ -136,7 +136,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
             }
         }
 </#if>
-        var rows = jdbc.query("SELECT id${selectColumns(columnFields)}${scopeCols} FROM ${aggregate.tableName} WHERE id = ?",
+        var rows = jdbc.query("SELECT id${jstr(selectColumns(columnFields))}${jstr(scopeCols)} FROM ${jstr(aggregate.tableName)} WHERE id = ?",
                 (rs, n) -> toEntity(rs), id);
         return rows.stream().findFirst();
     }
@@ -148,23 +148,23 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     <#if field.children!false>
                 new java.util.ArrayList<>()<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
-                rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Integer.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
-                rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>
+                rs.getBigDecimal("${jstr(field.columnName)}")<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "bool">
-                rs.getObject("${field.columnName}", Boolean.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Boolean.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "date">
-                rs.getObject("${field.columnName}", java.time.LocalDate.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "time">
-                rs.getObject("${field.columnName}", java.time.LocalTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "datetime">
-                rs.getObject("${field.columnName}", java.time.LocalDateTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)<#sep>,</#sep>
     <#else>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
     </#if>
 </#list>
 <#if extraScope>
-                <#if safeFields?has_content>, </#if>rs.getString("${aggregate.scope.column}")
+                <#if safeFields?has_content>, </#if>rs.getString("${jstr(aggregate.scope.column)}")
 </#if><#if aggregate.versioned!false>,
                 rs.getObject("row_version", Long.class)</#if>
         );
@@ -264,12 +264,12 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
         entity.set${f.name?cap_first}(contents.check("${f.content.typeId}", "${aggregate.name}", "${f.name}", entity.getId(), entity.get${f.name?cap_first}()));
 </#list>
 <#list (aggregate.noOverlaps![]) as rule>
-        // invariant: no two rows<#list rule.within as w><#if w?is_first> of the same </#if>${w.name}<#sep>, </#list><#if guarded> in the same scope</#if> overlap in ${rule.range}
+        // invariant: no two rows<#list rule.within as w><#if w?is_first> of the same </#if>${javaComment(w.name)}<#sep>, </#list><#if guarded> in the same scope</#if> overlap in ${javaComment(rule.range)}
         if (overlapping${rule.Range}(entity.get${rule.Range}From(), entity.get${rule.Range}To()).stream()
                 .anyMatch(other -> !java.util.Objects.equals(other.getId(), entity.getId())<#list rule.within as w>
                         && java.util.Objects.equals(other.get${w.Name}(), entity.get${w.Name}())</#list><#if guarded>
                         && java.util.Objects.equals(other.scope(), entity.scope())</#if>)) {
-            throw ${project.packageName}.application.BusinessRuleException.conflict("${rule.message}");
+            throw ${project.packageName}.application.BusinessRuleException.conflict("${jstr(rule.message)}");
         }
 </#list>
 <#if (aggregate.counters![])?has_content>
@@ -328,9 +328,9 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     /** This aggregate feeds a read model: its whole state travels on every change (event-carried state transfer). */
     private void publishState(${aggregate.name}Entity state) {
         try {
-            stateStream.send("${stateTopic}", stateMapper.writeValueAsString(state));
+            stateStream.send("${jstr(stateTopic)}", stateMapper.writeValueAsString(state));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("Cannot serialize the state of ${aggregate.name}", e);
+            throw new IllegalStateException("Cannot serialize the state of ${jstr(aggregate.name)}", e);
         }
     }
 
@@ -348,7 +348,7 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
     }
 
     private void publishDeleted(Object id) {
-        stateStream.send("${deletedTopic}", "{\"id\":\"" + id + "\"}");
+        stateStream.send("${jstr(deletedTopic)}", "{\"id\":\"" + id + "\"}");
     }
 </#if>
 

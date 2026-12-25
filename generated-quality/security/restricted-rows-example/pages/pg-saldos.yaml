@@ -1,0 +1,7 @@
+---
+id: pg-saldos
+name: Saldos
+type: PAGE
+content:
+- {id: n1, kind: listing, queryServiceId: qs-cuentas, queryOperationId: qs-cuentas-list}
+projectId: banca

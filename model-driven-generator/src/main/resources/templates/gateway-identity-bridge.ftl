@@ -16,7 +16,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
@@ -38,13 +37,78 @@ public class IdentityBridge extends OncePerRequestFilter {
 
     private final byte[] secret;
 
-    public IdentityBridge(@Value("${r"${"}MODUX_AUTH_SECRET:modux-dev-secret-change-me${r"}"}") String secret) {
-        this.secret = secret.getBytes(StandardCharsets.UTF_8);
+    static final String DEV_SECRET = "modux-dev-secret-change-me";
+
+    public IdentityBridge(org.springframework.core.env.Environment env) {
+        this.secret = secretOf(env).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /**
+     * The key the services sign the login with (MODUX_AUTH_SECRET, the same everywhere, at least 32
+     * characters). Without it the gateway does not start, except under the local profile outside
+     * Kubernetes, where the development key is used.
+     */
+    static String secretOf(org.springframework.core.env.Environment env) {
+        var configured = env.getProperty("MODUX_AUTH_SECRET");
+        if (configured != null && !configured.isBlank() && !DEV_SECRET.equals(configured)) {
+            if (configured.length() < 32) {
+                throw new IllegalStateException("MODUX_AUTH_SECRET is too short: use at least 32 random characters.");
+            }
+            return configured;
+        }
+        if (env.acceptsProfiles(org.springframework.core.env.Profiles.of("local")) && System.getenv("KUBERNETES_SERVICE_HOST") == null) {
+            return DEV_SECRET;
+        }
+        throw new IllegalStateException("MODUX_AUTH_SECRET is not set (or is the development key): set it to at least"
+                + " 32 random characters, the same as the services'. Only the 'local' profile runs without it.");
     }
 
     @Override
     protected boolean shouldNotFilter(HttpServletRequest request) {
-        return !request.getRequestURI().startsWith("/_forms");
+        return !isFormsPath(request.getRequestURI());
+    }
+
+    /**
+     * Whether a request goes to the forms app, judged on the path as the gateway routes it, not on
+     * its raw spelling: percent-encoded characters decoded (repeatedly), path parameters
+     * ({@code ;…}) dropped, {@code .} and {@code ..} segments resolved, case ignored. A path that
+     * cannot be read that way counts as the forms app's: the browser's Authorization is dropped.
+     */
+    static boolean isFormsPath(String uri) {
+        if (uri == null) {
+            return true;
+        }
+        var segments = new java.util.ArrayDeque<String>();
+        for (var raw : uri.split("/", -1)) {
+            var semicolon = raw.indexOf(';');
+            var segment = semicolon >= 0 ? raw.substring(0, semicolon) : raw;
+            for (int i = 0; i < 3 && segment.indexOf('%') >= 0; i++) {
+                try {
+                    segment = java.net.URLDecoder.decode(segment.replace("+", "%2B"), StandardCharsets.UTF_8);
+                } catch (IllegalArgumentException malformed) {
+                    return true;
+                }
+                var again = segment.indexOf(';');
+                if (again >= 0) {
+                    segment = segment.substring(0, again);
+                }
+            }
+            if (segment.indexOf('%') >= 0 || segment.indexOf('\\') >= 0 || segment.indexOf('/') >= 0) {
+                return true;
+            }
+            if (segment.isEmpty() || segment.equals(".")) {
+                continue;
+            }
+            if (segment.equals("..")) {
+                if (segments.isEmpty()) {
+                    return true;
+                }
+                segments.removeLast();
+                continue;
+            }
+            segments.addLast(segment.toLowerCase(java.util.Locale.ROOT));
+        }
+        return !segments.isEmpty() && segments.peekFirst().equals("_forms");
     }
 
     @Override

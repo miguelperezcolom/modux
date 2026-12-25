@@ -18,6 +18,10 @@ public class ${aggregate.name}IdOptionsSupplier implements LookupOptionsSupplier
 
     @Override
     public ListingData<Option> search(String fieldName, String searchText, Pageable pageable, HttpRequest httpRequest) {
+        // the names of restricted rows: no choices for whoever may not read them
+        if (!${project.packageName}.application.RowNames.mayRead(<#list aggregate.queryRoles![] as role>"${jstr(role)}"<#sep>, </#sep></#list>)) {
+            return new ListingData<>(new Page<>(searchText, 0, 0, 0, java.util.List.of()));
+        }
         var found = queryService.findAll(searchText, null, pageable);
         return new ListingData<>(new Page<>(
                 searchText,
@@ -25,7 +29,7 @@ public class ${aggregate.name}IdOptionsSupplier implements LookupOptionsSupplier
                 found.page().pageNumber(),
                 found.page().totalElements(),
                 found.page().content().stream()
-                        .map(row -> new Option(row.id(), queryService.getLabel(row.id())))
+                        .map(row -> new Option(row.id(), ${project.packageName}.application.RowNames.nameOf(row.id(), queryService::getLabel)))
                         .toList()));
     }
 

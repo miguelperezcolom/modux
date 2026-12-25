@@ -33,6 +33,33 @@ clears every trust edge pointing at it. One system usually holds two or three Id
 the corporate one for the back-office apps and contexts, a B2C one for the customer
 portal, a partner's for federated operations.
 
+### In YAML
+
+An IdP is one file under `modux/identityProviders/`, and an app (UI adapter) authenticates against it
+with `identityProviderId`:
+
+```yaml
+# modux/identityProviders/idp-entradas.yaml
+id: "idp-entradas"
+name: "Entradas"
+type: "B2C"                 # CORPORATE, B2C, SOCIAL or PARTNER
+issuer: "http://localhost:8080/realms/entradas"   # a local issuer: Modux generates the Keycloak realm
+projectId: "entradas"
+```
+
+```yaml
+# modux/uiAdapters/ui-taquilla.yaml (excerpt)
+id: "ui-taquilla"
+name: "Taquilla"
+identityProviderId: "idp-entradas"
+appType: "APP"
+```
+
+With an issuer on `localhost`, generation writes a Keycloak realm (`keycloak/<project>-realm.json`)
+with the model's roles, one user per role and the apps' clients; the users' passwords and the
+confidential clients' secrets come from `.env`. With any other issuer, the IdP is yours: create the
+clients and roles there.
+
 ## What an IdP generates
 
 An app connected to an IdP with an **issuer** (`https://host/realms/<realm>` for Keycloak) gets
@@ -60,8 +87,10 @@ variables adapt it to where it runs:
 
 When the issuer is on `localhost` (`http://localhost:8080/realms/entradas`), the IdP is part of
 the local system: generation writes its realm, `keycloak/<realm>-realm.json`, with the model's
-roles, **one user per role** (username = password = the role's name in lower case) and the
-clients of the shell and the apps. `mvn modux:deploy` (compose) and `up.sh` start Keycloak 26
+roles, **one user per role** (the role's name in lower case; its password is
+`MODUX_USER_<ROLE>_PASSWORD`, generated at random into the output's `.env` and read by the import)
+and the clients of the shell and the apps (public, PKCE, no password grant; the confidential
+clients' secrets come from `.env` too). `mvn modux:deploy` (compose) and `up.sh` start Keycloak 26
 with that realm imported — admin console at <http://localhost:8080> (`admin`/`admin`). Inside
 compose the services reach it as `keycloak:8080` (`MODUX_IDP_BACKCHANNEL`) while the tokens keep
 the browser's issuer.

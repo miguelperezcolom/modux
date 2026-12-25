@@ -50,7 +50,7 @@ public class McpServer {
                 case "initialize" -> Map.of(
                         "protocolVersion", PROTOCOL_VERSION,
                         "capabilities", Map.of("tools", Map.of()),
-                        "serverInfo", Map.of("name", "${serviceSlug}", "version", "1.0.0"));
+                        "serverInfo", Map.of("name", "${jstr(serviceSlug)}", "version", "1.0.0"));
                 case "tools/list" -> Map.of("tools", tools());
                 case "tools/call" -> call(request);
                 case "ping" -> Map.of();
@@ -73,12 +73,12 @@ public class McpServer {
         var tools = new ArrayList<Map<String, Object>>();
 <#list mcpUseCases as item>
         tools.add(Map.of(
-                "name", "${serviceSlug}_${item.slug}",
+                "name", "${jstr(serviceSlug)}_${jstr(item.slug)}",
                 "description", "${(item.usecase.mcpDescription!item.usecase.title!item.usecase.name)?j_string}",
                 "inputSchema", Map.of(
                         "type", "object",
                         "properties", Map.ofEntries(<#if item.inputModel?? && item.inputModel.fields?has_content><#list item.inputModel.fields as f>
-                                Map.entry("${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.holds!false)>Id</#if>", Map.of("type", "${(f.holds!false)?then("object", schemaType(f.type!"string"))}"<#if f.label?? && f.label?has_content>, "description", "${f.label?j_string}"</#if>))<#sep>,</#sep></#list><#else>
+                                Map.entry("${jstr(f.name)}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.holds!false)>Id</#if>", Map.of("type", "${(f.holds!false)?then("object", schemaType(f.type!"string"))}"<#if f.label?? && f.label?has_content>, "description", "${f.label?j_string}"</#if>))<#sep>,</#sep></#list><#else>
                                 Map.entry("id", Map.of("type", "string"))</#if>
                         ))));
 </#list>
@@ -92,7 +92,7 @@ public class McpServer {
         var args = (Map<String, Object>) params.getOrDefault("arguments", Map.of());
         Object result = switch (name) {
 <#list mcpUseCases as item>
-            case "${serviceSlug}_${item.slug}" -> {
+            case "${jstr(serviceSlug)}_${jstr(item.slug)}" -> {
 <#if item.outputModel??>
                 yield ${item.fieldName}.handle(new ${item.className}Command(<#if item.inputModel?? && item.inputModel.fields?has_content><#list item.inputModel.fields as f>${mcpArg(f)}<#sep>, </#sep></#list><#else>toLong(args.get("id"))</#if>));
 <#else>

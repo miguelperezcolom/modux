@@ -13,7 +13,7 @@ import org.springframework.web.client.RestTemplate;
 // and the /mateu/v3/sync API) gets registered — Mateu ships no Spring auto-configuration.
 // Scheduled triggers (infra/in/scheduler) only fire with scheduling enabled.
 @org.springframework.scheduling.annotation.EnableScheduling
-@SpringBootApplication(scanBasePackages = {"${project.packageName}", "io.mateu"})
+@SpringBootApplication(scanBasePackages = {"${jstr(project.packageName)}", "io.mateu"})
 public class ${className} {
 
     public static void main(String[] args) {

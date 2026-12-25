@@ -13,9 +13,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Append-only event log for the event-sourced ${aggregate.name} aggregate. */
+/** Append-only event log for the event-sourced ${javaComment(aggregate.name)} aggregate. */
 @Entity
-@Table(name = "${aggregate.name?lower_case}_event")
+@Table(name = "${jstr(aggregate.name?lower_case)}_event")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -23,10 +23,10 @@ import lombok.Setter;
 public class ${aggregate.name}EventEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${aggregate.name?lower_case}_event_seq_gen")
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${jstr(aggregate.name?lower_case)}_event_seq_gen")
     @SequenceGenerator(
-            name = "${aggregate.name?lower_case}_event_seq_gen",
-            sequenceName = "${aggregate.name?lower_case}_event_sequence",
+            name = "${jstr(aggregate.name?lower_case)}_event_seq_gen",
+            sequenceName = "${jstr(aggregate.name?lower_case)}_event_sequence",
             allocationSize = 1
     )
     Long id;

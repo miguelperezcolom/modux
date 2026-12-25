@@ -17,8 +17,9 @@ ruleset, with its reason next to it.
 | `oasdiff-check.sh [WORK]` | Generates the ipaas example and two edited versions of its model: a compatible edit must pass `oasdiff breaking`, a breaking one must be reported | both outcomes |
 | `client-roundtrip.sh [OUT]` | OpenAPI Generator writes a Java client from each generated OpenAPI, and Maven compiles it | any failure |
 | `sbom.sh [OUT]` | A CycloneDX SBOM (JSON) for every generated project, with the CycloneDX Maven plugin named on the command line | a missing or empty SBOM |
-| `security/scan.sh [OUT]` | gitleaks (`security/gitleaks.toml`) on every generated tree, then a planted token it must catch; Trivy config (Dockerfiles, Compose, Kubernetes, Terraform) and Trivy fs (dependencies); scanners in containers pinned by digest; `ONLY=secrets\|config\|dependencies` | secrets: any; config: HIGH/CRITICAL; dependencies: fixable HIGH/CRITICAL |
+| `security/scan.sh [OUT]` | gitleaks (`security/gitleaks-ci.toml`: the projects' `gitleaks.toml` plus the generated `.env`) on every generated tree, then a planted token it must catch; Trivy config (Dockerfiles, Compose, Kubernetes, Terraform) and Trivy fs (dependencies); scanners in containers pinned by digest; `ONLY=secrets\|config\|dependencies` | secrets: any; config: HIGH/CRITICAL; dependencies: fixable HIGH/CRITICAL |
 | `security/zap.sh [OUT]` | Boots the generated `ipaas/reservas` (local profile) and runs the ZAP baseline and the ZAP API scan from its generated OpenAPI; accepted findings in `security/zap-rules.tsv` | a FAIL |
+| `security/restricted-rows.sh WORK [EXAMPLE...]` | Read restrictions on behaviour: one aggregate restricted to a role `LECTOR`, its rows seeded with a unique value; each service with an app booted (local profile), walked in a browser (Playwright: every menu entry, a record, the pickers) and read through its OpenAPI GETs as `LECTOR`, the same requests sent as `OTRO` (every grant but those rows); `RR_ALL=1` restricts each aggregate in turn; needs PyYAML | `OTRO` gets the value anywhere, or `LECTOR` never does |
 | `static-analysis.sh [OUT]` | Builds every generated project and runs SpotBugs (`java/spotbugs-exclude.xml`), Checkstyle (`java/checkstyle.xml`) and PMD 7 (`java/pmd-ruleset.xml`) on the Java the templates wrote; ArchUnit (`java/ArchitectureCheck.java`) on the compiled classes, then on a forbidden dependency added on purpose | SpotBugs, Checkstyle, PMD: no count above `java/baseline.json`; ArchUnit: no violation |
 
 ## Run it locally
@@ -71,7 +72,8 @@ PMD from its own launcher, ArchUnit as a single-file Java program.
 
 - **SBOM** and **secrets** run on every pull request (job *SBOM and secrets of the generated projects*).
   gitleaks allow-lists only the two-zone manifest (`.modux/generated-manifest.json`, file hashes that look
-  like keys) and build output.
+  like keys) and build output. On the examples, the CI scan (`security/gitleaks-ci.toml`) also skips the
+  `.env` each generation writes: the machine's own random secrets, git-ignored in every generated project.
 - **Trivy config, Trivy fs and ZAP** are wired in the job *Security scans of the generated projects*,
   which stays off until the repository variable `GENERATED_SECURITY_SCANS` is `true`: plan §3.7 switches
   them on after the pending security release. They run locally the same way (`security/scan.sh`,

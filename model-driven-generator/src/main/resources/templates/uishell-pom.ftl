@@ -5,14 +5,14 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.4</version>
+        <version>${springBootVersion}</version>
         <relativePath/>
     </parent>
-    <groupId>${project.packageName}</groupId>
-    <artifactId>${shell.name?lower_case?replace("[^a-z0-9]","-",'r')}</artifactId>
+    <groupId>${xmlText(project.packageName)}</groupId>
+    <artifactId>${xmlText(shell.name?lower_case?replace("[^a-z0-9]","-",'r'))}</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>${shell.name}</name>
-    <description>${shell.title!'UI Shell for ${shell.name}'}</description>
+    <name>${xmlText(shell.name)}</name>
+    <description>${xmlText(shell.title!'UI Shell for ${shell.name}')}</description>
 
     <properties>
         <java.version>21</java.version>
@@ -54,17 +54,17 @@
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-annotation-processor-mvc</artifactId>
-            <version>${mateuVersion}</version>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-mvc</artifactId>
-            <version>${mateuVersion}</version>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>${renderer!defaultRenderer}</artifactId>
-            <version>${mateuVersion}</version>
+            <artifactId>${xmlText(renderer!defaultRenderer)}</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
     </dependencies>
 
@@ -82,7 +82,7 @@
                         <path>
                             <groupId>io.mateu</groupId>
                             <artifactId>mateu-annotation-processor-mvc</artifactId>
-                            <version>${mateuVersion}</version>
+                            <version>${xmlText(mateuVersion)}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

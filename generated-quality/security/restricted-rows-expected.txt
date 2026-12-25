@@ -1,0 +1,13 @@
+# restricted-rows.sh: per example and restricted aggregate, the fewest reads in which LECTOR must see the
+# restricted value (lists, records, histories, grouped panels, pickers...). Fewer means the walk checks
+# less than it did: the run fails. Raise a number when the walk reaches more; lower it only with a reason.
+restricted-rows-example-cuenta 5
+restricted-rows-example-nota 4
+restricted-rows-example-apunte 2
+entradas-compra 3
+entradas-concierto 8
+entradas-pago 2
+saga-pedido 1
+saga-inventario 2
+traduccion-novedad 2
+traduccion-entrada 2

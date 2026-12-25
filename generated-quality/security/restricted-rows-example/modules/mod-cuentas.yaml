@@ -1,0 +1,6 @@
+---
+id: mod-cuentas
+name: Cuentas
+boundedContextId: bc-cuentas
+main: true
+projectId: banca

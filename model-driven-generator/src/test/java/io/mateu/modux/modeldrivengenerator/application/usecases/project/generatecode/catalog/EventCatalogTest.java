@@ -111,6 +111,25 @@ class EventCatalogTest {
 
     @Test
     @SuppressWarnings("unchecked")
+    void inASystemWithALoginAnOperationWithoutRolesStillNeedsASignedInCallerUnlessItIsPublic() {
+        var doc = EventCatalog.openApi(new EventCatalog.Inventory("crs-pms-crm",
+                List.of(new EventCatalog.Api("frontoffice", "Consultar", null, "POST", "/v1/consultar", "v1", null, null, List.of(), true),
+                        new EventCatalog.Api("frontoffice", "Precio", null, "POST", "/v1/precio", "v1", null, null, List.of(), false)),
+                List.of(), List.of(), new EventCatalog.Contracts(Map.of(), Map.of(), EventCatalog.Contracts.BASIC, true)),
+                "frontoffice", EventCatalogTest::model);
+
+        var paths = (Map<String, Map<String, Map<String, Object>>>) doc.get("paths");
+        var signedIn = paths.get("/v1/consultar").get("post");
+        assertThat(signedIn.get("security")).isEqualTo(List.of(Map.of("basicAuth", List.of())));
+        assertThat((Map<String, Object>) signedIn.get("responses")).containsKey("401").doesNotContainKey("403");
+        assertThat(signedIn).doesNotContainKeys("x-public", "x-roles");
+        var open = paths.get("/v1/precio").get("post");
+        assertThat(open.get("security")).isEqualTo(List.of(Map.of()));
+        assertThat(open).containsEntry("x-public", true);
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
     void anOperationSaysWhoMayCallItAndWhatItAnswersWhenRefused() {
         var doc = EventCatalog.openApi(inventory(EventCatalog.Contracts.BEARER, List.of("SISTEMA"), List.of()), "frontoffice",
                 EventCatalogTest::model);

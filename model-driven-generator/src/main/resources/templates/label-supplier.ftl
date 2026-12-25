@@ -14,7 +14,7 @@ public class ${aggregate.name}IdLabelSupplier implements LookupLabelSupplier {
 
     @Override
     public String label(String fieldName, Object id, HttpRequest httpRequest) {
-        return queryService.getLabel((String) id);
+        return ${project.packageName}.application.RowNames.nameOf(id, queryService::getLabel<#list aggregate.queryRoles![] as role>, "${jstr(role)}"</#list>);
     }
 
 }

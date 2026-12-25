@@ -88,7 +88,7 @@ import java.sql.SQLException;
 import java.util.List;
 import java.util.Optional;
 
-/** Read side of the ${className} read model over plain JDBC (writes stay JPA in the projection). */
+/** Read side of the ${javaComment(className)} read model over plain JDBC (writes stay JPA in the projection). */
 @Service
 @RequiredArgsConstructor
 public class ${className}DBQueryService implements ${className}QueryService {
@@ -99,14 +99,14 @@ public class ${className}DBQueryService implements ${className}QueryService {
 
     @Override
     public Optional<${className}> getById(String id) {
-        var rows = jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName} WHERE id = ?",
+        var rows = jdbc.query("SELECT <#if !declaresId>id, </#if>${jstr(selectColumns(jdbcFields![]))} FROM ${jstr(tableName)} WHERE id = ?",
                 (rs, n) -> toDto(rs), id);
         return rows.stream()<@scopeFilter/>.findFirst();
     }
 
     @Override
     public List<${className}> findAll() {
-        return jdbc.query("SELECT <#if !declaresId>id, </#if>${selectColumns(jdbcFields![])} FROM ${tableName}", (rs, n) -> toDto(rs))<#if scopedRows>
+        return jdbc.query("SELECT <#if !declaresId>id, </#if>${jstr(selectColumns(jdbcFields![]))} FROM ${jstr(tableName)}", (rs, n) -> toDto(rs))<#if scopedRows>
                 .stream()<@scopeFilter/>.toList()</#if>;
     }
 <#list searches![] as s>
@@ -128,22 +128,22 @@ public class ${className}DBQueryService implements ${className}QueryService {
 <#list jdbcFields as field>
     <#if field.basicType>
         <#if field.primitiveType == "integer">
-                rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Integer.class)<#sep>,</#sep>
         <#elseif field.primitiveType == "decimal">
-                rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>
+                rs.getBigDecimal("${jstr(field.columnName)}")<#sep>,</#sep>
         <#elseif field.primitiveType == "bool">
-                rs.getObject("${field.columnName}", Boolean.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Boolean.class)<#sep>,</#sep>
         <#elseif field.primitiveType == "date">
-                rs.getObject("${field.columnName}", java.time.LocalDate.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)<#sep>,</#sep>
         <#elseif field.primitiveType == "time">
-                rs.getObject("${field.columnName}", java.time.LocalTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)<#sep>,</#sep>
         <#elseif field.primitiveType == "datetime">
-                rs.getObject("${field.columnName}", java.time.LocalDateTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)<#sep>,</#sep>
         <#else>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
         </#if>
     <#else>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
     </#if>
 </#list>
 </#if>);

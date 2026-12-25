@@ -176,6 +176,10 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "Outbox.java").contains("implements StreamOperations"), "every send goes through the outbox");
         assertTrue(read(out, "OutboxRelay.java").contains("skip locked"));
         assertTrue(read(out, "V1__baseline.sql").contains("CREATE TABLE IF NOT EXISTS modux_outbox"));
+        // the event is relayed as the caller it was stored for: its bus signature names them, not the relay
+        assertTrue(read(out, "V1__baseline.sql").contains("sent_by"), "who it was sent on behalf of is stored");
+        assertTrue(read(out, "Outbox.java").contains("sentBy()"));
+        assertTrue(read(out, "OutboxRelay.java").contains("sendAs(event.sentBy(), event.destination(), message)"));
         assertTrue(read(out, "AvisarUseCase.java").contains("@Transactional"), "state and event commit together");
 
         var without = generate(STORE.toString());
@@ -315,8 +319,9 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "docker-compose.yml").contains("- \"8091:8091\""));
         assertFalse(read(out, "docker-compose.yml").contains("5432:5432"));
         assertFalse(read(out, "docker-compose.yml").contains("29092:29092"));
-        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"5432:5432\""));
-        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"29092:29092\""));
+        // on this machine only
+        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"127.0.0.1:5432:5432\""));
+        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"127.0.0.1:29092:29092\""));
         assertFalse(read(out, "docker-compose.host-ports.yml").contains("mailpit"), "this system sends no email");
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"composeProject\" : \"editorial\""), targets);

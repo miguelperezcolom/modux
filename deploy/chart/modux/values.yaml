@@ -7,12 +7,36 @@ service:
   type: ClusterIP
   port: 8192
 
-# Editor API exposure. Every request but /version needs the X-Modux-Token session token, which
-# the editor fetches from /session (same-origin or allowedOrigins only). allowedHosts "*" accepts
-# any Host header (the DNS-rebinding guard matters only for a loopback-bound workstation server).
+# Editor API exposure. A chart deployment is reachable beyond loopback, so the server runs in its
+# exposed mode: every request but /version needs the X-Modux-Token token, /session does not hand
+# it out (the page hosting the editor gets it as its token attribute, #token=… or typed once per tab), and the server refuses to
+# start without a configured token.
 editor:
-  allowedHosts: "*"
+  # Host names the editor API answers (DNS-rebinding guard): the ingress host and/or the Service
+  # name, comma-separated. Required — there is no default. "*" accepts any Host header (the token
+  # still guards the API). The probes' Host (localhost) is always added.
+  allowedHosts: ""
   allowedOrigins: ""
+  # The token. Empty: a random one is generated into the Secret <release>-editor on install and
+  # kept across upgrades (kubectl get secret <release>-editor -o jsonpath='{.data.token}' | base64 -d).
+  token: ""
+  # Or an existing Secret of your own with the token under the key "token".
+  existingSecret: ""
+
+podSecurityContext:
+  runAsNonRoot: true
+  # the image's modux user and group (uid 1001, gid 1001): fsGroup makes the /data volume theirs
+  runAsUser: 1001
+  runAsGroup: 1001
+  fsGroup: 1001
+  seccompProfile:
+    type: RuntimeDefault
+
+securityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities:
+    drop: ["ALL"]
 
 ingress:
   enabled: false
@@ -32,8 +56,14 @@ postgresql:
   enabled: true
   auth:
     username: modux
-    password: modux
     database: modux
+    # Empty: a random password is generated into the Secret <release>-db on install and kept
+    # across upgrades; the database and modux both read it from there.
+    password: ""
+    existingSecret: "{{ .Release.Name }}-db"
+    secretKeys:
+      userPasswordKey: password
+      adminPasswordKey: postgres-password
 
 externalDatabase:
   jdbcUrl: ""

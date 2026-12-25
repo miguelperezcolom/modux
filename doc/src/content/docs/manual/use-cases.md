@@ -188,8 +188,8 @@ those edges removes the step behind it.
 
 A call to a use case is placed **before** the first custom step (or the first publication):
 it brings what the decision needs. When the called use case runs in **another service**, the
-call goes over REST with nothing else to declare: the callee answers at `/v1/{use-case}`, the
-caller gets a client (`application/out/remote/{UseCase}Client`, at `{SERVICE}_URL`), and the
+call goes over REST with nothing else to declare: the callee answers at `/v1/{use-case}` (to
+signed-in callers: the caller's identity travels with the call), the caller gets a client (`application/out/remote/{UseCase}Client`, at `{SERVICE}_URL`), and the
 custom steps after the call receive its answer as a parameter:
 
 ```java
@@ -289,3 +289,24 @@ For each use case Modux generates:
 - REST controller, gRPC stub, MCP tool registration, or async consumer — depending on exposure flags
 - Security annotations (`@PreAuthorize`) based on allowed roles and scopes
 - Caching annotations (`@Cacheable`) if cacheable is enabled
+
+## Who may call it over REST
+
+A use case's REST endpoint (`/v1/{use-case}`, also when it exists because a workflow, an ACL or
+another service calls it) answers **signed-in callers only**: the system's login cookie, the
+identity provider's JWT, or HTTP Basic (scaffold users, the workflow engine's system identity).
+Anonymous calls get `401`. On top of that, `allowedRoles` decides which of them may run it.
+
+Mark a use case `publicAccess: true` only when it really is public — a price lookup a public
+web page calls, say. Its endpoints (its own and the operations of drawn APIs that run it: that
+method and path, nothing else) then answer without signing in. It lifts the sign-in only: a use
+case that also names roles still runs only for them, so an anonymous caller gets `403`.
+
+```yaml
+name: ConsultarPrecio
+publicAccess: true
+```
+
+A model with no roles and no identity provider declares no authorization at all: its services
+stay open, as before.
+

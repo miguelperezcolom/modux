@@ -8,8 +8,8 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
 
-/** The operations of the "${api.name}" API this context serves. Regenerated from the model — do not edit. */
-@RestController("${api.bean}")
+/** The operations of the "${javaComment(api.name)}" API this context serves. Regenerated from the model — do not edit. */
+@RestController("${jstr(api.bean)}")
 @RequiredArgsConstructor
 public class ${api.className}Controller {
 
@@ -21,14 +21,14 @@ public class ${api.className}Controller {
     /** This version is going away: every answer says when. */
     @ModelAttribute
     void announceSunset(jakarta.servlet.http.HttpServletResponse response) {
-        response.setHeader("Sunset", "${api.sunset}");
+        response.setHeader("Sunset", "${jstr(api.sunset)}");
     }
 </#if>
 <#list operations as op>
 
-    @${op.method?lower_case?cap_first}Mapping("${op.path}")
+    @${op.method?lower_case?cap_first}Mapping("${jstr(op.path)}")
 <#if op.roles?has_content>
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${op.roles?map(r -> "'" + r + "'")?join(", ")})")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(op.roles?map(r -> "'" + r + "'")?join(", "))})")
 </#if>
 <#if op.kind == "useCase">
 <#if op.trio == "create">
@@ -48,7 +48,19 @@ public class ${api.className}Controller {
 <#else>
 <#-- without a body, what is asked comes in the address -->
 <#assign from = ["GET", "DELETE"]?seq_contains(op.method)?then("@ModelAttribute", "@RequestBody")>
-    public ResponseEntity<${op.result!"Void"}> ${op.name}(@jakarta.validation.Valid ${from} ${op.command} command) {
+    public ResponseEntity<${op.result!"Void"}> ${op.name}(@jakarta.validation.Valid ${from} ${op.command} command,
+            @PathVariable java.util.Map<String, String> address<#if op.method == "GET">,
+            @RequestHeader(value = "Sec-Fetch-Site", required = false) String site</#if>) {
+<#if op.method == "GET">
+        // a use case reached by GET runs on a plain link: never one another site's page makes the browser follow
+        if (site != null && !"same-origin".equals(site) && !"none".equals(site)) {
+            return ResponseEntity.status(org.springframework.http.HttpStatus.FORBIDDEN).build();
+        }
+</#if>
+        // the record the address names is the one the use case works on
+        if (!sameRecord(command, address)) {
+            return ResponseEntity.badRequest().build();
+        }
 <#if op.result??>
         return ResponseEntity.ok(${op.field}.handle(command));
 <#else>
@@ -100,4 +112,27 @@ public class ${api.className}Controller {
     }
 </#if>
 </#list>
+
+<#if operations?filter(o -> o.kind == "useCase" && !["create", "update", "delete"]?seq_contains(o.trio!""))?has_content>
+    /** Whether each value the address carries ({id}) is the one the command says, where the command says one. */
+    private static boolean sameRecord(Object command, java.util.Map<String, String> address) {
+        if (command == null || address == null || address.isEmpty() || !command.getClass().isRecord()) {
+            return true;
+        }
+        for (var component : command.getClass().getRecordComponents()) {
+            if (!address.containsKey(component.getName())) {
+                continue;
+            }
+            try {
+                var value = component.getAccessor().invoke(command);
+                if (value != null && !String.valueOf(value).equals(address.get(component.getName()))) {
+                    return false;
+                }
+            } catch (ReflectiveOperationException e) {
+                return false;
+            }
+        }
+        return true;
+    }
+</#if>
 }

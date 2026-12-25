@@ -21,6 +21,7 @@ class AggregateOperationScaffoldTest {
         var cfg = new Configuration(Configuration.VERSION_2_3_32);
         cfg.setClassForTemplateLoading(getClass(), "/templates");
         cfg.setDefaultEncoding("UTF-8");
+        for (var v : TemplateEscapes.sharedVariables().entrySet()) cfg.setSharedVariable(v.getKey(), v.getValue());
         var out = new StringWriter();
         cfg.getTemplate("aggregate-operation-default.ftl").process(model, out);
         return out.toString();

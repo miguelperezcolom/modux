@@ -77,6 +77,17 @@ class LocalIdentityProviderTest {
     }
 
     @Test
+    void the_realm_carries_no_known_password_and_its_public_clients_take_no_password_grant() throws Exception {
+        var realm = Files.readString(out.resolve("keycloak/entradas-realm.json"));
+        assertTrue(realm.contains("\"value\": \"${MODUX_USER_CLIENTE_PASSWORD}\""), realm);
+        assertFalse(realm.contains("\"value\": \"cliente\""), realm);
+        assertFalse(realm.contains("\"directAccessGrantsEnabled\": true"), realm);
+        var compose = Files.readString(out.resolve("docker-compose.yml"));
+        assertTrue(compose.contains("MODUX_USER_CLIENTE_PASSWORD: ${MODUX_USER_CLIENTE_PASSWORD:?"), compose);
+        assertTrue(Files.readString(out.resolve(".env")).contains("MODUX_USER_CLIENTE_PASSWORD="));
+    }
+
+    @Test
     void the_compose_runs_keycloak_and_the_services_fetch_its_keys_inside_the_network() throws Exception {
         var compose = Files.readString(out.resolve("docker-compose.yml"));
         assertTrue(compose.contains("command: start-dev --import-realm"), compose);

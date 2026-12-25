@@ -27,7 +27,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "${tableName}")
+@Table(name = "${jstr(tableName)}")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -43,32 +43,32 @@ public class ${className}Entity {
 <#list model.fields?filter(f -> f.name != "id") as field>
     <#if field.basicType>
         <#if field.type == "string" || field.type == "json">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
         <#elseif field.type == "integer">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     Integer ${field.name};
         <#elseif field.type == "number" || field.type == "money">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     BigDecimal ${field.name};
         <#elseif field.type == "bool">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     Boolean ${field.name};
         <#elseif field.type == "date">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDate ${field.name};
         <#elseif field.type == "time">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalTime ${field.name};
         <#elseif field.type == "dateTime">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDateTime ${field.name};
         <#else>
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
         </#if>
     <#else>
-    @Column(name = "${col(field.name)}_id")
+    @Column(name = "${jstr(col(field.name))}_id")
     String ${field.name}Id;
     </#if>
 </#list>

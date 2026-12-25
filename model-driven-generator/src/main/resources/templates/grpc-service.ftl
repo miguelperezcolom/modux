@@ -9,11 +9,11 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 /**
- * The gRPC border of ${module.name} (contract: src/main/proto/${module.slug}.proto): each rpc runs
+ * The gRPC border of ${javaComment(module.name)} (contract: src/main/proto/${javaComment(module.slug)}.proto): each rpc runs
  * the same use case as its REST endpoint. Request and reply cross to the command and the result
  * through their JSON form, so the mapping follows the models without hand-written code. Like the
- * use cases' REST endpoints, a service-to-service border: tighten it with credentials (Spring gRPC
- * security) when the deployment needs it.
+ * use cases' REST endpoints, it needs a signed-in caller unless the use case is declared public
+ * (GrpcSecurityInterceptor, when the model declares roles or an identity provider).
  */
 @Service
 @RequiredArgsConstructor
@@ -45,6 +45,8 @@ public class ${grpc.serviceName}GrpcEndpoint extends ${grpc.serviceName}Grpc.${g
                  | com.fasterxml.jackson.core.JsonProcessingException
                  | com.google.protobuf.InvalidProtocolBufferException e) {
             replies.onError(Status.INVALID_ARGUMENT.withDescription(e.getMessage()).withCause(e).asRuntimeException());
+        } catch (org.springframework.security.access.AccessDeniedException e) {
+            replies.onError(Status.PERMISSION_DENIED.withDescription(e.getMessage()).asRuntimeException());
         } catch (RuntimeException e) {
             replies.onError(Status.INTERNAL.withDescription(e.getMessage()).withCause(e).asRuntimeException());
         }

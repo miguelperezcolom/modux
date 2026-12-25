@@ -5,27 +5,27 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.4</version>
+        <version>${springBootVersion}</version>
         <relativePath/>
     </parent>
-    <groupId>${project.packageName}</groupId>
-    <artifactId>${service.name?replace(" ","-")?lower_case}-parent</artifactId>
-    <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+    <groupId>${xmlText(project.packageName)}</groupId>
+    <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-parent</artifactId>
+    <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
     <packaging>pom</packaging>
-    <name>${service.name}</name>
+    <name>${xmlText(service.name)}</name>
     <modules>
 <#list service.modules as module>
-        <module>${module.name?replace(" ","-")?lower_case?replace("[^a-z0-9]","",'r')}</module>
+        <module>${xmlText(module.name?replace(" ","-")?lower_case?replace("[^a-z0-9]","",'r'))}</module>
 </#list>
-        <module>${service.name?replace(" ","-")?lower_case}-custom</module>
-        <module>${service.name?replace(" ","-")?lower_case}-app</module>
+        <module>${xmlText(service.name?replace(" ","-")?lower_case)}-custom</module>
+        <module>${xmlText(service.name?replace(" ","-")?lower_case)}-app</module>
     </modules>
     <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
-                <version>2025.1.0</version>
+                <version>${springCloudVersion}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>

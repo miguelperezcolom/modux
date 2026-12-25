@@ -16,19 +16,23 @@ import org.springframework.context.annotation.Scope;
 import org.springframework.stereotype.Service;
 
 /**
- * The history of every ${aggregateName}, read from its event store in order: what happened to each
- * one, when. ${aggregateName} is event-sourced, so this is its source of truth, not a log. Search by
- * the ${aggregateName}'s id to follow one of them.
+ * The history of every ${javaComment(aggregateName)}, read from its event store in order: what happened to each
+ * one, when. ${javaComment(aggregateName)} is event-sourced, so this is its source of truth, not a log. Search by
+ * the ${javaComment(aggregateName)}'s id to follow one of them.
  */
 @Service
 @Scope("prototype")
 @RequiredArgsConstructor
 @Title("${title?j_string}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${className} extends Crud<
         ${className}.Row, ${className}.Row, ${className}.Row, NoFilters, ${className}.Row, String> {
 
     public record Row(
-            @Label("${aggregateName}") String aggregateId,
+            @Label("${jstr(aggregateName)}") String aggregateId,
             @Label("<#if uiEs>Nº<#else>#</#if>") String sequence,
             @Label("<#if uiEs>Qué pasó<#else>What happened</#if>") String event,
             @Label("<#if uiEs>Cuándo<#else>When</#if>") String occurredAt,
@@ -44,6 +48,10 @@ public class ${className} extends Crud<
 
     @Override
     public ListingData<Row> search(SearchRequest request, HttpRequest httpRequest) {
+<#if (queryRoles![])?has_content>
+        // the recorded state is the aggregate's rows: only for whoever may read them
+        ${project.packageName}.application.Forbidden.unless(<#list queryRoles as role>"${role?j_string}"<#sep>, </#sep></#list>);
+</#if>
         var text = request.searchText() == null ? "" : request.searchText().trim();
 <#if guarded!false>
         var reachable = current.findAll().stream().filter(access::visible)

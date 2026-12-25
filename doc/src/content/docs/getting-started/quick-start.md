@@ -24,7 +24,7 @@ You need **Java 21+**, **Maven 3.9+** and, to run the app, **Docker** (see
 `pom.xml` below will not resolve it.
 
 ```bash
-git clone https://github.com/miguelperezcolom/modux.git && cd modux && git checkout v0.6.8
+git clone https://github.com/miguelperezcolom/modux.git && cd modux && git checkout v0.7.0
 mvn -f model-driven-generator/pom.xml install -DskipTests && mvn -f plugin/pom.xml install
 ```
 :::
@@ -47,7 +47,7 @@ plugin:
       <plugin>
         <groupId>io.mateu.modux</groupId>
         <artifactId>modux-maven-plugin</artifactId>
-        <version>0.6.8</version>
+        <version>0.7.0</version>
       </plugin>
     </plugins>
   </build>

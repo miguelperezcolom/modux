@@ -5,29 +5,29 @@
 <#macro outline steps indent>
 <#list steps as step>
 <#if step.type == "If">
-        //${indent} if (${c(step.condition)!uiEs?then("¿condición?", "condition?")}) {
+        //${javaComment(indent)} if (${javaComment(c(step.condition)!uiEs?then("¿condición?", "condition?"))}) {
 <#if step.then??><@outline steps=step.then indent=indent + "  "/></#if>
 <#if step.elseBranch??>
-        //${indent} } else {
+        //${javaComment(indent)} } else {
 <@outline steps=step.elseBranch indent=indent + "  "/>
 </#if>
-        //${indent} }
+        //${javaComment(indent)} }
 <#elseif step.type == "ForEach">
-        //${indent} for (${c(step.itemVar)!"item"} : ${c(step.collection)!uiEs?then("¿colección?", "collection?")}) {
+        //${javaComment(indent)} for (${javaComment(c(step.itemVar)!"item")} : ${javaComment(c(step.collection)!uiEs?then("¿colección?", "collection?"))}) {
 <#if step.body??><@outline steps=step.body indent=indent + "  "/></#if>
-        //${indent} }
+        //${javaComment(indent)} }
 <#elseif step.type == "CheckPrecondition">
-        //${indent} precondition: ${c(step.condition)!c(step.name)}
+        //${javaComment(indent)} precondition: ${javaComment(c(step.condition)!c(step.name))}
 <#elseif step.type == "PublishDomainEvent">
-        //${indent} emit ${c(step.name)}
+        //${javaComment(indent)} emit ${javaComment(c(step.name))}
 <#elseif step.type == "CallAggregateOperation">
-        //${indent} call operation ${c(step.name)}
+        //${javaComment(indent)} call operation ${javaComment(c(step.name))}
 <#elseif step.type == "CallDomainService">
-        //${indent} call domain service ${c(step.name)}
+        //${javaComment(indent)} call domain service ${javaComment(c(step.name))}
 <#elseif step.type == "Custom">
-        //${indent} custom: ${c(step.intent)!c(step.name)}
+        //${javaComment(indent)} custom: ${javaComment(c(step.intent)!c(step.name))}
 <#else>
-        //${indent} ${step.type} ${c(step.name)}
+        //${javaComment(indent)} ${javaComment(step.type)} ${javaComment(c(step.name))}
 </#if>
 </#list>
 </#macro>
@@ -37,7 +37,7 @@ import ${modpkg}.domain.services.${domainService.name};
 import org.springframework.stereotype.Component;
 
 /**
- * Developer-owned implementation of the ${domainService.name} domain service.
+ * Developer-owned implementation of the ${javaComment(domainService.name)} domain service.
  * Scaffolded once by Modux and never overwritten.
  */
 @Component
@@ -52,7 +52,7 @@ public class Default${domainService.name} implements ${domainService.name} {
 <#list op.executableBody.hooks as h>
 
 <#if h.what??>
-    /** ${h.what} */
+    /** ${javaComment(h.what)} */
 </#if>
     @Override
     public ${h.returnType} ${h.name}(${parameters(op, h.params)}) {
@@ -63,19 +63,19 @@ public class Default${domainService.name} implements ${domainService.name} {
 <#else>
 
 <#if op.intent?? && op.intent?has_content>
-    /** Intent (from the model): ${op.intent} */
+    /** Intent (from the model): ${javaComment(op.intent)} */
 </#if>
     @Override
     public void ${op.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(${parameters(op)}) {
 <#if op.intent?? && op.intent?has_content>
-        // Intended behaviour: ${op.intent}
+        // Intended behaviour: ${javaComment(op.intent)}
 </#if>
 <#if op.steps?? && (op.steps?size > 0)>
         // Modeled body (docs/design/operation-body.md) — implement these steps, then remove the throw:
 <@outline steps=op.steps indent=""/>
 </#if>
         throw new UnsupportedOperationException(
-            "<#if uiEs>Pendiente de implementar «${op.name}» de ${domainService.name}<#else>«${op.name}» of ${domainService.name} is not implemented yet</#if>");
+            "<#if uiEs>Pendiente de implementar «${jstr(op.name)}» de ${jstr(domainService.name)}<#else>«${jstr(op.name)}» of ${jstr(domainService.name)} is not implemented yet</#if>");
     }
 </#if>
 </#list>
