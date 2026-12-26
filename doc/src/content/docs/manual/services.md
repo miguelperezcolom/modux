@@ -9,6 +9,28 @@ A **Service** represents a deployable microservice within your project. Each ser
 
 Add `modux/services/{id}.yaml` with the modules it deploys (`moduleIds`) and its `port`, and list the id in the project's `serviceIds`. Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).
 
+## Generation target
+
+Set `targetProfile` on a service to describe the language and framework shared by its deployed
+modules. Existing services and the implicit service use `java-spring-boot` when the field is absent.
+
+```yaml
+id: checkout
+name: Checkout
+targetProfile: java-spring-boot
+moduleIds: [orders-main, pricing-main]
+port: 8080
+```
+
+This build generates **Java with Spring Boot**. The names `java-quarkus`, `java-micronaut`,
+`csharp-aspnetcore` and `rust-axum` are reserved for planning. Their generators are unavailable.
+A misspelled or blank value is unknown. Both unavailable and unknown targets cause a
+`service-target` validation error. Generation checks the entire selected deployment before
+writing any project files, including in source-only mode and with `-Dmodux.skipChecks=true`.
+
+Inspect the service and module assignments with [`mvn modux:targets`](/reference/maven-plugin/#goal-targets).
+The profile selects the service runtime. Keep domain names and packaging independent of that choice.
+
 ## Configuration
 
 ### Basic
