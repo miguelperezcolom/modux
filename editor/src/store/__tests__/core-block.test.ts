@@ -356,7 +356,8 @@ describe('what things do', () => {
     expect(() => apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: 'no-existe' } as never)).toThrow(CommandError);
     apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: null } as never);
     expect(store.get('useCases', 'uc')!.inputModelId).toBeUndefined();
-    expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true });
+    apply(store, { kind: 'set-use-case-contract', id: 'uc', exposedAsUi: true } as never);
+    expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true, exposedAsUi: true });
   });
 
   it('describes an element, top-level or nested, and clears it', () => {

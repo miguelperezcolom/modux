@@ -62,6 +62,7 @@ export interface UseCaseRef {
   outputModelId?: string;
   /** Answers over REST (POST /v1/{name}). */
   exposedAsRest?: boolean;
+  exposedAsUi?: boolean;
 }
 
 /** What a scenario takes for granted or expects: one event, one aggregate or (only after) one rule that refuses it. */

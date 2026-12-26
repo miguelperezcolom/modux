@@ -350,7 +350,7 @@ function useCase(uc: Element): UseCaseRef {
     })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),
-    exposedAsRest: uc.exposedAsRest === true,
+    exposedAsRest: uc.exposedAsRest === true, exposedAsUi: uc.exposedAsUi === true,
   };
 }
 

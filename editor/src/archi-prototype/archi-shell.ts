@@ -1768,6 +1768,8 @@ export class ArchiShell extends LitElement {
     const steps = uc.steps ?? [];
     // the default step name is model content: it is persisted, so it is not translated
     return html`${pick('inputModelId', uc.inputModelId, 'in', t('archi.useCase.input'))}${pick('outputModelId', uc.outputModelId, 'out', t('archi.useCase.result'))}
+      <label>${t('archi.useCase.screen')}</label>
+      <label class="check"><input type="checkbox" data-expose="ui" .checked=${uc.exposedAsUi === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsUi: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.screenHint')}</label>
       <label>REST</label>
       <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
       <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
