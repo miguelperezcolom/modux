@@ -2,7 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo: primero su nota de diseño, que se aprueba antes de programar.
+> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo. Su nota, [sketches.md](sketches.md), está escrita y
+> pendiente de que la apruebe Miguel.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -67,6 +68,9 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   dibujarlo directamente. Si cuesta más, nadie usará los talleres.
 - [ ] 7. **Domain Storytelling**, con reproducción e importación de Egon (`.egn`).
 - [ ] 8. **Taller de EventStorming** editable, con hotspots.
+- [ ] 8b. **Ensayo de punta a punta, todo desde el editor** (lo pidió Miguel el 2026-12-26): de un documento
+  o unas specs a un AF, una historia y un taller; de ahí al modelo con C4, hasta un sistema definido del
+  todo y desplegado. Sin tocar YAML a mano. Se apunta cada sitio donde haya que salirse de la interfaz.
 
 ## Fase 3. Explicar el sistema
 
