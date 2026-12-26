@@ -18,7 +18,7 @@ import org.springframework.stereotype.Component;
 @Component
 @Profile("!local")
 @ConditionalOnProperty(name = "modux.outbox.monitor-enabled", havingValue = "true", matchIfMissing = true)
-public class OutboxMonitor {
+public final class OutboxMonitor {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxMonitor.class);
     private enum State { HEALTHY, OVERDUE, UNAVAILABLE }

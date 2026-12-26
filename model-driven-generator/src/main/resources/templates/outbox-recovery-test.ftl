@@ -40,6 +40,16 @@ class OutboxRecoveryTest {
     }
 
     @Test
+    void rejectsNonPositiveWarningThresholds() {
+        for (long invalid : new long[] {0, -1}) {
+            assertThatThrownBy(() -> new OutboxMonitor(jdbc, invalid))
+                    .isInstanceOf(IllegalArgumentException.class)
+                    .hasMessage("modux.outbox.warn-after-seconds must be positive");
+        }
+        new OutboxMonitor(jdbc, 1).check();
+    }
+
+    @Test
     void rejectionKeepsTheEventAndSuccessfulRetryClearsTheWarning(CapturedOutput output) {
         var broker = mock(StreamBridge.class);
         when(broker.send(eq("orders"), any(Object.class))).thenReturn(false, true);
