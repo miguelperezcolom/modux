@@ -4,7 +4,7 @@
  * mapping modux concept kinds onto ArchiMate concepts. This is the "no te deja
  * trazar si no es válida" rule, data-driven exactly like Archi.
  */
-import MATRIX from './archimate-matrix.generated.json' assert { type: 'json' };
+import MATRIX from './archimate-matrix.generated.json' with { type: 'json' };
 import type { SceneEdge } from '../scene.js';
 import { t, type MessageKey } from '../i18n/index.js';
 
