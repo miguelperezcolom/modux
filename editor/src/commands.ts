@@ -789,6 +789,7 @@ export type ModuxCommand =
       inputModelId?: string | null;
       outputModelId?: string | null;
       exposedAsRest?: boolean;
+      exposedAsUi?: boolean;
     }
   | { kind: 'set-operation-intent'; id: string; intent?: string }
   | { kind: 'set-service-port'; id: string; port?: number | string | null }

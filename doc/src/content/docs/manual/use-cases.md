@@ -70,7 +70,12 @@ A use case can be exposed through one or more inbound adapters simultaneously:
 | **Exposed as gRPC** | Generates a gRPC service stub |
 | **Exposed as MCP** | Exposes as an MCP tool for LLM agents |
 | **Exposed as async** | Consumed from a message broker topic |
-| **Exposed as UI** | Available for invocation from UI pages (toolbar buttons, wizard actions) |
+| **Exposed as UI** | Generates a screen for it: a form with its input, a button and the result |
+
+In the editor, **Screen** and **REST** are in the use case's main panel; the rest are under **All fields**.
+A use case that a context owns and nobody can get to — none of these flags, and no page, event, schedule,
+workflow or other use case that calls it — is generated all the same, so the check says it
+(`use-case-without-way-in`).
 
 #### REST options
 

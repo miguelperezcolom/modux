@@ -75,6 +75,11 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   el documento de partida es inventado o anonimizado: nada de un cliente real.
   Las specs son [la escalera](../specs/escalera/README.md): de hola mundo a todo modux, con un sistema antiguo por el camino. Se suben por
   orden, y no se pasa de escalón con huecos sin arreglar o sin apuntar.
+  - **Escalón 1, hola mundo (2026-12-26):** hecho desde el editor, sin código a mano (`editor/e2e/hello.e2e.ts`).
+    Arreglado: la pantalla de un caso de uso no se ofrecía en el panel principal, solo REST; y un caso de uso al
+    que nadie puede llegar se generaba sin decirlo (`use-case-without-way-in`). Apuntado, sin hacer: el aviso
+    «Saludar: done» sale en inglés en una pantalla en español; el primer paso a mano se llama `step1`;
+    el catálogo `idp-catalog`, Kafka y Zookeeper se generan también para un sistema que no los usa.
 
 ## Fase 3. Explicar el sistema
 

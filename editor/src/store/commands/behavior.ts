@@ -323,7 +323,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
       if (modelId && !store.has('models', modelId)) throw new CommandError(t('store.unknown.model', { id: modelId }));
       patch[key] = modelId;
     }
-    if ('exposedAsRest' in command) patch.exposedAsRest = command.exposedAsRest === true;
+    for (const key of ['exposedAsRest', 'exposedAsUi'] as const) if (key in command) patch[key] = command[key] === true;
     store.patch('useCases', useCase.id, patch);
   },
 
