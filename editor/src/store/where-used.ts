@@ -1,4 +1,5 @@
 /** Who an element has to do with: what names it, and what it names, wherever in the model that is. */
+import { namedIn } from './named.js';
 import type { ModelStore } from './store.js';
 
 /** One end of a relation: the element (and the piece of it, when it is one) and the field that says it. */
@@ -19,6 +20,7 @@ export function whereUsed(store: ModelStore, id: string): { usedBy: Use[]; uses:
     if (typeof node.id === 'string' && !home.has(node.id))
       home.set(node.id, { type, id: el.id, name: called(el), ...(node === el ? {} : { piece: called(node) }) });
   });
+  const named = namedIn(store);
   const add = (to: Use[], use: Use) => {
     if (!to.some((x) => x.type === use.type && x.id === use.id && x.piece === use.piece && x.field === use.field)) to.push(use);
   };
@@ -30,9 +32,11 @@ export function whereUsed(store: ModelStore, id: string): { usedBy: Use[]; uses:
         if (field === 'id') continue;
         for (const v of Array.isArray(value) ? value : [value]) {
           if (typeof v === 'string') {
-            if (v === id && !mine) add(usedBy, { type, id: el.id, name: called(el), piece, field });
-            const other = mine && v !== id ? home.get(v) : undefined;
-            if (other) add(uses, { ...other, field });
+            for (const ref of home.has(v) ? [v] : v === id ? [id] : named(field, v)) {
+              if (ref === id && !mine) add(usedBy, { type, id: el.id, name: called(el), piece, field });
+              const other = mine && ref !== id ? home.get(ref) : undefined;
+              if (other) add(uses, { ...other, field });
+            }
           } else if (v && typeof v === 'object') {
             const inner = v as Node;
             look(inner, typeof inner.id === 'string' || inner.name ? called(inner) : piece, mine);

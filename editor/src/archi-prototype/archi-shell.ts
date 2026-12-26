@@ -2039,6 +2039,7 @@ export class ArchiShell extends LitElement {
         <div class="spacer"></div>
         ${this.runnable ? html`<button class="run" title=${t('archi.toolbar.runHint')} @click=${() => this.emit('run-requested', null)}>▶ ${t('archi.toolbar.run')}</button>
           <button title=${t('archi.toolbar.checkHint')} @click=${() => this.emit('check-requested', null)}>${t('archi.toolbar.check')}</button>
+          <button title=${t('archi.toolbar.matrixHint')} @click=${() => this.emit('matrix-requested', null)}>${t('archi.toolbar.matrix')}</button>
           <button title=${t('archi.toolbar.changesHint')} @click=${() => this.emit('changes-requested', null)}>${t('archi.toolbar.changes')}</button>` : nothing}
         <button class=${tool.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>${t('archi.tool.select')}</button>
         <button title=${t('archi.tool.formatPainterHint')}
