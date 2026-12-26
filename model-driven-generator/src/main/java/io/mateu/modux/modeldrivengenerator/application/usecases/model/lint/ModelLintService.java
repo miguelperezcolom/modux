@@ -73,6 +73,7 @@ public class ModelLintService {
         }
         findings.addAll(EventFormatRules.check(repository.allElements(), modelDir));
         findings.addAll(WhenNotFoundRules.check(repository.allElements()));
+        findings.addAll(HumanDeadlineRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));
