@@ -519,7 +519,7 @@ public final class EditorBridge implements Disposable {
                         || !(name.startsWith(".") || java.util.Set.of("node_modules", "target", "build", "generated").contains(name));
                 if (name.endsWith(".modux-view.yaml") && found.size() < 500) {
                     try {
-                        found.add(java.util.Map.of("path", file.getPath(), "content", VfsUtil.loadText(file)));
+                        found.add(java.util.Map.of("path", file.getPath(), "file", java.util.Objects.requireNonNull(VfsUtil.getRelativePath(file, root)), "content", VfsUtil.loadText(file)));
                     } catch (IOException e) {
                         LOG.warn("modux: could not read the view " + file.getPath(), e);
                     }

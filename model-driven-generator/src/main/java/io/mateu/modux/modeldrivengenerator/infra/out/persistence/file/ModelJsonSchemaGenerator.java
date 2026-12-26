@@ -163,6 +163,7 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("domains", "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create."),
             java.util.Map.entry("featureSwitches", "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen."),
             java.util.Map.entry("requirements", "What the system has to do (FUNCTIONAL) or how well (NON_FUNCTIONAL), and what resolves it (resolvedByIds). Generates no code."),
+            java.util.Map.entry("hlas", "High-level designs: how the analyses in analysisIds are answered, told over views (view: the file of each one, from the project folder) with the decisions behind it. Documentation only: mvn modux:hla writes docs/hla/."),
             java.util.Map.entry("functionalAnalyses", "Functional analyses: an objective, its requirements and its use cases. modux:af writes their documents, with what resolves each requirement."));
 
     /** Schema for a single element type (e.g. {@link AggregateEntity}). */

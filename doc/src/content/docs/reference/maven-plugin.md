@@ -194,10 +194,15 @@ transversal concerns, exposed contracts and open points. To see what a change do
 when its `defaultLocale` — or its first locale — is Spanish, English otherwise); the prose comes from
 the model as written.
 
+If the model has [designs of its own](/manual/functional-analysis/#the-design-that-answers-it-hla) (`hlas`), it
+also writes a document for each one. Whether their requirements are proven comes from the last `test-report`.
+
 | Parameter | Property | Default | Description |
 |---|---|---|---|
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `output` | `modux.hla.output` | `${project.basedir}/HLA.generated.md` | Where the document goes |
+| `eachOutput` | `modux.hlas.output` | `${project.basedir}/docs/hla` | The folder for the documents of the designs |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one |
 
 ## Goal: `schema`
 

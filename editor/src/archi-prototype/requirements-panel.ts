@@ -3,7 +3,7 @@
  * requirement with what resolves it. Every edit is one of the commands that work on any element.
  */
 import { html, nothing, type TemplateResult } from 'lit';
-import type { FunctionalAnalysisRef, ModuxModel, RequirementRef } from '../model.js';
+import type { FunctionalAnalysisRef, HlaRef, ModuxModel, RequirementRef } from '../model.js';
 import { t } from '../i18n/index.js';
 import { catalogEntries } from './catalog.js';
 import type { PropsHost } from './element-props.js';
@@ -101,4 +101,39 @@ export function analysisPanel({ model: m, run, select }: PropsHost, a: Functiona
     }))}
     ${adder(t('archi.af.newUseCase'), create('useCases', 'useCaseIds', 'uc'))}
     ${free(useCases, a.useCaseIds).length ? chooser(`ucs-${a.id}`, t('archi.af.addUseCase'), free(useCases, a.useCaseIds), (id) => refer('useCaseIds', id)) : nothing}`;
+}
+
+/** A design: what it answers, the views it is told over, in order, and the decisions behind it. */
+export function hlaPanel({ model: m, run, select, views, openView }: PropsHost, h: HlaRef): TemplateResult {
+  const set = (field: string, next: unknown) => run({ kind: 'set-element-field', type: 'hlas', id: h.id, path: [field], value: next });
+  const list = (title: string, add: string, field: 'analysisIds' | 'decisionIds', all: { id: string; name: string }[]) => {
+    const refer = (kind: 'add-reference' | 'remove-reference', id: string) => run({ kind, type: 'hlas', id: h.id, field, value: id });
+    const free = told(all.filter((x) => !h[field].includes(x.id)).map((x) => ({ id: x.id, label: x.name })));
+    return html`<div class="sec"><span>${title}</span></div>
+      ${h[field].map((id) => {
+        const name = all.find((x) => x.id === id)?.name ?? id;
+        return html`<div class="rowx fact"><button class="ro" style="text-align:left" @click=${() => select(id)}>${name}</button>
+          <button title=${t('archi.scenario.remove', { name })} @click=${() => refer('remove-reference', id)}>✕</button></div>`;
+      })}
+      ${free.length ? chooser(`${field}-${h.id}`, add, free, (id) => refer('add-reference', id)) : h[field].length ? nothing : html`<div class="hintx">${t('archi.hla.noneInModel')}</div>`}`;
+  };
+  const save = (next: HlaRef['views']) => set('views', next.length ? next : undefined);
+  const free = told((views ?? []).filter((v) => !h.views.some((x) => x.view === v.file)).map((v) => ({ id: v.file, label: v.name })));
+  return html`<label>${t('archi.hla.summary')}</label>
+    <textarea aria-label=${t('archi.hla.summary')} .value=${h.summary ?? ''} @keydown=${quiet} @change=${(e: Event) => set('summary', value(e).trim() || undefined)}></textarea>
+    ${list(t('archi.hla.answers'), t('archi.hla.addAnalysis'), 'analysisIds', m.functionalAnalyses ?? [])}
+    <div class="sec"><span>${t('archi.hla.views')}</span></div>
+    ${h.views.map((shown, i) => {
+      const view = views?.find((v) => v.file === shown.view), name = view?.name ?? shown.view;
+      const up = () => { const next = [...h.views]; [next[i - 1], next[i]] = [next[i], next[i - 1]]; save(next); };
+      return html`<div class="rowx" style="grid-template-columns:1fr auto auto">
+        <button class="ro" style="text-align:left" title=${shown.view} ?disabled=${!view} @click=${() => view && openView?.(view.path)}>${name}</button>
+        <button title=${t('archi.hla.up', { name })} ?disabled=${!i} @click=${up}>↑</button>
+        <button title=${t('archi.scenario.remove', { name })} @click=${() => save(h.views.filter((_, k) => k !== i))}>✕</button></div>
+        ${views && !view ? html`<div class="hintx">${t('archi.hla.gone')}</div>` : nothing}
+        <input style="grid-column:1/-1" aria-label=${t('archi.hla.comment', { name })} placeholder=${t('archi.hla.commentHint')} .value=${shown.comment ?? ''} @keydown=${quiet}
+          @change=${(e: Event) => { const comment = value(e).trim(); save(h.views.map((x, k) => (k === i ? { view: x.view, ...(comment ? { comment } : {}) } : x))); }} />`;
+    })}
+    ${free.length ? chooser(`views-${h.id}`, t('archi.hla.addView'), free, (view) => save([...h.views, { view }])) : nothing}
+    ${list(t('archi.hla.decisions'), t('archi.hla.addDecision'), 'decisionIds', m.decisions ?? [])}`;
 }

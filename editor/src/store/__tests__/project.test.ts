@@ -64,10 +64,9 @@ describe('projection', () => {
     store.put('pages', { id: 'page-1', name: 'Home' });
     store.put('workflows', { id: 'wf-1', name: 'Checkin' });
     store.put('aiAgents', { id: 'ag-1', name: 'Copiloto' });
-    store.put('decisions', { id: 'd1', name: 'Orquestación' });
     store.put('processes', { id: 'pr-1', name: 'Alta' });
 
-    expect(unprojectedTypes(store)).toEqual(['decisions', 'processes']);
+    expect(unprojectedTypes(store)).toEqual(['processes']);
     expect(projectedTypes()).toContain('boundedContexts');
   });
 });

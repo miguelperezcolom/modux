@@ -113,6 +113,16 @@ export interface FunctionalAnalysisRef {
   useCaseIds: string[];
 }
 
+export interface HlaRef {
+  id: string;
+  name: string;
+  summary?: string;
+  analysisIds: string[];
+  /** `view`: its file, from the folder of the project. */
+  views: { view: string; comment?: string }[];
+  decisionIds: string[];
+}
+
 export interface DomainEventRef {
   id: string;
   name: string;
@@ -1152,6 +1162,10 @@ export interface ModuxModel {
   requirements?: RequirementRef[];
   /** Functional analyses: what is asked for, apart from how it is built. */
   functionalAnalyses?: FunctionalAnalysisRef[];
+  /** Architecture decisions, by name: what an HLA can cite. */
+  decisions?: { id: string; name: string }[];
+  /** High-level designs: how the analyses are answered, told over views. */
+  hlas?: HlaRef[];
   /**
    * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
    * process…): documentation only, drawn as `am:<concept>`, generating no code.

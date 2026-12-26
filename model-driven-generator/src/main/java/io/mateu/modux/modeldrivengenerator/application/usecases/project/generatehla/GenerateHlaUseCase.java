@@ -2,6 +2,13 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.project.generat
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.GenerateFunctionalAnalysesUseCase;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.Traceability;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.HlaEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ViewDocument;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -9,6 +16,10 @@ import org.springframework.stereotype.Service;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Generates the project's design document (HLA) from the loaded model — the human deliverable for
@@ -31,6 +42,28 @@ public class GenerateHlaUseCase {
      */
     public String render() {
         return HlaDocumentRenderer.render(ModelSnapshot.from(repository));
+    }
+
+    /**
+     * One document per HLA of the model in {@code folder}, named after it; what it wrote.
+     * {@code outcomes}: what each scenario answered, by {@code useCaseId/scenarioId}.
+     */
+    @SneakyThrows
+    public List<Path> writeEach(Path folder, Map<String, ScenarioOutcome> outcomes) {
+        var hlas = repository.findAllOfType(HlaEntity.class);
+        if (hlas.isEmpty()) return List.of();
+        var elements = repository.allElements();
+        var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
+        var document = new HlaDocument(new Traceability(elements, es, outcomes), ModelSnapshot.from(repository), es);
+        var projectFolder = ViewDocument.projectFolder(repository.storePath());
+        Files.createDirectories(folder);
+        var written = new ArrayList<Path>();
+        var names = new HashSet<String>();
+        for (var hla : hlas) {
+            var file = folder.resolve(GenerateFunctionalAnalysesUseCase.fileName(hla.name(), hla.id(), names));
+            written.add(Files.writeString(file, document.markdown(hla, new HlaScope(hla, elements, projectFolder), projectFolder, folder)));
+        }
+        return written;
     }
 
     /** Renders and writes the document to the given path (e.g. next to the generated code). */
