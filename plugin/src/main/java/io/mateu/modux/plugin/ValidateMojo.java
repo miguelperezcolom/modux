@@ -39,6 +39,10 @@ public class ValidateMojo extends AbstractMojo {
     @Parameter(property = "modux.validateOnly", defaultValue = "false")
     private boolean reportOnly;
 
+    /** Where to leave every finding as JSON, with the fixes the editor can offer. Nowhere, unless said. */
+    @Parameter(property = "modux.report")
+    private String reportFile;
+
     @Override
     public void execute() throws MojoFailureException {
         try {
@@ -54,7 +58,8 @@ public class ValidateMojo extends AbstractMojo {
             // the dangling references are already reported above, with the ignores applied
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
-                var errors = ModelGate.check(ctx, getLog(), java.util.Set.of("referential-integrity"));
+                var errors = ModelGate.check(ctx, getLog(), java.util.Set.of("referential-integrity"),
+                        reportFile == null || reportFile.isBlank() ? null : Path.of(reportFile));
                 if (!errors.isEmpty() && !reportOnly) throw new MojoFailureException(errors.size() + " error(s) in the model");
             }
         } catch (MojoFailureException e) {

@@ -27,6 +27,8 @@ import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import '../archi-prototype/changes-panel.js';
 import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel.js';
+import '../archi-prototype/findings-panel.js';
+import type { FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
@@ -74,6 +76,8 @@ export class ModuxArchiIde extends LitElement {
   @state() private error: string | null = null;
   /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
   @state() private changes: ChangesReport | null | undefined;
+  /** What the check found, the same way. */
+  @state() private findings: FindingsReport | null | undefined;
 
   private store = new ModelStore();
   private fs: IdeFileSystem | null = null;
@@ -118,6 +122,7 @@ export class ModuxArchiIde extends LitElement {
       // (the plugin calls this after any OTHER editor on the same catalog flushes).
       w.__moduxReload = () => void this.reloadFromDisk();
       (window as { __moduxChanges?: unknown }).__moduxChanges = (report: ChangesReport | null) => { this.changes = report ?? undefined; };
+      (window as { __moduxFindings?: unknown }).__moduxFindings = (report: FindingsReport | null) => { this.findings = report ?? undefined; };
       // Tell the host when a text field is focused so it lets native copy/paste through there
       // instead of routing the clipboard keys to the canvas.
       document.addEventListener('focusin', this.onFocusChange, true);
@@ -316,6 +321,34 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
+  /** What is wrong in the model: `modux:validate`'s work, in the Run window. It answers in `__moduxFindings`. */
+  private async askCheck(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    this.findings = null;
+    try {
+      await bridge({ op: 'check' });
+      this.error = null;
+    } catch (e) {
+      this.findings = undefined;
+      this.error = message(e);
+    }
+  }
+
+  private readonly canFix = (f: FieldFix) => {
+    const model = this.store.get('models', f.modelId);
+    return !!model && !((model.fields as { name?: string }[] | undefined) ?? []).some((x) => x.name === f.field);
+  };
+
+  /** One more edit: it can be undone, and it is saved as any other. */
+  private fixFinding(f: FieldFix): void {
+    this.onCommand(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'add-model-field', modelId: f.modelId, fieldId: `f-${f.field}-${Date.now().toString(36)}`, name: f.field, type: f.type } } }));
+  }
+
   /** The record goes next to the model, in the same commit as the change. */
   private async acceptChanges({ name, ...record }: Acceptance): Promise<void> {
     try {
@@ -405,7 +438,13 @@ export class ModuxArchiIde extends LitElement {
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
+        @check-requested=${() => this.askCheck()}
       ></archi-shell>
+      ${this.findings === undefined ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
+        @findings-closed=${() => (this.findings = undefined)}
+        @check-requested=${() => this.askCheck()}
+        @finding-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}
+        @finding-fixed=${(e: CustomEvent<FieldFix>) => this.fixFinding(e.detail)}></modux-findings>`}
       ${this.changes === undefined ? nothing : html`<modux-changes .report=${this.changes}
         @changes-closed=${() => (this.changes = undefined)}
         @changes-accepted=${(e: CustomEvent<Acceptance>) => this.acceptChanges(e.detail)}

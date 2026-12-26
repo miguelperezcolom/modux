@@ -5,6 +5,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintS
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -164,6 +165,26 @@ class FieldSourceLintTest {
     void ofWhatAMessageDoesNotBringOnlyTheRequiredIsAWarning() {
         assertThat(of("sub")).extracting(LintFinding::severity).containsExactly(LintSeverity.WARNING, LintSeverity.INFO);
         assertThat(of("sub").get(0).message()).contains("taxId of the use case BillBooking").doesNotContain("notes");
+    }
+
+    @Test
+    void eachOneSaysWhatModelCouldBringIt() {
+        assertThat(of("uc-confirm").get(0).fixes()).containsExactly(
+                new LintFinding.Fix("total", "number", "m-command", "Confirmation"),
+                new LintFinding.Fix("guest", "string", "m-command", "Confirmation"));
+        // any of the events it hears
+        assertThat(of("proj").get(0).fixes()).extracting(LintFinding.Fix::modelId).containsExactlyInAnyOrder("m-event", "m-paid");
+        assertThat(of("sub").get(0).fixes()).containsExactly(new LintFinding.Fix("taxId", "string", "m-paid", "Paid"));
+    }
+
+    /** The command of a CRUD use case is made of the aggregate's fields, whatever its input model says. */
+    @Test
+    void whatACreationMissesIsAddedToTheAggregate() {
+        repository.loadFrom("../sample/patterns/saga/model-driven-store.yaml");
+        var gap = lint.lint().stream().filter(f -> "field-without-source".equals(f.ruleId()) && "uc-crearPedido".equals(f.elementId())).findFirst().orElseThrow();
+        var aggregate = repository.findById("pedido", AggregateEntity.class).orElseThrow();
+        assertThat(gap.fixes()).extracting(LintFinding.Fix::field).containsExactly("pedidoRef", "sku", "unidades");
+        assertThat(gap.fixes()).extracting(LintFinding.Fix::modelId).containsOnly(aggregate.modelId());
     }
 
     @Test

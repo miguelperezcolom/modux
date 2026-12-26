@@ -64,6 +64,15 @@ let view = localStorage.getItem(VK)
         setTimeout(() => (window as unknown as { __moduxChanges(r: unknown): void }).__moduxChanges({ baseline: req.release ?? '1.0', items }), 50);
         return null;
       }
+      case 'check': {
+        // as modux:validate: a field of the event that the command does not bring, while the model lacks it
+        const has = /name: total\b/.test(Object.entries(c).find(([p]) => p.endsWith('models/m-command.yaml'))?.[1] ?? '');
+        const findings = has ? [] : [{ ruleId: 'field-without-source', severity: 'WARNING', elementType: 'UseCaseEntity', elementId: 'uc-pay', elementName: 'Pay',
+          message: 'Nothing gives a value to total of the event Paid: it is left empty.',
+          fixes: [{ field: 'total', type: 'number', modelId: 'm-command', modelName: 'PayCommand' }, { field: 'total', type: 'number', modelId: 'm-derived', modelName: 'Derived' }] }];
+        setTimeout(() => (window as unknown as { __moduxFindings(r: unknown): void }).__moduxFindings({ findings }), 50);
+        return null;
+      }
       case 'setModified': return null;
       case 'setTextFocus': return null; // the IDE uses it to route copy/paste keys; nothing to do here
       default: throw new Error(`unknown op: ${op}`);

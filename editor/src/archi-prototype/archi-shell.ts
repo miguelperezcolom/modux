@@ -672,6 +672,8 @@ export class ArchiShell extends LitElement {
   private commit() { if (this.bound) return; this.history = [...this.history, this.snap()].slice(-60); this.future = []; }
   /** The IDE host re-dispatches Cmd/Ctrl+Z here (macOS IntelliJ grabs it before the webview). */
   hostUndo() { this.undo(); }
+  /** Selects an element from outside the shell, and brings it into sight when the view holds it. */
+  hostShow(id: string) { this.select(id); this.revealSelected(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
   hostCopy() { this.copy(); }
@@ -2007,6 +2009,7 @@ export class ArchiShell extends LitElement {
         </span>` : nothing}
         <div class="spacer"></div>
         ${this.runnable ? html`<button class="run" title=${t('archi.toolbar.runHint')} @click=${() => this.emit('run-requested', null)}>▶ ${t('archi.toolbar.run')}</button>
+          <button title=${t('archi.toolbar.checkHint')} @click=${() => this.emit('check-requested', null)}>${t('archi.toolbar.check')}</button>
           <button title=${t('archi.toolbar.changesHint')} @click=${() => this.emit('changes-requested', null)}>${t('archi.toolbar.changes')}</button>` : nothing}
         <button class=${tool.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>${t('archi.tool.select')}</button>
         <button title=${t('archi.tool.formatPainterHint')}

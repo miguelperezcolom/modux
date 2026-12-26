@@ -106,6 +106,39 @@ final class ModuxRunner {
         }, project.getDisposed());
     }
 
+    /** What {@code modux:validate} finds in the model; {@code done} gets its report, or null when it could not run. */
+    static void check(Project project, @Nullable VirtualFile catalog, java.util.function.Consumer<String> done) {
+        var dir = projectDir(catalog);
+        var report = dir.resolve(FINDINGS);
+        ApplicationManager.getApplication().invokeLater(() -> {
+            FileDocumentManager.getInstance().saveAllDocuments();
+            try {
+                Files.deleteIfExists(report); // the one of another time would pass for this one's
+            } catch (java.io.IOException e) {
+                tell(project, tr("Could not replace ", "No se pudo sustituir ") + report, NotificationType.ERROR, Set.of());
+                done.accept(null);
+                return;
+            }
+            run(project, tr("Modux: check", "Modux: comprobar"), checkCommand(dir), () -> check(project, catalog, done), urls -> {
+                try {
+                    done.accept(Files.readString(report));
+                } catch (java.io.IOException e) {
+                    tell(project, tr("The modux-maven-plugin of the pom.xml leaves no report: it needs a later version.",
+                            "El modux-maven-plugin del pom.xml no deja informe: hace falta una versión posterior."), NotificationType.ERROR, Set.of());
+                    done.accept(null);
+                }
+            }, () -> done.accept(null));
+        }, project.getDisposed());
+    }
+
+    /** Relative to the project, in the folder git already ignores. */
+    static final String FINDINGS = "target/modux-findings.json";
+
+    /** The findings do not make it fail: they are what the editor is going to show. */
+    static GeneralCommandLine checkCommand(Path dir) {
+        return commandLine(dir, maven(dir), "-B", "modux:validate", "-Dmodux.validateOnly=true", "-Dmodux.report=" + dir.resolve(FINDINGS));
+    }
+
     static GeneralCommandLine changesCommand(Path dir, @Nullable String release) {
         var command = new ArrayList<>(List.of(maven(dir), "-B", "modux:generate", "modux:changes", "-Dmodux.changes.fail=false"));
         if (release != null) {
