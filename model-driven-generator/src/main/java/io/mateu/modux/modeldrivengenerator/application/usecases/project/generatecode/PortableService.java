@@ -38,6 +38,16 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     && !present(unit.readModelIds()) && !present(unit.accessPolicies()) && !present(unit.domainPolicies())
                     && !present(unit.invariants()) && !present(unit.bffs()) && !present(unit.acls()) && !text(unit.identityProviderId()),
                     owner, "module " + unit.name() + " requires capabilities outside the public HTTP subset");
+            // elements that point at the module instead of being listed by it: refused too, never dropped in silence
+            var outside = new ArrayList<String>();
+            store.findAllOfType(QueryServiceEntity.class).stream().filter(q -> unit.id().equals(q.boundedContextId())).forEach(q -> outside.add("query service " + q.name()));
+            store.findAllOfType(ReadModelEntity.class).stream().filter(m -> unit.id().equals(m.boundedContextId())).forEach(m -> outside.add("read model " + m.name()));
+            store.findAllOfType(IntegrationEventEntity.class).stream().filter(e -> unit.id().equals(e.boundedContextId())).forEach(e -> outside.add("integration event " + e.name()));
+            store.findAllOfType(FeatureSwitchEntity.class).stream().filter(s -> unit.id().equals(s.boundedContextId())).forEach(s -> outside.add("feature switch " + s.name()));
+            store.findAllOfType(ContentTypeEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("content type " + c.name()));
+            store.findAllOfType(CodeTableEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("code table " + c.name()));
+            store.findAllOfType(ApiEntity.class).stream().filter(a -> implementedBy(a, unit.id())).forEach(a -> outside.add("API " + a.name()));
+            require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the public HTTP subset: " + String.join(", ", outside));
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
                 var route = GenerateCodeUseCase.restPathOf(uc);
@@ -52,6 +62,12 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         }
         require(!ops.isEmpty(), owner, "at least one REST operation is required");
         return new PortableService(slug, service.targetProfile(), port, List.copyOf(ops));
+    }
+
+    private static boolean implementedBy(ApiEntity api, String contextId) {
+        return api.implementedByBoundedContextIds() != null && api.implementedByBoundedContextIds().contains(contextId)
+                || api.operations() != null && api.operations().stream().anyMatch(o -> contextId.equals(o.targetBoundedContextId()))
+                || api.operationImplementations() != null && api.operationImplementations().stream().anyMatch(i -> contextId.equals(i.boundedContextId()));
     }
 
     private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route) {
