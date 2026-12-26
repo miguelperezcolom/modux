@@ -9,7 +9,7 @@ There is a natural order for defining an information system, and Modux is built 
 
 **To model, no.** You do not need EventStorming or Domain Storytelling to use Modux. If you know what the system has to do, start at step 1 and draw it.
 
-**To find out what to model, they help**: when somebody else knows the business, or when several people know it and do not agree. They are ways of asking, not a layer of the design.
+**To find out what to model, they help**: when somebody else knows the business, or when several people know it and do not agree. They are ways of asking, not a layer of the design: they help to [describe, not to define](/getting-started/describing-and-modeling/).
 
 | Your situation | Start with |
 |---|---|

@@ -12,6 +12,10 @@
 técnica: cada una tiene su lienzo y su modelo, y luego se enlazan. En modux, como en Archi, es el
 elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, genera código.
 
+- **Describir no es modelar.** Hay cosas que ayudan a que un sistema se entienda (vistas, historias, talleres,
+  HLA) y otras que lo definen. Modux tiene un solo modelo que define; lo que describe sale de él o apunta a
+  sus elementos, y nunca es una segunda verdad. Cada pieza de este plan dice en qué lado cae. Lo cuenta la
+  documentación en *Describing vs. Modeling*.
 - Quien ya sabe lo que quiere no pasa por ningún taller: ninguna técnica es obligatoria. Para modelar no
   hacen falta; sirven para averiguar qué modelar cuando lo sabe otra persona, o cuando varias no se ponen
   de acuerdo. Lo dice la documentación (*The Authoring Path*); al cerrar las piezas 7 y 8, quitar de ahí que
