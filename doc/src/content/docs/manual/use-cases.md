@@ -173,6 +173,36 @@ Steps describe the orchestration logic of the use case. They are executed in ord
 | **CallQueryService** | Read from a query service operation |
 | **ApplyModelMapping** | Transform data between two models via a mapping definition |
 
+### What a custom step does
+
+The code of a `Custom` step is yours, and modux does not write it. But the model can say what it does:
+
+```yaml
+steps:
+  - id: step-find
+    name: find
+    type: Custom
+    intent: Marks the loans that are late and announces each one.
+    publishesEventIds: [loan-late]
+    changesAggregateIds: [loan]
+    readsIds: [member]          # aggregates, read models or query services it only looks at
+```
+
+It is optional, it generates no behaviour, and it is worth it: Event Modeling, the matrix, the scenarios and
+«where it is used» then know about that code. The generated hook says it too, for whoever writes it.
+
+Once the system is generated, `modux:validate` compares it with the code of the `{service}-custom` module and
+warns with `custom-code-differs`:
+
+- the code publishes an event or changes an aggregate **and the model does not say so** (if it only reads it, it is advice);
+- the model says it publishes or changes something **and the code is not seen to do it**. Code nobody has written yet does not count.
+
+**Check**, in the editor, shows the same, with a button to declare each thing.
+
+It looks at the generated repositories, publishers and queries the code is given, and at the classes of the
+custom module it leans on. SQL of your own or a message sent by hand is not seen, so no warning does not
+prove that it does nothing else.
+
 ### From the graphical editor
 
 Steps are also born on the context map (detail level). Drag **«Paso de caso de uso»**

@@ -32,8 +32,26 @@ public record UseCaseStepEntity(
         /** CallDomainService: the domain service whose operation ({@code operationId}) this step runs. */
         String domainServiceId,
         /** Which one, when there are two aggregates of the same kind: {@code origin}, {@code destination}. */
-        String as
+        String as,
+        /** Custom: the events its code publishes. The code is not read to know it: {@code modux:validate} compares both. */
+        java.util.List<String> publishesEventIds,
+        /** Custom: what its code only looks at: aggregates, read models, query services. */
+        java.util.List<String> readsIds,
+        /** Custom: the aggregates its code creates, changes or removes. */
+        java.util.List<String> changesAggregateIds
 ) {
+
+    /** Backward-compatible constructor (what a Custom step declares it does). */
+    public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,
+                             String operationId, String gatewayId, String gatewayOperationId,
+                             String domainEventId, String useCaseId, String modelMappingId,
+                             String queryServiceId, String queryOperationId, String intent,
+                             String applicationEventId, String externalUseCaseId, String customCodeId,
+                             String domainServiceId, String as) {
+        this(id, name, type, aggregateId, operationId, gatewayId, gatewayOperationId,
+                domainEventId, useCaseId, modelMappingId, queryServiceId, queryOperationId,
+                intent, applicationEventId, externalUseCaseId, customCodeId, domainServiceId, as, null, null, null);
+    }
 
     /** Backward-compatible constructor (pre-as callers and stores). */
     public UseCaseStepEntity(String id, String name, UseCaseStepType type, String aggregateId,

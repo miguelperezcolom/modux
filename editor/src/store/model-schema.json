@@ -6317,6 +6317,14 @@
         "as" : {
           "type" : "string"
         },
+        "changesAggregateIds" : {
+          "description" : "References to existing 'changesAggregate' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
         "customCodeId" : {
           "type" : "string",
           "description" : "Reference to an existing 'customCode' id (referential integrity is checked by the linter).",
@@ -6368,6 +6376,14 @@
           "description" : "Reference to an existing 'operation' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "publishesEventIds" : {
+          "description" : "References to existing 'publishesEvent' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
         "queryOperationId" : {
           "type" : "string",
           "description" : "Reference to an existing 'queryOperation' id (referential integrity is checked by the linter).",
@@ -6377,6 +6393,14 @@
           "type" : "string",
           "description" : "Reference to an existing 'queryService' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "readsIds" : {
+          "description" : "References to existing 'reads' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         },
         "type" : {
           "$ref" : "#/$defs/UseCaseStepType"

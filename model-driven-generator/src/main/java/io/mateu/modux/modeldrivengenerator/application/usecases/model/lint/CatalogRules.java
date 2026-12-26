@@ -114,7 +114,8 @@ public final class CatalogRules {
             new TypedField(UseCaseStepEntity.class, "applicationEventId", ApplicationEventEntity.class, LintSeverity.WARNING),
             new TypedField(UseCaseStepEntity.class, "useCaseId", UseCaseEntity.class, LintSeverity.WARNING),
             new TypedField(UseCaseStepEntity.class, "gatewayId", GatewayEntity.class, LintSeverity.WARNING),
-            new TypedField(UseCaseStepEntity.class, "queryServiceId", QueryServiceEntity.class, LintSeverity.WARNING));
+            new TypedField(UseCaseStepEntity.class, "queryServiceId", QueryServiceEntity.class, LintSeverity.WARNING),
+            new TypedField(UseCaseStepEntity.class, "changesAggregateIds", AggregateEntity.class, LintSeverity.WARNING));
 
     static List<LintFinding> typedReferences(java.util.Collection<?> elements) {
         var idsByType = new HashMap<Class<?>, Set<String>>();

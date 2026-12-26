@@ -30,7 +30,7 @@ import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel
 import '../archi-prototype/findings-panel.js';
 import '../archi-prototype/matrix-panel.js';
 import '../archi-prototype/timeline-panel.js';
-import type { FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
+import type { Declaration, FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
@@ -381,6 +381,14 @@ export class ModuxArchiIde extends LitElement {
       kind: 'add-model-field', modelId: f.modelId, fieldId: `f-${f.field}-${Date.now().toString(36)}`, name: f.field, type: f.type } } }));
   }
 
+  private declareInStep({ useCaseId, stepId, field, id }: Declaration): void {
+    const step = (this.store.get('useCases', useCaseId)?.steps as Record<string, unknown>[] | undefined)?.find((x) => x.id === stepId);
+    const said = (step?.[field] as string[] | undefined) ?? [];
+    if (!step || said.includes(id)) return;
+    this.onCommand(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'set-element-field', type: 'useCases', id: useCaseId, path: ['steps', stepId, field], value: [...said, id] } } }));
+  }
+
   /** The record goes next to the model, in the same commit as the change. */
   private async acceptChanges({ name, ...record }: Acceptance): Promise<void> {
     try {
@@ -486,6 +494,7 @@ export class ModuxArchiIde extends LitElement {
         @findings-closed=${() => (this.findings = undefined)}
         @check-requested=${() => this.askCheck()}
         @finding-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}
+        @finding-declared=${(e: CustomEvent<Declaration>) => this.declareInStep(e.detail)}
         @finding-fixed=${(e: CustomEvent<FieldFix>) => this.fixFinding(e.detail)}></modux-findings>`}
       ${this.changes === undefined ? nothing : html`<modux-changes .report=${this.changes}
         @changes-closed=${() => (this.changes = undefined)}

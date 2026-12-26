@@ -253,7 +253,9 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
 
     useCaseEmissions: store.all('useCases').flatMap((uc) => nested(uc.steps)
       .filter((s) => s.type === 'PublishDomainEvent' && s.domainEventId)
-      .map((s) => ({ sourceId: uc.id, domainEventId: String(s.domainEventId) }))),
+      .map((s) => ({ sourceId: uc.id, domainEventId: String(s.domainEventId) }))
+      // and what a custom step declares that its code publishes
+      .concat(nested(uc.steps).flatMap((s) => asList(s.publishesEventIds).map((id) => ({ sourceId: uc.id, domainEventId: id }))))),
 
     /** An aggregate naming another through a field of its state model. */
     aggregateReferences: aggregateReferences(store),
