@@ -6,6 +6,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationD
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
@@ -404,6 +405,11 @@ public class GenerateCodeUseCase {
                     + " — " + unsafeNames.get(0).message());
         }
 
+        // Resolve every target before the first write, including the root pom. Direct callers
+        // and source-only builds must never silently get Spring code for a different runtime.
+        var services = effectiveServices(project);
+        ServiceTarget.requireSupported(services);
+
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
@@ -412,10 +418,6 @@ public class GenerateCodeUseCase {
         if (project.gitRepository() != null && !project.gitRepository().isBlank()) {
             generateRootPom(project);
         }
-
-        // Declared services, or the synthesized default when the project has content
-        // but no deployment yet — shared with the deploy pipeline.
-        var services = effectiveServices(project);
 
         // The README and the .gitignore are what EVERY project gets — an empty project generates
         // its folder with just these files (plus the manifest); the .gitignore keeps the build
@@ -484,13 +486,7 @@ public class GenerateCodeUseCase {
      * or the synthesized default when the project has content but no deployment yet.
      */
     public List<ServiceEntity> effectiveServices(ProjectEntity project) {
-        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
-                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        var services = !declared.isEmpty()
-                ? declared
-                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
+        var services = projectServices(project);
         // The RESOLVED registry lands ON the service (project default, instance property
         // or the detected local registry), so the generated manifests reference the same
         // image the deploy pipeline pushes.
@@ -501,6 +497,23 @@ public class GenerateCodeUseCase {
                                 .orElse(sv)
                         : sv)
                 .toList();
+    }
+
+    /** Same deployments as generation, without looking up image registries or writing project files. */
+    public List<ServiceTarget> targetPlan(String projectId) {
+        var project = repository.findById(projectId, ProjectEntity.class)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown project " + projectId));
+        return projectServices(project).stream().map(ServiceTarget::of).toList();
+    }
+
+    private List<ServiceEntity> projectServices(ProjectEntity project) {
+        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
+                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return !declared.isEmpty()
+                ? declared
+                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
     }
 
     /**
