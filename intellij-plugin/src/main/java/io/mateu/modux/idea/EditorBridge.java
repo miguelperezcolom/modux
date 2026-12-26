@@ -393,6 +393,8 @@ public final class EditorBridge implements Disposable {
                 case "flush" -> flush(request);
                 case "readView" -> GSON.toJsonTree(readView());
                 case "writeView" -> writeView(request);
+                case "viewFile" -> GSON.toJsonTree(viewFile());
+                case "writeViewImage" -> writeViewImage(request);
                 case "createView" -> createView(request);
                 case "listViews" -> listViews();
                 case "openView" -> openView(request);
@@ -464,6 +466,27 @@ public final class EditorBridge implements Disposable {
         WriteCommandAction.writeCommandAction(project)
                 .withName("Modux View Edit")
                 .<IOException>run(() -> viewFile.setBinaryContent(content.getBytes(StandardCharsets.UTF_8)));
+        return GSON.toJsonTree(true);
+    }
+
+    /** The file of this view, from the folder that holds the model: how an HLA names it. */
+    private String viewFile() {
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        var relative = root == null ? null : VfsUtil.getRelativePath(viewFile, root);
+        return relative != null ? relative : viewFile.getName();
+    }
+
+    /** The image of this view, next to it. Not an undo step: it follows the view, nobody edits it. */
+    private com.google.gson.JsonElement writeViewImage(JsonObject request) throws IOException {
+        var content = request.get("content").getAsString();
+        var name = viewFile.getName().replaceFirst("\\.yaml$", "") + ".svg";
+        com.intellij.openapi.application.WriteAction.<IOException>runAndWait(() -> {
+            var folder = viewFile.getParent();
+            var image = folder.findChild(name);
+            if (image == null) image = folder.createChildData(this, name);
+            else if (content.equals(VfsUtil.loadText(image))) return;
+            image.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
+        });
         return GSON.toJsonTree(true);
     }
 
