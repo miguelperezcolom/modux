@@ -587,6 +587,7 @@ export class ArchiShell extends LitElement {
     .form .sec button, .form .rowx button { border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; font: inherit; font-size: 12px; padding: 1px 7px; cursor: pointer; color: #475569; }
     .form .rowx { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
     .form .rowx.step { grid-template-columns: 1fr auto auto auto; }
+    .form .rowx.fact { grid-template-columns: 1fr auto; padding-left: 12px; }
     .pband { margin: 10px 0 2px; padding: 5px 8px; background: #e2e8f0; border-radius: 5px; color: #334155; font-size: 12px; font-weight: 600; }
     .form .fieldrow .flags { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; color: #64748b; font-size: 12px; padding-bottom: 4px; }
     .form .fieldrow .flags label { display: inline-flex; gap: 4px; align-items: center; }

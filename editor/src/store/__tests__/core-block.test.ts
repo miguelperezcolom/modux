@@ -320,6 +320,21 @@ describe('what things do', () => {
     expect(now()![0].text).toBeUndefined();
   });
 
+  it('a scenario names elements with example values, what is emptied is not written, and it can be undone', () => {
+    const store = model({ useCases: [{ id: 'uc', name: 'Pay', steps: [], scenarios: [{ id: 's', name: 'Paid', when: { total: 10 } }] }] });
+    const saved = () => (store.get('useCases', 'uc')!.scenarios as Element[])[0];
+    const shown = () => project(store).looseUseCases!.find((u) => u.id === 'uc')!.scenarios![0];
+    expect(shown().when).toEqual({ total: '10' });
+    const command = { kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', when: {}, then: [{ eventId: 'paid', values: { total: '10' } }] };
+    const back = inverseOf({ model: project(store) } as never, command as never)!;
+    apply(store, command as never);
+    expect(saved().when ?? null).toBeNull();
+    expect(shown()).toMatchObject({ name: 'Paid', then: [{ eventId: 'paid', values: { total: '10' } }] });
+    back.forEach((c) => apply(store, c));
+    expect(shown().when).toEqual({ total: '10' });
+    expect(saved().then ?? null).toBeNull();
+  });
+
   it('edits a use case contract and its steps: custom work goes before the publishing', () => {
     const store = model({
       models: [{ id: 'm-in', name: 'In' }],

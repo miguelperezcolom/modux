@@ -365,6 +365,9 @@ drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
 with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
 it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+Prefer naming the elements: `given` and `then` are lists of `{eventId | aggregateId | invariantId, values}`
+(one id each; `invariantId` only in `then`: the rule that refuses it), `when` and `result` are values of
+the input and output models. `values`, `when` and `result` are maps of field name to text.
 
 `mvn modux:changes` fails while a change that breaks a consumer or data since the last release has no
 record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<name>`; its `why` and

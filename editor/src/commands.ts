@@ -1,4 +1,4 @@
-import type { ContextMapRelationType, SubdomainType } from './model.js';
+import type { ContextMapRelationType, ScenarioFactRef, SubdomainType } from './model.js';
 
 /**
  * Mutations the editor asks the host to apply to the model. The editor never
@@ -774,7 +774,11 @@ export type ModuxCommand =
       cronExpression: string;
     }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
-  | { kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string }
+  | {
+      /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */
+      kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string;
+      given?: ScenarioFactRef[]; when?: Record<string, string>; then?: ScenarioFactRef[]; result?: Record<string, string>;
+    }
   | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
   | {
