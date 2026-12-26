@@ -372,7 +372,8 @@ public final class ComponentTreeJava {
                 label = floating ? t("Acción", "Action") : t("Botón", "Button");
             }
         }
-        // Keep the touch target while letting the caption grow and wrap at higher zoom.
+        // Keep the touch target while the button grows with its caption. The renderer decides whether a
+        // caption wider than the page wraps: Vaadin cuts it with an ellipsis.
         var style = floating ? "border-radius:1.5rem;min-width:48px;min-height:48px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere" : null;
         return use("Button") + ".builder().label(" + q(label) + ")" +
                 (actionId == null ? "" : ".actionId(" + q(actionId) + ")") +

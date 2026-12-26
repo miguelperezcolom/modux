@@ -173,7 +173,9 @@ Data-bound components wire to the model when you connect them in the designer:
 - On a **button** or **floating action button** (FAB), set `label` to a short action
   such as *Approve order*. With an empty or missing label, a wired button uses the
   use case's title, then its name split into words (`approveOrder` becomes *Approve Order*).
-  Floating buttons can expand and wrap their visible caption. If you already maintain
+  Floating buttons grow with their caption up to the width of the page. Vaadin keeps it on
+  one line and cuts what does not fit with an ellipsis (assistive technology still gets it
+  whole), so keep captions to a few words. If you already maintain
   an external Mateu layout, edit the caption there too. Regeneration preserves that file.
 - A **use case** assigned to a **button** or **FAB** gives it an action.
   Assigning a use case to a **form** adds a *Save* button. Either way the page becomes
