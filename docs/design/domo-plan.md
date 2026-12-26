@@ -13,7 +13,10 @@
 técnica: cada una tiene su lienzo y su modelo, y luego se enlazan. En modux, como en Archi, es el
 elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, genera código.
 
-- Quien ya sabe lo que quiere no pasa por ningún taller: ninguna técnica es obligatoria.
+- Quien ya sabe lo que quiere no pasa por ningún taller: ninguna técnica es obligatoria. Para modelar no
+  hacen falta; sirven para averiguar qué modelar cuando lo sabe otra persona, o cuando varias no se ponen
+  de acuerdo. Lo dice la documentación (*The Authoring Path*); al cerrar las piezas 7 y 8, quitar de ahí que
+  modux no tiene lienzo para ellas.
 - Storytelling y EventStorming son entradas opcionales: sus notas son bocetos que se convierten en
   elementos, y la historia queda enlazada como el porqué de cada uno.
 - Event Modeling es una vista más, calculada del modelo.
