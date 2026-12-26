@@ -300,6 +300,8 @@ export interface BoundedContextRef {
 export interface ActorRef {
   id: string;
   name: string;
+  /** Nobody asks them who they are: no login. */
+  anonymous?: boolean;
 }
 
 export interface AiAgentRef {

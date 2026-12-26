@@ -284,6 +284,34 @@ class RolePermissionsGenerationTest {
         }
     }
 
+    @Test
+    void an_actor_who_does_not_sign_in_brings_no_login(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = Files.readString(MODEL).replaceAll("(?m)^- \\{id: \"role-.*\\n", "")
+                .replace("roles:\n", "roles:\n- {id: \"role-vecina\", name: \"Vecina\", anonymous: true, allowedUseCaseIds: [\"uc-abierto\"]}\n")
+                .replace(", allowedRoles: [\"role-jefe\"]", "");
+        generate(dir, model, "agregacion", out);
+
+        assertThat(file(out, "SecurityConfig.java")).contains("No authorization declared in the model: every endpoint is public").doesNotContain("Vecina");
+        assertThat(file(out, "AbiertoUseCase.java")).doesNotContain("PreAuthorize(");
+        assertThat(findings(dir, model)).as("and it is still said out loud").anyMatch(f -> f.ruleId().equals("no-authorization-declared"))
+                .noneMatch(f -> f.ruleId().equals("anonymous-actor-shut-out"));
+    }
+
+    @Test
+    void what_only_who_does_not_sign_in_uses_is_public_and_what_a_role_keeps_stays_kept(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = Files.readString(MODEL).replace("roles:\n",
+                "roles:\n- {id: \"role-vecina\", name: \"Vecina\", anonymous: true, allowedUseCaseIds: [\"uc-abierto\", \"uc-cancelar\"]}\n")
+                .replace("name: \"Abierto\",", "name: \"Abierto\", exposedAsRest: true,").replace("name: \"CancelarPedido\",", "name: \"CancelarPedido\", exposedAsRest: true,");
+        generate(dir, model, "agregacion", out);
+
+        assertThat(file(out, "CancelarPedidoUseCase.java")).contains("hasAnyRole('Jefe de ventas')").doesNotContain("Vecina");
+        assertThat(file(out, "pedidos-app", "SecurityConfig.java").replaceAll("\\s+", "")).contains("\"/v1/abierto\").permitAll()").doesNotContain("\"/v1/cancelarpedido\").permitAll()");
+        assertThat(findings(dir, model)).anySatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("anonymous-actor-shut-out");
+            assertThat(f.message()).contains("Vecina", "CancelarPedido").doesNotContain("Abierto");
+        });
+    }
+
     private static String home(Path out) throws Exception {
         try (var files = Files.walk(out)) {
             for (var f : files.filter(f -> f.toString().endsWith("Home.java") && !f.toString().contains("idp-catalog")).toList()) {

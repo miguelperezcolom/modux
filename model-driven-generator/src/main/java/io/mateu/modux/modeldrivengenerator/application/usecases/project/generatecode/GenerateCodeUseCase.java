@@ -579,7 +579,7 @@ public class GenerateCodeUseCase {
             serviceModel.put("ingressUrls", ingressUrls(service));
             idpFor(project).ifPresent(idp -> serviceModel.put("idp", idp));
             // the system's login (ModuxAuthCookie) needs its signing key wherever the service runs
-            serviceModel.put("authSecret", idpFor(project).isPresent() || repository.findAllOfType(RoleEntity.class).stream()
+            serviceModel.put("authSecret", idpFor(project).isPresent() || whoSignsIn().stream()
                     .anyMatch(r -> inProject(r.projectId(), project)));
             createFile(serviceDir, serviceModel, "k8s.ftl", "k8s/" + serviceName + ".yaml");
         }
@@ -1215,7 +1215,7 @@ public class GenerateCodeUseCase {
         Map<String, Object> model = new HashMap<>();
         model.put("project", projectToMap(project));
         model.put("service", serviceToMap(service));
-        model.put("roles", repository.findAllOfType(RoleEntity.class).stream().map(r -> fromJson(toJson(r))).toList());
+        model.put("roles", whoSignsIn().stream().map(r -> fromJson(toJson(r))).toList());
         var states = new java.util.TreeSet<String>();
         if (from.trim().matches("https?://.*")) {
             model.put("broker", from.trim());
@@ -1849,7 +1849,7 @@ public class GenerateCodeUseCase {
                     generateLenientJsonText(project, boundedContext, boundedContextDir, boundedContextPackageDir);
                 }
                 // the caller's identity travels to sibling services when the system has a login
-                var propagateIdentity = idpFor(project).isPresent() || repository.findAllOfType(RoleEntity.class).stream()
+                var propagateIdentity = idpFor(project).isPresent() || whoSignsIn().stream()
                         .anyMatch(r -> inProject(r.projectId(), project));
                 clientModel.put("propagateIdentity", propagateIdentity);
                 if (scopeOf(project) != null) clientModel.put("scopeHeader", scopeMap(scopeOf(project)).get("header"));
@@ -5113,7 +5113,7 @@ public class GenerateCodeUseCase {
      * its way asks for its own roles.
      */
     private List<String> rolesOfQuery(String queryServiceId) {
-        var roles = new ArrayList<>(repository.findAllOfType(RoleEntity.class).stream()
+        var roles = new ArrayList<>(whoSignsIn().stream()
                 .filter(r -> r.allowedQueryServiceIds().contains(queryServiceId) && r.name() != null && !r.name().isBlank())
                 .map(RoleEntity::name).distinct().toList());
         if (!roles.isEmpty() && !roles.contains("SYSTEM")
@@ -6942,7 +6942,7 @@ public class GenerateCodeUseCase {
         // Only the project's roles, deduped by name (same-named roles in other
         // projects once produced a duplicated ROLE_X constant).
         var seenNames = new java.util.HashSet<String>();
-        var roles = repository.findAllOfType(RoleEntity.class).stream()
+        var roles = whoSignsIn().stream()
                 .filter(r -> inProject(r.projectId(), project))
                 .filter(r -> seenNames.add(r.name() == null ? r.id() : r.name().trim().toUpperCase()))
                 .toList();
@@ -7051,9 +7051,14 @@ public class GenerateCodeUseCase {
         }
     }
 
+    /** The roles of the security: an actor who does not sign in has none. */
+    private List<RoleEntity> whoSignsIn() {
+        return repository.findAllOfType(RoleEntity.class).stream().filter(r -> !r.anonymous()).toList();
+    }
+
     /** Whether the system has a login (roles or an identity provider): then its messages are signed and verified. */
     private boolean hasLogin(ProjectEntity project) {
-        return idpFor(project).isPresent() || repository.findAllOfType(RoleEntity.class).stream()
+        return idpFor(project).isPresent() || whoSignsIn().stream()
                 .anyMatch(r -> inProject(r.projectId(), project));
     }
 
@@ -7971,7 +7976,7 @@ public class GenerateCodeUseCase {
         model.put("grpcPorts", grpcPorts);
         if (catalogApp) model.put("catalogApp", Map.of("name", CATALOG_APP, "port", CATALOG_APP_PORT, "secured", hasLogin(project)));
         // the passwords of the scaffold users (no IdP) or of the local keycloak's users: from .env
-        var rolePasswordEnvs = repository.findAllOfType(RoleEntity.class).stream()
+        var rolePasswordEnvs = whoSignsIn().stream()
                 .filter(r -> inProject(r.projectId(), project)).map(RoleEntity::name)
                 .map(GenerateCodeUseCase::rolePasswordEnv).distinct().sorted().toList();
         model.put("rolePasswordEnvs", rolePasswordEnvs);
@@ -8330,7 +8335,7 @@ public class GenerateCodeUseCase {
     private void generateE2e(ProjectEntity project) {
         var services = effectiveServices(project);
         var serviceIds = services.stream().map(ServiceEntity::id).collect(java.util.stream.Collectors.toSet());
-        var roles = repository.findAllOfType(RoleEntity.class);
+        var roles = whoSignsIn();
         var apps = repository.findAllOfType(UiAdapterEntity.class).stream()
                 .filter(a -> a.serviceId() != null && serviceIds.contains(a.serviceId()))
                 .map(a -> {
@@ -8612,7 +8617,7 @@ public class GenerateCodeUseCase {
             // the scaffold users' passwords (roles, no identity provider): keys of the namespace's Secret,
             // made up once by `mvn modux:deploy`
             var userPasswords = idpFor(project).isPresent() ? List.<Map<String, Object>>of()
-                    : repository.findAllOfType(RoleEntity.class).stream()
+                    : whoSignsIn().stream()
                             .filter(r -> inProject(r.projectId(), project)).map(RoleEntity::name)
                             .map(GenerateCodeUseCase::rolePasswordEnv).distinct().sorted()
                             .map(env2 -> Map.<String, Object>of("env", env2, "key", env2.toLowerCase(java.util.Locale.ROOT).replace('_', '-')))
@@ -8808,7 +8813,7 @@ public class GenerateCodeUseCase {
         // by up.sh and by the compose file alike
         idp.filter(GenerateCodeUseCase::isLocalIdp).ifPresent(i -> {
             var realm = new HashMap<String, Object>(model);
-            realm.put("roles", repository.findAllOfType(RoleEntity.class).stream()
+            realm.put("roles", whoSignsIn().stream()
                     .filter(r -> inProject(r.projectId(), project)).map(RoleEntity::name).sorted().toList());
             realm.put("hasShell", !((List<?>) model.get("shells")).isEmpty());
             // the system's agents are governed in Baton: its clients, to act on behalf of a person
@@ -9003,7 +9008,7 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + packageDir + "/" + shellClassName + "Application.java");
         createFile(shellDir, model, "uishell-home.ftl",
                 "src/main/java/" + packageDir + "/infra/in/ui/" + shellClassName + "Home.java");
-        var shellRoles = repository.findAllOfType(RoleEntity.class).stream()
+        var shellRoles = whoSignsIn().stream()
                 .filter(r -> inProject(r.projectId(), project)).map(r -> fromJson(toJson(r))).toList();
         model.put("roles", shellRoles);
         createFile(shellDir, model, "uishell-security.ftl",

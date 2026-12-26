@@ -109,7 +109,7 @@ export function project(store: ModelStore): ModuxModel {
       main: m.main === true,
     })),
     // an actor is a `roles` element in the store — `RoleEntity` on the Java side
-    actors: store.all('roles').map(named),
+    actors: store.all('roles').map((r) => ({ ...named(r), ...(r.anonymous === true ? { anonymous: true } : {}) })),
     models: store.all('models').map((m) => ({
       id: m.id,
       name: name(m),

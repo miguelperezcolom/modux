@@ -123,10 +123,12 @@ public class ModelSugar {
      * is the same permission as naming the role in the use case ({@code allowedRoles}): both end up
      * there. A use case that only roles named and that also runs on its own (a workflow, a schedule,
      * a subscription, a policy, an agent) keeps letting the system in. A role named by its id is its name.
+     * An actor who does not sign in is no role: what only they use is public.
      */
     private void materializeRolePermissions() {
-        var roles = repository.findAllOfType(RoleEntity.class);
-        if (roles.isEmpty()) return;
+        var actors = repository.findAllOfType(RoleEntity.class);
+        if (actors.isEmpty()) return;
+        var roles = actors.stream().filter(r -> !r.anonymous()).toList();
         var onItsOwn = ranByTheSystem();
         for (var useCase : repository.findAllOfType(UseCaseEntity.class)) {
             var said = useCase.allowedRoles() == null ? List.<String>of() : useCase.allowedRoles();
@@ -139,6 +141,11 @@ public class ModelSugar {
             roles.stream().filter(r -> r.allowedUseCaseIds().contains(useCase.id()) && r.name() != null && !r.name().isBlank())
                     .forEach(r -> allowed.add(r.name()));
             if (said.isEmpty() && !allowed.isEmpty() && onItsOwn.contains(useCase.id())) allowed.add("SYSTEM");
+            // used by who does not sign in, and kept for nobody: it is public. One kept for a role stays so.
+            if (allowed.isEmpty() && !useCase.publicAccess()
+                    && actors.stream().anyMatch(a -> a.anonymous() && a.allowedUseCaseIds().contains(useCase.id()))) {
+                repository.putTransient(useCase.toBuilder().publicAccess(true).build());
+            }
             if (!List.copyOf(allowed).equals(said)) {
                 repository.putTransient(useCase.toBuilder().allowedRoles(List.copyOf(allowed)).build());
             }

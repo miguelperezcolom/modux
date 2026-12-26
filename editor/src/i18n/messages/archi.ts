@@ -694,6 +694,8 @@ export const en = {
   'archi.spike.banner': 'real model · FREE-FORM view (you decide what it includes) · persisted in localStorage',
 
   // default names of new elements (model content, in the UI language)
+  'archi.actor.login': 'Login',
+  'archi.actor.anonymous': 'Does not sign in: no login is generated for them, and what only they use is public',
   'archi.default.uses': 'uses',
   'archi.default.fieldN': 'field{n}',
   'archi.default.stepN': 'step{n}',
@@ -1380,6 +1382,8 @@ export const es: Record<keyof typeof en, string> = {
 
   'archi.spike.banner': 'modelo real · vista LIBRE (tú decides qué incluye) · persiste en localStorage',
 
+  'archi.actor.login': 'Acceso',
+  'archi.actor.anonymous': 'No se identifica: no se genera acceso para él, y lo que solo él usa es público',
   'archi.default.uses': 'usa',
   'archi.default.fieldN': 'campo{n}',
   'archi.default.stepN': 'paso{n}',
