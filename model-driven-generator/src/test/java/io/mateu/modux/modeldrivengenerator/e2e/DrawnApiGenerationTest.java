@@ -12,6 +12,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /** An API drawn by hand (not the one an aggregate gets) is served: its use cases and its queries. */
 @SpringBootTest
@@ -144,14 +145,7 @@ class DrawnApiGenerationTest {
         var pacts = Files.createDirectory(dir.resolve("pacts"));
         Files.writeString(pacts.resolve("web.json"), pact.formatted("VentasRead"));
         Files.writeString(pacts.resolve("other.json"), pact.formatted("SomebodyElse"));
-        var name = "  name: \"VentasRead\"\n  moduleIds:";
-        var model = Files.writeString(dir.resolve("model.yaml"), Files.readString(MODEL).replace(name, name.replace("  moduleIds:", "  consumerPactsFrom: \"pacts\"\n  moduleIds:")));
-        try {
-            repository.loadFrom(model.toString());
-            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
-        } finally {
-            repository.loadFrom(MODEL.toString());
-        }
+        generateWithPacts(out, dir, "pacts");
 
         var app = out.resolve("ventasread/ventasread-app");
         assertThat(app.resolve("src/test/resources/pacts/web.json")).exists();
@@ -161,8 +155,55 @@ class DrawnApiGenerationTest {
         try (var files = Files.walk(app)) {
             var tests = files.filter(f -> f.toString().contains("/pact/")).toList();
             assertThat(tests).hasSize(2);
-            assertThat(Files.readString(tests.stream().filter(f -> f.endsWith("PactProviderTest.java")).findFirst().orElseThrow())).contains("@Provider(\"VentasRead\")");
+            assertThat(Files.readString(tests.stream().filter(f -> f.endsWith("PactProviderTest.java")).findFirst().orElseThrow()))
+                    .contains("@Provider(\"VentasRead\")", "@PactFolder(\"pacts\")", "verification.verifyInteraction()")
+                    .doesNotContain("IgnoreNoPactsToVerify", "verification == null", "verification != null");
             assertThat(Files.readString(tests.stream().filter(f -> f.endsWith("PactStates.java")).findFirst().orElseThrow())).contains("@State(\"order 1 exists\")");
+        }
+    }
+
+    @Test
+    void local_pacts_must_name_the_service_and_contain_http_calls(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var pacts = Files.createDirectory(dir.resolve("pacts"));
+        Files.writeString(pacts.resolve("other.json"), """
+                {"consumer":{"name":"web"},"provider":{"name":"Other"},"interactions":[]}""");
+        assertThatThrownBy(() -> generateWithPacts(out, dir, "pacts"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("VentasRead").hasMessageContaining("no consumer pacts");
+
+        var pact = """
+                {"consumer":{"name":"web"},"provider":{"name":"VentasRead"},"interactions":[%s]}""";
+        var call = """
+                {"request":{"method":"GET","path":"/orders"},"response":{"status":200}}""";
+        Files.writeString(pacts.resolve("a.json"), pact.formatted(call));
+        var another = pacts.resolve("b.json");
+        Files.writeString(another, pact.formatted(""));
+        assertThatThrownBy(() -> generateWithPacts(out, dir, "pacts"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("b.json").hasMessageContaining("at least one HTTP interaction");
+        assertThat(out.resolve("ventasread/ventasread-app/src/test/resources/pacts/a.json")).doesNotExist();
+
+        Files.writeString(another, pact.formatted(call + ",{}"));
+        assertThatThrownBy(() -> generateWithPacts(out, dir, "pacts"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("b.json, interaction 2");
+    }
+
+    @Test
+    void a_broker_can_still_start_without_any_pacts(@TempDir Path out, @TempDir Path dir) throws Exception {
+        generateWithPacts(out, dir, "https://broker.example");
+        try (var files = Files.walk(out.resolve("ventasread/ventasread-app"))) {
+            var provider = files.filter(f -> f.endsWith("PactProviderTest.java")).findFirst().orElseThrow();
+            assertThat(Files.readString(provider)).contains("@PactBroker(", "@IgnoreNoPactsToVerify", "verification != null")
+                    .doesNotContain("@PactFolder(");
+        }
+    }
+
+    private void generateWithPacts(Path out, Path dir, String from) throws Exception {
+        var name = "  name: \"VentasRead\"\n  moduleIds:";
+        var model = Files.writeString(dir.resolve("model.yaml"), Files.readString(MODEL).replace(name, name.replace("  moduleIds:", "  consumerPactsFrom: \"" + from + "\"\n  moduleIds:")));
+        try {
+            repository.loadFrom(model.toString());
+            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+        } finally {
+            repository.loadFrom(MODEL.toString());
         }
     }
 

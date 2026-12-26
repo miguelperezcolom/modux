@@ -99,6 +99,16 @@ database, makes every call of the pacts that name it as their provider, and fail
 missing. The data each call needs goes in `PactStates`, which is yours: one method per state, created
 once. Who may call is not checked there: the test lets everybody in.
 
+Choosing a local folder makes verification mandatory. Generation reads its top-level `.json`
+files and requires at least one whose `provider.name` exactly matches the service name. Files
+for other providers can share the folder. Each matching pact must name a consumer and contain
+a nonempty `interactions` array. Every interaction needs a nonblank HTTP method and path in
+`request` and an integer `response.status` from 100 to 599. The generator checks all matching
+files before copying any of them. The generated test also fails if Pact finds nothing to verify.
+
+Use a Pact Broker URL if consumers may publish their first contracts later. Broker verification
+continues to tolerate an empty result. Leave `consumerPactsFrom` unset to omit provider verification.
+
 ## What gets generated
 
 For each service, Modux generates:
