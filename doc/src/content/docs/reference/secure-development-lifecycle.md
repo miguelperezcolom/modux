@@ -33,7 +33,7 @@ mapped to OWASP ASVS and the API Security Top 10, is [Security of generated appl
 | Editor and IntelliJ plugin webviews | Stored XSS from model content rendered in the editor | — | Not reviewed yet: start with the two `innerHTML` uses in `editor/src` |
 | Maven plugin | A malicious model makes the build write outside the project | Tampering | **Closed.** Every generated path is normalised and must stay under the output folder; names and ids with path separators, `..` or control characters are a lint ERROR (`unsafe-name`) and the model is not generated |
 | Supply chain | A compromised dependency or action | Dependabot updates and alerts, dependency review on pull requests, CodeQL, actions pinned by SHA, OpenSSF Scorecard | — |
-| Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | These are wired in `release.yml` but no published release carries them yet: the latest release (0.6.8) predates them, and Modux is not yet on Maven Central |
+| Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | Since 0.7.0, the first release built this way; 0.6.8 and earlier predate it |
 
 ## Implementation
 
@@ -66,12 +66,11 @@ Releases are cut by pushing a `vX.Y.Z` tag. Before tagging:
       left without a written decision.
 - [ ] This page matches the release.
 
-The release workflow is set up to attach a CycloneDX SBOM of the generator and the Maven plugin to the
-GitHub Release, to record SLSA build provenance for the jars and the IntelliJ plugin zip, and to GPG-sign
-the artifacts it publishes to Maven Central. **None of this is on a published release yet**: the latest
-release (0.6.8) predates it, and Modux is not yet published on Maven Central. The next release is the first
-to carry them. The JetBrains Marketplace signs the plugin it distributes. An author signature on the plugin
-(`signPlugin`) needs a certificate the project does not hold yet. From the next release on, to verify one:
+The release workflow attaches a CycloneDX SBOM of the generator and the Maven plugin to the
+GitHub Release, records SLSA build provenance for the jars and the IntelliJ plugin zip, and GPG-signs
+the artifacts it publishes to Maven Central. 0.7.0 is the first release that carries them; 0.6.8 and
+earlier predate it. The JetBrains Marketplace signs the plugin it distributes. An author signature on the plugin
+(`signPlugin`) needs a certificate the project does not hold yet. To verify one:
 
 ```bash
 gh attestation verify modux-intellij-plugin-1.2.3.zip --repo miguelperezcolom/modux
