@@ -77,9 +77,20 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   orden, y no se pasa de escalón con huecos sin arreglar o sin apuntar.
   - **Escalón 1, hola mundo (2026-12-26):** hecho desde el editor, sin código a mano (`editor/e2e/hello.e2e.ts`).
     Arreglado: la pantalla de un caso de uso no se ofrecía en el panel principal, solo REST; y un caso de uso al
-    que nadie puede llegar se generaba sin decirlo (`use-case-without-way-in`). Apuntado, sin hacer: el aviso
-    «Saludar: done» sale en inglés en una pantalla en español; el primer paso a mano se llama `step1`;
-    el catálogo `idp-catalog`, Kafka y Zookeeper se generan también para un sistema que no los usa.
+    que nadie puede llegar se generaba sin decirlo (`use-case-without-way-in`). Kafka y Zookeeper se desplegaban
+    aunque nadie los usara. El aviso «Saludar: done» sobraba (lo vio Miguel): la pantalla ya enseña el saludo.
+    Apuntado, sin hacer: el primer paso a mano se llama `step1`; `idp-catalog` se despliega siempre.
+  - **Escalón 2, agenda de contactos (2026-12-26):** hecho desde el editor, sin código a mano
+    (`editor/e2e/contacts.e2e.ts`), de fuera adentro: sistema, contexto, agregado. Arreglado: el listado no se
+    podía filtrar por tipo; quitar el correo a un contacto se rechazaba por «mal escrito»; la condición de una
+    regla y «no se repite» solo estaban en Todos los campos; soltar un contexto dentro de un sistema no lo metía
+    en él; y con un agregado y su modelo del mismo nombre no se podía decir cuál resuelve un requisito.
+    Apuntado, sin hacer: el idioma del proyecto solo se pone en Todos los campos; «New Contacto» y «Item saved
+    successfully» salen en inglés (son de Mateu); la etiqueta de un campo es su nombre, sin acentos.
+  - **Vídeos (lo pidió Miguel el 2026-12-26).** Cada escalón se cuenta por niveles C4, de fuera adentro: contexto,
+    contenedores y lo de dentro. Después de generar se enseñan el código y los tests, y se pasan. El hola mundo tiene
+    dos versiones: la corta va directa al modelo; la larga llega al mismo sistema empezando por el storytelling y el
+    eventstorming, y espera a las piezas 7 y 8.
 
 ## Fase 3. Explicar el sistema
 

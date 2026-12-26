@@ -1456,6 +1456,11 @@ public class GenerateCodeUseCase {
                 "src/main/java/" + boundedContextPackageDir + "/application/query/" + aggregate.name() + "QueryService.java");
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "row.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + aggregate.name() + "Row.java");
+        // what its listing can be narrowed to: the fields with a closed list of values
+        if (fieldsOf(aggregate.modelId()).stream().anyMatch(f -> !f.basicType() && f.enumId() != null && !f.enumId().isBlank() && !"id".equals(f.name()))) {
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "query-filters.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + aggregate.name() + "Filters.java");
+        }
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "dto.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/query/dto/" + aggregate.name() + "Dto.java");
 
@@ -8292,6 +8297,30 @@ public class GenerateCodeUseCase {
     }
 
     /**
+     * What a use case's page shows when it went well: the label of what it returned, or — when it
+     * returns nothing that is told in words — that it is done, in the project's language.
+     */
+    private String successTextOf(ProjectEntity project, UseCaseEntity uc) {
+        var output = uc.outputModelId() == null || uc.outputModelId().isBlank() ? null
+                : repository.findById(uc.outputModelId(), ModelEntity.class).orElse(null);
+        if (output != null && output.fields() != null) {
+            var told = output.fields().stream()
+                    .filter(f -> f.stereotype() == null
+                            || !List.of("html", "richText", "markdown").contains(String.valueOf(f.stereotype())))
+                    .toList();
+            // a list is counted only when there is nothing else to tell
+            var first = told.stream().filter(f -> f.type() != FieldDataType.array).findFirst()
+                    .or(() -> told.stream().findFirst());
+            if (first.isPresent()) {
+                var f = first.get();
+                return (f.label() != null && !f.label().isBlank() ? f.label() : capitalize(f.name())) + ":";
+            }
+        }
+        return (uc.title() != null && !uc.title().isBlank() ? uc.title() : toTypeName(uc.name()))
+                + (speaksSpanish(project) ? ": hecho" : ": done");
+    }
+
+    /**
      * The e2e module: a Playwright suite that drives the generated apps AS A USER —
      * form login with the scaffold credentials (the in-memory users are roleId/roleId),
      * opens every exposed use-case page from its menu entry, fills its form with
@@ -8339,12 +8368,10 @@ public class GenerateCodeUseCase {
                                                         item.label() != null ? item.label() : uc.name(), "")),
                                                 "title", uc.title() != null && !uc.title().isBlank() ? uc.title() : uc.name(),
                                                 "buttonLabel", humanizeUcName(uc.name()),
-                                                // Same fallback as usecase-page.ftl's success Message
-                                                // (${usecase.title!usecase.className}: hecho) — the e2e waits for
-                                                // exactly that text, so a backend failure turns the test RED.
+                                                // What the page says when it went well (usecase-page.ftl): the e2e
+                                                // waits for exactly that text, so a backend failure turns the test RED.
                                                 "successMessage",
-                                                    (uc.title() != null && !uc.title().isBlank() ? uc.title() : toTypeName(uc.name()))
-                                                        + ": hecho",
+                                                    successTextOf(project, uc),
                                                 "methodName", toTypeName(uc.name()).substring(0, 1).toLowerCase()
                                                         + toTypeName(uc.name()).substring(1),
                                                 "fields", fields));

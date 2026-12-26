@@ -1,5 +1,8 @@
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- an optional text of a unique key, emptied, is none: two empty ones are not the same one -->
+<#assign keyTexts = []><#list (aggregate.uniqueKeyFinders![]) as key><#list key.fields as f><#if f.javaType == "String"><#assign keyTexts = keyTexts + [f.name]></#if></#list></#list>
+<#function given f><#if f.type == "Wrapper" && keyTexts?seq_contains(f.name)><#return f.name + " == null || " + f.name + ".isBlank() ? null : " + f.name></#if><#return f.name + (f.type == "Entity")?then("Id", "")></#function>
 <#-- the lifecycle's state field and how a state is written / read in Java -->
 <#assign lcField = "">
 <#if aggregate.lifecycle??><#list safeFields as f><#if f.name == aggregate.lifecycle.stateField><#assign lcField = f></#if></#list></#if>
@@ -104,7 +107,7 @@ public static ${aggregate.name} of(
 ) {
 ${aggregate.name} p = new ${aggregate.name}();
 <#list safeFields as field>
-    p.${field.name}<#if field.type == "Entity">Id</#if> = ${field.name}<#if field.type == "Entity">Id</#if>;
+    p.${field.name}<#if field.type == "Entity">Id</#if> = ${given(field)};
 </#list>
 <#if lcField?is_hash>
 // born in its lifecycle's initial state
@@ -153,7 +156,7 @@ if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${jstr(st
 var flowFrom = ${stateText("this")};
 </#if>
 <#list safeFields as field>
-    this.${field.name}<#if field.type == "Entity">Id</#if> = ${field.name}<#if field.type == "Entity">Id</#if>;
+    this.${field.name}<#if field.type == "Entity">Id</#if> = ${given(field)};
 </#list>
 <#if flowMoves>
 checkFlow(flowFrom);

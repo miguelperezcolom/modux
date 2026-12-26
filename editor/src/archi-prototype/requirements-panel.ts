@@ -29,21 +29,25 @@ export const resolversOf = (m: ModuxModel, r: RequirementRef): { said: string[];
 const chooser = (id: string, label: string, list: { id: string; label: string }[], choose: (id: string) => void) => html`
   <input aria-label=${label} placeholder=${label} list=${id} style="grid-column:1/-1" @keydown=${quiet} @change=${(e: Event) => {
     const found = list.find((x) => x.label === value(e));
+    if (!found) return; // what was written stays, to be put right
     (e.target as HTMLInputElement).value = '';
-    if (found) choose(found.id);
+    choose(found.id);
   }} /><datalist id=${id}>${list.map((x) => html`<option value=${x.label}></option>`)}</datalist>`;
 
-/** The same name twice says which is which. */
-const told = (list: { id: string; label: string }[]) =>
-  list.map((x) => (list.some((o) => o.id !== x.id && o.label === x.label) ? { ...x, label: `${x.label} (${x.id})` } : x)).sort((a, b) => a.label.localeCompare(b.label));
+/** The same name twice says which is which: by what each one is, or by its id when that is the same too. */
+const told = (list: { id: string; label: string; kind?: string }[], kindLabel = (kind: string) => kind) => list.map((x) => {
+  const same = list.filter((o) => o.id !== x.id && o.label === x.label);
+  if (!same.length) return x;
+  return { ...x, label: `${x.label} (${x.kind && !same.some((o) => o.kind === x.kind) ? kindLabel(x.kind) : x.id})` };
+}).sort((a, b) => a.label.localeCompare(b.label));
 
-export function requirementPanel({ model: m, run, select }: PropsHost, r: RequirementRef): TemplateResult {
+export function requirementPanel({ model: m, run, select, kindLabel }: PropsHost, r: RequirementRef): TemplateResult {
   const set = (field: string) => (e: Event) => run({ kind: 'set-element-field', type: 'requirements', id: r.id, path: [field], value: value(e).trim() || undefined });
   const text = (field: 'code' | 'category' | 'criterion' | 'evidence', placeholder: string) => html`<label>${t(`archi.req.${field}`)}</label>
     <input aria-label=${t(`archi.req.${field}`)} .value=${r[field] ?? ''} placeholder=${placeholder} @keydown=${quiet} @change=${set(field)} />`;
   const { said, drawn, proving } = resolversOf(m, r), proofs = proofsOf(m, r);
   const catalog = catalogEntries(m), label = (id: string) => catalog.find((c) => c.id === id)?.label ?? id;
-  const others = told(catalog.filter((c) => c.id !== r.id && !said.includes(c.id) && !['note', 'area', 'model-field'].includes(c.kind) && c.renameType !== 'requirement'));
+  const others = told(catalog.filter((c) => c.id !== r.id && !said.includes(c.id) && !['note', 'area', 'model-field'].includes(c.kind) && c.renameType !== 'requirement'), kindLabel);
   return html`${text('code', 'RF-07')}
     <label>${t('archi.req.kind')}</label><select aria-label=${t('archi.req.kind')} @change=${set('kind')}>
       ${(['FUNCTIONAL', 'NON_FUNCTIONAL'] as const).map((k) => html`<option value=${k} ?selected=${k === r.kind}>${t(`archi.req.${k}`)}</option>`)}</select>

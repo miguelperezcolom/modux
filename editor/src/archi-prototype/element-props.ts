@@ -5,7 +5,7 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { ModuxCommand } from '../commands.js';
-import type { ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseRef } from '../model.js';
+import type { AggregateRef, ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
@@ -18,6 +18,8 @@ export interface PropsHost {
   run(command: ModuxCommand): void;
   /** Show another element's properties. */
   select(id: string): void;
+  /** What a kind of element is called. */
+  kindLabel?(kind: string): string;
   /** The views of the project; nothing when there is nobody to ask. */
   views?: ViewDocument[] | null;
   openView?(path: string): void;
@@ -48,7 +50,7 @@ const RULE_DETAIL: Record<string, string> = { Size: '2..20', Min: '0', Max: '100
 const ruleName = (type: string) => t(`archi.rule.${type}` as 'archi.rule.Size');
 
 /** The fields of a model: what an aggregate's state, a command, a result or a page is made of. */
-export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: string): TemplateResult | typeof nothing {
+export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: string, owner?: AggregateRef): TemplateResult | typeof nothing {
   const model = (m.models ?? []).find((x) => x.id === modelId);
   if (!model) return nothing;
   const others = { model: named((m.models ?? []).filter((x) => x.id !== modelId)), enum: named(m.enums), 'value-object': named(m.valueObjects), entity: named(m.entities) };
@@ -75,6 +77,8 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
         <div class="flags">
           <label><input type="checkbox" .checked=${f.required === true} @change=${(e: Event) => run({ kind: 'set-model-field-required', modelId, fieldId: f.id, required: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.required')}</label>
           <label><input type="checkbox" .checked=${f.collection === true} @change=${(e: Event) => run({ kind: 'set-model-field-collection', modelId, fieldId: f.id, collection: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.collection')}</label>
+          ${owner && !f.ref && !f.collection && f.type !== 'file' ? html`<label title=${t('archi.props.uniqueHint')}><input type="checkbox" data-unique=${f.name} .checked=${owner.uniqueKeys?.some((k) => k.length === 1 && k[0] === f.name) === true}
+            @change=${(e: Event) => run({ kind: 'set-aggregate-unique-field', id: owner.id, field: f.name, unique: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.unique')}</label>` : nothing}
           ${f.ref ? html`<button @click=${() => select(f.ref!.id)}>→</button>` : nothing}
           ${!f.ref && f.type === 'file' ? html`<select @change=${(e: Event) => run({ kind: 'set-model-field-content-type', modelId, fieldId: f.id, contentTypeId: value(e) || null })}>
             <option value="" ?selected=${!f.contentTypeId}>${t('archi.props.anyContent')}</option>${options(named(m.contentTypes), f.contentTypeId)}</select>` : nothing}
@@ -331,7 +335,7 @@ function domainPanel({ model: m, run }: PropsHost, id: string): TemplateResult {
 
 const DESIGN_SYSTEMS = ['VAADIN', 'ORACLE_REDWOOD', 'SALESFORCE_SLDS', 'SAP_UI5', 'SAP_FIORI', 'GITHUB_PRIMER'].map((id) => ({ id, name: id }));
 /** A rule an aggregate, an entity or a value object keeps: what must hold, and what is said when it does not. */
-function invariantPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
+export function invariantPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
   const rule = [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])].flatMap((x) => x.invariants ?? []).find((x) => x.id === id);
   if (!rule) return nothing;
   const set = (patch: { expression?: string; errorMessage?: string }) => run({ kind: 'set-invariant-condition', id, expression: rule.expression ?? '', errorMessage: rule.errorMessage ?? '', ...patch });

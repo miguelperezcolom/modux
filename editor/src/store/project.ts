@@ -374,6 +374,7 @@ const aggregate = (agg: Element, owner: OwnerIndex): AggregateRef => ({
   name: name(agg),
   boundedContextId: owner.of.get(agg.id) ?? '',
   modelId: str(agg.modelId),
+  ...(Array.isArray(agg.uniqueKeys) && agg.uniqueKeys.length ? { uniqueKeys: agg.uniqueKeys as string[][] } : {}),
   invariants: invariants(agg),
   operations: operations(agg),
 });
