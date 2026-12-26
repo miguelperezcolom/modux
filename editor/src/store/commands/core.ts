@@ -410,7 +410,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
 
   'add-archimate-relation': add({
     type: 'archimateRelations',
-    init: (c) => ({ sourceId: c.sourceId, targetId: c.targetId, type: c.type, nature: c.nature ?? null }),
+    init: (c) => ({ sourceId: c.sourceId, targetId: c.targetId, type: c.type, nature: c.nature ?? null, ...(c.label ? { label: c.label } : {}) }),
   }),
 
   'remove-archimate-relation': remove({ type: 'archimateRelations' }),

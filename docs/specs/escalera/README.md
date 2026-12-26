@@ -66,6 +66,33 @@ Además de los tipos: event sourcing (8 y 9), filas por sede o por empresa (5 y 
 outbox y reintentos (6), leer tablas de otro sistema y traducir su lenguaje (7), entornos y despliegue por partes (9), y
 cambios que rompen a otros (9).
 
+## Lo que crece de escalón en escalón
+
+Quién entra, qué puede hacer y quién más usa el sistema no son un tema del final. Se añaden poco a poco, y cada vídeo
+enseña lo que su escalón estrena:
+
+| | Autenticación y autorización | APIs publicadas | MCP y agentes |
+|---|---|---|---|
+| 1–2 | Público a propósito, y el aviso de **Comprobar** se explica | | |
+| 3 | Entrar con usuario; qué puede hacer cada rol | | |
+| 4 | Lo que cada persona ve: lo suyo y nada más | La primera API: clases y reservas, con su contrato y sus permisos | |
+| 5 | Permisos por taller | | El primer MCP: un asistente consulta y pide cita, con los permisos de quien le habla |
+| 6 | Entre servicios: identidad y mensajes firmados | APIs de otros: gateway, límites y versiones | |
+| 7 | | Una API delante del programa antiguo | |
+| 8 | Proveedor de identidad externo y quién aprobó qué | | |
+| 9 | Todo a la vez, por empresa | API para terceros | Agentes que actúan, con sus límites |
+
+**Autenticar y autorizar van por separado** (decisión de Miguel, 26 de diciembre de 2026). El proveedor de identidad dice
+quién es la persona, y nada más. Los permisos son nuestros: se guardan y se gestionan en el sistema. El API gateway
+valida el token del proveedor, busca los permisos de esa persona y pasa hacia dentro un token propio, firmado y con los
+permisos puestos; los servicios solo miran ese. Hoy modux hace la mitad: entra con el proveedor y usa dentro una
+credencial propia firmada, pero **los roles los lee del proveedor**. Lo que falta, antes de grabar el escalón 3: dónde se
+guardan los permisos y su pantalla, que el gateway los añada, qué pasa al quitarle un permiso a alguien que ya está
+dentro (cuánto vive el token), y que siga funcionando quien hoy los tiene en el proveedor.
+La propuesta entera está en [permisos propios](../../design/permissions.md).
+
+Al llegar a cada escalón se añade a su documento lo que el negocio diría de esto, con sus palabras.
+
 ## Las otras specs
 
 Las de [la carpeta de arriba](..) son anteriores. Dicen más sobre cómo se construye, así que sirven de

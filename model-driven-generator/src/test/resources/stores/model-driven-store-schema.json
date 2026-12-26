@@ -5665,6 +5665,34 @@
       },
       "additionalProperties" : false
     },
+    "SystemEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "parentSystemId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'parentSystem' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "TenancyStrategy" : {
       "type" : "string",
       "enum" : [ "NONE", "SHARED_SCHEMA", "SCHEMA_PER_TENANT", "DATABASE_PER_TENANT" ]
@@ -7206,6 +7234,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/SubscriptionEntity"
+      }
+    },
+    "systems" : {
+      "description" : "Our systems seen from outside, and their parts (parentSystemId): the outer levels of C4. Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/SystemEntity"
       }
     },
     "transformations" : {

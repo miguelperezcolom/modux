@@ -192,7 +192,7 @@ export function project(store: ModelStore): ModuxModel {
       sourceId: str(r.sourceId) ?? '',
       targetId: str(r.targetId) ?? '',
       type: str(r.type) ?? '',
-      label: str(r.name),
+      label: str(r.label) ?? str(r.name),
       nature: r.nature === 'intent' || r.nature === 'fact' ? r.nature : undefined,
     })),
     flows: store.all('flows').map((f) => flow(f, owner)).filter(isDrawable),

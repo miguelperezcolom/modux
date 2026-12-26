@@ -1,7 +1,7 @@
 // What goes in (a name, mandatory) and what comes out (a greeting).
 import { openEditor, save, props, row } from './editor.mjs';
 export default async function ({ film, hand, page }) {
-  await openEditor(film, page, 'design');
+  await openEditor(film, page, 'design', 'Level 3: inside');
   const field = async (side, name) => {
     await hand.click(row(page, 'Greet', 'Use case'), { move: 0.5 });
     await film.play(0.3);
