@@ -92,6 +92,16 @@ export async function writeView(bridge: Bridge, content: string): Promise<void> 
   await bridge({ op: 'writeView', content });
 }
 
+/** The file of the view being edited, from the folder of the project: how an HLA names it. */
+export async function viewFile(bridge: Bridge): Promise<string> {
+  return (await bridge({ op: 'viewFile' })) as string;
+}
+
+/** Its image, next to it: `x.modux-view.svg`. */
+export async function writeViewImage(bridge: Bridge, content: string): Promise<void> {
+  await bridge({ op: 'writeViewImage', content });
+}
+
 /** The bridge the IDE injected, or null when running outside one. */
 export function hostBridge(): Bridge | null {
   const bridge = (globalThis as { moduxBridge?: Bridge }).moduxBridge;

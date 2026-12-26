@@ -121,12 +121,17 @@ filas y columnas vacías. En la primera versión **solo se lee**; pulsar una mar
 Límite que hay que resolver antes: algunas relaciones se guardan por nombre y no por id (el evento que emite
 una operación). Si la matriz no las entiende, enseñaría huecos que no existen.
 
-## Lo difícil
+## Lo difícil (resuelto en la cuarta PR: el SVG)
 
 **Meter una vista dibujada en un documento.** Hoy el editor no exporta imágenes y Java no sabe pintar una
 vista. Hay dos caminos: que el editor guarde un SVG al guardar la vista, o que Java la escriba en Mermaid con
 sus elementos y relaciones, sin respetar las posiciones. Propongo el SVG: quien hizo el diseño espera
 reconocerlo. Se probará al empezar esa parte, antes de comprometerla.
+
+**Probado y elegido el SVG.** El lienzo ya dibuja en SVG, así que la imagen es la misma vista, limpia de lo que solo
+sirve para editar. La escribe el editor al guardar, junto a la vista, y solo si algún HLA la cuenta: las demás no
+añaden ficheros. La imagen lleva dentro qué enseñaba y con qué nombres; así `modux:hla` avisa si el modelo ha
+cambiado después. Una relación nueva hecha desde otra vista no se detecta.
 
 ## As-is y to-be
 

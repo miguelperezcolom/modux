@@ -11,6 +11,7 @@ import { customElement, state, property } from 'lit/decorators.js';
 import '../modux-canvas.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
+import { viewImage } from '../view-image.js';
 import type { ModuxModel } from '../model.js';
 import './all-fields.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
@@ -1001,6 +1002,8 @@ export class ArchiShell extends LitElement {
     window.addEventListener('pointermove', onMove); window.addEventListener('pointerup', onUp);
   };
 
+  /** What is on the canvas, as an image. Null when it is empty. */
+  image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.edgePoints, shows); }
   private get canvasEl() { return this.renderRoot.querySelector('modux-canvas') as ModuxCanvas | null; }
   private onContextMenu = (e: MouseEvent) => {
     const id = this.canvasEl?.nodeIdAtClient(e.clientX, e.clientY);

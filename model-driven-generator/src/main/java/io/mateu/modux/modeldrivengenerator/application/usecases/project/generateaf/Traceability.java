@@ -93,6 +93,12 @@ public final class Traceability {
         return element == null ? text(pieces.getOrDefault(id, id)) : text(Objects.requireNonNullElse(name(element), id)) + " (" + text(kind(element)) + ")";
     }
 
+    /** The name as it is written; empty without one, null when it is not an element. */
+    public String plainName(String id) {
+        var element = byId.get(id);
+        return element == null ? null : Objects.requireNonNullElse(name(element), "");
+    }
+
     /** Whether the model has it. */
     public boolean has(String id) {
         return byId.containsKey(id) || pieces.containsKey(id);

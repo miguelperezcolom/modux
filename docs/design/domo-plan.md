@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 4b, cuarta PR de cinco (las vistas del HLA como imagen; probar antes el SVG):
+> **Siguiente paso:** pieza 4b, quinta y última PR (la matriz en el editor, solo de lectura):
 > [functional-analysis-and-hla.md](functional-analysis-and-hla.md).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.

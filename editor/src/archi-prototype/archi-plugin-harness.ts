@@ -54,6 +54,8 @@ let view = localStorage.getItem(VK)
       case 'listViews': return [{ path: '/harness/views/this.modux-view.yaml', file: 'views/this.modux-view.yaml', content: view }];
       case 'openView': console.info(`harness: open ${String(req.path)}`); return null;
       case 'writeView': view = req.content as string; localStorage.setItem(VK, view); return true;
+      case 'viewFile': return 'views/this.modux-view.yaml';
+      case 'writeViewImage': localStorage.setItem('archi-harness-image', req.content as string); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'changes': {
         // as the IDE does: the answer comes later; what `changes/` accepts is accepted

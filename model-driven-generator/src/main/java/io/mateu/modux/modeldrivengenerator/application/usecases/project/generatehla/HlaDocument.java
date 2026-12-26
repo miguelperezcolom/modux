@@ -6,9 +6,11 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.FunctionalAnalysisEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.HlaEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RequirementEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ViewDocument;
 
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
@@ -63,11 +65,32 @@ final class HlaDocument {
                 md.append("**").append(t("Esta vista no está en el proyecto.", "This view is not in the project.")).append("**\n\n");
                 continue;
             }
-            var file = folder.toAbsolutePath().normalize().relativize(projectFolder.resolve(shown.view()).normalize()).toString();
-            md.append('[').append(text(shown.view())).append("](").append(file.replace('\\', '/').replace(" ", "%20").replace("(", "%28").replace(")", "%29")).append(")\n\n");
+            image(md, view, shown.view(), projectFolder, folder);
+            md.append('[').append(text(shown.view())).append("](").append(link(projectFolder.resolve(shown.view()), folder)).append(")\n\n");
             var members = view.memberIds().stream().filter(trace::has).map(trace::named).distinct().toList();
             if (!members.isEmpty()) md.append(t("Muestra: ", "It shows: ")).append(String.join(", ", members)).append(".\n\n");
         }
+    }
+
+    /** The view as the editor drew it, and whether the model says something else since. */
+    private void image(StringBuilder md, ViewDocument view, String file, Path projectFolder, Path folder) {
+        var image = ViewImage.of(projectFolder.resolve(file));
+        if (image == null) {
+            md.append('_').append(t("Sin imagen: abre la vista en el editor y guárdala.", "No image: open the view in the editor and save it.")).append("_\n\n");
+            return;
+        }
+        md.append("![").append(text(view.name())).append("](").append(link(image.file(), folder)).append(")\n\n");
+        var now = new HashMap<String, String>();
+        for (var id : view.memberIds()) if (trace.plainName(id) != null) now.put(id, trace.plainName(id));
+        if (!now.equals(image.shows())) {
+            md.append("**").append(t("El modelo ha cambiado desde esta imagen", "The model has changed since this image")).append("**: ")
+                    .append(t("abre la vista en el editor y guárdala.", "open the view in the editor and save it.")).append("\n\n");
+        }
+    }
+
+    private static String link(Path file, Path folder) {
+        return folder.toAbsolutePath().normalize().relativize(file.toAbsolutePath().normalize()).toString()
+                .replace('\\', '/').replace(" ", "%20").replace("(", "%28").replace(")", "%29");
     }
 
     private void requirements(StringBuilder md, HlaDocumentRenderer.Sections sections, java.util.List<RequirementEntity> requirements, HlaScope scope) {
