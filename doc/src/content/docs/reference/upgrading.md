@@ -6,6 +6,14 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## Next version
+
+- **Kafka is deployed only when the system uses messages** (a workflow, the capture of changes, an Avro
+  event, or code that sends or reads messages, yours included). If yours does not, the broker an earlier
+  version started is left running, with nothing connected: locally, remove it with
+  `docker compose up -d --remove-orphans` in the generated folder; in Kubernetes, with
+  `kubectl delete statefulset,service,networkpolicy kafka -n <namespace>`.
+
 ## 0.7.0 — stricter security defaults
 
 These changes are **breaking** for some setups. They make the generated defaults safe to deploy, and
