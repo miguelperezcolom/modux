@@ -93,7 +93,7 @@ This is the heart of the editor. A few gestures cover most editing:
   colour-coded handles for typed links (an app's *home*, a CRUD page's *detail*/*new*…).
 - **Rename** — press **`F2`** (or double-click the label on views where that edits text).
 - **Draw it from the outside in** (C4 style) — in a view, drop a **System** and trace a line from an
-  actor, or from a **Business role** when nobody signs in, to it: it says *uses*. The same line goes to
+  actor to it: it says *uses*. If nobody signs in, tick **Does not sign in** in the actor's properties. The same line goes to
   a **Service**, to another system or to an external one. It is told, and generates nothing. One view
   per level: the system and who uses it, the services it is made of, and what is inside each.
 - **Retype a relation** — **double-click its label** to change the relation type.

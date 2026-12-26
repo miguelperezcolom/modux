@@ -13,6 +13,7 @@ import { apply, applyAll, CommandError, supports } from '../apply.js';
 import { crudApiId, crudUseCaseIds, lifecycleEvents, listingQueryId } from '../scaffold.js';
 import { ModelStore, type Element } from '../store.js';
 import { project } from '../project.js';
+import { toYaml } from '../tree.js';
 import { inverseOf } from '../../undo.js';
 
 beforeAll(() => setLanguage('es'));
@@ -780,5 +781,16 @@ describe('subdomain (the badge gesture)', () => {
     expect(() => apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'MAIN' } as never))
       .toThrow(CommandError);
     expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
+  });
+});
+
+describe('an actor who does not sign in', () => {
+  it('says so in its file, and in the projection the panel reads', () => {
+    const store = ModelStore.from({ roles: [{ id: 'r', name: 'Neighbour' }] });
+
+    apply(store, { kind: 'set-element-field', type: 'roles', id: 'r', path: ['anonymous'], value: true } as never);
+
+    expect(toYaml(store.get('roles', 'r'))).toContain('anonymous: true');
+    expect(project(store).actors).toEqual([{ id: 'r', name: 'Neighbour', anonymous: true }]);
   });
 });
