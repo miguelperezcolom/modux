@@ -39,6 +39,25 @@ class DeploymentsMojoTest {
     }
 
     @Test
+    void twoDeploymentsMayShareAnEnvironmentButNoneNamesItTwice() throws Exception {
+        var model = Path.of(goal.modelPath);
+        var one = Files.readString(model);
+        Files.writeString(model, one.replace("services:\n- {id: sales", """
+                - id: deployment-back-office
+                  environments:
+                  - {environment: DEV}
+                  - {environment: PROD}
+                services:
+                - {id: sales"""));
+        goal.execute();
+        var report = new ObjectMapper().readTree(docs.resolve("deployments.json").toFile());
+        assertEquals("[\"DEV\",\"QA\",\"PROD\"]", report.get("environments").toString());
+
+        Files.writeString(model, one.replace("- {environment: QA}", "- {environment: DEV}"));
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("Duplicate model environment DEV"));
+    }
+
+    @Test
     void comparesAllCellsAndLeavesBothReportsAfterCheckFailure() throws Exception {
         var input = """
                 {"environments":["DEV","PROD"],"deployments":[
