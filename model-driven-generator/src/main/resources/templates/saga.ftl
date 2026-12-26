@@ -20,6 +20,7 @@ public class ${saga.name?cap_first}Saga {
     public void execute(String payload) {
 <#if saga.hasCompensation>
         // Local recovery only. Register an undo action after its forward call returns.
+        // Exception and not RuntimeException: a hook may let a checked one through (@SneakyThrows).
         var compensations = new java.util.ArrayDeque<Runnable>();
         try {
 <#list saga.steps as step>
@@ -30,11 +31,11 @@ public class ${saga.name?cap_first}Saga {
 </#if>
 </#if>
 </#list>
-        } catch (RuntimeException failure) {
+        } catch (Exception failure) {
             while (!compensations.isEmpty()) {
                 try {
                     compensations.pop().run();
-                } catch (RuntimeException undoFailure) {
+                } catch (Exception undoFailure) {
                     if (undoFailure != failure) failure.addSuppressed(undoFailure);
                 }
             }

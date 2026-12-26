@@ -10,7 +10,6 @@ import org.springframework.boot.test.context.SpringBootTest;
 
 import javax.tools.ToolProvider;
 import java.lang.reflect.InvocationTargetException;
-import java.lang.reflect.Proxy;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -60,11 +59,18 @@ class LocalSagaExecutionTest {
     }
 
     private void check(Class<?> saga, Class<?> port, String failAt, boolean failRefund, String... expected) throws Exception {
+        for (var failure : new Exception[]{new IllegalStateException("forward"), new java.io.IOException("forward, checked")}) {
+            check(saga, port, failAt, failRefund, failure, expected);
+        }
+    }
+
+    private void check(Class<?> saga, Class<?> port, String failAt, boolean failRefund, Exception failure, String... expected) throws Exception {
         var trace = new ArrayList<String>();
-        var failure = new IllegalStateException("forward");
         var refund = new IllegalStateException("refund");
-        var steps = Proxy.newProxyInstance(port.getClassLoader(), new Class<?>[]{port}, (proxy, method, args) -> {
-            assertThat(args).containsExactly("event");
+        // not a java.lang.reflect.Proxy: it would wrap a checked exception, and a hook with @SneakyThrows does not
+        var steps = org.mockito.Mockito.mock(port, call -> {
+            var method = call.getMethod();
+            assertThat(call.getArguments()).containsExactly("event");
             trace.add(method.getName());
             if (method.getName().equals(failAt)) throw failure;
             if (failRefund && method.getName().equals("reembolsar")) throw refund;
@@ -84,6 +90,11 @@ class LocalSagaExecutionTest {
 
     @Test
     void rejectMissingAndRecursiveCompensation(@TempDir Path temp) throws Exception {
+        var shared = Files.writeString(temp.resolve("shared.yaml"), Files.readString(CHECKOUT)
+                .replace("compensatingStepId: \"cancelar-inventario\"", "compensatingStepId: \"reembolsar\""));
+        store.loadFrom(shared.toString());
+        assertThatThrownBy(() -> generator.handle(new GenerateCodeCommand("checkout", temp.toString(), null, false)))
+                .hasMessageContaining("Compensation reembolsar").hasMessageContaining("already undoes another step");
         for (String invalid : new String[]{"missing", "cobrar", "reservar-inventario"}) {
             var model = Files.writeString(temp.resolve("invalid.yaml"), Files.readString(CHECKOUT)
                     .replace("compensatingStepId: \"reembolsar\"", "compensatingStepId: \"" + invalid + "\""));

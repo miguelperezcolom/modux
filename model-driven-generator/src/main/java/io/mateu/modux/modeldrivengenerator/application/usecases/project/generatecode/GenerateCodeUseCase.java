@@ -5482,7 +5482,11 @@ public class GenerateCodeUseCase {
                     throw new IllegalArgumentException("Invalid compensation " + target + " for step " + step.id()
                             + " in saga " + saga.id() + ". Expected a dedicated compensation step.");
                 }
-                compensators.add(target);
+                // shared by two steps it would run once per step: a payment refunded twice
+                if (!compensators.add(target)) {
+                    throw new IllegalArgumentException("Compensation " + target + " of step " + step.id() + " in saga " + saga.id()
+                            + " already undoes another step. Give each step its own.");
+                }
             }
             for (var step : saga.steps()) {
                 var stepMap = enrichStep(step.id(), step.name(),
