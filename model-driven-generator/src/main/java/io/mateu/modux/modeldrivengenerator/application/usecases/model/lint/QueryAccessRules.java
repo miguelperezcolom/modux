@@ -22,16 +22,40 @@ final class QueryAccessRules {
     private QueryAccessRules() {}
 
     static List<LintRule> all() {
-        return List.of(new RestrictedQueryUnenforceable(), new UnrestrictedQueries(), new WorkflowTaskRole());
+        return List.of(new RestrictedQueryUnenforceable(), new UnrestrictedQueries(), new WorkflowTaskRole(), new AnonymousShutOut());
     }
 
     /** The queries some role restricts. */
     static Set<String> restricted(ModelSnapshot m) {
         var ids = new HashSet<String>();
         for (RoleEntity r : m.roles()) {
-            if (r.allowedQueryServiceIds() != null) ids.addAll(r.allowedQueryServiceIds());
+            if (!r.anonymous()) ids.addAll(r.allowedQueryServiceIds());
         }
         return ids;
+    }
+
+    /** Someone who does not sign in is drawn using what only some roles may: they will be asked to. */
+    static final class AnonymousShutOut implements LintRule {
+        public String id() { return "anonymous-actor-shut-out"; }
+        public String description() { return "An actor who does not sign in should only use what is public"; }
+        public List<LintFinding> apply(ModelSnapshot m) {
+            var findings = new ArrayList<LintFinding>();
+            var kept = new HashSet<>(restricted(m));
+            for (RoleEntity r : m.roles()) if (!r.anonymous()) kept.addAll(r.allowedUseCaseIds());
+            m.useCases().stream().filter(u -> u.allowedRoles() != null && !u.allowedRoles().isEmpty()).forEach(u -> kept.add(u.id()));
+            var login = m.roles().stream().anyMatch(r -> !r.anonymous())
+                    || m.uiAdapters().stream().anyMatch(a -> a.identityProviderId() != null && !a.identityProviderId().isBlank());
+            for (RoleEntity r : m.roles()) {
+                if (!r.anonymous()) continue;
+                var shut = new java.util.LinkedHashSet<String>();
+                m.useCases().stream().filter(u -> r.allowedUseCaseIds().contains(u.id()) && kept.contains(u.id())).forEach(u -> shut.add(u.name()));
+                // a query cannot be public in a system with a login
+                m.queryServices().stream().filter(q -> login && r.allowedQueryServiceIds().contains(q.id())).forEach(q -> shut.add(q.name()));
+                if (!shut.isEmpty()) findings.add(new LintFinding(id(), LintSeverity.WARNING, "Role", r.id(), r.name(),
+                        r.name() + " does not sign in, and " + shut + " ask for it: they will not get there."));
+            }
+            return findings;
+        }
     }
 
     /** Whether the query is an aggregate's own CRUD query (qs-crud-&lt;id&gt;, or what its CRUD API lists with). */

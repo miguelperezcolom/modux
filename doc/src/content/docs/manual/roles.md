@@ -29,12 +29,30 @@ A use case that also runs on its own — a step of a workflow, a schedule, a sub
 agent — is run by the system identity. When only drawn roles restrict it, the system keeps its access; when
 its `allowedRoles` are written by hand, list `SYSTEM` among them.
 
+## People who do not sign in
+
+An actor is also a role, so a system with one has a login. For the person who uses a system that asks nobody
+who they are (or its public part), tick **Does not sign in** in the actor's properties, or write `anonymous: true`:
+
+```yaml
+id: role-neighbour
+name: Neighbour
+anonymous: true
+allowedUseCaseIds: [uc-say-hello]
+```
+
+They are drawn like any other actor, and no role, user or login is generated for them. A use case drawn to them
+is public, as with `publicAccess`, unless a role keeps it for itself. A query cannot be public in a system with a
+login. `mvn modux:validate` warns when such an actor is drawn to something they will not reach
+(`anonymous-actor-shut-out`).
+
 ## Configuration
 
 | Field | Description |
 |---|---|
 | **Name** | Role name (e.g. `ADMIN`, `BOOKING_MANAGER`, `READ_ONLY`) |
 | **Description** | What this role represents |
+| **Does not sign in** | `anonymous`: `true` for who is not asked who they are |
 | **Allowed use cases** | `allowedUseCaseIds`: what it may run |
 | **Allowed queries** | `allowedQueryServiceIds`: what it may ask for, through an [API](/manual/apis/) or on a screen |
 

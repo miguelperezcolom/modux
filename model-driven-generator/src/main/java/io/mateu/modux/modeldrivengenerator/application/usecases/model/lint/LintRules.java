@@ -255,7 +255,7 @@ public final class LintRules {
                 java.util.function.Predicate<String> mine = id -> id == null || id.equals(pid);
                 var hasServices = m.services().stream().anyMatch(s -> mine.test(s.projectId()))
                         || m.boundedContexts().stream().anyMatch(b -> mine.test(b.projectId()));
-                var hasRoles = m.roles().stream().anyMatch(r -> mine.test(r.projectId()));
+                var hasRoles = m.roles().stream().anyMatch(r -> !r.anonymous() && mine.test(r.projectId()));
                 var hasIdp = m.uiAdapters().stream().anyMatch(a -> mine.test(a.projectId())
                         && a.identityProviderId() != null && !a.identityProviderId().isBlank());
                 if (hasServices && !hasRoles && !hasIdp) {

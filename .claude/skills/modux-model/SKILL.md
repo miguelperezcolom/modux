@@ -237,6 +237,8 @@ The schema guards shape. These are the ones that break a model while still valid
     `allowedRoles` must add `SYSTEM` if the system runs it. Use role names (`PROMOTORA`) in
     `allowedRoles` and role ids (`role-promotora`) in references such as a notification's
     `recipientRoleIds`.
+    A person who does not sign in is an actor too (`roles`), with `anonymous: true`: no login is
+    generated for them, and a use case drawn only to them is public.
 15. **Values the generated code hands to Spring or to SQL are checked.** A scheduled trigger's
     `cronExpression` is a Spring cron expression (six fields, or a macro like `@daily`), its
     `timezone` a zone id (`Europe/Madrid`), and an external system's table name a plain identifier.
