@@ -714,6 +714,7 @@ export class ArchiShell extends LitElement {
     this.view = { members };
     this.emit('view-changed', { view: this.view });
   }
+  hostReview(id: string) { this.hostShow(id); this.openTab('all'); }
   hostShow(id: string) { this.select(id); this.revealSelected(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
