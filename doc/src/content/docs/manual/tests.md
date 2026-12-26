@@ -147,7 +147,8 @@ mvn modux:test-report -Dmodux.test.strict=true
 By default the goal reports failing tests without failing Maven. Strict mode writes the
 reports and then fails for failed, pending or skipped tests, a discovered service with
 no tests, results older than service sources, or a declared scenario without a passing
-test. A compilation failure stops the build before reporting. For a release, generate
+test. Only a test of the service that runs the use case counts, as the modules of the
+model say: the same mark in another service proves nothing. A compilation failure stops the build before reporting. For a release, generate
 from the current model in a clean workspace and run the default clean test command.
 Source timestamps alone cannot establish that the model was regenerated.
 Use cases without scenarios remain visible in the report and do not block this gate.
