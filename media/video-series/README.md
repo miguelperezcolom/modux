@@ -40,7 +40,7 @@ only), `modux-NN-slug-en.srt` / `-es.srt` (one cue per sentence, as voiced) and 
 `node lib/rehearse.mjs episodes/20-hello-world analysis design` runs live shots without filming them, in
 seconds: it finds what fails, leaves a picture of the end of each and, in episodes whose shots follow one
 another in the editor, the state each one starts from. Then the scenes can be filmed at the same time
-(`--only` in several processes) and put together with `--assemble`. Episode 20 films the editor from its
+(`--only … --no-assemble` in several processes) and put together with `--assemble`. Episode 20 films the editor from its
 harness page: `cd editor && npx vite --port 5299`.
 
 ### episode.json

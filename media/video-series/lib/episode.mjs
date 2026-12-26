@@ -176,4 +176,4 @@ if (!arg('assemble')) {
 await close();
 const missing = ep.scenes.filter((s) => !existsSync(join(build, 'scenes', `${s.id}.mp4`))).map((s) => s.id);
 if (missing.length) console.log('not assembled yet — scenes to render:', missing.join(', '));
-else assemble(t);
+else if (!arg('no-assemble')) assemble(t);   // with others filming, their scenes may be half written
