@@ -21,11 +21,18 @@ gesture emits a command that changes the model files, so everything is validated
 
 ## Open the editor
 
-In IntelliJ, with the [Modux plugin](/getting-started/installation/#the-intellij-plugin)
-installed, open a view document (`*.modux-view.yaml`; *New → Modux View* creates one,
-*New → Modux Model* initialises the model's `.modux/` directory if the repository has
-none). The editor fills the tab — no header of its own; the title sits in the toolbar. On first open you land on the **radial explorer**; switch
-to a canvas with the **view selector** at the top-left (see [Pick a view](#pick-a-view)).
+With the [IntelliJ plugin](/getting-started/installation/#the-intellij-plugin)
+installed, select an empty project folder and choose **New → Modux Model**.
+The wizard creates the catalog in `.modux/`. Choose **Open first view** to start
+drawing immediately. If the folder has no Maven project, **Add pom.xml and open**
+also sets up the Modux Maven plugin for Check and Run. An existing pom.xml
+is preserved. Use JDK 21 and Maven with the matching plugin version available
+in your repositories or installed locally.
+
+For an existing model, open a `*.modux-view.yaml` file or use **New → Modux View**.
+Choose a diagram using the [view selector](#pick-a-view). Try dropping **Context**
+and **Service (deployment)** onto the canvas. Save the view and reopen it to
+check both the catalog and layout.
 
 ## Find your way around
 
