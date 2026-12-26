@@ -22,6 +22,10 @@ regenerated code does differently and what you may need to do.
 - **A use case's screen answers once.** It shows what the use case returned, and says «done» only when it
   returns nothing; it used to do both. Tests of yours that wait for «done» on a use case with a result
   have to wait for the result. The generated end-to-end suite waits for the right text, also in English.
+- **The generated tests of an aggregate try its rules**, one by one. The empty tests that were generated for
+  invariants and operations, which always passed, are gone.
+- **An aggregate that is editable only in some states refuses the change when its state is empty**, with the
+  same message as in any other state. It failed with an internal error.
 
 ## 0.7.0 — stricter security defaults
 

@@ -1,0 +1,5 @@
+[INFO] Modux: generating 'hello-world' from .modux → system
+[WARNING] Modux: [no-authorization-declared] Project 'Hello world': No authorization declared: every endpoint is public. Declare roles or an identity provider to require a signed-in caller.
+[INFO] Modux: model checked — 0 error(s), 1 warning(s)
+[INFO] BUILD SUCCESS
+[INFO] Total time:  2.413 s

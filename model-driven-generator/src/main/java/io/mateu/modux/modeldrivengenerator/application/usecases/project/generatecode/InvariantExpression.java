@@ -97,7 +97,7 @@ public final class InvariantExpression {
 
     private record Term(String code, String type, boolean literal, String raw) {}
 
-    private static List<String> tokens(String s) {
+    static List<String> tokens(String s) {
         var out = new ArrayList<String>();
         int i = 0;
         while (i < s.length()) {

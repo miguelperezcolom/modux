@@ -305,3 +305,34 @@ describe('what is inside an aggregate, and what is read from it, is drawn too', 
     expect(s.get('uiAdapters', 'app')!.menuItems).toMatchObject([{ label: 'Orders' }, { label: 'Order', aggregateId: 'order' }]);
   });
 });
+
+describe('who uses what, seen from outside', () => {
+  const outside = () => {
+    const s = shop();
+    s.put('systems', { id: 'web', name: 'Web shop' });
+    s.put('roles', { id: 'clerk', name: 'Clerk' });
+    s.put('archimateElements', { id: 'buyer', name: 'Buyer', concept: 'BusinessRole' });
+    return s;
+  };
+  it.each([['buyer', 'web'], ['clerk', 'web'], ['buyer', 'svc'], ['web', 'bank']])('%s uses %s', (from, to) => {
+    const m = trace(outside(), from, to, 'uses');
+    expect(between(m, from, to)).toMatchObject([{ sourceId: from, targetId: to, kind: 'association', label: 'uses', markerEnd: 'open-arrow' }]);
+  });
+  it('a person is the one who uses, whichever way it is traced', () => {
+    expect(between(trace(outside(), 'web', 'buyer', 'uses'), 'buyer', 'web')).toMatchObject([{ sourceId: 'buyer', targetId: 'web' }]);
+  });
+  it('is drawn at the part when the whole is around it', () => {
+    const s = outside();
+    trace(s, 'buyer', 'web', 'uses');
+    const m = trace(s, 'buyer', 'svc', 'uses');
+    const at = (w: number, x = 0) => ({ x, y: 0, w, h: w });
+    expect(viewEdges(m, new Map([['buyer', at(50, -900)], ['web', at(600)], ['svc', at(200)]])).map((e) => e.targetId)).toEqual(['svc']);
+    expect(viewEdges(m, new Map([['buyer', at(50, -900)], ['web', at(600)], ['svc', at(200, 900)]]))).toHaveLength(2);
+  });
+  it('is told once', () => {
+    const s = outside();
+    const m = trace(s, 'buyer', 'web', 'uses');
+    const end = (id: string) => catalogEntries(m).find((e) => e.id === id)!;
+    expect(viewConnections(m, end('buyer'), end('web'), () => {}).map((c) => c.id)).not.toContain('uses');
+  });
+});

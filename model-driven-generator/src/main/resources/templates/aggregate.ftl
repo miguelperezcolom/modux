@@ -147,7 +147,7 @@ public void update(
 ) {
 <#if lcField?is_hash && aggregate.lifecycle.editableStates?has_content>
 // only editable while <#list aggregate.lifecycle.editableStates as st>${javaComment(st)}<#sep> or </#sep></#list>: after that, only its operations change it
-if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${jstr(st)}"<#sep>, </#sep></#list>).contains(${stateText("this")})) {
+if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${jstr(st)}"<#sep>, </#sep></#list>).contains(String.valueOf(${stateText("this")}))) {
     throw ${project.packageName}.application.BusinessRuleException.conflict(
             "${jstr(aggregate.name)} <#if uiEs>no se puede modificar en estado<#else>cannot be changed in state</#if> " + ${stateText("this")});
 }

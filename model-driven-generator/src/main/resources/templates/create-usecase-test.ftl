@@ -33,7 +33,7 @@ class Create${aggregate.name}UseCaseTest {
     @Test
     void should_create_and_persist() {
         when(repository.save(any(${aggregate.name}.class))).thenReturn(new ${aggregate.name}Id(1L));
-        var command = new Create${aggregate.name}Command(<#list safeFields as field>null<#sep>, </#sep></#list>);
+        var command = new Create${aggregate.name}Command(<#if samples??><#list samples.commandValues as v>${v}<#sep>, </#sep></#list><#else><#list safeFields as field>null<#sep>, </#sep></#list></#if>);
         useCase.handle(command);
         verify(repository).save(any(${aggregate.name}.class));
     }

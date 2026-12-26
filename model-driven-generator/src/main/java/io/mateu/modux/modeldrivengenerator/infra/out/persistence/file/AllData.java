@@ -86,7 +86,9 @@ public record AllData(
         /** High-level designs, told over views. */
         List<HlaEntity> hlas,
         /** Workshops: notes that become elements. */
-        List<WorkshopEntity> workshops
+        List<WorkshopEntity> workshops,
+        /** Our systems, seen from outside. */
+        List<SystemEntity> systems
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -171,5 +173,6 @@ public record AllData(
         functionalAnalyses = functionalAnalyses != null ? functionalAnalyses : List.of();
         hlas = hlas != null ? hlas : List.of();
         workshops = workshops != null ? workshops : List.of();
+        systems = systems != null ? systems : List.of();
     }
 }

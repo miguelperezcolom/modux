@@ -23,7 +23,10 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   const sets = {
     model: m.models, enum: m.enums, app: m.uiApps, page: m.pages, mockup: m.mockups, shell: m.uiShells, service: m.services,
     url: m.urls, module: m.modules, contentType: m.contentTypes, contentStore: m.contentStores, group: m.buttonGroups, code: m.customCodes,
-    actor: m.actors, notification: m.notifications, document: m.documents, transformation: m.transformations, idp: m.identityProviders,
+    actor: m.actors, system: m.systems,
+    // people who are only told about: nobody of them signs in
+    person: [...(m.actors ?? []), ...(m.archimateElements ?? []).filter((e) => ['BusinessActor', 'BusinessRole', 'Stakeholder'].includes(e.concept))],
+    notification: m.notifications, document: m.documents, transformation: m.transformations, idp: m.identityProviders,
     valueObject: m.valueObjects, entity: m.entities,
     note: m.notes, context: contexts,
     useCase: [...contexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])],
@@ -102,6 +105,13 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   }
   if ((p = pair('apiOperation', 'queryOperation')))
     offer('api-query', 'archi.connect.answersWith', p[0], p[1], { kind: 'set-api-operation-query', apiId: m.apis!.find((a) => a.operations.some((o) => o.id === p![0].id))!.id, id: p[0].id, queryOperationId: p[1].id });
+  // who uses what, seen from outside (a C4 context or container diagram): it is told, nothing is generated
+  const uses = (a: ConnectEnd, b: ConnectEnd) => {
+    const id = `ar-${a.id}-${b.id}-association`;
+    if (!(m.archimateRelations ?? []).some((r) => r.id === id)) offer('uses', 'archi.connect.uses', a, b, { kind: 'add-archimate-relation', id, sourceId: a.id, targetId: b.id, type: 'association', label: t('archi.default.uses') } as ModuxCommand);
+  };
+  for (const kind of ['system', 'service']) if ((p = pair('person', kind))) uses(p[0], p[1]);
+  for (const kind of ['system', 'external']) if (directed('system', kind) || directed(kind, 'system')) { uses(src, tgt); break; }
   if ((p = pair('mockup', 'page'))) offer('mockup-page', 'archi.connect.mockupOf', p[0], p[1], { kind: 'set-mockup-page', id: p[0].id, pageId: p[1].id });
   if ((p = pair('page', 'group'))) offer('page-group', 'archi.connect.shows', p[0], p[1], { kind: 'add-page-bar-group', pageId: p[0].id, id: p[1].id, bar: 'toolbar' } as ModuxCommand);
   if ((p = pair('group', 'useCase'))) {
