@@ -159,6 +159,16 @@ Generation also writes what the system **offers and exchanges**, from the same m
 
 They are regenerated with the code, so they cannot drift from it.
 
+### The glossary
+
+`docs/glossary.md` is the language of the system: for each bounded context, its aggregates, entities,
+value objects, enumerations, events, read models and domain services, with their `description` as the
+definition. Those nobody has described are listed as *Not defined*. Operations and use cases appear only
+when they have a description. A word that several contexts use is also shown at the top, side by side,
+because each may mean something different by it.
+
+To define a word, describe its element: in the editor, **Description** in its properties.
+
 ### The IDP catalogue
 
 `docs/catalog.json` and `docs/catalog.md` also describe the system for an internal developer
