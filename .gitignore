@@ -14,3 +14,4 @@ model-driven-generator/src/test/resources/examples/model-driven-store-schema.jso
 .dev/data/
 # the pinned tools of generated-quality/ (npm ci)
 generated-quality/node_modules/
+__pycache__/

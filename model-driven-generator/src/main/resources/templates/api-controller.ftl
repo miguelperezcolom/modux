@@ -8,7 +8,7 @@ import ${imp};
 </#list>
 
 /**
- * Generated REST controller for the "${api.name}" API: write operations delegate to their use case,
+ * Generated REST controller for the "${javaComment(api.name)}" API: write operations delegate to their use case,
  * the listing reads from the aggregate's query service. Regenerated from the model — do not edit.
  */
 @RestController
@@ -23,7 +23,7 @@ public class ${api.className}Controller {
 </#if>
 
 <#list writeOps as op>
-    @${op.mappingAnn}("${op.path}")
+    @${op.mappingAnn}("${jstr(op.path)}")
 <#if op.trio?? && op.trio == "create">
     public ResponseEntity<String> ${op.method}(@jakarta.validation.Valid @RequestBody ${op.ucClass}Command command) {
         return ResponseEntity.ok(${op.ucField}.handle(command));
@@ -51,7 +51,7 @@ public class ${api.className}Controller {
 
 </#list>
 <#if read??>
-    @GetMapping("${read.path}")
+    @GetMapping("${jstr(read.path)}")
 <#if read.roles?has_content>
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${read.roles?map(r -> "'" + r + "'")?join(", ")})")
 </#if>

@@ -14,7 +14,7 @@ import ${ucPackage}.${usecase.outcome.className};
 import org.springframework.stereotype.Component;
 
 /**
- * Developer-owned implementation of the custom steps of the ${usecase.name} use case.
+ * Developer-owned implementation of the custom steps of the ${javaComment(usecase.name)} use case.
  * Scaffolded once by Modux and never overwritten.
  */
 @Component
@@ -23,19 +23,19 @@ public class Default${usecase.className}Steps implements ${usecase.className}Ste
 <#assign returnsResult = outputModel?? && step.id == customSteps?last.id>
 
 <#if step.intent?? && step.intent?has_content>
-    /** Intent (from the model): ${step.intent} */
+    /** Intent (from the model): ${javaComment(step.intent)} */
 </#if>
     @Override
     public <#if usecase.outcome?? && step.id == customSteps?last.id>${usecase.outcome.className}<#elseif returnsResult>${usecase.className}Result<#else>void</#if> ${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(${usecase.className}Command command<#list (step.remoteParams![])?filter(r -> r.hasResponse) as r>, ${project.packageName}.${module.slug}.application.out.remote.${r.className}Client.Response ${r.var}</#list>) {
 <#if step.intent?? && step.intent?has_content>
-        // Intended behaviour: ${step.intent}
+        // Intended behaviour: ${javaComment(step.intent)}
         // Tip: `mvn modux:ai-complete` implements this hook from that intent.
         // Reject with BusinessRuleException.conflict/notFound/invalid("why"): the caller gets that status and message.
         throw new UnsupportedOperationException(
-            "<#if uiEs>Pendiente de implementar «${step.name}» (${usecase.name})<#else>«${step.name}» (${usecase.name}) is not implemented yet</#if>: ${step.intent?j_string}");
+            "<#if uiEs>Pendiente de implementar «${jstr(step.name)}» (${jstr(usecase.name)})<#else>«${jstr(step.name)}» (${jstr(usecase.name)}) is not implemented yet</#if>: ${step.intent?j_string}");
 <#else>
         throw new UnsupportedOperationException(
-            "<#if uiEs>Pendiente de implementar «${step.name}» (${usecase.name})<#else>«${step.name}» (${usecase.name}) is not implemented yet</#if>");
+            "<#if uiEs>Pendiente de implementar «${jstr(step.name)}» (${jstr(usecase.name)})<#else>«${jstr(step.name)}» (${jstr(usecase.name)}) is not implemented yet</#if>");
 </#if>
     }
 </#list>

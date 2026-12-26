@@ -1,12 +1,18 @@
 package io.mateu.modux.plugin;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintSeverity;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService;
 import org.apache.maven.plugin.logging.Log;
 import org.springframework.context.ApplicationContext;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -22,7 +28,14 @@ final class ModelGate {
 
     /** @return the ERROR findings, already logged; empty when the model may be generated */
     static List<LintFinding> check(ApplicationContext ctx, Log log, Set<String> skipRules) {
-        var findings = ctx.getBean(ModelLintService.class).lint().stream()
+        return check(ctx, log, skipRules, null);
+    }
+
+    /** As above, and leaves every finding, the skipped ones too, in {@code report} (JSON): what the editor shows. */
+    static List<LintFinding> check(ApplicationContext ctx, Log log, Set<String> skipRules, Path report) {
+        var all = ctx.getBean(ModelLintService.class).lint();
+        if (report != null) write(report, all);
+        var findings = all.stream()
                 .filter(f -> !skipRules.contains(f.ruleId()))
                 .toList();
         for (var f : findings) {
@@ -37,6 +50,15 @@ final class ModelGate {
         var warnings = findings.stream().filter(f -> f.severity() == LintSeverity.WARNING).count();
         log.info("Modux: model checked — " + errors.size() + " error(s), " + warnings + " warning(s)");
         return errors;
+    }
+
+    private static void write(Path report, List<LintFinding> findings) {
+        try {
+            if (report.toAbsolutePath().getParent() != null) Files.createDirectories(report.toAbsolutePath().getParent());
+            Files.writeString(report, new ObjectMapper().writeValueAsString(Map.of("findings", findings)));
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not write " + report, e);
+        }
     }
 
     static String summary(List<LintFinding> errors) {

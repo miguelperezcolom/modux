@@ -115,6 +115,37 @@ class DeployerTest {
     }
 
     @Test
+    void an_existing_secret_without_the_login_key_gets_one_added() throws Exception {
+        targets("cloudfleet-hetzner");
+        deployer(true).deploy(output, new Deployer.Settings("dev", "t3", false, "linux/amd64"));
+        assertTrue(commands.stream().anyMatch(c -> c.contains("-n tienda-dev patch secret tienda-db --type=merge -p {\"stringData\":{\"auth\":\"")),
+                commands.toString());
+    }
+
+    @Test
+    void the_scaffold_users_passwords_are_made_up_once_in_the_secret() throws Exception {
+        targets("cloudfleet-hetzner");
+        contentKeys("\"secretKeys\": [\"modux-user-promotora-password\"]");
+        answers.put("kubectl --context=cloudfleet-hetzner -n tienda-dev get secret tienda-db -o jsonpath={.data.auth}", "c2VjcmV0");
+        deployer(true).deploy(output, new Deployer.Settings("dev", "t5", false, "linux/amd64"));
+        assertTrue(commands.stream().anyMatch(c -> c.contains("patch secret tienda-db --type=merge -p {\"stringData\":{\"modux-user-promotora-password\":\"")),
+                commands.toString());
+
+        commands.clear();
+        answers.put("kubectl --context=cloudfleet-hetzner -n tienda-dev get secret tienda-db -o jsonpath={.data.modux-user-promotora-password}", "eHl6");
+        deployer(true).deploy(output, new Deployer.Settings("dev", "t6", false, "linux/amd64"));
+        assertFalse(commands.stream().anyMatch(c -> c.contains("patch secret")), "a password already there is kept: " + commands);
+    }
+
+    @Test
+    void an_existing_secret_with_the_login_key_is_left_alone() throws Exception {
+        targets("cloudfleet-hetzner");
+        answers.put("kubectl --context=cloudfleet-hetzner -n tienda-dev get secret tienda-db -o jsonpath={.data.auth}", "c2VjcmV0");
+        deployer(true).deploy(output, new Deployer.Settings("dev", "t4", false, "linux/amd64"));
+        assertFalse(commands.stream().anyMatch(c -> c.contains("patch secret")), commands.toString());
+    }
+
+    @Test
     void local_is_the_compose() throws Exception {
         targets("kind-lab");
         var urls = deployer(true).deploy(output, new Deployer.Settings("local", "t3", false, "linux/amd64"));
@@ -132,6 +163,31 @@ class DeployerTest {
                    "composeProject": "library", "urls": %s}]}
                 """.formatted(urls));
         return dir;
+    }
+
+    Path stagingCompose(String env) throws IOException {
+        var dir = Files.createDirectories(output.resolve("staging"));
+        Files.createDirectories(dir.resolve("deploy"));
+        Files.writeString(dir.resolve("deploy/targets.json"), """
+                {"project": "library", "builds": [], "targets": [
+                  {"name": "staging", "target": "DOCKER", "compose": "docker-compose.yml", "composeProject": "library"}]}
+                """);
+        Files.writeString(dir.resolve("docker-compose.yml"),
+                "WORKFLOW_AGENTS_CLIENT_SECRET: ${BATON_WORKFLOW_CLIENT_SECRET:-dev-workflow-agent-executor-secret}\n");
+        if (env != null) Files.writeString(dir.resolve(".env"), env);
+        return dir;
+    }
+
+    @Test
+    void a_stack_outside_local_on_batons_development_secret_is_warned_about() throws Exception {
+        deployer(true).deploy(stagingCompose(null), new Deployer.Settings("staging", "t", false, "linux/amd64"));
+        assertTrue(logs.stream().anyMatch(l -> l.contains("WARNING") && l.contains("BATON_WORKFLOW_CLIENT_SECRET")), logs.toString());
+    }
+
+    @Test
+    void a_stack_outside_local_with_its_own_baton_secret_is_not_warned_about() throws Exception {
+        deployer(true).deploy(stagingCompose("BATON_WORKFLOW_CLIENT_SECRET=s3cr3t\n"), new Deployer.Settings("staging", "t", false, "linux/amd64"));
+        assertFalse(logs.stream().anyMatch(l -> l.contains("WARNING")), logs.toString());
     }
 
     static final String LEGACY_CONTAINERS = "docker ps -a --filter label=com.docker.compose.project=system --format";

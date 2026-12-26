@@ -16,7 +16,7 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http) {
         http
 <#if idp??>
-            // people sign in at the identity provider (${idp.name}), once, for every app the shell
+            // people sign in at the identity provider (${javaComment(idp.name)}), once, for every app the shell
             // federates: the login leaves the system's own cookie (ModuxAuthCookie)
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth.requestMatchers("/login/**", "/oauth2/**", "/error").permitAll().anyRequest().authenticated())
@@ -36,8 +36,11 @@ public class SecurityConfig {
             .logout(logout -> logout.addLogoutHandler((request, response, authentication) -> ModuxAuthCookie.clear(response))
                     .logoutSuccessUrl("/login"));
 <#else>
+            // no roles and no identity provider in the model: no authorization declared
             .csrf(csrf -> csrf.disable())
             .authorizeHttpRequests(auth -> auth.anyRequest().permitAll());
+        org.slf4j.LoggerFactory.getLogger(SecurityConfig.class).warn(
+                "No authorization declared in the model: every endpoint is public (declare roles or an identity provider).");
 </#if>
         return http.build();
     }
@@ -50,22 +53,38 @@ public class SecurityConfig {
         this.authCookie = ModuxAuthCookie.from(env);
         this.env = env;
     }
+
+    /**
+     * State-changing requests that a browser sends for another site are refused: the API takes
+     * HTTP Basic and the login cookie and has no CSRF tokens (CrossSiteRequestGuard).
+     */
+    @Bean
+    public CrossSiteRequestGuard crossSiteRequestGuard() {
+        return new CrossSiteRequestGuard(env);
+    }
+
+    /**
+     * Failed sign-ins (the login form, HTTP Basic<#if grpcServer!false>, gRPC's Basic metadata</#if>), counted per user and
+     * client and per client: after a few, the attempts wait (LoginThrottle).
+     */
+    @Bean
+    public LoginThrottle loginThrottle() {
+        return new LoginThrottle(env);
+    }
 </#if>
 <#if !(idp??) && (roles![])?has_content>
 
-    /** The model's roles as scaffold users (username = password = the role's name in lower case). */
+    /** The model's roles as scaffold users (passwords: MODUX_USER_<ROLE>_PASSWORD — see ScaffoldUsers). */
     @Bean
     public org.springframework.security.core.userdetails.UserDetailsService users() {
-        return new org.springframework.security.provisioning.InMemoryUserDetailsManager(
+        var users = new org.springframework.security.provisioning.InMemoryUserDetailsManager();
 <#-- the system identity is no person: it has no user with a password everybody knows -->
 <#list roles?filter(r -> !["system", "sistema"]?seq_contains(r.name?lower_case?replace("[^a-z0-9]","",'r'))) as role>
-            org.springframework.security.core.userdetails.User
-                .withUsername("${role.name?lower_case?replace("[^a-z0-9]","",'r')}")
-                .password("{noop}${role.name?lower_case?replace("[^a-z0-9]","",'r')}")
-                <#assign code = role.name?upper_case?replace("[^A-Z0-9]","_",'r')>.roles("${code}"<#if code != role.name>, "${role.name}"</#if>)
-                .build()<#sep>,</#sep>
+<#assign code = role.name?upper_case?replace("[^A-Z0-9]","_",'r')>
+        ScaffoldUsers.add(users, env, "${role.name?lower_case?replace("[^a-z0-9]","",'r')}", "${code}"<#if code != role.name>, "${role.name?j_string}"</#if>);
 </#list>
-        );
+        return users;
     }
+
 </#if>
 }

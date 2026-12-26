@@ -16,9 +16,14 @@ public class Forbidden implements MethodAuthorizationDeniedHandler {
 
     /** A screen that lists something asks this before it reads: whoever has none of these roles is told so. */
     public static void unless(String... roles) {
+        if (!allows(roles)) throw denied();
+    }
+
+    /** Whether the signed-in user has one of these roles (a choice list asks this: it shows nothing to anyone else). */
+    public static boolean allows(String... roles) {
         var who = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         var allowed = java.util.Arrays.stream(roles).map(role -> "ROLE_" + role).toList();
-        if (who == null || who.getAuthorities().stream().noneMatch(a -> allowed.contains(a.getAuthority()))) throw denied();
+        return who != null && who.getAuthorities().stream().anyMatch(a -> allowed.contains(a.getAuthority()));
     }
 
     @Override

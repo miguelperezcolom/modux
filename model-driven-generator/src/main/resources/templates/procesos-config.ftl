@@ -15,7 +15,10 @@ workflow:
       # workflow. Once the group has committed, it resumes from there; redeliveries are deduplicated.
       auto-offset-reset: earliest
   http:
-    # the services whose use cases the steps run: as the system identity (role SISTEMA)
+    # the services whose use cases the steps run: as the system identity (role SISTEMA; every such
+    # call is logged by the service). To run a step as the person who started the process instead,
+    # give its connection `auth: {type: on-behalf-of, audience: <service client>}` (an identity
+    # provider with token exchange; see EventConductor's Security defaults).
     connections:
 <#list connections as c>
       ${c.name}:

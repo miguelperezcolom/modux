@@ -42,13 +42,13 @@ jobs:
       OASDIFF_VERSION: 1.46.0
       OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/self-hosted-setup
 
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -56,7 +56,7 @@ jobs:
 
       - uses: ./.github/actions/maven
 
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22.23"
           cache: npm
@@ -120,13 +120,13 @@ jobs:
       PMD_VERSION: 7.30.0
       PMD_SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/self-hosted-setup
 
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -176,13 +176,13 @@ jobs:
     env:
       OUT: ${{ github.workspace }}/target/generated-samples
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - uses: ./.github/actions/self-hosted-setup
 
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"
@@ -224,6 +224,56 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  restricted-rows:
+    # Read restrictions on behaviour: examples are generated with one aggregate restricted to a role,
+    # booted and walked in a browser and through their APIs as a user with the role and one without;
+    # the second must never get the restricted rows' value (generated-quality/security/restricted-rows.sh).
+    name: Restricted rows stay restricted
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+
+      - name: Tools
+        # Playwright stays out of generated-quality/package.json: that file is copied into every
+        # generated project's CI, which has no use for a browser
+        run: |
+          npm install --prefix "${{ runner.temp }}/pw" --no-save playwright@1.64.1
+          "${{ runner.temp }}/pw/node_modules/.bin/playwright" install --with-deps chromium
+          python3 -m pip install --user pyyaml==6.0.5
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Every aggregate of the examples restricted in turn
+        env:
+          RR_ALL: "1"
+          PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
+        run: generated-quality/security/restricted-rows.sh "${{ runner.temp }}/restricted-rows"
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restricted-rows
+          path: ${{ runner.temp }}/restricted-rows/**/*.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
   security:
     # Configuration (Trivy config on the Dockerfiles, Compose, Kubernetes manifests and Terraform),
     # dependencies (Trivy fs, fixable HIGH and CRITICAL) and DAST (ZAP baseline and API scan against a
@@ -237,11 +287,11 @@ jobs:
     env:
       OUT: ${{ github.workspace }}/target/generated-samples
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
-      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with:
           distribution: temurin
           java-version: "21"

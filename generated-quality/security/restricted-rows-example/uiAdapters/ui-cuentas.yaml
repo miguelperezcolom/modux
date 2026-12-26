@@ -1,0 +1,21 @@
+---
+id: ui-cuentas
+name: Cuentas
+serviceId: svc-cuentas
+title: Cuentas
+path: "/cuentas"
+appType: APP
+menuItems:
+- id: m0
+  label: Cuentas
+  aggregateId: cuenta
+- id: m1
+  label: Notas
+  aggregateId: nota
+- id: m2
+  label: Saldos
+  pageId: pg-saldos
+- id: m3
+  label: Apuntes
+  aggregateId: apunte
+projectId: banca

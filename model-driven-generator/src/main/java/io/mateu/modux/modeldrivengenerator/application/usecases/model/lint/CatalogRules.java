@@ -62,6 +62,7 @@ public final class CatalogRules {
         findings.addAll(typedReferences(elements));
         findings.addAll(contextMembership(elements));
         findings.addAll(javaTypeNames(elements));
+        findings.addAll(unsafeNames(elements));
         findings.addAll(legacyOrchestration(elements));
         findings.addAll(mappingTransforms(elements));
         return findings;
@@ -263,6 +264,226 @@ public final class CatalogRules {
             }
         }
         return findings;
+    }
+
+    // --- unsafe-name -------------------------------------------------------------------------
+
+    /**
+     * Names and ids end up in the names of generated files and folders, so a path separator, a
+     * {@code ..} or a control character in one is an ERROR — for every element type, and generation
+     * refuses the model until it is fixed.
+     */
+    static final Set<String> FREE_TEXT_NAMES = Set.of("DecisionEntity", "NoteEntity", "KpiEntity",
+            "DiagramEntity", "DiagramNodeEntity", "DiagramEdgeEntity", "ArchimateElementEntity",
+            "ArchimateRelationEntity", "AreaEntity", "BddScenarioEntity");
+
+    public static List<LintFinding> unsafeNames(java.util.Collection<?> elements) {
+        var findings = new ArrayList<LintFinding>();
+        for (var element : elements) {
+            if (!(element instanceof Identifiable identifiable)) continue;
+            // documentation-only elements keep free text in their names; their ids still name files
+            var freeText = FREE_TEXT_NAMES.contains(element.getClass().getSimpleName());
+            var name = freeText ? null : nameOf(element);
+            String problem = null;
+            for (var value : java.util.Arrays.asList(identifiable.id(), name)) {
+                if (value != null && !isNameSafe(value)) {
+                    problem = "'" + printable(value) + "' contains a path separator, '..', a control character or one of "
+                            + UNSAFE_NAME_CHARACTERS + ", and it becomes file names and code";
+                    break;
+                }
+            }
+            if (problem == null && !freeText) problem = nestedProblem(MAPPER.valueToTree(element), "", true);
+            if (problem == null) problem = valueProblem(MAPPER.valueToTree(element), "");
+            if (problem != null) {
+                findings.add(new LintFinding("unsafe-name", LintSeverity.ERROR, label(element.getClass()),
+                        identifiable.id(), name != null ? name : identifiable.id(),
+                        problem + ": the model is not generated until it is an identifier (put the readable text"
+                                + " in title, label or description)."));
+            }
+        }
+        return findings;
+    }
+
+    /** Characters a name may never hold: they end a literal, a comment, a markup tag or a shell word. */
+    static final String UNSAFE_NAME_CHARACTERS = "\" ' ` $ { } < > ; | & # * % = ! ? [ ] ^ ~ \\";
+
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER = new com.fasterxml.jackson.databind.ObjectMapper()
+            .findAndRegisterModules();
+
+    /** Free text nested in an element (relations of a context map) — not names of anything generated. */
+    private static final Set<String> FREE_TEXT_SUBTREES = Set.of("contextMap", "decisions", "notes");
+
+    /** References to fields: they become getters and properties, so they are plain identifiers. */
+    private static final Set<String> FIELD_REFERENCE_SUBTREES = Set.of("templateFields");
+
+    /**
+     * Names nested inside an element (fields, steps, enum values, columns…) become identifiers,
+     * getters and labels' keys: letters, digits, '_', '-' and spaces only.
+     */
+    private static String nestedProblem(com.fasterxml.jackson.databind.JsonNode node, String path, boolean top) {
+        if (node.isObject()) {
+            var names = node.fieldNames();
+            while (names.hasNext()) {
+                var key = names.next();
+                var value = node.get(key);
+                if (FREE_TEXT_SUBTREES.contains(key)) continue;
+                if (FIELD_REFERENCE_SUBTREES.contains(key) && value.isObject()) {
+                    var refs = value.fields();
+                    while (refs.hasNext()) {
+                        var ref = refs.next();
+                        if (ref.getValue().isTextual() && !ref.getValue().asText().isEmpty()
+                                && !isJavaIdentifier(ref.getValue().asText())) {
+                            return path + key + "." + ref.getKey() + " '" + printable(ref.getValue().asText())
+                                    + "' is not a field name";
+                        }
+                    }
+                    continue;
+                }
+                // an external system's table is named as its database names it (schema.table): a SQL identifier
+                if ("name".equals(key) && value.isTextual() && path.matches("(?:.*\\.)?tables\\[\\d+\\]\\.")) {
+                    if (!SQL_IDENTIFIER.matcher(value.asText()).matches()) {
+                        return path + key + " '" + printable(value.asText()) + "' is not a table name (letters, digits and _, optionally schema.table)";
+                    }
+                    continue;
+                }
+                if (!top && ("name".equals(key) || "id".equals(key)) && value.isTextual() && !isNestedNameSafe(value.asText())) {
+                    return path + key + " '" + printable(value.asText()) + "' may only hold letters, digits, '_', '-' and spaces";
+                }
+                var problem = nestedProblem(value, path + key + ".", false);
+                if (problem != null) return problem;
+            }
+        } else if (node.isArray()) {
+            for (int i = 0; i < node.size(); i++) {
+                var problem = nestedProblem(node.get(i), path.isEmpty() ? "" : path.substring(0, path.length() - 1) + "[" + i + "].", false);
+                if (problem != null) return problem;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Configuration values the generator writes verbatim into YAML, scripts and manifests (URLs,
+     * hosts, paths, images, topics, realms, Kubernetes sizes and probes, Terraform settings…): one
+     * token of URL-safe characters, never a line break, a quote or a shell metacharacter.
+     */
+    static final java.util.regex.Pattern CONFIG_VALUE_KEY = java.util.regex.Pattern.compile(
+            "(?i).*(url|uri|issuer|host|hosts|path|probe|image|topic|realm|namespace|domain|envname|systemuser|clientid|version)"
+                    + "|kubernetes.*|terraform.*|ingressclass|definitionshash");
+
+    /** Where the generator reads or writes on this machine (checked as paths elsewhere), and secrets: not config values. */
+    static final java.util.regex.Pattern LOCAL_PATH_KEY = java.util.regex.Pattern.compile(
+            "(?i)(output|source|target|indexHtml|frontendComponent|dsl)Path|kubernetesToken|kubernetesCertificateAuthorityData");
+
+    static final java.util.regex.Pattern CONFIG_VALUE = java.util.regex.Pattern.compile("[A-Za-z0-9._~:/?=+@,%{}\\-]*");
+
+    /** A cron expression: Spring's six fields (or a macro), nothing Spring would evaluate. */
+    static final java.util.regex.Pattern CRON = java.util.regex.Pattern.compile("[0-9A-Za-z*/,?#@ \\-]{1,120}");
+    /** A time zone id: what java.time accepts, nothing else. */
+    static final java.util.regex.Pattern ZONE = java.util.regex.Pattern.compile("[A-Za-z0-9_/+:\\-]{1,64}");
+    /** A table name written into SQL: an identifier, optionally schema-qualified. */
+    static final java.util.regex.Pattern SQL_IDENTIFIER = java.util.regex.Pattern.compile("[A-Za-z_][A-Za-z0-9_]*(\\.[A-Za-z_][A-Za-z0-9_]*)?");
+
+    /** Cron expressions and zones reach Spring's annotation resolver; external table names reach SQL text. */
+    static String expressionValueProblem(String path, String key, String value) {
+        if (key.equals("cronExpression")) {
+            if (!CRON.matcher(value).matches() || value.contains("#{")
+                    || !org.springframework.scheduling.support.CronExpression.isValidExpression(value)) {
+                return path + key + " '" + printable(value) + "' is not a cron expression (six fields, e.g. 0 0 2 * * *, or a macro like @daily)";
+            }
+        }
+        if (key.equals("timezone")) {
+            boolean valid;
+            try {
+                java.time.ZoneId.of(value);
+                valid = ZONE.matcher(value).matches();
+            } catch (java.time.DateTimeException e) {
+                valid = false;
+            }
+            if (!valid) {
+                return path + key + " '" + printable(value) + "' is not a time zone id (e.g. Europe/Madrid, UTC)";
+            }
+        }
+        if (key.equals("name") && path.endsWith("tables.") && !SQL_IDENTIFIER.matcher(value).matches()) {
+            return path + key + " '" + printable(value) + "' is not a table name (letters, digits and _, optionally schema.table)";
+        }
+        return null;
+    }
+
+    private static String valueProblem(com.fasterxml.jackson.databind.JsonNode node, String path) {
+        if (node.isObject()) {
+            var fields = node.fields();
+            while (fields.hasNext()) {
+                var field = fields.next();
+                var key = field.getKey();
+                var value = field.getValue();
+                if (FREE_TEXT_SUBTREES.contains(key)) continue;
+                // values the generated code hands to Spring as expressions or to the database as SQL
+                if (value.isTextual() && !value.asText().isEmpty()) {
+                    var expressionProblem = expressionValueProblem(path, key, value.asText());
+                    if (expressionProblem != null) return expressionProblem;
+                }
+                if (CONFIG_VALUE_KEY.matcher(key).matches() && !LOCAL_PATH_KEY.matcher(key).matches()) {
+                    for (var v : value.isArray() ? iterable(value) : List.of(value)) {
+                        if (v.isTextual() && !CONFIG_VALUE.matcher(v.asText()).matches()) {
+                            return path + key + " '" + printable(v.asText()) + "' is not a single URL-safe token"
+                                    + " (letters, digits and . _ ~ : / ? = + @ , % { } -)";
+                        }
+                    }
+                    continue;
+                }
+                var problem = valueProblem(value, path + key + ".");
+                if (problem != null) return problem;
+            }
+        } else if (node.isArray()) {
+            for (var child : node) {
+                var problem = valueProblem(child, path);
+                if (problem != null) return problem;
+            }
+        }
+        return null;
+    }
+
+    private static List<com.fasterxml.jackson.databind.JsonNode> iterable(com.fasterxml.jackson.databind.JsonNode array) {
+        var out = new ArrayList<com.fasterxml.jackson.databind.JsonNode>();
+        array.forEach(out::add);
+        return out;
+    }
+
+    /** No path separators, no parent-folder step, no control characters. */
+    public static boolean isPathSafe(String value) {
+        if (value.contains("/") || value.contains("\\") || value.contains("..")) return false;
+        for (int i = 0; i < value.length(); i++) {
+            if (Character.isISOControl(value.charAt(i))) return false;
+        }
+        return true;
+    }
+
+    /** Path-safe, no line or paragraph separators, and none of {@link #UNSAFE_NAME_CHARACTERS}. */
+    public static boolean isNameSafe(String value) {
+        if (!isPathSafe(value)) return false;
+        for (int i = 0; i < value.length(); i++) {
+            var c = value.charAt(i);
+            if (c == '\u2028' || c == '\u2029' || c == '\u0085' || "\"'`${}<>;|&#*%=!?[]^~".indexOf(c) >= 0) return false;
+        }
+        return true;
+    }
+
+    static boolean isNestedNameSafe(String value) {
+        for (int i = 0; i < value.length(); i++) {
+            var c = value.charAt(i);
+            if (!Character.isLetterOrDigit(c) && c != '_' && c != '-' && c != ' ') return false;
+        }
+        return true;
+    }
+
+    static boolean isJavaIdentifier(String value) {
+        return isJavaTypeName(value);
+    }
+
+    private static String printable(String value) {
+        var out = new StringBuilder();
+        value.codePoints().forEach(c -> out.append(Character.isISOControl(c) ? "\\u" + String.format("%04x", c) : Character.toString(c)));
+        return out.toString();
     }
 
     static boolean isJavaTypeName(String name) {

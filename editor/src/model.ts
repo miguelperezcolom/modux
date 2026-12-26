@@ -54,14 +54,36 @@ export interface UseCaseRef {
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
-  /** What it must do in concrete cases, in plain words: each one is a test. */
-  scenarios?: { id: string; name?: string; text?: string }[];
+  /** What it must do in concrete cases: each one is a test. */
+  scenarios?: ScenarioRef[];
   /** The request/command model this use case receives. */
   inputModelId?: string;
   /** The result model it returns. */
   outputModelId?: string;
   /** Answers over REST (POST /v1/{name}). */
   exposedAsRest?: boolean;
+}
+
+/** What a scenario takes for granted or expects: one event, one aggregate or (only after) one rule that refuses it. */
+export interface ScenarioFactRef {
+  eventId?: string;
+  aggregateId?: string;
+  invariantId?: string;
+  /** Example values, by the name of the field. */
+  values?: Record<string, string>;
+}
+
+/** A use case in one concrete case: in plain words, naming the elements it talks about, or both. */
+export interface ScenarioRef {
+  id: string;
+  name?: string;
+  text?: string;
+  given?: ScenarioFactRef[];
+  /** What the use case is asked with. */
+  when?: Record<string, string>;
+  then?: ScenarioFactRef[];
+  /** What it answers. */
+  result?: Record<string, string>;
 }
 
 export interface DomainEventRef {

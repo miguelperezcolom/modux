@@ -7,8 +7,12 @@
 # emite CuentaSolicitada arranca ProcesoAperturaCuenta:
 #   1. ValidarIdentidad → AUTOMATED (uc-validar-identidad); si el proceso falla
 #      después, este paso se deshace con uc-marcar-rechazo (compensationUseCaseId).
-#   2. RevisionGestor   → HUMAN: crea una TAREA en la worklist del rol `gestor`,
-#      con plazo deadline PT4H (ISO-8601) y escalado al rol `director` si vence.
+#   2. RevisionGestor   → HUMAN: la revisión del rol `gestor`, con plazo PT4H
+#      (ISO-8601) y escalado al rol `director` si vence. Ojo: en esta versión un
+#      proceso declara la intención; lo generado es un paso que se despacha a un
+#      topic (ACTION), sin app de formularios. Para una TAREA real en la bandeja
+#      de un rol (la app de formularios de EventConductor), modela un `workflow`
+#      cuyo paso lleve `roleId` y `formPageId`: ese paso se genera como USER_TASK.
 #   3. ActivarCuenta    → AUTOMATED (uc-activar-cuenta); al terminar el proceso se
 #      publica el evento CuentaAbierta (onCompletionEventName).
 #
@@ -22,7 +26,8 @@
 # - `processes[0]`: triggerEvent, ownerBoundedContextId y el SLA extremo a extremo.
 # - El paso HUMAN: roleId (a qué worklist llega), deadline y escalationRoleId.
 # - La página FORM `pg-revision-apertura`: el formulario de la tarea; al generar
-#   emite `forms/RevisionApertura.form.json` (formulario para pasos USER_TASK).
+#   emite `forms/RevisionApertura.form.json`, que solo se usa cuando un paso
+#   USER_TASK de un workflow la nombra (`formPageId`).
 #
 # Cómo validar y generar:
 #   modux --modux.model-file=sample/patterns/proceso-humano/model-driven-store.yaml --modux.check
@@ -163,8 +168,8 @@ domainEvents:
   modelId: "model-cuenta-solicitada"
 
 # --- Roles --------------------------------------------------------------------
-# La tarea humana aterriza en la worklist del `gestor`; si vence el plazo de
-# 4 horas, el vigilante de deadlines la escala a la worklist del `director`.
+# La revisión es del `gestor`; si vence el plazo de 4 horas, se escala al
+# `director` (ver arriba: lo generado hoy es un paso despachado, no una tarea).
 roles:
 - id: "gestor"
   name: "Gestor de cuentas"

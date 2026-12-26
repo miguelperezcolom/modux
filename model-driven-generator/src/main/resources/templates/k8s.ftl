@@ -21,24 +21,52 @@ spec:
       labels:
         app: ${slug}
     spec:
+      # the app never talks to the Kubernetes API
+      automountServiceAccountToken: false
+      # the image's non-root user (USER 10001 in the generated Dockerfile)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
       # Created by the modux deploy pipeline from the local docker login when the
       # registry is private; a missing secret is harmless for public images.
       imagePullSecrets:
         - name: modux-regcred
       containers:
         - name: ${slug}
-          image: ${image}:latest
+          # a versioned tag (the project's version), never a floating one: what runs is what was built
+          image: ${image}:${project.version!'0.0.1-SNAPSHOT'}
           # a locally loaded image (kind load) is used as is; a registry one is pulled when missing
           imagePullPolicy: IfNotPresent
+          # read-only image: only /tmp (Tomcat's work files) is writable
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
 <#assign profiles = []>
 <#if !(service.database?? && service.database?has_content)><#assign profiles = profiles + ["local"]></#if>
-<#if (profiles?size > 0)>
-          # local: no database declared, the app runs self-contained (in-memory H2).
-          # With an IdP the pods validate its JWTs (public JWKs) — no client
-          # credentials needed in the deployment.
+<#if (profiles?size > 0) || (authSecret!false)>
           env:
+<#if (profiles?size > 0)>
+            # local: no database declared, the app runs self-contained (in-memory H2).
+            # With an IdP the pods validate its JWTs (public JWKs) — no client
+            # credentials needed in the deployment.
             - name: SPRING_PROFILES_ACTIVE
               value: ${profiles?join(",")}
+</#if>
+<#if authSecret!false>
+            # the key that signs the system's login, the same in every service (required):
+            # kubectl create secret generic modux-auth --from-literal=secret="$(openssl rand -hex 32)"
+            - name: MODUX_AUTH_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: modux-auth
+                  key: secret
+</#if>
 </#if>
           ports:
             - containerPort: ${port}
@@ -61,6 +89,8 @@ spec:
               path: ${service.livenessProbe}
               port: ${port}
 </#if>
+      volumes:
+        - {name: tmp, emptyDir: {}}
 ---
 apiVersion: v1
 kind: Service
@@ -114,3 +144,23 @@ spec:
                   number: ${port}
 </#list>
 </#if>
+---
+# Network: only pods of this namespace (the gateway, the shell, sibling services) and, for its
+# public URLs, the ingress controller reach ${slug}.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ${slug}
+spec:
+  podSelector:
+    matchLabels:
+      app: ${slug}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector: {}
+<#if ingressUrls?? && ingressUrls?has_content>
+        - namespaceSelector: {}
+</#if>
+      ports:
+        - port: ${port}

@@ -48,6 +48,13 @@ public class ModuxRunnerTest extends BasePlatformTestCase {
         assertThrows(IllegalArgumentException.class, () -> ModuxRunner.changesCommand(dir, "1.0 -Dx=y"));
     }
 
+    public void testTheCheckLeavesItsReportAndDoesNotFailOnWhatItFinds() throws Exception {
+        var dir = Files.createTempDirectory("modux");
+
+        assertEquals(List.of("-B", "modux:validate", "-Dmodux.validateOnly=true", "-Dmodux.report=" + dir.resolve("target/modux-findings.json")),
+                ModuxRunner.checkCommand(dir).getParametersList().getList());
+    }
+
     public void testReadsTheUrlsTheDeployPrints() {
         var output = "[INFO] Modux: deployed 'local' (20261222-130000)\n"
                 + "[INFO] Modux:   http://localhost:8091/hola\r\n"

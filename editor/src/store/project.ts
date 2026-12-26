@@ -33,6 +33,7 @@ import type {
   OperationRef,
   OperationStepRef,
   ReadModelRef,
+  ScenarioFactRef,
   UseCaseRef,
   ValueObjectRef,
 } from '../model.js';
@@ -329,12 +330,27 @@ function useCase(uc: Element): UseCaseRef {
       gatewayOperationId: str(s.gatewayOperationId),
       intent: str(s.intent),
     })),
-    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({ id: s.id, name: str(s.name), text: str(s.text) })),
+    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({
+      id: s.id, name: str(s.name), text: str(s.text), given: facts(s.given), when: values(s.when), then: facts(s.then), result: values(s.result),
+    })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),
     exposedAsRest: uc.exposedAsRest === true,
   };
 }
+
+/** Example values: by hand they may be numbers or booleans, here they are always text. */
+const values = (v: unknown): Record<string, string> | undefined =>
+  (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x ?? '')])) : undefined);
+const facts = (list: unknown): ScenarioFactRef[] | undefined => (Array.isArray(list) ? (list as Element[]).map((f) => {
+  const examples = values(f.values);
+  return {
+    ...(str(f.eventId) ? { eventId: str(f.eventId) } : {}),
+    ...(str(f.aggregateId) ? { aggregateId: str(f.aggregateId) } : {}),
+    ...(str(f.invariantId) ? { invariantId: str(f.invariantId) } : {}),
+    ...(examples ? { values: examples } : {}),
+  };
+}) : undefined);
 
 const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event), modelId: str(event.modelId) });
 

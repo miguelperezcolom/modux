@@ -12,6 +12,6 @@ import org.springframework.data.repository.query.Param;
 public interface ${slug?cap_first}SequenceRepository extends JpaRepository<${slug?cap_first}SequenceEntity, String> {
 
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select s from ${slug?cap_first}Sequence s where s.name = :name")
+    @Query("select s from ${jstr(slug?cap_first)}Sequence s where s.name = :name")
     Optional<${slug?cap_first}SequenceEntity> lockByName(@Param("name") String name);
 }

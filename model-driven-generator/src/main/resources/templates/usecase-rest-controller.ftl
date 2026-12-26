@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.*;
 <#if !apiVer?starts_with("v")><#assign apiVer = "v" + apiVer></#if>
 <#assign basePath = usecase.restPath!('/' + usecase.name?lower_case?replace("[^a-z0-9]","-",'r'))>
 @RestController
-@RequestMapping("/${apiVer}${basePath}")
+@RequestMapping("/${jstr(apiVer)}${jstr(basePath)}")
 @RequiredArgsConstructor
 public class ${usecase.className}Controller {
 

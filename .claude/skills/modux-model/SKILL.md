@@ -199,6 +199,29 @@ The schema guards shape. These are the ones that break a model while still valid
     and neither the result nor the command has (a confirmation link, a token) are handed over by the
     last custom step in a generated `{UseCase}Outcome`. Never reuse the event's model as the output
     when it carries a secret.
+13. **Every border needs a signed-in caller.** In a model with roles or an identity provider, a use
+    case's REST, SOAP, gRPC and MCP borders answer only authenticated callers. `publicAccess: true`
+    opens that use case to anonymous callers: set it only for what is meant to be public, never as a
+    way round a 401. A model with neither roles nor an IdP declares no authorization, and the linter
+    warns (`no-authorization-declared`).
+14. **A role is granted a use case one of two ways, and both are enforced.** Either the use case
+    lists the role in `allowedRoles`, or the role lists the use case in `allowedUseCaseIds`. The
+    roles that may run it are the union of both. A use case granted only through roles also lets in
+    the system identity (workflows, subscriptions, scheduled triggers). One that lists its own
+    `allowedRoles` must add `SYSTEM` if the system runs it. Use role names (`PROMOTORA`) in
+    `allowedRoles` and role ids (`role-promotora`) in references such as a notification's
+    `recipientRoleIds`.
+15. **Values the generated code hands to Spring or to SQL are checked.** A scheduled trigger's
+    `cronExpression` is a Spring cron expression (six fields, or a macro like `@daily`), its
+    `timezone` a zone id (`Europe/Madrid`), and an external system's table name a plain identifier.
+    Anything else is an `unsafe-name` error and the model is not generated.
+16. **Settings are environment variables, not the model.** The generated systems read secrets and
+    deployment choices from the environment: `MODUX_AUTH_SECRET` (login and message signatures),
+    `MODUX_USER_<ROLE>_PASSWORD`, `MODUX_TRUSTED_ORIGINS` (browser pages of other origins that may
+    call the API), `MODUX_TRUSTED_PROXY_HOPS` (proxies in front of the gateway),
+    `MODUX_BUS_MAX_AGE` (how long a message signature holds, `P7D`), `MODUX_KAFKA_AUTO_CREATE_TOPICS`,
+    `KAFKA_SECURITY_PROTOCOL` / `KAFKA_SASL_*`, `MODUX_LOGIN_URL` (the IDP catalogue's login
+    page). Never put them, or a password, in the model.
 
 ## Query use cases are Mateu page templates
 
@@ -297,6 +320,10 @@ use case's response, an aggregate it created or loaded (and, once saved, its `{a
 every input is at hand the step is real code; when one is missing it becomes a hook. So name fields
 alike across the models a pipeline chains (`codigoBloqueo` in the response and in the aggregate).
 
+A field with no origin is generated empty (`null`): `modux:validate` warns with `field-without-source`,
+says which element and field, and suggests the one at hand with a similar name. Give it a source; do
+not leave the warning.
+
 - **A new aggregate is born, not hand-built.** A `SaveAggregate` of an aggregate nothing loaded, or a
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the
@@ -338,6 +365,9 @@ drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
 with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
 it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+Prefer naming the elements: `given` and `then` are lists of `{eventId | aggregateId | invariantId, values}`
+(one id each; `invariantId` only in `then`: the rule that refuses it), `when` and `result` are values of
+the input and output models. `values`, `when` and `result` are maps of field name to text.
 
 `mvn modux:changes` fails while a change that breaks a consumer or data since the last release has no
 record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<name>`; its `why` and
@@ -365,6 +395,9 @@ workflows and who depends on whom. Nothing in it is written by hand, so what it 
 good as the model: give services an `owner` and a `description`, aggregates and operations a
 `description`, invariant conditions an `errorMessage`, and personal-data fields their
 `piiClassification` (`PII` or `SENSITIVE`) — the catalogue shows them, and shows the gaps empty.
+
+The same descriptions are the definitions of `docs/glossary.md`, per bounded context. Write what the word
+means in that context, not what the element does technically.
 
 ## Conventions that keep diffs small
 

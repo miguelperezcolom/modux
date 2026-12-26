@@ -52,10 +52,17 @@ else
   mkdir -p "${HOME}/.modux"
   cat > "$BIN_DIR/modux" <<'LAUNCHER'
 #!/bin/sh
-# modux en contenedor: ~/.modux montado como home; añade -v para tus carpetas LOCAL
+# modux en contenedor: ~/.modux montado como home; añade -v para tus carpetas LOCAL.
+# Dentro del contenedor el servidor escucha en todas las interfaces, así que exige un token del
+# editor configurado (y no lo entrega en /session): uno aleatorio por arranque, salvo que fijes
+# MODUX_EDITOR_TOKEN. La página que aloja el editor lo recibe en su atributo token, en #token=…
+# de su URL o tecleado cuando lo pide.
+TOKEN="${MODUX_EDITOR_TOKEN:-$(od -An -tx1 -N24 /dev/urandom | tr -d ' \n')}"
+echo "[modux] token de la API del editor (X-Modux-Token): $TOKEN" >&2
 exec docker run --rm -p "127.0.0.1:${MODUX_PORT:-8192}:8192" \
   -v "$HOME/.modux:/data/modux-home" \
   -e MODUX_HOME=/data/modux-home \
+  -e MODUX_EDITOR_TOKEN="$TOKEN" \
   modux:local "$@"
 LAUNCHER
 fi

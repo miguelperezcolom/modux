@@ -19,16 +19,24 @@ spec:
         app.kubernetes.io/name: modux
         app.kubernetes.io/instance: {{ .Release.Name }}
     spec:
+      automountServiceAccountToken: false
+      securityContext: {{- toYaml .Values.podSecurityContext | nindent 8 }}
       containers:
         - name: modux
           image: "{{ .Values.image.repository }}:{{ .Values.image.tag }}"
           imagePullPolicy: {{ .Values.image.pullPolicy }}
+          securityContext: {{- toYaml .Values.securityContext | nindent 12 }}
           ports:
             - containerPort: 8192
           env:
-            # behind a Service/ingress: probes and the ingress use their own Host headers
+            # the hosts people reach it by (required), plus the probes' own Host header
             - name: MODUX_EDITOR_ALLOWED_HOSTS
-              value: {{ .Values.editor.allowedHosts | quote }}
+              value: {{ printf "%s,localhost" (required "editor.allowedHosts is required: the host name(s) the editor is reached by, e.g. --set editor.allowedHosts=modux.example.com" .Values.editor.allowedHosts) | quote }}
+            - name: MODUX_EDITOR_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "modux.editorSecretName" . }}
+                  key: token
             {{- with .Values.editor.allowedOrigins }}
             - name: MODUX_EDITOR_ALLOWED_ORIGINS
               value: {{ . | quote }}
@@ -42,19 +50,30 @@ spec:
             httpGet:
               path: /modux/editor/version
               port: 8192
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 15
             periodSeconds: 5
           livenessProbe:
             httpGet:
               path: /modux/editor/version
               port: 8192
+              httpHeaders:
+                - name: Host
+                  value: localhost
             initialDelaySeconds: 30
             periodSeconds: 15
           resources: {{- toYaml .Values.resources | nindent 12 }}
           volumeMounts:
             - name: home
               mountPath: /data
+            # the root filesystem is read-only: the JVM and Tomcat write their scratch files here
+            - name: tmp
+              mountPath: /tmp
       volumes:
+        - name: tmp
+          emptyDir: {}
         - name: home
           {{- if .Values.persistence.enabled }}
           persistentVolumeClaim:

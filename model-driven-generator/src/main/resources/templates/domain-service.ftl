@@ -7,9 +7,9 @@
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.services;
 
 /**
- * Domain service ${domainService.name}. A stateless coordinator of the ${module.name} bounded
+ * Domain service ${javaComment(domainService.name)}. A stateless coordinator of the ${javaComment(module.name)} bounded
  * context: it is given the aggregates it works on, and who calls it loads them and saves them. What
- * the model does not say is implemented in the developer-owned {@code Default${domainService.name}}.
+ * the model does not say is implemented in the developer-owned {@code Default${javaComment(domainService.name)}}.
  */
 public interface ${domainService.name} {
 <#list operations as op>
@@ -21,7 +21,7 @@ public interface ${domainService.name} {
 </#if>
 
 <#if op.intent?? && op.intent?has_content>
-    /** ${op.intent} */
+    /** ${javaComment(op.intent)} */
 </#if>
 <#if op.executableBody??>
     default void ${method}(${parameters(op)}) {
@@ -29,7 +29,7 @@ public interface ${domainService.name} {
     }
 <#list op.executableBody.hooks as h>
 
-    /** <#if h.what??>${h.what}<#else>A step the model names and does not describe</#if>. Written by hand, in the custom module. */
+    /** <#if h.what??>${javaComment(h.what)}<#else>A step the model names and does not describe</#if>. Written by hand, in the custom module. */
     default ${h.returnType} ${h.name}(${parameters(op, h.params)}) {
         throw new UnsupportedOperationException("${h.name}");
     }

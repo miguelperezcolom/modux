@@ -14,7 +14,7 @@ IntelliJ plugin creates) — and carries the generator inside, so any template a
 ```xml
 <groupId>io.mateu.modux</groupId>
 <artifactId>modux-maven-plugin</artifactId>
-<version>0.6.8</version>
+<version>0.7.0</version>
 ```
 
 ## Goal: `init`
@@ -61,6 +61,7 @@ Errors stop the build; warnings are printed and the build goes on.
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `ignoredReferences` | `modux.ignoredReferences` | — | Reference fields that legitimately point outside the model |
 | `reportOnly` | `modux.validateOnly` | `false` | Report the problems without failing the build |
+| `reportFile` | `modux.report` | — | A file to leave every finding in, as JSON: what **Check** shows in the editor |
 
 ## Goal: `generate`
 

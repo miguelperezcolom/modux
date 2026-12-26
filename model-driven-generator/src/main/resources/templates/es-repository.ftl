@@ -19,9 +19,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Event-sourced implementation of {@link ${aggregate.name}Repository}. Every change is appended to the
- * ${aggregate.name} event store (the source of truth); a current-state snapshot is kept for reads and
- * the CRUD UI. {@code findById} folds the event stream via {@link ${aggregate.name}EventSourcing},
+ * Event-sourced implementation of {@link ${javaComment(aggregate.name)}Repository}. Every change is appended to the
+ * ${javaComment(aggregate.name)} event store (the source of truth); a current-state snapshot is kept for reads and
+ * the CRUD UI. {@code findById} folds the event stream via {@link ${javaComment(aggregate.name)}EventSourcing},
  * falling back to the snapshot until that fold is implemented.
  */
 @Service
@@ -81,7 +81,7 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
         var events = eventSourcing.eventsOf(domain);
         if (events.isEmpty()) {
             // no domain events of its own: the history is the sequence of states it was saved in
-            eventAppender.append(String.valueOf(snapshot.getId()), "${aggregate.name}<#if uiEs>Guardado<#else>Saved</#if>", snapshot);
+            eventAppender.append(String.valueOf(snapshot.getId()), "${jstr(aggregate.name)}<#if uiEs>Guardado<#else>Saved</#if>", snapshot);
         }
         for (var event : events) {
             eventAppender.append(String.valueOf(snapshot.getId()), event);
@@ -107,9 +107,9 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
     /** This aggregate feeds a read model: its whole state travels on every change (event-carried state transfer). */
     private void publishState(${aggregate.name}Entity state) {
         try {
-            stateStream.send("${stateTopic}", stateMapper.writeValueAsString(state));
+            stateStream.send("${jstr(stateTopic)}", stateMapper.writeValueAsString(state));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("Cannot serialize the state of ${aggregate.name}", e);
+            throw new IllegalStateException("Cannot serialize the state of ${jstr(aggregate.name)}", e);
         }
     }
 
@@ -127,7 +127,7 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
     }
 
     private void publishDeleted(Object id) {
-        stateStream.send("${deletedTopic}", "{\"id\":\"" + id + "\"}");
+        stateStream.send("${jstr(deletedTopic)}", "{\"id\":\"" + id + "\"}");
     }
 </#if>
 

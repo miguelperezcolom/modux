@@ -29,9 +29,9 @@ import lombok.Setter;
 </#if>
 
 @Entity
-@Table(name = "${aggregate.tableName}"<#if (aggregate.uniqueKeyFinders![])?has_content>, uniqueConstraints = {
+@Table(name = "${jstr(aggregate.tableName)}"<#if (aggregate.uniqueKeyFinders![])?has_content>, uniqueConstraints = {
 <#list aggregate.uniqueKeyFinders as key>
-        @jakarta.persistence.UniqueConstraint(name = "${key.indexName}", columnNames = {<#list key.columns as c>"${c}"<#sep>, </#sep></#list>})<#sep>,</#sep>
+        @jakarta.persistence.UniqueConstraint(name = "${jstr(key.indexName)}", columnNames = {<#list key.columns as c>"${jstr(c)}"<#sep>, </#sep></#list>})<#sep>,</#sep>
 </#list>
 }</#if>)
 @AllArgsConstructor
@@ -40,53 +40,53 @@ import lombok.Setter;
 public class ${aggregate.name}Entity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${aggregate.name?lower_case}_seq_gen")
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${jstr(aggregate.name?lower_case)}_seq_gen")
     @SequenceGenerator(
-            name = "${aggregate.name?lower_case}_seq_gen",
-            sequenceName = "${aggregate.name?lower_case}_sequence",
+            name = "${jstr(aggregate.name?lower_case)}_seq_gen",
+            sequenceName = "${jstr(aggregate.name?lower_case)}_sequence",
             allocationSize = 1
     )
     Long id;
 
 <#list safeFields as field>
     <#if field.children!false>
-    /** The rows of «${field.name}»: a child table, written, ordered and deleted with this row. */
+    /** The rows of «${javaComment(field.name)}»: a child table, written, ordered and deleted with this row. */
     @OneToMany(cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.EAGER)
     @JoinColumn(name = "parent_id", nullable = false)
     @OrderColumn(name = "line_no")
     @Setter
     java.util.List<${field.childClass}> ${field.name} = new java.util.ArrayList<>();
     <#elseif field.type == "Entity">
-    @Column(name = "${col(field.name)}_id")
+    @Column(name = "${jstr(col(field.name))}_id")
     String ${field.name}Id;
     <#elseif field.type == "ValueObject">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
     <#else>
         <#if field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json">
 <#if field.content??>    @lombok.Setter
-</#if>    @Column(name = "${col(field.name)}"<#if field.maxLength??>, length = ${field.maxLength?c}</#if>)
+</#if>    @Column(name = "${jstr(col(field.name))}"<#if field.maxLength??>, length = ${field.maxLength?c}</#if>)
     String ${field.name};
         <#elseif field.primitiveType == "integer">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     Integer ${field.name};
         <#elseif field.primitiveType == "decimal">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     BigDecimal ${field.name};
         <#elseif field.primitiveType == "bool">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     Boolean ${field.name};
         <#elseif field.primitiveType == "date">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDate ${field.name};
         <#elseif field.primitiveType == "time">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalTime ${field.name};
         <#elseif field.primitiveType == "datetime">
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDateTime ${field.name};
         <#else>
-    @Column(name = "${col(field.name)}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
         </#if>
     </#if>
@@ -94,12 +94,12 @@ public class ${aggregate.name}Entity {
 <#if aggregate.scope??>
 <#if !aggregate.scope.declared>
 
-    /** The ${aggregate.scope.label} this row belongs to: stamped when it is created, never changed. */
-    @Column(name = "${aggregate.scope.column}")
+    /** The ${javaComment(aggregate.scope.label)} this row belongs to: stamped when it is created, never changed. */
+    @Column(name = "${jstr(aggregate.scope.column)}")
     String ${aggregate.scope.field};
 </#if>
 
-    /** The scope (${aggregate.scope.label}) this row belongs to. */
+    /** The scope (${javaComment(aggregate.scope.label)}) this row belongs to. */
     public String scope() {
         return ${aggregate.scope.field} == null ? null : String.valueOf(${aggregate.scope.field});
     }

@@ -15,7 +15,7 @@ public interface ${className}EntityRepository extends JpaRepository<${className}
 
     /** The row, locked until the transaction ends: counters add to it one at a time. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
-    @Query("select r from ${className}Entity r where r.id = :id")
+    @Query("select r from ${jstr(className)}Entity r where r.id = :id")
     Optional<${className}Entity> findLockedById(@Param("id") String id);
 <#if counter.days??>
 

@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.6.8"
+version = "0.7.0"
 
 repositories {
     mavenCentral()
@@ -58,6 +58,11 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.7.0</h4>
+            <ul>
+              <li>Generated applications are secure by default: signed-in callers, enforced role grants, signed messages, throttled sign-in. Several defaults are breaking: read the upgrade notes, then regenerate.</li>
+              <li>The editor server binds to loopback and needs a session token; beyond loopback it needs MODUX_EDITOR_TOKEN.</li>
+            </ul>
             <h4>0.6.8</h4>
             <ul>
               <li>Generated listings show an enum with the same label as its detail view.</li>
