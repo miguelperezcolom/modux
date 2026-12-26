@@ -7,6 +7,8 @@ import org.apache.maven.plugins.annotations.Parameter;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Duration;
 
 /** Compare the service versions observed by delivery tooling with their desired versions. */
 @Mojo(name = "deployments", requiresProject = false)
@@ -22,6 +24,14 @@ public class DeploymentsMojo extends AbstractMojo {
 
     @Parameter(property = "modux.deployments.check", defaultValue = "false")
     boolean check;
+
+    @Parameter(property = "modux.deployments.environment")
+    String environment;
+
+    @Parameter(property = "modux.deployments.maxAge")
+    String maxAge;
+
+    Clock clock = Clock.systemUTC();
 
     @Override
     public void execute() throws MojoExecutionException {
@@ -43,9 +53,23 @@ public class DeploymentsMojo extends AbstractMojo {
             Files.writeString(json, report.json());
             Files.writeString(markdown, report.markdown());
             getLog().info("Modux: " + markdown);
-            if (check) report.check();
+            if (!check && (maxAge != null || environment != null))
+                throw new IllegalArgumentException("Set modux.deployments.check=true to use environment or maxAge");
+            if (check) report.check(environment, ageLimit(), clock.instant());
         } catch (Exception e) {
             throw new MojoExecutionException("Deployments: " + e.getMessage(), e);
         }
+    }
+
+    private Duration ageLimit() {
+        if (maxAge == null) return null;
+        final Duration duration;
+        try {
+            duration = Duration.parse(maxAge);
+        } catch (java.time.format.DateTimeParseException e) {
+            throw new IllegalArgumentException("Expected a positive ISO-8601 duration for maxAge, e.g. PT15M", e);
+        }
+        if (!duration.isPositive()) throw new IllegalArgumentException("maxAge must be positive");
+        return duration;
     }
 }

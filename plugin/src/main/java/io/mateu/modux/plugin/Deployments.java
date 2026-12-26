@@ -8,6 +8,8 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.Deployment
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
@@ -115,13 +117,25 @@ record Deployments(List<String> environments, List<Row> services) {
         return List.copyOf(values);
     }
 
-    void check() {
+    void check(String environment, Duration maxAge, Instant now) {
+        if (environment != null && !environments.contains(environment))
+            throw new IllegalArgumentException("Unknown deployment environment " + environment);
         int targets = 0;
         var problems = new ArrayList<String>();
         for (var row : services) for (var cell : row.deployments()) {
-            if (cell.desired() != null) targets++;
+            if (environment != null && !environment.equals(cell.environment())) continue;
+            var key = row.serviceId() + "/" + cell.environment();
+            if (cell.desired() != null) {
+                targets++;
+                if (maxAge != null && cell.versions() != null) {
+                    var age = Duration.between(OffsetDateTime.parse(cell.observedAt()).toInstant(), now);
+                    if (age.isNegative()) problems.add(key + " observed in the future at " + cell.observedAt());
+                    else if (age.compareTo(maxAge) > 0)
+                        problems.add(key + " stale observation at " + cell.observedAt() + " (maxAge " + maxAge + ")");
+                }
+            }
             if (cell.status() == Status.MIXED || cell.desired() != null && cell.status() != Status.MATCH)
-                problems.add(row.serviceId() + "/" + cell.environment() + " " + cell.status());
+                problems.add(key + " " + cell.status());
         }
         if (!problems.isEmpty()) throw new IllegalStateException("Check deployments: " + String.join(", ", problems));
         if (targets == 0) throw new IllegalStateException("No desired versions to check");
