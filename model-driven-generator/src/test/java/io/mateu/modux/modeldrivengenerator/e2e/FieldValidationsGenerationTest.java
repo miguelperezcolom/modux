@@ -44,8 +44,8 @@ class FieldValidationsGenerationTest {
 
         var domain = flat(read(output, "Offer.java"));
         assertThat(domain).contains(
-                "if (!(this.code == null || this.code.length() <= 10))",
-                "if (!(this.code == null || this.code.matches(\"[A-Z0-9-]+\")))",
+                "if (!(this.code == null || this.code.isBlank() || this.code.length() <= 10))",
+                "if (!(this.code == null || this.code.isBlank() || this.code.matches(\"[A-Z0-9-]+\")))",
                 "this.price.compareTo(new java.math.BigDecimal(\"0.01\")) >= 0",
                 "this.stock == null || this.stock <= 9999",
                 "BusinessRuleException.invalid(\"code: at most 10 characters\")",
@@ -55,7 +55,8 @@ class FieldValidationsGenerationTest {
         assertThat(flat(read(output, "OfferEntity.java"))).contains("@Column(name = \"col_code\", length = 10)");
 
         var page = flat(read(output, "QuotePage.java"));
-        assertThat(page).contains("@jakarta.validation.constraints.Positive", "@jakarta.validation.constraints.Size(min = 2, max = 20)");
+        assertThat(page).contains("@jakarta.validation.constraints.Positive", "@jakarta.validation.constraints.Size(max = 20)",
+                "@jakarta.validation.constraints.Pattern(regexp = \"(?s)(?:.{2,})?\", message = \"at least 2 characters\")");
     }
 
     private static String flat(String code) {

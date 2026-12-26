@@ -88,8 +88,9 @@ class GeneratedOpsLanguageTest {
             try (var files = Files.walk(out)) {
                 var page = files.filter(f -> f.getFileName().toString().equals("CancelarCompraPage.java")).findFirst().orElseThrow();
                 var source = Files.readString(page);
-                assertTrue(source.contains("resultado = \"CancelarCompra done\";"), source);
-                assertFalse(source.contains("ejecutado"), source);
+                assertTrue(source.contains(": done\"), new State(this))"), source);
+                assertFalse(source.contains("hecho"), source);
+                assertFalse(source.contains("resultado"), "said once, not twice: " + source);
             }
             var yaml = Files.readString(out.resolve("gateway/src/main/resources/application.yaml"));
             assertTrue(yaml.contains("the routes come from the model"), yaml);

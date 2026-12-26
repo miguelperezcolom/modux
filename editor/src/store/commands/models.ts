@@ -85,6 +85,8 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
       fields: nested(model.fields).filter((f) => f.id !== fieldId),
     });
     pruneMappingRules(store, model.id, fieldId);
+    const gone = nested(model.fields).find((f) => f.id === fieldId)?.name;
+    if (gone) uniqueFieldChanged(store, model.id, String(gone));
   },
 
   /**
@@ -156,8 +158,10 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
    */
   'set-model-field': (store, command) => {
     const before = nested(store.get('models', String(command.modelId))?.fields).find((f) => f.id === command.fieldId)?.name;
-    if (before && !blank(command.name) && command.name !== before)
+    if (before && !blank(command.name) && command.name !== before) {
       fieldRenamed(store, String(command.modelId), String(before), String(command.name));
+      uniqueFieldChanged(store, String(command.modelId), String(before), String(command.name));
+    }
     patchField(store, command, (field) => ({
       name: blank(command.name) ? field.name : command.name,
       type: blank(command.type) ? field.type : command.type,
@@ -295,6 +299,17 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
 };
 
 /** Apply a patch to one field of one model. Every field command is this plus its own patch. */
+/** The unique keys name their fields: they follow one that is renamed, and those with one that is gone go too. */
+function uniqueFieldChanged(store: ModelStore, modelId: string, before: string, after?: string): void {
+  for (const agg of store.all('aggregates')) {
+    const keys = agg.uniqueKeys as string[][] | undefined;
+    if (agg.modelId !== modelId || !keys?.some((k) => k.includes(before))) continue;
+    store.patch('aggregates', agg.id, {
+      uniqueKeys: after ? keys.map((k) => k.map((f) => (f === before ? after : f))) : keys.filter((k) => !k.includes(before)),
+    });
+  }
+}
+
 function patchField(
   store: ModelStore,
   command: Record<string, any>,

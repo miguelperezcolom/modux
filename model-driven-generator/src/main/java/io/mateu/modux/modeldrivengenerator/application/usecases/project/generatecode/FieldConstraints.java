@@ -27,6 +27,7 @@ public final class FieldConstraints {
     /** The jakarta annotations of the field's validations, fully qualified. */
     public static List<String> annotations(ModelFieldEntity field) {
         var out = new ArrayList<String>();
+        var required = required(field);
         for (var v : validationsOf(field)) {
             var p = v.params() == null ? "" : v.params().trim();
             var type = String.valueOf(v.type());
@@ -34,12 +35,17 @@ public final class FieldConstraints {
             switch (type) {
                 case "Size" -> {
                     var r = size(p);
-                    if (r != null) out.add(a + "(" + join(r.min() != null ? "min = " + r.min() : null,
+                    // an optional text may be left empty, and a form sends it as ""
+                    if (r != null && !required && r.min() != null && r.min() > 0) {
+                        out.add("@jakarta.validation.constraints.Pattern(regexp = \"(?s)(?:.{" + r.min() + ",})?\", message = \"at least " + r.min() + " characters\")");
+                        r = new Range(null, r.max());
+                    }
+                    if (r != null && (r.min() != null || r.max() != null)) out.add(a + "(" + join(r.min() != null ? "min = " + r.min() : null,
                             r.max() != null ? "max = " + r.max() : null) + ")");
                 }
                 case "Min", "Max" -> number(p).filter(n -> n.matches("-?\\d+")).ifPresent(n -> out.add(a + "(" + n + ")"));
                 case "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> out.add(a + "(\"" + n + "\")"));
-                case "Pattern" -> { if (!p.isEmpty() && compiles(p)) out.add(a + "(regexp = \"" + javaString(p) + "\")"); }
+                case "Pattern" -> { if (!p.isEmpty() && compiles(p)) out.add(a + "(regexp = \"" + javaString(required ? p : "(?:" + p + ")?") + "\")"); }
                 case "Digits" -> {
                     var d = digits(p);
                     if (d != null) out.add(a + "(integer = " + d[0] + ", fraction = " + d[1] + ")");
@@ -83,8 +89,8 @@ public final class FieldConstraints {
                 case "Size" -> {
                     var r = size(p);
                     if (r == null || !text) break;
-                    if (r.max() != null) add(out, x + ".length() <= " + r.max(), x, label + ": at most " + r.max() + " characters");
-                    if (r.min() != null) add(out, x + ".length() >= " + r.min(), x, label + ": at least " + r.min() + " characters");
+                    if (r.max() != null) addText(out, x + ".length() <= " + r.max(), x, label + ": at most " + r.max() + " characters");
+                    if (r.min() != null) addText(out, x + ".length() >= " + r.min(), x, label + ": at least " + r.min() + " characters");
                 }
                 case "Min", "Max", "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> {
                     var op = type.endsWith("Min") ? ">=" : "<=";
@@ -94,11 +100,11 @@ public final class FieldConstraints {
                 });
                 case "Pattern" -> {
                     if (!p.isEmpty() && text && compiles(p)) {
-                        add(out, x + ".matches(\"" + javaString(p) + "\")", x, label + ": does not have the expected format");
+                        addText(out, x + ".matches(\"" + javaString(p) + "\")", x, label + ": does not have the expected format");
                     }
                 }
                 case "Email" -> {
-                    if (text) add(out, x + ".matches(\"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\")", x, label + ": is not an e-mail address");
+                    if (text) addText(out, x + ".matches(\"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\")", x, label + ": is not an e-mail address");
                 }
                 case "Positive", "PositiveOrZero", "Negative", "NegativeOrZero" -> {
                     var op = switch (type) {
@@ -148,6 +154,11 @@ public final class FieldConstraints {
             }
         }
         return out;
+    }
+
+    /** A form sends an emptied text as "", not as nothing: it is empty all the same. */
+    private static void addText(List<Map<String, Object>> out, String condition, String x, String message) {
+        add(out, x + ".isBlank() || " + condition, x, message);
     }
 
     private static void add(List<Map<String, Object>> out, String condition, String x, String message) {

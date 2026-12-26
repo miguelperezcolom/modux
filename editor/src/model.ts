@@ -631,6 +631,8 @@ export interface AggregateRef {
   boundedContextId: string;
   /** The Model that holds its fields. */
   modelId?: string;
+  /** Values no two of them share: each key, the names of its fields. */
+  uniqueKeys?: string[][];
   /** The rules the aggregate protects — its very reason to exist. */
   invariants?: InvariantRef[];
   /** Its attributes: name, required, and a type reference. */

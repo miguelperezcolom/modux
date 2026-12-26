@@ -288,6 +288,15 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     init: () => ({ conditions: [] }),
   }),
 
+  /** One field no two of them share: a unique key of its own; the keys of several fields stay. */
+  'set-aggregate-unique-field': (store, command) => {
+    const agg = store.get('aggregates', String(command.id));
+    if (!agg) throw new CommandError(t('store.unknown.aggregate', { id: String(command.id) }));
+    const field = String(command.field);
+    const others = (Array.isArray(agg.uniqueKeys) ? (agg.uniqueKeys as string[][]) : []).filter((k) => k.length !== 1 || k[0] !== field);
+    store.patch('aggregates', agg.id, { uniqueKeys: command.unique === true ? [...others, [field]] : others });
+  },
+
   'remove-invariant': removeNested({ owners: INVARIANT_OWNERS, list: 'invariants' }),
 
   'set-invariant-condition': setNested({

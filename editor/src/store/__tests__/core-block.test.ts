@@ -360,6 +360,24 @@ describe('what things do', () => {
     expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true, exposedAsUi: true });
   });
 
+  it('un campo que no se repite es una clave única, y la sigue si cambia de nombre o se va', () => {
+    const store = model({
+      models: [{ id: 'm', name: 'Contacto', fields: [{ id: 'f1', name: 'correo', type: 'string' }, { id: 'f2', name: 'nif', type: 'string' }] }],
+      aggregates: [{ id: 'a', name: 'Contacto', modelId: 'm', uniqueKeys: [['nif', 'correo']] }],
+    });
+    const keys = () => store.get('aggregates', 'a')!.uniqueKeys;
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'correo', unique: true } as never);
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'correo', unique: true } as never);
+    expect(keys()).toEqual([['nif', 'correo'], ['correo']]);
+    apply(store, { kind: 'set-model-field', modelId: 'm', fieldId: 'f1', name: 'email' } as never);
+    expect(keys()).toEqual([['nif', 'email'], ['email']]);
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'email', unique: false } as never);
+    expect(keys()).toEqual([['nif', 'email']]);
+    apply(store, { kind: 'remove-model-field', modelId: 'm', fieldId: 'f2' } as never);
+    expect(keys() ?? []).toEqual([]);
+    expect(() => apply(store, { kind: 'set-aggregate-unique-field', id: 'x', field: 'email', unique: true } as never)).toThrow(CommandError);
+  });
+
   it('describes an element, top-level or nested, and clears it', () => {
     const store = model();
     store.put('aggregates', { id: 'agg-reserva', name: 'Reserva', operations: [{ id: 'op-1', name: 'crear' }] });

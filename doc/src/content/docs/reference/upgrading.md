@@ -13,6 +13,15 @@ regenerated code does differently and what you may need to do.
   version started is left running, with nothing connected: locally, remove it with
   `docker compose up -d --remove-orphans` in the generated folder; in Kubernetes, with
   `kubectl delete statefulset,service,networkpolicy kafka -n <namespace>`.
+- **A listing is narrowed by its enumerations.** `{Aggregate}CrudAdapter.search` takes the new
+  `{Aggregate}Filters` instead of `NoFilters` when the aggregate has a field with a closed list of values.
+  Code of yours that calls it has to pass one.
+- **An optional text left empty passes its validations**, and in a unique key it is stored as no value
+  (null), so two empty ones do not clash. Rows already stored with an empty text stay as they are until
+  they are next saved.
+- **A use case's screen answers once.** It shows what the use case returned, and says «done» only when it
+  returns nothing; it used to do both. Tests of yours that wait for «done» on a use case with a result
+  have to wait for the result. The generated end-to-end suite waits for the right text, also in English.
 
 ## 0.7.0 — stricter security defaults
 
