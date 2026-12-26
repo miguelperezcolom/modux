@@ -228,9 +228,14 @@ jobs:
     # Read restrictions on behaviour: examples are generated with one aggregate restricted to a role,
     # booted and walked in a browser and through their APIs as a user with the role and one without;
     # the second must never get the restricted rows' value (generated-quality/security/restricted-rows.sh).
-    name: Restricted rows stay restricted
+    name: Restricted rows stay restricted (${{ matrix.part }})
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 60
+    # each aggregate takes minutes and needs nothing from the others
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["1/4", "2/4", "3/4", "4/4"]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -262,6 +267,7 @@ jobs:
       - name: Every aggregate of the examples restricted in turn
         env:
           RR_ALL: "1"
+          RR_PART: ${{ matrix.part }}
           PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
         run: generated-quality/security/restricted-rows.sh "${{ runner.temp }}/restricted-rows"
 
@@ -269,7 +275,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: restricted-rows
+          name: restricted-rows-${{ strategy.job-index }}
           path: ${{ runner.temp }}/restricted-rows/**/*.txt
           if-no-files-found: ignore
           retention-days: 14
