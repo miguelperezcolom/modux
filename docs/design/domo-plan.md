@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 5, la vista Event Modeling.
+> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo: primero su nota de diseño, que se aprueba antes de programar.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -56,7 +56,9 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 
 ## Fase 2. Descubrimiento
 
-- [ ] 5. **Vista Event Modeling** derivada del modelo, con la completitud encima.
+- [x] 5. **Vista Event Modeling** derivada del modelo, con la completitud encima. Describe: no se escribe
+  nada en ella. Los huecos son los de `field-without-source`, los mismos de **Comprobar**. Sin estado por
+  hilo: llegará con la pieza 9, si hace falta.
 - [ ] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes. Prueba que
   tiene que pasar su nota de diseño: convertir una nota en un elemento real no cuesta más que
   dibujarlo directamente. Si cuesta más, nadie usará los talleres.

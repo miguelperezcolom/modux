@@ -36,6 +36,7 @@ export default defineConfig({
 						{ label: 'Graphical Editor Guide', slug: 'manual/graphical-editor-guide' },
 						{ label: 'Graphical Editor Reference', slug: 'manual/graphical-editor' },
 						{ label: 'Projects', slug: 'manual/projects' },
+						{ label: 'Event Modeling', slug: 'manual/event-modeling' },
 						{ label: 'Functional Analysis & Requirements', slug: 'manual/functional-analysis' },
 						{ label: 'Services', slug: 'manual/services' },
 						{ label: 'Bounded Contexts & Modules', slug: 'manual/modules' },
