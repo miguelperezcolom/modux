@@ -42,6 +42,9 @@ class LocalPermissionsGenerationTest {
         assertThat(file(out, "UpdateOrderUseCase.java")).contains(".RequiresPermission(").doesNotContain("orders:orders.");
         assertThat(file(out, "OrderAPIController.java")).contains(".RequiresPermission(");
         assertThat(file(out, "RequestScopeContext.java")).contains("PREFIX = \"store:\"").doesNotContain("ROLE_");
+        // and the screen does not offer what would be refused
+        assertThat(file(out, "OrderCrudOrchestrator.java")).contains("boolean canCreate() { var who", "permissions.grants(who, \"orders:orders.place\")",
+                "boolean canDelete() { return false;", "boolean canEdit() { return false; }");
         // the services trust the gateway, never the provider
         assertThat(Files.readString(out.resolve("orders/orders-app/src/main/java/com/example/shop/infra/in/security/SecurityConfig.java")))
                 .contains("InternalTokenDecoder.of(", "https://shop.example/gateway").doesNotContain("realm_access", "18643");
@@ -77,7 +80,7 @@ class LocalPermissionsGenerationTest {
         assertThat(out.resolve("publish-permissions.sh")).doesNotExist();
         try (var files = Files.walk(out)) {
             for (var f : files.filter(Files::isRegularFile).filter(f -> f.toString().matches(".*\\.(java|xml|ya?ml)")).toList())
-                assertThat(Files.readString(f)).as(f.toString()).doesNotContain("modux-permissions", "RequiresPermission", "MODUX_PERMISSIONS");
+                assertThat(Files.readString(f)).as(f.toString()).doesNotContain("modux-permissions", "RequiresPermission", "PermissionCheck", "MODUX_PERMISSIONS");
         }
     }
 

@@ -40,6 +40,13 @@ String
 > {
 
 final ${aggregate.name}CrudAdapter adapter;
+<#-- with permissions of our own, the screen offers what the use case behind would let this person do -->
+<#assign asked = localPermissions?then([["canCreate", aggregate.crudRoles.create], ["canEdit", aggregate.crudRoles.update], ["canDelete", aggregate.crudRoles.delete]], [])
+        ?filter(o -> o[1]?has_content && !(o[0] == "canEdit" && (aggregate.behavioural!false)))>
+<#assign grantable = asked?filter(o -> !o[1]?seq_contains("-"))>
+<#if grantable?has_content>
+final io.mateu.modux.permissions.PermissionCheck permissions;
+</#if>
 <#list aggregate.rowActionUseCases![] as action>
 final ${action.className}UseCase ${action.fieldName}UseCase;
 </#list>
@@ -75,6 +82,18 @@ public ${aggregate.name}ViewModel view(String id, HttpRequest httpRequest) {
 return adapter.getView(id, httpRequest);
 }
 
+<#list asked as o>
+@Override
+public boolean ${o[0]}() {
+<#if o[1]?seq_contains("-")>
+return false; // nobody has been given a permission for it in the model
+<#else>
+var who = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+return <#list o[1] as key>permissions.grants(who, "${jstr(key)}")<#sep> || </#sep></#list>;
+</#if>
+}
+
+</#list>
 <#if aggregate.behavioural!false>
 /** ${javaComment(aggregate.name)} changes through its operations, not by editing its fields. */
 @Override
