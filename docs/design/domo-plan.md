@@ -2,7 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 4b, requisitos y trazabilidad: primero su nota de diseño.
+> **Siguiente paso:** pieza 4b, primera PR (AF y requisitos), con su nota ya aprobada:
+> [functional-analysis-and-hla.md](functional-analysis-and-hla.md).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -42,10 +43,10 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   usan varios contextos.
 - [x] 4. **Escenarios enlazados**: Given/When/Then por id, sobre los `scenarios` que ya existen. El
   texto libre sigue valiendo. `modux:validate` avisa si hablan de un campo o un valor que no existe.
-- [ ] 4b. ◆ **Requisitos, trazabilidad y matriz de relaciones** (de Enterprise Architect). Hoy un
-  requisito es solo un dibujo de ArchiMate. Requisito → caso de uso → escenario → test, y una matriz
-  que diga cuáles no cubre nadie y cuáles pasan sus tests. La matriz sirve para dos tipos de elemento
-  cualesquiera, con los huecos a la vista.
+- [ ] 4b. ◆ **Análisis funcional, requisitos y HLA, con trazabilidad.** Introducir un AF con sus
+  requisitos funcionales, los no funcionales y sus casos de uso; ver con qué se resuelve cada uno y si
+  está probado; definir HLA sobre las vistas ya hechas; y una matriz con los huecos a la vista. Nota:
+  [functional-analysis-and-hla.md](functional-analysis-and-hla.md). Son cinco PR.
 
 ## Fase 2. Descubrimiento
 
