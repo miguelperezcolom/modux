@@ -142,3 +142,12 @@ The document says so when a view has no image, or when what it shows has been ad
 does not notice other changes, such as a new relation: save the view again after those.
 
 `modux:validate` warns about a view that is not there.
+
+## The matrix
+
+**Matrix**, in the editor's toolbar, puts one type against another: requirements × use cases, use cases × domain
+events, or any two you choose. A mark is a relation, whichever of the two says it; choosing one goes to the element that
+says it. The rows and columns with nothing are highlighted: a requirement no use case resolves, an event nobody emits.
+
+A use case counts as related to the event emitted by an operation it calls. The matrix is only to be read: change the
+relations in the elements or on the canvas.
