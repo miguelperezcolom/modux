@@ -15,6 +15,7 @@
 #   see the value (fewer: the walk checks less than it did, and fails)
 #   RR_ALL=1   restrict each aggregate in turn (default: the first one another aggregate refers to)
 #   RR_TARGET  the id of the aggregate to restrict
+#   RR_PART=2/4  only the second part of four: every aggregate falls in exactly one
 #   RR_SERVICES  only these services (names, space-separated)
 #   MODUX_JAR  the generator's executable jar (default: the newest one built)
 #   PYTHON     a Python with PyYAML (default python3)
@@ -36,6 +37,9 @@ MODUX_AUTH_SECRET=$(openssl rand -hex 32); MODUX_BUS_SECRET=$(openssl rand -hex 
 MODUX_USER_LECTOR_PASSWORD=$(openssl rand -hex 12); MODUX_USER_OTRO_PASSWORD=$(openssl rand -hex 12)
 export MODUX_AUTH_SECRET MODUX_BUS_SECRET MODUX_USER_LECTOR_PASSWORD MODUX_USER_OTRO_PASSWORD
 failed=0
+n=0; part=${RR_PART:-1/1}
+[[ $part =~ ^([1-9][0-9]*)/([1-9][0-9]*)$ ]] && [ "${BASH_REMATCH[1]}" -le "${BASH_REMATCH[2]}" ] || { echo "RR_PART is k/n, such as 2/4: $part" >&2; exit 1; }
+mine=$((BASH_REMATCH[1] - 1)); parts=${BASH_REMATCH[2]}
 
 for example in "$@"; do
  name=$(basename "$(dirname "$example")"); [ -d "$example" ] && name=$(basename "$example")
@@ -44,6 +48,7 @@ for example in "$@"; do
  [ "${RR_ALL:-0}" = 1 ] || targets=$(echo "$targets" | head -1)
  [ -n "${RR_TARGET:-}" ] && targets=$RR_TARGET
  for target in $targets; do
+  n=$((n + 1)); [ $(((n - 1) % parts)) = $mine ] || continue
   W="$WORK/$name-$target"; rm -rf "$W"; mkdir -p "$W"
   echo "==> $name, $target restricted"
   "$PY" "$HERE/restricted_rows.py" prepare "$example" "$W/model.yaml" "$target" || { failed=1; continue; }

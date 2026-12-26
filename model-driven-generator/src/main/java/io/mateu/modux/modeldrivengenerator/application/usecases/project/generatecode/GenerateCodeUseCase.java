@@ -8456,7 +8456,7 @@ public class GenerateCodeUseCase {
     }
 
     /** The button caption Mateu shows for a use case: its name humanized (camelCase → spaces). */
-    private String humanizeUcName(String name) {
+    static String humanizeUcName(String name) {
         if (name == null || name.isBlank()) return name;
         var spaced = name.replaceAll("([a-záéíóúñ0-9])([A-ZÁÉÍÓÚÑ])", "$1 $2");
         return spaced.substring(0, 1).toUpperCase() + spaced.substring(1);
