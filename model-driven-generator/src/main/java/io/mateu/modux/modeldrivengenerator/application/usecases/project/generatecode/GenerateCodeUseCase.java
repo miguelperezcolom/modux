@@ -432,6 +432,7 @@ public class GenerateCodeUseCase {
         // only, and pointless while the project has nothing to deploy)
         if (!command.sourceOnly() && !services.isEmpty()) {
             generateCatalog(project, services);
+            generateGlossary(project);
             generateDockerCompose(project);
             generateBatonCatalogue(project, services);
             generateTestDoubles(project, services);
@@ -7587,15 +7588,28 @@ public class GenerateCodeUseCase {
         return project.name().toLowerCase().replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "") + "-catalog";
     }
 
-    /** The IDP catalogue (docs/design/idp-catalog.md): services, aggregates, workflows and the dependency graph. */
-    private io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalog systemCatalog(
-            ProjectEntity project, List<ServiceEntity> services,
-            io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory inventory) {
-        var lookup = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder.Lookup() {
+    /** The language of the system ({@code docs/glossary.md}): the words of all its contexts, also when one view is generated. */
+    private void generateGlossary(ProjectEntity project) {
+        var glossary = new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.Glossary(catalogLookup(project))
+                .markdown(project.name(), projectContexts(project));
+        if (glossary == null) return;
+        createDir(project.outputPath(), "docs");
+        createFile(project.outputPath(), Map.of("definition", glossary), "workflow-definition-json.ftl", "docs/glossary.md");
+    }
+
+    private io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder.Lookup catalogLookup(ProjectEntity project) {
+        return new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogBuilder.Lookup() {
             @Override public <T> java.util.Optional<T> byId(String id, Class<T> type) { return repository.findById(id, type); }
             @Override public <T> List<T> all(Class<T> type) { return repository.findAllOfType(type); }
             @Override public boolean inProject(String projectId) { return GenerateCodeUseCase.this.inProject(projectId, project); }
         };
+    }
+
+    /** The IDP catalogue (docs/design/idp-catalog.md): services, aggregates, workflows and the dependency graph. */
+    private io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalog systemCatalog(
+            ProjectEntity project, List<ServiceEntity> services,
+            io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Inventory inventory) {
+        var lookup = catalogLookup(project);
         var workflows = repository.findAllOfType(WorkflowEntity.class).stream()
                 .filter(w -> inScope(w.id()) && inProject(w.projectId(), project)).toList();
         List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding> findings;

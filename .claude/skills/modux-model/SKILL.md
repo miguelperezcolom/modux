@@ -393,6 +393,9 @@ good as the model: give services an `owner` and a `description`, aggregates and 
 `description`, invariant conditions an `errorMessage`, and personal-data fields their
 `piiClassification` (`PII` or `SENSITIVE`) — the catalogue shows them, and shows the gaps empty.
 
+The same descriptions are the definitions of `docs/glossary.md`, per bounded context. Write what the word
+means in that context, not what the element does technically.
+
 ## Conventions that keep diffs small
 
 - **File names come from ids**, sanitized (`[^A-Za-z0-9._-]` → `_`). Two ids differing only by
