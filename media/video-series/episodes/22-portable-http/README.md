@@ -1,6 +1,6 @@
 # Episode 22 · One HTTP contract on six runtimes
 
-This episode demonstrates the experimental public POST profiles from [PR #255](https://github.com/miguelperezcolom/modux/pull/255). Its narrations use the series voices in English and Spanish. Both cuts show the same English visuals.
+This episode demonstrates the experimental public POST profiles. Its narrations use the series voices in English and Spanish. Both cuts show the same English visuals.
 
 ## Reproduce the recording
 

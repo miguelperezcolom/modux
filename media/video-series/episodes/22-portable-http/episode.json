@@ -13,7 +13,7 @@
       "id": "open",
       "kind": "title",
       "title": "One HTTP contract<br>Six runtimes",
-      "subtitle": "Experimental portable services · modux #255",
+      "subtitle": "Experimental portable services",
       "narration": {
         "en": "Can a single space change the answer you get from an API? Let's send the same request to six different servers.",
         "es": "¿Puede un solo espacio cambiar la respuesta de una API? Vamos a enviar la misma petición a seis servidores distintos."
@@ -33,8 +33,8 @@
         {"n":"06","t":"Fastify","d":"typescript-fastify"}
       ],
       "narration": {
-        "en": "This experimental branch of modux lets you choose a runtime for each service. Two profiles use Java. The other four use C sharp, Rust, Python and TypeScript.",
-        "es": "Esta rama experimental de modux permite elegir cómo ejecutar cada servicio. Dos perfiles usan Java. Los otros cuatro usan C sharp, Rust, Python y TypeScript."
+        "en": "With its experimental profiles, modux lets you choose a runtime for each service. Two profiles use Java. The other four use C sharp, Rust, Python and TypeScript.",
+        "es": "Con sus perfiles experimentales, modux permite elegir cómo ejecutar cada servicio. Dos perfiles usan Java. Los otros cuatro usan C sharp, Rust, Python y TypeScript."
       }
     },
     {
@@ -160,7 +160,7 @@
       "id":"close",
       "kind":"close",
       "title":"Try the portable sample",
-      "lines":["sample/portable/README.md","Experimental branch · pull request #255"],
+      "lines":["sample/portable/README.md","Experimental profiles"],
       "narration": {
         "en":"This experiment covers public operations with simple fields. To try it yourself, open the portable sample in the pull request and choose your first profile.",
         "es":"El experimento cubre operaciones públicas con campos sencillos. Para probarlo, abre el ejemplo de servicios portátiles en la propuesta de cambios y elige tu primer perfil."
