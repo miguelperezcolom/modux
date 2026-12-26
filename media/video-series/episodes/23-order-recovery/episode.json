@@ -319,14 +319,14 @@
     {
       "id": "close",
       "kind": "close",
-      "title": "Try it on the example branch",
+      "title": "Try the example",
       "lines": [
         "sample/portable/orders/README.md",
         "Experimental · shared PostgreSQL transaction"
       ],
       "narration": {
-        "en": "You can run the sample from this branch. The database logic belongs to the example. Testing delivery through a real message broker is a separate step.",
-        "es": "Puedes ejecutar el ejemplo desde esta rama. La lógica de base de datos forma parte del ejemplo. Queda por probar la entrega a través de un intermediario de mensajes real."
+        "en": "You can run the sample from the repository. The database logic belongs to the example. Testing delivery through a real message broker is a separate step.",
+        "es": "Puedes ejecutar el ejemplo desde el repositorio. La lógica de base de datos forma parte del ejemplo. Queda por probar la entrega a través de un intermediario de mensajes real."
       }
     }
   ]
