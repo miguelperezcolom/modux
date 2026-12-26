@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedCon
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RequirementEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -30,6 +31,7 @@ import java.util.Set;
  *       marked as one (property {@code modux} = {@code external});</li>
  *   <li>an <b>ApplicationEvent</b> a component triggers, flows to or realizes becomes a domain event
  *       of that context;</li>
+ *   <li>a <b>Requirement</b> becomes a requirement;</li>
  *   <li>everything else (actors, nodes, data objects, motivation…) is kept as an ArchiMate element,
  *       drawn and related but generating no code; every relationship becomes an ArchiMate relation.</li>
  * </ul>
@@ -103,7 +105,14 @@ public class ImportArchimateUseCase {
                 events++;
             } else {
                 var id = "am-" + slug(e.id());
-                repository.save(new ArchimateElementEntity(id, e.name(), e.concept(), e.documentation(), projectId));
+                var requirement = repository.findById(id, RequirementEntity.class);
+                if (requirement.isPresent() || "Requirement".equals(e.concept()) && repository.findById(id, ArchimateElementEntity.class).isEmpty()) {
+                    // what was said of it in modux since is kept; one imported when it was only a drawing stays one
+                    repository.save(requirement.map(RequirementEntity::toBuilder).orElseGet(() -> RequirementEntity.builder().id(id).projectId(projectId))
+                            .name(e.name()).description(or(e.documentation(), requirement.map(RequirementEntity::description).orElse(null))).build());
+                } else {
+                    repository.save(new ArchimateElementEntity(id, e.name(), e.concept(), e.documentation(), projectId));
+                }
                 idMap.put(e.id(), id);
                 others++;
             }

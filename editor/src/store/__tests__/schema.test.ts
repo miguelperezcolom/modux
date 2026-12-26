@@ -124,6 +124,7 @@ describe('references', () => {
         "NoteEntity.targetIds",
         "ProjectEnvironmentConfigEntity.iamClientId",
         "ProxyOperationRouteEntity.targetSiteId",
+        "RequirementEntity.resolvedByIds",
         "UiShellEntity.cdnSiteId",
         "ViewEntity.memberIds",
         "ViewEntity.seedId",

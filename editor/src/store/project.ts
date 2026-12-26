@@ -47,7 +47,7 @@ export function projectedTypes(): string[] {
   return [
     'projects', 'services', 'modules', 'boundedContexts', 'aggregates', 'entities',
     'valueObjects', 'useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
-    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'roles', 'externalSystems', 'systems', 'cdcs',
+    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'roles', 'externalSystems', 'systems', 'cdcs',
     'notes', 'areas', 'urls', 'views', 'apis', 'proxyApis', 'queryServices', 'projections',
     'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables', 'featureSwitches',
     ...UI_PROJECTED_TYPES,
@@ -166,6 +166,14 @@ export function project(store: ModelStore): ModuxModel {
       name: name(c),
       boundedContextId: str(c.boundedContextId),
       fields: (Array.isArray(c.fields) ? (c.fields as Element[]) : []).map((f) => ({ id: f.id, name: name(f), type: str(f.type) })),
+    })),
+    requirements: store.all('requirements').map((r) => ({
+      id: r.id, name: name(r), code: str(r.code), kind: r.kind === 'NON_FUNCTIONAL' ? 'NON_FUNCTIONAL' as const : 'FUNCTIONAL' as const,
+      category: str(r.category), criterion: str(r.criterion), resolvedByIds: asList(r.resolvedByIds), evidence: str(r.evidence),
+    })),
+    functionalAnalyses: store.all('functionalAnalyses').map((a) => ({
+      id: a.id, name: name(a), objective: str(a.objective), outOfScope: str(a.outOfScope), source: str(a.source),
+      requirementIds: asList(a.requirementIds), useCaseIds: asList(a.useCaseIds),
     })),
     archimateElements: store.all('archimateElements').map((e) => ({
       id: e.id,
