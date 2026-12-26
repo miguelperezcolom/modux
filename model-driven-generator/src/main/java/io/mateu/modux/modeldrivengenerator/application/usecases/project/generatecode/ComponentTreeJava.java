@@ -311,8 +311,7 @@ public final class ComponentTreeJava {
             case "breadcrumbs" -> use("Breadcrumbs") + ".builder().currentItemText(" + q(or(n.title(), t("Aquí", "Here"))) +
                     ").breadcrumbs(" + listOf(List.of("new " + use("Breadcrumb") + "(" + q(t("Inicio", "Home")) + ", \"/\")")) + ").build()";
             // ---- interaction leaves ----
-            case "button" -> actionButton(or(n.label(), t("Botón", "Button")), n.useCaseId(), n.mappingId(), null);
-            case "fab" -> actionButton("+", n.useCaseId(), n.mappingId(), "border-radius:50%;width:48px;height:48px;font-size:20px");
+            case "button", "fab" -> actionButton(n);
             case "filterBar" -> use("HorizontalLayout") + ".builder().spacing(true).content(" +
                     listOf(List.of(button(t("Estado ▾", "Status ▾")), button(t("Fecha ▾", "Date ▾")), button(t("Tipo ▾", "Type ▾")))) + ").build()";
             case "menuBar" -> use("HorizontalLayout") + ".builder().spacing(true).content(" +
@@ -360,8 +359,21 @@ public final class ComponentTreeJava {
                 ".build()";
     }
 
-    private String actionButton(String label, String useCaseId, String mappingId, String style) {
-        var actionId = wireAction(useCaseId, mappingId);
+    /** Give the control a visible action name even when the designer left its caption empty. */
+    private String actionButton(UiComponentNodeEntity node) {
+        var actionId = wireAction(node.useCaseId(), node.mappingId());
+        var floating = "fab".equals(node.kind());
+        var label = node.label();
+        if (label == null || label.isBlank()) {
+            if (actionId != null) {
+                var action = actionWirings.get(actionId).useCase();
+                label = or(action.title(), GenerateCodeUseCase.humanizeUcName(action.name()));
+            } else {
+                label = floating ? t("Acción", "Action") : t("Botón", "Button");
+            }
+        }
+        // Keep the touch target while letting the caption grow and wrap at higher zoom.
+        var style = floating ? "border-radius:1.5rem;min-width:48px;min-height:48px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere" : null;
         return use("Button") + ".builder().label(" + q(label) + ")" +
                 (actionId == null ? "" : ".actionId(" + q(actionId) + ")") +
                 (style == null ? "" : ".style(" + q(style) + ")") + ".build()";
