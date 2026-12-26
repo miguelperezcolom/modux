@@ -79,6 +79,7 @@ public class ModelLintService {
         findings.addAll(ContentRules.check(repository.allElements()));
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
+        findings.addAll(RequirementRules.check(repository.allElements()));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));
         findings.addAll(SearchRules.check(repository.allElements()));
         findings.addAll(AggregationRules.check(repository.allElements()));
@@ -89,6 +90,8 @@ public class ModelLintService {
         for (var rule : LintRules.all()) {
             findings.addAll(rule.apply(snapshot));
         }
+        var analysed = RequirementRules.analysed(repository.allElements());
+        findings.removeIf(f -> "orphan-use-case".equals(f.ruleId()) && analysed.contains(f.elementId()));
 
         // 3. fields nothing gives a value to, resolved as the generator does. Last: it derives the
         // flows and the sugar into the store and takes them out again

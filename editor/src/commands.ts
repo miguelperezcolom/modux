@@ -933,6 +933,8 @@ export type ModuxCommand =
       id: string;
       name?: string;
     }
+  /** An ArchiMate element drawn as a requirement becomes one: same id, so the views and relations that have it keep it. */
+  | { kind: 'make-requirement'; id: string }
   | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
   | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
   | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }

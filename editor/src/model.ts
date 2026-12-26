@@ -86,6 +86,31 @@ export interface ScenarioRef {
   result?: Record<string, string>;
 }
 
+export interface RequirementRef {
+  id: string;
+  name: string;
+  /** What the business calls it (RF-07). */
+  code?: string;
+  kind: 'FUNCTIONAL' | 'NON_FUNCTIONAL';
+  category?: string;
+  /** How it is known to be met, with its figures. */
+  criterion?: string;
+  /** The elements that resolve it. */
+  resolvedByIds: string[];
+  /** Where the proof is, when it is not a test of the system. */
+  evidence?: string;
+}
+
+export interface FunctionalAnalysisRef {
+  id: string;
+  name: string;
+  objective?: string;
+  outOfScope?: string;
+  source?: string;
+  requirementIds: string[];
+  useCaseIds: string[];
+}
+
 export interface DomainEventRef {
   id: string;
   name: string;
@@ -1121,6 +1146,10 @@ export interface ModuxModel {
     pageIds?: string[];
     actorIds?: string[];
   }[];
+  /** What the system has to do, or how well: drawn as ArchiMate requirements, generating no code. */
+  requirements?: RequirementRef[];
+  /** Functional analyses: what is asked for, apart from how it is built. */
+  functionalAnalyses?: FunctionalAnalysisRef[];
   /**
    * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
    * process…): documentation only, drawn as `am:<concept>`, generating no code.

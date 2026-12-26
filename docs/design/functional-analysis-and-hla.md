@@ -1,6 +1,6 @@
 # Del análisis funcional al HLA: requisitos y trazabilidad
 
-> **Estado: aprobada el 2026-12-26**, sin empezar. Pieza 4b de [domo-plan.md](domo-plan.md).
+> **Estado: aprobada el 2026-12-26.** Hecha la PR 1 de 5 (AF y requisitos). Pieza 4b de [domo-plan.md](domo-plan.md).
 > Miguel dejó las cuatro decisiones del final a criterio de quien la escribió: valen las propuestas.
 
 ## Qué debe poder hacerse
@@ -99,7 +99,7 @@ Un enlace es una promesa. Un escenario que pasa es una prueba. No se mezclan:
 
 ## Qué sale
 
-- **`docs/af/<nombre>.md`**: el AF, con su **matriz de trazabilidad**: cada requisito, con qué se resuelve,
+- **`docs/af/<nombre>.md`**, con `mvn modux:af` (no con `generate`: un AF existe antes que el código): el AF, con su **matriz de trazabilidad**: cada requisito, con qué se resuelve,
   qué escenarios lo prueban y su estado. Lo que falta va primero.
 - **`docs/hla/<nombre>.md`**: un documento por HLA. Primero lo que solo sabe una persona (resumen, vistas
   elegidas y comentadas, decisiones); después, una tabla de **cómo se resuelve cada requisito** del AF; y

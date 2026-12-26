@@ -14,6 +14,7 @@ import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
 import './all-fields.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
+import { analysisPanel } from './requirements-panel.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
@@ -241,6 +242,7 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   model: (id, name) => ({ kind: 'add-model', id, name }),
   transformation: (id, name) => ({ kind: 'add-transformation', id, name }),
   'feature-switch': (id, name) => ({ kind: 'add-feature-switch', id, name }),
+  'am:Requirement': (id, name) => ({ kind: 'add-element', type: 'requirements', id, name }),
   'code-table': (id, name) => ({ kind: 'add-code-table', id, name }),
   service: (id, name) => ({ kind: 'add-domain-service', id, name }),
   url: (id, name) => ({ kind: 'add-url', id, name }),
@@ -1384,18 +1386,25 @@ export class ArchiShell extends LitElement {
     const q = this.treeQuery.trim().toLowerCase();
     const here = new Set(this.view.members.map((x) => x.id));
     const entries = catalogEntries(this.model!).filter((e) => !q || e.label.toLowerCase().includes(q));
-    return html`${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
+    return html`${this.renderAnalyses(q)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
       const items = entries.filter((e) => kindLayer(e.kind) === fk).sort((a, b) => a.label.localeCompare(b.label));
       if (!items.length) return nothing;
       const shown = items.filter((e) => here.has(e.id)).length;
       return this.folder(fk, layerName(fk), items.map((e) => this.catalogRow(e, here.has(e.id))), `${shown}/${items.length}`);
     })}${this.renderOtherElements(q)}${this.renderTreeRelations(q)}`;
   }
+  /** What is asked for goes before what is designed. */
+  private renderAnalyses(q: string) {
+    const found = (this.model!.functionalAnalyses ?? []).filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    return found.length ? this.folder('analyses', t('archi.tree.analyses'), found.map((a) => html`
+      <div class="row child ${this.selectedId === a.id ? 'sel' : ''}" data-id=${a.id} title=${a.name} @click=${() => this.select(a.id)}>
+        <span class="twisty"></span><span class="lbl">${a.name}</span></div>`), found.length) : nothing;
+  }
   /** What the model has and no view draws (mappings, rules, scenarios, projects…), by type. */
   private renderOtherElements(q: string) {
     if (!this.store) return nothing;
     const drawn = this.catalogById();
-    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations'
+    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses'
       && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
     if (!others.length) return nothing;
     return this.folder('others', t('archi.tree.others'), others.map((x) => html`
@@ -1410,7 +1419,7 @@ export class ArchiShell extends LitElement {
     const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
     this.cmd({ kind: 'add-element', type, id, name });
     this.treeQuery = '';
-    this.tab = 'all';
+    this.tab = type === 'functionalAnalyses' || type === 'requirements' ? 'main' : 'all';
     this.select(id);
   };
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {
@@ -1875,6 +1884,10 @@ export class ArchiShell extends LitElement {
       </div>`;
     }
     if (id?.startsWith('mapping:')) return html`<div class="form">${mappingPanel(this.propsHost(), id.slice(8))}</div>`;
+    const analysis = m.functionalAnalyses?.find((a) => a.id === id);
+    if (analysis) return html`<div class="form"><label>${t('archi.props.name')}</label><input .value=${analysis.name}
+      @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'functionalAnalyses', id: analysis.id, path: ['name'], value: (e.target as HTMLInputElement).value })} />
+      ${analysisPanel(this.propsHost(), analysis)}</div>`;
     // no panel of its own: everything it has
     if (id && this.stored(id)) return this.renderAllFields();
     return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
