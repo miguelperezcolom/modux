@@ -12,11 +12,18 @@ import { allUseCases } from './page-content.js';
 const value = (e: Event) => (e.target as HTMLInputElement).value;
 const quiet = (e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter' && !(e.target instanceof HTMLTextAreaElement)) (e.target as HTMLElement).blur(); };
 
-/** What resolves a requirement: what it says, and what is drawn as realizing it. */
-export const resolversOf = (m: ModuxModel, r: RequirementRef): { said: string[]; drawn: string[] } => ({
-  said: r.resolvedByIds,
-  drawn: (m.archimateRelations ?? []).filter((x) => x.type === 'realization' && x.targetId === r.id && !r.resolvedByIds.includes(x.sourceId)).map((x) => x.sourceId),
-});
+export const requirementTitle = (r: RequirementRef): string => (r.code ? `${r.code} · ${r.name}` : r.name);
+
+/** The use cases with a scenario that proves it, and those scenarios. */
+const proofsOf = (m: ModuxModel, r: RequirementRef) => allUseCases(m).flatMap((u) =>
+  (u.scenarios ?? []).filter((s) => s.requirementIds?.includes(r.id)).map((s) => ({ useCaseId: u.id, name: `${u.name}: ${s.name ?? s.id}` })));
+
+/** What resolves a requirement: what it says, what is drawn as realizing it, and the use cases that prove it. */
+export const resolversOf = (m: ModuxModel, r: RequirementRef): { said: string[]; drawn: string[]; proving: string[] } => {
+  const said = r.resolvedByIds;
+  const drawn = (m.archimateRelations ?? []).filter((x) => x.type === 'realization' && x.targetId === r.id && !said.includes(x.sourceId)).map((x) => x.sourceId);
+  return { said, drawn, proving: [...new Set(proofsOf(m, r).map((p) => p.useCaseId))].filter((id) => !said.includes(id) && !drawn.includes(id)) };
+};
 
 /** Chooses an element by writing part of its name. */
 const chooser = (id: string, label: string, list: { id: string; label: string }[], choose: (id: string) => void) => html`
@@ -34,7 +41,7 @@ export function requirementPanel({ model: m, run, select }: PropsHost, r: Requir
   const set = (field: string) => (e: Event) => run({ kind: 'set-element-field', type: 'requirements', id: r.id, path: [field], value: value(e).trim() || undefined });
   const text = (field: 'code' | 'category' | 'criterion' | 'evidence', placeholder: string) => html`<label>${t(`archi.req.${field}`)}</label>
     <input aria-label=${t(`archi.req.${field}`)} .value=${r[field] ?? ''} placeholder=${placeholder} @keydown=${quiet} @change=${set(field)} />`;
-  const { said, drawn } = resolversOf(m, r);
+  const { said, drawn, proving } = resolversOf(m, r), proofs = proofsOf(m, r);
   const catalog = catalogEntries(m), label = (id: string) => catalog.find((c) => c.id === id)?.label ?? id;
   const others = told(catalog.filter((c) => c.id !== r.id && !said.includes(c.id) && !['note', 'area', 'model-field'].includes(c.kind) && c.renameType !== 'requirement'));
   return html`${text('code', 'RF-07')}
@@ -47,8 +54,12 @@ export function requirementPanel({ model: m, run, select }: PropsHost, r: Requir
     ${said.map((id) => html`<div class="rowx fact"><button class="ro" style="text-align:left" @click=${() => select(id)}>${label(id)}</button>
       <button title=${t('archi.scenario.remove', { name: label(id) })} @click=${() => run({ kind: 'remove-reference', type: 'requirements', id: r.id, field: 'resolvedByIds', value: id })}>✕</button></div>`)}
     ${drawn.map((id) => html`<div class="rowx fact"><button class="ro" style="text-align:left" @click=${() => select(id)}>${label(id)}</button><span class="kind">${t('archi.req.drawn')}</span></div>`)}
-    ${said.length + drawn.length ? nothing : html`<div class="hintx">${t('archi.req.unresolved')}</div>`}
-    ${chooser(`resolvers-${r.id}`, t('archi.req.addResolver'), others, (id) => run({ kind: 'add-reference', type: 'requirements', id: r.id, field: 'resolvedByIds', value: id }))}`;
+    ${proving.map((id) => html`<div class="rowx fact"><button class="ro" style="text-align:left" @click=${() => select(id)}>${label(id)}</button><span class="kind">${t('archi.req.byScenario')}</span></div>`)}
+    ${said.length + drawn.length + proving.length ? nothing : html`<div class="hintx">${t('archi.req.unresolved')}</div>`}
+    ${chooser(`resolvers-${r.id}`, t('archi.req.addResolver'), others, (id) => run({ kind: 'add-reference', type: 'requirements', id: r.id, field: 'resolvedByIds', value: id }))}
+    <div class="sec"><span>${t('archi.req.provenBy')}</span></div>
+    ${proofs.map((p) => html`<button class="ro" style="text-align:left;grid-column:1/-1" @click=${() => select(p.useCaseId)}>${p.name}</button>`)}
+    <div class="hintx">${t(proofs.length ? 'archi.req.provenHint' : 'archi.req.unproven')}</div>`;
 }
 
 export function analysisPanel({ model: m, run, select }: PropsHost, a: FunctionalAnalysisRef): TemplateResult {
@@ -72,18 +83,17 @@ export function analysisPanel({ model: m, run, select }: PropsHost, a: Functiona
       <span class="kind">${note}</span><button title=${t('archi.af.takeOut', { name })} @click=${() => refer(field, id, 'remove-reference')}>✕</button></div>`;
   });
   const free = (list: { id: string; name: string }[], taken: string[]) => told(list.filter((x) => !taken.includes(x.id)).map((x) => ({ id: x.id, label: x.name })));
-  const title = (r: RequirementRef) => (r.code ? `${r.code} · ${r.name}` : r.name);
   return html`${prose('objective')}${prose('outOfScope')}${prose('source')}
     <div class="sec"><span>${t('archi.af.requirements')}</span></div>
     ${rows(a.requirementIds, 'requirementIds', (id) => {
       const r = requirements.find((x) => x.id === id);
       if (!r) return { name: id, note: '' };
-      const { said, drawn } = resolversOf(m, r), n = said.length + drawn.length;
-      return { name: title(r), note: `${t(`archi.req.${r.kind}`)} · ${n ? t('archi.af.resolvedBy', { n }) : t('archi.af.unresolved')}` };
+      const { said, drawn, proving } = resolversOf(m, r), n = said.length + drawn.length + proving.length;
+      return { name: requirementTitle(r), note: `${t(`archi.req.${r.kind}`)} · ${n ? t('archi.af.resolvedBy', { n }) : t('archi.af.unresolved')}` };
     })}
     ${adder(t('archi.af.newRequirement'), create('requirements', 'requirementIds', 'req'))}
-    ${free(requirements.map((r) => ({ id: r.id, name: title(r) })), a.requirementIds).length
-      ? chooser(`reqs-${a.id}`, t('archi.af.addRequirement'), free(requirements.map((r) => ({ id: r.id, name: title(r) })), a.requirementIds), (id) => refer('requirementIds', id)) : nothing}
+    ${free(requirements.map((r) => ({ id: r.id, name: requirementTitle(r) })), a.requirementIds).length
+      ? chooser(`reqs-${a.id}`, t('archi.af.addRequirement'), free(requirements.map((r) => ({ id: r.id, name: requirementTitle(r) })), a.requirementIds), (id) => refer('requirementIds', id)) : nothing}
     <div class="sec"><span>${t('archi.af.useCases')}</span></div>
     ${rows(a.useCaseIds, 'useCaseIds', (id) => ({
       name: useCases.find((u) => u.id === id)?.name ?? id,

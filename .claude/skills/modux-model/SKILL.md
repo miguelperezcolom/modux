@@ -59,6 +59,8 @@ own words, `criterion` with its figures. When reading a newer version, match by 
 - Never invent a requirement, a figure or a criterion the document does not give: leave it out and say so.
 - Its use cases are `useCases` with `name` and `description`, in no bounded context until they are designed.
 - `resolvedByIds` is for what is designed: any elements. Fill it when designing, not when reading.
+- A scenario of a use case proves requirements with `requirementIds`. Name only those its test really checks;
+  the state (`Proven`, `Fails`…) is worked out by `modux:af` from the last `modux:test-report`.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 
 ### Describing what modux does not build

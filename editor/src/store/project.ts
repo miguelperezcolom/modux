@@ -340,6 +340,7 @@ function useCase(uc: Element): UseCaseRef {
     })),
     scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({
       id: s.id, name: str(s.name), text: str(s.text), given: facts(s.given), when: values(s.when), then: facts(s.then), result: values(s.result),
+      ...(asList(s.requirementIds).length ? { requirementIds: asList(s.requirementIds) } : {}),
     })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),

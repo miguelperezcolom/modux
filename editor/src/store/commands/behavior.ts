@@ -250,7 +250,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     if ('name' in command) patch.name = String(command.name ?? '').trim() || null;
     if ('text' in command) patch.text = String(command.text ?? '').trim() || null;
     // what is left empty is not written
-    for (const part of ['given', 'when', 'then', 'result'] as const)
+    for (const part of ['given', 'when', 'then', 'result', 'requirementIds'] as const)
       if (part in command) patch[part] = Object.keys((command[part] as object | undefined) ?? {}).length ? command[part] : null;
     store.patch('useCases', useCase.id, {
       scenarios: scenarios.some((s) => s.id === id) ? scenarios.map((s) => (s.id === id ? { ...s, ...patch } : s)) : [...scenarios, { id, ...patch }],

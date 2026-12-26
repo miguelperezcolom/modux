@@ -50,7 +50,40 @@ Choose a requirement to say its code, its kind and what resolves it.
 Requirements are drawn as in ArchiMate. One that was only a drawing becomes one of these with **Make it a
 requirement**, and stays in its views. Those imported from Archi with `modux:import-archimate` already are.
 
+In a scenario of a use case, **Proves** says which requirements it proves.
+
 **Where it is used**, in any element, shows the requirements it resolves.
+
+## Proving a requirement
+
+A [scenario](/manual/tests/) says which requirements it proves:
+
+```yaml
+useCases:
+  - id: uc-pay
+    name: Pay order
+    scenarios:
+      - id: twice
+        name: It is not paid twice
+        text: Paying an order that is already paid is refused.
+        requirementIds: [req-once]
+```
+
+Its use case then counts as resolving the requirement, with no need to repeat it in `resolvedByIds`.
+
+The state of a requirement is worked out. Nobody can write it:
+
+| State | What it means |
+|---|---|
+| **Fails** | The test of one of its scenarios fails |
+| **Unresolved** | Nothing resolves it |
+| **Pending** | One of its scenarios is not written, or has not run since the code last changed |
+| **Designed** | Something resolves it, and no scenario proves it |
+| **With evidence** | No scenario proves it, and somebody linked a proof made outside |
+| **Proven** | The tests of all its scenarios pass |
+
+modux does not notice that the words of a scenario changed after its test was written: review that test
+with the change.
 
 ## From a document
 
@@ -60,14 +93,14 @@ the pull request. Requirements are recognised by their `code` when the document 
 ## The document
 
 ```bash
+mvn modux:test-report   # runs the tests; leave it out while there is no code
 mvn modux:af
 ```
 
 It writes one document per analysis in `docs/af/`, in the language of the project, with a **traceability
-matrix**: each requirement and what resolves it, with the unresolved first. It needs no design and generates
+matrix**: each requirement, its state, what resolves it and the scenarios that prove it, with what needs
+attention first. `modux:af` does not run the tests: it reads what the last run answered. It needs no design and generates
 no code, so it works from the first day.
-
-What resolves a requirement is what the design says. It does not prove that it works.
 
 ## What is checked
 

@@ -84,7 +84,7 @@ class ScenarioTestsGenerationTest {
     void a_scenario_that_names_elements_reads_as_given_when_then() {
         var useCase = pay(new UseCaseScenarioEntity("s", "Paid", "The usual one.",
                 List.of(new ScenarioFactEntity(null, "order", null, Map.of("status", "OPEN"))), Map.of("orderId", "7"),
-                List.of(new ScenarioFactEntity("paid", null, null, Map.of("total", "10.00"))), Map.of("ok", "true")));
+                List.of(new ScenarioFactEntity("paid", null, null, Map.of("total", "10.00"))), Map.of("ok", "true"), null));
         assertThat(new ScenarioElements(shop(useCase)).text(useCase, useCase.scenarios().getFirst())).isEqualTo("""
                 The usual one.
                 Given Order: status = OPEN
@@ -94,7 +94,7 @@ class ScenarioTestsGenerationTest {
         assertThat(ScenarioRules.check(shop(useCase))).isEmpty();
 
         var refused = pay(new UseCaseScenarioEntity("s", "Twice", null, null, null,
-                List.of(new ScenarioFactEntity(null, null, "once", null)), null));
+                List.of(new ScenarioFactEntity(null, null, "once", null)), null, null));
         assertThat(new ScenarioElements(shop(refused)).text(refused, refused.scenarios().getFirst()))
                 .isEqualTo("When Pay\nThen it is refused by the rule Paid only once");
         assertThat(ScenarioRules.check(shop(refused))).isEmpty();
@@ -105,7 +105,7 @@ class ScenarioTestsGenerationTest {
         var useCase = pay(new UseCaseScenarioEntity("s", "Paid", null,
                 List.of(new ScenarioFactEntity(null, "order", null, Map.of("status", "GONE")), new ScenarioFactEntity(null, null, "once", null)),
                 Map.of("order", "7"),
-                List.of(new ScenarioFactEntity("paid", null, null, Map.of("amount", "10.00")), new ScenarioFactEntity("paid", "order", null, null)), null));
+                List.of(new ScenarioFactEntity("paid", null, null, Map.of("amount", "10.00")), new ScenarioFactEntity("paid", "order", null, null)), null, null));
         assertThat(ScenarioRules.check(shop(useCase))).extracting("message").satisfiesExactlyInAnyOrder(
                 m -> assertThat((String) m).contains("'order'", "receives does not have"),
                 m -> assertThat((String) m).contains("rule in 'given'"),
@@ -151,7 +151,7 @@ class ScenarioTestsGenerationTest {
         repository.loadFrom(model.toAbsolutePath().toString());
         var useCase = repository.findAllOfType(UseCaseEntity.class).getFirst();
         repository.save(useCase.toBuilder().scenarios(List.of(new UseCaseScenarioEntity("s1", "Con nombre", null, null,
-                Map.of("nombre", "Ana"), null, Map.of("saludo", "Hola, Ana")))).build());
+                Map.of("nombre", "Ana"), null, Map.of("saludo", "Hola, Ana"), null))).build());
         repository.loadFrom(model.toAbsolutePath().toString());
         generate(tmp.resolve("out"));
         assertThat(tests(tmp.resolve("out"))).singleElement().satisfies(t -> assertThat(Files.readString(t))

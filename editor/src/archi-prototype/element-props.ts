@@ -9,7 +9,7 @@ import type { ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseR
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
-import { requirementPanel } from './requirements-panel.js';
+import { requirementPanel, requirementTitle } from './requirements-panel.js';
 import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
 export interface PropsHost {
@@ -220,6 +220,22 @@ export function scenariosPanel({ model: m, run }: PropsHost, uc: UseCaseRef): Te
           })}</div>`;
       })}`;
   };
+  const requirements = m.requirements ?? [];
+  const proves = (s: ScenarioRef) => {
+    const now = s.requirementIds ?? [];
+    if (!requirements.length && !now.length) return nothing;
+    const save = (requirementIds: string[]) => set(s.id, { requirementIds });
+    const free = requirements.filter((r) => !now.includes(r.id));
+    return html`<label>${t('archi.scenario.proves')}</label><select aria-label=${t('archi.scenario.proves')} title=${t('archi.scenario.provesHint')} @change=${(e: Event) => {
+        const id = value(e);
+        (e.target as HTMLSelectElement).value = '';
+        if (id) save([...now, id]);
+      }}><option value="">${t('archi.scenario.addRequirement')}</option>${free.map((r) => html`<option value=${r.id}>${requirementTitle(r)}</option>`)}</select>
+      ${now.map((id) => {
+        const r = requirements.find((x) => x.id === id), name = r ? requirementTitle(r) : id;
+        return html`<div class="rowx fact"><div class="ro">${name}</div><button title=${t('archi.scenario.remove', { name })} @click=${() => save(now.filter((x) => x !== id))}>✕</button></div>`;
+      })}`;
+  };
   // the default name is model content: it is persisted, so it is not translated
   return html`<div class="sec"><span>${t('archi.props.scenarios')}</span>
       <button @click=${() => set(`sc-${Date.now()}`, { name: t('archi.default.scenarioN', { n: list.length + 1 }) })}>${t('archi.props.addScenario')}</button></div>
@@ -231,7 +247,8 @@ export function scenariosPanel({ model: m, run }: PropsHost, uc: UseCaseRef): Te
       ${facts(s, 'given')}
       ${uc.inputModelId ? html`<label>${t('archi.scenario.when')}</label>${examples(m, t('archi.scenario.when'), uc.inputModelId, s.when, (when) => set(s.id, { when }))}` : nothing}
       ${facts(s, 'then')}
-      ${uc.outputModelId ? html`<label>${t('archi.scenario.result')}</label>${examples(m, t('archi.scenario.result'), uc.outputModelId, s.result, (result) => set(s.id, { result }))}` : nothing}`)}
+      ${uc.outputModelId ? html`<label>${t('archi.scenario.result')}</label>${examples(m, t('archi.scenario.result'), uc.outputModelId, s.result, (result) => set(s.id, { result }))}` : nothing}
+      ${proves(s)}`)}
     ${list.length ? nothing : html`<div class="hintx">${t('archi.props.noScenarios')}</div>`}`;
 }
 

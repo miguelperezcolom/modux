@@ -1,6 +1,6 @@
 # Del análisis funcional al HLA: requisitos y trazabilidad
 
-> **Estado: aprobada el 2026-12-26.** Hecha la PR 1 de 5 (AF y requisitos). Pieza 4b de [domo-plan.md](domo-plan.md).
+> **Estado: aprobada el 2026-12-26.** Hechas las PR 1 y 2 de 5 (AF y requisitos; prueba). Pieza 4b de [domo-plan.md](domo-plan.md).
 > Miguel dejó las cuatro decisiones del final a criterio de quien la escribió: valen las propuestas.
 
 ## Qué debe poder hacerse
@@ -85,7 +85,9 @@ Un enlace es una promesa. Un escenario que pasa es una prueba. No se mezclan:
 
 - El escenario dice qué requisitos prueba: `requirementIds: [req-single-payment]`. Va en el escenario y no
   en el caso de uso porque uno mismo puede cumplir un requisito y fallar otro.
-- El estado se calcula. Nadie puede escribir «Probado» a mano.
+- El caso de uso de ese escenario cuenta como algo que lo resuelve, sin repetirlo en `resolvedByIds`.
+- El estado se calcula. Nadie puede escribir «Probado» a mano. Sale de la última ejecución de los tests, y si
+  el código ha cambiado desde entonces, no cuenta: queda «Pendiente».
 - «Con evidencia» se enseña siempre como lo que es: la palabra de alguien, no algo que modux haya visto.
 
 ## Cómo se introduce un AF

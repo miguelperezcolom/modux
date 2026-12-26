@@ -32,6 +32,15 @@ it('an analysis gathers new requirements and use cases, and a drawn requirement 
   const useCase = async () => (await system()).useCases.find((u) => u.name === 'PayOrder')!.id;
   await expect.poll(async () => (await system()).requirements.find((r) => r.code === 'RF-07')?.resolvedByIds).toEqual([await useCase()]);
 
+  // a scenario proves it: said in the scenario, seen in the requirement
+  await page.locator('archi-shell .row.child', { hasText: 'PayOrder' }).click();
+  await panel.getByRole('button', { name: '+ scenario' }).click();
+  await panel.getByLabel('Proves', { exact: true }).selectOption({ label: 'RF-07 · An order is paid once' });
+  const scenarios = async () => (await system()).useCases.find((u) => u.name === 'PayOrder')!.scenarios as { requirementIds?: string[] }[];
+  await expect.poll(async () => (await scenarios())[0].requirementIds?.length).toBe(1);
+  await page.locator('archi-shell .row.child', { hasText: 'An order is paid once' }).click();
+  await expect.poll(() => panel.innerText()).toMatch(/Scenarios that prove it[\s\S]*PayOrder: /i);
+
   // the one that was only a drawing keeps its id, and what was drawn as realizing it counts
   await page.locator('archi-shell .row.child[data-id="old"]').click();
   await panel.getByRole('button', { name: 'Make it a requirement' }).click();

@@ -84,6 +84,8 @@ export interface ScenarioRef {
   then?: ScenarioFactRef[];
   /** What it answers. */
   result?: Record<string, string>;
+  /** The requirements it proves. */
+  requirementIds?: string[];
 }
 
 export interface RequirementRef {

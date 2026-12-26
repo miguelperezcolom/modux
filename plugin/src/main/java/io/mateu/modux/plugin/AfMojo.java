@@ -18,12 +18,20 @@ public class AfMojo extends AbstractMojo {
     @Parameter(property = "modux.af.output", defaultValue = "${project.basedir}/docs/af")
     private String output;
 
+    /** The generated system, whose last test run says what is proven. It may not exist yet. */
+    @Parameter(property = "modux.outputPath")
+    private String outputPath;
+
     @Override
     public void execute() throws MojoExecutionException {
         try {
+            var model = ModuxModel.read(ModuxModel.locate(modelPath));
+            var generated = Path.of(outputPath != null && !outputPath.isBlank()
+                    ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize();
+            var outcomes = TestReport.outcomes(model, generated);
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
-                var written = ctx.getBean(GenerateFunctionalAnalysesUseCase.class).writeTo(Path.of(output));
+                var written = ctx.getBean(GenerateFunctionalAnalysesUseCase.class).writeTo(Path.of(output), outcomes);
                 if (written.isEmpty()) getLog().info("Modux: the model has no functional analysis (functionalAnalyses).");
                 written.forEach(file -> getLog().info("Modux: functional analysis written to " + file));
             }
