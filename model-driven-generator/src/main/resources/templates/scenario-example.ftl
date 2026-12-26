@@ -14,8 +14,18 @@ class ${exampleClass} {
             var violations = factory.getValidator().validate(command);
             assertTrue(violations.isEmpty(), violations::toString);
         }
+<#if example.event??>
+        var stream = org.mockito.Mockito.mock(org.springframework.cloud.stream.function.StreamOperations.class);
+        var useCase = new ${usecase.className}UseCase(stream);
+        useCase.handle(command);
+        var sent = org.mockito.ArgumentCaptor.forClass(${project.packageName}.${module.slug}.domain.events.${example.event}Event.class);
+        org.mockito.Mockito.verify(stream).send(org.mockito.ArgumentMatchers.eq("${jstr(example.topic)}"), sent.capture());
+        org.mockito.Mockito.verifyNoMoreInteractions(stream);
+        var result = sent.getValue();
+<#else>
         var useCase = new ${usecase.className}UseCase(<#list example.mappers as mapper>new ${project.packageName}.${module.slug}.application.mappers.${mapper}Mapper()<#sep>, </#sep></#list>);
         var result = useCase.handle(command);
+</#if>
         assertNotNull(result);
 <#list example.assertions as check>
 <#if check.type == "number" || check.type == "money">

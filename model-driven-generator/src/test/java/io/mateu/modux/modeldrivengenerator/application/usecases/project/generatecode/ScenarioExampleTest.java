@@ -5,6 +5,7 @@ import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldValidationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScenarioFactEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -36,6 +37,31 @@ class ScenarioExampleTest {
         assertThat(ScenarioExample.of(scenario, mapping(false), fields, fields)).isPresent();
         var more = new UseCaseScenarioEntity("s", "S", "And notify the buyer", null, answer, null, answer, null);
         assertThat(ScenarioExample.of(more, mapping(false), fields, fields)).isEmpty();
+    }
+
+    @Test
+    void onlyOneDirectEventWithKnownFieldsCanBeCaptured() {
+        var fields = List.of(field(FieldDataType.string, ModelFieldValidationType.NotNull));
+        var input = Map.of("value", "Ana");
+        var fact = new ScenarioFactEntity("sent", null, null, input);
+        var scenario = new UseCaseScenarioEntity("s", "S", null, null, input, List.of(fact), null, null);
+        var step = new java.util.HashMap<String, Object>();
+        step.put("type", "PublishDomainEvent");
+        step.put("domainEvent", Map.of("id", "sent", "className", "NoticeSent"));
+        step.put("topic", "notices.sent");
+        Map<String, Object> useCase = Map.of("needsStreamBridge", true, "steps", List.of(step));
+        assertThat(ScenarioExample.of(scenario, useCase, fields, List.of(), id -> fields).orElseThrow())
+                .containsEntry("event", "NoticeSent").containsEntry("topic", "notices.sent");
+        for (var facts : List.of(List.of(fact, fact), List.of(new ScenarioFactEntity("other", null, null, input)),
+                List.of(new ScenarioFactEntity("sent", null, null, Map.of("typo", "Ana"))))) {
+            var unsupported = new UseCaseScenarioEntity("s", "S", null, null, input, facts, null, null);
+            assertThat(ScenarioExample.of(unsupported, useCase, fields, List.of(), id -> fields)).isEmpty();
+        }
+        for (var key : List.of("onlyIf", "integrationClass")) {
+            step.put(key, "custom");
+            assertThat(ScenarioExample.of(scenario, useCase, fields, List.of(), id -> fields)).isEmpty();
+            step.remove(key);
+        }
     }
 
     @Test

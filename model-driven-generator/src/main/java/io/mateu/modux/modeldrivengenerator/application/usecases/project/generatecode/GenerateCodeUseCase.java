@@ -1963,7 +1963,8 @@ public class GenerateCodeUseCase {
         for (var scenario : useCase.scenarios()) {
             if (scenario.id() == null || scenario.id().isBlank()) continue;
             var key = useCase.id() + "/" + scenario.id();
-            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()));
+            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()),
+                    id -> repository.findById(id, DomainEventEntity.class).map(e -> fieldsOf(payloadModelOf(e))).orElse(List.of()));
             // The marker is the contract with test-report and af. An existing developer test always wins.
             if (example.isPresent() && ScenarioTests.find(testRoot, key).isEmpty()) {
                 var exampleClass = ucClass + "Example" + ++exampleIndex + "Test";
