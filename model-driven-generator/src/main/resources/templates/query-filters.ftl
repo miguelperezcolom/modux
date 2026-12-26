@@ -6,7 +6,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 public class ${aggregate.name}Filters {
 <#list filterFields as f>
 
-    public java.util.Set<${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case}.vo.${f.name?cap_first}> ${f.name};
+    public java.util.Set<${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.aggregates.${aggregate.name?lower_case}.vo.${f.name?cap_first}> ${f.name} = java.util.Set.of();
 </#list>
 
 }
