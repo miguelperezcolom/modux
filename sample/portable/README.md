@@ -40,3 +40,16 @@ python3 verify.py rust-axum csharp-aspnetcore
 ```
 
 With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, regenerates and checks the hook byte for byte. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.
+
+## Portable OpenAPI contract
+
+Each service directory includes a generated `openapi.json` (OpenAPI 3.1). This static file describes
+the public POST operations, closed JSON bodies, required properties, input string constraints, signed
+32-bit integers and response status codes. Only custom operations advertise a possible 501. Treat
+`unreleased` as a development label. The file is independent of the framework's own documentation
+endpoints. Error representations and Unicode whitespace behavior can still vary by framework.
+
+The generator test compares the file byte for byte across profile switches. The live runner checks
+the sample's request acceptance, actual status and successful response bodies against this subset
+alongside the expected business values. It includes both signed integer boundaries and their immediate
+neighbors outside the range. Custom implementations must honor the output schema.

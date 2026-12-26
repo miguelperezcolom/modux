@@ -15,6 +15,6 @@ ${service.command}
 </#list>
 
 </#list>
-Review the service's `.modux/portable.json` for field contracts. Pending hooks return HTTP 501.
+Review each service’s `openapi.json` for its public contract and `.modux/portable.json` for the generation plan. Pending hooks return HTTP 501.
 Edit only the active hook files under the service's `-custom` directory. Generated sources and
 pristine scaffold copies are replaced on regeneration. AI proposals are plain text for review.
