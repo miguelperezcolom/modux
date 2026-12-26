@@ -765,6 +765,8 @@ export interface WorkflowStepRef {
   handoffWorkflowId?: string;
   /** HUMAN step: the role whose worklist gets the task (a step with role is human). */
   roleId?: string;
+  timeoutStepId?: string;
+  escalationRoleId?: string;
   /** The AI agent that does the step. */
   agentId?: string;
   /** HUMAN step: ISO-8601 duration bound (e.g. PT48H). */
