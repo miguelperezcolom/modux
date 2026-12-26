@@ -187,6 +187,25 @@ class DrawnApiGenerationTest {
     }
 
     @Test
+    void pacts_of_messages_live_next_to_the_http_ones_and_never_replace_them(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var pacts = Files.createDirectory(dir.resolve("pacts"));
+        Files.writeString(pacts.resolve("v3.json"), """
+                {"consumer":{"name":"mailer"},"provider":{"name":"VentasRead"},"messages":[{"description":"an order","contents":{"id":1}}]}""");
+        Files.writeString(pacts.resolve("v4.json"), """
+                {"consumer":{"name":"mailer"},"provider":{"name":"VentasRead"},"interactions":[{"type":"Asynchronous/Messages","description":"an order"}]}""");
+        assertThatThrownBy(() -> generateWithPacts(out, dir, "pacts"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("no consumer pacts");
+
+        Files.writeString(pacts.resolve("web.json"), """
+                {"consumer":{"name":"web"},"provider":{"name":"VentasRead"},"interactions":[{"type":"Synchronous/HTTP",
+                 "request":{"method":"GET","path":"/orders"},"response":{"status":200}}]}""");
+        generateWithPacts(out, dir, "pacts");
+        try (var copied = Files.list(out.resolve("ventasread/ventasread-app/src/test/resources/pacts"))) {
+            assertThat(copied.map(f -> f.getFileName().toString())).containsExactly("web.json");
+        }
+    }
+
+    @Test
     void a_broker_can_still_start_without_any_pacts(@TempDir Path out, @TempDir Path dir) throws Exception {
         generateWithPacts(out, dir, "https://broker.example");
         try (var files = Files.walk(out.resolve("ventasread/ventasread-app"))) {

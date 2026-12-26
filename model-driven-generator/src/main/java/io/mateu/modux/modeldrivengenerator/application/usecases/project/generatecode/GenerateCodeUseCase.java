@@ -1310,6 +1310,10 @@ public class GenerateCodeUseCase {
                     var pact = json.readTree(definition);
                     if (!service.name().equals(pact.at("/provider/name").textValue())) continue;
                     var source = "Service " + service.name() + ", pact " + file.getFileName();
+                    if (onlyMessages(pact)) {
+                        log.warn("{}: it holds messages, which the HTTP verification does not cover; left out", source);
+                        continue;
+                    }
                     var consumer = pact.at("/consumer/name");
                     if (!consumer.isTextual() || consumer.textValue().isBlank())
                         throw new IllegalArgumentException(source + ": expected a consumer name");
@@ -1350,6 +1354,14 @@ public class GenerateCodeUseCase {
         createDir(appDir, dir);
         createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
         createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
+    /** A pact of messages and no HTTP call: "messages" up to version 3, interactions of a message type in version 4. */
+    private static boolean onlyMessages(com.fasterxml.jackson.databind.JsonNode pact) {
+        var interactions = pact.path("interactions");
+        if (interactions.isEmpty()) return pact.path("messages").isArray() && !pact.path("messages").isEmpty();
+        for (var call : interactions) if (!call.path("type").asText().endsWith("/Messages")) return false;
         return true;
     }
 

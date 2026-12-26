@@ -101,7 +101,8 @@ once. Who may call is not checked there: the test lets everybody in.
 
 Choosing a local folder makes verification mandatory. Generation reads its top-level `.json`
 files and requires at least one whose `provider.name` exactly matches the service name. Files
-for other providers can share the folder. Each matching pact must name a consumer and contain
+for other providers can share the folder, and so can pacts that hold only messages: they are left
+out with a warning and do not count as that one. Every other matching pact must name a consumer and contain
 a nonempty `interactions` array. Every interaction needs a nonblank HTTP method and path in
 `request` and an integer `response.status` from 100 to 599. The generator checks all matching
 files before copying any of them. The generated test also fails if Pact finds nothing to verify.
