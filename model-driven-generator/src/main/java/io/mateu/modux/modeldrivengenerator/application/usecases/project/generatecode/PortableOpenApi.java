@@ -8,6 +8,11 @@ import com.fasterxml.jackson.databind.node.ObjectNode;
 final class PortableOpenApi {
     private static final ObjectMapper JSON = new ObjectMapper();
 
+    // OpenAPI patterns are searched, not anchored. Spell out Unicode White_Space because
+    // JSON Schema validators disagree on the meaning of the regex whitespace shorthand.
+    private static final String NON_BLANK = "[^\\u0009-\\u000D\\u0020\\u0085\\u00A0\\u1680"
+            + "\\u2000-\\u200A\\u2028\\u2029\\u202F\\u205F\\u3000]";
+
     static String render(PortableService plan) {
         var document = JSON.createObjectNode().put("openapi", "3.1.0");
         document.putObject("info").put("title", plan.slug()).put("version", "unreleased");
@@ -40,7 +45,7 @@ final class PortableOpenApi {
             switch (field.required("type").asText()) {
                 case "string" -> {
                     property.put("type", "string");
-                    if (input) property.put("pattern", "\\S");
+                    if (input) property.put("pattern", NON_BLANK);
                 }
                 case "bool" -> property.put("type", "boolean");
                 case "integer" -> property.put("type", "integer").put("format", "int32")

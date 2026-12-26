@@ -8,7 +8,8 @@ import { handle as handle${op.name} } from "./${slug?json_string}-custom/${profi
 
 const app = Fastify({ ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } });
 const types = {
-  string: { type: "string", pattern: "\\S" },
+  // Ajv uses Unicode mode. ECMAScript whitespace omits NEXT LINE and includes the byte order mark.
+  string: { type: "string", pattern: /\P{White_Space}/u.source },
   integer: { type: "integer", minimum: -2147483648, maximum: 2147483647 },
   bool: { type: "boolean" },
 } as const;

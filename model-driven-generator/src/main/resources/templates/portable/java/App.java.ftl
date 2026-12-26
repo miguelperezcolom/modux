@@ -42,6 +42,9 @@ public class App {
     }
 </#if>
 
+    // String.isBlank() omits non-breaking spaces and NEXT LINE. Match Unicode White_Space.
+    private static final java.util.regex.Pattern NON_BLANK = java.util.regex.Pattern.compile("\\P{IsWhite_Space}");
+
     // Check wire types before binding. In particular, "1" and 1 are different inputs.
     private static JsonNode parse(byte[] body) {
         if (body == null) return null;
@@ -69,7 +72,7 @@ public class App {
 <#list operation.inputs as field>
 <#assign value = 'json.path("' + jstr(field.name) + '")'>
 <#if field.type == "string">
-                || !${value}.isTextual() || ${value}.textValue().isBlank()
+                || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()
 <#elseif field.type == "integer">
                 || !${value}.isIntegralNumber() || !${value}.canConvertToInt()
 <#else>
