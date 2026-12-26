@@ -1,0 +1,333 @@
+{
+  "number": 23,
+  "slug": "order-recovery",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "series": "modux in N minutes",
+  "title": {
+    "en": "Eight requests, one order",
+    "es": "Ocho peticiones, un pedido"
+  },
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.5
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "title": "Eight requests,<br>one order",
+      "subtitle": "Python · TypeScript · PostgreSQL",
+      "narration": {
+        "en": "You place an order. The connection drops. Can you safely try again, even if a different server answers?",
+        "es": "Haces un pedido y se corta la conexión. ¿Puedes repetirlo sin que se duplique, aunque responda otro servidor?"
+      }
+    },
+    {
+      "id": "model",
+      "kind": "code",
+      "label": "One public endpoint · experimental profiles",
+      "file": "model-driven-store.yaml",
+      "code": "@file:../../../../sample/portable/orders/model-driven-store.yaml",
+      "lang": "yaml",
+      "numbers": false,
+      "to": 34,
+      "emph": [
+        [
+          6
+        ],
+        [
+          10
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 238,
+        "w": 1710,
+        "h": 603
+      },
+      "size": 27,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 25,
+      "narration": {
+        "en": "In this experimental example, modux generates the same order endpoint twice. Once in Python, and once in TypeScript. The model leaves one step to the developer.",
+        "es": "En este ejemplo experimental, modux genera dos veces la misma operación para crear pedidos. Una en Python y otra en TypeScript. El modelo deja un paso en manos del equipo de desarrollo."
+      }
+    },
+    {
+      "id": "hooks",
+      "kind": "split",
+      "label": "Developer-owned hooks",
+      "left": {
+        "file": "PlaceOrder.py · FastAPI",
+        "lang": "text",
+        "code": "@file:../../../../sample/portable/orders/PlaceOrder.py",
+        "size": 20,
+        "wrap": true
+      },
+      "right": {
+        "file": "PlaceOrder.ts · Fastify",
+        "lang": "text",
+        "code": "@file:../../../../sample/portable/orders/PlaceOrder.ts",
+        "size": 20,
+        "wrap": true
+      },
+      "rightAt": 1.5,
+      "narration": {
+        "en": "Here are the two implementations we supply. Both send the order identifier and quantity to the same database function. The test generates the services again and checks that both files survive unchanged.",
+        "es": "Estas son las dos implementaciones que aportamos. Ambas envían el identificador del pedido y la cantidad a la misma función de base de datos. La prueba vuelve a generar los servicios y comprueba que los dos archivos siguen intactos."
+      }
+    },
+    {
+      "id": "write",
+      "kind": "code",
+      "label": "One transaction · order and event",
+      "file": "schema.sql",
+      "code": "@file:../../../../sample/portable/orders/schema.sql",
+      "lang": "sql",
+      "numbers": false,
+      "to": 33,
+      "emph": [
+        [
+          1
+        ],
+        [
+          3,
+          5
+        ],
+        [
+          6,
+          7
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 252,
+        "w": 1710,
+        "h": 576
+      },
+      "size": 28,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 25,
+      "narration": {
+        "en": "The first insert wins. Only that transaction writes an event to the outbox. A retry with the same quantity gets the same answer. Change the quantity and the function reports a conflict.",
+        "es": "La primera inserción gana. Solo esa transacción guarda un evento en la tabla de salida. Si repetimos la misma cantidad, recibimos la misma respuesta. Si la cambiamos, la función indica un conflicto."
+      }
+    },
+    {
+      "id": "rollback",
+      "kind": "code",
+      "label": "What if the event cannot be saved?",
+      "file": "exercise.py",
+      "code": "@file:../../../../sample/portable/orders/exercise.py",
+      "lang": "text",
+      "numbers": false,
+      "to": 153,
+      "emph": [
+        [
+          2
+        ],
+        [
+          5
+        ],
+        [
+          7,
+          9
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 280,
+        "w": 1710,
+        "h": 520
+      },
+      "size": 24,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 145,
+      "narration": {
+        "en": "Now we force the database to reject every event. Both servers return an error. The test checks that both tables are empty. We remove the fault and retry each order through the other server.",
+        "es": "Ahora forzamos a la base de datos a rechazar todos los eventos. Ambos servidores devuelven un error. La prueba comprueba que las dos tablas quedan vacías. Quitamos el fallo y repetimos cada pedido en el otro servidor."
+      }
+    },
+    {
+      "id": "race",
+      "kind": "code",
+      "label": "Two writers reach the same table",
+      "file": "exercise.py",
+      "code": "@file:../../../../sample/portable/orders/exercise.py",
+      "lang": "text",
+      "numbers": false,
+      "to": 100,
+      "emph": [
+        [
+          5
+        ],
+        [
+          9,
+          11
+        ],
+        [
+          13
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 165,
+        "w": 1710,
+        "h": 749
+      },
+      "size": 26,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 87,
+      "narration": {
+        "en": "How do we know the requests overlap? We lock the table and watch the database. Only when both servers are waiting do we send six more requests and release the lock.",
+        "es": "¿Cómo sabemos que las peticiones coinciden en el tiempo? Bloqueamos la tabla y observamos la base de datos. Cuando los dos servidores están esperando, enviamos otras seis peticiones y liberamos el bloqueo."
+      }
+    },
+    {
+      "id": "restart",
+      "kind": "code",
+      "label": "Restart both services · replay every order",
+      "file": "exercise.py",
+      "code": "@file:../../../../sample/portable/orders/exercise.py",
+      "lang": "text",
+      "numbers": false,
+      "to": 168,
+      "emph": [
+        [
+          2
+        ],
+        [
+          4
+        ],
+        [
+          9,
+          13
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 205,
+        "w": 1710,
+        "h": 669
+      },
+      "size": 24,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 156,
+      "narration": {
+        "en": "All eight requests ask for three units. We try seven under the same identifier and check that the original order stays intact. Then we restart both servers and repeat all three orders.",
+        "es": "Las ocho peticiones piden tres unidades. Probamos con siete para el mismo identificador y comprobamos que el pedido original sigue intacto. Después reiniciamos los dos servidores y repetimos los tres pedidos."
+      }
+    },
+    {
+      "id": "inbox",
+      "kind": "code",
+      "label": "Counting an event once",
+      "file": "consumer.sql",
+      "code": "@file:../../../../sample/portable/orders/consumer.sql",
+      "lang": "sql",
+      "numbers": false,
+      "to": 25,
+      "emph": [
+        [
+          3,
+          6
+        ],
+        [
+          7,
+          8
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 274,
+        "w": 1710,
+        "h": 532
+      },
+      "size": 28,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 18,
+      "narration": {
+        "en": "There is one more place duplicates matter. A local consumer counts orders and units. It records the event identifier in its inbox before adding to the totals. A second delivery stops here.",
+        "es": "Hay otro punto donde importan los duplicados. Un consumidor local cuenta pedidos y unidades. Antes de acumular los totales, guarda el identificador del evento en su tabla de entrada. Una segunda entrega se detiene aquí."
+      }
+    },
+    {
+      "id": "disconnect",
+      "kind": "code",
+      "label": "Disconnect before commit",
+      "file": "exercise.py",
+      "code": "@file:../../../../sample/portable/orders/exercise.py",
+      "lang": "text",
+      "numbers": false,
+      "to": 128,
+      "emph": [
+        [
+          5,
+          6
+        ],
+        [
+          10,
+          12
+        ]
+      ],
+      "box": {
+        "x": 105,
+        "y": 224,
+        "w": 1710,
+        "h": 631
+      },
+      "size": 24,
+      "perLine": 0.15,
+      "wrap": true,
+      "from": 117,
+      "narration": {
+        "en": "We close the connection before the transaction commits. The receipt and the counters roll back together. On a fresh connection we process every event, then deliver them all again in reverse order.",
+        "es": "Cerramos la conexión antes de confirmar la transacción. Se deshacen tanto el registro de recepción como los contadores. Con otra conexión procesamos todos los eventos y los volvemos a entregar en orden inverso."
+      }
+    },
+    {
+      "id": "run",
+      "kind": "terminal",
+      "label": "The live checks",
+      "title": "PostgreSQL 17 · FastAPI + Fastify",
+      "cwd": "modux",
+      "command": "sample/portable/orders/verify.sh | grep '^PASS '",
+      "lines": "@lines:real/orders.txt",
+      "box": {
+        "x": 100,
+        "y": 290,
+        "w": 1720,
+        "h": 475
+      },
+      "size": 30,
+      "typing": 1.6,
+      "perLine": 1.35,
+      "narration": {
+        "en": "Here is the actual run. Three orders, three events, three receipts, and six units in total. The checks compare the stored data as well as the responses.",
+        "es": "Esta es la ejecución real. Tres pedidos, tres eventos, tres registros de recepción y seis unidades en total. Las pruebas comparan tanto los datos guardados como las respuestas."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "Try it on the example branch",
+      "lines": [
+        "sample/portable/orders/README.md",
+        "Experimental · shared PostgreSQL transaction"
+      ],
+      "narration": {
+        "en": "You can run the sample from this branch. The database logic belongs to the example. Testing delivery through a real message broker is a separate step.",
+        "es": "Puedes ejecutar el ejemplo desde esta rama. La lógica de base de datos forma parte del ejemplo. Queda por probar la entrega a través de un intermediario de mensajes real."
+      }
+    }
+  ]
+}
