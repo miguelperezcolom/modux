@@ -1957,11 +1957,33 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
-        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+        if (useCase.scenarios() == null || useCase.scenarios().isEmpty()) return;
+        var testRoot = customTestRoot(project, service);
+        var exampleIndex = 0;
+        for (var scenario : useCase.scenarios()) {
+            if (scenario.id() == null || scenario.id().isBlank()) continue;
+            var key = useCase.id() + "/" + scenario.id();
+            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()));
+            // The marker is the contract with test-report and af. An existing developer test always wins.
+            if (example.isPresent() && ScenarioTests.find(testRoot, key).isEmpty()) {
+                var exampleClass = ucClass + "Example" + ++exampleIndex + "Test";
+                var data = new HashMap<>(testModel);
+                data.put("exampleClass", exampleClass);
+                data.put("example", example.get());
+                data.put("key", key);
+                data.put("title", scenario.name() == null || scenario.name().isBlank() ? scenario.id() : scenario.name());
+                createFile(boundedContextDir, data, "scenario-example.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug + "/" + exampleClass + ".java");
+                continue;
+            }
             generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(),
                     new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ScenarioElements(repository.allElements())
                             .text(useCase, scenario));
         }
+    }
+
+    private java.nio.file.Path customTestRoot(ProjectEntity project, ServiceEntity service) {
+        return java.nio.file.Path.of(project.outputPath(), serviceName(service), serviceName(service) + "-custom", "src", "test", "java");
     }
 
     /**
@@ -1972,7 +1994,7 @@ public class GenerateCodeUseCase {
                                       String id, String name, String text) {
         if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
         var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var testRoot = customTestRoot(project, service);
         var title = name == null || name.isBlank() ? id : name;
         var key = ownerId + "/" + id;
         var written = ScenarioTests.find(testRoot, key);
