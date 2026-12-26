@@ -1,7 +1,7 @@
 # Del análisis funcional al HLA: requisitos y trazabilidad
 
-> **Estado: propuesta, sin aprobar.** Pieza 4b de [domo-plan.md](domo-plan.md). No hay nada programado.
-> Al final hay cuatro decisiones que tomar.
+> **Estado: aprobada el 2026-12-26**, sin empezar. Pieza 4b de [domo-plan.md](domo-plan.md).
+> Miguel dejó las cuatro decisiones del final a criterio de quien la escribió: valen las propuestas.
 
 ## Qué debe poder hacerse
 
@@ -152,11 +152,9 @@ probadas. Y al romper una regla en el código, su requisito pasa a «Falla» sin
 
 ## Decisiones
 
-1. **¿Tipo propio para el requisito, en lugar del de ArchiMate?** Propongo que sí: necesita clase, código,
-   criterio y con qué se resuelve. Se sigue dibujando igual.
-2. **¿Vale una evidencia externa para un no funcional?** Propongo que sí, con su propio estado y sin
-   confundirse nunca con «Probado». Sin ella, casi todos quedarían abiertos para siempre.
-3. **¿Aviso o error si un requisito está sin resolver?** Propongo aviso: un AF recién introducido los tiene
-   todos sin resolver, y eso es normal.
-4. **¿El HLA se escribe en un documento por cada uno, o uno solo con capítulos?** Propongo uno por cada uno:
-   se revisa y se comparte por separado.
+1. **El requisito tiene tipo propio**, en lugar del de ArchiMate: necesita clase, código, criterio y con qué
+   se resuelve. Se sigue dibujando igual.
+2. **Una evidencia externa vale para un no funcional**, con su propio estado y sin confundirse nunca con
+   «Probado». Sin ella, casi todos quedarían abiertos para siempre.
+3. **Un requisito sin resolver es un aviso**, no un error: un AF recién introducido los tiene todos así.
+4. **Un documento por cada HLA**: se revisa y se comparte por separado.
