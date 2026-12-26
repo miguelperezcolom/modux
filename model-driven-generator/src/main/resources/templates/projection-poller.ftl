@@ -8,7 +8,9 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import lombok.RequiredArgsConstructor;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,7 +27,6 @@ import org.springframework.scheduling.annotation.Scheduled;
  */
 @Configuration
 @EnableScheduling
-@RequiredArgsConstructor
 public class ${className} {
 
     private static final Logger log = LoggerFactory.getLogger(${className}.class);
@@ -35,7 +36,18 @@ public class ${className} {
     final ${m.mapperType} ${m.var};
 </#list>
 
-    /** When the source last answered (null until it does): what «data as of» shows. */
+    private final TransactionTemplate refresh;
+
+    public ${className}(${readModel.className}EntityRepository repository, PlatformTransactionManager transactions<#list mappers as m>, ${m.mapperType} ${m.var}</#list>) {
+        this.repository = repository;
+<#list mappers as m>
+        this.${m.var} = ${m.var};
+</#list>
+        this.refresh = new TransactionTemplate(transactions);
+        this.refresh.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+    }
+
+    /** When a full snapshot last committed (null until it does). */
     private volatile java.time.LocalDateTime lastSuccess;
     /** Why the last attempt failed, or null when it did not. */
     private volatile String lastError;
@@ -64,15 +76,20 @@ public class ${className} {
 
     @Scheduled(initialDelayString = "${r"${modux.poll.initial-delay:PT5S}"}", fixedDelayString = "${r"${modux.poll.interval:PT60S}"}")
     public void poll() {
-        List<Map<String, Object>> rows;
         try {
-            rows = fetch();
-        } catch (Exception e) {
-            // the source is down: keep what we have, try again next time
-            log.warn("${jstr(className)}: could not read the source: {}", e.toString());
-            lastError = e.toString();
-            return;
+            // Complete the remote read before taking a connection for the local refresh.
+            var rows = fetch();
+            refresh.executeWithoutResult(tx -> replace(rows));
+            lastSuccess = java.time.LocalDateTime.now();
+            lastError = null;
+        } catch (Exception failure) {
+            // Do not copy external responses, SQL or row values into status or logs.
+            lastError = "Refresh failed (" + failure.getClass().getSimpleName() + ")";
+            log.warn("${jstr(className)}: {}", lastError);
         }
+    }
+
+    private void replace(List<Map<String, Object>> rows) {
         var seen = new HashSet<String>();
         for (var row : rows) {
 <#if translate??>
@@ -80,9 +97,12 @@ public class ${className} {
 <#else>
             var said = row;
 </#if>
-            var id = Payloads.text(Payloads.get(said, "id"));
-            if (id == null) continue;
-            seen.add(id);
+            var key = Payloads.get(said, "id");
+            if (key == null || key instanceof Map<?, ?> || key instanceof List<?>) {
+                throw new IllegalArgumentException("Expected a scalar row id");
+            }
+            var id = Payloads.text(key);
+            if (id.isBlank() || !seen.add(id)) throw new IllegalArgumentException("Expected a unique nonblank row id");
             var entity = repository.findById(id).orElseGet(${readModel.entityClassName}::new);
             entity.setId(id);
 <#list fields as f>
@@ -94,23 +114,29 @@ public class ${className} {
         }
         var gone = repository.findAll().stream().filter(e -> !seen.contains(e.getId())).toList();
         repository.deleteAll(gone);
-        lastSuccess = java.time.LocalDateTime.now();
-        lastError = null;
-        log.debug("${jstr(className)}: {} rows, {} gone", rows.size(), gone.size());
     }
 
 <#if poll.kind == "api">
     /** The rows the source answers: a JSON array, or an object carrying it as items/content/data. */
     @SuppressWarnings("unchecked")
     private List<Map<String, Object>> fetch() {
-        var body = org.springframework.web.client.RestClient.create(baseUrl).get().uri("${jstr(poll.path)}").retrieve().body(Object.class);
+        var response = org.springframework.web.client.RestClient.create(baseUrl).get().uri("${jstr(poll.path)}").retrieve().toEntity(Object.class);
+        if (response.getStatusCode().value() != 200) throw new IllegalArgumentException("Expected a complete snapshot");
+        var body = response.getBody();
         Object list = body;
         if (body instanceof Map<?, ?> map) {
             list = map.containsKey("items") ? map.get("items") : map.containsKey("content") ? map.get("content") : map.get("data");
         }
+        if (!(list instanceof List<?> items)) throw new IllegalArgumentException("Expected an array of rows");
+        if (body instanceof Map<?, ?> page && (Boolean.FALSE.equals(page.get("last"))
+                || page.get("totalPages") instanceof Number pages && pages.longValue() > 1
+                || page.get("totalElements") instanceof Number total && total.longValue() != items.size())) {
+            throw new IllegalArgumentException("Expected all pages in a single response");
+        }
         var rows = new ArrayList<Map<String, Object>>();
-        if (list instanceof List<?> items) {
-            for (var item : items) if (item instanceof Map<?, ?> m) rows.add((Map<String, Object>) m);
+        for (var item : items) {
+            if (!(item instanceof Map<?, ?> row)) throw new IllegalArgumentException("Expected an object for every row");
+            rows.add((Map<String, Object>) row);
         }
         return rows;
     }
