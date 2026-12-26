@@ -38,6 +38,40 @@ it changes neither the code nor the test: one of the two is wrong, and that is f
 
 Say the values: "With the name Ana, it answers Hello, Ana!" can be checked; "it greets properly" cannot.
 
+### Given, when, then
+
+A scenario can also name the elements it talks about, with example values. Use it instead of `text`, or
+with it:
+
+```yaml
+    scenarios:
+      - id: paid
+        name: An open order is paid
+        given:
+          - {aggregateId: agg-order, values: {status: OPEN}}
+        when: {orderId: "7"}
+        then:
+          - {eventId: ev-paid, values: {total: "10.00"}}
+      - id: twice
+        name: It is not paid twice
+        given:
+          - {eventId: ev-paid}
+        then:
+          - {invariantId: inv-paid-once}
+```
+
+- **`given`**: events that have happened (`eventId`) and how the aggregates are (`aggregateId`).
+- **`when`**: values for the input of the use case.
+- **`then`**: the events and aggregates it leaves, or the rule that refuses it (`invariantId`).
+- **`result`**: values of what it answers.
+
+In the editor, the elements are chosen from a list in the properties of the use case. The test receives
+it in words: *Given Order: status = OPEN*, *When Pay: orderId = 7*…
+
+Because they name the model, `mvn modux:validate` warns when a scenario gives a value to a field that no
+longer exists or a value its enumeration does not have, and **Where it is used** shows the use cases
+whose scenarios name an event or an aggregate.
+
 ## The report
 
 ```bash
