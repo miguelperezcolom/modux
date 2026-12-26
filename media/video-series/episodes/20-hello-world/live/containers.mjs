@@ -6,9 +6,9 @@ export default async function ({ film, hand, page }) {
   await place(film, hand, 'Hello world', 'System', 60, -60);
   const system = await idOf(page, 'Hello world', 'System');
   await grow(film, hand, system, 190, 150);
-  await place(film, hand, 'Person', 'Business role', -330, 0);
+  await place(film, hand, 'Person', 'Actor', -330, 0);
   await drop(film, hand, 'Service (deployment)', 'Greetings', 155, 25);
-  await connect(film, hand, await idOf(page, 'Person', 'Business role'), await idOf(page, 'Greetings', 'Service'));
+  await connect(film, hand, await idOf(page, 'Person', 'Actor'), await idOf(page, 'Greetings', 'Service'));
   await nothing(film, page);
   await film.play(1.4);
   await save(film, page, 'containers');
