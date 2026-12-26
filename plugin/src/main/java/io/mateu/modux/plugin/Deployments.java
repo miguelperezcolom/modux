@@ -14,6 +14,7 @@ import java.time.OffsetDateTime;
 import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
@@ -51,9 +52,12 @@ record Deployments(List<String> environments, List<Row> services) {
         var deployments = model.data().deployments();
         if (deployments.isEmpty()) deployments = model.data().projects().stream().map(DeploymentEntity::fromLegacy).toList();
         for (var deployment : deployments) {
+            // two deployments may share an environment; one that names it twice is a mistake
+            var own = new HashSet<String>();
             for (var config : deployment.environments()) {
                 var name = required(config.environment(), "model environment");
-                if (!environments.add(name)) throw new IllegalArgumentException("Duplicate model environment " + name);
+                environments.add(name);
+                if (!own.add(name)) throw new IllegalArgumentException("Duplicate model environment " + name);
             }
         }
         var observations = new HashMap<Key, Cell>();
