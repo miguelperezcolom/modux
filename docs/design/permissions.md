@@ -28,6 +28,18 @@ Es un contexto dentro de nuestro sistema, como Ventas o Almacén, y se modela co
 Lo que alguien puede hacer es la suma de sus asignaciones y las de sus grupos. Nada quita permisos: con sumas y restas
 nadie sabe responder por qué alguien puede algo. Cada cambio queda registrado: quién, cuándo y qué.
 
+**Los usuarios se dan de alta y de baja aquí, y Keycloak lo sigue.**
+
+- **Alta:** crea el usuario en Keycloak, y él le manda el correo para poner su contraseña. Nuestro sistema no la ve nunca.
+- **Baja:** quita sus permisos en el acto, cierra sus sesiones y lo desactiva en Keycloak. Desactivar y no borrar, para que
+  el historial siga diciendo quién hizo qué; borrarlo del todo es otra acción, para cuando lo pida la ley.
+- **Si Keycloak no contesta,** el cambio queda guardado, se reintenta solo, y la pantalla dice «pendiente en Keycloak». Las
+  dos partes no se guardan a la vez, así que esto pasará. En una baja no espera nadie: los permisos ya no están.
+- **Si alguien cambia algo a mano en Keycloak,** una comprobación periódica lo enseña y no lo corrige sola.
+- **Con un proveedor que no es nuestro** (el directorio de un cliente) no se escribe en él: la persona aparece aquí la
+  primera vez que entra, sin permisos. Es una opción de cada proveedor.
+- La cuenta con la que hablamos con Keycloak solo puede gestionar usuarios de su *realm*.
+
 **Su pantalla es de Mateu**, así que funciona sola y también montada dentro de un *control plane*, junto a las de otros
 servicios. Tiene que contestar dos preguntas: qué puede hacer esta persona, y por qué.
 
@@ -89,6 +101,22 @@ Pegas un token y dice, por área y ámbito, qué permisos lleva, con su nombre. 
   catálogo de permisos en el modelo.
 - **En un proyecto aparte, con su repositorio** (propuesta): el formato escrito, la librería que lo lee (Java y
   TypeScript) y la herramienta para desarrolladores. Así sirven también a sistemas que no usan modux.
+
+## Se hace con modux
+
+El contexto de accesos se modela y se genera con modux, todo desde el editor, como un escalón más de la escalera y con su
+vídeo. Es la prueba más honrada que hay: un sistema que vamos a usar, no un ejemplo.
+
+| Lo que necesita | Lo que tendría que salir del modelo |
+|---|---|
+| Usuarios, grupos, roles y asignaciones | Agregados, reglas, estados y sus pantallas |
+| Alta y baja en Keycloak, con reintentos | Eventos, gateway y workflow |
+| Permisos de una persona, para el API gateway | Un modelo de lectura y una API entre servicios |
+| Quién cambió qué | El historial |
+| Montar su pantalla en un control plane | La app de Mateu federada |
+
+A mano, como pasos propios, solo deberían quedar dos cosas: pasar los permisos a bits y firmar el token. **Todo lo demás que
+haya que escribir a mano es un hueco de modux**, se apunta y se arregla allí antes de seguir.
 
 ## En qué orden
 
