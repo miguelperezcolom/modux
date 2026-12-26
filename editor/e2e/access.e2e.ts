@@ -1,9 +1,29 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { Browsing } from './editor.js';
+import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { Browsing, SAMPLES } from './editor.js';
 
 let browsing: Browsing;
 beforeAll(async () => { browsing = await Browsing.start(); });
 afterAll(async () => { await browsing?.stop(); });
+
+// The harness exports the IDE's saved tree verbatim. The sample supplies the plugin POM only.
+function checkGenerator(snapshot: string, scopeField: string) {
+  if (process.env.MODUX_VERIFY_GENERATOR !== '1') return;
+  const root = join(SAMPLES, '../editor/e2e/.out', snapshot);
+  const exports = ['api', 'code', 'file', 'main', 'parser', 'tree', 'util']
+    .map(pkg => `--add-exports=jdk.compiler/com.sun.tools.javac.${pkg}=ALL-UNNAMED`).join(' ');
+  execFileSync('mvn', ['-B', '-f', join(SAMPLES, 'portable/pom.xml'), `-Dmodux.modelPath=${root}/.modux`,
+    `-Dmodux.outputPath=${root}/generated`, 'modux:generate'], {
+    env: { ...process.env, MAVEN_OPTS: `${process.env.MAVEN_OPTS ?? ''} ${exports}` }, stdio: 'inherit',
+  });
+  const api = JSON.parse(readFileSync(join(root, 'generated/orders/openapi.json'), 'utf8'));
+  const post = api.paths['/v1/createorder'].post;
+  expect(post.security).toEqual([{ gateway: [] }]);
+  expect(post['x-modux-access']).toEqual({ context: 'sales', permission: 'orders.create', scopeField });
+  expect(post.responses).toMatchObject({ 401: {}, 403: {} });
+}
 
 it('authors a protected portable REST use case from an empty project using only the editor', async () => {
   const editor = await browsing.open({ width: 1600, height: 1000 });
@@ -51,6 +71,12 @@ it('authors a protected portable REST use case from an empty project using only 
   await access('scope').selectOption('*');
   await access('apply').click();
   expect((await editor.system()).useCases[0].allowedScopes).toEqual(['modux-access:sales:orders.create:*']);
+  await editor.leave('access-global');
+  checkGenerator('access-global', '*');
+  await access('permission').fill('bad:name');
+  await access('apply').click();
+  expect((await editor.system()).useCases[0].allowedScopes).toEqual(['modux-access:sales:orders.create:*']);
+  await access('permission').fill('orders.create');
   await access('scope').selectOption('store');
   await access('apply').click();
   const system = await editor.system();
@@ -65,5 +91,7 @@ it('authors a protected portable REST use case from an empty project using only 
   expect(await access('context').inputValue()).toBe('sales');
   expect(await access('permission').inputValue()).toBe('orders.create');
   expect(editor.errors).toEqual([]);
+  await access('permission').scrollIntoViewIfNeeded();
   await editor.leave('access');
+  checkGenerator('access', 'store');
 });
