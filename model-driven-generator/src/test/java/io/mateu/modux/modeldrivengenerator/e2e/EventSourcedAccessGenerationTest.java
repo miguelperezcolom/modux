@@ -40,6 +40,10 @@ class EventSourcedAccessGenerationTest {
             repository.loadFrom(MODEL.toAbsolutePath().normalize().toString());
         }
 
+        var appender = flat(read(output, "VehicleEventAppender.java"));
+        assertThat(appender).contains("sequence == null || sequence != expected", "Invalid Vehicle event sequence");
+        assertThat(flat(read(output, "VehicleTest.java"))).contains("new VehicleEventCodec(", "mock(VehicleAccess.class)",
+                "replaysTheSameOrderedPayloadsAcrossRepositoryInstances", "rejectsBrokenHistoryBeforeFoldingOrAppending");
         var esRepo = flat(read(output, "VehicleEventSourcedRepository.java"));
         assertThat(esRepo).contains("final VehicleAccess access;",
                 "if (current.isPresent() && !access.visible(current.get())) { return Optional.empty();",
