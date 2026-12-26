@@ -39,7 +39,7 @@ python3 verify.py python-fastapi typescript-fastify
 python3 verify.py rust-axum csharp-aspnetcore
 ```
 
-With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, regenerates and checks the hook byte for byte. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.
+With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, then regenerates twice in separate JVMs. The runner compares every manifest-tracked file and the manifest byte for byte. It also checks that the hook, developer notes and sample review files remain unchanged and outside generator ownership. The review files are synthetic fixtures. The test never invokes an AI provider. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.
 
 ## Portable OpenAPI contract
 
