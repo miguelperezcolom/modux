@@ -7,7 +7,7 @@ import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
-from pydantic import Field, StrictBool, StrictStr, with_config
+from pydantic import Field, StrictBool, StrictStr, TypeAdapter, with_config
 from typing_extensions import TypedDict
 
 app = FastAPI()
@@ -33,6 +33,8 @@ ${op.name}Response = TypedDict("${op.name}Response", {
 </#list>
 })
 <#if op.custom>
+with_config(extra="forbid")(${op.name}Response)
+validate_${op.name} = TypeAdapter(${op.name}Response).validate_python
 handle_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.${op.name}").handle
 </#if>
 
@@ -40,10 +42,13 @@ handle_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.$
 @app.post("${op.route?j_string}")
 def post_${op.name}(request: ${op.name}Request) -> ${op.name}Response:
 <#if op.custom>
-    result = handle_${op.name}(request)
-    if result is None:
-        raise HTTPException(status_code=501, detail="Implementation pending")
-    return result
+    try:
+        result = handle_${op.name}(request)
+        if result is not None:
+            return validate_${op.name}(result, strict=True)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Invalid custom response") from None
+    raise HTTPException(status_code=501, detail="Implementation pending")
 <#else>
     return {
 <#list op.bindings as binding>
