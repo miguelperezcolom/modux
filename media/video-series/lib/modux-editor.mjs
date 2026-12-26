@@ -24,11 +24,14 @@ export function editorOf(episode, project) {
     await page.reload();
     await film.wait(async () => (await page.locator('archi-shell .palette').count()) > 0);
     await page.addStyleTag({ content: 'body > button { display: none !important }' });
+    await page.evaluate(() => { window.__opened = true; });
     await film.idle(1);
   }
 
   /** Saves as Ctrl+S does, and leaves the state for the next shot and the files for the commands. */
   async function save(film, page, as) {
+    // Vite reloads the page when a source of the editor changes, and what was being drawn is lost
+    if (!await page.evaluate(() => window.__opened)) throw new Error('the page was reloaded in the middle of the shot');
     if (film.constructor.name !== 'Rehearsal') return;   // filmed at the same time as the others: the states are the rehearsal's
     await page.evaluate(() => { window.__saved = false; window.__moduxSave().then(() => { window.__saved = true; }); });
     await film.wait(() => page.evaluate(() => window.__saved));
@@ -83,6 +86,12 @@ export async function rename(film, hand, name) {
   await hand.page.keyboard.press('ControlOrMeta+a');
   await hand.type(name);
   await hand.press('Enter', 0.3);
+}
+/** The person who uses it: an actor, who in these systems is not asked who they are. */
+export async function person(film, hand, name, dx, dy) {
+  await drop(film, hand, 'Actor', name, dx, dy);
+  await hand.click(props(hand.page).locator('[data-anonymous]'), { move: 0.4 });
+  await film.play(0.4);
 }
 /** Off camera: nothing selected, so the canvas has all the room. */
 export async function nothing(film, page) {

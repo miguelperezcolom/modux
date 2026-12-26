@@ -140,7 +140,7 @@
    "size": 19,
    "wrap": true,
    "narration": {
-    "en": "And look at the tests. Each rule has its own: values that break only that rule, and the message it must answer with."
+    "en": "And look at the tests. A badly written e-mail. A contact with no phone and no e-mail. Each one breaks a single rule, and checks the answer."
    }
   },
   {
@@ -185,20 +185,29 @@
    "script": "live/use.mjs",
    "scale": 1.5,
    "narration": {
-    "en": "Let us try it. A plumber, with just a phone: saved. Ana, with nothing else: it says what is missing. A badly written e-mail: refused. A good one: saved. And we search, by a part of the name."
+    "en": "Let us try it. A plumber, with just a phone: saved. Now Ana, with nothing else: it says what is missing. A badly written e-mail: refused. We put it right, and she is saved too."
+   }
+  },
+  {
+   "id": "search",
+   "kind": "live",
+   "script": "live/search.mjs",
+   "scale": 1.5,
+   "narration": {
+    "en": "And we look for them: by a part of the name, or by type."
    }
   },
   {
    "id": "close",
    "kind": "close",
-   "title": "Five requirements. Every rule, tested. No code by hand.",
+   "title": "Five requirements. A running system. No code by hand.",
    "min": 6,
    "lines": [
     "Next: lending tools, with users and permissions.",
     "modux.mateu.io"
    ],
    "narration": {
-    "en": "Five requirements, every rule tested, and no code written by hand. Next: lending tools, with users and permissions."
+    "en": "Five requirements, a running system that keeps its rules, and no code written by hand. Next: lending tools, with users and permissions."
    }
   }
  ]
