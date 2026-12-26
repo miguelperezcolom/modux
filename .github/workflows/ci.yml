@@ -81,7 +81,10 @@ jobs:
         run: mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
 
       - name: Plugin de Maven
-        run: mvn -B -Dgpg.skip=true -f plugin/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent verify org.jacoco:jacoco-maven-plugin:0.8.16:report
+        run: mvn -B -Dgpg.skip=true -f plugin/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
+
+      - name: Verify that generated scenarios catch a wrong answer
+        run: bash scripts/check-generated-scenarios.sh
 
       - name: Test report
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'

@@ -41,7 +41,7 @@ final class TestReport {
     record Service(String name, Tests tests, Coverage lines, Coverage branches) {}
 
     private static final Coverage NONE = new Coverage(0, 0);
-    private static final Pattern MARK = Pattern.compile("modux-scenario:(\\S+)");
+    private static final Pattern MARK = Pattern.compile("(?m)^\\h*(?://|\\*)\\h*modux-scenario:(\\S+)");
 
     final List<Service> services = new ArrayList<>();
     final List<Owner> owners = new ArrayList<>();
@@ -49,11 +49,12 @@ final class TestReport {
     static TestReport of(ModuxModel model, Path output) throws Exception {
         var report = new TestReport();
         var tests = new LinkedHashMap<String, Path>();
-        var states = new LinkedHashMap<String, State>();
+        var states = new LinkedHashMap<Path, State>();
         var classes = new LinkedHashMap<String, Coverage>();
         for (var dir : services(output)) {
+            var suites = new LinkedHashMap<String, State>();
             var totals = new Tests(0, 0, 0, 0);
-            for (var xml : files(dir, "/surefire-reports/TEST-", ".xml")) totals = totals.plus(read(xml, states));
+            for (var xml : files(dir, "/surefire-reports/TEST-", ".xml")) totals = totals.plus(read(xml, suites));
             var lines = NONE;
             var branches = NONE;
             for (var csv : files(dir, "/jacoco-aggregate/jacoco", ".csv")) {
@@ -67,7 +68,10 @@ final class TestReport {
             report.services.add(new Service(dir.getFileName().toString(), totals, lines, branches));
             for (var test : files(dir, "/src/test/java/", ".java")) {
                 var mark = MARK.matcher(Files.readString(test));
-                while (mark.find()) tests.putIfAbsent(mark.group(1), test);
+                while (mark.find()) {
+                    tests.putIfAbsent(mark.group(1), test);
+                    states.put(test, suites.getOrDefault(className(test), State.NOT_RUN));
+                }
             }
         }
         for (var element : model.listOf("useCases")) {
@@ -87,18 +91,30 @@ final class TestReport {
         return report;
     }
 
-    private static Scenario scenario(String key, String name, Map<String, Path> tests, Map<String, State> states) {
+    private static Scenario scenario(String key, String name, Map<String, Path> tests, Map<Path, State> states) {
         var test = tests.get(key);
         if (test == null) return new Scenario(key, name, State.NOT_GENERATED, null);
-        var state = states.getOrDefault(className(test), State.NOT_RUN);
+        var state = states.getOrDefault(test, State.NOT_RUN);
         return new Scenario(key, name, state, test);
     }
 
-    /**
-     * What each scenario answered in the last run, by {@code useCaseId/scenarioId}. An answer older than any
-     * source of its service is about other code: it does not count.
-     */
-    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, Path output) throws Exception {
+    List<String> strictIssues(Path output) throws IOException {
+        var issues = new ArrayList<String>();
+        var current = currentServices(output);
+        for (var service : services) {
+            var tests = service.tests();
+            if (tests.run() == 0) issues.add(service.name() + " has no tests");
+            else if (!current.contains(output.resolve(service.name()))) issues.add(service.name() + " has stale results");
+            if (tests.passed() != tests.run()) issues.add(service.name() + " has " + tests.failed()
+                    + " failed, " + tests.pending() + " pending, " + tests.skipped() + " skipped");
+        }
+        for (var owner : owners) for (var scenario : owner.scenarios()) {
+            if (scenario.state() != State.PASSES) issues.add(scenario.key() + " " + label(scenario.state()));
+        }
+        return issues;
+    }
+
+    private static java.util.Set<Path> currentServices(Path output) throws IOException {
         var current = new java.util.HashSet<Path>();
         for (var service : services(output)) {
             var answers = files(service, "/surefire-reports/TEST-", ".xml");
@@ -109,6 +125,15 @@ final class TestReport {
             for (var answer : answers) upToDate &= modified(answer).compareTo(changed) >= 0;
             if (upToDate) current.add(service);
         }
+        return current;
+    }
+
+    /**
+     * What each scenario answered in the last run, by {@code useCaseId/scenarioId}. An answer older than any
+     * source of its service is about other code: it does not count.
+     */
+    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, Path output) throws Exception {
+        var current = currentServices(output);
         var outcomes = new LinkedHashMap<String, ScenarioOutcome>();
         for (var owner : of(model, output).owners) {
             for (var s : owner.scenarios()) {

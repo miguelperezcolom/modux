@@ -101,6 +101,7 @@ class ScenarioCompletionTest {
         var site = Files.createDirectories(dir.resolve("out/svc/svc-app/target/site/jacoco-aggregate"));
         Files.writeString(site.resolve("jacoco.csv"), "G,P,C,IM,IC,BM,BC,LM,LC,CM,CC,MM,MC\ng,p,SayHelloUseCase,1,3,1,1,1,3,0,0,0,0\ng,p,Rest,9,0,0,0,4,0,0,0,0,0\n");
 
+        assertThatIssues(ModuxModel.read(model), dir.resolve("out"), "1 pending", "uc/s2", "uc/s3");
         var markdown = TestReport.of(ModuxModel.read(model), dir.resolve("out")).markdown(dir.resolve("out/docs"));
 
         assertTrue(markdown.contains("scenario that passes:** 1 of 2"), markdown);
@@ -118,6 +119,37 @@ class ScenarioCompletionTest {
         Files.setLastModifiedTime(test("S1Test.java", WRITTEN), java.nio.file.attribute.FileTime.from(java.time.Instant.now().plusSeconds(60)));
         assertEquals(java.util.Map.of(), TestReport.outcomes(ModuxModel.read(model), dir.resolve("out")));
         assertEquals(java.util.Map.of(), TestReport.outcomes(ModuxModel.read(model), dir.resolve("not generated yet")));
+    }
+
+    @Test
+    void strict_requires_fresh_complete_results_from_the_service_that_owns_the_test() throws Exception {
+        var model = ModuxModel.read(Files.writeString(dir.resolve("model.yaml"), """
+                projects: [{id: p, name: P}]
+                useCases: [{id: uc, name: Hello, scenarios: [{id: s1, name: Greeting, text: Hello}]}]
+                """));
+        var out = dir.resolve("out");
+        var source = test("S1Test.java", WRITTEN);
+        assertThatIssues(model, out, "has no tests", "uc/s1");
+        var xml = Files.createDirectories(custom.resolve("target/surefire-reports")).resolve("TEST-x.S1Test.xml");
+        var pass = "<testsuite name=\"x.S1Test\"><testcase name=\"a\"/></testsuite>";
+        Files.writeString(xml, pass);
+        assertTrue(TestReport.of(model, out).strictIssues(out).isEmpty());
+        Files.writeString(xml, pass.replace("</testsuite>", "<testcase><skipped/></testcase></testsuite>"));
+        assertThatIssues(model, out, "1 skipped");
+        Files.writeString(xml, pass.replace("x.S1Test", "x.OtherTest"));
+        var other = Files.createDirectories(out.resolve("other/other-custom/target/surefire-reports"));
+        Files.writeString(other.resolve(xml.getFileName()), pass);
+        assertThatIssues(model, out, "uc/s1");
+        Files.writeString(xml, pass);
+        Files.setLastModifiedTime(source, java.nio.file.attribute.FileTime.fromMillis(System.currentTimeMillis() + 60000));
+        assertThatIssues(model, out, "stale");
+        Files.delete(source);
+        assertThatIssues(model, out, "not generated");
+    }
+
+    private static void assertThatIssues(ModuxModel model, Path out, String... fragments) throws Exception {
+        var issues = TestReport.of(model, out).strictIssues(out);
+        for (var fragment : fragments) assertTrue(issues.stream().anyMatch(i -> i.contains(fragment)), issues.toString());
     }
 
     @Test
