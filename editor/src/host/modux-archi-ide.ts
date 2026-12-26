@@ -19,7 +19,7 @@ import { project } from '../store/project.js';
 import { ModelStore } from '../store/store.js';
 import { flush, loadTree } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, listViews, readView, writeView, type IdeFileSystem,
+  hostBridge, ideFileSystem, listViews, readView, viewFile, writeView, writeViewImage, type Bridge, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
@@ -268,11 +268,16 @@ export class ModuxArchiIde extends LitElement {
    * as one batch. Fired by the debounce, by Ctrl+S, and by the close safety net. Files only — git
    * is left to the user.
    */
-  private async save(): Promise<void> {
+  private async save(asked = false): Promise<void> {
     window.clearTimeout(this.autosaveTimer);
     const bridge = hostBridge();
-    if (!this.fs || !bridge || !this.dirty) return;
+    if (!this.fs || !bridge || !this.dirty && !asked) return;
     await this.chain; // let any queued command land in the buffer first
+    if (this.dirty) await this.saveFiles(this.fs, bridge);
+    if (!this.dirty) await this.saveImage(bridge);
+  }
+
+  private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
@@ -294,11 +299,32 @@ export class ModuxArchiIde extends LitElement {
         },
       };
       await writeView(bridge, stringify(this.doc));
-      await this.fs.commit();
+      await fs.commit();
       this.dirty = false;
       void bridge({ op: 'setModified', modified: false });
     } catch (e) {
       this.error = t('hosts.ide.saveFailed', { message: message(e) });
+    }
+  }
+
+  /**
+   * The image of a view some HLA tells, for its document. Views nobody tells have none: it would be one more
+   * file in every commit. Saving with nothing to save writes it too: that is how a view drawn before gets it.
+   */
+  private async saveImage(bridge: Bridge): Promise<void> {
+    try {
+      const told = this.store.all('hlas').flatMap((h) => (h.views as { view?: string }[] | undefined) ?? []);
+      if (!told.length) return;
+      const file = await viewFile(bridge);
+      if (!told.some((v) => v.view === file)) return;
+      await this.updateComplete; // the shell gets the model it has to draw
+      await this.shell?.updateComplete;
+      const names = new Map(this.store.types().flatMap((type) => this.store.all(type)).map((e) => [e.id, e.name]));
+      const image = await this.shell?.image(Object.fromEntries(
+        this.members.filter((m) => names.has(m.id)).map((m) => [m.id, String(names.get(m.id) ?? '')])));
+      if (image) await writeViewImage(bridge, image);
+    } catch (e) {
+      this.error = t('hosts.ide.imageFailed', { message: message(e) });
     }
   }
 
@@ -393,7 +419,7 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** Stable reference so the IDE host can call save() and disconnect can clear exactly it. */
-  private readonly boundSave = () => this.save();
+  private readonly boundSave = () => this.save(true);
 
   /** Last text-focus state reported to the host, to avoid chattering the bridge on every focus move. */
   private textFocused = false;

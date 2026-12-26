@@ -85,6 +85,8 @@ class HlaOverViewsTest {
 
                 The happy path.
 
+                _No image: open the view in the editor and save it._
+
                 [views/pay.modux-view.yaml](../../views/pay.modux-view.yaml)
 
                 It shows: PayOrder (use case), Order (aggregate).
@@ -98,6 +100,18 @@ class HlaOverViewsTest {
                 | RNF-02 · Paying is quick | Designed | Answer first (decision) |
                 | RF-07 · An order is paid once | Proven | PaidOnce, PayOrder (use case) |
                 """, "## 4. Decisions", "Answer first", "Payments");
+    }
+
+    @Test
+    void theImageOfAViewIsShownAndSaysWhenTheModelHasChangedSince() throws Exception {
+        load("");
+        var image = tmp.resolve("views/pay.modux-view.svg");
+        Files.writeString(image, "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='{\"uc-pay\":\"PayOrder\",\"order\":\"Order\"}'/>");
+        assertThat(document(Map.of())).contains("![Paying](../../views/pay.modux-view.svg)").doesNotContain("No image", "has changed since");
+        for (var old : java.util.List.of("{\"uc-pay\":\"PayOrder\",\"order\":\"Purchase\"}", "{\"uc-pay\":\"PayOrder\"}", "not json")) {
+            Files.writeString(image, "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='" + old + "'/>");
+            assertThat(document(Map.of())).contains("![Paying]", "The model has changed since this image");
+        }
     }
 
     @Test

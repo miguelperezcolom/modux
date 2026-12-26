@@ -131,9 +131,14 @@ element appears in.
 
 `mvn modux:hla` writes one document per design in `docs/hla/`, besides the one of the whole system:
 
-1. The summary, the views with their comments and what each one shows, as links.
+1. The summary, and each view with its comment, its image and what it shows.
 2. How each requirement is resolved **in this design**, and its state. What the views do not show goes first.
 3. The decisions, and what the model says of the elements in those views: structure, responsibilities,
    lifecycles and contracts.
+
+The image is the view as you drew it. The editor writes it next to the view (`payment.modux-view.svg`) when you save a
+view some design tells; commit it with the view. For a view drawn before the design, open it and press **Ctrl+S**.
+The document says so when a view has no image, or when what it shows has been added, removed or renamed since. It
+does not notice other changes, such as a new relation: save the view again after those.
 
 `modux:validate` warns about a view that is not there.
