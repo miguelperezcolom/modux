@@ -112,7 +112,7 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         const uc = [...host.model.boundedContexts.flatMap((b) => b.useCases ?? []), ...(host.model.looseUseCases ?? [])].find((x) => x.id === c.useCaseId);
         const old = uc?.scenarios?.find((s) => s.id === c.id);
         return old
-          ? [{ kind: 'set-use-case-scenario', useCaseId: c.useCaseId, id: c.id, name: old.name ?? '', text: old.text ?? '' }]
+          ? [{ kind: 'set-use-case-scenario', useCaseId: c.useCaseId, id: c.id, name: old.name ?? '', text: old.text ?? '', given: old.given ?? [], when: old.when ?? {}, then: old.then ?? [], result: old.result ?? {} }]
           : [{ kind: 'remove-use-case-scenario', useCaseId: c.useCaseId, id: c.id }];
       }
       case 'set-mapping-field': {

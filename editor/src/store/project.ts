@@ -33,6 +33,7 @@ import type {
   OperationRef,
   OperationStepRef,
   ReadModelRef,
+  ScenarioFactRef,
   UseCaseRef,
   ValueObjectRef,
 } from '../model.js';
@@ -325,15 +326,31 @@ function useCase(uc: Element): UseCaseRef {
       externalUseCaseId: str(s.externalUseCaseId),
       modelMappingId: str(s.modelMappingId),
       domainServiceId: str(s.domainServiceId),
+      as: str(s.as),
       gatewayOperationId: str(s.gatewayOperationId),
       intent: str(s.intent),
     })),
-    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({ id: s.id, name: str(s.name), text: str(s.text) })),
+    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({
+      id: s.id, name: str(s.name), text: str(s.text), given: facts(s.given), when: values(s.when), then: facts(s.then), result: values(s.result),
+    })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),
     exposedAsRest: uc.exposedAsRest === true,
   };
 }
+
+/** Example values: by hand they may be numbers or booleans, here they are always text. */
+const values = (v: unknown): Record<string, string> | undefined =>
+  (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x ?? '')])) : undefined);
+const facts = (list: unknown): ScenarioFactRef[] | undefined => (Array.isArray(list) ? (list as Element[]).map((f) => {
+  const examples = values(f.values);
+  return {
+    ...(str(f.eventId) ? { eventId: str(f.eventId) } : {}),
+    ...(str(f.aggregateId) ? { aggregateId: str(f.aggregateId) } : {}),
+    ...(str(f.invariantId) ? { invariantId: str(f.invariantId) } : {}),
+    ...(examples ? { values: examples } : {}),
+  };
+}) : undefined);
 
 const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event), modelId: str(event.modelId) });
 
@@ -352,7 +369,7 @@ const operations = (owner: Element): OperationRef[] => (Array.isArray(owner.oper
 const operationSteps = (steps: unknown): OperationStepRef[] => (Array.isArray(steps) ? (steps as Element[]) : []).map((s) => ({
   id: s.id, name: name(s), type: str(s.type), intent: str(s.intent),
   aggregateId: str(s.aggregateId), operationId: str(s.operationId), domainEventId: str(s.domainEventId),
-  modelMappingId: str(s.modelMappingId), domainServiceId: str(s.domainServiceId),
+  modelMappingId: str(s.modelMappingId), domainServiceId: str(s.domainServiceId), as: str(s.as),
   fieldName: str(s.fieldName), value: str(s.value), condition: str(s.condition), collection: str(s.collection), itemVar: str(s.itemVar),
   then: operationSteps(s.then), else: operationSteps(s.else), body: operationSteps(s.body),
 }));

@@ -154,7 +154,7 @@ public final class FieldConstraints {
         var check = new LinkedHashMap<String, Object>();
         check.put("java", x + " == null || " + (condition.contains("&&") ? "(" + condition + ")" : condition));
         check.put("expression", message);
-        check.put("message", message.replace("\\", "\\\\").replace("\"", "\\\""));
+        check.put("message", message);
         out.add(check);
     }
 
@@ -257,7 +257,7 @@ public final class FieldConstraints {
     }
 
     private static String javaString(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+        return TemplateEscapes.javaString(s);
     }
 
     private static String join(String... parts) {

@@ -36,6 +36,8 @@ class DrawnApiGenerationTest {
 
         var write = controller(out, "ventaswrite");
         assertThat(write).contains("@PostMapping(\"/pedidos\")", "crearPedidoUseCase.handle(command)").doesNotContain("@GetMapping");
+        // a create needs no address check: there is no record yet, and nothing helper-only is left unused
+        assertThat(write).doesNotContain("sameRecord(");
 
         // the event of a creation carries what its model says, not only the id
         try (var files = Files.walk(out)) {
@@ -90,7 +92,8 @@ class DrawnApiGenerationTest {
             repository.loadFrom(MODEL.toString());
         }
 
-        assertThat(controller(out, "ventasread")).contains("PreAuthorize(\"hasAnyRole('Ventas')\")");
+        // role names are written as escaped Java string literals ('Ventas' as \'Ventas\')
+        assertThat(controller(out, "ventasread").replace("\\'", "'")).contains("PreAuthorize(\"hasAnyRole('Ventas')\")");
         assertThat(controller(out, "ventaswrite")).doesNotContain("PreAuthorize");
     }
 

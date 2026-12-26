@@ -14,7 +14,7 @@ public class SmtpMailSender implements MailSender {
     private final JavaMailSender mail;
     private final String from;
 
-    public SmtpMailSender(JavaMailSender mail, @Value("${r"${"}MAIL_FROM:no-reply@${project.name?lower_case?replace("[^a-z0-9]","",'r')}.local${r"}"}") String from) {
+    public SmtpMailSender(JavaMailSender mail, @Value("${r"${"}MAIL_FROM:no-reply@${jstr(project.name?lower_case?replace("[^a-z0-9]","",'r'))}.local${r"}"}") String from) {
         this.mail = mail;
         this.from = from;
     }

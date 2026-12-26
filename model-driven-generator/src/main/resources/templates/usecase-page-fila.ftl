@@ -30,14 +30,18 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 </#if>
 
-/** Editable row of the "${gridModel.name}" inline collection (see ${rowOwner!(usecase.className + "Page")}). */
+/** Editable row of the "${javaComment(gridModel.name)}" inline collection (see ${javaComment(rowOwner!(usecase.className + "Page"))}). */
 @Data
 // a row read from JSON a hook wrote may carry more than the model: only the model's fields show
 @com.fasterxml.jackson.annotation.JsonIgnoreProperties(ignoreUnknown = true)
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${gridClassName} {
 
 <#list gridModel.fields![] as field>
-<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + field.label + '") ', '')>
+<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '") ', '')>
 <#if field.basicType?? && field.basicType>
     <#if field.type == "integer">
     ${lbl}Integer ${field.name};

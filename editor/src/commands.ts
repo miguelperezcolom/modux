@@ -1,4 +1,4 @@
-import type { ContextMapRelationType, SubdomainType } from './model.js';
+import type { ContextMapRelationType, ScenarioFactRef, SubdomainType } from './model.js';
 
 /**
  * Mutations the editor asks the host to apply to the model. The editor never
@@ -774,7 +774,11 @@ export type ModuxCommand =
       cronExpression: string;
     }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
-  | { kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string }
+  | {
+      /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */
+      kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string;
+      given?: ScenarioFactRef[]; when?: Record<string, string>; then?: ScenarioFactRef[]; result?: Record<string, string>;
+    }
   | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
   | {
@@ -940,7 +944,7 @@ export type ModuxCommand =
   | { kind: 'remove-operation-step'; id: string }
   | { kind: 'set-operation-step-target'; id: string; targetId: string | null; reads?: boolean }
   | { kind: 'order-operation-step'; id: string; afterId: string }
-  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string }
+  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string; as?: string }
   | { kind: 'set-operation-step-branch'; id: string; branch: 'then' | 'else' }
   | { kind: 'set-model-field-validation'; modelId: string; fieldId: string; type: string; params?: string }
   | { kind: 'remove-model-field-validation'; modelId: string; fieldId: string; type: string }

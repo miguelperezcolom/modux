@@ -249,4 +249,45 @@ class CatalogRulesTest {
             assertThat(f.message()).contains("Workflow");
         });
     }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"../../Outside", "a/b", "a\\b", "Tab\tName", ".."})
+    void a_name_that_is_not_an_identifier_is_an_error_for_every_type(String name) {
+        var findings = CatalogRules.unsafeNames(List.of(
+                rec(AggregateEntity.class, Map.of("id", "agg", "name", name)),
+                rec(UseCaseEntity.class, Map.of("id", "uc", "name", name)),
+                rec(ServiceEntity.class, Map.of("id", "svc", "name", name))));
+        assertThat(findings).hasSize(3).allMatch(f -> f.ruleId().equals("unsafe-name") && f.severity() == LintSeverity.ERROR);
+        assertThat(CatalogRules.check(List.of(rec(UseCaseEntity.class, Map.of("id", "uc", "name", name)))))
+                .anyMatch(f -> f.ruleId().equals("unsafe-name") && f.severity() == LintSeverity.ERROR);
+    }
+
+    @Test
+    void ids_are_checked_too_and_plain_names_pass() {
+        assertThat(CatalogRules.unsafeNames(List.of(rec(AggregateEntity.class, Map.of("id", "x/../y", "name", "Libro")))))
+                .hasSize(1);
+        assertThat(CatalogRules.unsafeNames(List.of(
+                rec(AggregateEntity.class, Map.of("id", "agg-libro", "name", "Libro")),
+                rec(UseCaseEntity.class, Map.of("id", "uc-1", "name", "Crear libro.v2"))))).isEmpty();
+    }
+
+    @Test
+    void a_cron_expression_or_zone_spring_would_evaluate_and_a_table_name_that_is_not_an_identifier_are_errors() {
+        var trigger = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ScheduledTriggerEntity.class;
+        assertThat(CatalogRules.unsafeNames(List.of(rec(trigger, Map.of("id", "st-1", "name", "Diario",
+                "cronExpression", "#{T(java.lang.Runtime).getRuntime().exec('x')}"))))).hasSize(1);
+        assertThat(CatalogRules.unsafeNames(List.of(rec(trigger, Map.of("id", "st-1", "name", "Diario",
+                "cronExpression", "0 0 6 * * *}:${x"))))).hasSize(1);
+        assertThat(CatalogRules.unsafeNames(List.of(rec(trigger, Map.of("id", "st-1", "name", "Diario",
+                "cronExpression", "0 0 6 * * *", "timezone", "Europe/Madrid\")}"))))).hasSize(1);
+        assertThat(CatalogRules.unsafeNames(List.of(rec(trigger, Map.of("id", "st-1", "name", "Diario",
+                "cronExpression", "0 0 6 * * *", "timezone", "Europe/Madrid"))))).isEmpty();
+        assertThat(CatalogRules.unsafeNames(List.of(rec(trigger, Map.of("id", "st-2", "name", "Noche",
+                "cronExpression", "@daily"))))).isEmpty();
+        var system = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemEntity.class;
+        var badTable = new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity("t-1", "pedidos --", null);
+        var goodTable = new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ExternalSystemTableEntity("t-2", "legacy_pedidos", null);
+        assertThat(CatalogRules.unsafeNames(List.of(rec(system, Map.of("id", "x-1", "name", "Legacy", "tables", List.of(badTable)))))).hasSize(1);
+        assertThat(CatalogRules.unsafeNames(List.of(rec(system, Map.of("id", "x-1", "name", "Legacy", "tables", List.of(goodTable)))))).isEmpty();
+    }
 }

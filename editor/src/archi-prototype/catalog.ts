@@ -125,14 +125,30 @@ export const allOperations = (m: ModuxModel): { op: OperationRef; ownerId: strin
   ...m.boundedContexts.flatMap((bc) => bc.domainServices ?? []).flatMap((d) => (d.operations ?? []).map((op) => ({ op, ownerId: d.id }))),
 ];
 /** Every step of every operation, whatever it is inside of, with what holds it: the operation or another step. */
-export interface PlacedStep { step: OperationStepRef; ownerId: string; branch?: 'then' | 'else' | 'body'; operation: OperationRef; aggregate: boolean; modelId?: string }
+export interface PlacedStep { step: OperationStepRef; ownerId: string; branch?: 'then' | 'else' | 'body'; operation: OperationRef; aggregate: boolean; modelId?: string;
+  /** What each loop it is in calls its element, and the model of that: the inner one first. */
+  items: LoopItem[] }
+export interface LoopItem { name: string; modelId: string }
+/** The field a step sets: one of its aggregate, or one of the element a loop is at (`line.picked`). */
+export function fieldSetBy(m: ModuxModel, at: PlacedStep): { id: string } | undefined {
+  const named = at.step.fieldName ?? '', dot = named.lastIndexOf('.');
+  const modelId = dot < 0 ? at.modelId : at.items.find((i) => i.name === named.slice(0, dot))?.modelId;
+  return m.models?.find((x) => x.id === modelId)?.fields?.find((f) => f.name === named.slice(dot + 1));
+}
 export function operationSteps(m: ModuxModel): PlacedStep[] {
   return allOperations(m).flatMap(({ op, ownerId, modelId }) => {
     const aggregate = (m.aggregates ?? []).some((a) => a.id === ownerId);
-    const walk = (steps: OperationStepRef[] | undefined, holder: string, branch?: PlacedStep['branch']): PlacedStep[] =>
-      (steps ?? []).flatMap((step) => [{ step, ownerId: holder, branch, operation: op, aggregate, modelId },
-        ...walk(step.then, step.id, 'then'), ...walk(step.else, step.id, 'else'), ...walk(step.body, step.id, 'body')]);
-    return walk(op.steps, op.id);
+    const listOf = (modelId: string | undefined, name: string) => m.models?.find((x) => x.id === modelId)?.fields?.find((f) => f.name === name && f.ref?.kind === 'model')?.ref?.id;
+    // only a list of the aggregate, or one inside its elements: what is received does not change
+    const inside = (step: OperationStepRef, items: LoopItem[]): LoopItem[] => {
+      const list = step.collection?.trim() ?? '', dot = list.lastIndexOf('.');
+      const of = listOf(dot < 0 ? modelId : items.find((i) => i.name === list.slice(0, dot))?.modelId, list.slice(dot + 1));
+      return step.itemVar && of ? [{ name: step.itemVar, modelId: of }, ...items] : items;
+    };
+    const walk = (steps: OperationStepRef[] | undefined, holder: string, items: LoopItem[], branch?: PlacedStep['branch']): PlacedStep[] =>
+      (steps ?? []).flatMap((step) => [{ step, ownerId: holder, branch, operation: op, aggregate, modelId, items },
+        ...walk(step.then, step.id, items, 'then'), ...walk(step.else, step.id, items, 'else'), ...walk(step.body, step.id, inside(step, items), 'body')]);
+    return walk(op.steps, op.id, []);
   });
 }
 /** Whether a step of an operation has others inside: a decision or a loop. */

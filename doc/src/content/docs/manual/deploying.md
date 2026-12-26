@@ -108,6 +108,15 @@ way.
 
 ## What a Kubernetes deploy does
 
+Every generated pod runs locked down: a non-root numeric user (10001, the one the generated
+Dockerfiles declare; 70 for postgres, 1000 for kafka), no privilege escalation, all Linux
+capabilities dropped, the `RuntimeDefault` seccomp profile, no service-account token, and a read-only
+root filesystem with an `emptyDir` on `/tmp` (kafka keeps a writable root: its image writes its
+configuration there). A default-deny `NetworkPolicy` lets in only the expected callers: the
+gateway and the shell reach the services, the services reach each other, postgres and kafka; the
+ingress controller reaches the runnables that declare hosts. Egress is not restricted. Images that
+predate these Dockerfiles (named user `app`, no numeric uid) must be rebuilt.
+
 Generation writes `deploy/k8s/<env>.yaml` and `deploy/targets.json`; the deploy:
 
 1. Builds every generated project (`mvn install`; `-Dmodux.skipBuild` skips it).
@@ -117,7 +126,9 @@ Generation writes `deploy/k8s/<env>.yaml` and `deploy/targets.json`; the deploy:
    `dockerRegistry`), built for `linux/amd64` (`-Dmodux.platform`). Docker Hub and ghcr.io both
    work with your `docker login`.
 3. Creates the namespace and, the first time, the `<project>-db` Secret with a random database
-   password — it is never written to a file.
+   password and the key that signs the system's login (`auth`, read as `MODUX_AUTH_SECRET` by
+   every service, shell and the gateway) — never written to a file. A Secret created by an older
+   version gets the missing `auth` key added.
 4. Applies the manifest: Postgres (one database per service, on a volume) and a single-node
    Kafka in the namespace; each runnable with its probes, waiting for the infrastructure before
    starting; an Ingress with TLS for the environment's hosts.

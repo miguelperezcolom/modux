@@ -1,0 +1,16 @@
+---
+id: model-apunte
+name: Apunte
+fields:
+- name: concepto
+  basicType: true
+  type: string
+- name: nota
+  basicType: true
+  type: integer
+  referenceAggregateId: nota
+- name: cuenta
+  basicType: true
+  type: integer
+  referenceAggregateId: cuenta
+projectId: banca

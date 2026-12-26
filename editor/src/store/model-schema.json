@@ -3608,6 +3608,9 @@
           "description" : "Reference to an existing 'applicationEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "as" : {
+          "type" : "string"
+        },
         "body" : {
           "type" : "array",
           "items" : {
@@ -5014,6 +5017,30 @@
       "type" : "string",
       "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "PublishDomainEvent", "CallUseCase", "ApplyModelMapping" ]
     },
+    "ScenarioFactEntity" : {
+      "type" : "object",
+      "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "eventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'event' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "invariantId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'invariant' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "values" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        }
+      },
+      "additionalProperties" : false
+    },
     "ScheduledTriggerEntity" : {
       "type" : "object",
       "properties" : {
@@ -6027,6 +6054,9 @@
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "publicAccess" : {
+          "type" : "boolean"
+        },
         "rateLimitEnabled" : {
           "type" : "boolean"
         },
@@ -6076,6 +6106,12 @@
     "UseCaseScenarioEntity" : {
       "type" : "object",
       "properties" : {
+        "given" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ScenarioFactEntity"
+          }
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
@@ -6084,8 +6120,20 @@
         "name" : {
           "type" : "string"
         },
+        "result" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
         "text" : {
           "type" : "string"
+        },
+        "then" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ScenarioFactEntity"
+          }
+        },
+        "when" : {
+          "$ref" : "#/$defs/Map(String,String)"
         }
       },
       "additionalProperties" : false
@@ -6102,6 +6150,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'applicationEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "as" : {
+          "type" : "string"
         },
         "customCodeId" : {
           "type" : "string",

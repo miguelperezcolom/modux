@@ -31,8 +31,8 @@ import java.util.List;
 <#if density??>
 @App(density = Density.${density})
 </#if>
-@Title("${shell.title!shell.name}")
-@PageTitle("${shell.title!shell.name}")
+@Title("${jstr(shell.title!shell.name)}")
+@PageTitle("${jstr(shell.title!shell.name)}")
 @FavIcon("/images/logo.svg")
 @Logo("/images/logo.svg")
 <#if idp??>
@@ -45,12 +45,12 @@ public class ${shellClassName}Home<#if idp??> implements WidgetSupplier</#if> {
 <#-- several apps in one service: one menu entry each, all through the service's gateway route -->
 <#list svc.apps as app>
     @Menu
-    RemoteMenu ${app.field} = new RemoteMenu("${app.route}").withLabel("${app.label?j_string}").withPath("${app.path}");
+    RemoteMenu ${app.field} = new RemoteMenu("${jstr(app.route)}").withLabel("${app.label?j_string}").withPath("${jstr(app.path)}");
 
 </#list>
 <#else>
     @Menu
-    RemoteMenu ${svc.name?lower_case?replace("[^a-z0-9]","_",'r')} = new RemoteMenu("${svc.route}").withLabel("${svc.name}").withPath("${svc.appPath}");
+    RemoteMenu ${svc.name?lower_case?replace("[^a-z0-9]","_",'r')} = new RemoteMenu("${jstr(svc.route)}").withLabel("${jstr(svc.name)}").withPath("${jstr(svc.appPath)}");
 
 </#if>
 </#list>
@@ -63,7 +63,7 @@ public class ${shellClassName}Home<#if idp??> implements WidgetSupplier</#if> {
 <#if catalogApp??>
     /** The IDP catalogue of the system (generated from the model, read-only), through the gateway. */
     @Menu
-    RemoteMenu catalogo = new RemoteMenu("/_${catalogApp}").withLabel("<#if uiEs>Catálogo<#else>Catalogue</#if>").withPath("/${catalogApp}");
+    RemoteMenu catalogo = new RemoteMenu("/_${jstr(catalogApp)}").withLabel("<#if uiEs>Catálogo<#else>Catalogue</#if>").withPath("/${jstr(catalogApp)}");
 
 </#if>
 <#else>

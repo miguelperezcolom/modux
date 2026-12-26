@@ -11,12 +11,12 @@ import org.junit.jupiter.api.Test;
 public class AppsE2eTest extends BaseE2eTest {
 <#list apps as app>
 
-    // ── ${app.title} (:${app.port?c}) ─────────────────────────────────────────
+    // ── ${javaComment(app.title)} (:${app.port?c}) ─────────────────────────────────────────
     @Test
     void ${app.name}LoginYHome() {
         var page = newPage();
-        loginAndOpen(page, "http://localhost:${app.port?c}${app.path}", "${app.username}", "${app.password}");
-        waitVisible(page, "text=${app.title}");
+        loginAndOpen(page, "http://localhost:${app.port?c}${jstr(app.path)}", "${app.username?j_string}", password("${app.password?j_string}"));
+        waitVisible(page, "text=${app.title?j_string}");
         page.close();
     }
 <#list app.useCasePages as uc>
@@ -24,12 +24,12 @@ public class AppsE2eTest extends BaseE2eTest {
     @Test
     void ${app.name}Pagina${uc.methodName?cap_first}() {
         var page = newPage();
-        loginAndOpen(page, "http://localhost:${app.port?c}${app.path}", "${app.username}", "${app.password}");
-        openMenuEntry(page, "${uc.menuLabel}");
+        loginAndOpen(page, "http://localhost:${app.port?c}${jstr(app.path)}", "${app.username?j_string}", password("${app.password?j_string}"));
+        openMenuEntry(page, "${uc.menuLabel?j_string}");
 <#if uc.fields?has_content>
 <#list uc.fields as f>
 <#if f.type != "bool">
-        page.getByLabel("${f.label}", new com.microsoft.playwright.Page.GetByLabelOptions().setExact(true)).first().fill("${f.sample?j_string}");
+        page.getByLabel("${f.label?j_string}", new com.microsoft.playwright.Page.GetByLabelOptions().setExact(true)).first().fill("${f.sample?j_string}");
 <#if f.type == "date" || f.type == "datetime" || f.type == "time">
         // Enter commits the typed date AND closes the picker overlay (Escape would
         // revert the value, and an open overlay covers the submit button)
@@ -38,7 +38,7 @@ public class AppsE2eTest extends BaseE2eTest {
 </#if>
 </#list>
 </#if>
-        page.locator("vaadin-button:has-text(\"${uc.buttonLabel}\"), button:has-text(\"${uc.buttonLabel}\")").first().click();
+        page.locator("vaadin-button:has-text(\"${jstr(uc.buttonLabel)}\"), button:has-text(\"${jstr(uc.buttonLabel)}\")").first().click();
         // The flow only succeeded when its success message shows. A backend failure
         // (an exception in the use case — e.g. an unimplemented custom step) surfaces
         // as an error instead, and this wait turns the test RED: the journey is broken,
@@ -51,10 +51,10 @@ public class AppsE2eTest extends BaseE2eTest {
 <#list app.crudLabels as label>
 
     @Test
-    void ${app.name}Listado${label?replace("[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ ]","")?replace(" ", "")?cap_first}() {
+    void ${app.name}Listado${label?replace("[^A-Za-z0-9áéíóúñÁÉÍÓÚÑ ]","","r")?replace(" ", "")?cap_first}() {
         var page = newPage();
-        loginAndOpen(page, "http://localhost:${app.port?c}${app.path}", "${app.username}", "${app.password}");
-        openMenuEntry(page, "${label}");
+        loginAndOpen(page, "http://localhost:${app.port?c}${jstr(app.path)}", "${app.username?j_string}", password("${app.password?j_string}"));
+        openMenuEntry(page, "${label?j_string}");
         waitVisible(page, "input[placeholder='Search'], vaadin-grid, [role='grid'], table");
         page.close();
     }
@@ -63,7 +63,7 @@ public class AppsE2eTest extends BaseE2eTest {
 <#list shells![] as sh>
 
     // The shell's OIDC flow: unauthenticated visitors land on keycloak (provisioned by
-    // up.sh with the 'shell' client; admin/admin is the dev default) and come back to
+    // up.sh with the 'shell' client; user admin, password MODUX_USER_ADMIN_PASSWORD from .env) and come back to
     // the secured home with its remote menus.
     @Test
     void shell${sh.slug?cap_first}LoginOidc() {
@@ -72,11 +72,11 @@ public class AppsE2eTest extends BaseE2eTest {
         page.waitForTimeout(5000);
         if (page.url().contains(":8080/")) {
             page.locator("input[name='username'], #username").first().fill("admin");
-            page.locator("input[name='password'], #password").first().fill("admin");
+            page.locator("input[name='password'], #password").first().fill(password("MODUX_USER_ADMIN_PASSWORD"));
             page.locator("button[type='submit'], input[type='submit'], #kc-login").first().click();
             page.waitForTimeout(5000);
         }
-        waitVisible(page, "text=${sh.title}");
+        waitVisible(page, "text=${sh.title?j_string}");
         page.close();
     }
 </#list>

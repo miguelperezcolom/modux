@@ -13,10 +13,16 @@ import java.util.Map;
 public final class GeneratedDependencies {
 
     /** Mateu: the UI layer of the generated services and shells ({@code io.mateu:mateu-*}). */
-    public static final String MATEU_VERSION = "3.3.0";
+    public static final String MATEU_VERSION = "3.3.3";
 
     /** EventConductor: the DDD base types and the workflow runtime ({@code io.mateu.workflow:*}). */
     public static final String EVENTCONDUCTOR_VERSION = "2.55.0";
+
+    /** Spring Boot of every generated runnable: services, shells, the catalogue and the API gateway. */
+    public static final String SPRING_BOOT_VERSION = "4.0.11";
+
+    /** Spring Cloud release train matching {@link #SPRING_BOOT_VERSION} (the gateway, the stream binders). */
+    public static final String SPRING_CLOUD_VERSION = "2025.1.6";
 
     /** The Mateu renderer a UI is drawn with when it chooses no design system. */
     public static final String DEFAULT_RENDERER = "mateu-vaadin";
@@ -51,6 +57,8 @@ public final class GeneratedDependencies {
     public static Map<String, Object> templateVariables() {
         return Map.of("mateuVersion", MATEU_VERSION,
                 "eventConductorVersion", EVENTCONDUCTOR_VERSION,
+                "springBootVersion", SPRING_BOOT_VERSION,
+                "springCloudVersion", SPRING_CLOUD_VERSION,
                 "defaultRenderer", DEFAULT_RENDERER);
     }
 }

@@ -18,9 +18,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// An explicit bean name: a use case the model names Create${aggregate.name} is another class with
+// An explicit bean name: a use case the model names Create${javaComment(aggregate.name)} is another class with
 // the same simple name, and Spring's default name would clash.
-@Service("${aggregate.name?uncap_first}CrudCreateUseCase")
+@Service("${jstr(aggregate.name?uncap_first)}CrudCreateUseCase")
 @RequiredArgsConstructor
 public class Create${aggregate.name}UseCase {
 
@@ -31,7 +31,7 @@ public class Create${aggregate.name}UseCase {
 
     @Transactional
 <#if aggregate.crudRoles?? && aggregate.crudRoles.create?has_content>
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${aggregate.crudRoles.create?map(r -> "'" + r + "'")?join(", ")})")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(aggregate.crudRoles.create?map(r -> "'" + r + "'")?join(", "))})")
     @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
 </#if>
     public String handle(Create${aggregate.name}Command command) {
@@ -54,13 +54,13 @@ public class Create${aggregate.name}UseCase {
         invariants.check(new ${aggregate.name}Context(aggregate));
 </#if>
 <#list (aggregate.uniqueKeyFinders![]) as key>
-        // unique key (<#list key.fields as f>${f.name}<#sep>, </#sep></#list>): no other ${aggregate.name} may hold it
+        // unique key (<#list key.fields as f>${javaComment(f.name)}<#sep>, </#sep></#list>): no other ${javaComment(aggregate.name)} may hold it
         if (<#list key.fields as f>aggregate.get${f.name?cap_first}() != null<#sep> && </#sep></#list>) {
             repository.${key.method}(<#list key.fields as f>aggregate.get${f.name?cap_first}()<#sep>, </#sep></#list>)
                     .filter(other -> !other.getId().equals(aggregate.getId()))
                     .ifPresent(other -> {
                         throw ${project.packageName}.application.BusinessRuleException.conflict(
-                                "${aggregate.name} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${f.name} " + aggregate.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
+                                "${jstr(aggregate.name)} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${jstr(f.name)} " + aggregate.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
                     });
         }
 </#list>

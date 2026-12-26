@@ -26,7 +26,7 @@ public record ${trio.className}Command(
 ) {
 <#if trio.role == "update">
 
-    /** The same change, for the ${aggregate.name} the request path names. */
+    /** The same change, for the ${javaComment(aggregate.name)} the request path names. */
     public ${trio.className}Command withId(String id) {
         return new ${trio.className}Command(id<#list safeFields as field>, ${argName(field)}</#list>);
     }

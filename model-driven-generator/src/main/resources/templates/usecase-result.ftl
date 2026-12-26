@@ -23,7 +23,7 @@ import java.time.LocalDateTime;
 import java.math.BigDecimal;
 </#if>
 
-/** Output of the ${usecase.name} use case (from the model's outputModelId). */
+/** Output of the ${javaComment(usecase.name)} use case (from the model's outputModelId). */
 public record ${usecase.className}Result(
 <#if outputModel?? && outputModel.fields?has_content>
 <#list outputModel.fields as field>
@@ -44,7 +44,7 @@ public record ${usecase.className}Result(
     String ${field.name}<#sep>,</#sep>
     </#if>
 <#elseif (field.type!"") == "array" || (field.holds!false)>
-    /** JSON<#if field.holds!false>: a ${field.modelId}<#else> array of ${field.modelId!'?'} items</#if>. */
+    /** JSON<#if field.holds!false>: a ${field.modelId}<#else> array of ${javaComment(field.modelId!'?')} items</#if>. */
     String ${field.name}<#sep>,</#sep>
 <#else>
     String ${field.name}<#if !(field.enumId?has_content)>Id</#if><#sep>,</#sep>

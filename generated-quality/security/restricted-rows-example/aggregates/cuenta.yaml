@@ -1,0 +1,7 @@
+---
+id: cuenta
+name: Cuenta
+modelId: model-cuenta
+persistenceType: EVENT_SOURCED
+eventSourcingEnabled: true
+projectId: banca

@@ -249,6 +249,9 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     const patch: Record<string, unknown> = {};
     if ('name' in command) patch.name = String(command.name ?? '').trim() || null;
     if ('text' in command) patch.text = String(command.text ?? '').trim() || null;
+    // what is left empty is not written
+    for (const part of ['given', 'when', 'then', 'result'] as const)
+      if (part in command) patch[part] = Object.keys((command[part] as object | undefined) ?? {}).length ? command[part] : null;
     store.patch('useCases', useCase.id, {
       scenarios: scenarios.some((s) => s.id === id) ? scenarios.map((s) => (s.id === id ? { ...s, ...patch } : s)) : [...scenarios, { id, ...patch }],
     });
@@ -296,7 +299,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     store.patch('useCases', useCase.id, {
       steps: nested(useCase.steps).map((step) => {
         if (step.id !== command.id) return step;
-        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, domainServiceId, ...rest } = step;
+        const { useCaseId, aggregateId, operationId, domainEventId, applicationEventId, modelMappingId, gatewayId, gatewayOperationId, queryServiceId, queryOperationId, domainServiceId, as, ...rest } = step;
         return { ...rest, ...does };
       }),
     });

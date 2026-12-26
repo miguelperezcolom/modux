@@ -7,7 +7,7 @@ channels:
 - "EMAIL"
 recipientExpression: "compra.cliente"
 recipientRoleIds:
-- "PROMOTORA"
+- "role-promotora"
 subject: "Tu compra {compraId}"
 body: "<p>Hola {cliente}: tus {entradas} entradas están reservadas.</p>"
 projectId: "entradas"

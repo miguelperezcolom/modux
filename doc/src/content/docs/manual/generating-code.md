@@ -29,7 +29,7 @@ To regenerate on every build, bind it to `generate-sources`:
 <plugin>
     <groupId>io.mateu.modux</groupId>
     <artifactId>modux-maven-plugin</artifactId>
-    <version>0.6.8</version>
+    <version>0.7.0</version>
     <executions>
         <execution>
             <goals><goal>generate</goal></goals>
@@ -49,6 +49,36 @@ What generation guarantees:
   your model.
 - The output path may use `~` for your home directory; a relative one is resolved from
   the directory Maven runs in.
+
+## Fields with no source
+
+A field has to come from somewhere. `modux:validate` reports (`field-without-source`) the ones the
+generated code would leave empty, with the element, the field and how to fix it:
+
+```
+[field-without-source] UseCaseEntity 'ConfirmBooking': Nothing gives a value to total of the event
+BookingConfirmed: it is left empty. Is total the 'totalAmount' it already has? Use the same name or a mapping. …
+```
+
+| What | Where a value can come from |
+|---|---|
+| A field of an event, or of a call to a gateway or another service | the command, an aggregate read before, the answer of an earlier call, a mapping |
+| A field of the answer of a use case | the same; without all of them it answers `null` |
+| A field of a read model | any of the events its projections hear, or their mappings |
+| A field of a use case a subscription calls | the message, or its mapping |
+
+It is a warning: the model still generates. For a call or a subscription, a field that is not required
+(`NotNull`, `NotEmpty`, `NotBlank`) is only advice, printed with `-X`. A `Custom` step that works the
+values out counts as their source, and a use case with no steps yet is not checked. Fields are matched
+by name, not by type.
+
+### From the editor
+
+In IntelliJ, **Check** in the toolbar of a view runs `modux:validate` and lists everything it finds, not
+only this. Choose an element to select it. A field with no source has a button for each model that could
+bring it (the command, the message, an event): it adds the field there, and can be undone. **Check again**
+tells whether that was all. Lists, enums and nested models are added by hand. The project needs a
+`pom.xml` with the `modux-maven-plugin`, as for **Run**.
 
 ## What happens during generation
 
@@ -128,6 +158,16 @@ Generation also writes what the system **offers and exchanges**, from the same m
   payloads as JSON schemas from the models.
 
 They are regenerated with the code, so they cannot drift from it.
+
+### The glossary
+
+`docs/glossary.md` is the language of the system: for each bounded context, its aggregates, entities,
+value objects, enumerations, events, read models and domain services, with their `description` as the
+definition. Those nobody has described are listed as *Not defined*. Operations and use cases appear only
+when they have a description. A word that several contexts use is also shown at the top, side by side,
+because each may mean something different by it.
+
+To define a word, describe its element: in the editor, **Description** in its properties.
 
 ### The IDP catalogue
 

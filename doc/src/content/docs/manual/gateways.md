@@ -110,10 +110,12 @@ targetApiId: api-crud-concierto
 cacheTtlSeconds: 60
 ```
 
-Successful `GET`s are served from the gateway's memory for that long (`X-Cache: HIT` or `MISS`
-on every answer), per caller: the `Authorization` header is part of the key, so an answer is
-never served to someone it was not given to. A shared cache (Redis, a CDN) is a deployment
-decision, not the model's.
+Successful anonymous `GET`s are served from the gateway's memory for that long (`X-Cache: HIT` or
+`MISS` on every answer), kept apart by language, `Accept` and scope. A request that carries
+credentials (`Authorization`, a cookie, a service's identity) is never cached (`X-Cache: BYPASS`),
+nor is an answer marked private or no-store, or one that sets a cookie. So an answer is never served
+to someone it was not given to, and a proxy of an API that needs credentials is in effect not
+cached. A shared cache (Redis, a CDN) is a deployment decision, not the model's.
 
 ## Next steps
 

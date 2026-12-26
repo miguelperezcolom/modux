@@ -9,11 +9,11 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Append-only access to the ${aggregate.name} event store. Generated plumbing (sequencing,
+ * Append-only access to the ${javaComment(aggregate.name)} event store. Generated plumbing (sequencing,
  * serialization, ordered load); call {@link #append} from the aggregate's operations to record
  * domain events, and {@link #history} to read the stream back.
  *
- * <p>This is the write side of event sourcing. Rebuilding ${aggregate.name} state by folding its
+ * <p>This is the write side of event sourcing. Rebuilding ${javaComment(aggregate.name)} state by folding its
  * events (replacing the current-state JPA persistence) is the next step — see
  * {@code docs/design/event-sourcing.md}.
  */

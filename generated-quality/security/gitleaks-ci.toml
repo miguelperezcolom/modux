@@ -1,0 +1,14 @@
+# gitleaks configuration for Modux's own CI scan of the generated examples: the generated projects'
+# configuration (gitleaks.toml), plus one path that only exists on the machine that generated them.
+title = "modux generated examples (CI)"
+
+[extend]
+path = "/cfg/gitleaks.toml"
+
+[allowlist]
+description = "Written by the generation run itself"
+paths = [
+  # the machine's own secrets, written by modux:generate into the output folder and git-ignored in
+  # every generated project: random values made for this CI run, never committed
+  '''(^|/)\.env$''',
+]
