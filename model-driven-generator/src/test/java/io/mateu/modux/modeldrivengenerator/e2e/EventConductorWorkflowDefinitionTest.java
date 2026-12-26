@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * A modux workflow as the EventConductor definition that runs it.
@@ -172,6 +173,39 @@ class EventConductorWorkflowDefinitionTest {
     void topicsAreNamespacedPerProjectAndWorkflow() {
         assertThat(EventConductorWorkflowDefinition.topicPrefix("Booking", "Check In"))
                 .isEqualTo("booking.workflow.check-in");
+    }
+
+    private static Map<String, Object> review(String deadline, String escalation, String timeout) {
+        var task = step("review", "Review").toBuilder().type("USER_TASK").roleId("reviewer")
+                .formPageId("decision").deadline(deadline).escalationRoleId(escalation).timeoutStepId(timeout).build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(id -> null, event -> List.of());
+        return EventConductorWorkflowDefinition.runnable(workflow(task, step("expire", "Expire")),
+                List.of(), page -> "form-" + page, TOPIC, runtime);
+    }
+
+    @Test
+    void humanDeadlinesEndTheTaskInsteadOfLeavingAnUnreachableTimeoutBranch() {
+        var definition = review("PT30M", null, "expire");
+        assertThat(stepNamed(definition, "review")).containsEntry("type", "USER_TASK")
+                .containsEntry("timeout", "PT30M").containsEntry("onTimeoutStepId", "expire")
+                .containsEntry("formId", "form-decision").doesNotContainKeys("escalation", "deadline");
+        assertThat(stepNamed(definition, "expire")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "review", "expression", "false")));
+        assertThat(stepNamed(definition, "finished")).containsEntry("joinType", "XOR");
+        assertThat(stepNamed(review("${reviewBy}", null, null), "review"))
+                .containsEntry("deadline", "${reviewBy}").doesNotContainKeys("timeout", "onTimeoutStepId");
+    }
+
+    @Test
+    void humanEscalationKeepsTheTaskOpenAndCannotRaceATimeout() {
+        assertThat(stepNamed(review("PT1H", "manager", null), "review"))
+                .containsKey("escalation").doesNotContainKeys("timeout", "deadline");
+        assertThatThrownBy(() -> review("PT1H", "manager", "expire"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContainingAll("review", "escalationRoleId", "timeoutStepId");
+        assertThatThrownBy(() -> review("${reviewBy}", "manager", null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContainingAll("review", "duration");
+        assertThatThrownBy(() -> review(null, null, "expire"))
+                .isInstanceOf(IllegalArgumentException.class).hasMessageContainingAll("review", "deadline");
     }
 
     /** A booking on prepayment: wait for its confirmation until its own deadline; if it does not come, expire it. */
