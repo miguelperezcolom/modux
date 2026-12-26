@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 3, el glosario por contexto. Antes, decidir las propuestas del final.
+> **Siguiente paso:** pieza 4, los escenarios enlazados.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -37,8 +37,14 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 2. **La misma información en el editor**, con corrección de un clic: botón **Comprobar**. Como
   **Cambios**, lo hace Maven (`modux:validate -Dmodux.report`) y el editor enseña la respuesta: todos
   los avisos del lint, no solo la completitud. Se comprueba cuando se pide, no al teclear.
-- [ ] 3. **Glosario por contexto**: `docs/glossary.md`.
+- [x] 3. **Glosario por contexto**: `docs/glossary.md`, generado. Las definiciones son las descripciones
+  que ya tiene el modelo; no hay una lista aparte. Enseña lo que nadie ha definido y las palabras que
+  usan varios contextos.
 - [ ] 4. **Escenarios enlazados**: Given/When/Then por id, sobre los `scenarios` que ya existen.
+- [ ] 4b. ◆ **Requisitos, trazabilidad y matriz de relaciones** (de Enterprise Architect). Hoy un
+  requisito es solo un dibujo de ArchiMate. Requisito → caso de uso → escenario → test, y una matriz
+  que diga cuáles no cubre nadie y cuáles pasan sus tests. La matriz sirve para dos tipos de elemento
+  cualesquiera, con los huecos a la vista.
 
 ## Fase 2. Descubrimiento
 
@@ -67,7 +73,9 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 
 ## Fase 4. Lo grande, cada una con su propio plan
 
-- [ ] 13. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
+- [ ] 13a. **Importar el esquema de una base de datos** (de Enterprise Architect): tablas a modelos y
+  sistemas externos. Es la parte barata de la 13 y sirve sola.
+- [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
 
@@ -81,24 +89,17 @@ cambia el plan; da ideas a cuatro piezas. Visto solo en su README y su ROADMAP, 
   elemento, seguir todo lo que hay aguas arriba o abajo, ruta entre dos. Y el recorrido como vídeo.
 - **Pieza 11:** el **cambio de una PR pintado sobre el diagrama** (antes, diferencia, después), con
   comentario en la PR. `modux:changes` ya sabe qué cambia y a quién rompe; falta dibujarlo.
-- **Pieza 13:** su análisis de código (ciclos, acoplamiento, hotspots, capas; incluye Java) también
+- **Pieza 13b:** su análisis de código (ciclos, acoplamiento, hotspots, capas; incluye Java) también
   da un HTML sin conexión. Antes de escribir uno propio, probar si sirve como motor.
 - **Pieza 12:** exportar a `.excalidraw` y `.pptx`.
 
-## Propuestas de Archi y Enterprise Architect (sin aprobar)
+## Lo que aportan Archi y Enterprise Architect
 
 Archi 5.12.1, leído en su web. Enterprise Architect 17.x, solo por resultados de búsqueda sobre su guía
 oficial (su web no admite lectura automática): de él no se ha visto todo. Ninguno se ha probado.
 
-**Merece una pieza:**
-
-- **Requisitos y trazabilidad** (EA). Es el hueco mayor: en modux un requisito es solo un dibujo de
-  ArchiMate. Requisito → caso de uso → escenario → test, y una matriz que diga cuáles no cubre nadie y
-  cuáles pasan sus tests. EA enlaza en el modelo; modux puede además demostrarlo. Encaja tras la pieza 4.
-- **Matriz de relaciones** (EA): dos tipos de elemento en filas y columnas, con los huecos a la vista.
-  La de requisitos es un caso particular, así que va con ella.
-- **Importar el esquema de una base de datos** (EA): tablas a modelos y sistemas externos. Es la parte
-  barata de la pieza 13 y sirve sola.
+**Aprobado el 2026-12-26 como pieza propia:** requisitos, trazabilidad y matriz de relaciones (4b), e
+importar el esquema de una base de datos (13a).
 
 **Cabe en una pieza que ya está:**
 
