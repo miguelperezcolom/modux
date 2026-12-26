@@ -82,7 +82,9 @@ public record AllData(
         /** What is asked for, apart from how it is built. */
         List<RequirementEntity> requirements,
         /** Functional analyses: requirements and use cases, gathered. */
-        List<FunctionalAnalysisEntity> functionalAnalyses
+        List<FunctionalAnalysisEntity> functionalAnalyses,
+        /** High-level designs, told over views. */
+        List<HlaEntity> hlas
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -165,5 +167,6 @@ public record AllData(
         eventAggregations = eventAggregations != null ? eventAggregations : List.of();
         requirements = requirements != null ? requirements : List.of();
         functionalAnalyses = functionalAnalyses != null ? functionalAnalyses : List.of();
+        hlas = hlas != null ? hlas : List.of();
     }
 }

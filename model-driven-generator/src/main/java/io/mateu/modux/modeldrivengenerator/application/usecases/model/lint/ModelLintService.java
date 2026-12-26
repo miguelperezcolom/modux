@@ -65,8 +65,10 @@ public class ModelLintService {
 
         // 1d. how events travel: known formats, JSON for what workflows hear, Avro compatibility
         java.nio.file.Path modelDir = null;
+        java.nio.file.Path projectFolder = null;
         try {
             var store = repository.storePath();
+            projectFolder = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ViewDocument.projectFolder(store);
             modelDir = store == null ? null : (java.nio.file.Files.isDirectory(store) ? store : store.getParent());
         } catch (RuntimeException ignored) {
             // a store without a path (database): no released schemas to compare with
@@ -79,6 +81,7 @@ public class ModelLintService {
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
         findings.addAll(RequirementRules.check(repository.allElements()));
+        findings.addAll(HlaRules.check(repository.allElements(), projectFolder));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));
         findings.addAll(SearchRules.check(repository.allElements()));
         findings.addAll(AggregationRules.check(repository.allElements()));

@@ -30,6 +30,7 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'archimate-element': { type: 'archimateElements' },
   'requirement': { type: 'requirements' },
   'functional-analysis': { type: 'functionalAnalyses' },
+  'hla': { type: 'hlas' },
   'system': { type: 'systems' },
   'cdc': { type: 'cdcs' },
   // a note IS its text: it has nothing else to be called

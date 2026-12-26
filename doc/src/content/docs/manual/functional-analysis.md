@@ -105,4 +105,35 @@ no code, so it works from the first day.
 ## What is checked
 
 `mvn modux:validate`, and **Check** in the editor, warn about a requirement nothing resolves, a
-non-functional one without a `criterion`, and two with the same `code`.
+non-functional one without a `criterion`, and two with the same `code`. If there are designs of the analysis, they also warn about
+a requirement none of them explains.
+
+## The design that answers it (HLA)
+
+A **high-level design** tells how one or more analyses are answered, over the views you have already drawn:
+
+```yaml
+hlas:
+  - id: hla-payments
+    name: Payment with an external gateway
+    summary: Paying is synchronous; the receipt goes out later.
+    analysisIds: [af-payments]
+    views:
+      - {view: views/payment.modux-view.yaml, comment: The happy path.}
+    decisionIds: [adr-async-receipt]
+```
+
+- **`view`** is the file of the view, from the folder of the project. If you rename or move it, change it here too.
+- **`comment`** says what to see in that view.
+
+In the editor, create it with **+ New element of any type → Hla**. **Where it is used** shows which designs an
+element appears in.
+
+`mvn modux:hla` writes one document per design in `docs/hla/`, besides the one of the whole system:
+
+1. The summary, the views with their comments and what each one shows, as links.
+2. How each requirement is resolved **in this design**, and its state. What the views do not show goes first.
+3. The decisions, and what the model says of the elements in those views: structure, responsibilities,
+   lifecycles and contracts.
+
+`modux:validate` warns about a view that is not there.

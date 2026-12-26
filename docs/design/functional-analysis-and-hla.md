@@ -1,6 +1,6 @@
 # Del análisis funcional al HLA: requisitos y trazabilidad
 
-> **Estado: aprobada el 2026-12-26.** Hechas las PR 1 y 2 de 5 (AF y requisitos; prueba). Pieza 4b de [domo-plan.md](domo-plan.md).
+> **Estado: aprobada el 2026-12-26.** Hechas las PR 1 a 3 de 5 (AF y requisitos; prueba; HLA sobre vistas). Pieza 4b de [domo-plan.md](domo-plan.md).
 > Miguel dejó las cuatro decisiones del final a criterio de quien la escribió: valen las propuestas.
 
 ## Qué debe poder hacerse
@@ -59,7 +59,7 @@ hlas:
     analysisIds: [af-payments]                 # a qué responde
     summary: El cobro es síncrono; el recibo sale después.
     views:                                     # los diseños ya hechos, en orden
-      - {viewId: view-payment, comment: El camino feliz.}
+      - {view: views/payment.modux-view.yaml, comment: El camino feliz.}  # el fichero: una vista copiada conserva su viewId
     decisionIds: [adr-async-receipt]
 ```
 
@@ -106,7 +106,9 @@ Un enlace es una promesa. Un escenario que pasa es una prueba. No se mezclan:
 - **`docs/hla/<nombre>.md`**: un documento por HLA. Primero lo que solo sabe una persona (resumen, vistas
   elegidas y comentadas, decisiones); después, una tabla de **cómo se resuelve cada requisito** del AF; y
   las secciones que hoy ya deriva `modux:hla`, limitadas a los elementos de esas vistas.
-- Sin ningún `hla` definido, `modux:hla` sigue haciendo lo de hoy.
+- `modux:hla` sigue escribiendo además el documento de todo el sistema, haya o no `hlas`.
+- Los eventos que salen de un contexto y el outbox solo se cuentan en ese documento general: con unas pocas
+  vistas delante no se puede afirmar que un evento «no sale».
 - **`modux:validate` y Comprobar** avisan: requisito sin resolver, no funcional sin `criterion`, requisito
   de un AF que su HLA no explica. Solo si el modelo tiene requisitos de estos.
 - **«Dónde se usa»** en cualquier elemento enseña qué requisitos resuelve y en qué HLA sale.

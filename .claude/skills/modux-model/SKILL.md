@@ -61,6 +61,8 @@ own words, `criterion` with its figures. When reading a newer version, match by 
 - `resolvedByIds` is for what is designed: any elements. Fill it when designing, not when reading.
 - A scenario of a use case proves requirements with `requirementIds`. Name only those its test really checks;
   the state (`Proven`, `Fails`…) is worked out by `modux:af` from the last `modux:test-report`.
+- `hlas/{id}.yaml` tells the design over views (`summary`, `analysisIds`, `views: [{view, comment}]`, `decisionIds`):
+  `view` is the file of a view that exists (`views/x.modux-view.yaml`), not its `viewId`. `mvn modux:hla` writes `docs/hla/`.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 
 ### Describing what modux does not build

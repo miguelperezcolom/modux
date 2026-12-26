@@ -120,6 +120,12 @@ final class TestReport {
         return outcomes;
     }
 
+    /** The same, for the generated system a goal was told of: {@code outputPath}, or where the project generates. */
+    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, String outputPath) throws Exception {
+        return outcomes(model, Path.of(outputPath != null && !outputPath.isBlank()
+                ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize());
+    }
+
     private static java.nio.file.attribute.FileTime modified(Path file) throws IOException {
         return Files.getLastModifiedTime(file);
     }

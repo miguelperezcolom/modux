@@ -37,16 +37,21 @@ public class GenerateFunctionalAnalysesUseCase {
         var analyses = repository.findAllOfType(FunctionalAnalysisEntity.class);
         if (analyses.isEmpty()) return List.of();
         var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
-        var document = new FunctionalAnalysisDocument(repository.allElements(), es, outcomes);
+        var document = new FunctionalAnalysisDocument(new Traceability(repository.allElements(), es, outcomes), repository.allElements(), es);
         Files.createDirectories(folder);
         var written = new ArrayList<Path>();
         var names = new HashSet<String>();
         for (var analysis : analyses) {
-            var slug = slug(analysis.name());
-            if (slug.isEmpty() || !names.add(slug)) names.add(slug = slug(analysis.id()));
-            written.add(Files.writeString(folder.resolve(slug + ".md"), document.markdown(analysis)));
+            written.add(Files.writeString(folder.resolve(fileName(analysis.name(), analysis.id(), names)), document.markdown(analysis)));
         }
         return written;
+    }
+
+    /** A document is called as what it is about, or by its id when another one already is. */
+    public static String fileName(String name, String id, java.util.Set<String> taken) {
+        var slug = slug(name);
+        if (slug.isEmpty() || !taken.add(slug)) taken.add(slug = slug(id));
+        return slug + ".md";
     }
 
     private static String slug(String name) {

@@ -2698,6 +2698,63 @@
       },
       "additionalProperties" : false
     },
+    "HlaEntity" : {
+      "type" : "object",
+      "properties" : {
+        "analysisIds" : {
+          "description" : "References to existing 'analysis' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "decisionIds" : {
+          "description" : "References to existing 'decision' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "summary" : {
+          "type" : "string"
+        },
+        "views" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/HlaViewEntity"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "HlaViewEntity" : {
+      "type" : "object",
+      "properties" : {
+        "comment" : {
+          "type" : "string"
+        },
+        "view" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "IamProvider" : {
       "type" : "string",
       "enum" : [ "Keycloak", "Auth0", "Okta", "Cognito", "AzureAD", "Custom" ]
@@ -6890,6 +6947,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/GatewayEntity"
+      }
+    },
+    "hlas" : {
+      "description" : "High-level designs: how the analyses in analysisIds are answered, told over views (view: the file of each one, from the project folder) with the decisions behind it. Documentation only: mvn modux:hla writes docs/hla/.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/HlaEntity"
       }
     },
     "identityProviders" : {

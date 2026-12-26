@@ -66,16 +66,23 @@ export async function readView(bridge: Bridge): Promise<string> {
 }
 
 /** A view of the project, as the analysis needs it. */
-export interface ViewDocument { path: string; viewId?: string; name: string; memberIds: string[] }
+export interface ViewDocument {
+  path: string;
+  /** Its file, from the folder of the project: how an HLA names it. */
+  file: string;
+  viewId?: string;
+  name: string;
+  memberIds: string[];
+}
 
 /** Every view of the project; one that cannot be read is left out. */
 export async function listViews(bridge: Bridge): Promise<ViewDocument[]> {
-  const files = (await bridge({ op: 'listViews' })) as { path: string; content: string }[];
-  return files.flatMap(({ path, content }) => {
+  const files = (await bridge({ op: 'listViews' })) as { path: string; file?: string; content: string }[];
+  return files.flatMap(({ path, file: named, content }) => {
     try {
       const doc = parse(content) as { name?: string; viewId?: string; memberIds?: unknown } | null;
       const file = path.slice(path.lastIndexOf('/') + 1).replace(/\.modux-view\.yaml$/, '');
-      return [{ path, viewId: doc?.viewId, name: doc?.name || doc?.viewId || file, memberIds: Array.isArray(doc?.memberIds) ? doc!.memberIds.map(String) : [] }];
+      return [{ path, file: named ?? path, viewId: doc?.viewId, name: doc?.name || doc?.viewId || file, memberIds: Array.isArray(doc?.memberIds) ? doc!.memberIds.map(String) : [] }];
     } catch { return []; }
   }).sort((a, b) => a.name.localeCompare(b.name));
 }

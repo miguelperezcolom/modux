@@ -9,6 +9,7 @@ import type { ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseR
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
+import type { ViewDocument } from '../host/ide-fs.js';
 import { requirementPanel, requirementTitle } from './requirements-panel.js';
 import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
@@ -17,6 +18,9 @@ export interface PropsHost {
   run(command: ModuxCommand): void;
   /** Show another element's properties. */
   select(id: string): void;
+  /** The views of the project; nothing when there is nobody to ask. */
+  views?: ViewDocument[] | null;
+  openView?(path: string): void;
 }
 
 const value = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
