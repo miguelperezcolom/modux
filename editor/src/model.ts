@@ -1166,6 +1166,8 @@ export interface ModuxModel {
   decisions?: { id: string; name: string }[];
   /** High-level designs: how the analyses are answered, told over views. */
   hlas?: HlaRef[];
+  /** Workshops: notes that become elements. */
+  workshops?: { id: string; name: string }[];
   /**
    * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
    * process…): documentation only, drawn as `am:<concept>`, generating no code.

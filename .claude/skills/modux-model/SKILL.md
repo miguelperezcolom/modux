@@ -49,6 +49,13 @@ A bounded context is born with a **main module** (`{contextId}-main`), and a ser
 that module. If you add a context by hand, add its main module too, and add the module's id to
 a service's `moduleIds` — otherwise the context exists but nothing deploys it.
 
+### Notes of a workshop
+
+`workshops/{id}.yaml` holds notes in the order things happen: `notes: [{id, kind, text, elementId?}]`, `kind` one of
+`EVENT | COMMAND | POLICY | ACTOR | AGGREGATE | READ_MODEL | EXTERNAL_SYSTEM | HOTSPOT`. They generate nothing. When you turn
+one into an element, write the element and its id in `elementId`; use the one that is already there if there is one.
+What the source does not settle is a `HOTSPOT`: never decide it yourself.
+
 ### Writing down a functional analysis
 
 From a document of the business (an «AF»), write one `functionalAnalyses/{id}.yaml` (`objective`,

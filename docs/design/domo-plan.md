@@ -2,8 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo. Su nota, [sketches.md](sketches.md), está escrita y
-> pendiente de que la apruebe Miguel.
+> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo. Su nota, [sketches.md](sketches.md), está aprobada y
+> la PR 1 de 3 (talleres y **Convertir**), hecha. Sigue la pieza 7, Storytelling.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
