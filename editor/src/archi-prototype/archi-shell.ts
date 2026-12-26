@@ -12,7 +12,7 @@ import '../modux-canvas.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import { viewImage } from '../view-image.js';
-import type { ModuxModel } from '../model.js';
+import type { AggregateRef, ModuxModel } from '../model.js';
 import './all-fields.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
@@ -32,7 +32,7 @@ import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, layerName, type LayerKey } from
 import { validRelations, canDraw, REL_NOTATION, REL_TYPES, relLabel, type RelOption } from './magic.js';
 import { connectionOptions, type GestureHost } from '../gestures.js';
 import type { ModuxCommand } from '../commands.js';
-import { fieldsPanel, mappingPanel, resultMapping, scenariosPanel, specificProps, type PropsHost } from './element-props.js';
+import { fieldsPanel, invariantPanel, mappingPanel, resultMapping, scenariosPanel, specificProps, type PropsHost } from './element-props.js';
 import { viewConnections } from './view-connect.js';
 import { lineRemoval } from './view-lines.js';
 import { LanguageController, language, t, type MessageKey } from '../i18n/index.js';
@@ -620,7 +620,8 @@ export class ArchiShell extends LitElement {
     .menu .mi { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
     .menu .mi:hover { background: #dbeafe; }
     .menu .mi .rev { font-size: 10px; color: #94a3b8; margin-left: auto; }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 70; background: #7f1d1d; color: #fff;
+    .toast[data-refused] { background: #7f1d1d; }
+    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 70; background: #1f2937; color: #fff;
       padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
     .drag-ghost { position: fixed; transform: translate(-50%, -50%); z-index: 80; pointer-events: none;
       background: #1e293b; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
@@ -792,12 +793,24 @@ export class ArchiShell extends LitElement {
   private adoptIntoContext(id: string, x: number, y: number, label?: string) {
     const entry = this.catalogById().get(id);
     if ((entry?.kind ?? this.pendingKinds.get(id)) === 'module') { this.deployInto(id, x, y, entry?.label); return; }
+    if (['component', 'system'].includes(entry?.kind ?? this.pendingKinds.get(id) ?? '')) { this.groupInto(id, x, y, entry?.label ?? label); return; }
     const contextType = entry?.contextType ?? BOUND_CONTEXT_TYPE[this.pendingKinds.get(id) ?? ''];
     if (!contextType) return;
     const ctx = this.contextAt(x, y, id);
     if (!ctx || entry?.ownerId === ctx.id) return;
     this.emit('modux-command', { command: { kind: 'set-element-context', type: contextType, id, boundedContextId: ctx.id } });
     this.flash(t('archi.toast.movedToContext', { element: entry?.label ?? label ?? this.node(id)?.label ?? id, context: ctx.label }));
+  }
+  /** A context, or a system, dropped inside a system is part of it: the innermost one, and never one of its own parts. */
+  private groupInto(id: string, x: number, y: number, label?: string) {
+    const systems = this.model?.systems ?? [], context = this.model?.boundedContexts.find((c) => c.id === id);
+    const isSystem = !context && (systems.some((s) => s.id === id) || this.pendingKinds.get(id) === 'system');
+    const above = (of?: string): string[] => { const up = systems.find((s) => s.id === of)?.parentSystemId; return of ? [of, ...above(up)] : []; };
+    const box = this.scene.nodes.filter((c) => c.kind === 'system' && c.id !== id && Math.abs(x - c.x) < c.w / 2 && Math.abs(y - c.y) < c.h / 2 && !above(c.id).includes(id))
+      .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+    if (!box || (context ?? systems.find((s) => s.id === id))?.parentSystemId === box.id) return;
+    this.emit('modux-command', { command: { kind: isSystem ? 'set-system-parent' : 'set-context-system', id, parentSystemId: box.id } });
+    this.flash(t('archi.toast.movedToContext', { element: label ?? this.node(id)?.label ?? id, context: box.label }));
   }
   /** A module dropped inside a service (deployment) box is deployed by it — and only by it. */
   private deployInto(id: string, x: number, y: number, label?: string) {
@@ -1132,7 +1145,7 @@ export class ArchiShell extends LitElement {
   private toggleFormatPainter() {
     if (this.painter !== null) { this.painter = null; return; }
     const n = this.selectedNode();
-    if (!n?.fill) { this.flash(t('archi.toast.formatPainterNeedsSelection')); return; }
+    if (!n?.fill) { this.flash(t('archi.toast.formatPainterNeedsSelection'), true); return; }
     this.painter = n.fill;
   }
   private paintFill(id: string, fill: string) {
@@ -1221,7 +1234,7 @@ export class ArchiShell extends LitElement {
       // relates anything to anything the ArchiMate matrix allows.
       if (d.rel) {
         const dir = archiDirection(d.rel, S, T);
-        if (!dir) this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src.label, target: tgt.label }));
+        if (!dir) this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src.label, target: tgt.label }), true);
         else this.addArchimateRelation(d.rel, dir === 'forward' ? src : tgt, dir === 'forward' ? tgt : src);
         this.afterConnect();
         return;
@@ -1250,7 +1263,7 @@ export class ArchiShell extends LitElement {
     }
     if (d.rel === null) {
       const opts = validRelations(src.kind, tgt.kind);
-      if (!opts.length) { this.flash(t('archi.toast.noValidRelation', { source: src.label, target: tgt.label })); this.afterConnect(); return; }
+      if (!opts.length) { this.flash(t('archi.toast.noValidRelation', { source: src.label, target: tgt.label }), true); this.afterConnect(); return; }
       this.menu = { x: d.x, y: d.y, src, tgt, opts }; // pending pick — reset on pickFromMenu
     } else {
       const dir = canDraw(d.rel, src.kind, tgt.kind);
@@ -1261,7 +1274,7 @@ export class ArchiShell extends LitElement {
   private onRejected = (e: Event) => {
     const d = (e as CustomEvent).detail as { sourceId: string; targetId: string; rel: string };
     const src = this.node(d.sourceId), tgt = this.node(d.targetId);
-    this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src?.label, target: tgt?.label }));
+    this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src?.label, target: tgt?.label }), true);
     this.afterConnect();
   };
   private onConnectEmpty = (e: Event) => {
@@ -1283,7 +1296,7 @@ export class ArchiShell extends LitElement {
         .sort((a, b) => a.w * a.h - b.w * b.h)[0];
       // an API operation cannot wait for its API; an invariant or an operation can
       if (!parent && nest && !BOUND_CREATE[el.kind]) {
-        this.flash(el.kind === 'api-operation' ? t('archi.toast.dropOperationOnApi') : el.kind === 'workflow-step' ? t('archi.toast.dropStepOnWorkflow') : el.kind === 'query-operation' ? t('archi.toast.dropQueryOnService') : t('archi.toast.dropInside', { element: name }));
+        this.flash(el.kind === 'api-operation' ? t('archi.toast.dropOperationOnApi') : el.kind === 'workflow-step' ? t('archi.toast.dropStepOnWorkflow') : el.kind === 'query-operation' ? t('archi.toast.dropQueryOnService') : t('archi.toast.dropInside', { element: name }), true);
         return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
       }
       if (nest && parent) {
@@ -1320,7 +1333,7 @@ export class ArchiShell extends LitElement {
       const inContext = BOUND_CREATE_IN_CONTEXT[el.kind];
       const owner = inContext ? this.contextAt(x, y) : undefined;
       if (inContext && !owner) {
-        this.flash(t('archi.toast.needsContext', { element: toolLabel(el) }));
+        this.flash(t('archi.toast.needsContext', { element: toolLabel(el) }), true);
         return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
       }
       const build: ((bid: string, bname: string) => Record<string, unknown>) | undefined = inContext
@@ -1336,7 +1349,7 @@ export class ArchiShell extends LitElement {
         this.adoptIntoContext(id, x, y, name);
         this.select(id);
       } else {
-        this.flash(t('archi.toast.cannotCreateStandalone', { element: toolLabel(el) }));
+        this.flash(t('archi.toast.cannotCreateStandalone', { element: toolLabel(el) }), true);
       }
       return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
     }
@@ -1701,7 +1714,7 @@ export class ArchiShell extends LitElement {
       <textarea placeholder=${t('archi.props.descriptionPlaceholder')} .value=${this.model?.descriptions?.[id] ?? ''} @change=${set}></textarea>`;
   }
   private cmd(command: unknown) { this.emit('modux-command', { command }); }
-  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id),
+  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id), kindLabel: catalogKindLabel,
     views: this.views, openView: (path) => this.emit('view-chosen', { path }) }; }
   /** A command that may bring a page to life: it joins the view, under what it was made from. */
   private cmdHere(c: ModuxCommand, near: string[]) {
@@ -1713,7 +1726,7 @@ export class ArchiShell extends LitElement {
     this.view = { members: [...this.view.members, { id: c.id, x: Math.round(x), y, w: ARCHI_W, h: ARCHI_H }] };
     this.emit('view-changed', { view: this.view });
   }
-  private renderFields(modelId: string) { return fieldsPanel(this.propsHost(), modelId); }
+  private renderFields(modelId: string, owner?: AggregateRef) { return fieldsPanel(this.propsHost(), modelId, owner); }
   /** Named rules of an aggregate; their code goes in its Invariants hook (custom module). */
   private renderInvariants(aggregateId: string, invariants: { id: string; name: string }[]) {
     const nameIt = () => {
@@ -1724,7 +1737,8 @@ export class ArchiShell extends LitElement {
     };
     return html`<div class="sec"><span>${t('archi.props.invariants')}</span></div>
       ${invariants.map((i) => html`<div class="rowx" style="grid-template-columns:1fr auto"><div class="ro">${i.name}</div>
-        <button title=${t('archi.props.removeInvariant')} @click=${() => this.cmd({ kind: 'remove-invariant', id: i.id })}>✕</button></div>`)}
+        <button title=${t('archi.props.removeInvariant')} @click=${() => this.cmd({ kind: 'remove-invariant', id: i.id })}>✕</button>
+        <div class="form" data-invariant=${i.name} style="grid-column:1/-1">${invariantPanel(this.propsHost(), i.id)}</div></div>`)}
       <div class="rowx" style="grid-template-columns:1fr auto"><input id="new-invariant" placeholder=${t('archi.props.newInvariantPlaceholder')} @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') nameIt(); }} />
         <button @click=${nameIt}>+</button></div>`;
   }
@@ -1868,7 +1882,7 @@ export class ArchiShell extends LitElement {
         <label>${t('archi.props.entities')}</label><div class="ro">${ents}</div>
         <label>${t('archi.props.valueObjects')}</label><div class="ro">${vos}</div>
         ${this.describeField(agg.id)}
-        ${agg.modelId ? this.renderFields(agg.modelId) : nothing}
+        ${agg.modelId ? this.renderFields(agg.modelId, agg) : nothing}
         ${this.renderInvariants(agg.id, agg.invariants ?? [])}
         ${this.renderOperations(agg.id, agg.operations ?? [])}</div>`;
     }

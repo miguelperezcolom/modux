@@ -16,6 +16,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
   </#list>
   <#return cols>
 </#function>
+<#assign filterFields = aggregate.fields?filter(f -> f.name != "id" && (f.isEnum!false) && f.type != "Entity" && !(f.children!false))>
 <#assign versionColumn = (aggregate.versioned!false)?then(", row_version", "")>
 
 import io.mateu.uidl.data.ListingData;
@@ -157,6 +158,9 @@ ${rowMethod}
         var filtered = allEntities.stream()
 <#if guarded>
                 .filter(access::visible)
+</#if>
+<#if filterFields?has_content>
+                .filter(e -> !(filters instanceof ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters f) || (<#list filterFields as f>(f.${f.name} == null || f.${f.name}.isEmpty() || f.${f.name}.stream().anyMatch(v -> v.name().equals(String.valueOf(e.get${f.name?cap_first}()))))<#sep> && </#sep></#list>))
 </#if>
 <#if !search??>
                 .filter(e -> searchText == null || searchText.isBlank() || matchesSearch(e, searchText))
@@ -361,6 +365,17 @@ ${rowMethod}
             params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
 </#if>
         }
+<#if filterFields?has_content>
+        if (filters instanceof ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters f) {
+<#list filterFields as f>
+            if (f.${f.name} != null && !f.${f.name}.isEmpty()) {
+                where.append(where.length() == 0 ? " WHERE " : " AND ").append("${jstr(f.columnName)} IN (")
+                        .append(String.join(", ", java.util.Collections.nCopies(f.${f.name}.size(), "?"))).append(")");
+                f.${f.name}.forEach(v -> params.add(v.name()));
+            }
+</#list>
+        }
+</#if>
 <#if guarded>
         scopeCondition(where, params);
 </#if>

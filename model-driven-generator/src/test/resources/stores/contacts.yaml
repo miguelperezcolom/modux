@@ -1,0 +1,34 @@
+---
+# A contact book: an optional e-mail nobody shares, and a closed list of types to narrow the listing
+# to. Pinned by CrudListingFiltersTest.
+projects:
+- id: "contacts"
+  name: "Contacts"
+  outputPath: "out"
+  packageName: "com.example.contacts"
+  serviceIds: ["svc"]
+services:
+- {id: "svc", name: "Contacts", port: 8089, moduleIds: ["mod"]}
+boundedContexts:
+- {id: "bc", name: "Contacts", aggregateIds: ["agg-contact"]}
+modules:
+- {id: "mod", name: "Contacts", boundedContextId: "bc", main: true}
+aggregates:
+- {id: "agg-contact", name: "Contact", modelId: "model-contact", uniqueKeys: [[email]]}
+enums:
+- id: "enum-type"
+  name: "Type"
+  values: [{id: "NEIGHBOUR", name: "NEIGHBOUR"}, {id: "SUPPLIER", name: "SUPPLIER"}]
+models:
+- id: "model-contact"
+  name: "Contact"
+  fields:
+  - {id: "f-name", name: "name", basicType: true, type: "string", validations: [{id: "v-name", type: "NotNull"}]}
+  - {id: "f-email", name: "email", basicType: true, type: "string", validations: [{id: "v-email", type: "Email"}]}
+  - {id: "f-type", name: "type", enumId: "enum-type"}
+uiAdapters:
+- id: "app"
+  name: "Contacts"
+  title: "Contacts"
+  menuItems:
+  - {id: "mi", label: "Contacts", aggregateId: "agg-contact"}

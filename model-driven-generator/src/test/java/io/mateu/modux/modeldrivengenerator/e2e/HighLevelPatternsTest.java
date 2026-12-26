@@ -250,7 +250,9 @@ class HighLevelPatternsTest {
         // and so does the message a use case's screen shows when it is done
         var page = read("ComprarPage.java");
         assertTrue(page.contains("\"Importe: \" + java.util.Optional.ofNullable(result.importe()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP)"), page);
-        assertTrue(page.contains(": hecho\""), "a Spanish model, a Spanish message: " + page);
+        // what it returned is the answer: no second message says it is done
+        assertFalse(page.contains(": hecho"), page);
+        assertFalse(page.contains("new Message("), page);
     }
 
     @Test

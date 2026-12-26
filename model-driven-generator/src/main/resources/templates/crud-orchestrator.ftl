@@ -1,3 +1,5 @@
+<#assign filterFields = aggregate.fields?filter(f -> f.name != "id" && (f.isEnum!false) && f.type != "Entity" && !(f.children!false))>
+<#assign filtersType = filterFields?has_content?then(aggregate.name + "Filters", "NoFilters")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.in.ui.pages.${aggregate.name?lower_case};
 
 <#list aggregate.rowActionUseCases![] as action>
@@ -11,7 +13,7 @@ import io.mateu.uidl.annotations.Label;
 import io.mateu.uidl.annotations.ListToolbarButton;
 </#if>
 import io.mateu.uidl.annotations.Title;
-import io.mateu.uidl.data.NoFilters;
+<#if filterFields?has_content>import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters;<#else>import io.mateu.uidl.data.NoFilters;</#if>
 import io.mateu.uidl.data.ListingData;
 import io.mateu.uidl.data.SearchRequest;
 import io.mateu.uidl.interfaces.HttpRequest;
@@ -32,7 +34,7 @@ public class ${aggregate.name}CrudOrchestrator extends Crud<
 ${aggregate.name}ViewModel,
 ${aggregate.name}ViewModel,
 ${aggregate.name}ViewModel,
-NoFilters,
+${filtersType},
 ${aggregate.name}Row,
 String
 > {

@@ -33,8 +33,8 @@ import io.mateu.uidl.annotations.Button;
 import io.mateu.uidl.annotations.InlineEditing;
 </#if>
 import io.mateu.uidl.annotations.Label;
-import io.mateu.uidl.annotations.Notice;
-<#assign hayReq = false>
+<#if outputModel??>import io.mateu.uidl.annotations.Notice;
+</#if><#assign hayReq = false>
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
 <#if field.validations?? && field.validations?has_content><#assign hayReq = true></#if>
@@ -49,8 +49,8 @@ import io.mateu.uidl.annotations.Style;
 import io.mateu.uidl.annotations.Title;
 import io.mateu.uidl.data.ButtonStyle;
 import io.mateu.uidl.data.FieldStereotype;
-import io.mateu.uidl.data.Message;
-import io.mateu.uidl.data.State;
+<#if !outputModel??>import io.mateu.uidl.data.Message;
+</#if>import io.mateu.uidl.data.State;
 <#if writesJson>
 import lombok.SneakyThrows;
 </#if>
@@ -168,8 +168,10 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 </#list>
 </#if>
+<#if outputModel??>
     @Notice(theme = "success", fullWidth = true)
     String resultado = "";
+</#if>
 <#list outputRendered as field>
 
     /** ${javaComment(field.name)}: shown rendered (${javaComment(field.stereotype)}), not as text in the notice. */
@@ -241,12 +243,12 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#list>
 <#assign renderedNames = outputRendered?map(f -> f.name)>
 <#assign scalarOut = (outputModel.fields![])?filter(f -> !isGrid(f) && !renderedNames?seq_contains(f.name))>
-        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${jstr(usecase.title!usecase.className)}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${jstr((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
+        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${jstr((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
 <#else>
         useCase.handle(new ${ucClass}Command(${args}));
-        resultado = "${jstr(usecase.name)} <#if uiEs>ejecutado<#else>done</#if>";
 </#if>
-        return List.of(new Message("${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"), new State(this));
+<#-- one answer, not two: what it returned is shown on the page; only when it returns nothing does a message say it is done -->
+        return List.of(<#if !outputModel??>new Message("${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"), </#if>new State(this));
     }
 <#if parts?has_content>
 
