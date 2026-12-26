@@ -6,7 +6,19 @@ description: What modux tests by itself, how to describe the rest in plain words
 ## What is generated
 
 Every use case gets a unit test, and one more for each required field: a command without it is
-rejected. Aggregates, gateways and CRUD pages get theirs. They are regenerated with the code.
+rejected. Gateways and CRUD pages get theirs. They are regenerated with the code.
+
+**Each rule of an aggregate is tried.** The validations of its fields and the invariants written as
+comparisons get one test with values that keep them all, and one per rule with values that break only
+that one, which also checks the message:
+
+```java
+@Test
+void refuses_a_contact_needs_a_phone_or_an_email() { … }
+```
+
+modux looks for those values itself. When it cannot tell them (a rule in plain words, a format only your
+pattern knows, an aggregate with money), it writes no test for that rule: say it with a scenario.
 
 Those tests know the shape of the system, not what the business expects of it. That is said with
 scenarios.

@@ -20,6 +20,8 @@ export type ModuxCommand =
       targetId: string;
       type: string;
       name?: string;
+      /** What the line says, when it says something: «uses». */
+      label?: string;
       /** Escape hatch: force intent (sketch) or fact (real). Absent ⇒ the endpoints decide. */
       nature?: 'intent' | 'fact';
     }

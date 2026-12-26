@@ -1,7 +1,7 @@
 // How the greeting is made (a text with the name inside), and the screen.
 import { openEditor, save, choose, props, row } from './editor.mjs';
 export default async function ({ film, hand, page }) {
-  await openEditor(film, page, 'fields');
+  await openEditor(film, page, 'fields', 'Level 3: inside');
   await hand.click(row(page, 'Greet', 'Use case'), { move: 0.5 });
   await film.play(0.4);
   await hand.click(props(page).getByText('New mapping'), { move: 0.6 });

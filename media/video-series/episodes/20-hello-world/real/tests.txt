@@ -1,0 +1,4 @@
+[INFO] Running com.example.hello.greetings.application.usecases.greet.GreetUseCaseTest
+[INFO] Tests run: 2, Failures: 0, Errors: 0, Skipped: 0
+[INFO] BUILD SUCCESS
+[INFO] Total time:  4.617 s

@@ -15,5 +15,11 @@ XML
 cd "$project"
 modux_lines() { grep -E '^\[(INFO|WARNING|ERROR)\] (Modux|BUILD|Total time)' | sed -E "s#($project|$(pwd -P))/?##g"; }
 mvn ${MVN_ARGS:-} "$plugin:validate" 2>&1 | modux_lines > "$out/validate.txt"
-mvn ${MVN_ARGS:-} "$plugin:generate" "$plugin:deploy" 2>&1 | modux_lines > "$out/deploy.txt"
-cat "$out/validate.txt" "$out/deploy.txt"
+mvn ${MVN_ARGS:-} "$plugin:generate" 2>&1 | modux_lines > "$out/generate.txt"
+# what it wrote, and its own tests
+(cd system && find greetings -name '*.java' -not -path '*/target/*' | wc -l | tr -d ' ') > "$out/java-files.txt"
+src=system/greetings/greetings/src pkg=java/com/example/hello/greetings/application
+cp "$src/main/$pkg/usecases/greet/GreetUseCase.java" "$src/main/$pkg/mappers/GreetInputToGreetResultMapper.java" "$src/test/$pkg/usecases/greet/GreetUseCaseTest.java" "$out/"
+(cd system/greetings && mvn ${MVN_ARGS:-} test 2>&1) | grep -E 'Running|Tests run:.*Skipped: [0-9]+$|BUILD|Total time' > "$out/tests.txt"
+mvn ${MVN_ARGS:-} "$plugin:deploy" 2>&1 | modux_lines > "$out/deploy.txt"
+for f in validate generate tests deploy java-files; do echo "== $f"; cat "$out/$f.txt"; done

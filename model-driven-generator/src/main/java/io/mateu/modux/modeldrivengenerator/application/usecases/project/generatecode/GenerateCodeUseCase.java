@@ -9647,6 +9647,42 @@ public class GenerateCodeUseCase {
         return checks;
     }
 
+    /**
+     * Values its rules accept and values each one refuses, for the generated tests; none when it has no
+     * rules, or some check that cannot be told from here (money, a date range, a flow, a feature switch).
+     */
+    @SuppressWarnings("unchecked")
+    private java.util.Optional<AggregateSamples.Samples> samplesOf(AggregateEntity aggregate, Map<String, Object> aggregateMap, List<Map<String, Object>> checks) {
+        var model = aggregate.modelId() == null ? null : repository.findById(aggregate.modelId(), ModelEntity.class).orElse(null);
+        if (model == null || model.fields() == null || checks.isEmpty()) return java.util.Optional.empty();
+        if (aggregateMap.get("moneyFields") instanceof List<?> money && !money.isEmpty()) return java.util.Optional.empty();
+        var lifecycle = aggregateMap.get("lifecycle") instanceof Map<?, ?> lc ? (Map<String, Object>) lc : Map.<String, Object>of();
+        if (lifecycle.get("flow") != null) return java.util.Optional.empty();
+        var types = plainFieldTypesOf(aggregateMap);
+        var fields = new ArrayList<AggregateSamples.Field>();
+        var known = new java.util.HashSet<String>();
+        for (var raw : (List<Map<String, Object>>) aggregateMap.get("fields")) {
+            var name = String.valueOf(raw.get("name"));
+            if ("id".equals(name)) continue;
+            var own = model.fields().stream().filter(f -> name.equals(f.name())).findFirst().orElse(null);
+            var type = types.get(name);
+            var rules = own == null || !own.basicType() || own.type() == FieldDataType.array ? List.<FieldConstraints.Rule>of()
+                    : FieldConstraints.rules(own, mapFieldDataType(own.type()));
+            rules.forEach(r -> known.add(r.message()));
+            // born in its first state, whatever it is given
+            var initial = name.equals(lifecycle.get("stateField")) ? String.valueOf(lifecycle.get("initialState")) : null;
+            Object fixed = initial == null || type == null ? null
+                    : type.startsWith("enum:") ? new AggregateSamples.Constant(InvariantExpression.enumClass(type), initial) : initial;
+            fields.add(new AggregateSamples.Field(name, type, rules, fixed));
+        }
+        var conditions = new ArrayList<AggregateSamples.Condition>();
+        for (var check : checks) {
+            if (known.contains(check.get("expression")) && check.get("expression").equals(check.get("message"))) continue;
+            conditions.add(new AggregateSamples.Condition(String.valueOf(check.get("expression")), String.valueOf(check.get("message"))));
+        }
+        return AggregateSamples.of(fields, conditions);
+    }
+
     /** The aggregate's plain fields and their primitive types: what a modeled condition may name. */
     @SuppressWarnings("unchecked")
     private Map<String, String> plainFieldTypesOf(Map<String, Object> aggregateMap) {
@@ -9714,6 +9750,7 @@ public class GenerateCodeUseCase {
         checks.addAll(modeledChecks(aggregate, aggregateMap, today));
         model.put("modeledChecks", checks);
         model.put("pendingInvariants", pendingInvariants(aggregate, checks));
+        samplesOf(aggregate, aggregateMap, checks).ifPresent(samples -> model.put("samples", samples.asMap()));
         model.put("modeledPreconditions", modeledPreconditions(aggregate, aggregateMap, today));
         model.put("dataAccess", dataAccessOf(project, aggregate));
         // drawn into a read model somewhere: its repository publishes the state on every change

@@ -10,10 +10,16 @@ const here = dirname(fileURLToPath(import.meta.url));
 export const WORK = resolve(here, '../../../build/20-hello-world');
 const EDITOR = process.env.MODUX_HARNESS ?? 'http://localhost:5299';
 // what the IDE's New Catalog writes
+let opened;
 const NEW = { 'projects/hello-world.yaml': 'id: hello-world\nname: Hello world\npackageName: com.example.hello\noutputPath: system\n' };
 
-export async function openEditor(film, page, from) {
+/** `view`: the view it is drawn in, one per level; what the others have stays in the state. */
+export async function openEditor(film, page, from, view = 'Hello world') {
   const state = from ? JSON.parse(readFileSync(join(WORK, `state-${from}.json`), 'utf8')) : { 'archi-harness-catalog': JSON.stringify(NEW) };
+  const views = JSON.parse(state.views ?? '{}');
+  state['archi-harness-view'] = views[view] ?? JSON.stringify({ viewId: view, name: view, memberIds: [], geometry: { nodes: {}, edges: {} } });
+  delete state.views;
+  opened = { view, views };
   await page.goto(`${EDITOR}/archi-plugin-harness.html`);
   await page.evaluate((s) => { localStorage.clear(); for (const [k, v] of Object.entries(s)) if (v) localStorage.setItem(k, v); }, state);
   await page.reload();
@@ -28,6 +34,7 @@ export async function save(film, page, as) {
   await page.evaluate(() => { window.__saved = false; window.__moduxSave().then(() => { window.__saved = true; }); });
   await film.wait(() => page.evaluate(() => window.__saved));
   const state = await page.evaluate(() => Object.fromEntries(['archi-harness-catalog', 'archi-harness-view'].map((k) => [k, localStorage.getItem(k)])));
+  state.views = JSON.stringify({ ...opened.views, [opened.view]: state['archi-harness-view'] });
   mkdirSync(WORK, { recursive: true });
   writeFileSync(join(WORK, `state-${as}.json`), JSON.stringify(state));
   const model = join(WORK, 'project/.modux');
@@ -93,5 +100,37 @@ export async function choose(film, hand, select, option) {
   await film.play(0.2);
   await select.selectOption(option);
   await film.play(0.5);
+}
+/** Something that already exists, from the catalog to the canvas. */
+export async function place(film, hand, name, kind, dx, dy) {
+  const { page } = hand;
+  await nothing(film, page);
+  const r = row(page, name, kind);
+  await r.scrollIntoViewIfNeeded();
+  const b = await r.boundingBox(), c = await canvas(page);
+  await drag(film, hand, { x: b.x + 60, y: b.y + b.height / 2 }, { x: c.x + c.width / 2 + dx, y: c.y + c.height / 2 + dy });
+  await nothing(film, page);
+}
+/** Makes a box bigger, by its lower right corner. */
+export async function grow(film, hand, id, dx, dy) {
+  const { page } = hand;
+  await nothing(film, page);
+  const b = await box(page, id);
+  await hand.moveTo({ x: b.x + b.width / 2, y: b.y + 12 }, 0.4);
+  await page.mouse.click(b.x + b.width / 2, b.y + 12);
+  await film.play(0.2);
+  const corners = await Promise.all((await page.locator(`modux-canvas g[data-node-id="${id}"] [data-resize]`).all()).map((h) => h.boundingBox()));
+  const k = corners.sort((p, q) => q.x + q.y - p.x - p.y)[0], from = { x: k.x + k.width / 2, y: k.y + k.height / 2 };
+  await drag(film, hand, from, { x: from.x + dx, y: from.y + dy }, 0.7);
+  await nothing(film, page);
+}
+/** Traces a line from one to the other, by their titles. */
+export async function connect(film, hand, from, to) {
+  const { page } = hand;
+  await nothing(film, page);
+  await hand.click(page.locator('archi-shell .toolbar button', { hasText: 'Magic connector' }), { move: 0.5 });
+  const a = await box(page, from), b = await box(page, to);
+  await drag(film, hand, { x: a.x + a.width / 2, y: a.y + 12 }, { x: b.x + b.width / 2, y: b.y + 12 });
+  await page.keyboard.press('Escape');
 }
 export { canvas, node };

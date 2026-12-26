@@ -22,7 +22,7 @@ public final class WayInRules {
 
     /** They name a use case and do not call it: who may use it, or what is told about it. */
     private static final Set<String> ONLY_NAME_IT = Set.of("RoleEntity", "FunctionalAnalysisEntity", "RequirementEntity", "HlaEntity",
-            "WorkshopEntity", "DecisionEntity", "ViewEntity", "DiagramEntity", "NoteEntity", "AreaEntity", "ArchimateRelationEntity",
+            "WorkshopEntity", "SystemEntity", "DecisionEntity", "ViewEntity", "DiagramEntity", "NoteEntity", "AreaEntity", "ArchimateRelationEntity",
             "InteractionEntity", "BddScenarioEntity");
 
     private WayInRules() {

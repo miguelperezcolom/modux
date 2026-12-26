@@ -133,7 +133,9 @@ class ${usecase.className}UseCaseTest {
 <#else>
     @Test
     void should_execute_successfully() {
-        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field>null<#sep>, </#sep></#list><#else>null</#if>);
+<#-- a mandatory text has one ("1", which is an id too); the rest may be left out -->
+<#function given f><#return (((f.basicType!false) && (f.type!"") == "string" && !(f.enumId?has_content) && (f.validations![])?filter(v -> ["NotNull", "NotEmpty", "NotBlank"]?seq_contains(v.type))?has_content))?then('"1"', "null")></#function>
+        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field>${given(field)}<#sep>, </#sep></#list><#else>null</#if>);
 <#assign customs = (usecase.steps![])?filter(s -> s.type == "Custom")>
 <#assign resultStub><#if outputModel??>new ${usecase.className}Result(<#list (outputModel.fields![]) as f>null<#sep>, </#sep></#list>)</#if></#assign>
 <#if (outputModel?? || usecase.outcome??) && customs?has_content>
