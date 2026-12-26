@@ -1,5 +1,8 @@
 package io.mateu.modux.modeldrivengenerator.e2e;
 
+import java.util.Map;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintSeverity;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.GenerateFunctionalAnalysesUseCase;
@@ -61,17 +64,44 @@ class FunctionalAnalysisTest {
         var files = analyses.writeTo(tmp.resolve("af"));
         assertThat(files).extracting(f -> f.getFileName().toString()).containsExactly("cobro-de-pedidos.md");
         assertThat(Files.readString(files.getFirst())).contains("""
-                Resolved: 2 of 3.
+                Unresolved: 1 · Designed: 1 · With evidence: 1 (of 3).
 
-                | Requirement | Kind | What resolves it |
-                |---|---|---|
-                | rf-07 · There is a receipt | Functional | **Unresolved** |
-                | RF-07 · An order is paid once | Functional | PayOrder (use case), PaidOnce |
-                | RNF-02 · Paying is quick | Non-functional | Answer first (decision) |
+                | Requirement | Kind | State | What resolves it | Scenarios that prove it |
+                |---|---|---|---|---|
+                | rf-07 · There is a receipt | Functional | **Unresolved** |  |  |
+                | RF-07 · An order is paid once | Functional | Designed | PayOrder (use case), PaidOnce |  |
+                | RNF-02 · Paying is quick | Non-functional | With evidence | Answer first (decision) |  |
                 """, """
                 | PayOrder | Charges the order. | Payments | RF-07 |
                 | SendReceipt |  | _Not designed yet_ |  |
                 """, "## Out of scope\n\nRefunds.", "how it is known to be met", "Evidence (made outside modux)");
+    }
+
+    @Test
+    void aRequirementIsProvenOnlyWhenAllItsScenariosPass() throws Exception {
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), MODEL.formatted("").replace("name: SendReceipt}",
+                "name: SendReceipt, scenarios: [{id: s1, name: Sent, text: a, requirementIds: [receipt, fast]}, {id: s2, name: Again, text: b, requirementIds: [receipt]}]}")).toString());
+        assertThat(lint.lint()).filteredOn(f -> "requirement-unresolved".equals(f.ruleId())).isEmpty();
+        var passes = ScenarioOutcome.PASSES;
+        assertThat(state("receipt", Map.of())).isEqualTo("Pending");
+        assertThat(state("receipt", Map.of("uc-receipt/s1", passes))).isEqualTo("Pending");
+        assertThat(state("receipt", Map.of("uc-receipt/s1", passes, "uc-receipt/s2", ScenarioOutcome.FAILS))).isEqualTo("**Fails**");
+        assertThat(state("receipt", Map.of("uc-receipt/s1", passes, "uc-receipt/s2", passes))).isEqualTo("Proven");
+        // evidence does not make up for a scenario that is not there yet
+        assertThat(state("quick", Map.of())).isEqualTo("Pending");
+        assertThat(Files.readString(tmp.resolve("af/cobro-de-pedidos.md"))).contains("| SendReceipt (use case) | SendReceipt: Sent (pending), SendReceipt: Again (pending) |");
+    }
+
+    private String state(String requirement, Map<String, ScenarioOutcome> outcomes) throws Exception {
+        return Files.readString(analyses.writeTo(tmp.resolve("af"), outcomes).getFirst()).lines()
+                .filter(l -> l.startsWith("| R") || l.startsWith("| r")).filter(l -> l.split("\\|")[1].contains(requirement)).findFirst().orElseThrow().split("\\|")[3].strip();
+    }
+
+    @Test
+    void aScenarioCannotProveARequirementThatIsNotThere() throws Exception {
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), MODEL.formatted("").replace("name: SendReceipt}",
+                "name: SendReceipt, scenarios: [{id: s1, name: Sent, text: a, requirementIds: [gone]}]}")).toString());
+        assertThat(lint.lint()).anyMatch(f -> f.severity() == LintSeverity.ERROR && f.message().contains("gone"));
     }
 
     @Test

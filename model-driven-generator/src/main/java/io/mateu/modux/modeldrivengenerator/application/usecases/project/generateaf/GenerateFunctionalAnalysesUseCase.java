@@ -14,6 +14,7 @@ import java.text.Normalizer;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 
 /** Writes the document of each functional analysis of the model. It needs no design: it is there before it. */
 @Service
@@ -22,13 +23,21 @@ public class GenerateFunctionalAnalysesUseCase {
 
     final ModelStore repository;
 
-    /** One document per analysis in {@code folder}, named after it; what it wrote. */
-    @SneakyThrows
+    /** Before anything has been tested. */
     public List<Path> writeTo(Path folder) {
+        return writeTo(folder, Map.of());
+    }
+
+    /**
+     * One document per analysis in {@code folder}, named after it; what it wrote.
+     * {@code outcomes}: what each scenario answered, by {@code useCaseId/scenarioId}.
+     */
+    @SneakyThrows
+    public List<Path> writeTo(Path folder, Map<String, ScenarioOutcome> outcomes) {
         var analyses = repository.findAllOfType(FunctionalAnalysisEntity.class);
         if (analyses.isEmpty()) return List.of();
         var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
-        var document = new FunctionalAnalysisDocument(repository.allElements(), es);
+        var document = new FunctionalAnalysisDocument(repository.allElements(), es, outcomes);
         Files.createDirectories(folder);
         var written = new ArrayList<Path>();
         var names = new HashSet<String>();

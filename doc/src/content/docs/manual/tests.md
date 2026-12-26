@@ -38,6 +38,11 @@ it changes neither the code nor the test: one of the two is wrong, and that is f
 
 Say the values: "With the name Ana, it answers Hello, Ana!" can be checked; "it greets properly" cannot.
 
+### Requirements
+
+`requirementIds` says which [requirements](/manual/functional-analysis/) a scenario proves. They are proven
+while all their scenarios pass.
+
 ### Given, when, then
 
 A scenario can also name the elements it talks about, with example values. Use it instead of `text`, or

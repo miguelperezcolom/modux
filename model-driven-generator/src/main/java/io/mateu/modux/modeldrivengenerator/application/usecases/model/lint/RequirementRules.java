@@ -3,6 +3,7 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ArchimateRelationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.FunctionalAnalysisEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RequirementEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -48,7 +49,7 @@ public final class RequirementRules {
         return findings;
     }
 
-    /** What resolves each requirement, by id: what it says, and what is drawn as realizing it. */
+    /** What resolves each requirement, by id: what it says, what is drawn as realizing it, and the use cases with a scenario of it. */
     public static Map<String, Set<String>> resolvers(Collection<?> elements) {
         var resolvers = new HashMap<String, Set<String>>();
         for (var element : elements) {
@@ -57,6 +58,10 @@ public final class RequirementRules {
         for (var element : elements) {
             if (element instanceof ArchimateRelationEntity a && "realization".equalsIgnoreCase(a.type()) && resolvers.containsKey(a.targetId())) {
                 resolvers.get(a.targetId()).add(a.sourceId());
+            }
+            if (element instanceof UseCaseEntity u && u.scenarios() != null) {
+                u.scenarios().stream().flatMap(s -> s.requirementIds().stream()).filter(resolvers::containsKey)
+                        .forEach(id -> resolvers.get(id).add(u.id()));
             }
         }
         return resolvers;

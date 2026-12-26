@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -111,6 +112,12 @@ class ScenarioCompletionTest {
         assertTrue(html.contains("<td>say hello</td><td>With | name</td><td>passes</td><td>75 %</td>"), html);
         assertTrue(TestReport.of(ModuxModel.read(model), dir.resolve("out")).badge().contains("1 of 2 use cases"));
         assertTrue(markdown.contains("| Other | — | **no scenario** | — |"), markdown);
+
+        // what a requirement is proven with: only an answer about the code there is now
+        assertEquals(java.util.Map.of("uc/s1", ScenarioOutcome.PASSES), TestReport.outcomes(ModuxModel.read(model), dir.resolve("out")));
+        Files.setLastModifiedTime(test("S1Test.java", WRITTEN), java.nio.file.attribute.FileTime.from(java.time.Instant.now().plusSeconds(60)));
+        assertEquals(java.util.Map.of(), TestReport.outcomes(ModuxModel.read(model), dir.resolve("out")));
+        assertEquals(java.util.Map.of(), TestReport.outcomes(ModuxModel.read(model), dir.resolve("not generated yet")));
     }
 
     @Test
