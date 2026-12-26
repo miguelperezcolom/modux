@@ -13,10 +13,10 @@ type Node = Record<string, unknown>;
 const called = (x: Node) => String(x.name || x.label || x.title || x.id);
 
 /**
- * It does not matter which of the two says it. What an element does through an operation counts as its own:
+ * What an element names, as the elements that hold it. What it does through an operation counts as its own:
  * a use case that calls the operation that emits an event has to do with that event.
  */
-export function matrix(store: ModelStore, rowType: string, columnType: string): Matrix {
+export function reaching(store: ModelStore): (element: Node & { id: string }) => Set<string> {
   // every id: the element it is or is in, and the operation when it is one
   const home = new Map<string, { root: string; operation?: Node }>();
   const place = (node: Node, root: string, field: string) => {
@@ -29,7 +29,7 @@ export function matrix(store: ModelStore, rowType: string, columnType: string): 
   for (const type of types) for (const e of store.all(type)) place(e, e.id, '');
 
   const named = namedIn(store);
-  const reached = (element: Node & { id: string }) => {
+  return (element) => {
     const found = new Set<string>(), seen = new Set<Node>();
     const look = (node: Node) => {
       if (seen.has(node)) return;
@@ -50,6 +50,11 @@ export function matrix(store: ModelStore, rowType: string, columnType: string): 
     found.delete(element.id);
     return found;
   };
+}
+
+/** It does not matter which of the two says it. */
+export function matrix(store: ModelStore, rowType: string, columnType: string): Matrix {
+  const reached = reaching(store);
   const items = (type: string): MatrixItem[] => store.all(type).map((e) => ({ id: e.id, name: called(e) })).sort((a, b) => a.name.localeCompare(b.name));
   const rows = items(rowType), columns = items(columnType);
   const marks = new Map<string, Map<string, string>>();
