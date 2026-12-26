@@ -1,7 +1,11 @@
 package io.mateu.modux.plugin;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ServiceEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -48,8 +52,7 @@ final class TestReport {
 
     static TestReport of(ModuxModel model, Path output) throws Exception {
         var report = new TestReport();
-        var tests = new LinkedHashMap<String, Path>();
-        var states = new LinkedHashMap<Path, State>();
+        var tests = new LinkedHashMap<String, Map<String, List<Scenario>>>();
         var classes = new LinkedHashMap<String, Coverage>();
         for (var dir : services(output)) {
             var suites = new LinkedHashMap<String, State>();
@@ -69,33 +72,72 @@ final class TestReport {
             for (var test : files(dir, "/src/test/java/", ".java")) {
                 var mark = MARK.matcher(Files.readString(test));
                 while (mark.find()) {
-                    tests.putIfAbsent(mark.group(1), test);
-                    states.put(test, suites.getOrDefault(className(test), State.NOT_RUN));
+                    tests.computeIfAbsent(mark.group(1), k -> new LinkedHashMap<>())
+                            .computeIfAbsent(dir.getFileName().toString(), k -> new ArrayList<>())
+                            .add(new Scenario(mark.group(1), null, suites.getOrDefault(className(test), State.NOT_RUN), test));
                 }
             }
         }
         for (var element : model.listOf("useCases")) {
             var useCase = (UseCaseEntity) element;
             var scenarios = new ArrayList<Scenario>();
+            var runsIn = servicesOf(model, useCase);
             for (var s : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
-                scenarios.add(scenario(useCase.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, states));
+                scenarios.add(report.scenario(useCase.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, runsIn));
             }
             report.owners.add(new Owner(useCase.name(), true, scenarios, classes.getOrDefault(typeName(useCase.name()) + "UseCase", NONE)));
         }
         for (var element : model.listOf("boundedContexts")) {
             var context = (BoundedContextEntity) element;
             if (context.bddScenarios() == null || context.bddScenarios().isEmpty()) continue;
+            var runsIn = foldersOf(model, ModuleTopology.mainModuleOf(all(model, "modules", ModuleEntity.class), context.id()));
             report.owners.add(new Owner(context.name(), false, context.bddScenarios().stream()
-                    .map(s -> scenario(context.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, states)).toList(), NONE));
+                    .map(s -> report.scenario(context.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, runsIn)).toList(), NONE));
         }
         return report;
     }
 
-    private static Scenario scenario(String key, String name, Map<String, Path> tests, Map<Path, State> states) {
-        var test = tests.get(key);
-        if (test == null) return new Scenario(key, name, State.NOT_GENERATED, null);
-        var state = states.getOrDefault(test, State.NOT_RUN);
-        return new Scenario(key, name, state, test);
+    /**
+     * What a scenario answers in the services that run its owner: a test with the same mark in any other
+     * service says nothing about it. When there are several, the worst of them.
+     */
+    private Scenario scenario(String key, String name, Map<String, Map<String, List<Scenario>>> tests, java.util.Set<String> runsIn) {
+        var generated = services.stream().map(Service::name).toList();
+        // the model does not say where it runs: with one service there is no doubt, with more nobody vouches for it
+        var where = runsIn.isEmpty() && generated.size() == 1 ? generated : generated.stream().filter(runsIn::contains).toList();
+        var marked = tests.getOrDefault(key, Map.of());
+        var none = new Scenario(key, name, State.NOT_GENERATED, null);
+        return where.stream().flatMap(service -> marked.getOrDefault(service, List.of(none)).stream())
+                .min(java.util.Comparator.comparing(s -> WORST_FIRST.indexOf(s.state())))
+                .map(s -> new Scenario(key, name, s.state(), s.test())).orElse(none);
+    }
+
+    private static final List<State> WORST_FIRST = List.of(State.FAILS, State.NOT_GENERATED, State.PENDING, State.NOT_RUN, State.PASSES);
+
+    /** The folders of the services that run a use case, as the generator lays them out; none when the model does not say. */
+    private static java.util.Set<String> servicesOf(ModuxModel model, UseCaseEntity useCase) {
+        var modules = all(model, "modules", ModuleEntity.class);
+        var folders = new java.util.LinkedHashSet<String>();
+        for (var context : all(model, "boundedContexts", BoundedContextEntity.class)) {
+            if (context.useCaseIds() == null || !context.useCaseIds().contains(useCase.id())) continue;
+            folders.addAll(foldersOf(model, ModuleTopology.moduleOfElement(modules, context.id(), useCase.id())));
+        }
+        return folders;
+    }
+
+    private static java.util.Set<String> foldersOf(ModuxModel model, ModuleEntity module) {
+        if (module == null) return java.util.Set.of();
+        var folders = new java.util.LinkedHashSet<String>();
+        for (var service : all(model, "services", ServiceEntity.class)) {
+            if (service.name() != null && service.moduleIds() != null && service.moduleIds().contains(module.id())) {
+                folders.add(GenerateCodeUseCase.serviceName(service));
+            }
+        }
+        return folders;
+    }
+
+    private static <T> List<T> all(ModuxModel model, String component, Class<T> type) {
+        return model.listOf(component).stream().map(type::cast).toList();
     }
 
     List<String> strictIssues(Path output) throws IOException {

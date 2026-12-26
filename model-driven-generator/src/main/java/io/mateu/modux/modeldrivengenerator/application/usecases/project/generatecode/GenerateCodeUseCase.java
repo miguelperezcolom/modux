@@ -11157,7 +11157,8 @@ public class GenerateCodeUseCase {
     }
 
     /** Converts "booking service" or "booking-service" to "booking-service" (kebab-case slug) */
-    private String serviceName(ServiceEntity service) {
+    /** The folder of a service, under the output of its project. */
+    public static String serviceName(ServiceEntity service) {
         return service.name().toLowerCase().replaceAll("[\\s_]+", "-");
     }
 
