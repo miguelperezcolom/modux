@@ -778,6 +778,7 @@ export type ModuxCommand =
       /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */
       kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string;
       given?: ScenarioFactRef[]; when?: Record<string, string>; then?: ScenarioFactRef[]; result?: Record<string, string>;
+      requirementIds?: string[];
     }
   | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }

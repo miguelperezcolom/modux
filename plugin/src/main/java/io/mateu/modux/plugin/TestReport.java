@@ -1,5 +1,6 @@
 package io.mateu.modux.plugin;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
 
@@ -32,7 +33,8 @@ final class TestReport {
         String percent() { return covered + missed == 0 ? "—" : Math.round(100.0 * covered / (covered + missed)) + " %"; }
     }
 
-    record Scenario(String name, State state, Path test) {}
+    /** {@code key}: its owner and itself, by id. */
+    record Scenario(String key, String name, State state, Path test) {}
 
     record Owner(String name, boolean useCase, List<Scenario> scenarios, Coverage lines) {}
 
@@ -87,9 +89,39 @@ final class TestReport {
 
     private static Scenario scenario(String key, String name, Map<String, Path> tests, Map<String, State> states) {
         var test = tests.get(key);
-        if (test == null) return new Scenario(name, State.NOT_GENERATED, null);
+        if (test == null) return new Scenario(key, name, State.NOT_GENERATED, null);
         var state = states.getOrDefault(className(test), State.NOT_RUN);
-        return new Scenario(name, state, test);
+        return new Scenario(key, name, state, test);
+    }
+
+    /**
+     * What each scenario answered in the last run, by {@code useCaseId/scenarioId}. An answer older than any
+     * source of its service is about other code: it does not count.
+     */
+    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, Path output) throws Exception {
+        var current = new java.util.HashSet<Path>();
+        for (var service : services(output)) {
+            var answers = files(service, "/surefire-reports/TEST-", ".xml");
+            if (answers.isEmpty()) continue;
+            var changed = java.nio.file.attribute.FileTime.fromMillis(0);
+            for (var source : files(service, "/src/", "")) if (modified(source).compareTo(changed) > 0) changed = modified(source);
+            var upToDate = true;
+            for (var answer : answers) upToDate &= modified(answer).compareTo(changed) >= 0;
+            if (upToDate) current.add(service);
+        }
+        var outcomes = new LinkedHashMap<String, ScenarioOutcome>();
+        for (var owner : of(model, output).owners) {
+            for (var s : owner.scenarios()) {
+                if (s.test() == null || current.stream().noneMatch(s.test()::startsWith)) continue;
+                if (s.state() == State.PASSES) outcomes.put(s.key(), ScenarioOutcome.PASSES);
+                if (s.state() == State.FAILS) outcomes.put(s.key(), ScenarioOutcome.FAILS);
+            }
+        }
+        return outcomes;
+    }
+
+    private static java.nio.file.attribute.FileTime modified(Path file) throws IOException {
+        return Files.getLastModifiedTime(file);
     }
 
     /** The class a source file declares: its package, from the file itself, and its name. */

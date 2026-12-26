@@ -167,13 +167,15 @@ See [Deploying](/manual/deploying/) for environments, URLs and DNS providers.
 
 **Default phase:** none (run explicitly)
 
-Writes a document per functional analysis of the model, with what resolves each requirement. See
+Writes a document per functional analysis of the model, with what resolves each requirement and, from the
+last run of the tests, whether it is proven. It does not run them: `test-report` does. See
 [Functional analysis and requirements](/manual/functional-analysis/).
 
 | Parameter | Property | Default | Description |
 |---|---|---|---|
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `output` | `modux.af.output` | `${project.basedir}/docs/af` | The folder the documents go to |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one |
 
 ## Goal: `hla`
 

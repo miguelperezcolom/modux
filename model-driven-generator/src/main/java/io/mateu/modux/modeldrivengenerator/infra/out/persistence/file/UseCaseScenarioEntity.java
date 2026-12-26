@@ -23,10 +23,12 @@ public record UseCaseScenarioEntity(
         /** What has happened after, how things are left, or the rule that refuses it. */
         List<ScenarioFactEntity> then,
         /** What it answers: values of the fields of its output model. */
-        Map<String, String> result) {
+        Map<String, String> result,
+        /** The requirements it proves: they are met while its test passes. */
+        List<String> requirementIds) {
 
     public UseCaseScenarioEntity(String id, String name, String text) {
-        this(id, name, text, null, null, null, null);
+        this(id, name, text, null, null, null, null, null);
     }
 
     public List<ScenarioFactEntity> given() {
@@ -43,5 +45,9 @@ public record UseCaseScenarioEntity(
 
     public Map<String, String> result() {
         return result == null ? Map.of() : result;
+    }
+
+    public List<String> requirementIds() {
+        return requirementIds == null ? List.of() : requirementIds;
     }
 }

@@ -18,7 +18,7 @@ import java.util.stream.Collectors;
 
 /**
  * The document of a functional analysis: what is asked for, and a traceability matrix with what
- * resolves each requirement. What nothing resolves goes first. In the project's language.
+ * resolves each requirement and what proves it. What needs attention goes first. In the project's language.
  */
 final class FunctionalAnalysisDocument {
 
@@ -27,13 +27,23 @@ final class FunctionalAnalysisDocument {
     private final Map<String, String> contextOf = new HashMap<>();
     /** The names of what lives inside an element (a rule, an operation), by id. */
     private final Map<String, String> pieces = new HashMap<>();
+    /** The scenarios that prove each requirement, by id. */
+    private final Map<String, List<Proof>> scenarios = new HashMap<>();
     private final boolean es;
 
-    FunctionalAnalysisDocument(Collection<?> elements, boolean es) {
+    private record Proof(String name, ScenarioOutcome outcome) {}
+
+    FunctionalAnalysisDocument(Collection<?> elements, boolean es, Map<String, ScenarioOutcome> outcomes) {
         this.es = es;
         for (var element : elements) {
             if (element instanceof Identifiable i && i.id() != null) byId.putIfAbsent(i.id(), element);
             if (element instanceof BoundedContextEntity c && c.useCaseIds() != null) c.useCaseIds().forEach(id -> contextOf.putIfAbsent(id, c.name()));
+            if (element instanceof UseCaseEntity u && u.scenarios() != null) {
+                for (var s : u.scenarios()) {
+                    var proof = new Proof(u.name() + ": " + (blank(s.name()) ? s.id() : s.name()), outcomes.getOrDefault(u.id() + "/" + s.id(), ScenarioOutcome.PENDING));
+                    s.requirementIds().stream().distinct().forEach(id -> scenarios.computeIfAbsent(id, k -> new java.util.ArrayList<>()).add(proof));
+                }
+            }
         }
         resolvers = RequirementRules.resolvers(elements);
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
@@ -57,16 +67,20 @@ final class FunctionalAnalysisDocument {
         var requirements = analysis.requirementIds().stream().map(byId::get)
                 .filter(RequirementEntity.class::isInstance).map(RequirementEntity.class::cast).toList();
         if (!requirements.isEmpty()) {
-            var pending = requirements.stream().filter(r -> !resolved(r)).toList();
+            var byState = requirements.stream().collect(Collectors.groupingBy(this::state, java.util.TreeMap::new, Collectors.toList()));
             md.append("## ").append(t("Trazabilidad", "Traceability")).append("\n\n")
-                    .append(t("Resueltos: ", "Resolved: ")).append(requirements.size() - pending.size())
-                    .append(t(" de ", " of ")).append(requirements.size()).append(".\n\n| ")
-                    .append(t("Requisito | Tipo | Con qué se resuelve", "Requirement | Kind | What resolves it")).append(" |\n|---|---|---|\n");
-            java.util.stream.Stream.concat(pending.stream(), requirements.stream().filter(this::resolved)).forEach(r -> md.append("| ")
+                    .append(byState.entrySet().stream().map(e -> label(e.getKey()) + ": " + e.getValue().size()).collect(Collectors.joining(" · ")))
+                    .append(t(" (de ", " (of ")).append(requirements.size()).append(").\n\n| ")
+                    .append(t("Requisito | Tipo | Estado | Con qué se resuelve | Escenarios que lo prueban", "Requirement | Kind | State | What resolves it | Scenarios that prove it"))
+                    .append(" |\n|---|---|---|---|---|\n");
+            byState.forEach((state, those) -> those.forEach(r -> md.append("| ")
                     .append(title(r)).append(" | ").append(r.nonFunctional() ? t("No funcional", "Non-functional") : t("Funcional", "Functional"))
-                    .append(" | ").append(resolved(r) ? resolvedBy(r) : "**" + t("Sin resolver", "Unresolved") + "**").append(" |\n"));
-            md.append('\n').append(t("«Con qué se resuelve» es lo que dice el diseño; no prueba que funcione.",
-                    "What resolves it is what the design says; it does not prove that it works.")).append("\n\n");
+                    .append(" | ").append(state.compareTo(RequirementState.PENDING) < 0 ? "**" + label(state) + "**" : label(state))
+                    .append(" | ").append(resolvedBy(r)).append(" | ").append(provenBy(r)).append(" |\n")));
+            md.append('\n').append(t("Con qué se resuelve es lo que dice el diseño. «Probado» es que pasan los tests de todos sus escenarios, "
+                            + "sin cambios en el código desde entonces. «Con evidencia» es la palabra de alguien: modux no la ha comprobado.",
+                    "What resolves it is what the design says. “Proven” is that the tests of all its scenarios pass, "
+                            + "with no change in the code since. “With evidence” is somebody's word: modux has not checked it.")).append("\n\n");
         }
         requirements(md, t("Requisitos funcionales", "Functional requirements"), requirements.stream().filter(r -> !r.nonFunctional()).toList());
         requirements(md, t("Requisitos no funcionales", "Non-functional requirements"), requirements.stream().filter(RequirementEntity::nonFunctional).toList());
@@ -106,12 +120,25 @@ final class FunctionalAnalysisDocument {
         md.append('\n');
     }
 
-    private boolean resolved(RequirementEntity r) {
-        return !resolvers.getOrDefault(r.id(), Set.of()).isEmpty();
+    private RequirementState state(RequirementEntity r) {
+        return RequirementState.of(!resolvers.getOrDefault(r.id(), Set.of()).isEmpty(), !blank(r.evidence()),
+                scenarios.getOrDefault(r.id(), List.of()).stream().map(Proof::outcome).toList());
+    }
+
+    private String label(RequirementState state) {
+        return es ? state.es : state.en;
+    }
+
+    private String provenBy(RequirementEntity r) {
+        return scenarios.getOrDefault(r.id(), List.of()).stream().map(p -> text(p.name()) + " (" + switch (p.outcome()) {
+            case PASSES -> t("pasa", "passes");
+            case FAILS -> "**" + t("falla", "fails") + "**";
+            case PENDING -> t("pendiente", "pending");
+        } + ")").collect(Collectors.joining(", "));
     }
 
     private String resolvedBy(RequirementEntity r) {
-        return resolvers.get(r.id()).stream().map(id -> {
+        return resolvers.getOrDefault(r.id(), Set.of()).stream().map(id -> {
             var element = byId.get(id);
             return element == null ? text(pieces.getOrDefault(id, id)) : text(Objects.requireNonNullElse(name(element), id)) + " (" + text(kind(element)) + ")";
         }).collect(Collectors.joining(", "));
