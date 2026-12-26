@@ -35,3 +35,24 @@ it('a field nothing gives a value to is added to the command in one click, and c
   await expect.poll(() => page.locator('modux-findings').count()).toBe(0);
   expect(editor.errors).toEqual([]);
 });
+
+it('what the code of a custom step does is declared in one click, and Event Modeling tells it', async () => {
+  const editor = await browsing.open({ width: 1600, height: 1000 });
+  const { page } = editor;
+  await page.evaluate(() => localStorage.setItem('archi-harness-catalog', JSON.stringify({
+    'models/m-command.yaml': 'id: m-command\nname: C\nfields:\n- {id: f1, name: total, basicType: true, type: string}\n',
+    'useCases/uc-code.yaml': 'id: uc-code\nname: FindLate\nsteps:\n- {id: s, name: find, type: Custom}\n',
+    'domainEvents/late.yaml': 'id: late\nname: LoanLate\n',
+  })));
+  await page.reload();
+  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  const box = page.locator('modux-findings .box');
+  await box.getByRole('button', { name: 'Declare that it publishes LoanLate' }).click();
+  expect(await box.getByRole('button', { name: 'LoanLate: declared' }).isDisabled()).toBe(true);
+  await expect.poll(async () => (await editor.system()).useCases[0].steps).toEqual([{ id: 's', name: 'find', type: 'Custom', publishesEventIds: ['late'] }]);
+  await box.getByRole('button', { name: 'Check again' }).click();
+  await expect.poll(() => box.innerText()).toMatch(/the model is fine/);
+  await page.locator('archi-shell').getByRole('button', { name: 'Event Modeling', exact: true }).click();
+  await expect.poll(() => page.locator('modux-timeline .note.leaves b').allInnerTexts()).toEqual(['LoanLate']);
+  expect(editor.errors).toEqual([]);
+});

@@ -43,6 +43,10 @@ public class ValidateMojo extends AbstractMojo {
     @Parameter(property = "modux.report")
     private String reportFile;
 
+    /** Where the system was generated, to compare its custom steps with the model. Where the project says, unless told. */
+    @Parameter(property = "modux.outputPath")
+    private String outputPath;
+
     @Override
     public void execute() throws MojoFailureException {
         try {
@@ -59,6 +63,7 @@ public class ValidateMojo extends AbstractMojo {
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
                 var errors = ModelGate.check(ctx, getLog(), java.util.Set.of("referential-integrity"),
+                        CustomCode.check(model, TestReport.outputOf(model, outputPath)),
                         reportFile == null || reportFile.isBlank() ? null : Path.of(reportFile));
                 if (!errors.isEmpty() && !reportOnly) throw new MojoFailureException(errors.size() + " error(s) in the model");
             }

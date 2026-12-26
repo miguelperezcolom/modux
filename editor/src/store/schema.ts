@@ -114,7 +114,7 @@ export function fieldAt(type: TypeName, path: Path): Field | undefined {
 /** Words that name a type otherwise than the type does. */
 const ALIAS: Record<string, DefName[]> = {
   App: ['UiAdapterEntity'], Actor: ['RoleEntity'], Agent: ['AiAgentEntity'],
-  Context: ['BoundedContextEntity'], ExternalUseCase: ['ExternalSystemUseCaseEntity'], ExternalTable: ['ExternalSystemTableEntity'],
+  Context: ['BoundedContextEntity'], Reads: ['AggregateEntity', 'ReadModelEntity', 'QueryServiceEntity'], ExternalUseCase: ['ExternalSystemUseCaseEntity'], ExternalTable: ['ExternalSystemTableEntity'],
 };
 /** Words shared by several types: a reference with one of them may be to any. */
 const SHARED = new Set(['Operation', 'Event', 'Step', 'Field', 'Site']);

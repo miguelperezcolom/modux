@@ -1,4 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { matrix } from '../matrix.js';
+import { project } from '../project.js';
+import { targetsOf } from '../schema.js';
 import { ModelStore } from '../store.js';
 import { timeline, type Slice } from '../timeline.js';
 
@@ -68,5 +71,23 @@ describe('timeline', () => {
       domainEvents: [{ id: 'E1', name: 'E1' }, { id: 'E2', name: 'E2' }],
       subscriptions: [on('s1', 'E1', 'fail'), on('s2', 'E2', 'retry')],
     }).slices.map((s) => s.split(' ')[1])).toEqual(['begin', 'fail', 'retry']);
+  });
+
+  it('what a custom step says its code publishes is left by the use case, and drawn', () => {
+    const model = {
+      boundedContexts: [{ id: 'c', name: 'Loans', useCaseIds: ['find'], domainEventIds: ['late'] }],
+      useCases: [{ id: 'find', name: 'FindLate', steps: [{ id: 's', type: 'Custom', publishesEventIds: ['late'], changesAggregateIds: ['loan'] }] }],
+      aggregates: [{ id: 'loan', name: 'Loan' }], domainEvents: [{ id: 'late', name: 'LoanLate' }],
+    };
+    expect(told(model)).toEqual({ slices: ['command FindLate |  |  > LoanLate'], loose: '' });
+    const store = ModelStore.from(model as never);
+    expect(project(store).useCaseEmissions).toEqual([{ sourceId: 'find', domainEventId: 'late' }]);
+    expect([...matrix(store, 'useCases', 'aggregates').marks.keys()]).toEqual(['find']);
+  });
+
+  it('what a custom step reads, changes and publishes is chosen among what it can be', () => {
+    expect(targetsOf('publishesEventIds', 'UseCaseStepEntity').sort()).toEqual(['ApplicationEventEntity', 'DomainEventEntity', 'IntegrationEventEntity']);
+    expect(targetsOf('changesAggregateIds', 'UseCaseStepEntity')).toEqual(['AggregateEntity']);
+    expect(targetsOf('readsIds', 'UseCaseStepEntity')).toEqual(['AggregateEntity', 'ReadModelEntity', 'QueryServiceEntity']);
   });
 });

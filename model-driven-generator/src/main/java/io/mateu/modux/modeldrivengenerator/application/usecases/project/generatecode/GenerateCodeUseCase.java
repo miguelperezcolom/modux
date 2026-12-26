@@ -2560,6 +2560,8 @@ public class GenerateCodeUseCase {
                 if (step.intent() != null && !step.intent().isBlank()) {
                     stepMap.put("intent", step.intent());
                 }
+                var declared = declaredBy(step);
+                if (!declared.isEmpty()) stepMap.put("declared", declared);
 
                 String stepType = (String) stepMap.get("type");
                 // which one it is about: called like its aggregate, unless there are two of a kind
@@ -9093,6 +9095,28 @@ public class GenerateCodeUseCase {
     }
 
     // ─── Shared step enrichment ───────────────────────────────────────────────
+
+    /** What a Custom step says its code does, a line for each thing: whoever writes the code reads it on the hook. */
+    private List<String> declaredBy(UseCaseStepEntity step) {
+        var lines = new ArrayList<String>();
+        declared("Publishes", step.publishesEventIds(), lines);
+        declared("Changes", step.changesAggregateIds(), lines);
+        declared("Reads", step.readsIds(), lines);
+        return lines;
+    }
+
+    private void declared(String what, List<String> ids, List<String> lines) {
+        if (ids == null || ids.isEmpty()) return;
+        lines.add(what + ": " + String.join(", ", ids.stream().map(id -> {
+            for (var type : List.of(DomainEventEntity.class,
+                    io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApplicationEventEntity.class, IntegrationEventEntity.class,
+                    AggregateEntity.class, ReadModelEntity.class, QueryServiceEntity.class)) {
+                var found = repository.findById(id, type);
+                if (found.isPresent()) return String.valueOf(((Map<?, ?>) fromJson(toJson(found.get()))).get("name"));
+            }
+            return id;
+        }).toList()) + ".");
+    }
 
     private Map<String, Object> enrichStep(String id, String name, String type,
                                            String aggregateId, String operationId,

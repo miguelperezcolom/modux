@@ -28,4 +28,4 @@ Choosing anything goes to its element. With several contexts, you can look at on
 - **Events that nothing leaves or hears**, listed below the table.
 - **Fields with no origin.** **Check the fields** runs [`modux:validate`](/manual/generating-code/) and puts each `field-without-source` warning on its step: a value of an event the command does not bring, or a field of a read model no event fills. **See and fix** opens them all, with their one-click corrections.
 
-Only what the model says is told. If a [custom](/manual/use-cases/) step publishes an event and only its text says so, the event does not appear as left by that step. Add a step that publishes it and it will.
+Only what the model says is told. If a custom step publishes an event, [declare it in the step](/manual/use-cases/#what-a-custom-step-does), and it appears. `modux:validate` says which ones are missing.

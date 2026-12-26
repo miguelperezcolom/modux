@@ -59,6 +59,9 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 5. **Vista Event Modeling** derivada del modelo, con la completitud encima. Describe: no se escribe
   nada en ella. Los huecos son los de `field-without-source`, los mismos de **Comprobar**. Sin estado por
   hilo: llegará con la pieza 9, si hace falta.
+- [x] 5b. **Los pasos *Custom* dicen lo que hacen** (añadida por Miguel el 2026-12-26): qué publican, cambian y
+  leen, y `modux:validate` lo compara con el código (`custom-code-differs`). Salió de la pieza 5: lo que solo
+  estaba en el `intent` no existía para el modelo. Fuera: las llamadas a otros casos de uso y a otros sistemas.
 - [ ] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes. Prueba que
   tiene que pasar su nota de diseño: convertir una nota en un elemento real no cuesta más que
   dibujarlo directamente. Si cuesta más, nadie usará los talleres.

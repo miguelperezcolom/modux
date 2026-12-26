@@ -601,7 +601,8 @@ public class UiEditorCommands {
         return new UseCaseStepEntity(s.id(), s.name(), s.type(), s.aggregateId(), s.operationId(),
                 s.gatewayId(), s.gatewayOperationId(), s.domainEventId(), s.useCaseId(),
                 s.modelMappingId(), s.queryServiceId(), s.queryOperationId(), s.intent(),
-                s.applicationEventId(), s.externalUseCaseId(), customCodeId);
+                s.applicationEventId(), s.externalUseCaseId(), customCodeId, s.domainServiceId(), s.as(),
+                s.publishesEventIds(), s.readsIds(), s.changesAggregateIds());
     }
 
     /** The page delegates to hand-written code — the page is CUSTOM (targetId null unwires). */

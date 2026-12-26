@@ -4,6 +4,8 @@ description: Cada día marca los préstamos vencidos y avisa de cada uno.
 outputModelId: model-retrasos-detectados
 steps:
   - id: step-detectar
+    publishesEventIds: [event-1794145397368]
+    changesAggregateIds: [aggregate-1794141968222]
     name: detectar
     type: Custom
     intent: >-

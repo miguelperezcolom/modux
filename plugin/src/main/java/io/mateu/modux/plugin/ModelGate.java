@@ -28,12 +28,12 @@ final class ModelGate {
 
     /** @return the ERROR findings, already logged; empty when the model may be generated */
     static List<LintFinding> check(ApplicationContext ctx, Log log, Set<String> skipRules) {
-        return check(ctx, log, skipRules, null);
+        return check(ctx, log, skipRules, List.of(), null);
     }
 
-    /** As above, and leaves every finding, the skipped ones too, in {@code report} (JSON): what the editor shows. */
-    static List<LintFinding> check(ApplicationContext ctx, Log log, Set<String> skipRules, Path report) {
-        var all = ctx.getBean(ModelLintService.class).lint();
+    /** As above, with what was found comparing the model with the code, and leaves every finding, the skipped ones too, in {@code report} (JSON): what the editor shows. */
+    static List<LintFinding> check(ApplicationContext ctx, Log log, Set<String> skipRules, List<LintFinding> ofTheCode, Path report) {
+        var all = java.util.stream.Stream.concat(ctx.getBean(ModelLintService.class).lint().stream(), ofTheCode.stream()).toList();
         if (report != null) write(report, all);
         var findings = all.stream()
                 .filter(f -> !skipRules.contains(f.ruleId()))
