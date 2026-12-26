@@ -16,7 +16,7 @@ public final class FieldSourceRules {
     public static List<LintFinding> check(List<FieldGap> gaps) {
         return gaps.stream().map(gap -> new LintFinding("field-without-source",
                 gap.required() ? LintSeverity.WARNING : LintSeverity.INFO,
-                gap.elementType(), gap.elementId(), gap.elementName(), message(gap))).toList();
+                gap.elementType(), gap.elementId(), gap.elementName(), message(gap), gap.fixes())).toList();
     }
 
     private static String message(FieldGap gap) {

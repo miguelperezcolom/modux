@@ -72,6 +72,14 @@ It is a warning: the model still generates. For a call or a subscription, a fiel
 values out counts as their source, and a use case with no steps yet is not checked. Fields are matched
 by name, not by type.
 
+### From the editor
+
+In IntelliJ, **Check** in the toolbar of a view runs `modux:validate` and lists everything it finds, not
+only this. Choose an element to select it. A field with no source has a button for each model that could
+bring it (the command, the message, an event): it adds the field there, and can be undone. **Check again**
+tells whether that was all. Lists, enums and nested models are added by hand. The project needs a
+`pom.xml` with the `modux-maven-plugin`, as for **Run**.
+
 ## What happens during generation
 
 For each aggregate, Modux:

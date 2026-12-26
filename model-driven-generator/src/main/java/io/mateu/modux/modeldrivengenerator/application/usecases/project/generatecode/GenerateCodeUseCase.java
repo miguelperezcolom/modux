@@ -143,9 +143,11 @@ public class GenerateCodeUseCase {
      * @param target what they belong to, in words: «the event BookingConfirmed»
      * @param required whether somebody misses them for sure: a field its owner declares optional is not
      * @param near what is at hand under a similar name, by field: most likely the one that was meant
+     * @param fixes the models that could bring each one: the command, the message, an event it hears
      */
     public record FieldGap(String elementType, String elementId, String elementName, String target,
-                           List<String> fields, boolean required, Map<String, String> near) {}
+                           List<String> fields, boolean required, Map<String, String> near,
+                           List<io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding.Fix> fixes) {}
 
     /**
      * What has no origin in the whole model, by the same resolution the code is written with: what an
@@ -173,6 +175,7 @@ public class GenerateCodeUseCase {
         // what the events leave in each read model, whichever projection hears them
         var fed = new java.util.LinkedHashMap<String, Set<String>>();
         var fedBy = new HashMap<String, ProjectionEntity>();
+        var hears = new HashMap<String, Set<String>>();
         for (var context : repository.findAllOfType(BoundedContextEntity.class)) {
             each(context.useCaseIds(), UseCaseEntity.class, useCase -> useCaseGaps(context, useCase, gaps));
             each(context.subscriptionIds(), SubscriptionEntity.class, subscription -> subscriptionGaps(context, subscription, gaps));
@@ -180,6 +183,7 @@ public class GenerateCodeUseCase {
                 if (projection.readModelId() == null) return;
                 var brought = broughtBy(context, projection);
                 fedBy.putIfAbsent(projection.readModelId(), projection);
+                hears.computeIfAbsent(projection.readModelId(), k -> new java.util.LinkedHashSet<>()).addAll(modelsHeardBy(projection));
                 // null: filled in another way, or by something the model does not describe
                 if (brought == null) fed.put(projection.readModelId(), null);
                 else if (!fed.containsKey(projection.readModelId())) fed.put(projection.readModelId(), new HashSet<>(brought));
@@ -189,10 +193,12 @@ public class GenerateCodeUseCase {
         fed.forEach((readModelId, brought) -> {
             var readModel = repository.findById(readModelId, ReadModelEntity.class).orElse(null);
             if (brought == null || readModel == null || blank(readModel.modelId())) return;
-            var missing = rowModelOf(readModel.modelId()).map(ModelEntity::fields).orElse(List.of()).stream()
+            var fields = rowModelOf(readModel.modelId()).map(ModelEntity::fields).orElse(List.of());
+            var missing = fields.stream()
                     .map(ModelFieldEntity::name).filter(n -> !"id".equals(n) && !brought.contains(n)).toList();
             var projection = fedBy.get(readModelId);
-            addGap(gaps, "ProjectionEntity", projection.id(), projection.name(), "the read model " + readModel.name(), missing, true, brought);
+            addGap(gaps, "ProjectionEntity", projection.id(), projection.name(), "the read model " + readModel.name(), missing, true, brought,
+                    fields, hears.get(readModelId));
         });
         return gaps;
     }
@@ -213,7 +219,9 @@ public class GenerateCodeUseCase {
             var event = trioEventOf(useCase);
             if (event == null) return;
             var brings = trioBrings(trio, aggregateToMap(trio.aggregate()));
-            useCaseGaps(useCase, "the event " + event.name(), trioEventArgs(event, brings), true, brings, gaps);
+            useCaseGaps(useCase, "the event " + event.name(), trioEventArgs(event, brings), true, brings, fieldsOf(payloadModelOf(event)),
+                    // its command is made of the aggregate's fields; one that deletes brings only the id
+                    "delete".equals(trio.role()) ? null : trio.aggregate().modelId(), gaps);
             return;
         }
         // nothing says yet what it does
@@ -223,31 +231,40 @@ public class GenerateCodeUseCase {
             var step = (Map<?, ?>) s;
             var type = String.valueOf(step.get("type"));
             if ("PublishDomainEvent".equals(type) && step.get("domainEvent") instanceof Map<?, ?> event) {
-                useCaseGaps(useCase, "the event " + event.get("name"), asList(step.get("argFields")), true, namesIn(step.get("atHand")), gaps);
+                useCaseGaps(useCase, "the event " + event.get("name"), asList(step.get("argFields")), true, namesIn(step.get("atHand")),
+                        repository.findById(String.valueOf(event.get("id")), DomainEventEntity.class).map(e -> fieldsOf(payloadModelOf(e))).orElse(List.of()),
+                        useCase.inputModelId(), gaps);
             } else if ("CallGateway".equals(type) && step.get("gatewayOperation") instanceof Map<?, ?> operation) {
-                useCaseGaps(useCase, "the call to " + operation.get("name"), asList(step.get("argFields")), false, namesIn(step.get("atHand")), gaps);
+                useCaseGaps(useCase, "the call to " + operation.get("name"), asList(step.get("argFields")), false, namesIn(step.get("atHand")),
+                        fieldsOf((String) operation.get("inputModelId")), useCase.inputModelId(), gaps);
             } else if ("CallRemoteUseCase".equals(type) && step.get("remote") instanceof Map<?, ?> remote) {
                 useCaseGaps(useCase, "the call to " + remote.get("className"), asList(remote.get("request")), false,
-                        fieldsOf(useCase.inputModelId()).stream().map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet()), gaps);
+                        fieldsOf(useCase.inputModelId()).stream().map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet()),
+                        step.get("useCase") instanceof Map<?, ?> callee && callee.get("id") != null
+                                ? repository.findById(String.valueOf(callee.get("id")), UseCaseEntity.class).map(c -> fieldsOf(c.inputModelId())).orElse(List.of()) : List.of(),
+                        useCase.inputModelId(), gaps);
             }
         }
         addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), "its answer", namesIn(resolved.get("resultMissing")).stream().toList(),
-                true, namesIn(resolved.get("atHand")));
+                true, namesIn(resolved.get("atHand")), fieldsOf(useCase.outputModelId()), java.util.Collections.singleton(useCase.inputModelId()));
     }
 
     /** The arguments nothing gives a value to; of a call, the required ones apart from the optional. */
-    private void useCaseGaps(UseCaseEntity useCase, String target, List<?> args, boolean allRequired, Set<String> atHand, List<FieldGap> gaps) {
+    private void useCaseGaps(UseCaseEntity useCase, String target, List<?> args, boolean allRequired, Set<String> atHand,
+                             List<ModelFieldEntity> fields, String commandModelId, List<FieldGap> gaps) {
         for (var required : List.of(true, false)) {
             var missing = args.stream().map(a -> (Map<?, ?>) a)
                     .filter(a -> !Boolean.TRUE.equals(a.get("matched")) && (a.get("expr") == null || "null".equals(a.get("expr"))))
                     .filter(a -> (allRequired || Boolean.TRUE.equals(a.get("required"))) == required)
                     .map(a -> String.valueOf(a.get("name"))).toList();
-            addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), target, missing, required, atHand);
+            addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), target, missing, required, atHand, fields,
+                    java.util.Collections.singleton(commandModelId));
         }
     }
 
     private void subscriptionGaps(BoundedContextEntity context, SubscriptionEntity subscription, List<FieldGap> gaps) {
-        var payload = fieldsOf(payloadModelIdOf(subscription, capturedTable(subscription.externalTableId()))).stream()
+        var payloadModelId = payloadModelIdOf(subscription, capturedTable(subscription.externalTableId()));
+        var payload = fieldsOf(payloadModelId).stream()
                 .map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet());
         if (payload.isEmpty() || subscription.actions() == null) return;
         for (var action : subscription.actions()) {
@@ -259,7 +276,8 @@ public class GenerateCodeUseCase {
                 var missing = fieldsOf(useCase.inputModelId()).stream()
                         .filter(f -> !arrives(f.name(), payload, translated) && mandatory(f) == required)
                         .map(ModelFieldEntity::name).toList();
-                addGap(gaps, "SubscriptionEntity", subscription.id(), subscription.name(), "the use case " + useCase.name(), missing, required, payload);
+                addGap(gaps, "SubscriptionEntity", subscription.id(), subscription.name(), "the use case " + useCase.name(), missing, required, payload,
+                        fieldsOf(useCase.inputModelId()), Set.of(payloadModelId));
             }
         }
     }
@@ -282,8 +300,16 @@ public class GenerateCodeUseCase {
         return brought.isEmpty() ? null : brought;
     }
 
-    private static void addGap(List<FieldGap> gaps, String type, String id, String name, String target, List<String> missing,
-                               boolean required, Set<String> atHand) {
+    /** The models of the events a projection hears, but the ones that only delete. */
+    private List<String> modelsHeardBy(ProjectionEntity projection) {
+        return (projection.handlers() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectionEventHandlerEntity>of() : projection.handlers()).stream()
+                .filter(h -> h.domainEventId() != null && (h.type() == null || !"Delete".equals(h.type().name())))
+                .map(h -> repository.findById(h.domainEventId(), DomainEventEntity.class).map(DomainEventEntity::modelId).orElse(null))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
+    private void addGap(List<FieldGap> gaps, String type, String id, String name, String target, List<String> missing,
+                        boolean required, Set<String> atHand, List<ModelFieldEntity> fields, java.util.Collection<String> sources) {
         if (missing.isEmpty()) return;
         var near = new java.util.LinkedHashMap<String, String>();
         for (var field : missing) {
@@ -294,7 +320,15 @@ public class GenerateCodeUseCase {
                         && (has.endsWith(wanted) || wanted.endsWith(has) || has.startsWith(wanted) || wanted.startsWith(has));
             }).findFirst().ifPresent(n -> near.put(field, n));
         }
-        gaps.add(new FieldGap(type, id, name, target, missing, required, near));
+        // a plain value can be added as it is; what holds other things (a list, an enum) is for a person to say
+        var fixes = missing.stream().flatMap(n -> fields.stream().filter(f -> n.equals(f.name()) && f.basicType() && !f.isEnum()
+                        && f.type() != null && f.type() != FieldDataType.array).limit(1))
+                .flatMap(f -> sources.stream().filter(java.util.Objects::nonNull)
+                        .map(s -> repository.findById(s, ModelEntity.class).orElse(null)).filter(java.util.Objects::nonNull)
+                        .filter(m -> m.fields() == null || m.fields().stream().noneMatch(x -> f.name().equals(x.name())))
+                        .map(m -> new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding.Fix(f.name(), f.type().name(), m.id(), m.name())))
+                .toList();
+        gaps.add(new FieldGap(type, id, name, target, missing, required, near, fixes));
     }
 
     private static Set<String> namesIn(Object names) {
