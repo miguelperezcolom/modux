@@ -143,11 +143,33 @@ What gets generated in the service's `-app` module:
   broker accepted it. Rows are taken with `FOR UPDATE SKIP LOCKED`, so several instances can relay
   at once. Tune it with `modux.outbox.relay-delay-ms` (default 500) and `modux.outbox.batch-size`
   (default 100).
+- `infra/out/outbox/OutboxMonitor` checks the age of the first pending row in relay order.
 - The table and its sequence, in the next Flyway migration.
 
-Delivery is at-least-once: a crash between sending and deleting resends the row, which the
-consumer's inbox discards. Under the `local` profile there is no broker, so neither bean is
-active and events go to the log as before.
+Delivery is at-least-once. A crash between sending and deleting can resend the same event.
+Use a stable event identifier for consumer deduplication across separate broker sends.
+The `local` profile disables the outbox, relay and monitor and sends events to the log.
+
+### Detecting and investigating delayed delivery
+
+Each service instance reads one creation timestamp in primary key order every 30 seconds.
+The monitor does not take row locks, load message bodies or count the queue. It writes one log
+entry per state change. Route the warning codes to your log alerts and keep the recovery entry at INFO.
+
+| Log event | Meaning and response |
+| --- | --- |
+| `outbox_head_overdue` (WARN) | The first row has waited at least 60 seconds by default. Check broker availability, relay errors and throughput. Keep pending rows for retry. |
+| `outbox_monitor_unavailable` (WARN) | The timestamp could not be read. Check database connectivity, schema and the first row's creation timestamp. This is an unknown delivery state. |
+| `outbox_head_healthy` (INFO) | After a warning the queue is empty or the head is below the threshold. Verify downstream processing separately. |
+
+Tune the interval with `modux.outbox.monitor-delay-ms` and the warning threshold with
+`modux.outbox.warn-after-seconds` (a positive integer). Set `modux.outbox.monitor-enabled=false`
+to stop these reads while leaving the relay active. Keep clocks and time zones aligned across writers
+and readers. The monitor runs on the application's scheduler, so a stopped process or a blocked scheduler
+still needs external monitoring. Multiple replicas report independently.
+
+Run `mvn test` from the generated service directory. `OutboxRecoveryTest` exercises rejection,
+retry, batch rollback and monitor recovery on H2 with a simulated broker.
 
 ---
 
