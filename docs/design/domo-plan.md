@@ -2,9 +2,20 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 2, la completitud de campos en el editor.
+> **Siguiente paso:** pieza 3, el glosario por contexto. Antes, decidir las propuestas del final.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
+
+## Principio
+
+**El modelado directo es el centro; las técnicas son formas de entrar.** En Domo la unidad es la
+técnica: cada una tiene su lienzo y su modelo, y luego se enlazan. En modux, como en Archi, es el
+elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, genera código.
+
+- Quien ya sabe lo que quiere no pasa por ningún taller: ninguna técnica es obligatoria.
+- Storytelling y EventStorming son entradas opcionales: sus notas son bocetos que se convierten en
+  elementos, y la historia queda enlazada como el porqué de cada uno.
+- Event Modeling es una vista más, calculada del modelo.
 
 ## Reglas
 
@@ -23,16 +34,18 @@
 
 - [x] 1. **Completitud de campos** en `modux:validate`: regla `field-without-source`. Usa la misma
   resolución con la que se escribe el código (`GenerateCodeUseCase.fieldGaps`), no una copia.
-- [ ] 2. **La misma información en el editor**, con corrección de un clic. El editor web no ejecuta
-  Java: hay que decidir si pregunta al host (plugin de IntelliJ, servidor) o si basta con leer un
-  informe que deje `modux:validate`.
+- [x] 2. **La misma información en el editor**, con corrección de un clic: botón **Comprobar**. Como
+  **Cambios**, lo hace Maven (`modux:validate -Dmodux.report`) y el editor enseña la respuesta: todos
+  los avisos del lint, no solo la completitud. Se comprueba cuando se pide, no al teclear.
 - [ ] 3. **Glosario por contexto**: `docs/glossary.md`.
 - [ ] 4. **Escenarios enlazados**: Given/When/Then por id, sobre los `scenarios` que ya existen.
 
 ## Fase 2. Descubrimiento
 
 - [ ] 5. **Vista Event Modeling** derivada del modelo, con la completitud encima.
-- [ ] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes.
+- [ ] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes. Prueba que
+  tiene que pasar su nota de diseño: convertir una nota en un elemento real no cuesta más que
+  dibujarlo directamente. Si cuesta más, nadie usará los talleres.
 - [ ] 7. **Domain Storytelling**, con reproducción e importación de Egon (`.egn`).
 - [ ] 8. **Taller de EventStorming** editable, con hotspots.
 
@@ -40,7 +53,15 @@
 
 - [ ] 9. ◆ **Estado** (Future, Deprecated, Removed) **y etiquetas**. Hay que decidir si un elemento
   Future genera código.
-- [ ] 10. **Recorridos paso a paso**; ADR con «supersede» y exportación; documento arc42.
+- [ ] 10. **Recorridos paso a paso** y documento arc42.
+- [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
+  elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
+  - «Sustituye a» y exportación a `docs/adr/`.
+  - **Decisión caducada:** `modux:validate` avisa si un elemento se apoya en una decisión
+    sustituida o retirada (`SUPERSEDED`, `DEPRECATED`).
+  - ◆ **Decisión que se comprueba:** una ADR como «Facturación no llama directamente a Reservas»
+    lleva una regla que `modux:validate` hace cumplir. Pocas reglas, de un catálogo cerrado; no un
+    lenguaje nuevo.
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.
 - [ ] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
 
@@ -63,6 +84,36 @@ cambia el plan; da ideas a cuatro piezas. Visto solo en su README y su ROADMAP, 
 - **Pieza 13:** su análisis de código (ciclos, acoplamiento, hotspots, capas; incluye Java) también
   da un HTML sin conexión. Antes de escribir uno propio, probar si sirve como motor.
 - **Pieza 12:** exportar a `.excalidraw` y `.pptx`.
+
+## Propuestas de Archi y Enterprise Architect (sin aprobar)
+
+Archi 5.12.1, leído en su web. Enterprise Architect 17.x, solo por resultados de búsqueda sobre su guía
+oficial (su web no admite lectura automática): de él no se ha visto todo. Ninguno se ha probado.
+
+**Merece una pieza:**
+
+- **Requisitos y trazabilidad** (EA). Es el hueco mayor: en modux un requisito es solo un dibujo de
+  ArchiMate. Requisito → caso de uso → escenario → test, y una matriz que diga cuáles no cubre nadie y
+  cuáles pasan sus tests. EA enlaza en el modelo; modux puede además demostrarlo. Encaja tras la pieza 4.
+- **Matriz de relaciones** (EA): dos tipos de elemento en filas y columnas, con los huecos a la vista.
+  La de requisitos es un caso particular, así que va con ella.
+- **Importar el esquema de una base de datos** (EA): tablas a modelos y sistemas externos. Es la parte
+  barata de la pieza 13 y sirve sola.
+
+**Cabe en una pieza que ya está:**
+
+- Recorrer un workflow paso a paso, como la simulación de EA sin preparación previa: pieza 10.
+- Informe HTML navegable de todo el modelo (Archi): con el HTML suelto de la pieza 10.
+- Plantillas propias para el documento de arquitectura (EA): con el arc42 de la pieza 10.
+- Líneas de tiempo del modelo (EA): con el estado de la pieza 9.
+
+**Más adelante, si alguien lo pide:** exportar e importar CSV, puntos de vista que filtran la paleta,
+etiquetas con expresiones e iconos propios por especialización (Archi); exportar a ArchiMate
+([archimate-export.md](archimate-export.md)).
+
+**No:** scripts sobre el modelo (jArchi), porque son ficheros YAML y cualquier lenguaje los lee;
+revisiones, discusiones y chat dentro de la herramienta (EA), porque para eso está la PR; simulación
+estadística de procesos (EA), porque es otro producto.
 
 ## Fuera de la pieza 1, por si alguien lo pide
 
