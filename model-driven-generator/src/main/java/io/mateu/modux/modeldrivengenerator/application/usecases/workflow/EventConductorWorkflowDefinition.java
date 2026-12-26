@@ -154,26 +154,31 @@ public final class EventConductorWorkflowDefinition {
 
     /** Reassignment keeps the task open. A hard deadline lets the engine end the task and route TIMEOUT. */
     private static void humanTask(WorkflowStepEntity step, Map<String, Object> out, Runtime runtime) {
+        humanTaskProblem(step).ifPresent(problem -> {
+            throw new IllegalArgumentException(problem);
+        });
         var role = step.roleId() == null ? null : runtime.roleNameOf().apply(step.roleId());
         if (step.roleId() != null) out.put("assignment", ordered("candidateGroups", List.of(role)));
         if (blank(step.escalationRoleId())) {
-            if (step.timeoutStepId() != null && blank(step.deadline())) {
-                throw new IllegalArgumentException("Human task " + step.id() + " needs a deadline for timeoutStepId");
-            }
             deadline(step.deadline(), out);
             return;
-        }
-        if (step.timeoutStepId() != null) {
-            throw new IllegalArgumentException("Human task " + step.id()
-                    + " cannot use both escalationRoleId and timeoutStepId at the same deadline");
-        }
-        if (role == null || blank(step.deadline()) || !step.deadline().startsWith("P")) {
-            throw new IllegalArgumentException("Human task " + step.id()
-                    + " needs a roleId and a duration deadline for escalationRoleId");
         }
         var groups = List.of(role, runtime.roleNameOf().apply(step.escalationRoleId()));
         out.put("escalation", List.of(ordered("after", step.deadline(), "action", "reassign",
                 "to", ordered("candidateGroups", groups))));
+    }
+
+    /** Why the engine could not run the deadline of this human task as it is declared; empty = it can. */
+    public static java.util.Optional<String> humanTaskProblem(WorkflowStepEntity step) {
+        String wrong = null;
+        if (blank(step.escalationRoleId())) {
+            if (step.timeoutStepId() != null && blank(step.deadline())) wrong = " needs a deadline for timeoutStepId";
+        } else if (step.timeoutStepId() != null) {
+            wrong = " cannot use both escalationRoleId and timeoutStepId at the same deadline";
+        } else if (step.roleId() == null || blank(step.deadline()) || !step.deadline().startsWith("P")) {
+            wrong = " needs a roleId and a duration deadline for escalationRoleId";
+        }
+        return java.util.Optional.ofNullable(wrong).map(w -> "Human task " + step.id() + w);
     }
 
     private static void deadline(String value, Map<String, Object> out) {

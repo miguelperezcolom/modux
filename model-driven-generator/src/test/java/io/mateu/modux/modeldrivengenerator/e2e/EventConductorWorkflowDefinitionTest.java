@@ -208,6 +208,23 @@ class EventConductorWorkflowDefinitionTest {
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContainingAll("review", "deadline");
     }
 
+    /** What the generation refuses, modux:validate has said before. */
+    @Test
+    void validateTellsTheDeadlinesTheGenerationRefuses() {
+        var task = step("review", "Review").toBuilder().type("USER_TASK").roleId("reviewer").build();
+        var wrong = List.of(task.toBuilder().escalationRoleId("manager").build(),
+                task.toBuilder().escalationRoleId("manager").deadline("${reviewBy}").build(),
+                task.toBuilder().escalationRoleId("manager").deadline("PT1H").timeoutStepId("expire").build(),
+                task.toBuilder().timeoutStepId("expire").build());
+        for (var step : wrong) {
+            assertThat(io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.HumanDeadlineRules.check(List.of(workflow(step))))
+                    .singleElement().satisfies(f -> assertThat(f.message()).contains("review"));
+        }
+        assertThat(io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.HumanDeadlineRules.check(List.of(workflow(
+                task, task.toBuilder().deadline("PT1H").timeoutStepId("expire").build(), task.toBuilder().deadline("PT1H").escalationRoleId("manager").build()))))
+                .isEmpty();
+    }
+
     /** A booking on prepayment: wait for its confirmation until its own deadline; if it does not come, expire it. */
     private static Map<String, Object> prepago() {
         var workflow = WorkflowEntity.builder().id("wf-prepago").name("Prepago")
