@@ -49,7 +49,7 @@ spec:
             - {name: tmp, mountPath: /tmp}
 <#assign profiles = []>
 <#if !(service.database?? && service.database?has_content)><#assign profiles = profiles + ["local"]></#if>
-<#if (profiles?size > 0) || (authSecret!false)>
+<#if (profiles?size > 0) || (authSecret!false) || authorization??>
           env:
 <#if (profiles?size > 0)>
             # local: no database declared, the app runs self-contained (in-memory H2).
@@ -66,6 +66,11 @@ spec:
                 secretKeyRef:
                   name: modux-auth
                   key: secret
+</#if>
+<#if authorization??>
+            # the keys of the gateway, whose tokens are the only ones this service takes
+            - name: MODUX_PERMISSIONS_JWKS
+              value: ${authorization.externalGateway?then(authorization.jwksUrl, "http://gateway:8088/.well-known/permissions/jwks.json")?json_string?replace("^(.*)$", '"$1"', "r")}
 </#if>
 </#if>
           ports:

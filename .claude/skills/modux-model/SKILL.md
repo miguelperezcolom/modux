@@ -143,6 +143,15 @@ The schema guards shape. These are the ones that break a model while still valid
    model declares the scope field, so declare it there (the projection fills it in). The app's
    header gets the scope selector for free.
 
+   **Permissions of the system's own** (`authorization.mode: LOCAL_PERMISSIONS` on the project; see
+   `doc/src/content/docs/manual/own-permissions.md`): the provider only says who somebody is. Each
+   context declares its `permissionCatalog` (concrete actions, `orders.cancel`, never a role); a use
+   case names one with `permissionId`, an aggregate's screens with `permissions`, a query service
+   with `permissionId`; the kind of scope is `scope.grantType`. `allowedRoles` does nothing there.
+   What asks for no permission is refused to everybody, and validate says so. Never edit or delete
+   `permissions.lock`: it says which bit is whose, forever. Renaming a permission is retiring it and
+   adding another.
+
 10. **A period is one `dateRange` field, not two dates.** `validity: dateRange` becomes
    `validityFrom`/`validityTo` columns, a `DateRange` value, a from ≤ to check and
    `findOverlappingValidity(from, to)`. «No two overlap» is an invariant condition

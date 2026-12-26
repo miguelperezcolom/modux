@@ -677,6 +677,7 @@ public class GenerateCodeUseCase {
             // the system's login (ModuxAuthCookie) needs its signing key wherever the service runs
             serviceModel.put("authSecret", idpFor(project).isPresent() || whoSignsIn().stream()
                     .anyMatch(r -> inProject(r.projectId(), project)));
+            if (localPermissions()) serviceModel.put("authorization", authorizationMap(project));
             createFile(serviceDir, serviceModel, "k8s.ftl", "k8s/" + serviceName + ".yaml");
         }
 
@@ -3815,8 +3816,8 @@ public class GenerateCodeUseCase {
         var table = new HashMap<String, Object>();
         table.put("name", name);
         table.put("columns", columns);
-        table.put("indexes", List.of(Map.of("name", "ix_" + name,
-                "sql", "CREATE " + kind + " IF NOT EXISTS ix_" + name + " ON " + name + " (" + indexed + ")")));
+        table.put("indexes", List.of(index("ix_" + name,
+                 "CREATE " + kind + " IF NOT EXISTS ix_" + name + " ON " + name + " (" + indexed + ")")));
         return table;
     }
 
@@ -6377,7 +6378,7 @@ public class GenerateCodeUseCase {
             inboxTable.put("name", "modux_inbox");
             inboxTable.put("columns", inboxColumns);
             inboxTable.put("sequence", "modux_inbox_sequence");
-            inboxTable.put("indexes", List.of(Map.of("name", "ux_modux_inbox_message", "sql",
+            inboxTable.put("indexes", List.of(index("ux_modux_inbox_message", 
                     "CREATE UNIQUE INDEX IF NOT EXISTS ux_modux_inbox_message ON modux_inbox (subscription_name, message_hash)")));
             tables.add(inboxTable);
         }
@@ -6432,7 +6433,7 @@ public class GenerateCodeUseCase {
                     column("outcome", "varchar(20)", false), column("published", "text", false), column("live", "boolean not null", false),
                     column("due_at", "timestamp", false)));
             groups.put("constraints", List.of("PRIMARY KEY (aggregation, group_key)"));
-            groups.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_due", "sql",
+            groups.put("indexes", List.of(index("ix_modux_aggregation_due", 
                     "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_due ON modux_aggregation (aggregation, due_at)")));
             tables.add(groups);
             var items = new HashMap<String, Object>();
@@ -6441,7 +6442,7 @@ public class GenerateCodeUseCase {
                     column("item_id", "varchar(255) not null", false), column("group_key", "varchar(255) not null", false), column("content", "text not null", false),
                     column("live", "boolean not null", false), column("changed_at", "timestamp not null", false)));
             items.put("constraints", List.of("PRIMARY KEY (aggregation, source, item_id)"));
-            items.put("indexes", List.of(Map.of("name", "ix_modux_aggregation_item_group", "sql",
+            items.put("indexes", List.of(index("ix_modux_aggregation_item_group", 
                     "CREATE INDEX IF NOT EXISTS ix_modux_aggregation_item_group ON modux_aggregation_item (aggregation, group_key)")));
             tables.add(items);
         }
@@ -6733,7 +6734,7 @@ public class GenerateCodeUseCase {
         table.put("columns", columns);
         // composite natural keys (X-12): a unique index each, which also guards concurrent creates
         table.put("indexes", uniqueKeysOf(aggregate).stream()
-                .map(k -> Map.of("name", k.get("indexName"), "sql", "CREATE UNIQUE INDEX IF NOT EXISTS " + k.get("indexName")
+                .map(k -> index(k.get("indexName"),  "CREATE UNIQUE INDEX IF NOT EXISTS " + k.get("indexName")
                         + " ON " + aggregateTableName(aggregate) + " (" + String.join(", ", (List<String>) k.get("columns")) + ")"))
                 .toList());
         table.put("sequence", aggregate.name().toLowerCase() + "_sequence");
@@ -6902,8 +6903,8 @@ public class GenerateCodeUseCase {
         table.put("sequence", tableName + "_sequence");
         table.put("constraints", List.of("CONSTRAINT fk_" + tableName + "_parent FOREIGN KEY (parent_id) REFERENCES "
                 + aggregateTableName(aggregate) + " (id) ON DELETE CASCADE"));
-        table.put("indexes", List.of(Map.of("name", "ix_" + tableName + "_parent",
-                "sql", "CREATE INDEX IF NOT EXISTS ix_" + tableName + "_parent ON " + tableName + " (parent_id, line_no)")));
+        table.put("indexes", List.of(index("ix_" + tableName + "_parent",
+                 "CREATE INDEX IF NOT EXISTS ix_" + tableName + "_parent ON " + tableName + " (parent_id, line_no)")));
         return table;
     }
 
@@ -7517,6 +7518,14 @@ public class GenerateCodeUseCase {
                 .filter(q -> q.operations() != null && q.operations().stream().anyMatch(op -> readModelOf(op).filter(rm -> rm.id().equals(readModel.id())).isPresent()))
                 .flatMap(q -> permissionOfQuery(q.id()).stream()).distinct().toList();
         return keys.isEmpty() ? asks(null, false) : keys;
+    }
+
+    /** An index of a table; always in this order, so that two generations write the same file. */
+    private static Map<String, Object> index(Object name, Object sql) {
+        var index = new java.util.LinkedHashMap<String, Object>();
+        index.put("name", name);
+        index.put("sql", sql);
+        return index;
     }
 
     /** What a service or the gateway has to know: whom to trust, and what each one is called. */

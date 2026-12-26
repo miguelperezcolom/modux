@@ -1,6 +1,19 @@
 # Permisos propios: autenticar fuera, autorizar dentro
 
-**Estado: propuesta** (idea de Miguel, 26 de diciembre de 2026). Nada de esto está hecho.
+**Estado: hecho en local, sin publicar** (idea de Miguel, 26 de diciembre de 2026). Cómo se usa:
+`doc/src/content/docs/manual/own-permissions.md`. El ejemplo que lo prueba: `sample/access-orders`.
+
+Lo que se decidió de la lista de «Lo que hay que decidir»:
+
+1. **Ámbitos que caben:** el token no pasa de 6.144 caracteres. Por encima se rechaza la petición y se dice por qué; no hay
+   referencia todavía.
+2. **Quitar un permiso:** el gateway pregunta en cada petición y el token interno dura 60 segundos.
+3. **Si el contexto de accesos no contesta:** no entra nadie (503). Se puede guardar la respuesta un rato
+   (`MODUX_PERMISSIONS_CACHE`), a cambio de que una baja tarde ese rato.
+4. **Lo que no pasa por el gateway:** las tareas de la propia aplicación actúan como el sistema. Las llamadas entre servicios,
+   los workflows, gRPC, SOAP y MCP no están: **Comprobar** los rechaza.
+5. **El primero que entra:** una orden que solo funciona una vez y desde la máquina que tiene la base de datos.
+6. **Quien tiene los roles en el proveedor** sigue igual: sin `authorization`, se genera lo mismo que antes.
 
 ## La idea
 

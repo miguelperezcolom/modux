@@ -8,7 +8,7 @@ An enterprise information system needs three security answers, and modux models 
 | Question | Element | Where |
 |---|---|---|
 | **Who are you?** (authentication) | **Identity Provider** | This page |
-| **What may you do?** (RBAC) | [Roles](/manual/roles/) + `allowedRoles`/`allowedScopes` on use cases | Behaviour |
+| **What may you do?** (RBAC) | [Roles](/manual/roles/) + `allowedRoles`/`allowedScopes` on use cases, or [permissions of your own](/manual/own-permissions/) | Behaviour |
 | **On which data?** (ABAC) | **Access policies** on a bounded context | Below |
 
 ## Identity providers

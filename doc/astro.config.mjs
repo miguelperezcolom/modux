@@ -64,6 +64,7 @@ export default defineConfig({
 						{ label: 'Scheduled Triggers', slug: 'manual/scheduled-triggers' },
 						{ label: 'Roles & Security', slug: 'manual/roles' },
 						{ label: 'Scopes & Row-Level Access', slug: 'manual/scopes' },
+						{ label: 'Permissions of Your Own', slug: 'manual/own-permissions' },
 						{ label: 'Contents (files, images, videos)', slug: 'manual/contents' },
 						{ label: 'Pages', slug: 'manual/pages' },
 						{ label: 'Components', slug: 'manual/components' },
