@@ -1,10 +1,10 @@
 # Episode 24 · When a hook breaks its contract
 
-English narration uses Kokoro `af_heart`. Spanish narration uses `ef_dora`. Both versions share one English picture and each has a timed SRT. The opening identifies this as experimental branch functionality.
+English narration uses Kokoro `af_heart`. Spanish narration uses `ef_dora`. Both versions share one English picture and each has a timed SRT. The opening identifies the portable profiles as experimental.
 
 ## Reproduce the captures
 
-Install the generator and plugin from the [portable response validation branch](https://github.com/miguelperezcolom/modux/pull/256) in the Maven repository used for this recording. Follow the [portable sample](../../../../sample/portable/README.md) for all six runtime toolchains and the [series setup](../../README.md) for voice and rendering dependencies. Run these commands in `media/video-series`.
+Install the generator and plugin from this checkout in the Maven repository used for this recording. Follow the [portable sample](../../../../sample/portable/README.md) for all six runtime toolchains and the [series setup](../../README.md) for voice and rendering dependencies. Run these commands in `media/video-series`.
 
 ```sh
 episodes/24-hook-contracts/capture.sh
@@ -17,8 +17,8 @@ Each code excerpt points at a captured file. Check the excerpt ranges in `episod
 
 ## Description in English
 
-Send the same request to a pending hook, an implementation that returns an extra field and a corrected implementation. See how the experimental portable services branch of modux handles each result and how the sample checks six runtimes.
+Send the same request to a pending hook, an implementation that returns an extra field and a corrected implementation. See how the experimental portable services of modux handle each result and how the sample checks six runtimes.
 
 ## Descripción en español
 
-Enviamos la misma petición a un servicio sin implementar, a una versión que devuelve un campo de más y a la versión corregida. Vemos cómo responde la rama experimental de servicios portables de modux y cómo se prueba en seis entornos.
+Enviamos la misma petición a un servicio sin implementar, a una versión que devuelve un campo de más y a la versión corregida. Vemos cómo responden los servicios portables experimentales de modux y cómo se prueba en seis entornos.

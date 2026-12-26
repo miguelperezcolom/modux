@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run after installing this branch's generator and plugin. See sample/portable/README.md.
+# Run after installing this checkout's generator and plugin. See sample/portable/README.md.
 set -euo pipefail
 episode=$(cd "$(dirname "$0")" && pwd)
 sample="$episode/../../../../sample/portable"

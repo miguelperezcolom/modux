@@ -19,10 +19,10 @@
       "id": "open",
       "kind": "title",
       "title": "When a hook<br>breaks its contract",
-      "subtitle": "Experimental branch · Portable services",
+      "subtitle": "Experimental · Portable services",
       "narration": {
-        "en": "What happens when a custom hook returns the wrong data? Let's try it in the experimental portable services branch of modux.",
-        "es": "¿Qué ocurre si nuestro código devuelve datos incorrectos? Vamos a probarlo en la rama experimental de servicios portables de modux."
+        "en": "What happens when a custom hook returns the wrong data? Let's try it with the experimental portable services of modux.",
+        "es": "¿Qué ocurre si nuestro código devuelve datos incorrectos? Vamos a probarlo con los servicios portables experimentales de modux."
       }
     },
     {
