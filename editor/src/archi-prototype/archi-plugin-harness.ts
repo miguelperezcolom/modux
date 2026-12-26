@@ -72,6 +72,11 @@ let view = localStorage.getItem(VK)
         const findings = has ? [] : [{ ruleId: 'field-without-source', severity: 'WARNING', elementType: 'UseCaseEntity', elementId: 'uc-pay', elementName: 'Pay',
           message: 'Nothing gives a value to total of the event Paid: it is left empty.',
           fixes: [{ field: 'total', type: 'number', modelId: 'm-command', modelName: 'PayCommand' }, { field: 'total', type: 'number', modelId: 'm-derived', modelName: 'Derived' }] }];
+        // and what the code of a custom step does, while the step does not say it
+        const pay = Object.entries(c).find(([p]) => p.endsWith('useCases/uc-code.yaml'))?.[1];
+        if (pay && !/publishesEventIds/.test(pay)) findings.push({ ruleId: 'custom-code-differs', severity: 'WARNING', elementType: 'UseCaseEntity', elementId: 'uc-code', elementName: 'FindLate',
+          message: 'Its code (DefaultFindLateSteps) publishes LoanLate, and the model does not say so.', fixes: [],
+          declares: [{ useCaseId: 'uc-code', stepId: 's', field: 'publishesEventIds', id: 'late', name: 'LoanLate' }] } as never);
         setTimeout(() => (window as unknown as { __moduxFindings(r: unknown): void }).__moduxFindings({ findings }), 50);
         return null;
       }

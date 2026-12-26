@@ -8,14 +8,18 @@ import { LanguageController, t, type MessageKey } from '../i18n/index.js';
 
 /** Add a field to the model that would bring its value. */
 export interface FieldFix { field: string; type: string; modelId: string; modelName: string }
+/** Say in a custom step what its code does. */
+export interface Declaration { useCaseId: string; stepId: string; field: string; id: string; name: string }
 export interface Finding {
   ruleId: string; severity: 'ERROR' | 'WARNING' | 'INFO';
-  elementType: string; elementId: string; elementName: string | null; message: string; fixes?: FieldFix[];
+  elementType: string; elementId: string; elementName: string | null; message: string; fixes?: FieldFix[]; declares?: Declaration[];
 }
 export interface FindingsReport { findings: Finding[] }
 
 const LEVELS: [Finding['severity'], MessageKey][] = [['ERROR', 'archi.check.errors'], ['WARNING', 'archi.check.warnings'], ['INFO', 'archi.check.advice']];
 const keyOf = (f: FieldFix) => `${f.modelId}/${f.field}`;
+const saysOf = (d: Declaration) => `${d.stepId}/${d.field}/${d.id}`;
+const DOES: Record<string, MessageKey> = { publishesEventIds: 'archi.check.publishes', changesAggregateIds: 'archi.check.changes', readsIds: 'archi.check.reads' };
 
 @customElement('modux-findings')
 export class ModuxFindings extends LitElement {
@@ -40,12 +44,15 @@ export class ModuxFindings extends LitElement {
   override willUpdate(changed: Map<string, unknown>) { if (changed.has('report')) this.added = new Set(); }
   private tell(name: string, detail: unknown = null) { this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true })); }
   private fix(f: FieldFix) { this.added = new Set(this.added).add(keyOf(f)); this.tell('finding-fixed', f); }
+  private declareInStep(d: Declaration) { this.added = new Set(this.added).add(saysOf(d)); this.tell('finding-declared', d); }
   private row(f: Finding) {
     const fixes = (f.fixes ?? []).filter((x) => this.added.has(keyOf(x)) || this.canFix(x));
     return html`<div class="row"><button class="name" @click=${() => this.tell('finding-chosen', f.elementId)}>${f.elementName || f.elementId}</button>
       <span class="soft">${f.ruleId}</span><div>${f.message}</div>
       ${fixes.length ? html`<div class="fixes">${fixes.map((x) => { const done = this.added.has(keyOf(x)); return html`<button ?disabled=${done} @click=${() => this.fix(x)}>${
-        done ? t('archi.check.added', { field: x.field, model: x.modelName }) : t('archi.check.add', { field: x.field, model: x.modelName })}</button>`; })}</div>` : nothing}</div>`;
+        done ? t('archi.check.added', { field: x.field, model: x.modelName }) : t('archi.check.add', { field: x.field, model: x.modelName })}</button>`; })}</div>` : nothing}
+      ${f.declares?.length ? html`<div class="fixes">${f.declares.map((d) => html`<button ?disabled=${this.added.has(saysOf(d))} @click=${() => this.declareInStep(d)}>${
+        t(this.added.has(saysOf(d)) ? 'archi.check.declared' : DOES[d.field], { name: d.name })}</button>`)}</div>` : nothing}</div>`;
   }
   override render() {
     const all = this.report?.findings;

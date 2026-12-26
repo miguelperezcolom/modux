@@ -341,6 +341,9 @@ A field with no origin is generated empty (`null`): `modux:validate` warns with 
 says which element and field, and suggests the one at hand with a similar name. Give it a source; do
 not leave the warning.
 
+- **A `Custom` step declares what its code does**: `publishesEventIds`, `changesAggregateIds`, and `readsIds`
+  (aggregates, read models, query services it only looks at). `modux:validate` compares it with the custom
+  zone (`custom-code-differs`): when it warns, make the model or the code true, whichever is wrong.
 - **A new aggregate is born, not hand-built.** A `SaveAggregate` of an aggregate nothing loaded, or a
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the

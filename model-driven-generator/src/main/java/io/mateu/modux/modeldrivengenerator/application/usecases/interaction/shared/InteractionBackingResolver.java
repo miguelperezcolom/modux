@@ -136,7 +136,8 @@ public final class InteractionBackingResolver {
                     (s.type() == UseCaseStepType.PublishDomainEvent && s.domainEventId() != null
                             && InteractionCatalog.sameEventName(catalog.domainEventName(s.domainEventId()), eventName))
                     || (s.type() == UseCaseStepType.PublishApplicationEvent && s.applicationEventId() != null
-                            && InteractionCatalog.sameEventName(catalog.applicationEventName(s.applicationEventId()), eventName)));
+                            && InteractionCatalog.sameEventName(catalog.applicationEventName(s.applicationEventId()), eventName))
+                    || catalog.publishedByCode(s).stream().anyMatch(name -> InteractionCatalog.sameEventName(name, eventName)));
         }
         return false;
     }

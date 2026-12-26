@@ -183,6 +183,14 @@ public record InteractionCatalog(
                 .orElse(null);
     }
 
+    /** The events a Custom step declares that its code publishes, by name. */
+    public List<String> publishedByCode(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseStepEntity step) {
+        if (step.publishesEventIds() == null) return List.of();
+        return step.publishesEventIds().stream()
+                .map(id -> domainEventName(id) != null ? domainEventName(id) : applicationEventName(id))
+                .filter(java.util.Objects::nonNull).toList();
+    }
+
     /** The NAME of an application event id. */
     public String applicationEventName(String applicationEventId) {
         return applicationEvents.stream()
