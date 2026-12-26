@@ -23,7 +23,7 @@ export function deploymentMatrix(ids: string[], json: string, modelEnvironments:
   if (!Array.isArray(snapshot?.environments) || !snapshot.environments.every(text)
       || !Array.isArray(snapshot.deployments)) throw new Error('Invalid snapshot');
   if (Object.keys(snapshot).some(k => !['deployments', 'environments'].includes(k))
-      || !modelEnvironments.every(text) || new Set(modelEnvironments).size !== modelEnvironments.length
+      || !modelEnvironments.every(text) // the model's deployments may share an environment
       || new Set(snapshot.environments).size !== snapshot.environments.length
       || new Set(ids).size !== ids.length) throw new Error('Invalid snapshot or duplicated labels');
   const environments = new Set<string>([...modelEnvironments, ...snapshot.environments]);

@@ -24,6 +24,11 @@ it('keeps unobserved model services, exact labels and distinct versions', () => 
   expect(status(matrix.rows.get('sales')!.get('DEV')!)).toBe('UNKNOWN');
 });
 
+it('shows once an environment two deployments of the model share', () => {
+  const json = JSON.stringify({ environments: ['PROD'], deployments: [target] });
+  expect(deploymentMatrix(['sales'], json, ['DEV', 'PROD', 'PROD']).environments).toEqual(['DEV', 'PROD']);
+});
+
 it('rejects duplicate targets and services outside the model', () => {
   expect(() => read({ ...target, versions: ['1', '1'] })).toThrow();
   expect(() => read({ ...target, environment: 'qa' })).toThrow();
