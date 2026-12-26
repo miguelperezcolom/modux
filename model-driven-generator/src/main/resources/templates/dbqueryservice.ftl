@@ -366,13 +366,18 @@ ${rowMethod}
 </#if>
         }
 <#if filterFields?has_content>
-        if (filters instanceof ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters f) {
+<#assign oneFilter = filterFields?size == 1>
+        if (filters instanceof ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters f<#if oneFilter> && f.${filterFields[0].name} != null && !f.${filterFields[0].name}.isEmpty()</#if>) {
 <#list filterFields as f>
+<#if !oneFilter>
             if (f.${f.name} != null && !f.${f.name}.isEmpty()) {
+</#if>
                 where.append(where.length() == 0 ? " WHERE " : " AND ").append("${jstr(f.columnName)} IN (")
                         .append(String.join(", ", java.util.Collections.nCopies(f.${f.name}.size(), "?"))).append(")");
                 f.${f.name}.forEach(v -> params.add(v.name()));
+<#if !oneFilter>
             }
+</#if>
 </#list>
         }
 </#if>
