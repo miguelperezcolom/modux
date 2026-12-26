@@ -52,6 +52,51 @@ class LocalPermissionsGenerationTest {
     }
 
     @Test
+    void deleting_has_the_name_of_the_domain_and_shows_first_what_changes(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        withPreview(model, "string");
+        generate(model, "shop", out);
+
+        var screen = file(out, "OrderCrudOrchestrator.java");
+        // the button asks, the dialog says what the use case answered, and only then it is deleted
+        assertThat(screen).contains("askToDelete(", "WithdrawalPreviewCommand(row.id())", "answer.details()", ".header(\"Withdraw this order?\")", ".confirmText(\"Withdraw\")",
+                ".confirmActionId(\"action-on-row-deleteConfirmed\")");
+        // Mateu runs only what is declared as an action, and what deletes asks for the permission by itself
+        assertThat(screen).contains("@io.mateu.uidl.annotations.EyesOnly(permissions = {\"orders:orders.cancel\"}) @io.mateu.uidl.annotations.Action public io.mateu.uidl.data.Message deleteConfirmed(");
+        assertThat(screen).contains("boolean canDelete() { return false; }");
+        // the row action that asks first
+        assertThat(screen).contains("confirm = \"Cancel this order?\"");
+        // a migration of the model runs in a database that already has the project's own
+        assertThat(Files.readString(out.resolve("orders/orders-app/src/main/resources/application.yaml"))).contains("out-of-order: true");
+    }
+
+    @Test
+    void a_preview_that_does_not_take_the_id_of_a_row_is_told_before_generating(@TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        withPreview(model, "integer");
+        try {
+            repository.loadFrom(model.toString());
+            assertThat(io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.DeletionRules.check(repository.allElements()))
+                    .singleElement().satisfies(f -> assertThat(f.message()).contains("the id of the row"));
+        } finally {
+            repository.loadFrom(WITHOUT.toString());
+        }
+    }
+
+    private static void withPreview(Path model, String idType) throws Exception {
+        var order = model.resolve("aggregates/order.yaml");
+        Files.writeString(order, Files.readString(order) + "  deletePermissionId: perm-orders-cancel\ndeletion: {title: Withdraw, confirm: 'Withdraw this order?', previewUseCaseId: uc-preview}\n");
+        var cancel = model.resolve("useCases/uc-cancel-order.yaml");
+        Files.writeString(cancel, Files.readString(cancel) + "confirm: Cancel this order?\n");
+        Files.writeString(model.resolve("models/m-in.yaml"), "id: m-in\nname: WithdrawalPreviewIn\nfields:\n  - {id: f-in, name: id, basicType: true, type: " + idType + "}\n");
+        Files.writeString(model.resolve("models/m-out.yaml"), "id: m-out\nname: WithdrawalPreviewOut\nfields:\n  - {id: f-out, name: details, basicType: true, type: string}\n");
+        Files.writeString(model.resolve("useCases/uc-preview.yaml"),
+                "id: uc-preview\nname: WithdrawalPreview\ninputModelId: m-in\noutputModelId: m-out\npermissionId: perm-orders-view\nsteps:\n  - {id: step-tell, name: tell, type: Custom}\n");
+        var context = model.resolve("boundedContexts/bc-orders.yaml");
+        Files.writeString(context, Files.readString(context).replace("uc-cancel-order]", "uc-cancel-order, uc-preview]"));
+    }
+
+    @Test
     void every_deployment_says_where_the_gateways_keys_are(@TempDir Path out, @TempDir Path dir) throws Exception {
         generate(copy(dir), "shop", out);
 

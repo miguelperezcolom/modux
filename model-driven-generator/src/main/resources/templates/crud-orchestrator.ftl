@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 <#assign filterFields = aggregate.fields?filter(f -> f.name != "id" && (f.isEnum!false) && f.type != "Entity" && !(f.children!false))>
 <#assign filtersType = filterFields?has_content?then(aggregate.name + "Filters", "NoFilters")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.in.ui.pages.${aggregate.name?lower_case};
@@ -6,9 +7,13 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${action.slug}.${action.className}Command;
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${action.slug}.${action.className}UseCase;
 </#list>
+<#if aggregate.deletePreview??>
+import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${aggregate.deletePreview.slug}.${aggregate.deletePreview.className}Command;
+import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${aggregate.deletePreview.slug}.${aggregate.deletePreview.className}UseCase;
+</#if>
 import io.mateu.core.infra.declarative.orchestrators.crud.Crud;
 import io.mateu.core.infra.declarative.orchestrators.crud.CrudAdapterHelper;
-<#if aggregate.rowActionUseCases?has_content>
+<#if aggregate.rowActionUseCases?has_content || aggregate.deletion??>
 import io.mateu.uidl.annotations.Label;
 import io.mateu.uidl.annotations.ListToolbarButton;
 </#if>
@@ -42,10 +47,13 @@ String
 final ${aggregate.name}CrudAdapter adapter;
 <#-- with permissions of our own, the screen offers what the use case behind would let this person do -->
 <#assign asked = localPermissions?then([["canCreate", aggregate.crudRoles.create], ["canEdit", aggregate.crudRoles.update], ["canDelete", aggregate.crudRoles.delete]], [])
-        ?filter(o -> o[1]?has_content && !(o[0] == "canEdit" && (aggregate.behavioural!false)))>
+        ?filter(o -> o[1]?has_content && !(o[0] == "canEdit" && (aggregate.behavioural!false)) && !(o[0] == "canDelete" && aggregate.deletion??))>
 <#assign grantable = asked?filter(o -> !o[1]?seq_contains("-"))>
 <#if grantable?has_content>
 final io.mateu.modux.permissions.PermissionCheck permissions;
+</#if>
+<#if aggregate.deletePreview??>
+final ${aggregate.deletePreview.className}UseCase ${aggregate.deletePreview.fieldName}UseCase;
 </#if>
 <#list aggregate.rowActionUseCases![] as action>
 final ${action.className}UseCase ${action.fieldName}UseCase;
@@ -53,7 +61,7 @@ final ${action.className}UseCase ${action.fieldName}UseCase;
 <#list aggregate.rowActionUseCases![] as action>
 
 /** Row action from the model (rowActionForAggregateId): runs ${javaComment(action.className)} on each selected row. */
-@ListToolbarButton
+@ListToolbarButton<#if (action.confirm!"")?has_content>(confirm = "${jstr(action.confirm)}")</#if>
 @Label("${jstr(action.title)}")
 <#if (action.roles![])?has_content>
 ${eyesOnly(action.roles)}
@@ -67,6 +75,51 @@ public io.mateu.uidl.data.Message ${action.fieldName}(java.util.List<${aggregate
 }
 </#list>
 
+<#if aggregate.deletion??>
+<#assign deletes = (aggregate.deletion.title!"")?has_content?then(aggregate.deletion.title, uiEs?then("Eliminar", "Delete"))>
+/** Deleting from the model (deletion): it says what it does and asks before doing it. */
+@ListToolbarButton<#if !aggregate.deletePreview??>(confirm = "${jstr((aggregate.deletion.confirm!"")?has_content?then(aggregate.deletion.confirm, deletes + "?"))}")</#if>
+@Label("${jstr(deletes)}")
+<#if (aggregate.crudRoles.delete![])?has_content>
+${eyesOnly(aggregate.crudRoles.delete)}
+</#if>
+<#if aggregate.deletePreview??>
+public io.mateu.uidl.data.ConfirmDialog askToDelete(java.util.List<${aggregate.name}Row> selection, HttpRequest httpRequest) {
+    var changes = new java.util.ArrayList<String>();
+    for (var row : selection) {
+        var answer = ${aggregate.deletePreview.fieldName}UseCase.handle(new ${aggregate.deletePreview.className}Command(row.id()));
+<#list aggregate.deletePreview.answers as field>
+        if (answer.${field}() != null) changes.add(String.valueOf(answer.${field}()));
+</#list>
+    }
+    return io.mateu.uidl.data.ConfirmDialog.builder()
+            .header("${jstr((aggregate.deletion.confirm!"")?has_content?then(aggregate.deletion.confirm, deletes + "?"))}")
+            .content(new io.mateu.uidl.data.Text(String.join("\n\n", changes)))
+            .confirmText("${jstr(deletes)}")
+            .confirmActionId("action-on-row-deleteConfirmed")
+            .canCancel(true)
+            .build();
+}
+
+<#if (aggregate.crudRoles.delete![])?has_content>
+${eyesOnly(aggregate.crudRoles.delete)}
+</#if>
+@io.mateu.uidl.annotations.Action
+public io.mateu.uidl.data.Message deleteConfirmed(java.util.List<${aggregate.name}Row> selection, HttpRequest httpRequest) {
+<#else>
+public io.mateu.uidl.data.Message deleteChosen(java.util.List<${aggregate.name}Row> selection, HttpRequest httpRequest) {
+</#if>
+    adapter.deleteAllById(selection.stream().map(${aggregate.name}Row::id).toList(), httpRequest);
+    return new io.mateu.uidl.data.Message("${jstr(deletes)}: " + selection.size());
+}
+
+/** The button above, instead of Mateu's own Delete. */
+@Override
+public boolean canDelete() {
+return false;
+}
+
+</#if>
 @Override
 public ListingData<${aggregate.name}Row> search(SearchRequest request, HttpRequest httpRequest) {
 return adapter.search(request.searchText(), filters(request), request.pageable(), httpRequest);

@@ -123,16 +123,21 @@ check('wildcard', 'a grant everywhere cancels in Ibiza', (200, 'CANCELLED'), (ca
 paths = text(explain('team', permission='orders:orders.cancel'))
 check('paths', 'both paths are shown', (True, True), ('directly' in str(explain('team')).lower() or 'direct' in str(explain('team')).lower(), ('Afternoon-' + RUN) in str(explain('team'))))
 before = granted(people['team'][1])
-ui.on('assignments', 'Assignment', 'delete', dict(id=str(direct)))
+asked = str(ui.on('assignments', 'Assignment', 'action-on-row-askToDelete', dict(id=str(direct)))[1])
+check('paths', 'before withdrawing, the confirmation says what stays and why', (True, True, '1'),
+      (mail('team') + ' loses nothing.' in asked, 'through Afternoon-' + RUN in asked, sql('select count(*) from assignment_entity where id=%s' % direct)))
+ui.on('assignments', 'Assignment', 'action-on-row-deleteConfirmed', dict(id=str(direct)))
 gone = sql('select count(*) from assignment_entity where id=%s' % direct)
 check('paths', 'one path is removed', '0', gone)
 check('paths', 'and nothing is lost: the team still grants it', before, granted(people['team'][1]))
-ui.on('assignments', 'Assignment', 'delete', dict(id=str(through)))
+asked = str(ui.on('assignments', 'Assignment', 'action-on-row-askToDelete', dict(id=str(through)))[1])
+check('paths', 'and of the last path, what is lost', True, mail('team') + ' loses orders:orders.cancel in store:palma' in asked)
+ui.on('assignments', 'Assignment', 'action-on-row-deleteConfirmed', dict(id=str(through)))
 check('paths', 'with the last path gone, nothing is granted', {}, {k: v for k, v in granted(people['team'][1]).items() if v})
 
 # deactivation with a live session
 check('deactivation', 'the manager is working', 200, api['manager'].json('/v1/orders')[0])
-ui.on('accounts', 'Account', 'delete', dict(id=str(people['manager'][0])))
+ui.on('accounts', 'Account', 'action-on-row-disableAccount', dict(id=str(people['manager'][0])))
 check('deactivation', 'the grants are gone in the same transaction', {}, {k: v for k, v in granted(people['manager'][1]).items() if v})
 started = time.time()
 def ends(who):
@@ -165,7 +170,7 @@ if '--outage' in sys.argv:
     compose(ACCESS_DIR, 'stop', 'kc')
     try:
         ui.create('accounts', 'Account', email=late)
-        ui.on('accounts', 'Account', 'delete', dict(id=str(people['reader'][0])))
+        ui.on('accounts', 'Account', 'action-on-row-disableAccount', dict(id=str(people['reader'][0])))
         check('outage', 'disabling somebody takes their grants with the provider down', '0', sql("select count(*) from grants where subject='%s'" % people['reader'][1]))
         check('outage', 'the work waits, visibly', True, bool(wait(lambda: sql("select count(*) from identity i join account_entity a on a.id=i.person where i.pending and i.attempts > 0 and a.col_email in ('%s','%s')" % (late, mail('reader'))) == '2', 60)))
     finally:

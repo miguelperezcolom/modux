@@ -87,7 +87,9 @@ public record UseCaseEntity(
          */
         boolean publicAccess,
         /** With locally managed permissions, the one it asks for: on its screen, its buttons and its API alike. */
-        String permissionId
+        String permissionId,
+        /** As a row action (rowActionForAggregateId), what is asked before running it; none = it runs at once. */
+        String confirm
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-permissionId callers). */
@@ -109,7 +111,7 @@ public record UseCaseEntity(
                 asyncConsumerGroup, cacheable, cacheTtlSeconds, timeoutMs, transactionBoundary, idempotencyEnabled,
                 idempotencyKeyField, rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
                 decisionIds, policy, title, rowActionForAggregateId, projectId, description, pageTemplate,
-                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null);
+                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null, null);
     }
 
     /** Backward-compatible constructor (pre-publicAccess callers and stores). */

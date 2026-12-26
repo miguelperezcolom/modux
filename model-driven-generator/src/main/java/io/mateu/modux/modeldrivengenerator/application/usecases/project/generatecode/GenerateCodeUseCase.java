@@ -10701,6 +10701,7 @@ public class GenerateCodeUseCase {
                     action.put("slug", uc.name().toLowerCase().replaceAll("[^a-z0-9]", ""));
                     action.put("title", uc.title() != null && !uc.title().isBlank() ? uc.title() : uc.name());
                     action.put("roles", effectiveAllowedRoles(uc));
+                    action.put("confirm", uc.confirm() != null ? uc.confirm() : "");
                     return (Object) action;
                 })
                 .toList());
@@ -10887,6 +10888,15 @@ public class GenerateCodeUseCase {
                     : repository.findById(crudIds.get(i), UseCaseEntity.class).map(this::effectiveAllowedRoles).orElse(List.of()));
         }
         map.put("crudRoles", crudRoles);
+        if (aggregate.deletion() != null && !blank(aggregate.deletion().previewUseCaseId())) {
+            repository.findById(aggregate.deletion().previewUseCaseId(), UseCaseEntity.class).ifPresent(uc -> {
+                map.put("deletePreview", Map.of(
+                        "className", capitalize(uc.name()),
+                        "fieldName", uncapitalize(capitalize(uc.name())),
+                        "slug", uc.name().toLowerCase().replaceAll("[^a-z0-9]", ""),
+                        "answers", repository.findById(uc.outputModelId(), ModelEntity.class).orElseThrow().fields().stream().map(f -> f.name()).toList()));
+            });
+        }
         map.put("queryRoles", rolesOfRows(aggregate));
         customDeleteOf(aggregate).ifPresent(useCase -> map.put("customDelete", Map.of(
                 "className", toTypeName(useCase.name()),

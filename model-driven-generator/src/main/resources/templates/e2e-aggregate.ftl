@@ -53,9 +53,9 @@ class ${aggregate.name}E2ETest extends BaseE2ETest {
         assertThat(cellWith(marker).first()).isVisible();
 
         page.locator("vaadin-grid-cell-content vaadin-checkbox").nth(1).click();
-        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("Delete")).first().click();
+        page.getByRole(AriaRole.BUTTON, new Page.GetByRoleOptions().setName("${jstr((aggregate.deletion.title)!"Delete")}")).first().click();
         page.getByRole(AriaRole.ALERTDIALOG)
-                .getByRole(AriaRole.BUTTON, new com.microsoft.playwright.Locator.GetByRoleOptions().setName("Delete"))
+                .getByRole(AriaRole.BUTTON, new com.microsoft.playwright.Locator.GetByRoleOptions().setName("${jstr((aggregate.deletion.title)!"Delete")}"))
                 .click();
 
         navigateTo(LIST_URL + "?searchText=" + marker);
