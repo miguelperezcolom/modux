@@ -1,4 +1,3 @@
-<#assign protectedApi = false><#list ops as operation><#if operation.access?has_content><#assign protectedApi = true></#if></#list>
 <#assign types = {"string":"string", "integer":"number", "bool":"boolean"}>
 import Fastify from "fastify";
 <#if protectedApi>

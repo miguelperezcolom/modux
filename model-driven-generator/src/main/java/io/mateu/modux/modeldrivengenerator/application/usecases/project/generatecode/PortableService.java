@@ -37,7 +37,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     && !present(unit.domainServiceIds()) && !present(unit.decisionIds()) && !present(unit.projectionIds())
                     && !present(unit.readModelIds()) && !present(unit.accessPolicies()) && !present(unit.domainPolicies())
                     && !present(unit.invariants()) && !present(unit.bffs()) && !present(unit.acls()) && !text(unit.identityProviderId()),
-                    owner, "module " + unit.name() + " requires capabilities outside the public HTTP subset");
+                    owner, "module " + unit.name() + " requires capabilities outside the portable HTTP subset");
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
                 var route = GenerateCodeUseCase.restPathOf(uc);
@@ -99,10 +99,13 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                 id, "only a declarative mapping or a standalone Custom step is supported");
         var in = fields(store, uc.inputModelId(), true);
         var out = fields(store, uc.outputModelId(), false);
-        return Map.of("name", uc.name(), "route", route, "custom", custom,
-                "inputs", describe(in), "outputs", describe(out), "access", access(uc, profile, in),
+        var operation = new java.util.HashMap<>(Map.<String, Object>of("name", uc.name(), "route", route, "custom", custom,
+                "inputs", describe(in), "outputs", describe(out),
                 "intent", step.intent() == null ? "" : step.intent(),
-                "bindings", custom ? List.of() : bindings(store, uc, step, in, out));
+                "bindings", custom ? List.of() : bindings(store, uc, step, in, out)));
+        var policy = access(uc, profile, in);
+        if (!policy.isEmpty()) operation.put("access", policy);
+        return Map.copyOf(operation);
     }
 
     private static List<Map<String, Object>> describe(List<ModelFieldEntity> fields) {

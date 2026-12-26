@@ -17,7 +17,7 @@ final class PortableOpenApi {
             var post = paths.putObject(op.required("route").asText()).putObject("post");
             post.put("operationId", op.required("name").asText());
             var security = post.putArray("security");
-            boolean secured = !op.required("access").isEmpty();
+            boolean secured = op.has("access");
             if (secured) {
                 document.withObject("/components/securitySchemes").putObject("gateway")
                         .put("type", "http").put("scheme", "bearer").put("bearerFormat", "JWT");

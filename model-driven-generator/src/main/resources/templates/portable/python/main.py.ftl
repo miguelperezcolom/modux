@@ -1,4 +1,3 @@
-<#assign protectedApi = false><#list ops as operation><#if operation.access?has_content><#assign protectedApi = true></#if></#list>
 <#assign types = {"string":"NonBlank", "integer":"Int32", "bool":"StrictBool"}>
 import os
 from importlib import import_module

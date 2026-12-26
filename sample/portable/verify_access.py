@@ -44,7 +44,7 @@ def cases(key):
     now = int(time.time())
 
     def token(grants, **overrides):
-        claims = dict(iss=ISSUER, aud=[AUDIENCE], sub="employee", iat=now, exp=now + 180,
+        claims = dict(iss=ISSUER, aud=[AUDIENCE], sub="employee", iat=now, exp=now + 900,
                       perm={"sales": {"v": 2, **grants}})
         claims.update(overrides)
         return jwt.encode(claims, key, algorithm="RS256")

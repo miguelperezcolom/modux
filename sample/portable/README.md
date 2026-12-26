@@ -21,6 +21,7 @@ The first call returns `{"title":"Item: Coffee!","total":2,"enabled":true}`. The
 
 See the [enterprise roadmap](ROADMAP.md) for the full capability inventory and proposed release criteria.
 
+For a protected example on FastAPI and Fastify, see [local gateway permission checks](ACCESS.md).
 ## Ownership
 
 | Source | Owner | Regeneration |
