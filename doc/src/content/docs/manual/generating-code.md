@@ -95,7 +95,7 @@ For each aggregate, Modux:
 {output-path}/
 ├── README.md
 ├── .gitignore                       # build output, .env, IDE files (never the *-custom modules)
-├── docker-compose.yml               # every service + PostgreSQL + Kafka
+├── docker-compose.yml               # every service + PostgreSQL (+ Kafka, if it uses messages)
 ├── docker-compose.host-ports.yml    # optional: publishes PostgreSQL and Kafka on your machine
 ├── up.sh / down.sh                  # the same, without compose
 ├── deploy/targets.json              # what mvn modux:deploy can target
@@ -136,7 +136,7 @@ from the project's and services' configuration:
 | Artifact | Location | Driven by |
 |---|---|---|
 | **Dockerfile** | `{service}/Dockerfile` | multi-stage build; `service.javaVersion`, `service.port` |
-| **docker-compose** | `docker-compose.yml` | one entry per service + Postgres + Kafka |
+| **docker-compose** | `docker-compose.yml` | one entry per service + Postgres (+ Kafka, if the system uses messages) |
 | **Kubernetes manifests** | `{service}/k8s/{service}.yaml` | Deployment + Service + optional HPA; replicas, CPU/memory requests & limits, probes, HPA thresholds |
 | **CI workflow** | `.github/workflows/ci.yml`, `.modux/quality/` | builds and tests every service, then checks the API contracts (Spectral, oasdiff), the layering (ArchUnit), the code (SpotBugs, Checkstyle), the SBOM (CycloneDX) and the history for secrets (gitleaks); see [Security of generated applications](/reference/generated-app-security/#the-generated-ci) |
 | **Terraform skeleton** | `terraform/main.tf` | `project.terraformProvider`, `terraformBackendType` |

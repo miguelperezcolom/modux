@@ -85,6 +85,7 @@ metadata:
 spec:
   selector: {app: postgres}
   ports: [{port: 5432}]
+<#if usesBroker!true>
 ---
 # single-node Kafka (KRaft): enough for one environment; its log lives in the pod
 apiVersion: apps/v1
@@ -143,6 +144,7 @@ metadata:
 spec:
   selector: {app: kafka}
   ports: [{port: 9092}]
+</#if>
 </#if>
 <#if (avro!false) && !(schemaRegistryUrl??)>
 ---
@@ -278,7 +280,7 @@ spec:
       initContainers:
         - name: wait-for-infra
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z postgres 5432 && nc -z kafka 9092; do sleep 2; done"]
+          command: ["sh", "-c", "until nc -z postgres 5432<#if usesBroker!true> && nc -z kafka 9092</#if>; do sleep 2; done"]
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
@@ -314,9 +316,11 @@ spec:
             - {name: SPRING_DATASOURCE_USERNAME, value: user_app}
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
+<#if usesBroker!true>
             - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092"}
             # the namespace's own single-node broker: the binder creates the topics
             - {name: MODUX_KAFKA_AUTO_CREATE_TOPICS, value: "true"}
+</#if>
 <#if avro!false>
             - {name: MODUX_EVENTS_SCHEMA_REGISTRY_URL, value: "${schemaRegistryUrl!"http://schema-registry:8080/apis/ccompat/v7"}"}
 <#if schemaRegistryUrl??>
@@ -466,6 +470,7 @@ spec:
       ports: [{port: 5432}]
   egress:
     - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+<#if usesBroker!true>
 ---
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
@@ -480,6 +485,7 @@ spec:
       ports: [{port: 9092}]
   egress:
     - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+</#if>
 </#if>
 <#list runnables as r>
 ---
