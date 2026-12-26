@@ -1953,7 +1953,9 @@ public class GenerateCodeUseCase {
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
         for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
-            generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(), scenario.text());
+            generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(),
+                    new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ScenarioElements(repository.allElements())
+                            .text(useCase, scenario));
         }
     }
 

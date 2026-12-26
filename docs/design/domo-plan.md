@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 4, los escenarios enlazados.
+> **Siguiente paso:** pieza 4b, requisitos y trazabilidad: primero su nota de diseño.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -40,7 +40,8 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 3. **Glosario por contexto**: `docs/glossary.md`, generado. Las definiciones son las descripciones
   que ya tiene el modelo; no hay una lista aparte. Enseña lo que nadie ha definido y las palabras que
   usan varios contextos.
-- [ ] 4. **Escenarios enlazados**: Given/When/Then por id, sobre los `scenarios` que ya existen.
+- [x] 4. **Escenarios enlazados**: Given/When/Then por id, sobre los `scenarios` que ya existen. El
+  texto libre sigue valiendo. `modux:validate` avisa si hablan de un campo o un valor que no existe.
 - [ ] 4b. ◆ **Requisitos, trazabilidad y matriz de relaciones** (de Enterprise Architect). Hoy un
   requisito es solo un dibujo de ArchiMate. Requisito → caso de uso → escenario → test, y una matriz
   que diga cuáles no cubre nadie y cuáles pasan sus tests. La matriz sirve para dos tipos de elemento
@@ -115,6 +116,12 @@ etiquetas con expresiones e iconos propios por especialización (Archi); exporta
 **No:** scripts sobre el modelo (jArchi), porque son ficheros YAML y cualquier lenguaje los lee;
 revisiones, discusiones y chat dentro de la herramienta (EA), porque para eso está la PR; simulación
 estadística de procesos (EA), porque es otro producto.
+
+## Fuera de la pieza 4, por si alguien lo pide
+
+- Avisar si un escenario espera un evento que el caso de uso no publica (un paso a mano podría hacerlo).
+- Escribir el test sin IA a partir de los valores: hoy lo escribe el desarrollador o `ai-complete`.
+- Lo mismo en los `bddScenarios` de un contexto, que siguen siendo texto.
 
 ## Fuera de la pieza 1, por si alguien lo pide
 
