@@ -1,0 +1,14 @@
+PASS python-fastapi: 18 access decisions
+python-fastapi       /v1/format     store:palma      401
+python-fastapi       /v1/format     store:palma      200
+python-fastapi       /v1/format     store:madrid     403
+python-fastapi       /v1/format     store:madrid     200
+python-fastapi       /v1/format     store:palma      403
+python-fastapi       /v1/format     store:madrid     200
+PASS typescript-fastify: 18 access decisions
+typescript-fastify   /v1/format     store:palma      401
+typescript-fastify   /v1/format     store:palma      200
+typescript-fastify   /v1/format     store:madrid     403
+typescript-fastify   /v1/format     store:madrid     200
+typescript-fastify   /v1/format     store:palma      403
+typescript-fastify   /v1/format     store:madrid     200
