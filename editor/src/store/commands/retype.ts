@@ -80,7 +80,7 @@ const CONTEXT_LIST: Record<string, string> = {
  * Where an element is referenced WITHOUT depending on its type — these keep working after the
  * change. Anything else blocks it. `self` slots are the ownership records this command rewrites.
  */
-const TYPE_AGNOSTIC = new Set(['views', 'notes', 'areas', 'archimateRelations', 'looseElements']);
+const TYPE_AGNOSTIC = new Set(['views', 'notes', 'areas', 'archimateRelations', 'looseElements', 'workshops']);
 
 export const RETYPE_COMMANDS: Record<string, Handler> = {
   'change-element-type': (store, command) => {

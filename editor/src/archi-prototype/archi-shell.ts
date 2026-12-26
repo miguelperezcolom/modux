@@ -677,6 +677,23 @@ export class ArchiShell extends LitElement {
   /** The IDE host re-dispatches Cmd/Ctrl+Z here (macOS IntelliJ grabs it before the webview). */
   hostUndo() { this.undo(); }
   /** Selects an element from outside the shell, and brings it into sight when the view holds it. */
+  /** Elements that are about to be in the model, in rows under what the view has. */
+  hostDraw(elements: { id: string; kind: string }[]) {
+    const fresh = elements.filter((e) => !this.view.members.some((m) => m.id === e.id));
+    if (!fresh.length) return;
+    const all = this.view.members, GAP = 40, PER_ROW = 6;
+    const left = all.length ? Math.min(...all.map((m) => m.x - m.w / 2)) : 0;
+    let top = all.length ? Math.max(...all.map((m) => m.y + m.h / 2)) + GAP : 0;
+    const members = [...all];
+    for (let i = 0; i < fresh.length; i += PER_ROW) {
+      const row = fresh.slice(i, i + PER_ROW).map((e) => ({ id: e.id, ...defaultSize(e.kind) }));
+      let x = left;
+      for (const { id, w, h } of row) { members.push({ id, x: snapValue(x + w / 2), y: snapValue(top + h / 2), w, h }); x += w + GAP; }
+      top += Math.max(...row.map((r) => r.h)) + GAP;
+    }
+    this.view = { members };
+    this.emit('view-changed', { view: this.view });
+  }
   hostShow(id: string) { this.select(id); this.revealSelected(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
@@ -976,7 +993,10 @@ export class ArchiShell extends LitElement {
   }
   /** The HLA whose panel has asked for the views; one just created is selected before the model has it. */
   private viewsReadFor?: string;
+  private workshopShown?: string;
   protected updated() {
+    const workshop = this.model?.workshops?.find((w) => w.id === this.selectedId)?.id;
+    if (workshop !== this.workshopShown) { this.workshopShown = workshop; if (workshop) this.emit('workshop-chosen', workshop); }
     const hla = this.model?.hlas?.find((h) => h.id === this.selectedId)?.id;
     if (hla !== this.viewsReadFor) { this.viewsReadFor = hla; if (hla) this.readViews(); }
     this.style.setProperty('--pal-w', this.paletteWidth + 'px');
@@ -1393,7 +1413,7 @@ export class ArchiShell extends LitElement {
     const q = this.treeQuery.trim().toLowerCase();
     const here = new Set(this.view.members.map((x) => x.id));
     const entries = catalogEntries(this.model!).filter((e) => !q || e.label.toLowerCase().includes(q));
-    return html`${this.renderDocuments(q, 'analyses', 'archi.tree.analyses', this.model!.functionalAnalyses)}${this.renderDocuments(q, 'hlas', 'archi.tree.hlas', this.model!.hlas)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
+    return html`${this.renderDocuments(q, 'analyses', 'archi.tree.analyses', this.model!.functionalAnalyses)}${this.renderDocuments(q, 'hlas', 'archi.tree.hlas', this.model!.hlas)}${this.renderDocuments(q, 'workshops', 'archi.tree.workshops', this.model!.workshops)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
       const items = entries.filter((e) => kindLayer(e.kind) === fk).sort((a, b) => a.label.localeCompare(b.label));
       if (!items.length) return nothing;
       const shown = items.filter((e) => here.has(e.id)).length;
@@ -1404,14 +1424,14 @@ export class ArchiShell extends LitElement {
   private renderDocuments(q: string, key: string, title: MessageKey, all: { id: string; name: string }[] = []) {
     const found = all.filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
     return found.length ? this.folder(key, t(title), found.map((a) => html`
-      <div class="row child ${this.selectedId === a.id ? 'sel' : ''}" data-id=${a.id} title=${a.name} @click=${() => this.select(a.id)}>
+      <div class="row child ${this.selectedId === a.id ? 'sel' : ''}" data-id=${a.id} title=${a.name} @click=${() => { this.select(a.id); if (key === 'workshops') this.emit('workshop-chosen', a.id); }}>
         <span class="twisty"></span><span class="lbl">${a.name}</span></div>`), found.length) : nothing;
   }
   /** What the model has and no view draws (mappings, rules, scenarios, projects…), by type. */
   private renderOtherElements(q: string) {
     if (!this.store) return nothing;
     const drawn = this.catalogById();
-    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses' && x.type !== 'hlas'
+    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses' && x.type !== 'hlas' && x.type !== 'workshops'
       && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
     if (!others.length) return nothing;
     return this.folder('others', t('archi.tree.others'), others.map((x) => html`
@@ -1426,7 +1446,7 @@ export class ArchiShell extends LitElement {
     const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
     this.cmd({ kind: 'add-element', type, id, name });
     this.treeQuery = '';
-    this.tab = ['functionalAnalyses', 'requirements', 'hlas'].includes(type) ? 'main' : 'all';
+    this.tab = ['functionalAnalyses', 'requirements', 'hlas', 'workshops'].includes(type) ? 'main' : 'all';
     this.select(id);
   };
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {

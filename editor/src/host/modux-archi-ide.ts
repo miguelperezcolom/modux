@@ -30,6 +30,8 @@ import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel
 import '../archi-prototype/findings-panel.js';
 import '../archi-prototype/matrix-panel.js';
 import '../archi-prototype/timeline-panel.js';
+import '../archi-prototype/workshop-panel.js';
+import type { Conversion } from '../store/sketches.js';
 import type { Declaration, FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
@@ -50,6 +52,12 @@ interface ViewDoc {
   memberIds?: string[];
   geometry?: ViewLayout;
 }
+
+/** What the canvas draws each of these as; a use case is that or a policy. */
+const DRAWN_AS: Record<string, string> = {
+  domainEvents: 'event', integrationEvents: 'integration-event', applicationEvents: 'event', roles: 'person',
+  aggregates: 'aggregate', readModels: 'read-model', externalSystems: 'external-system',
+};
 
 /** Paths from here are relative to the model root: the host is already rooted there. */
 const ROOT = '';
@@ -80,6 +88,8 @@ export class ModuxArchiIde extends LitElement {
   @state() private changes: ChangesReport | null | undefined;
   @state() private matrix = false;
   @state() private timeline = false;
+  /** The workshop whose board is open. */
+  @state() private workshop?: string;
   /** What the check found, the same way. */
   @state() private findings: FindingsReport | null | undefined;
 
@@ -342,7 +352,7 @@ export class ModuxArchiIde extends LitElement {
     await this.save();
     if (this.dirty) return;
     this.changes = null;
-    this.matrix = this.timeline = false;
+    this.matrix = this.timeline = false; this.workshop = undefined;
     try {
       await bridge({ op: 'changes', ...runRequest(this.store), ...(release ? { release } : {}) });
       this.error = null;
@@ -478,9 +488,10 @@ export class ModuxArchiIde extends LitElement {
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
-        @check-requested=${() => { this.timeline = false; void this.askCheck(); }}
-        @matrix-requested=${() => { this.matrix = !this.matrix; this.timeline = false; this.findings = this.changes = undefined; }}
-        @timeline-requested=${() => { this.timeline = !this.timeline; this.matrix = false; this.findings = this.changes = undefined; }}
+        @check-requested=${() => { this.timeline = false; this.workshop = undefined; void this.askCheck(); }}
+        @matrix-requested=${() => { this.matrix = !this.matrix; this.timeline = false; this.workshop = undefined; this.findings = this.changes = undefined; }}
+        @timeline-requested=${() => { this.timeline = !this.timeline; this.matrix = false; this.workshop = undefined; this.findings = this.changes = undefined; }}
+        @workshop-chosen=${(e: CustomEvent<string>) => { this.workshop = e.detail; this.matrix = this.timeline = false; this.findings = this.changes = undefined; }}
       ></archi-shell>
       ${this.matrix ? html`<modux-matrix .store=${this.store} .version=${this.model}
         @matrix-closed=${() => (this.matrix = false)}
@@ -490,6 +501,11 @@ export class ModuxArchiIde extends LitElement {
         @timeline-check=${() => this.askCheck()}
         @timeline-findings=${() => (this.timeline = false)}
         @timeline-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-timeline>` : nothing}
+      ${this.workshop && this.store.has('workshops', this.workshop) ? html`<modux-workshop .store=${this.store} .version=${this.model} .workshopId=${this.workshop}
+        @modux-command=${this.onCommand}
+        @workshop-closed=${() => (this.workshop = undefined)}
+        @sketches-drawn=${(e: CustomEvent<Conversion[]>) => this.shell?.hostDraw(e.detail.map((c) => ({ id: c.elementId, kind: DRAWN_AS[c.type] ?? (c.policy ? 'policy' : 'usecase') })))}
+        @sketch-element-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-workshop>` : nothing}
       ${this.findings === undefined || this.timeline ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
         @findings-closed=${() => (this.findings = undefined)}
         @check-requested=${() => this.askCheck()}
