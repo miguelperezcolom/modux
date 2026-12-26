@@ -47,11 +47,45 @@ what breaks.
 
 4. **Release** the next version. Its records and its list of changes move to `changes/released/2.0/`.
 
+### Require rollout readiness in CI
+
+Enable the optional strict check on both the review build and the command that closes a version.
+
+```bash
+mvn modux:generate modux:changes -Dmodux.changes.strict=true
+mvn modux:generate modux:changes -Dmodux.changes.strict=true -Dmodux.changes.release=2.0
+```
+
+By default, the existing reason and approval are enough. Strict mode also requires four nonblank
+text fields on the **same approved record** for each `BREAKING` or `NEEDS_DEFAULT` change. For
+example, the guest change above might include these fields alongside `why` and `approvedBy`.
+
+```yaml
+migration: Backfill customer numbers and reconcile unmatched guest records.
+deployment: Deploy the dual reader in Billing before the Booking producer.
+rollback: Switch the producer back to guest names and keep the dual reader.
+verificationEvidence: "Staging replay report in evidence/guest-replay.md"
+```
+
+Use a reasoned explanation when a step does not apply. Reference actual test results without
+including secrets or private data. The check verifies that these fields are present. Reviewers
+must judge feasibility, verify the evidence and confirm approval. A safe addition and the initial
+baseline need no plan.
+
+The Markdown report shows a rollout table. The JSON report lists `rolloutIssues` and identifies
+`missingRollout` fields per accepted change. With `-Dmodux.changes.fail=false`, an ordinary check
+reports incomplete plans without blocking. A strict release always blocks before moving records
+or changing the baseline. Successful releases archive the original YAML, `changes.md` and
+`changes.json` together in the version directory. Use strict mode on the actual release command
+even if an earlier review build already passed.
+
 ### From the editor
 
 In IntelliJ, **Changes** in the toolbar of a view does the same: it generates, compares and shows what
-breaks and for whom. Tick what you accept, say why and who agreed, and the record is written. With
-nothing left to accept, it closes the version. The project needs a `pom.xml` with the
+breaks and for whom. Tick what you accept, say why and who agreed, and expand **Rollout plan**
+to enter the four optional fields before accepting. If an accepted record lacks a field, edit the
+named YAML file before closing the version. The toolbar follows the project's Maven configuration.
+For a strict release, configure `strict` on the plugin or use the strict Maven command above. The project needs a `pom.xml` with the
 `modux-maven-plugin`, as for **Run**.
 
 Commit `changes/` with the model. The record is in the same pull request as the change, so whoever
