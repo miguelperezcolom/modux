@@ -50,6 +50,28 @@ What generation guarantees:
 - The output path may use `~` for your home directory; a relative one is resolved from
   the directory Maven runs in.
 
+## Fields with no source
+
+A field has to come from somewhere. `modux:validate` reports (`field-without-source`) the ones the
+generated code would leave empty, with the element, the field and how to fix it:
+
+```
+[field-without-source] UseCaseEntity 'ConfirmBooking': Nothing gives a value to total of the event
+BookingConfirmed: it is left empty. Is total the 'totalAmount' it already has? Use the same name or a mapping. …
+```
+
+| What | Where a value can come from |
+|---|---|
+| A field of an event, or of a call to a gateway or another service | the command, an aggregate read before, the answer of an earlier call, a mapping |
+| A field of the answer of a use case | the same; without all of them it answers `null` |
+| A field of a read model | any of the events its projections hear, or their mappings |
+| A field of a use case a subscription calls | the message, or its mapping |
+
+It is a warning: the model still generates. For a call or a subscription, a field that is not required
+(`NotNull`, `NotEmpty`, `NotBlank`) is only advice, printed with `-X`. A `Custom` step that works the
+values out counts as their source, and a use case with no steps yet is not checked. Fields are matched
+by name, not by type.
+
 ## What happens during generation
 
 For each aggregate, Modux:

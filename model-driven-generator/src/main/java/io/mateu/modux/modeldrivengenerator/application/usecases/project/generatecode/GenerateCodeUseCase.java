@@ -123,13 +123,203 @@ public class GenerateCodeUseCase {
         // generator picks them up like hand-declared ones; rolled back afterwards (flows stay the
         // single source of truth on disk).
         try {
+            derived = true;
             flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
             generate(command);
         } finally {
+            derived = false;
             flowStoreMaterializer.restore();
         }
+    }
+
+    /** Whether the store holds what a generation derives from the model: the lint runs inside one too. */
+    private boolean derived;
+
+    /**
+     * Fields the generated code would leave empty because nothing gives them a value.
+     *
+     * @param target what they belong to, in words: «the event BookingConfirmed»
+     * @param required whether somebody misses them for sure: a field its owner declares optional is not
+     * @param near what is at hand under a similar name, by field: most likely the one that was meant
+     */
+    public record FieldGap(String elementType, String elementId, String elementName, String target,
+                           List<String> fields, boolean required, Map<String, String> near) {}
+
+    /**
+     * What has no origin in the whole model, by the same resolution the code is written with: what an
+     * event, an answer or a call to another system says, what a message brings a use case, and what the
+     * events leave in a read model. An element that cannot be resolved (a broken reference, which has
+     * its own finding) is left out.
+     */
+    public List<FieldGap> fieldGaps() {
+        if (derived) return collectFieldGaps();
+        var project = currentProject;
+        try {
+            flowStoreMaterializer.materialize();
+            modelSugar.materialize();
+            materializeWorkflowEvents();
+            currentProject = repository.findAllOfType(ProjectEntity.class).stream().findFirst().orElse(null);
+            return currentProject == null ? List.of() : collectFieldGaps();
+        } finally {
+            currentProject = project;
+            flowStoreMaterializer.restore();
+        }
+    }
+
+    private List<FieldGap> collectFieldGaps() {
+        var gaps = new ArrayList<FieldGap>();
+        // what the events leave in each read model, whichever projection hears them
+        var fed = new java.util.LinkedHashMap<String, Set<String>>();
+        var fedBy = new HashMap<String, ProjectionEntity>();
+        for (var context : repository.findAllOfType(BoundedContextEntity.class)) {
+            each(context.useCaseIds(), UseCaseEntity.class, useCase -> useCaseGaps(context, useCase, gaps));
+            each(context.subscriptionIds(), SubscriptionEntity.class, subscription -> subscriptionGaps(context, subscription, gaps));
+            each(context.projectionIds(), ProjectionEntity.class, projection -> {
+                if (projection.readModelId() == null) return;
+                var brought = broughtBy(context, projection);
+                fedBy.putIfAbsent(projection.readModelId(), projection);
+                // null: filled in another way, or by something the model does not describe
+                if (brought == null) fed.put(projection.readModelId(), null);
+                else if (!fed.containsKey(projection.readModelId())) fed.put(projection.readModelId(), new HashSet<>(brought));
+                else if (fed.get(projection.readModelId()) != null) fed.get(projection.readModelId()).addAll(brought);
+            });
+        }
+        fed.forEach((readModelId, brought) -> {
+            var readModel = repository.findById(readModelId, ReadModelEntity.class).orElse(null);
+            if (brought == null || readModel == null || blank(readModel.modelId())) return;
+            var missing = rowModelOf(readModel.modelId()).map(ModelEntity::fields).orElse(List.of()).stream()
+                    .map(ModelFieldEntity::name).filter(n -> !"id".equals(n) && !brought.contains(n)).toList();
+            var projection = fedBy.get(readModelId);
+            addGap(gaps, "ProjectionEntity", projection.id(), projection.name(), "the read model " + readModel.name(), missing, true, brought);
+        });
+        return gaps;
+    }
+
+    private <T> void each(List<String> ids, Class<T> type, java.util.function.Consumer<T> what) {
+        for (var id : ids == null ? List.<String>of() : ids) {
+            try {
+                repository.findById(id, type).ifPresent(what);
+            } catch (RuntimeException e) {
+                log.debug("{} '{}' cannot be resolved: its fields are not checked ({})", type.getSimpleName(), id, e.toString());
+            }
+        }
+    }
+
+    private void useCaseGaps(BoundedContextEntity context, UseCaseEntity useCase, List<FieldGap> gaps) {
+        var trio = crudTrioOf(context, useCase);
+        if (trio != null) {
+            var event = trioEventOf(useCase);
+            if (event == null) return;
+            var brings = trioBrings(trio, aggregateToMap(trio.aggregate()));
+            useCaseGaps(useCase, "the event " + event.name(), trioEventArgs(event, brings), true, brings, gaps);
+            return;
+        }
+        // nothing says yet what it does
+        if (useCase.steps() == null || useCase.steps().isEmpty()) return;
+        var resolved = enrichUseCaseMap(useCase);
+        for (var s : asList(resolved.get("steps"))) {
+            var step = (Map<?, ?>) s;
+            var type = String.valueOf(step.get("type"));
+            if ("PublishDomainEvent".equals(type) && step.get("domainEvent") instanceof Map<?, ?> event) {
+                useCaseGaps(useCase, "the event " + event.get("name"), asList(step.get("argFields")), true, namesIn(step.get("atHand")), gaps);
+            } else if ("CallGateway".equals(type) && step.get("gatewayOperation") instanceof Map<?, ?> operation) {
+                useCaseGaps(useCase, "the call to " + operation.get("name"), asList(step.get("argFields")), false, namesIn(step.get("atHand")), gaps);
+            } else if ("CallRemoteUseCase".equals(type) && step.get("remote") instanceof Map<?, ?> remote) {
+                useCaseGaps(useCase, "the call to " + remote.get("className"), asList(remote.get("request")), false,
+                        fieldsOf(useCase.inputModelId()).stream().map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet()), gaps);
+            }
+        }
+        addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), "its answer", namesIn(resolved.get("resultMissing")).stream().toList(),
+                true, namesIn(resolved.get("atHand")));
+    }
+
+    /** The arguments nothing gives a value to; of a call, the required ones apart from the optional. */
+    private void useCaseGaps(UseCaseEntity useCase, String target, List<?> args, boolean allRequired, Set<String> atHand, List<FieldGap> gaps) {
+        for (var required : List.of(true, false)) {
+            var missing = args.stream().map(a -> (Map<?, ?>) a)
+                    .filter(a -> !Boolean.TRUE.equals(a.get("matched")) && (a.get("expr") == null || "null".equals(a.get("expr"))))
+                    .filter(a -> (allRequired || Boolean.TRUE.equals(a.get("required"))) == required)
+                    .map(a -> String.valueOf(a.get("name"))).toList();
+            addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), target, missing, required, atHand);
+        }
+    }
+
+    private void subscriptionGaps(BoundedContextEntity context, SubscriptionEntity subscription, List<FieldGap> gaps) {
+        var payload = fieldsOf(payloadModelIdOf(subscription, capturedTable(subscription.externalTableId()))).stream()
+                .map(ModelFieldEntity::name).collect(java.util.stream.Collectors.toSet());
+        if (payload.isEmpty() || subscription.actions() == null) return;
+        for (var action : subscription.actions()) {
+            if (action.type() == null || !"CallUseCase".equals(action.type().name()) || action.useCaseId() == null) continue;
+            var useCase = repository.findById(action.useCaseId(), UseCaseEntity.class).orElse(null);
+            if (useCase == null) continue;
+            var translated = arriving(currentProject, context, action.modelMappingId());
+            for (var required : List.of(true, false)) {
+                var missing = fieldsOf(useCase.inputModelId()).stream()
+                        .filter(f -> !arrives(f.name(), payload, translated) && mandatory(f) == required)
+                        .map(ModelFieldEntity::name).toList();
+                addGap(gaps, "SubscriptionEntity", subscription.id(), subscription.name(), "the use case " + useCase.name(), missing, required, payload);
+            }
+        }
+    }
+
+    /** The fields its events bring a projection, or null when it is not (only) events that fill it. */
+    private Set<String> broughtBy(BoundedContextEntity context, ProjectionEntity projection) {
+        if (projection.counter() != null || pollSourceOf(projection) != null || projection.handlers() == null) return null;
+        var brought = new HashSet<String>();
+        for (var handler : projection.handlers()) {
+            if (handler.type() != null && "Delete".equals(handler.type().name())) continue;
+            var payload = handler.domainEventId() == null ? List.<ModelFieldEntity>of()
+                    : repository.findById(handler.domainEventId(), DomainEventEntity.class).map(e -> fieldsOf(e.modelId())).orElse(List.of());
+            if (payload.isEmpty()) return null;
+            payload.forEach(f -> brought.add(f.name()));
+            var translated = arriving(currentProject, context, handler.modelMappingId());
+            if (translated.isEmpty()) continue;
+            if (((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart()) return null;
+            brought.addAll(namesIn(translated.get().get("filled")));
+        }
+        return brought.isEmpty() ? null : brought;
+    }
+
+    private static void addGap(List<FieldGap> gaps, String type, String id, String name, String target, List<String> missing,
+                               boolean required, Set<String> atHand) {
+        if (missing.isEmpty()) return;
+        var near = new java.util.LinkedHashMap<String, String>();
+        for (var field : missing) {
+            var wanted = normalizedName(field);
+            atHand.stream().sorted().filter(n -> {
+                var has = normalizedName(n);
+                return has.equals(wanted) || Math.min(has.length(), wanted.length()) >= 4
+                        && (has.endsWith(wanted) || wanted.endsWith(has) || has.startsWith(wanted) || wanted.startsWith(has));
+            }).findFirst().ifPresent(n -> near.put(field, n));
+        }
+        gaps.add(new FieldGap(type, id, name, target, missing, required, near));
+    }
+
+    private static Set<String> namesIn(Object names) {
+        return names instanceof java.util.Collection<?> c ? c.stream().map(String::valueOf).collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new)) : Set.of();
+    }
+
+    private static Set<String> namesAtHand(List<PipelineValue> values) {
+        return values.stream().flatMap(v -> v.fields().stream()).collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
+    }
+
+    /** Whether what arrives fills that field: it brings one of that name, or its mapping gives it. */
+    private static boolean arrives(String field, Set<String> payload, java.util.Optional<Map<String, Object>> translated) {
+        return payload.contains(field) || translated.isPresent() && (((Set<?>) translated.get().get("filled")).contains(field)
+                || ((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart());
+    }
+
+    private static boolean mandatory(ModelFieldEntity f) {
+        return f.validations() != null && f.validations().stream()
+                .anyMatch(v -> List.of("NotNull", "NotEmpty", "NotBlank").contains(String.valueOf(v.type())));
+    }
+
+    /** The model of what a subscription hears: the one it says or, of a table, what a row of it is. */
+    private static String payloadModelIdOf(SubscriptionEntity subscription, Map<String, Object> table) {
+        return subscription.inputModelId() != null && !subscription.inputModelId().isBlank() ? subscription.inputModelId()
+                : table == null ? null : (String) table.get("modelId");
     }
 
     /** Whether an element should be generated: always when not scoped, else only if in the view closure. */
@@ -2186,16 +2376,36 @@ public class GenerateCodeUseCase {
         return null;
     }
 
+    /** The event a CRUD use case announces, if any. */
+    private DomainEventEntity trioEventOf(UseCaseEntity useCase) {
+        return (useCase.steps() != null ? useCase.steps() : List.<UseCaseStepEntity>of()).stream()
+                .filter(st -> st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null)
+                .map(st -> repository.findById(st.domainEventId(), DomainEventEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .findFirst().orElse(null);
+    }
+
+    /** What the command of a CRUD use case brings: the id and, unless it deletes, the aggregate's fields. */
+    private static Set<String> trioBrings(CrudTrio trio, Map<?, ?> aggregate) {
+        var brings = new HashSet<String>(Set.of("id"));
+        if (!"delete".equals(trio.role()) && aggregate.get("fields") instanceof List<?> fields) {
+            for (var f : fields) if (f instanceof Map<?, ?> fm) brings.add(fm.get("name") + ("Entity".equals(fm.get("type")) ? "Id" : ""));
+        }
+        return brings;
+    }
+
+    private List<Map<String, Object>> trioEventArgs(DomainEventEntity event, Set<String> brings) {
+        var payloadModelId = payloadModelOf(event);
+        var payload = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
+        return payload == null || payload.fields() == null ? List.of() : buildArgs(payload.fields(), brings);
+    }
+
     private void generateCrudTrioUseCase(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
                                          String boundedContextDir, String boundedContextPackageDir,
                                          UseCaseEntity useCase, CrudTrio trio) {
         var ucSlug = useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "");
         var ucClass = toTypeName(useCase.name());
-        var event = (useCase.steps() != null ? useCase.steps() : List.<UseCaseStepEntity>of()).stream()
-                .filter(st -> st.type() == UseCaseStepType.PublishDomainEvent && st.domainEventId() != null)
-                .map(st -> repository.findById(st.domainEventId(), DomainEventEntity.class).orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .findFirst().orElse(null);
+        var event = trioEventOf(useCase);
         var model = aggregateModel(project, service, boundedContext, trio.aggregate());
         var trioMap = new HashMap<String, Object>();
         trioMap.put("role", trio.role());
@@ -2209,13 +2419,7 @@ public class GenerateCodeUseCase {
             if (hasPublisher(event) && (fieldsOf(payloadModelOf(event)).stream().anyMatch(f -> "id".equals(f.name()))
                     || io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.AVRO.equals(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas.formatOf(event, project)))) trioMap.put("integrationClass", toTypeName(event.name()));
             // what the event carries besides the id, from what the command brings
-            var brings = new java.util.HashSet<String>(Set.of("id"));
-            if (!"delete".equals(trio.role()) && ((Map<?, ?>) model.get("aggregate")).get("fields") instanceof List<?> fields) {
-                for (var f : fields) if (f instanceof Map<?, ?> fm) brings.add(fm.get("name") + ("Entity".equals(fm.get("type")) ? "Id" : ""));
-            }
-            var payloadModelId = payloadModelOf(event);
-            var payload = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
-            trioMap.put("eventArgs", payload == null || payload.fields() == null ? List.of() : buildArgs(payload.fields(), brings));
+            trioMap.put("eventArgs", trioEventArgs(event, trioBrings(trio, (Map<?, ?>) model.get("aggregate"))));
         }
         model.put("trio", trioMap);
         var dir = "src/main/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug;
@@ -2553,6 +2757,7 @@ public class GenerateCodeUseCase {
                                 }
                             }
                             stepMap.put("argFields", args);
+                            stepMap.put("atHand", namesAtHand(values));
                         }
                     }
                     var outModelId = (String) opMap.get("outputModelId");
@@ -2630,6 +2835,7 @@ public class GenerateCodeUseCase {
                 var payloadModel = repository.findById(modelId, ModelEntity.class).orElse(null);
                 if (payloadModel != null && payloadModel.fields() != null) {
                     stepMap.put("argFields", buildArgs(payloadModel.fields(), commandFieldNames));
+                    stepMap.put("atHand", namesAtHand(pending.values()));
                 }
             }
             // After the step that produced the result, the event is built from it first:
@@ -2675,12 +2881,17 @@ public class GenerateCodeUseCase {
         // No hook returns the result (a pure pipeline: map → call → map): build it from what is at hand.
         if (!resultFieldNames.isEmpty() && lastCustom < 0) {
             var resultArgs = new java.util.ArrayList<String>();
+            var missing = new java.util.ArrayList<String>();
             for (var n : resultFieldNames) {
                 var expr = exprFor(values, useCase.outputModelId(), n);
-                if (expr == null) { resultArgs = null; break; }
-                resultArgs.add(expr);
+                if (expr == null) missing.add(n);
+                else resultArgs.add(expr);
             }
-            if (resultArgs != null) map.put("resultArgs", resultArgs);
+            if (missing.isEmpty()) map.put("resultArgs", resultArgs);
+            else {
+                map.put("resultMissing", missing);
+                map.put("atHand", namesAtHand(values));
+            }
         }
         map.put("steps", enrichedSteps);
         map.put("needsStreamBridge", needsStreamBridge);
@@ -3461,7 +3672,7 @@ public class GenerateCodeUseCase {
         var commandReads = repository.findById(callerId, UseCaseEntity.class)
                 .map(caller -> referenceReads("command", caller.inputModelId())).orElse(Map.of());
         fieldsOf(callee.inputModelId()).forEach(f -> request.add(Map.of(
-                "name", wireName(f), "javaType", javaTypeOf(f), "raw", holds(f),
+                "name", wireName(f), "javaType", javaTypeOf(f), "raw", holds(f), "required", mandatory(f),
                 "expr", commandFieldNames.contains(f.name()) ? commandReads.getOrDefault(f.name(), "command." + JavaNames.safe(f.name()) + "()") : "null")));
         var response = new java.util.ArrayList<Map<String, Object>>();
         fieldsOf(callee.outputModelId()).forEach(f -> response.add(Map.of("name", wireName(f), "javaType", javaTypeOf(f),
@@ -3985,6 +4196,7 @@ public class GenerateCodeUseCase {
             m.put("basicType", f.basicType());
             m.put("type", f.type() != null ? f.type().name() : null);
             m.put("matched", commandFieldNames.contains(f.name()));
+            m.put("required", mandatory(f));
             args.add(m);
         }
         return args;
@@ -8790,8 +9002,7 @@ public class GenerateCodeUseCase {
                                 var matched = new java.util.ArrayList<Map<String, Object>>();
                                 var unmatched = new java.util.ArrayList<String>();
                                 for (var rmf : rmModelEntity.fields()) {
-                                    if (payloadNames.contains(rmf.name()) || translated.isPresent() && (((Set<?>) translated.get().get("filled")).contains(rmf.name())
-                                            || ((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart())) {
+                                    if (arrives(rmf.name(), payloadNames, translated)) {
                                         matched.addAll(toFieldMaps(List.of(rmf)));
                                     } else {
                                         unmatched.add(rmf.name());
@@ -8959,8 +9170,7 @@ public class GenerateCodeUseCase {
         if (subscription.externalTableId() != null && table == null) {
             throw new IllegalStateException("Subscription '" + subscription.name() + "': '" + subscription.externalTableId() + "' is not a table with changeCapture");
         }
-        var payloadModelId = subscription.inputModelId() != null && !subscription.inputModelId().isBlank() ? subscription.inputModelId()
-                : table == null ? null : (String) table.get("modelId");
+        var payloadModelId = payloadModelIdOf(subscription, table);
         var payloadModel = payloadModelId == null ? null : repository.findById(payloadModelId, ModelEntity.class).orElse(null);
         if (table != null) {
             changeFields(payloadModelId, table);
@@ -9021,8 +9231,7 @@ public class GenerateCodeUseCase {
                                 var matched = new java.util.ArrayList<Map<String, Object>>();
                                 var unmatched = new java.util.ArrayList<String>();
                                 for (var cf : commandModel.fields()) {
-                                    if (payloadNames.contains(cf.name()) || translated.isPresent() && (((Set<?>) translated.get().get("filled")).contains(cf.name())
-                                            || ((ModelMappingEntity) translated.get().get("mapping")).hasCustomPart())) {
+                                    if (arrives(cf.name(), payloadNames, translated)) {
                                         Map<String, Object> m = new HashMap<>();
                                         m.put("name", cf.name());
                                         m.put("basicType", cf.basicType());
@@ -9596,8 +9805,7 @@ public class GenerateCodeUseCase {
                             fieldMap.put("basicType", f.basicType());
                             fieldMap.put("searchable", true);
                             fieldMap.put("visible", true);
-                            fieldMap.put("mandatory", f.validations() != null && f.validations().stream()
-                                    .anyMatch(v -> List.of("NotNull", "NotEmpty", "NotBlank").contains(String.valueOf(v.type()))));
+                            fieldMap.put("mandatory", mandatory(f));
                             // kept by the system (a state, a number, who asked): read-only in the form,
                             // and the generic update keeps what is stored
                             fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()));
