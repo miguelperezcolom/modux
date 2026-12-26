@@ -331,6 +331,12 @@ export class ModuxCanvas extends LitElement {
    */
   @property({ attribute: false }) tool: CanvasTool = { kind: 'select' };
 
+  /** What travels with a node when it is dragged, besides itself (what its box holds). */
+  @property({ attribute: false }) cargoOf?: (id: string) => string[];
+  /** The box that would receive what is being dragged; `soft` when it would only be drawn there. */
+  @property({ attribute: false }) landing: { id: string; soft?: boolean } | null = null;
+  /** The host says itself what to do with an empty canvas. */
+  @property({ attribute: false }) quietWhenEmpty = false;
   /**
    * Host-supplied relationship-validity oracle (the canvas is semantics-agnostic):
    * given source/target kinds and the tool's relationship (null = magic connector),
@@ -862,7 +868,7 @@ export class ModuxCanvas extends LitElement {
    * Pan just enough for a node to be in sight, keeping the zoom — for when the canvas shrinks under
    * it. A node already in sight, or larger than the canvas, moves nothing.
    */
-  reveal(id: string, margin = 16): void {
+  reveal(id: string, margin = 16, covered: readonly DOMRect[] = []): void {
     const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
     const node = this.scene.nodes.find((n) => n.id === id);
     if (!svgEl || !node || !this._zoomBehavior) return;
@@ -874,7 +880,14 @@ export class ModuxCanvas extends LitElement {
       return lo < 0 ? -lo : hi > available ? available - hi : 0;
     };
     const dx = shift(tx + k * node.x, node.w, rect.width);
-    const dy = shift(ty + k * node.y, node.h, rect.height);
+    let dy = shift(ty + k * node.y, node.h, rect.height);
+    // what floats over the canvas hides it as much as an edge does
+    for (const c of covered) {
+      const left = tx + dx + k * (node.x - node.w / 2), top = ty + dy + k * (node.y - node.h / 2), bottom = top + k * node.h;
+      const over = left < c.right - rect.left && left + k * node.w > c.left - rect.left && top < c.bottom - rect.top && bottom > c.top - rect.top;
+      const up = bottom - (c.top - rect.top) + margin;
+      if (over && top - up >= 0) dy -= up;
+    }
     if (dx || dy) select(svgEl).call(this._zoomBehavior.transform, zoomIdentity.translate(tx + dx, ty + dy).scale(k));
   }
 
@@ -1119,7 +1132,9 @@ export class ModuxCanvas extends LitElement {
           )
         : node.kind === 'area'
           ? this.areaCargo(node)
-          : null;
+          : this.cargoOf?.(node.id).length
+            ? [node, ...this.cargoOf(node.id).flatMap((id) => this.scene.nodes.find((n) => n.id === id) ?? [])]
+            : null;
     const groupOrigins = group ? new Map(group.map((n) => [n.id, this.nodePos(n)])) : null;
 
     // Shift/Ctrl while dragging an API chip frees it from its container: dropping it
@@ -1185,6 +1200,8 @@ export class ModuxCanvas extends LitElement {
       const dx = p.x - start.x;
       const dy = p.y - start.y;
       if (!moved && Math.hypot(dx, dy) < 3 / this._t.k) return;
+      // what is dragged is what is selected: Del and the panel must not go on with the one before
+      if (this.archimate && !moved && !selectedSet.has(node.id)) this.emit('element-selected', { elementType: 'node', id: node.id, kind: node.kind, dragging: true });
       moved = true;
       if (group && groupOrigins) {
         const positions = new Map<string, { x: number; y: number }>();
@@ -1263,14 +1280,19 @@ export class ModuxCanvas extends LitElement {
         }
         this._hoverNodeId = null;
       }
+      const now = this._dragGroup?.get(node.id) ?? this._dragPos;
+      if (now) this.emit('node-dragging', { id: node.id, x: now.x, y: now.y, clientX: ev.clientX, clientY: ev.clientY });
     };
     const onUp = (ev: PointerEvent) => {
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
       this._guides = null;
+      if (moved) this.emit('dragging-ended');
       if (moved && this._dragGroup) {
         this.emit('nodes-moved', {
           moves: [...this._dragGroup.entries()].map(([id, p]) => ({ id, x: p.x, y: p.y })),
+          // the boxes that were grabbed, without what only came along
+          grabbed: selectedSet.has(node.id) && this.selectedIds.length > 1 ? [...this._dragGroup.keys()] : [node.id],
         });
       } else if (moved && this._dragPos && menuRow) {
         const state = this._menuSlots;
@@ -2143,7 +2165,7 @@ export class ModuxCanvas extends LitElement {
           : ''}
         <rect x=${-hw} y=${-hh} width=${rw} height=${rh} rx=${amRx}
               style=${`fill: ${nodeFill}; stroke: ${nodeStroke}`}
-              stroke-width=${nodeStrokeW} stroke-dasharray=${node.dashed ? '6 4' : ''}
+              stroke-width=${node.dashed && this.archimate ? 2 : nodeStrokeW} stroke-dasharray=${node.dashed ? '6 4' : ''}
               vector-effect=${this.archimate ? 'non-scaling-stroke' : 'none'}>
           ${tooltip ? svg`<title>${tooltip}</title>` : ''}</rect>
         ${node.derived
@@ -2292,6 +2314,20 @@ export class ModuxCanvas extends LitElement {
           : ''}
       </g>
     `;
+  }
+
+  /** The frame and the title of the box that receives, over whatever covers them. */
+  private renderLanding(): TemplateResult | typeof svg.prototype {
+    const box = this.landing && this.scene.nodes.find((n) => n.id === this.landing!.id);
+    if (!box) return svg``;
+    const { x, y } = this.nodePos(box), colour = this.landing!.soft ? '#92400e' : '#1d4ed8';
+    const title = this.fitLabel(box.label, box.w - 24, '600 12px ui-sans-serif, system-ui');
+    const w = Math.min(box.w, title.length * 7 + 20);
+    return svg`<g data-landing=${box.id} pointer-events="none">
+      <rect x=${x - box.w / 2} y=${y - box.h / 2} width=${box.w} height=${box.h} fill="none" style=${`stroke: ${colour}`}
+            stroke-width="3" stroke-dasharray=${this.landing!.soft ? '7 5' : ''}></rect>
+      <rect x=${x - w / 2} y=${y - box.h / 2} width=${w} height="22" style=${`fill: ${colour}`}></rect>
+      <text x=${x} y=${y - box.h / 2 + 15} text-anchor="middle" font-size="12" font-weight="600" font-family="ui-sans-serif, system-ui" style="fill: #ffffff">${title}</text></g>`;
   }
 
   private renderPendingLink(): TemplateResult | typeof svg.prototype {
@@ -2549,7 +2585,7 @@ export class ModuxCanvas extends LitElement {
         class="main ${this._pendingLink || this.tool.kind === 'connect' ? 'linking' : ''} ${this.tool.kind === 'place' ? 'placing' : ''} ${this.toolForbidden() ? 'forbidden' : ''} ${this._spaceDown ? 'panning' : ''}"
         @pointermove=${(e: PointerEvent) => {
           if (this.tool.kind === 'connect') this._toolHover = this.nodeIdAt(e);
-          else if (this.tool.kind === 'place') this._ghost = this.toScene(e);
+          else if (this.tool.kind === 'place') { this._ghost = this.toScene(e); this.emit('placing', { ...this._ghost, clientX: e.clientX, clientY: e.clientY }); }
         }}
         @pointerdown=${(e: PointerEvent) => {
           const target = e.target as Element;
@@ -2669,9 +2705,10 @@ export class ModuxCanvas extends LitElement {
               `
             : ''}
           ${this.renderPendingLink()}
+          ${this.renderLanding()}
           ${this.renderRubber()}
         </g>
-        ${this.scene.nodes.length === 0
+        ${this.scene.nodes.length === 0 && !this.quietWhenEmpty
           ? svg`<text x="50%" y="45%" text-anchor="middle" font-size="15" style="fill: var(--modux-text-faint, #94a3b8)"
                     font-family="ui-sans-serif, system-ui" pointer-events="none">
                   <tspan x="50%">${t('canvas.empty.title')}</tspan>

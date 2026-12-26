@@ -507,9 +507,11 @@ public final class EditorBridge implements Disposable {
             for (var el : request.getAsJsonArray("memberIds")) members.add(el.getAsString());
         }
         var relative = "views/" + (name == null || name.isBlank() ? viewId : name);
+        // the editor sends it written when it already knows where everything goes
+        var written = string(request, "content");
         var created = WriteCommandAction.writeCommandAction(project)
                 .withName("New Modux View")
-                .<VirtualFile, IOException>compute(() -> ViewFiles.create(root, relative, viewId, members, true));
+                .<VirtualFile, IOException>compute(() -> ViewFiles.create(root, relative, viewId, members, true, written));
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(created, true));
         return GSON.toJsonTree(created.getPath());

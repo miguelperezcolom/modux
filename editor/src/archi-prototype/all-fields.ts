@@ -6,6 +6,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { property, state } from 'lit/decorators.js';
 import type { ModuxCommand } from '../commands.js';
 import { t } from '../i18n/index.js';
+import { fieldName, typeName } from '../i18n/model-names.js';
 import {
   ROOT_TYPES, candidates, everything, fieldsOf, locate, rootDef, targetsOf, typeDoc, valueAt,
   type DefName, type Field, type Located, type Path,
@@ -14,13 +15,16 @@ import { isPresent, type ModelStore } from '../store/store.js';
 
 type Piece = Record<string, unknown>;
 
-/** `readModelId` → `Read model`. The names are the model's own, so they are not translated. */
-export function fieldLabel(name: string): string {
+/** `readModelId` → `Read model`: the name the model itself uses, for what is stored. */
+export function rawLabel(name: string): string {
   const words = name.replace(/Id(s?)$/, '$1').replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase();
   return words[0].toUpperCase() + words.slice(1);
 }
-/** `ModelFieldEntity` → `Model field`. */
-export const typeLabel = (def: DefName): string => fieldLabel(def.replace(/Entity$/, '').replace(/^./, (c) => c.toLowerCase()));
+export const rawType = (def: DefName): string => rawLabel(def.replace(/Entity$/, '').replace(/^./, (c) => c.toLowerCase()));
+/** The same, as it is called on the screen. */
+export const fieldLabel = (name: string): string => fieldName(rawLabel(name));
+/** `ModelFieldEntity` → `Model field`, or what it is called in the language of the screen. */
+export const typeLabel = (def: DefName): string => typeName(rawType(def));
 
 /** The value of an enumeration is called in the code by its id, so there it is what the person writes. */
 const VALUE = 'EnumValueEntity';
@@ -147,8 +151,8 @@ export class AllFields extends LitElement {
   }
   /** A new element for a reference to point at. */
   private created(type: string, at: Located, f: Field): { id: string; command: ModuxCommand } {
-    const id = `${fieldLabel(f.name).toLowerCase().replace(/ /g, '-').replace(/s$/, '')}-${Date.now()}`;
-    return { id, command: { kind: 'add-element', type, id, name: `${at.name}${fieldLabel(f.name).replace(/ (.)/g, (_, c: string) => c.toUpperCase()).replace(/s$/, '')}` } };
+    const id = `${rawLabel(f.name).toLowerCase().replace(/ /g, '-').replace(/s$/, '')}-${Date.now()}`;
+    return { id, command: { kind: 'add-element', type, id, name: `${at.name}${rawLabel(f.name).replace(/ (.)/g, (_, c: string) => c.toUpperCase()).replace(/s$/, '')}` } };
   }
   private reference(f: Field, def: DefName, value: string | undefined, path: Path, at: Located, set: (path: Path, v: unknown) => ModuxCommand) {
     const { found, type, text, create } = this.choices(f, def, at);
@@ -200,7 +204,7 @@ export class AllFields extends LitElement {
     const stepOf = (item: Piece, i: number): string | number => (typeof item.id === 'string' ? item.id : i);
     const add = () => {
       // what has no id is nothing until something is written in it: it waits here
-      const id = f.of === VALUE ? `VALUE_${items.length + 1}` : `${typeLabel(f.of!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
+      const id = f.of === VALUE ? `VALUE_${items.length + 1}` : `${rawType(f.of!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
       this.open = new Set([...this.open, `${key}/${hasId ? id : items.length}`]);
       if (hasId) save(path, [...items, { id }]);
       else this.drafts = new Set([...this.drafts, `${key}/${items.length}`]);

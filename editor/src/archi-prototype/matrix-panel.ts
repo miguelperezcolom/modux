@@ -2,11 +2,14 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { LanguageController, t } from '../i18n/index.js';
-import { matrix, type Matrix, type MatrixItem } from '../store/matrix.js';
+import { matrix, type How, type Matrix, type MatrixItem } from '../store/matrix.js';
 import { ROOT_TYPES, rootDef } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
 import { typeLabel } from './all-fields.js';
 
+/** A full mark is said in the model; a hollow one is a scenario nobody has run here. */
+const GLYPH: Record<How, string> = { said: '●', drawn: '◆', scenario: '○' };
+const WAYS: How[] = ['said', 'drawn', 'scenario'];
 const FIRST: [string, string][] = [['requirements', 'useCases'], ['useCases', 'domainEvents']];
 
 type Axis = 'rows' | 'columns';
@@ -19,7 +22,8 @@ export class ModuxMatrix extends LitElement {
   static override styles = css`
     :host { position: fixed; left: 0; right: 0; bottom: 0; z-index: 55; font: 13px ui-sans-serif, system-ui; color: #0f172a; }
     .box { background: #fff; border-top: 2px solid #94a3b8; max-height: 60vh; display: flex; flex-direction: column; padding: 8px 16px 12px; box-shadow: 0 -8px 24px #0f172a22; }
-    header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; } h3 { margin: 0; font-size: 14px; } .soft { color: #64748b; flex: 1; }
+    header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding-bottom: 8px; } h3 { margin: 0; font-size: 14px; } .soft { color: #475569; flex: 1; } .key { display: flex; gap: 14px; flex-wrap: wrap; color: #475569; font-size: 12px; padding-bottom: 6px; } .key b { color: #1d4ed8; font-weight: 400; }
+    header button, header select { font: inherit; border: 1px solid #94a3b8; background: #fff; border-radius: 6px; padding: 4px 10px; color: #1e293b; } button { cursor: pointer; } :focus-visible { outline: 2px solid #2563eb; outline-offset: 1px; }
     .filters { display: flex; flex-wrap: wrap; gap: 6px 16px; padding-bottom: 8px; }
     .axis { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
     .axis input[type=search] { width: 150px; padding: 4px; border: 1px solid #94a3b8; border-radius: 4px; }
@@ -124,7 +128,7 @@ export class ModuxMatrix extends LitElement {
     const row = types.includes(this.row) ? this.row : start[0], column = types.includes(this.column) ? this.column : start[1];
     const close = html`<button @click=${() => this.tell('matrix-closed')}>${t('archi.changes.close')}</button>`;
     if (!types.length) return html`<div class="box" role="region" aria-label=${t('archi.matrix.title')}><header><h3>${t('archi.matrix.title')}</h3><span class="soft">${t('archi.matrix.empty')}</span>${close}</header></div>`;
-    const { rows, columns, marks, used } = this.current(row, column);
+    const { rows, columns, marks, how, used } = this.current(row, column);
     let matchedRows = this.matching('rows', rows, marks);
     let matchedColumns = this.matching('columns', columns, used);
     // Compute the intersection across *all* search results, not just this page.
@@ -159,11 +163,15 @@ export class ModuxMatrix extends LitElement {
       </div>
       ${!pageHasLink && vertical.visible.length && horizontal.visible.length
         ? html`<div role="status">${t('archi.matrix.otherPage')}</div>` : nothing}
+      ${marks.size ? html`<div class="key">${WAYS.filter((w) => [...how.values()].some((r) => [...r.values()].some((s) => s.has(w)))).map((w) => html`<span><b>${GLYPH[w]}</b> ${t(`archi.matrix.how.${w}`)}</span>`)}</div>` : nothing}
       <div class="scroll"><table>
         <thead><tr><th></th>${horizontal.visible.map((c) => this.name(c, !used.has(c.id)))}</tr></thead>
         <tbody>${vertical.visible.map((r) => html`<tr>${this.name(r, !marks.has(r.id))}${horizontal.visible.map((c) => {
           const by = marks.get(r.id)?.get(c.id);
-          return html`<td>${by ? html`<button title=${`${r.name} × ${c.name}`} aria-label=${`${r.name} × ${c.name}`} @click=${() => this.tell('matrix-chosen', by)}>●</button>` : nothing}</td>`;
+          if (!by) return html`<td></td>`;
+          const ways = WAYS.filter((w) => how.get(r.id)?.get(c.id)?.has(w));
+          const says = `${r.name} × ${c.name}: ${ways.map((w) => t(`archi.matrix.how.${w}`)).join(' · ')}`;
+          return html`<td><button title=${says} aria-label=${says} @click=${() => this.tell('matrix-chosen', by)}>${ways.map((w) => GLYPH[w]).join('')}</button></td>`;
         })}</tr>`)}</tbody></table></div></div>`;
   }
 }
