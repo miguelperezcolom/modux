@@ -9,12 +9,8 @@ JSON values and generated OpenAPI contract. **Parity applies only to the behavio
 exercised by those tests.** Spring Boot remains the default for the wider Modux model.
 
 :::caution[Experimental profiles]
-This guide covers several changes under review. The branch for
-[PR #258](https://github.com/miguelperezcolom/modux/pull/258) includes the custom
-response checks from [#256](https://github.com/miguelperezcolom/modux/pull/256).
-The Unicode rules in [#255](https://github.com/miguelperezcolom/modux/pull/255)
-and the orders sample in [#257](https://github.com/miguelperezcolom/modux/pull/257)
-are separate changes. Use a checkout containing the relevant changes for each test.
+These profiles are experimental and can change between releases. They are newer than
+modux 0.7.0, so install the generator and the plugin from a checkout to try them.
 The evidence below comes from a combined local run.
 :::
 
@@ -54,7 +50,7 @@ mvn modux:generate
 
 The [targets report](/reference/maven-plugin/#goal-targets) lists the selected
 profiles and modules. Generation checks whether each operation fits the profile.
-The default [sample model](https://github.com/miguelperezcolom/modux/blob/7a924da5a6e64950509079559044f473f48ff49a/sample/portable/model-driven-store.yaml)
+The default [sample model](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/model-driven-store.yaml)
 uses Quarkus. In `sample/portable/model-driven-store.yaml`, change only the
 `demo` service's `targetProfile` to try another row of the table. Regenerate
 and run the startup command from `generated/README.md` inside `generated/demo/`.
@@ -84,7 +80,7 @@ in a template such as `Item: {label}!`. Choose `Custom` for handwritten logic.
 
 - Input and output models are flat JSON objects. Every declared field is required.
   Extra fields, missing values, nulls and wrong input types return 400.
-- String inputs require `NotBlank`. With #255, the empty string and strings made
+- String inputs require `NotBlank`. The empty string and strings made
   entirely of the 25 Unicode `White_Space` characters fail. For example,
   `{"name":"\u00a0"}` fails. Spaces around a real name survive unchanged.
   Zero-width space U+200B falls outside this property. A visible-text rule
@@ -101,7 +97,7 @@ The framework's own documentation endpoint may differ.
 
 ### Custom responses
 
-With #256, all six profiles distinguish three outcomes after the request passes
+All six profiles distinguish three outcomes after the request passes
 validation and any access check.
 
 | Hook outcome | HTTP result |
@@ -136,7 +132,7 @@ and review files remain unchanged.
 
 ## Scoped permissions
 
-With #258, FastAPI and Fastify can verify a Modux Access grant locally.
+FastAPI and Fastify can verify a Modux Access grant locally.
 For an operation whose required string input `store` identifies its target,
 use these fields on the use case.
 
@@ -172,7 +168,7 @@ and the matching append-only permission catalog. The gateway holds the signing
 key. The guard verifies the RS256 signature, issuer, audience, expiry and subject.
 It combines global grants with the exact requested scope locally. It makes no permission API call or database
 query. A token carries its existing grants until expiry. Key or catalog changes
-require coordinated worker restarts. See the [runtime setup and claim format](https://github.com/miguelperezcolom/modux/blob/7a924da5a6e64950509079559044f473f48ff49a/sample/portable/ACCESS.md).
+require coordinated worker restarts. See the [runtime setup and claim format](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/ACCESS.md).
 
 For a well-formed body, a missing or invalid token gives 401. A valid token with
 a Palma-only grant passes the check for Palma and gets 403 for Madrid. Body
@@ -187,7 +183,7 @@ belongs to that store.
 
 ## Retrying an order across runtimes
 
-The separate [orders sample from #257](https://github.com/miguelperezcolom/modux/tree/b91cd354ca1abd56cd7b4ba8cd75798f235504ea/sample/portable/orders)
+The separate [orders sample](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/orders)
 starts one generated FastAPI server and one generated Fastify server against
 a shared PostgreSQL 17 database. This public, loopback-only experiment runs
 independently of the permission example.
@@ -232,16 +228,15 @@ python3 -m venv .venv-access
 unset PORTABLE_PYTHON
 .venv-access/bin/python sample/portable/verify_access.py
 
-# Requires the orders sample from #257
 sample/portable/orders/verify.sh
 ```
 
 | Local verification | Observed result and scope |
 | --- | --- |
-| Public HTTP and OpenAPI with #255 | 168 checks per runtime across two builds, 1,008 in total. The same two sample operations run on six backends. |
-| Custom output contract with #256 | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
-| Order recovery with #257 | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
-| Modux Access with #258 | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
+| Public HTTP and OpenAPI | 168 checks per runtime across two builds, 1,008 in total. The same two sample operations run on six backends. |
+| Custom output contract | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
+| Order recovery | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
+| Modux Access | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
 
 These counts describe the tested examples. They do not measure feature coverage
 of the full Spring Boot generator or certify a deployment for production.
@@ -249,11 +244,11 @@ of the full Spring Boot generator or certify a deployment for production.
 ## Episode sources
 
 Each link opens the episode source and capture scripts for review. The scripts
-reproduce the English and Spanish editions using the [series tools](https://github.com/miguelperezcolom/modux/tree/7a924da5a6e64950509079559044f473f48ff49a/media/video-series).
+reproduce the English and Spanish editions using the [series tools](https://github.com/miguelperezcolom/modux/tree/main/media/video-series).
 
-| Episode | What the recording demonstrates | Required change |
-| --- | --- | --- |
-| [22 · One HTTP contract on six runtimes](https://github.com/miguelperezcolom/modux/pull/261/files) | Blank inputs and regeneration | #255 |
-| [23 · Eight requests, one order](https://github.com/miguelperezcolom/modux/pull/259/files) | Concurrent requests and consumer recovery | #257 |
-| [24 · When a hook breaks its contract](https://github.com/miguelperezcolom/modux/pull/260/files) | Pending, invalid and valid hook responses | #256 |
-| [25 · Permission checks in Palma and Madrid](https://github.com/miguelperezcolom/modux/pull/262/files) | Scoped and global grants | #258 |
+| Episode | What the recording demonstrates |
+| --- | --- |
+| [22 · One HTTP contract on six runtimes](https://github.com/miguelperezcolom/modux/tree/main/media/video-series/episodes/22-portable-http) | Blank inputs and regeneration |
+| [23 · Eight requests, one order](https://github.com/miguelperezcolom/modux/tree/main/media/video-series/episodes/23-order-recovery) | Concurrent requests and consumer recovery |
+| [24 · When a hook breaks its contract](https://github.com/miguelperezcolom/modux/tree/main/media/video-series/episodes/24-hook-contracts) | Pending, invalid and valid hook responses |
+| [25 · Permission checks in Palma and Madrid](https://github.com/miguelperezcolom/modux/tree/main/media/video-series/episodes/25-scoped-access) | Scoped and global grants |
