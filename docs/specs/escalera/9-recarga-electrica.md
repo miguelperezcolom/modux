@@ -1,4 +1,4 @@
-# 8. Red de puntos de recarga
+# 9. Red de puntos de recarga
 
 Una empresa gestiona puntos de recarga de coches eléctricos para sí misma y para otras empresas. Los puntos envían datos
 sin parar, se cobra al conductor, se paga al dueño de cada punto, y hay averías a cualquier hora. Sustituye a un programa

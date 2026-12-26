@@ -73,7 +73,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   todo y desplegado. Sin tocar YAML a mano. Se apunta cada sitio donde haya que salirse de la interfaz.
   Primero una pasada sin grabar, se arregla lo que estorbe, y luego se graba y se publica como vídeo. Por eso
   el documento de partida es inventado o anonimizado: nada de un cliente real.
-  Las specs son [la escalera](../specs/escalera/README.md): ocho, de hola mundo a todo modux. Se suben por
+  Las specs son [la escalera](../specs/escalera/README.md): de hola mundo a todo modux, con un sistema antiguo por el camino. Se suben por
   orden, y no se pasa de escalón con huecos sin arreglar o sin apuntar.
 
 ## Fase 3. Explicar el sistema

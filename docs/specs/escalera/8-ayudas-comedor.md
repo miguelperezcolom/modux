@@ -1,4 +1,4 @@
-# 7. Ayudas de comedor
+# 8. Ayudas de comedor
 
 Un ayuntamiento da ayudas para el comedor escolar. El trámite tiene plazos legales, pasa por varias personas y tiene que
 poder explicarse años después.

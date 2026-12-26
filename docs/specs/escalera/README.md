@@ -1,6 +1,6 @@
 # La escalera: de hola mundo a todo modux
 
-Ocho documentos inventados, cada uno más difícil que el anterior. Están escritos **como los escribiría el negocio**: no
+Nueve documentos inventados, cada uno más difícil que el anterior. Están escritos **como los escribiría el negocio**: no
 dicen contextos, servicios ni eventos, porque sacarlos de ahí es el trabajo.
 
 Sirven para tres cosas: aprender modux paso a paso, probarlo de punta a punta desde el editor, y grabar un vídeo por
@@ -14,11 +14,12 @@ escalón.
 | 4 | [Clases de un gimnasio](4-gimnasio.md) | Cosas que pasan solas: eventos, tareas programadas, avisos y paneles |
 | 5 | [Talleres de coches](5-taller-coches.md) | Varias sedes, ficheros, idiomas y opciones por taller |
 | 6 | [Pizzas a domicilio](6-pizzeria.md) | Varios servicios que se hablan, fallan y se recuperan |
-| 7 | [Ayudas de comedor](7-ayudas-comedor.md) | Personas que deciden, plazos y un historial completo |
-| 8 | [Red de puntos de recarga](8-recarga-electrica.md) | Todo lo anterior a la vez, y lo que falta |
-| 9 | Agencias de viajes *(por escribir)* | La escala: varios sistemas y subsistemas |
+| 7 | [El almacén y su programa de siempre](7-almacen-antiguo.md) | Convivir con un sistema antiguo que no se puede tocar, y retirarlo por partes |
+| 8 | [Ayudas de comedor](8-ayudas-comedor.md) | Personas que deciden, plazos y un historial completo |
+| 9 | [Red de puntos de recarga](9-recarga-electrica.md) | Todo lo anterior a la vez, y lo que falta |
+| 10 | Agencias de viajes *(por escribir)* | La escala: varios sistemas y subsistemas |
 
-El 8 usa todas las piezas, pero es un solo sistema. **El 9 será un sistema de sistemas**, como son los de verdad: varios
+El 9 usa todas las piezas, pero es un solo sistema. **El 10 será un sistema de sistemas**, como son los de verdad: varios
 sistemas y subsistemas, un análisis funcional por área, varios HLA, C4 a cada nivel, varias interfaces, y CQRS,
 proyecciones y event sourcing donde el negocio los pida. Se escribe al llegar, con lo aprendido. Hueco ya conocido: los
 sistemas propios y sus subsistemas se dibujan en el editor, pero el generador no los conoce.
@@ -49,19 +50,21 @@ sobra o falta algo, se corrige aquí.
 | 4 | `entities`, `domainEvents`, `applicationEvents`\*, `subscriptions`, `scheduledTriggers`, `projections`, `readModels`, `notifications`, `components`, `domainServices`, `businessRules` |
 | 5 | `contentTypes`, `contentStores`, `featureSwitches`, `documents`\*, `modelMappings`, `transformations`\*, `urls`, `buttonGroups`\*, `contextMapRelations` |
 | 6 | `integrationEvents`, `gateways`, `externalSystems`, `apis`, `proxyApis`, `sagas`\*\*, `flows`, `interactions`, `deployments`, `views` |
-| 7 | `workflows`, `workflowGateways`, `processes`, `identityProviders`, `decisions`, `hlas`, `customCodes`\* |
-| 8 | `eventAggregations`, `etlFlows`\*, `aiAgents`, `rags`, `mcpGateways`\*, `domains` |
+| 7 | `etlFlows`\* |
+| 8 | `workflows`, `workflowGateways`, `processes`, `identityProviders`, `decisions`, `hlas`, `customCodes`\* |
+| 9 | `eventAggregations`, `aiAgents`, `rags`, `mcpGateways`\*, `domains` |
 
-\* **Hoy solo documentan: no generan código.** En los escalones 5 y 8 se notará: la factura en documento y la carga del
-programa antiguo habrá que resolverlas de otra forma, o hacerlas antes en modux.
+\* **Hoy solo documentan: no generan código.** En los escalones 5, 7 y 9 se notará: la factura en documento y el fichero
+para el programa antiguo habrá que resolverlas de otra forma, o hacerlas antes en modux.
 
 \*\* Las sagas se fusionaron con los workflows: en un modelo nuevo se usa un workflow con compensación.
 
 No están `notes`, `areas`, `diagrams`, `archimateElements` ni `archimateRelations`, que son dibujo y valen en cualquiera,
 ni `solutions`, que se retiró.
 
-Además de los tipos: event sourcing (7 y 8), filas por sede o por empresa (5 y 8), importar contratos de fuera (6 y 8),
-outbox y reintentos (6), entornos y despliegue por partes (8), y cambios que rompen a otros (8).
+Además de los tipos: event sourcing (8 y 9), filas por sede o por empresa (5 y 9), importar contratos de fuera (6, 7 y 9),
+outbox y reintentos (6), leer tablas de otro sistema y traducir su lenguaje (7), entornos y despliegue por partes (9), y
+cambios que rompen a otros (9).
 
 ## Las otras specs
 
