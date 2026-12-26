@@ -16,9 +16,20 @@ final class PortableOpenApi {
             JsonNode op = JSON.valueToTree(operation);
             var post = paths.putObject(op.required("route").asText()).putObject("post");
             post.put("operationId", op.required("name").asText());
-            post.putArray("security");
+            var security = post.putArray("security");
+            boolean secured = !op.required("access").isEmpty();
+            if (secured) {
+                document.withObject("/components/securitySchemes").putObject("gateway")
+                        .put("type", "http").put("scheme", "bearer").put("bearerFormat", "JWT");
+                security.addObject().putArray("gateway");
+                post.set("x-modux-access", op.required("access"));
+            }
             body(post.putObject("requestBody").put("required", true), op.required("inputs"), true);
             var responses = post.putObject("responses");
+            if (secured) {
+                responses.putObject("401").put("description", "Authentication required");
+                responses.putObject("403").put("description", "Permission denied");
+            }
             body(responses.putObject("200").put("description", "Successful operation"), op.required("outputs"), false);
             responses.putObject("400").put("description", "Invalid request");
             if (op.required("custom").asBoolean()) {

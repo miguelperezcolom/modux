@@ -417,6 +417,8 @@ public class GenerateCodeUseCase {
             slugs.add(slug);
             if (ServiceTarget.of(service).status() == ServiceTarget.Status.EXPERIMENTAL) {
                 portable.put(slug, PortableService.plan(store, service, slug, deployedUnits(service)));
+            } else {
+                PortableService.rejectPortableAccess(store, deployedUnits(service));
             }
         }
         if (!portable.isEmpty()) {
@@ -616,6 +618,10 @@ public class GenerateCodeUseCase {
         var templates = "portable/" + backend.folder() + "/";
         var data = Map.<String, Object>of("slug", plan.slug(), "profile", plan.profile(),
                 "port", Integer.toString(plan.port()), "ops", plan.operations(), "command", backend.command());
+        if (plan.operations().stream().anyMatch(op -> !((Map<?, ?>) op.get("access")).isEmpty())) {
+            var file = "modux_access." + backend.extension();
+            createFile(base, data, templates + file + ".ftl", file);
+        }
         backend.files().forEach((template, file) -> createFile(base, data, templates + template + ".ftl", file));
         for (var operation : plan.operations()) {
             if (!Boolean.TRUE.equals(operation.get("custom"))) continue;

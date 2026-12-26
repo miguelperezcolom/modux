@@ -1,5 +1,9 @@
+<#assign protectedApi = false><#list ops as operation><#if operation.access?has_content><#assign protectedApi = true></#if></#list>
 <#assign types = {"string":"string", "integer":"number", "bool":"boolean"}>
 import Fastify from "fastify";
+<#if protectedApi>
+import { permit } from "./modux_access.js";
+</#if>
 <#list ops as op>
 <#if op.custom>
 import { handle as handle${op.name} } from "./${slug?json_string}-custom/${profile?json_string}/${op.name}.js";
@@ -26,9 +30,18 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { 200: ${op.name}Response;<#if op.custom> 500: { detail: string };</#if> 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.custom> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
+<#if op.access?has_content>
+    preHandler: async (request, reply) => {
+      const status = await permit(request.headers.authorization, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">null<#else>request.body.${op.access.scopeField}</#if>);
+      if (status) {
+        if (status === 401) reply.header("WWW-Authenticate", "Bearer");
+        return reply.status(status).send({ detail: status === 401 ? "Authentication required" : "Permission denied" });
+      }
+    },
+</#if>
     schema: {
       body: {
         type: "object",

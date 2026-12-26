@@ -11,7 +11,7 @@ ${service.command}
 ```
 
 <#list service.ops as operation>
-- POST `${operation.route}` — ${operation.name}<#if operation.custom> (custom hook)</#if>
+- POST `${operation.route}` — ${operation.name}<#if operation.access?has_content> (JWT, `${operation.access.context}:${operation.access.permission}`, scope `${operation.access.scopeField}`)</#if><#if operation.custom> (custom hook)</#if>
 </#list>
 
 </#list>
