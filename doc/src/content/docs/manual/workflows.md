@@ -24,6 +24,28 @@ trigger event ──▶ Workflow ──emits──▶ step A ──▶ (awaits c
                           onCompletionEventName
 ```
 
+## Review a walkthrough in IntelliJ
+
+Select a workflow or a legacy process in the Archi catalog or canvas. Open **Main**
+and find **Walkthrough**. Use **Next**, **Previous** or the step selector to review
+the model with the people who will perform the work.
+
+For example, consider an order that requires approval before charging a card.
+The approval step shows the role, form and time limit. The charge step names
+the prerequisite, the use case to run, any completion event and the use case
+that compensates the charge. Click a linked name to inspect its **All fields** tab.
+
+A warning in the selector marks steps to review. Missing prerequisites, dependency
+cycles, unresolved references, human tasks without roles and automated actions
+without a linked handler appear beside the affected step. Choose **Edit steps in
+All fields** to open the owning process or workflow and complete its definition.
+Reviewing a walkthrough leaves the model and diagram unchanged.
+
+The walkthrough reads process steps in declaration order. It groups workflow steps
+by dependency depth and uses declaration order within each group. Independent tasks
+can run in parallel. The walkthrough does not execute actions, choose branches,
+calculate timeouts or replace model validation.
+
 ## Steps
 
 | Field | Description |
