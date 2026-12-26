@@ -84,6 +84,13 @@ historical domain events and expected business state to verify your own fold.
 The current-state snapshot still serves the CRUD UI and queries. Replay reads the entire stream.
 Periodic snapshots and replay of a suffix after a checkpoint remain future work.
 
-The sequence check inspects existing rows. It cannot detect a missing tail, a totally missing stream
-or two concurrent writers reading the same last sequence. Use transaction and concurrency controls
-on the write path and test them against your actual database.
+The sequence check inspects existing rows. It cannot detect a missing tail or a totally missing stream.
+Two concurrent writers may read the same last sequence. A unique index on the aggregate and its
+sequence makes the later one fail when it commits, so its change is rolled back and can be retried.
+A service that already runs gets the index in its next migration, which fails if a stream already
+holds a duplicate. Look for them before upgrading:
+
+```sql
+SELECT aggregate_id, sequence_number, count(*) FROM account_event
+GROUP BY aggregate_id, sequence_number HAVING count(*) > 1;
+```
