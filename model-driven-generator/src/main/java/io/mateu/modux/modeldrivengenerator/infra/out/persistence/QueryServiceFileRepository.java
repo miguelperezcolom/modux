@@ -55,7 +55,8 @@ public class QueryServiceFileRepository implements QueryServiceRepository {
                 entity.getBoundedContextId(),
                 entity.getDescription(),
                 operationEntities,
-                existing != null && existing.exposedAsGrpc(), existing != null ? existing.projectId() : null));
+                existing != null && existing.exposedAsGrpc(), existing != null ? existing.projectId() : null,
+                existing != null ? existing.permissionId() : null));
         return entity;
     }
 

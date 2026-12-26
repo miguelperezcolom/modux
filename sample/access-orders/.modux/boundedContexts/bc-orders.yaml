@@ -1,0 +1,12 @@
+id: bc-orders
+name: Orders
+subdomainType: CORE
+uiAdapterIds: [ui-orders]
+aggregateIds: [order]
+useCaseIds: [uc-crearOrder, uc-cancel-order]
+permissionCatalog:
+  context: orders
+  permissions:
+    - {id: perm-orders-view, name: orders.view, description: See the orders of a store}
+    - {id: perm-orders-place, name: orders.place, description: Take a new order}
+    - {id: perm-orders-cancel, name: orders.cancel, description: Cancel an order that has not been sent}

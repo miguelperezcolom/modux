@@ -1,0 +1,8 @@
+id: ui-orders
+name: Orders
+title: Orders
+appType: APP
+projectId: shop
+serviceId: svc-orders
+menuItems:
+  - {id: mi-orders, label: Orders, aggregateId: order}

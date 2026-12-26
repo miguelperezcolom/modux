@@ -1,0 +1,14 @@
+id: order
+name: Order
+modelId: model-order
+operations:
+  - {id: op-cancel, name: cancel, type: CUSTOM}
+lifecycle:
+  stateField: status
+  initialState: PLACED
+  states: [PLACED, CANCELLED]
+  transitions:
+    - {id: t-cancel, fromState: PLACED, toState: CANCELLED, operationId: op-cancel}
+permissions:
+  viewPermissionId: perm-orders-view
+  createPermissionId: perm-orders-place

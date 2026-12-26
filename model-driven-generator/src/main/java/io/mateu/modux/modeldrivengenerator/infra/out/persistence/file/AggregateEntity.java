@@ -50,8 +50,22 @@ public record AggregateEntity(
          * no two aggregates share — {@code [[scopeId, code]]}. Each one becomes a unique index, a
          * finder by those fields and a 409 on a create or an edit that would repeat it.
          */
-        List<List<String>> uniqueKeys
+        List<List<String>> uniqueKeys,
+        /** With locally managed permissions, what each thing done with its rows asks for. */
+        CrudPermissionsEntity permissions
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-permissions callers). */
+    public AggregateEntity(String id, String name, String modelId, AggregatePersistenceType persistenceType, AggregateIdType
+            idType, String tableName, String tableSchema, boolean optimisticLockingEnabled, boolean
+            eventSourcingEnabled, Integer snapshotFrequency, List<OperationEntity> operations,
+            List<InvariantEntity> invariants, List<String> valueObjectIds, LifecycleEntity lifecycle, boolean
+            audited, List<String> decisionIds, String title, String projectId, String dataAccess, String
+            description, Boolean editable, List<List<String>> uniqueKeys) {
+        this(id, name, modelId, persistenceType, idType, tableName, tableSchema, optimisticLockingEnabled,
+                eventSourcingEnabled, snapshotFrequency, operations, invariants, valueObjectIds, lifecycle, audited,
+                decisionIds, title, projectId, dataAccess, description, editable, uniqueKeys, null);
+    }
 
     /** Backward-compatible constructor (pre-uniqueKeys callers). */
     public AggregateEntity(String id, String name, String modelId,

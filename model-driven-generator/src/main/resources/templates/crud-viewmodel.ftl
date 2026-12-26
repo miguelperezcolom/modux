@@ -42,7 +42,7 @@ import org.springframework.stereotype.Service;
 <#assign conditioned = safeFields?filter(f -> f.visibleWhenJava?? || f.requiredWhenJava??)>
 <#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
 <#if (aggregate.queryRoles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(aggregate.queryRoles)}
 </#if>
 public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?has_content>, io.mateu.uidl.interfaces.RuleSupplier</#if> {
 <#if conditioned?has_content>

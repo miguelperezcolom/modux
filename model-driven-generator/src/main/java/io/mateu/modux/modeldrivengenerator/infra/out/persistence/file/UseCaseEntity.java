@@ -85,8 +85,32 @@ public record UseCaseEntity(
          * no authentication. Off by default — every other endpoint needs a signed-in caller (and its
          * allowedRoles, when it lists any). Declare it only for what really is public.
          */
-        boolean publicAccess
+        boolean publicAccess,
+        /** With locally managed permissions, the one it asks for: on its screen, its buttons and its API alike. */
+        String permissionId
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-permissionId callers). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc, boolean exposedAsMcp, boolean
+            exposedAsAsync, boolean exposedAsUi, String inputModelId, String outputModelId,
+            List<UseCaseStepEntity> steps, List<String> allowedRoles, List<String> allowedScopes, String
+            apiVersion, String mcpDescription, String restHttpMethod, String restPath, Integer asyncRetryCount,
+            String asyncDeadLetterQueue, String asyncOrderingKey, String asyncTopicName, String
+            asyncConsumerGroup, boolean cacheable, Integer cacheTtlSeconds, Long timeoutMs, String
+            transactionBoundary, boolean idempotencyEnabled, String idempotencyKeyField, boolean
+            rateLimitEnabled, Integer rateLimitRequestsPerSecond, String grpcServiceName, String grpcMethodName,
+            List<String> decisionIds, boolean policy, String title, String rowActionForAggregateId, String
+            projectId, String description, String pageTemplate, java.util.Map<String, String> templateFields,
+            String itemUseCaseId, boolean exposedAsSoap, boolean notFoundWhenEmpty, List<UseCaseScenarioEntity>
+            scenarios, boolean publicAccess) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi, inputModelId,
+                outputModelId, steps, allowedRoles, allowedScopes, apiVersion, mcpDescription, restHttpMethod,
+                restPath, asyncRetryCount, asyncDeadLetterQueue, asyncOrderingKey, asyncTopicName,
+                asyncConsumerGroup, cacheable, cacheTtlSeconds, timeoutMs, transactionBoundary, idempotencyEnabled,
+                idempotencyKeyField, rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description, pageTemplate,
+                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null);
+    }
 
     /** Backward-compatible constructor (pre-publicAccess callers and stores). */
     public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,

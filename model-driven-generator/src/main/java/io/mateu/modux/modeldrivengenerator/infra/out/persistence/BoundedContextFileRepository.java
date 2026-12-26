@@ -116,7 +116,13 @@ public class BoundedContextFileRepository implements BoundedContextRepository {
                 existing != null ? existing.readSideExternalSystemId() : null,
                 existing != null ? existing.readSideVia() : null,
                 existing != null ? existing.domainServiceIds() : List.of(),
-                existing != null ? existing.applicationEventIds() : List.of()));
+                existing != null ? existing.applicationEventIds() : List.of())
+                .toBuilder()
+                .identityProviderId(existing != null ? existing.identityProviderId() : null)
+                .uiAdapterIds(existing != null ? existing.uiAdapterIds() : List.of())
+                .projectId(existing != null ? existing.projectId() : null)
+                .permissionCatalog(existing != null ? existing.permissionCatalog() : null)
+                .build());
         return entity;
     }
 

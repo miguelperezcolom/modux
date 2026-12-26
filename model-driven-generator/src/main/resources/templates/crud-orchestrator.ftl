@@ -28,7 +28,7 @@ import org.springframework.stereotype.Service;
 @Title("${jstr(aggregate.title!(aggregate.name + 's'))}")
 <#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
 <#if (aggregate.queryRoles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(aggregate.queryRoles)}
 </#if>
 public class ${aggregate.name}CrudOrchestrator extends Crud<
 ${aggregate.name}ViewModel,
@@ -49,7 +49,7 @@ final ${action.className}UseCase ${action.fieldName}UseCase;
 @ListToolbarButton
 @Label("${jstr(action.title)}")
 <#if (action.roles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list action.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(action.roles)}
 </#if>
 public io.mateu.uidl.data.Message ${action.fieldName}(java.util.List<${aggregate.name}Row> selection,
         HttpRequest httpRequest) {

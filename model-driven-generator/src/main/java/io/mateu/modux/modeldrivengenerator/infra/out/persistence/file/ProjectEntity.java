@@ -103,7 +103,10 @@ public record ProjectEntity(
          * Money with currency (X-07): the default currency, the rounding mode and the currencies
          * with rules of their own. Null: money fields are plain decimals shown with two decimals.
          */
-        MoneySettingsEntity money) implements Identifiable {
+        MoneySettingsEntity money,
+        /** Whose permissions count: the identity provider's roles (null) or the ones managed here. */
+        AuthorizationEntity authorization
+) implements Identifiable {
 
     public ProjectEntity {
         if (serviceIds == null) serviceIds = List.of();

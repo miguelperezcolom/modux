@@ -16,8 +16,7 @@ public class Delete${aggregate.name}UseCase {
 
     @Transactional
 <#if aggregate.crudRoles?? && aggregate.crudRoles.delete?has_content>
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(aggregate.crudRoles.delete?map(r -> "'" + r + "'")?join(", "))})")
-    @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
+    ${guard(aggregate.crudRoles.delete, project.packageName)}
 </#if>
     public void handle(Delete${aggregate.name}Command command) {
         repository.deleteAllById(command.ids().stream()

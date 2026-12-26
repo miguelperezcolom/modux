@@ -15,7 +15,7 @@ pkill -f "${sh.slug}-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
 <#if catalogApp??>
 pkill -f "${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" 2>/dev/null || true
 </#if>
-<#if shells?has_content>
+<#if frontDoor>
 pkill -f "api-gateway-1.0.0.jar" 2>/dev/null || true
 </#if>
 docker rm -f $PRE-postgres $PRE-kafka <#if localIdp>$PRE-keycloak </#if><#if contentStores?has_content>$PRE-content-store </#if>>/dev/null 2>&1 || true

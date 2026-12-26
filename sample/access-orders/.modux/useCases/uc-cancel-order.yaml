@@ -1,0 +1,12 @@
+id: uc-cancel-order
+name: CancelOrder
+title: Cancel
+exposedAsRest: true
+restPath: /orders/cancel
+exposedAsUi: true
+rowActionForAggregateId: order
+permissionId: perm-orders-cancel
+steps:
+  - {id: step-read, name: readOrder, type: ReadAggregate, aggregateId: order}
+  - {id: step-cancel, name: cancel, type: CallAggregateOperation, aggregateId: order, operationId: op-cancel}
+  - {id: step-save, name: saveOrder, type: SaveAggregate, aggregateId: order}

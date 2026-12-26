@@ -88,7 +88,7 @@ import java.util.List;
 @Style(StyleConstants.CONTAINER)
 <#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
 <#if (pageRoles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(pageRoles)}
 </#if>
 public class ${ucClass}Page {
 
@@ -182,7 +182,7 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 
     @Button(buttonStyle = ButtonStyle.primary)
 <#if (pageRoles![])?has_content>
-    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+    ${eyesOnly(pageRoles)}
 </#if>
 <#if writesJson>
     @SneakyThrows

@@ -269,6 +269,7 @@ public final class LintRules {
         public String id() { return "no-authorization-declared"; }
         public String description() { return "A system with services should declare roles or an identity provider"; }
         public List<LintFinding> apply(ModelSnapshot m) {
+            if (m.projects().stream().anyMatch(p -> p.authorization() != null && p.authorization().local())) return List.of();
             var findings = new java.util.ArrayList<LintFinding>();
             for (var project : m.projects()) {
                 var pid = project.id();

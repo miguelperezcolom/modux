@@ -211,9 +211,8 @@ public class UiEditorCommands {
                 throw new IllegalArgumentException("Sistema externo desconocido: " + command.targetId());
             }
         }
-        repository.save(new IdentityProviderEntity(idp.id(), idp.name(), idp.type(), idp.issuer(),
-                command.targetId() == null || command.targetId().isBlank() ? null : command.targetId(),
-                idp.description(), null));
+        repository.save(idp.toBuilder().publishedByExternalSystemId(
+                command.targetId() == null || command.targetId().isBlank() ? null : command.targetId()).build());
     }
 
     /** Wires (or, with null, unwires) an app / bounded context / ETL flow to its IdP. */
