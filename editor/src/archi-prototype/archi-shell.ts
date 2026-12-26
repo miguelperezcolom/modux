@@ -20,6 +20,7 @@ import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
+import './impact-panel.js';
 import { whereUsed, type Use } from '../store/where-used.js';
 import { autoLayout } from '../autolayout.js';
 import { diagramChoices, isInfrastructure } from './system-diagram.js';
@@ -1940,7 +1941,9 @@ export class ArchiShell extends LitElement {
       ${shown ? list('archi.analysis.views', shown.map((v) => html`<button class="use" title=${v.path} @click=${() => this.emit('view-chosen', { path: v.path })}><b>${v.name}</b></button>`)) : nothing}
       ${hlas.length ? list('archi.analysis.hlas', hlas.map((h) => html`<button class="use" @click=${() => this.select(h.id)}><b>${h.name}</b></button>`)) : nothing}
       ${list('archi.analysis.usedBy', usedBy.map(use))}
-      ${list('archi.analysis.uses', uses.map(use))}</div>`;
+      ${list('archi.analysis.uses', uses.map(use))}
+      <modux-impact .model=${this.model} .selected=${id} .kindLabel=${catalogKindLabel}
+        .choose=${(target: string, scenarios?: boolean) => { if (scenarios) this.tab = 'main'; this.select(target); }}></modux-impact></div>`;
   }
   private openTab(tab: typeof this.tab) {
     this.tab = tab;
