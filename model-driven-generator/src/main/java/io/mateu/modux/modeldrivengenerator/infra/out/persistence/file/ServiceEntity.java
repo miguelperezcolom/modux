@@ -50,7 +50,13 @@ public record ServiceEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
-        String description
+        String description,
+        /**
+         * Where the pacts of those who call this service are, for its tests to verify it keeps them: a
+         * folder next to the model ({@code pacts}) or the address of a Pact Broker. Each pact names this
+         * service as its provider.
+         */
+        String consumerPactsFrom
 ) implements Identifiable {
 
     public ServiceEntity {

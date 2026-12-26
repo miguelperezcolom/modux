@@ -22,6 +22,29 @@ final class ModuxModel {
     /** Where a project keeps its model, relative to the module the build runs in. */
     static final String DEFAULT_PATH = "modux";
 
+    /** The catalog directory the IDE plugin creates (its name is the marker, §12.3). */
+    static final String CATALOG_DIR = ".modux";
+
+    /**
+     * The model directory a build should read. The parameter defaults to {@code modux/}, but a
+     * repository initialised from the IDE plugin keeps its catalog in {@code .modux/}: when the
+     * default is absent and the catalog is there, that is the model.
+     */
+    static Path locate(String configured) {
+        var path = Path.of(configured);
+        if (Files.exists(path) || !DEFAULT_PATH.equals(String.valueOf(path.getFileName()))) return path;
+        var catalog = path.resolveSibling(CATALOG_DIR);
+        return Files.isDirectory(catalog) ? catalog : path;
+    }
+
+    /**
+     * The model a goal that predates {@code modelPath} writes to: the deprecated {@code specFile}
+     * when one is given, the located {@code modelPath} otherwise.
+     */
+    static Path modelFile(String modelPath, String specFile) {
+        return specFile != null && !specFile.isBlank() ? Path.of(specFile) : locate(modelPath);
+    }
+
     private final Path root;
     private final AllData data;
 
@@ -34,8 +57,8 @@ final class ModuxModel {
     static ModuxModel read(Path path) throws Exception {
         if (!Files.exists(path)) {
             throw new IllegalStateException(
-                    "No hay modelo en " + path.toAbsolutePath()
-                            + ". Un repositorio es un proyecto: el modelo va en " + DEFAULT_PATH + "/.");
+                    "No model at " + path.toAbsolutePath()
+                            + ". A repository is one project: the model goes in " + CATALOG_DIR + "/ (or " + DEFAULT_PATH + "/).");
         }
         var granular = new GranularYamlStorageFormat();
         var data = granular.handles(path)
@@ -60,12 +83,12 @@ final class ModuxModel {
     Object project() {
         var projects = listOf("projects");
         if (projects.isEmpty()) {
-            throw new IllegalStateException("El modelo en " + root + " no tiene proyecto");
+            throw new IllegalStateException("The model at " + root + " has no project");
         }
         if (projects.size() > 1) {
             throw new IllegalStateException(
-                    "El modelo en " + root + " tiene " + projects.size() + " proyectos. "
-                            + "Un repositorio es un proyecto: sepáralos en repositorios distintos.");
+                    "The model at " + root + " has " + projects.size() + " projects. "
+                            + "A repository is one project: split them into separate repositories.");
         }
         return projects.get(0);
     }

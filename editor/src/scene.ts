@@ -44,6 +44,8 @@ export interface SceneNode {
   diffKind?: 'ADDED' | 'MODIFIED';
   /** Born as a machine-made stub (actor/page derivation), not declared by hand. */
   derived?: boolean;
+  /** Lines of text listed under the name (ArchiMate canvas): fields of a model, menu of an app… */
+  details?: string[];
   /** The node can fold/unfold its children (containers). */
   collapsible?: boolean;
   /** Folded by hand: rendered compact, children hidden. */
@@ -160,7 +162,7 @@ export interface SceneEdge {
   dashed?: boolean;
   arrow?: boolean;
   /** Explicit marker names (ArchiMate notation) — override kind/arrow defaults. */
-  markerStart?: 'diamond' | 'diamond-hollow' | 'ball';
+  markerStart?: 'diamond' | 'diamond-hollow' | 'ball' | 'open-arrow';
   markerEnd?: 'arrow' | 'open-arrow' | 'hollow-triangle';
   /** Explicit dash pattern (e.g. '2 3' dotted) — overrides the dashed flag. */
   dashArray?: string;
@@ -204,6 +206,8 @@ export interface ViewLayout {
   edges: Record<string, Point[]>;
   /** Node id → explicit size, for resizable containers. */
   sizes?: Record<string, { w: number; h: number }>;
+  /** Node id → fill colour chosen for THIS view (presentation, not model). */
+  fills?: Record<string, string>;
   /**
    * LEGACY (pre single-level): the persisted detail level. Only read by the
    * one-shot migration that folds the old per-level sheets into this one.
@@ -235,6 +239,7 @@ export function normalizeViewLayout(value: ViewLayout | DiagramLayout | undefine
       nodes: v.nodes ?? {},
       edges: v.edges ?? {},
       sizes: v.sizes ?? {},
+      ...(v.fills ? { fills: v.fills } : {}),
       detail: v.detail,
       collapsed: v.collapsed,
       expanded: v.expanded,

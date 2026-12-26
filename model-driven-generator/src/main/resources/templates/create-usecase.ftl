@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${aggregate.name?lower_case}.create;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
 
@@ -17,7 +18,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-@Service
+// An explicit bean name: a use case the model names Create${javaComment(aggregate.name)} is another class with
+// the same simple name, and Spring's default name would clash.
+@Service("${jstr(aggregate.name?uncap_first)}CrudCreateUseCase")
 @RequiredArgsConstructor
 public class Create${aggregate.name}UseCase {
 
@@ -27,12 +30,16 @@ public class Create${aggregate.name}UseCase {
 </#if>
 
     @Transactional
+<#if aggregate.crudRoles?? && aggregate.crudRoles.create?has_content>
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(aggregate.crudRoles.create?map(r -> "'" + r + "'")?join(", "))})")
+    @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
+</#if>
     public String handle(Create${aggregate.name}Command command) {
         var aggregate = ${aggregate.name}.of(
 <#list safeFields as field>
     <#if field.type == "ValueObject">
         <#if field.isEnum>
-                ${field.name?cap_first}.valueOf(command.${field.name}())<#sep>,</#sep>
+                (command.${field.name}() == null || command.${field.name}().isBlank() ? null : ${field.name?cap_first}.valueOf(command.${field.name}()))<#sep>,</#sep>
         <#else>
                 new ${field.name?cap_first}(command.${field.name}())<#sep>,</#sep>
         </#if>
@@ -46,6 +53,17 @@ public class Create${aggregate.name}UseCase {
 <#if aggregate.invariants?has_content>
         invariants.check(new ${aggregate.name}Context(aggregate));
 </#if>
+<#list (aggregate.uniqueKeyFinders![]) as key>
+        // unique key (<#list key.fields as f>${javaComment(f.name)}<#sep>, </#sep></#list>): no other ${javaComment(aggregate.name)} may hold it
+        if (<#list key.fields as f>aggregate.get${f.name?cap_first}() != null<#sep> && </#sep></#list>) {
+            repository.${key.method}(<#list key.fields as f>aggregate.get${f.name?cap_first}()<#sep>, </#sep></#list>)
+                    .filter(other -> !other.getId().equals(aggregate.getId()))
+                    .ifPresent(other -> {
+                        throw ${project.packageName}.application.BusinessRuleException.conflict(
+                                "${jstr(aggregate.name)} <#if uiEs>ya existe con<#else>already exists with</#if> <#list key.fields as f>${jstr(f.name)} " + aggregate.get${f.name?cap_first}() + "<#sep>, </#sep></#list>");
+                    });
+        }
+</#list>
         return repository.save(aggregate).value().toString();
     }
 

@@ -38,7 +38,15 @@ public final class LintRules {
     private LintRules() {}
 
     public static List<LintRule> all() {
+        var rules = new java.util.ArrayList<LintRule>(catalog());
+        rules.addAll(QueryAccessRules.all());
+        rules.addAll(ConflictRules.all());
+        return List.copyOf(rules);
+    }
+
+    private static List<LintRule> catalog() {
         return List.of(
+                new NoAuthorizationDeclared(),
                 new FlowContextRelation(),
                 new SubscriptionIdempotency(),
                 new IntegrationEventDlq(),
@@ -98,8 +106,8 @@ public final class LintRules {
                             .filter(op -> op.targetBoundedContextId() == null && op.targetUseCaseId() == null)
                             .map(op -> new LintFinding(id(), LintSeverity.WARNING, "ApiOperation",
                                     op.id(), api.name() + "." + op.name(),
-                                    "Operación publicada sin implementador: apúntala a un bounded"
-                                            + " context, un caso de uso o una policy.")))
+                                    "Published operation with no implementer: point it at a bounded"
+                                            + " context, a use case or a policy.")))
                     .toList();
         }
     }
@@ -122,9 +130,9 @@ public final class LintRules {
                 if (triggerRef != null && !triggerRef.isBlank() && !triggerResolves(catalog, interaction)) {
                     findings.add(new LintFinding(id(), LintSeverity.WARNING, "Interaction",
                             interaction.id(), interaction.name(),
-                            "El disparador '" + triggerRef + "' no resuelve a ningún elemento"
+                            "Trigger '" + triggerRef + "' does not resolve to any element"
                                     + (interaction.triggerKind() == InteractionTriggerKind.EVENT
-                                            ? " (no existe ningún evento con ese nombre)." : ".")));
+                                            ? " (no event has that name)." : ".")));
                 }
                 // ref → where it shows up ("mensaje 2 (origen)", …), in first-appearance order
                 var occurrences = new java.util.LinkedHashMap<String, List<String>>();
@@ -132,19 +140,19 @@ public final class LintRules {
                     var message = interaction.messages().get(i);
                     if (message.fromRef() != null) {
                         occurrences.computeIfAbsent(message.fromRef(), k -> new ArrayList<>())
-                                .add("mensaje " + (i + 1) + " (origen)");
+                                .add("message " + (i + 1) + " (source)");
                     }
                     if (message.toRef() != null) {
                         occurrences.computeIfAbsent(message.toRef(), k -> new ArrayList<>())
-                                .add("mensaje " + (i + 1) + " (destino)");
+                                .add("message " + (i + 1) + " (target)");
                     }
                 }
                 occurrences.forEach((ref, where) -> {
                     if (catalog.typeOf(ref) != InteractionParticipantType.UNKNOWN) return;
                     findings.add(new LintFinding(id(), LintSeverity.WARNING, "Interaction",
                             interaction.id(), interaction.name(),
-                            "La referencia '" + ref + "' (" + String.join(", ", where)
-                                    + ") no resuelve a ningún elemento del modelo."));
+                            "Reference '" + ref + "' (" + String.join(", ", where)
+                                    + ") does not resolve to any element of the model."));
                 });
             }
             return findings;
@@ -185,9 +193,9 @@ public final class LintRules {
                     if (InteractionBackingResolver.isBacked(catalog, message)) continue;
                     findings.add(new LintFinding(id(), LintSeverity.WARNING, "Interaction",
                             interaction.id(), interaction.name(),
-                            "Mensaje " + (i + 1) + " (" + message.fromRef() + " → " + message.toRef()
+                            "Message " + (i + 1) + " (" + message.fromRef() + " → " + message.toRef()
                                     + (message.kind() != null ? ", " + message.kind().name() : "")
-                                    + ") sin mecanismo que lo realice — materialízalo o ajusta la secuencia."));
+                                    + ") has no mechanism that realizes it — materialize it or adjust the sequence."));
                 }
             }
             return findings;
@@ -205,8 +213,8 @@ public final class LintRules {
                     .filter(r -> !queried.contains(r.id()))
                     .map(r -> new LintFinding(id(), LintSeverity.INFO, "Rag", r.id(),
                             r.name(),
-                            "RAG sin consumidor: ningún agente lo consulta — lígalo a un agente"
-                                    + " o elimínalo."))
+                            "RAG with no consumer: no agent queries it — link it to an agent"
+                                    + " or remove it."))
                     .toList();
         }
     }
@@ -226,10 +234,37 @@ public final class LintRules {
                             && a.mcpGatewayIds().isEmpty())
                     .map(a -> new LintFinding(id(), LintSeverity.INFO, "AiAgent", a.id(),
                             a.name(),
-                            "Agente sin herramientas: no consume casos de uso, query services,"
-                                    + " operaciones (de API o externas), servidores MCP, gateways"
-                                    + " ni delega en otros agentes — no puede actuar."))
+                            "Agent without tools: it consumes no use cases, query services,"
+                                    + " operations (API or external), MCP servers or gateways"
+                                    + " and delegates to no other agent — it cannot act."))
                     .toList();
+        }
+    }
+
+    /**
+     * A system with services but no roles and no identity provider declares no authorization: its
+     * generated services answer everyone. Legitimate for a demo or an internal tool, never by accident.
+     */
+    static class NoAuthorizationDeclared implements LintRule {
+        public String id() { return "no-authorization-declared"; }
+        public String description() { return "A system with services should declare roles or an identity provider"; }
+        public List<LintFinding> apply(ModelSnapshot m) {
+            var findings = new java.util.ArrayList<LintFinding>();
+            for (var project : m.projects()) {
+                var pid = project.id();
+                java.util.function.Predicate<String> mine = id -> id == null || id.equals(pid);
+                var hasServices = m.services().stream().anyMatch(s -> mine.test(s.projectId()))
+                        || m.boundedContexts().stream().anyMatch(b -> mine.test(b.projectId()));
+                var hasRoles = m.roles().stream().anyMatch(r -> mine.test(r.projectId()));
+                var hasIdp = m.uiAdapters().stream().anyMatch(a -> mine.test(a.projectId())
+                        && a.identityProviderId() != null && !a.identityProviderId().isBlank());
+                if (hasServices && !hasRoles && !hasIdp) {
+                    findings.add(new LintFinding(id(), LintSeverity.WARNING, "Project", pid, project.name(),
+                            "No authorization declared: every endpoint is public. Declare roles or an identity"
+                                    + " provider to require a signed-in caller."));
+                }
+            }
+            return findings;
         }
     }
 
@@ -247,8 +282,8 @@ public final class LintRules {
                             || !a.reactsToEventIds().isEmpty())
                     .map(a -> new LintFinding(id(), LintSeverity.WARNING, "AiAgent", a.id(),
                             a.name(),
-                            "Agente EXTERNO con herramientas internas directas — debe entrar por"
-                                    + " un gateway MCP, que es quien cura y protege la superficie."))
+                            "EXTERNAL agent with direct internal tools — it must come in through"
+                                    + " an MCP gateway, which curates and protects the surface."))
                     .toList();
         }
     }
@@ -264,8 +299,8 @@ public final class LintRules {
                             && g.ragIds().isEmpty())
                     .map(g -> new LintFinding(id(), LintSeverity.INFO, "McpGateway", g.id(),
                             g.name(),
-                            "Gateway MCP vacío: no agrega ni expone nada — conéctale APIs,"
-                                    + " operaciones, casos de uso, servidores MCP o RAGs."))
+                            "Empty MCP gateway: it aggregates and exposes nothing — connect APIs,"
+                                    + " operations, use cases, MCP servers or RAGs to it."))
                     .toList();
         }
     }
@@ -284,7 +319,7 @@ public final class LintRules {
                 if (reaches(agent.id(), agent.id(), delegates, new HashSet<>())) {
                     findings.add(new LintFinding(id(), LintSeverity.WARNING, "AiAgent",
                             agent.id(), agent.name(),
-                            "Ciclo de delegación: este agente acaba delegándose a sí mismo."));
+                            "Delegation cycle: this agent ends up delegating to itself."));
                 }
             }
             return findings;
@@ -316,9 +351,9 @@ public final class LintRules {
                             && p.sourceExternalTableId() == null)
                     .map(p -> new LintFinding(id(), LintSeverity.WARNING, "Projection", p.id(),
                             p.name(),
-                            "Proyección sin fuente: ni maneja eventos ni proyecta un agregado,"
-                                    + " operación o tabla externa — el read model nunca se"
-                                    + " alimentará."))
+                            "Projection without a source: it neither handles events nor projects an aggregate,"
+                                    + " operation or external table — the read model will never"
+                                    + " be fed."))
                     .toList();
         }
     }
@@ -350,8 +385,8 @@ public final class LintRules {
                     .filter(uc -> !invoked.contains(uc.id()))
                     .map(uc -> new LintFinding(id(), LintSeverity.WARNING, "UseCase", uc.id(),
                             uc.name(),
-                            "Policy sin disparador: ningún evento la invoca (subscription, flow,"
-                                    + " proceso o workflow) — nunca se ejecutará."))
+                            "Policy without a trigger: no event invokes it (subscription, flow,"
+                                    + " process or workflow) — it will never run."))
                     .toList();
         }
     }
@@ -365,8 +400,8 @@ public final class LintRules {
                     .filter(uc -> uc.policy() && uc.exposedAsUi())
                     .map(uc -> new LintFinding(id(), LintSeverity.WARNING, "UseCase", uc.id(),
                             uc.name(),
-                            "Policy expuesta como UI: una policy reacciona a eventos, no la usa"
-                                    + " una persona — quita exposedAsUi o hazla caso de uso normal."))
+                            "Policy exposed as UI: a policy reacts to events, it is not used by"
+                                    + " a person — remove exposedAsUi or make it a regular use case."))
                     .toList();
         }
     }
@@ -454,13 +489,20 @@ public final class LintRules {
                 addAll(owned, context.aggregateIds());
                 addAll(owned, context.useCaseIds());
                 addAll(owned, context.domainServiceIds());
+                // the trigger event, by name, when a context publishes it (an agent-only workflow)
+                if (context.domainEventIds() != null) context.domainEventIds().forEach(id -> m.domainEvents().stream()
+                        .filter(e -> e.id().equals(id)).findFirst().ifPresent(e -> owned.add("event:" + e.name())));
             }
+            // or an integration event: what an aggregation publishes, among them
+            if (m.integrationEvents() != null) m.integrationEvents().stream()
+                    .filter(e -> e.boundedContextId() != null && e.topicName() != null && !e.topicName().isBlank())
+                    .forEach(e -> owned.add("event:" + e.name()));
             return m.workflows().stream()
                     .filter(w -> !homed(w, owned))
                     .map(w -> new LintFinding(id(), LintSeverity.ERROR, "Workflow", w.id(), w.name(),
-                            "No se sabe desde qué contexto arranca: no genera definición para el"
-                                    + " motor. Dale un trigger (agregado, servicio de dominio o"
-                                    + " caso de uso), o un paso con caso de uso."))
+                            "It is unknown which context it starts from: no definition is generated for the"
+                                    + " engine. Give it a trigger (aggregate, domain service, use case, or an"
+                                    + " event a context publishes), or a step with a use case."))
                     .toList();
         }
 
@@ -469,7 +511,8 @@ public final class LintRules {
                 Set<String> owned) {
             if (owned.contains(w.triggerAggregateId())
                     || owned.contains(w.triggerDomainServiceId())
-                    || owned.contains(w.triggerUseCaseId())) {
+                    || owned.contains(w.triggerUseCaseId())
+                    || (w.triggerEvent() != null && owned.contains("event:" + w.triggerEvent()))) {
                 return true;
             }
             return w.steps() != null && w.steps().stream()
@@ -577,6 +620,11 @@ public final class LintRules {
         public List<LintFinding> apply(ModelSnapshot m) {
             return m.projections().stream()
                     .filter(p -> p.rebuildStrategy() == null || p.rebuildStrategy().isBlank())
+                    // a state projection rebuilds itself: its source republishes the whole state on startup
+                    .filter(p -> p.sourceAggregateId() == null || p.sourceAggregateId().isBlank())
+                    // a polled projection too: every poll re-reads the whole table or operation it mirrors
+                    .filter(p -> (p.sourceExternalTableId() == null || p.sourceExternalTableId().isBlank())
+                            && (p.sourceExternalUseCaseId() == null || p.sourceExternalUseCaseId().isBlank()))
                     .map(p -> new LintFinding(id(), LintSeverity.WARNING, "Projection", p.id(), p.name(),
                             "No rebuild strategy — the read model cannot recover from projection bugs."))
                     .toList();
@@ -665,6 +713,22 @@ public final class LintRules {
             for (var a : m.aggregates()) {
                 var lc = a.lifecycle();
                 if (lc == null) continue;
+                var operationIdsOf = a.operations().stream().map(o -> o.id()).collect(HashSet::new, HashSet::add, HashSet::addAll);
+                if (lc.changeOperationId() != null && !lc.changeOperationId().isBlank() && !operationIdsOf.contains(lc.changeOperationId())) {
+                    findings.add(finding(a, LintSeverity.ERROR,
+                            "changeOperationId '" + lc.changeOperationId() + "' is not an operation of this aggregate."));
+                }
+                // states defined by data (X-15): the code table knows them, the model does not
+                if (lc.statesFrom() != null && !lc.statesFrom().isBlank()) {
+                    for (var t : lc.transitions()) {
+                        if (t.operationId() != null && !operationIdsOf.contains(t.operationId())) {
+                            findings.add(finding(a, LintSeverity.WARNING,
+                                    "Transition '" + t.id() + "' references operation '" + t.operationId()
+                                            + "', which is not an operation of this aggregate."));
+                        }
+                    }
+                    continue;
+                }
                 var states = new HashSet<>(lc.states());
                 if (lc.initialState() == null || !states.contains(lc.initialState())) {
                     findings.add(finding(a, LintSeverity.ERROR,
@@ -817,7 +881,7 @@ public final class LintRules {
     /** A policy without an expression grants nothing and protects nothing. */
     static class AccessPolicyExpression implements LintRule {
         public String id() { return "access-policy-expression"; }
-        public String description() { return "Access policies must have an expression"; }
+        public String description() { return "Access policies must have an expression the generator understands"; }
         public List<LintFinding> apply(ModelSnapshot m) {
             var findings = new ArrayList<LintFinding>();
             for (var mod : m.boundedContexts()) {
@@ -825,6 +889,22 @@ public final class LintRules {
                     if (p.expression() == null || p.expression().isBlank()) {
                         findings.add(new LintFinding(id(), LintSeverity.WARNING, "BoundedContext", mod.id(), mod.name(),
                                 "Access policy '" + p.name() + "' has no expression."));
+                        continue;
+                    }
+                    // on an aggregate it is generated: an expression the generator cannot read denies every row
+                    var aggregate = m.aggregates().stream().filter(a -> a.id().equals(p.appliesToId())).findFirst().orElse(null);
+                    if (aggregate == null) continue;
+                    var getters = new java.util.HashMap<String, String>();
+                    m.models().stream().filter(md -> md.id().equals(aggregate.modelId())).findFirst()
+                            .ifPresent(md -> (md.fields() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity>of() : md.fields())
+                                    .forEach(f -> getters.put(f.name(), "e." + f.name())));
+                    m.projects().stream().map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity::scope)
+                            .filter(java.util.Objects::nonNull).forEach(sc -> getters.putIfAbsent(sc.fieldOrDefault(), "e.scope"));
+                    if (io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.AccessPolicyExpression
+                            .toJava(p.expression(), getters).isEmpty()) {
+                        findings.add(new LintFinding(id(), LintSeverity.ERROR, "BoundedContext", mod.id(), mod.name(),
+                                "Access policy '" + p.name() + "' (" + p.expression() + ") is not understood: the generated "
+                                        + aggregate.name() + " denies every row until it is rewritten."));
                     }
                 }
             }
@@ -902,7 +982,7 @@ public final class LintRules {
             return m.decisions().stream()
                     .filter(d -> d.status() == io.mateu.modux.modeldrivengenerator.domain.aggregates.decision.vo.DecisionStatus.PROPOSED)
                     .map(d -> new LintFinding(id(), LintSeverity.INFO, "Decision", d.id(), d.name(),
-                            "Open decision: " + (d.decision() != null ? d.decision() : "(sin enunciado)")
+                            "Open decision: " + (d.decision() != null ? d.decision() : "(no statement)")
                                     + " — resolve it (ACCEPTED/…) and reflect the outcome in the model."))
                     .toList();
         }
@@ -975,10 +1055,11 @@ public final class LintRules {
                             if (provider == null || providerBoundedContext == null) continue;
                             if (crossesService(m, consumerService, providerBoundedContext.id(), provider.id())
                                     && !provider.exposedAsGrpc() && !provider.exposedAsRest()) {
-                                findings.add(new LintFinding(id(), LintSeverity.WARNING, "UseCase",
+                                // generation turns it into a REST call: a client here, the endpoint there
+                                findings.add(new LintFinding(id(), LintSeverity.INFO, "UseCase",
                                         consumer.id(), consumer.name(),
-                                        "Consumes use case '" + provider.name() + "' deployed in another service — "
-                                                + "the call crosses a process boundary: expose it as gRPC (or run Derive APIs)."));
+                                        "Calls use case '" + provider.name() + "' of another service: it goes over REST "
+                                                + "(a generated client here, its /v1 endpoint there) — a network call that can fail."));
                             }
                         }
                         if (step.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.CallQueryService

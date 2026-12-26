@@ -43,6 +43,44 @@ class ValidateMojoTest {
     }
 
     @Test
+    void the_report_has_every_finding_and_what_could_fix_it(@TempDir Path dir) throws Exception {
+        var model = dir.resolve("model.yaml");
+        Files.writeString(model, """
+                projects:
+                  - {id: p, name: Demo, packageName: com.example}
+                boundedContexts:
+                  - {id: bc, name: Shop, useCaseIds: [uc], domainEventIds: [ev], aggregateIds: [agg-missing]}
+                models:
+                  - id: m-in
+                    name: PayCommand
+                    fields:
+                      - {id: f1, name: orderId, basicType: true, type: string}
+                  - id: m-ev
+                    name: PaidPayload
+                    fields:
+                      - {id: f2, name: total, basicType: true, type: number}
+                domainEvents:
+                  - {id: ev, name: Paid, modelId: m-ev}
+                useCases:
+                  - id: uc
+                    name: Pay
+                    inputModelId: m-in
+                    steps:
+                      - {id: s1, name: publish, type: PublishDomainEvent, domainEventId: ev}
+                """);
+        var report = dir.resolve("target/findings.json");
+        var mojo = mojoFor(model);
+        set(mojo, "reportOnly", true);
+        set(mojo, "reportFile", report.toString());
+
+        assertDoesNotThrow(mojo::execute);
+
+        var json = Files.readString(report);
+        assertTrue(json.contains("agg-missing"), json);
+        assertTrue(json.contains("{\"field\":\"total\",\"type\":\"number\",\"modelId\":\"m-in\",\"modelName\":\"PayCommand\"}"), json);
+    }
+
+    @Test
     void a_dangling_reference_fails_the_build(@TempDir Path dir) throws Exception {
         var model = dir.resolve("model.yaml");
         Files.writeString(model, """
@@ -59,7 +97,7 @@ class ValidateMojoTest {
 
         var failure = assertThrows(MojoFailureException.class, mojoFor(model)::execute);
 
-        assertTrue(failure.getMessage().contains("1 referencia"), failure.getMessage());
+        assertTrue(failure.getMessage().contains("1 dangling reference"), failure.getMessage());
     }
 
     @Test
@@ -117,5 +155,27 @@ class ValidateMojoTest {
         set(mojo, "ignoredReferences", new java.util.ArrayList<>(java.util.List.of("aggregateIds")));
 
         assertDoesNotThrow(mojo::execute);
+    }
+
+    @Test
+    void a_model_whose_declarations_collide_fails_the_build(@TempDir Path dir) throws Exception {
+        var model = dir.resolve("model.yaml");
+        Files.writeString(model, """
+                projects:
+                  - id: proj-1
+                    name: Demo
+                    packageName: com.example
+                services:
+                  - id: svc-1
+                    name: Pedidos
+                    port: 8081
+                  - id: svc-2
+                    name: Cobros
+                    port: 8081
+                """);
+
+        var failure = assertThrows(MojoFailureException.class, mojoFor(model)::execute);
+
+        assertTrue(failure.getMessage().contains("error(s) in the model"), failure.getMessage());
     }
 }

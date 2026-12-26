@@ -4,6 +4,7 @@ import io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable;
 
 import java.util.List;
 
+@lombok.Builder(toBuilder = true)
 public record UseCaseEntity(
         String id,
         String name,
@@ -55,8 +56,162 @@ public record UseCaseEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
-        String description
+        String description,
+        /**
+         * The Mateu page template its screen is (DASHBOARD, TODO_LIST, CALENDAR, SMART_SEARCH,
+         * ITEM_OVERVIEW); none = the plain form that runs it. The choice per screen is the
+         * designer's, as Mateu asks: from what the user does there to the template.
+         */
+        String pageTemplate,
+        /**
+         * Which output fields play each part of the template: items (the list), id, title,
+         * caption, group (a to-do list's buckets), date and endDate (a calendar's events),
+         * chartLabel and chartValue (a dashboard chart of the items).
+         */
+        java.util.Map<String, String> templateFields,
+        /** The use case whose page an item opens (an ITEM_OVERVIEW that takes the item's id). */
+        String itemUseCaseId,
+        /** Also a SOAP operation: the module's WSDL at /ws/{module}.wsdl, same use case as its REST endpoint. */
+        boolean exposedAsSoap,
+        /**
+         * A lookup: an answer with nothing in it (no result, every field empty) is a 404 — «it is not
+         * there» — so a workflow step can take its whenNotFound way (look it up; not there, create it).
+         */
+        boolean notFoundWhenEmpty,
+        /** What it must do in concrete cases, in plain words: each one is a test of the custom zone. */
+        List<UseCaseScenarioEntity> scenarios,
+        /**
+         * Callable without signing in: its REST endpoint is let through the service's security with
+         * no authentication. Off by default — every other endpoint needs a signed-in caller (and its
+         * allowedRoles, when it lists any). Declare it only for what really is public.
+         */
+        boolean publicAccess
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-publicAccess callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description, String pageTemplate, java.util.Map<String, String> templateFields,
+                         String itemUseCaseId, boolean exposedAsSoap, boolean notFoundWhenEmpty,
+                         List<UseCaseScenarioEntity> scenarios) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, false);
+    }
+
+    /** Backward-compatible constructor (pre-scenarios callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description, String pageTemplate, java.util.Map<String, String> templateFields,
+                         String itemUseCaseId, boolean exposedAsSoap, boolean notFoundWhenEmpty) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, null, false);
+    }
+
+    /** Backward-compatible constructor (pre-notFoundWhenEmpty callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description, String pageTemplate, java.util.Map<String, String> templateFields,
+                         String itemUseCaseId, boolean exposedAsSoap) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                pageTemplate, templateFields, itemUseCaseId, exposedAsSoap, false, null, false);
+    }
+
+    /** Backward-compatible constructor (pre-exposedAsSoap callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description, String pageTemplate, java.util.Map<String, String> templateFields,
+                         String itemUseCaseId) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                pageTemplate, templateFields, itemUseCaseId, false);
+    }
+
+    /** Backward-compatible constructor (pre-pageTemplate callers and stores). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,
+                         boolean exposedAsMcp, boolean exposedAsAsync, boolean exposedAsUi,
+                         String inputModelId, String outputModelId, List<UseCaseStepEntity> steps,
+                         List<String> allowedRoles, List<String> allowedScopes, String apiVersion,
+                         String mcpDescription, String restHttpMethod, String restPath,
+                         Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+                         String asyncTopicName, String asyncConsumerGroup, boolean cacheable,
+                         Integer cacheTtlSeconds, Long timeoutMs, String transactionBoundary,
+                         boolean idempotencyEnabled, String idempotencyKeyField,
+                         boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond,
+                         String grpcServiceName, String grpcMethodName, List<String> decisionIds,
+                         boolean policy, String title, String rowActionForAggregateId, String projectId,
+                         String description) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion,
+                mcpDescription, restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue,
+                asyncOrderingKey, asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds,
+                timeoutMs, transactionBoundary, idempotencyEnabled, idempotencyKeyField,
+                rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
+                decisionIds, policy, title, rowActionForAggregateId, projectId, description,
+                null, null, null);
+    }
 
     /** Backward-compatible constructor (pre-title/rowAction callers). */
     public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc,

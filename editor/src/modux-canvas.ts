@@ -6,6 +6,10 @@ import type { Scene, SceneNode, SceneEdge, Point } from './scene.js';
 import { CONTAINER_HEADER, CONTAINER_INSET, containerMinSize } from './scene.js';
 import { orthogonalRoute } from './edge-routing.js';
 import { snapDragged, snapValue } from './snap.js';
+import { hasConnectHandles } from './connect-handles.js';
+import { LanguageController, t } from './i18n/index.js';
+import { archimateConcept } from './archi-prototype/archimate-concepts.js';
+import { rowsThatFit } from './archi-prototype/view-edges.js';
 
 /** Segment intersection with parameter t on (a→b); endpoints excluded. */
 function segIntersect(
@@ -65,21 +69,37 @@ function perpDist(a: Point, b: Point, c: Point): number {
   return Math.abs((b.x - a.x) * dy - (b.y - a.y) * dx) / len;
 }
 
-/** Orthogonal polyline with rounded corners (ArchiMate mode) — quadratic fillet per vertex. */
-function roundedOrthoPath(pts: Point[], radius = 10): string {
+/**
+ * A connection as Archi draws it: a small curve at each bend and a line jump (a little hop) where it
+ * crosses a connection drawn before it.
+ */
+export function archiPath(pts: Point[], priorSegments: [Point, Point][], bend = 4, hop = 5): string {
   if (pts.length < 2) return '';
+  const len = (i: number) => Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y) || 1;
+  // corner radius at each interior vertex (0 at the ends)
+  const r = pts.map((_, i) => (i === 0 || i === pts.length - 1 ? 0 : Math.min(bend, len(i - 1) / 2, len(i) / 2)));
   let d = `M ${pts[0].x} ${pts[0].y}`;
-  for (let i = 1; i < pts.length - 1; i++) {
-    const p0 = pts[i - 1], p1 = pts[i], p2 = pts[i + 1];
-    const l1 = Math.hypot(p1.x - p0.x, p1.y - p0.y) || 1;
-    const l2 = Math.hypot(p2.x - p1.x, p2.y - p1.y) || 1;
-    const rr = Math.min(radius, l1 / 2, l2 / 2);
-    const a = { x: p1.x - ((p1.x - p0.x) / l1) * rr, y: p1.y - ((p1.y - p0.y) / l1) * rr };
-    const b = { x: p1.x + ((p2.x - p1.x) / l2) * rr, y: p1.y + ((p2.y - p1.y) / l2) * rr };
-    d += ` L ${a.x} ${a.y} Q ${p1.x} ${p1.y} ${b.x} ${b.y}`;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], l = len(i);
+    const ux = (b.x - a.x) / l, uy = (b.y - a.y) / l;
+    const crossings = priorSegments
+      .map(([c, e]) => segIntersect(a, b, c, e))
+      .filter((p): p is Point & { t: number } => p !== null)
+      .filter((p) => p.t * l > r[i] + hop + 1 && (1 - p.t) * l > r[i + 1] + hop + 1)
+      .sort((p, q) => p.t - q.t);
+    let lastEnd = -Infinity;
+    for (const p of crossings) {
+      if (p.t * l - hop <= lastEnd + 2) continue; // merged with the previous hop
+      d += ` L ${p.x - ux * hop} ${p.y - uy * hop}`;
+      d += ` A ${hop} ${hop} 0 0 1 ${p.x + ux * hop} ${p.y + uy * hop}`;
+      lastEnd = p.t * l + hop;
+    }
+    d += ` L ${b.x - ux * r[i + 1]} ${b.y - uy * r[i + 1]}`;
+    if (i + 1 < pts.length - 1) {
+      const c = pts[i + 2], l2 = len(i + 1);
+      d += ` Q ${b.x} ${b.y} ${b.x + ((c.x - b.x) / l2) * r[i + 1]} ${b.y + ((c.y - b.y) / l2) * r[i + 1]}`;
+    }
   }
-  const last = pts[pts.length - 1];
-  d += ` L ${last.x} ${last.y}`;
   return d;
 }
 
@@ -162,6 +182,8 @@ export const SYMBOLS: Record<string, ReturnType<typeof svg>> = {
   // An operation: a rounded «play/gear» — a behaviour with input→output.
   operation: svg`<circle cx="6" cy="6" r="2.4"></circle>
     <path d="M6 0.8 V2.6 M6 9.4 V11.2 M0.8 6 H2.6 M9.4 6 H11.2" stroke-linecap="round"></path>`,
+  fork: svg`<path d="M0.5 6 H4 L8 2 H11 M4 6 L8 10 H11"></path>`,
+  join: svg`<path d="M1 2 H4 L8 6 H11.5 M1 10 H4 L8 6"></path>`,
   flow: svg`<path d="M0.5 6 H8"></path><path d="M5.5 2.5 L9.5 6 L5.5 9.5"></path>`,
   process: svg`<path d="M0.5 3 H7 V0.8 L11.5 6 L7 11.2 V9 H0.5 Z"></path>`,
   person: svg`<circle cx="6" cy="3.2" r="2.4"></circle>
@@ -191,6 +213,48 @@ export const SYMBOLS: Record<string, ReturnType<typeof svg>> = {
   plug: svg`<path d="M4 0.5 V3.5"></path><path d="M8 0.5 V3.5"></path>
     <path d="M2.5 3.5 H9.5 V6 A3.5 3.5 0 0 1 2.5 6 Z"></path>
     <path d="M6 9.5 V11.5"></path>`,
+  // ArchiMate elements with no modux concept (archimateElements) — Archi's type icons, simplified.
+  'amx-role': svg`<ellipse cx="9" cy="6" rx="2.2" ry="3.6"></ellipse>
+    <path d="M9 2.4 H3 A2.2 3.6 0 0 0 3 9.6 H9"></path>`,
+  'amx-collaboration': svg`<circle cx="4.2" cy="6" r="3.6"></circle><circle cx="7.8" cy="6" r="3.6"></circle>`,
+  'amx-interaction': svg`<path d="M5.2 1.6 A4.4 4.4 0 0 0 5.2 10.4 Z"></path><path d="M6.8 1.6 A4.4 4.4 0 0 1 6.8 10.4 Z"></path>`,
+  'amx-contract': svg`<rect x="0.8" y="1.5" width="10.4" height="9"></rect>
+    <line x1="0.8" y1="4" x2="11.2" y2="4"></line><line x1="0.8" y1="7.2" x2="11.2" y2="7.2"></line>`,
+  'amx-representation': svg`<path d="M0.8 1.5 H11.2 V9.4 Q8.6 7.6 6 9.4 Q3.4 11.2 0.8 9.4 Z"></path>
+    <line x1="0.8" y1="4" x2="11.2" y2="4"></line>`,
+  'amx-product': svg`<rect x="0.8" y="1.5" width="10.4" height="9"></rect><path d="M0.8 4 H5.6 V1.5"></path>`,
+  'amx-node': svg`<path d="M0.8 3.6 L3.2 1.2 H11.2 V8.4 L8.8 10.8 H0.8 Z"></path>
+    <path d="M0.8 3.6 H8.8 V10.8 M8.8 3.6 L11.2 1.2"></path>`,
+  'amx-device': svg`<rect x="1.5" y="1" width="9" height="6.6" rx="1"></rect><path d="M3 11 L4.4 7.6 H7.6 L9 11 Z"></path>`,
+  'amx-system-software': svg`<circle cx="5.2" cy="6.8" r="4.4"></circle><path d="M4.4 2.5 A4.4 4.4 0 0 1 9.4 7.6"></path>`,
+  'amx-path': svg`<line x1="2.5" y1="6" x2="9.5" y2="6" stroke-dasharray="1.6 1.2"></line>
+    <path d="M3.4 3.6 L1 6 L3.4 8.4 M8.6 3.6 L11 6 L8.6 8.4"></path>`,
+  'amx-network': svg`<path d="M3 3 H11 M1 9 H9 M3 3 L1 9 M11 3 L9 9"></path>
+    <circle cx="3" cy="3" r="1"></circle><circle cx="11" cy="3" r="1"></circle><circle cx="1" cy="9" r="1"></circle><circle cx="9" cy="9" r="1"></circle>`,
+  'amx-artifact': svg`<path d="M2 0.8 H7.4 L10 3.4 V11.2 H2 Z"></path><path d="M7.4 0.8 V3.4 H10"></path>`,
+  'amx-facility': svg`<path d="M0.8 11.2 V3 L4 5.2 V3 L7.2 5.2 V0.8 H9.2 V11.2 Z"></path>`,
+  'amx-distribution': svg`<path d="M0.8 4.5 H11.2 M0.8 7.5 H11.2"></path><path d="M3 2.3 L0.8 4.5 L3 6.7 M9 5.3 L11.2 7.5 L9 9.7"></path>`,
+  'amx-material': svg`<path d="M3.4 1.4 H8.6 L11.2 6 L8.6 10.6 H3.4 L0.8 6 Z"></path>`,
+  'amx-driver': svg`<circle cx="6" cy="6" r="4.2"></circle><circle cx="6" cy="6" r="1"></circle>
+    <path d="M6 0.5 V11.5 M0.5 6 H11.5 M2.1 2.1 L9.9 9.9 M9.9 2.1 L2.1 9.9"></path>`,
+  'amx-goal': svg`<circle cx="6" cy="6" r="5"></circle><circle cx="6" cy="6" r="3"></circle><circle cx="6" cy="6" r="1"></circle>`,
+  'amx-outcome': svg`<circle cx="5.4" cy="6.6" r="4.4"></circle><circle cx="5.4" cy="6.6" r="2.2"></circle>
+    <path d="M5.4 6.6 L11 1 M8.6 1 H11 V3.4"></path>`,
+  'amx-principle': svg`<rect x="2.4" y="0.8" width="7.2" height="10.4"></rect><path d="M6 2.8 V7.4 M6 8.8 V9.4"></path>`,
+  'amx-requirement': svg`<path d="M3 2.5 H11.2 L9 9.5 H0.8 Z"></path>`,
+  'amx-constraint': svg`<path d="M3 2.5 H11.2 L9 9.5 H0.8 Z"></path><line x1="5" y1="2.5" x2="2.8" y2="9.5"></line>`,
+  'amx-meaning': svg`<path d="M3 9 Q0.6 9 0.8 6.8 Q0.6 4.4 3 4.6 Q3.4 1.6 6.4 2.2 Q8.6 1.2 9.6 3.6 Q11.6 4.4 11 6.8 Q11.2 9.2 8.6 9 Z"></path>`,
+  'amx-value': svg`<ellipse cx="6" cy="6" rx="5.2" ry="3.4"></ellipse>`,
+  'amx-resource': svg`<rect x="0.8" y="3" width="9.4" height="6" rx="1.2"></rect><path d="M10.2 5 H11.2 V7 H10.2 M3 4.6 V7.4 M5 4.6 V7.4 M7 4.6 V7.4"></path>`,
+  'amx-capability': svg`<path d="M0.8 11.2 H11.2 V0.8 H7.8 V4.2 H4.2 V7.8 H0.8 Z"></path>
+    <path d="M4.2 7.8 H11.2 M7.8 4.2 H11.2 M4.2 7.8 V11.2 M7.8 4.2 V11.2"></path>`,
+  'amx-value-stream': svg`<path d="M0.8 2.5 H8.4 L11.2 6 L8.4 9.5 H0.8 L3.4 6 Z"></path>`,
+  'amx-course': svg`<circle cx="7" cy="5" r="4.2"></circle><circle cx="7" cy="5" r="2"></circle>
+    <path d="M0.8 11.2 Q1.4 7.2 5 6.4 M3.2 5.8 L5 6.4 L4.4 8.2"></path>`,
+  'amx-deliverable': svg`<path d="M0.8 1.5 H11.2 V9.4 Q8.6 7.6 6 9.4 Q3.4 11.2 0.8 9.4 Z"></path>`,
+  'amx-plateau': svg`<path d="M4 2.4 H11.2 M2.4 6 H9.6 M0.8 9.6 H8"></path>`,
+  'amx-gap': svg`<ellipse cx="6" cy="6" rx="4.6" ry="3.6"></ellipse><path d="M0.4 4.8 H11.6 M0.4 7.2 H11.6"></path>`,
+  'amx-location': svg`<path d="M6 11.4 C2.4 7 1.8 5.6 1.8 4.4 A4.2 4.2 0 0 1 10.2 4.4 C10.2 5.6 9.6 7 6 11.4 Z"></path>`,
 };
 
 // Container inner margins (CONTAINER_HEADER/CONTAINER_INSET) are shared with the
@@ -217,8 +281,34 @@ export type CanvasTool =
   | { kind: 'place'; nodeKind: string; w: number; h: number }
   | { kind: 'connect'; rel: string | null };
 
+/**
+ * ArchiMate notation as Archi draws it: structure elements are square-cornered; behaviour elements
+ * (functions, processes, events, services…) are rounded rectangles of the same corner radius.
+ */
+const ARCHIMATE_BEHAVIOUR_KINDS = new Set([
+  'usecase', 'policy', 'workflow', 'workflow-step', 'etl-flow', 'process', 'saga',
+  'event', 'integration-event', 'notification', 'api-operation',
+]);
+const ARCHIMATE_SERVICE_KINDS = new Set(['service', 'query-service']);
+function archimateCornerRadius(kind: string, halfHeight: number): number {
+  const am = archimateConcept(kind);
+  if (am) return am.rounded ? Math.min(9, halfHeight) : 0;
+  return ARCHIMATE_SERVICE_KINDS.has(kind) || ARCHIMATE_BEHAVIOUR_KINDS.has(kind) ? Math.min(9, halfHeight) : 0;
+}
+/** Archi's default colours: connections black; an element's border is its fill darkened ×0.7. */
+const ARCHI_LINE = '#5C5C5C';
+const ARCHI_CONNECTION = '#000000';
+function archiLineColour(fill: string): string {
+  const m = /^#([0-9a-f]{6})$/i.exec(fill.trim());
+  if (!m) return ARCHI_LINE;
+  const n = parseInt(m[1], 16);
+  const ch = (shift: number) => Math.floor(((n >> shift) & 0xff) * 0.7).toString(16).padStart(2, '0');
+  return `#${ch(16)}${ch(8)}${ch(0)}`;
+}
+
 @customElement('modux-canvas')
 export class ModuxCanvas extends LitElement {
+  readonly _i18n = new LanguageController(this);
   @property({ attribute: false }) scene: Scene = { nodes: [], edges: [] };
   @property({ attribute: false }) selectedId: string | null = null;
   /** Additional highlighted nodes (multi-selection, host-owned). */
@@ -283,6 +373,8 @@ export class ModuxCanvas extends LitElement {
   private _focusNodes = new Set<string>();
   private _focusEdges = new Set<string>();
   @state() private _editingId: string | null = null;
+  /** A node the host just created: its name editor opens as soon as the node is in the scene. */
+  private _renameWhenShown: string | null = null;
   @state() private _spaceDown = false;
   /** Alt held: gates the hover spotlight (fade unrelated nodes) so it isn't always on. */
   @state() private _altDown = false;
@@ -301,6 +393,12 @@ export class ModuxCanvas extends LitElement {
   private _fitted = false;
 
   static styles = css`
+    /* Lines keep their width on screen whatever the zoom (like Archi): the viewport scales the
+       geometry, not the pen. Hit areas stay a constant size to grab, too. */
+    .viewport path, .viewport line, .viewport polyline, .viewport polygon,
+    .viewport rect, .viewport circle, .viewport ellipse {
+      vector-effect: non-scaling-stroke;
+    }
     :host {
       display: block;
       width: 100%;
@@ -568,6 +666,9 @@ export class ModuxCanvas extends LitElement {
         // Drop the layer so the vectors re-rasterize crisp at the final scale. No requestUpdate here:
         // re-rendering the whole scene on every pause in scrolling was a visible hitch. The minimap
         // is kept in sync imperatively (applyViewportTransform), so nothing else needs a re-render.
+        // A minimap drag fires start/zoom/end on every move: keep the cached layer until it ends,
+        // or the whole scene re-rasterizes on every pointer event.
+        if (this._minimapDrag) return;
         this._viewportEl?.classList.remove('zooming');
         this._zoomingActive = false;
       });
@@ -623,7 +724,21 @@ export class ModuxCanvas extends LitElement {
     }
   }
 
+  /**
+   * Open the inline name editor on a node — right after the palette creates it, so the generic
+   * name ("Bounded context 2") is replaced without a second gesture. The node may only reach the
+   * scene on the next render: the editor opens then.
+   */
+  beginRename(id: string): void {
+    this._renameWhenShown = id;
+    this.requestUpdate();
+  }
+
   protected updated(): void {
+    if (this._renameWhenShown && this.scene.nodes.some((n) => n.id === this._renameWhenShown)) {
+      this._editingId = this._renameWhenShown;
+      this._renameWhenShown = null;
+    }
     if (!this._fitted && this.scene.nodes.length > 0 && this._zoomBehavior) {
       this._fitted = true;
       this.fit();
@@ -704,7 +819,9 @@ export class ModuxCanvas extends LitElement {
         }
       }
     }
-    const k = Math.max(0.15, Math.min(availW / (maxX - minX), availH / (maxY - minY), 1.25));
+    // Archi never opens a view enlarged: 100% is the ceiling in its notation.
+    const maxK = this.archimate ? 1 : 1.25;
+    const k = Math.max(0.15, Math.min(availW / (maxX - minX), availH / (maxY - minY), maxK));
     const t = zoomIdentity
       .translate(
         left + availW / 2 - (k * (minX + maxX)) / 2,
@@ -719,6 +836,26 @@ export class ModuxCanvas extends LitElement {
     const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
     if (!svgEl || !this._zoomBehavior) return;
     this._zoomBehavior.scaleBy(select(svgEl), factor);
+  }
+
+  /**
+   * Pan just enough for a node to be in sight, keeping the zoom — for when the canvas shrinks under
+   * it. A node already in sight, or larger than the canvas, moves nothing.
+   */
+  reveal(id: string, margin = 16): void {
+    const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
+    const node = this.scene.nodes.find((n) => n.id === id);
+    if (!svgEl || !node || !this._zoomBehavior) return;
+    const rect = this.getBoundingClientRect();
+    const { x: tx, y: ty, k } = this._t;
+    const shift = (centre: number, size: number, available: number) => {
+      const lo = centre - (size * k) / 2 - margin, hi = centre + (size * k) / 2 + margin;
+      if (hi - lo > available) return 0;
+      return lo < 0 ? -lo : hi > available ? available - hi : 0;
+    };
+    const dx = shift(tx + k * node.x, node.w, rect.width);
+    const dy = shift(ty + k * node.y, node.h, rect.height);
+    if (dx || dy) select(svgEl).call(this._zoomBehavior.transform, zoomIdentity.translate(tx + dx, ty + dy).scale(k));
   }
 
   /** Client coordinates → scene coordinates (undo pan/zoom). */
@@ -1358,18 +1495,22 @@ export class ModuxCanvas extends LitElement {
         const p = this.toScene(e);
         this._pendingLink = { sourceId: node.id, x: p.x, y: p.y };
         this.startConnectTracking();
-      } else if (node.id !== this._connectSource) {
-        const src = this.nodeById(this._connectSource)!;
-        const rel = this.tool.rel;
-        const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
-        this.emit(ok ? 'connect-committed' : 'connect-rejected', {
-          sourceId: this._connectSource, targetId: node.id, rel, x: e.clientX, y: e.clientY,
-        });
-        this.endConnectTracking();
-      }
+      } else if (node.id !== this._connectSource) this.connectTo(node, e);
       return true;
     }
     return false;
+  }
+
+  /** The line being traced ends in `node`. */
+  private connectTo(node: SceneNode, e: PointerEvent): void {
+    if (this.tool.kind !== 'connect') return;
+    const src = this.nodeById(this._connectSource)!;
+    const rel = this.tool.rel;
+    const ok = rel === null || !this.connectValidator || this.connectValidator(src.kind, node.kind, rel);
+    this.emit(ok ? 'connect-committed' : 'connect-rejected', {
+      sourceId: src.id, targetId: node.id, rel, x: e.clientX, y: e.clientY,
+    });
+    this.endConnectTracking();
   }
 
   private startConnectTracking(): void {
@@ -1380,9 +1521,18 @@ export class ModuxCanvas extends LitElement {
       this._toolHover = this.nodeIdAt(ev);
     };
     window.addEventListener('pointermove', this._connectMove);
+    // click and click, or drag from one to the other: released on the source, the second click is awaited
+    this._connectUp = (ev: PointerEvent) => {
+      const node = this.nodeById(this.nodeIdAt(ev));
+      if (this._connectSource && node && node.id !== this._connectSource) this.connectTo(node, ev);
+    };
+    window.addEventListener('pointerup', this._connectUp, { once: true });
   }
+  private _connectUp?: (e: PointerEvent) => void;
 
   private endConnectTracking(): void {
+    if (this._connectUp) window.removeEventListener('pointerup', this._connectUp);
+    this._connectUp = undefined;
     if (this._connectMove) window.removeEventListener('pointermove', this._connectMove);
     this._connectMove = undefined;
     this._connectSource = null;
@@ -1696,11 +1846,12 @@ export class ModuxCanvas extends LitElement {
     const faded = this.spotlighting && !this._focusEdges.has(edge.id);
     return svg`
       <g data-edge-ink=${edge.id} pointer-events="none" opacity=${edge.dim ? 0.18 : faded ? 0.1 : edge.faint ? 0.4 : 1}>
-        <path d=${this.archimate ? roundedOrthoPath(pts) : pathWithBridges(pts, priorSegments)}
+        <path d=${this.archimate ? archiPath(pts, priorSegments) : pathWithBridges(pts, priorSegments)}
               fill="none"
-              stroke=${color} stroke-width=${highlighted ? 3 : 1.6}
+              stroke=${color} stroke-width=${this.archimate ? (highlighted ? 2 : 1) : highlighted ? 3 : 1.6}
               stroke-dasharray=${edge.dashArray ?? (edge.dashed ? '6 4' : '')}
-              opacity="0.92"
+              vector-effect=${this.archimate ? 'non-scaling-stroke' : 'none'}
+              opacity=${this.archimate ? 1 : 0.92}
               marker-start=${edge.markerStart
                 ? `url(#${edge.markerStart}-${this.markerId(color)})`
                 : edge.kind === 'contains' ? `url(#diamond-${this.markerId(color)})` : ''}
@@ -1755,7 +1906,7 @@ export class ModuxCanvas extends LitElement {
                           e.stopPropagation();
                           this.removeWaypoint(edge, i);
                         }}>
-                  <title>Arrastra para ajustar · Supr o doble click para quitar el punto</title>
+                  <title>${t('canvas.waypoint.tooltip')}</title>
                 </circle>`;
             })
           : ''}
@@ -1767,7 +1918,7 @@ export class ModuxCanvas extends LitElement {
                   fill="var(--modux-canvas-bg, #ffffff)" stroke="#0000FF" stroke-width="1.4"
                   pointer-events="all" style="cursor: crosshair"
                   @pointerdown=${(e: PointerEvent) => this.beginBendDrag(e, edge, i)}>
-                  <title>Arrastra para crear un punto de ruptura</title></circle>`;
+                  <title>${t('canvas.bendpoint.tooltip')}</title></circle>`;
             })
           : ''}
       </g>
@@ -1785,7 +1936,8 @@ export class ModuxCanvas extends LitElement {
    */
   private edgeColor(edge: SceneEdge): string {
     return (
-      edge.color ?? (getComputedStyle(this).getPropertyValue('--modux-edge').trim() || '#64748b')
+      edge.color ?? (this.archimate ? ARCHI_CONNECTION
+        : getComputedStyle(this).getPropertyValue('--modux-edge').trim() || '#64748b')
     );
   }
 
@@ -1795,6 +1947,39 @@ export class ModuxCanvas extends LitElement {
     if (!this._measureCtx) return text.length * 7.3; // headless fallback
     this._measureCtx.font = font;
     return this._measureCtx.measureText(text).width;
+  }
+
+  /** Tooltip of a node's connect handle: what dragging it to another element does. */
+  private handleTooltip(node: SceneNode, isChild: boolean): string {
+    if (!isChild) {
+      switch (node.kind) {
+        case 'note': return t('canvas.handle.note');
+        case 'service': return t('canvas.handle.service');
+        case 'boundedContext': return t('canvas.handle.boundedContext');
+        case 'actor': return t('canvas.handle.actor');
+        case 'ai-agent': return t('canvas.handle.aiAgent');
+        case 'mcp-gateway': return t('canvas.handle.mcpGateway');
+        case 'rag': return t('canvas.handle.rag');
+        case 'workflow-step': return t('canvas.handle.workflowStep');
+        case 'external-system': return t('canvas.handle.externalSystem');
+        case 'api': return t('canvas.handle.api');
+        case 'proxy-api': return t('canvas.handle.proxyApi');
+        case 'workflow': return t('canvas.handle.workflow');
+        default: return t('canvas.handle.default');
+      }
+    }
+    switch (node.kind) {
+      case 'api': return t('canvas.handle.childApi');
+      case 'proxy-api': return t('canvas.handle.childProxyApi');
+      case 'domain-event':
+      case 'application-event': return t('canvas.handle.childEvent');
+      case 'external-use-case':
+      case 'external-table': return t('canvas.handle.childExternalSource');
+      case 'api-operation': return t('canvas.handle.childApiOperation');
+      case 'api-op-occurrence': return t('canvas.handle.childApiOpOccurrence');
+      case 'use-case': return t('canvas.handle.childUseCase');
+      default: return t('canvas.handle.childDefault');
+    }
   }
 
   /** Label clipped with an ellipsis so it never spills past `maxW` px of its box. */
@@ -1808,6 +1993,49 @@ export class ModuxCanvas extends LitElement {
       else hi = mid - 1;
     }
     return lo > 0 ? `${label.slice(0, lo)}…` : '…';
+  }
+
+  /**
+   * Archi wraps an element's name over as many lines as fit (centred, top-down) and only cuts the
+   * last one. Words longer than a line are split where they overflow.
+   */
+  private wrapLabel(label: string, maxW: number, maxH: number, font = '400 12px ui-sans-serif, system-ui'): string[] {
+    const maxLines = Math.max(1, Math.floor((maxH - 4) / 15));
+    if (maxW <= 0) return [label];
+    const lines: string[] = [];
+    let cur = '';
+    const push = (word: string) => {
+      const next = cur ? `${cur} ${word}` : word;
+      if (this.measureLabel(next, font) <= maxW) { cur = next; return; }
+      if (cur) lines.push(cur);
+      cur = '';
+      // a word wider than the line breaks where it overflows
+      let rest = word;
+      while (this.measureLabel(rest, font) > maxW && rest.length > 1) {
+        let k = rest.length - 1;
+        while (k > 1 && this.measureLabel(rest.slice(0, k), font) > maxW) k--;
+        lines.push(rest.slice(0, k));
+        rest = rest.slice(k);
+      }
+      cur = rest;
+    };
+    for (const w of label.split(/\s+/).filter(Boolean)) push(w);
+    if (cur) lines.push(cur);
+    if (lines.length <= maxLines) return lines;
+    const kept = lines.slice(0, maxLines);
+    kept[maxLines - 1] = this.fitLabel(`${kept[maxLines - 1]} ${lines.slice(maxLines).join(' ')}`, maxW, font);
+    return kept;
+  }
+
+  /** The rows under the name of an open box; what does not fit is told by a closing ellipsis. */
+  private renderDetails(rows: string[], w: number, h: number, stroke: string) {
+    const fit = rowsThatFit(h);
+    const shown = rows.length <= fit ? rows : [...rows.slice(0, Math.max(0, fit - 1)), ...(fit ? ['…'] : [])];
+    return svg`<g pointer-events="none">
+      <line x1=${-w / 2} y1=${-h / 2 + 26} x2=${w / 2} y2=${-h / 2 + 26} stroke=${stroke} stroke-width="1"></line>
+      ${shown.map((row, i) => svg`<text x=${-w / 2 + 8} y=${-h / 2 + 41 + i * 15} font-size="11"
+          font-family="ui-sans-serif, system-ui" style="fill: #000000">${this.fitLabel(row, w - 16, '400 11px ui-sans-serif, system-ui')}</text>`)}
+    </g>`;
   }
 
   private renderNode(node: SceneNode): TemplateResult | typeof svg.prototype {
@@ -1840,14 +2068,16 @@ export class ModuxCanvas extends LitElement {
       isChild && node.label.length > 14 ? `${node.label.slice(0, 13)}…` : node.label;
     // Derived nodes (machine-made stubs) carry the ✦ mark and say so in their tooltip.
     const tooltip = node.derived
-      ? `${node.tooltip ? `${node.tooltip} — ` : ''}Inferido: stub generado por el sistema (no declarado a mano)`
+      ? `${node.tooltip ? `${node.tooltip} — ` : ''}${t('canvas.node.derivedTooltip')}`
       : node.tooltip;
     // Archi's "boxed" notation: EVERY element is a plain rectangle with its type icon
     // in the top-right corner and the name at the top — no distinctive silhouettes.
     const nodeFill = node.fill ?? (node.kind === 'note' ? 'var(--modux-note-fill, #fef9c3)' : 'var(--modux-node-fill, #ffffff)');
-    const nodeStroke = toolStroke ?? (hovered || selected ? hl : this.archimate ? '#5C5C5C' : (node.stroke ?? 'var(--modux-node-stroke, #94a3b8)'));
-    const nodeStrokeW = toolStroke ? 2 : selected || hovered ? 2 : this.archimate ? 1 : 1.4;
-    const amRx = this.archimate ? 2 : isChild ? 6 : 10;
+    // Archi: a 1px border (the fill darkened) that neither hover nor selection recolours — selection shows only
+    // the resize handles. The connect tool's valid-target feedback is the one exception.
+    const nodeStroke = toolStroke ?? (this.archimate ? archiLineColour(nodeFill) : hovered || selected ? hl : (node.stroke ?? 'var(--modux-node-stroke, #94a3b8)'));
+    const nodeStrokeW = toolStroke ? 2 : this.archimate ? 1 : selected || hovered ? 2 : 1.4;
+    const amRx = this.archimate ? archimateCornerRadius(node.kind, hh) : isChild ? 6 : 10;
     const amLabelY = -hh + 17;
     // ArchiMate Junction: a small filled dot (AND) or hollow dot (OR) — no label/icon.
     if (this.archimate && node.kind === 'junction') {
@@ -1865,7 +2095,7 @@ export class ModuxCanvas extends LitElement {
     return svg`
       <g data-node-id=${node.id}
          opacity=${node.dim ? 0.25 : faded ? 0.16 : 1}
-         transform="translate(${x}, ${y})${hovered ? ' scale(1.06)' : ''}"
+         transform="translate(${x}, ${y})${hovered && !this.archimate ? ' scale(1.06)' : ''}"
          pointer-events=${(this._dragPos && this._dragPos.id === node.id) ||
            this._dragGroup?.has(node.id)
              ? 'none'
@@ -1883,19 +2113,28 @@ export class ModuxCanvas extends LitElement {
                   stroke=${node.diffKind === 'ADDED' ? '#16a34a' : '#d97706'}
                   stroke-width="2" stroke-dasharray="7 4" opacity="0.9">
                 <title>${node.diffKind === 'ADDED'
-                  ? 'Nuevo en esta solución (no existe en el sistema)'
-                  : 'Modificado respecto al sistema'}</title>
+                  ? t('canvas.node.diffAdded')
+                  : t('canvas.node.diffModified')}</title>
               </rect>`
           : ''}
         <rect x=${-hw} y=${-hh} width=${rw} height=${rh} rx=${amRx}
               style=${`fill: ${nodeFill}; stroke: ${nodeStroke}`}
-              stroke-width=${nodeStrokeW} stroke-dasharray=${node.dashed ? '6 4' : ''}>
+              stroke-width=${nodeStrokeW} stroke-dasharray=${node.dashed ? '6 4' : ''}
+              vector-effect=${this.archimate ? 'non-scaling-stroke' : 'none'}>
           ${tooltip ? svg`<title>${tooltip}</title>` : ''}</rect>
         ${node.derived
           ? svg`<text x=${-hw + 5} y=${-hh + 13} font-size="10" style="fill: var(--modux-derive, #a855f7)"
                   pointer-events="none">✦</text>`
           : ''}
-        ${node.badge
+        ${node.badge && node.kind === 'boundedContext'
+          ? svg`<text x=${-hw} y=${-hh - 7} font-size="10" font-family="ui-sans-serif, system-ui"
+                  style="fill: var(--modux-text-dim, #64748b); cursor: pointer; pointer-events: all" letter-spacing="0.08em"
+                  @pointerdown=${(e: PointerEvent) => e.stopPropagation()}
+                  @click=${(e: MouseEvent) => {
+                    e.stopPropagation();
+                    this.emit('badge-clicked', { id: node.id, kind: node.kind });
+                  }}><title>${t('canvas.subdomainBadge')}</title>${node.badge}</text>`
+          : node.badge
           ? svg`<text x=${-hw} y=${-hh - 7} font-size="10" font-family="ui-sans-serif, system-ui"
                   style="fill: var(--modux-text-dim, #64748b)" letter-spacing="0.08em">${node.badge}</text>`
           : ''}
@@ -1912,13 +2151,13 @@ export class ModuxCanvas extends LitElement {
                   <text text-anchor="middle" y="4" font-size="12" style="fill: var(--modux-text-dim, #475569)"
                         pointer-events="none">${node.collapsed ? '▸' : '▾'}</text>
                   <title>${node.collapsed
-                    ? 'Expandir: muestra los hijos del nodo'
-                    : 'Contraer: oculta los hijos'}</title>
+                    ? t('canvas.node.expand')
+                    : t('canvas.node.collapse')}</title>
                 </g>`
           : ''}
         ${node.symbol && SYMBOLS[node.symbol] && (!isChild || isContainer || this.archimate)
           ? svg`<g transform="translate(${hw - (node.collapsible ? 40 : 22)}, ${-hh + 5}) scale(${this.archimate ? 1.45 : 1})" fill="none"
-                  style=${'stroke: ' + (this.archimate ? '#475569' : (node.stroke ?? 'var(--modux-node-stroke, #64748b)'))}
+                  style=${'stroke: ' + (this.archimate ? '#000000' : (node.stroke ?? 'var(--modux-node-stroke, #64748b)'))}
                   stroke-width=${this.archimate ? 1 : 1.1} stroke-linejoin="round"
                   stroke-linecap="round" pointer-events="none">
                 ${SYMBOLS[node.symbol]}
@@ -1951,17 +2190,24 @@ export class ModuxCanvas extends LitElement {
           : isChild && !isContainer && !this.archimate
             ? svg`<text x=${-hw + 24} y="4" text-anchor="start" font-size="12" font-weight="600"
                 font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)" pointer-events="none">${childLabel}</text>`
+            : isContainer && this.archimate
+              ? svg`<text x="0" y=${amLabelY} text-anchor="middle" font-size="12" font-weight="400"
+                  font-family="ui-sans-serif, system-ui" style="fill: #000000">${this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')}</text>`
             : isContainer
               ? svg`<text x=${-hw + 12} y=${-hh + 21} text-anchor="start" font-size="13"
                   font-weight="700" font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${node.label}</text>`
               : node.kind === 'area'
                 ? '' // a bare rectangle: its name only shows as tooltip (F2 still edits it)
-                : svg`<text x="0" y=${this.archimate ? amLabelY : 4} text-anchor="middle"
-                  font-size=${this.archimate ? 12 : 13} font-weight=${this.archimate ? '400' : '600'}
-                  font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${this.fitLabel(node.label, rw - 22)}</text>`}
-        ${isContainer
+                : this.archimate
+                  ? svg`<text text-anchor="middle" font-size="12" font-weight="400"
+                      font-family="ui-sans-serif, system-ui" style="fill: #000000">${(node.details?.length ? [this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')] : this.wrapLabel(node.label, rw - 40, rh - 8)).map(
+                        (line, i) => svg`<tspan x="0" y=${amLabelY + i * 15}>${line}</tspan>`)}</text>`
+                  : svg`<text x="0" y="4" text-anchor="middle" font-size="13" font-weight="600"
+                      font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${this.fitLabel(node.label, rw - 22)}</text>`}
+        ${this.archimate && node.details?.length ? this.renderDetails(node.details, rw, rh, nodeStroke) : ''}
+        ${isContainer && !this.archimate
           ? svg`<line x1=${-hw + 8} y1=${-hh + 28} x2=${hw - 8} y2=${-hh + 28}
-                style=${`stroke: ${this.archimate ? nodeStroke : 'var(--modux-border, #e2e8f0)'}`} stroke-width="1" pointer-events="none"></line>`
+                style="stroke: var(--modux-border, #e2e8f0)" stroke-width="1" pointer-events="none"></line>`
           : ''}
         ${this.archimate && isContainer && node.kind === 'component'
           ? svg`<g pointer-events="none" style=${`fill: ${nodeFill}; stroke: ${nodeStroke}`} stroke-width="1">
@@ -1972,64 +2218,7 @@ export class ModuxCanvas extends LitElement {
         ${selected &&
         this.connectable &&
         !this.archimate &&
-        (isChild
-          ? node.kind === 'menu-item' ||
-            node.kind === 'menu-group' ||
-            node.kind === 'wizard-step-row' ||
-            node.kind === 'etl-flow' ||
-            node.kind === 'scheduled-trigger' ||
-            node.kind === 'aggregate' ||
-            node.kind === 'domain-service' ||
-            node.kind === 'use-case' ||
-            node.kind === 'domain-event' ||
-            node.kind === 'application-event' ||
-            node.kind === 'integration-event' ||
-            node.kind === 'external-use-case' ||
-            node.kind === 'external-system' ||
-            node.kind === 'system' ||
-            node.kind === 'boundedContext' ||
-            node.kind === 'external-table' ||
-            node.kind === 'api-operation' ||
-            node.kind === 'api-op-occurrence' ||
-            node.kind === 'api' ||
-            node.kind === 'api-impl' ||
-            node.kind === 'proxy-api'
-          : node.kind === 'note' ||
-            node.kind === 'model' ||
-            node.kind === 'identity-provider' ||
-            node.kind === 'etl-flow' ||
-            node.kind === 'boundedContext' ||
-            node.kind === 'system' ||
-            node.kind === 'cdc' ||
-            node.kind === 'ui' ||
-            node.kind === 'ui-app' ||
-            node.kind === 'external-system' ||
-            node.kind === 'actor' ||
-            node.kind === 'ai-agent' ||
-            node.kind === 'rag' ||
-            node.kind === 'mcp-gateway' ||
-            node.kind === 'api' ||
-            node.kind === 'proxy-api' ||
-            node.kind === 'workflow' ||
-            node.kind === 'workflow-step' ||
-            node.kind === 'page' ||
-            node.kind === 'menu-item' ||
-            // Archi style: the ex-nested kinds are free boxes now — same handles.
-            node.kind === 'aggregate' ||
-            node.kind === 'domain-service' ||
-            node.kind === 'use-case' ||
-            node.kind === 'domain-event' ||
-            node.kind === 'application-event' ||
-            node.kind === 'integration-event' ||
-            node.kind === 'read-model' ||
-            node.kind === 'query-service' ||
-            node.kind === 'scheduled-trigger' ||
-            node.kind === 'external-use-case' ||
-            node.kind === 'external-table' ||
-            node.kind === 'api-operation' ||
-            node.kind === 'api-op-occurrence' ||
-            node.kind === 'api-impl' ||
-            node.kind === 'service')
+        hasConnectHandles(node.kind, isChild)
           ? [
               [hw, 0],
               [-hw, 0],
@@ -2041,47 +2230,7 @@ export class ModuxCanvas extends LitElement {
                         style="fill: var(--modux-primary, #2563eb); stroke: var(--modux-surface, #ffffff)"
                         stroke-width="1.5"
                         @pointerdown=${(e: PointerEvent) => this.onHandlePointerDown(e, node)}>
-                  <title>${!isChild
-                    ? node.kind === 'note'
-                      ? 'Arrastra hasta cualquier elemento o relación: la nota quedará atada con un hilo'
-                    : node.kind === 'service'
-                      ? 'Arrastra hasta un módulo (o su contexto) para desplegarlo en este servicio'
-                    : node.kind === 'boundedContext'
-                      ? 'Arrastra hasta otro contexto (elige el patrón DDD), un IdP (identidad) o cualquier elemento (relación ArchiMate)'
-                    : node.kind === 'actor'
-                      ? 'Arrastra hasta un caso de uso, query service o agregado (deriva una UI), o hasta un sistema externo (dependencia)'
-                      : node.kind === 'ai-agent'
-                        ? 'Arrastra hasta una herramienta (caso de uso, query service, operación, servidor MCP, gateway), otro agente o un RAG'
-                        : node.kind === 'mcp-gateway'
-                          ? 'Arrastra hasta lo que expone: un servidor MCP, una API, una operación, un caso de uso o un RAG'
-                        : node.kind === 'rag'
-                          ? 'Arrastra hasta un read model: el RAG indexará su contenido'
-                          : node.kind === 'workflow-step'
-                          ? 'Arrastra hasta otro paso: el destino esperará a que éste complete'
-                          : node.kind === 'external-system'
-                            ? 'Arrastra hasta un caso de uso (lo llamará vía ACL), otro sistema externo, una API o un proxy (dependencia)'
-                            : node.kind === 'api'
-                              ? 'Arrastra hasta el sistema externo que la publica: la API se anida en él'
-                              : node.kind === 'proxy-api'
-                                ? 'Arrastra hasta la API que proxea, o hasta el sistema externo que lo aloja'
-                                : node.kind === 'workflow'
-                                  ? 'Arrastra hasta un caso de uso: el workflow lo orquestará como un paso'
-                                  : 'Arrastra hasta otro nodo para crear una relación'
-                    : node.kind === 'api'
-                      ? 'Arrastra hasta otro sistema externo: la API se moverá a ese publicador'
-                      : node.kind === 'proxy-api'
-                      ? 'Arrastra hasta la API que proxea, o a otro sistema externo para moverlo'
-                      : node.kind === 'domain-event' || node.kind === 'application-event'
-                      ? 'Arrastra hasta otro contexto o un read model para materializarlo (flow)'
-                      : node.kind === 'external-use-case' || node.kind === 'external-table'
-                        ? 'Arrastra hasta un read model o un contexto para proyectarlo (polling)'
-                        : node.kind === 'api-operation'
-                          ? 'Arrastra hasta el caso de uso, policy o contexto que la implementa'
-                          : node.kind === 'api-op-occurrence'
-                          ? 'Arrastra hasta la implementación que sirve esta operación (la API publicada o la de un bounded context)'
-                          : node.kind === 'use-case'
-                        ? 'Arrastra hasta otro caso de uso para invocarlo, o hasta un evento de aplicación para publicarlo'
-                        : 'Arrastra hasta un evento de dominio para declarar que lo emite'}</title>
+                  <title>${this.handleTooltip(node, isChild)}</title>
                 </circle>`,
             )
           : ''}
@@ -2112,7 +2261,7 @@ export class ModuxCanvas extends LitElement {
                         + '; stroke: ' + (this.archimate ? '#5C5C5C' : 'var(--modux-surface, #ffffff)')}
                       stroke-width=${this.archimate ? 1 : 1.5}
                       @pointerdown=${(e: PointerEvent) => this.onResizePointerDown(e, node, sx, sy)}>
-                  <title>Arrastra para cambiar el tamaño (Shift: simétrico desde el centro)</title>
+                  <title>${t('canvas.resize.tooltip')}</title>
                 </rect>`;
               },
             )
@@ -2211,20 +2360,75 @@ export class ModuxCanvas extends LitElement {
     return { minX, minY, w: maxX - minX, h: maxY - minY };
   }
 
-  private centerViewportOn(sceneX: number, sceneY: number): void {
+  private centerViewportOn(sceneX: number, sceneY: number, rect: DOMRect = this.getBoundingClientRect()): void {
     const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
     if (!svgEl || !this._zoomBehavior) return;
-    const rect = this.getBoundingClientRect();
     const k = this._t.k;
     const t = zoomIdentity.translate(rect.width / 2 - k * sceneX, rect.height / 2 - k * sceneY).scale(k);
     select(svgEl).call(this._zoomBehavior.transform, t);
   }
 
-  private onMinimapPointer(e: PointerEvent, bounds: NonNullable<ReturnType<typeof this.sceneBounds>>, scale: number): void {
-    const box = (e.currentTarget as Element).getBoundingClientRect();
-    const sceneX = bounds.minX + (e.clientX - box.left) / scale;
-    const sceneY = bounds.minY + (e.clientY - box.top) / scale;
-    this.centerViewportOn(sceneX, sceneY);
+  /**
+   * An ongoing drag on the minimap. The viewport box is GRABBED where it was pressed (offset kept),
+   * so it moves with the pointer instead of jumping to centre under it; a press outside the box
+   * centres the view there first. Rects are measured once, and moves are applied once per frame.
+   */
+  private _minimapDrag: {
+    box: DOMRect; canvas: DOMRect; bounds: { minX: number; minY: number }; scale: number;
+    offX: number; offY: number; clientX: number; clientY: number; raf: number;
+  } | null = null;
+
+  private minimapToScene(clientX: number, clientY: number): { x: number; y: number } {
+    const d = this._minimapDrag!;
+    return { x: d.bounds.minX + (clientX - d.box.left) / d.scale, y: d.bounds.minY + (clientY - d.box.top) / d.scale };
+  }
+
+  private onMinimapDown(e: PointerEvent, bounds: NonNullable<ReturnType<typeof this.sceneBounds>>, scale: number): void {
+    const el = e.currentTarget as Element;
+    const box = (el.querySelector('svg') ?? el).getBoundingClientRect();
+    const canvas = this.getBoundingClientRect();
+    this._minimapDrag = { box, canvas, bounds, scale, offX: 0, offY: 0, clientX: e.clientX, clientY: e.clientY, raf: 0 };
+    const p = this.minimapToScene(e.clientX, e.clientY);
+    const k = this._t.k;
+    const cx = (canvas.width / 2 - this._t.x) / k;
+    const cy = (canvas.height / 2 - this._t.y) / k;
+    const inside = Math.abs(p.x - cx) <= canvas.width / k / 2 && Math.abs(p.y - cy) <= canvas.height / k / 2;
+    if (inside) {
+      // grab the box where it was pressed
+      this._minimapDrag.offX = cx - p.x;
+      this._minimapDrag.offY = cy - p.y;
+    } else {
+      this.centerViewportOn(p.x, p.y, canvas);
+    }
+    this._viewportEl?.classList.add('zooming');
+    this._zoomingActive = true;
+  }
+
+  private onMinimapMove(e: PointerEvent): void {
+    const d = this._minimapDrag;
+    if (!d) return;
+    d.clientX = e.clientX;
+    d.clientY = e.clientY;
+    if (d.raf) return;
+    d.raf = requestAnimationFrame(() => {
+      d.raf = 0;
+      if (this._minimapDrag !== d) return;
+      const p = this.minimapToScene(d.clientX, d.clientY);
+      this.centerViewportOn(p.x + d.offX, p.y + d.offY, d.canvas);
+    });
+  }
+
+  private onMinimapUp(): void {
+    const d = this._minimapDrag;
+    if (!d) return;
+    if (d.raf) {
+      cancelAnimationFrame(d.raf);
+      const p = this.minimapToScene(d.clientX, d.clientY);
+      this.centerViewportOn(p.x + d.offX, p.y + d.offY, d.canvas);
+    }
+    this._minimapDrag = null;
+    this._viewportEl?.classList.remove('zooming');
+    this._zoomingActive = false;
   }
 
   private renderMinimap(): TemplateResult | typeof svg.prototype {
@@ -2244,7 +2448,7 @@ export class ModuxCanvas extends LitElement {
     return html`
       <div
         class="minimap"
-        title="Minimapa — click o arrastra para navegar"
+        title=${t('canvas.minimap.tooltip')}
         @pointerdown=${(e: PointerEvent) => {
           e.stopPropagation();
           try {
@@ -2252,13 +2456,12 @@ export class ModuxCanvas extends LitElement {
           } catch {
             /* synthetic or stale pointer id — dragging just won't track */
           }
-          this.onMinimapPointer(e, bounds, scale);
+          this.onMinimapDown(e, bounds, scale);
         }}
-        @pointermove=${(e: PointerEvent) => {
-          if ((e.currentTarget as Element).hasPointerCapture?.(e.pointerId)) {
-            this.onMinimapPointer(e, bounds, scale);
-          }
-        }}
+        @pointermove=${(e: PointerEvent) => this.onMinimapMove(e)}
+        @pointerup=${() => this.onMinimapUp()}
+        @pointercancel=${() => this.onMinimapUp()}
+        @lostpointercapture=${() => this.onMinimapUp()}
       >
         <svg viewBox="0 0 ${MW} ${MH}">
           ${this.scene.nodes.map((n) => {
@@ -2425,11 +2628,11 @@ export class ModuxCanvas extends LitElement {
             ? svg`
                 ${this._guides.v.map(
                   (x) => svg`<line x1=${x} y1="-100000" x2=${x} y2="100000"
-                        style="stroke: var(--modux-guide, #ec4899)" stroke-width=${1 / this._t.k} pointer-events="none"></line>`,
+                        style="stroke: var(--modux-guide, #ec4899)" stroke-width="1" pointer-events="none"></line>`,
                 )}
                 ${this._guides.h.map(
                   (y) => svg`<line x1="-100000" y1=${y} x2="100000" y2=${y}
-                        style="stroke: var(--modux-guide, #ec4899)" stroke-width=${1 / this._t.k} pointer-events="none"></line>`,
+                        style="stroke: var(--modux-guide, #ec4899)" stroke-width="1" pointer-events="none"></line>`,
                 )}
               `
             : ''}
@@ -2439,7 +2642,8 @@ export class ModuxCanvas extends LitElement {
         ${this.scene.nodes.length === 0
           ? svg`<text x="50%" y="45%" text-anchor="middle" font-size="15" style="fill: var(--modux-text-faint, #94a3b8)"
                     font-family="ui-sans-serif, system-ui" pointer-events="none">
-                  Lienzo vacío — arrastra elementos de la paleta o crea algo nuevo para empezar
+                  <tspan x="50%">${t('canvas.empty.title')}</tspan>
+                  <tspan x="50%" dy="1.5em">${t('canvas.empty.hint')}</tspan>
                 </text>`
           : ''}
       </svg>

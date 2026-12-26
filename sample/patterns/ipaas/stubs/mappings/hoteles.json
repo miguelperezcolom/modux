@@ -1,0 +1,13 @@
+{
+  "mappings": [
+    {
+      "request": { "method": "POST", "url": "/hoteles/holds" },
+      "response": { "status": 200, "headers": { "Content-Type": "application/json" },
+                    "jsonBody": { "holdId": "HOLD-{{jsonPath request.body '$.ref'}}" }, "transformers": ["response-template"] }
+    },
+    {
+      "request": { "method": "POST", "url": "/hoteles/holds/release" },
+      "response": { "status": 204 }
+    }
+  ]
+}

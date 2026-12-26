@@ -86,7 +86,24 @@ public record ProjectEntity(
         /** @see DeploymentEntity */
         List<ProjectEnvironmentConfigEntity> environments,
         /** @see DeploymentEntity */
-        TenancyStrategy tenancyStrategy) implements Identifiable {
+        TenancyStrategy tenancyStrategy,
+        /**
+         * How the system's events travel by default: {@code JSON} (the default) or {@code AVRO}
+         * (binary, schemas in an Apicurio registry). An event's own {@code serializationFormat}
+         * overrides it.
+         */
+        String eventFormat,
+        /**
+         * Multi-scope data (tenancy with a shared schema): the dimension every row belongs to and
+         * how the caller's scope is known. Null with {@code tenancyStrategy: SHARED_SCHEMA} means a
+         * {@code tenantId} scope with the defaults; null otherwise means no scoping.
+         */
+        ScopeEntity scope,
+        /**
+         * Money with currency (X-07): the default currency, the rounding mode and the currencies
+         * with rules of their own. Null: money fields are plain decimals shown with two decimals.
+         */
+        MoneySettingsEntity money) implements Identifiable {
 
     public ProjectEntity {
         if (serviceIds == null) serviceIds = List.of();

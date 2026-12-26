@@ -1,0 +1,61 @@
+---
+# Child collections stored as child rows (X-10): a price list with its dated prices (JPA reads) and a
+# stock count with its counted lines (JDBC reads, the default stored-procedure path's fallback).
+# Pinned by ChildCollectionsGenerationTest.
+projects:
+- id: "inventory"
+  name: "Inventory"
+  outputPath: "out"
+  packageName: "com.example.inventory"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-inventory"]
+services:
+- id: "svc-inventory"
+  name: "Inventory"
+  port: 8085
+  moduleIds: ["mod-stock"]
+boundedContexts:
+- id: "bc-stock"
+  name: "Stock"
+  aggregateIds: ["agg-price-list", "agg-stock-count"]
+  entityIds: ["ent-price", "ent-count-line"]
+modules:
+- {id: "mod-stock", name: "Stock", boundedContextId: "bc-stock", main: true}
+aggregates:
+- {id: "agg-price-list", name: "PriceList", modelId: "model-price-list", dataAccess: "JPA"}
+- {id: "agg-stock-count", name: "StockCount", modelId: "model-stock-count", dataAccess: "JDBC"}
+entities:
+- {id: "ent-price", name: "Price", modelId: "model-price", parentAggregateId: "agg-price-list", isCollection: true}
+- {id: "ent-count-line", name: "CountLine", modelId: "model-count-line", parentAggregateId: "agg-stock-count", isCollection: true}
+models:
+- id: "model-price-list"
+  name: "PriceList"
+  fields:
+  - {id: "f-pl-code", name: "code", basicType: true, type: "string"}
+  - {id: "f-pl-currency", name: "currency", basicType: true, type: "string"}
+  - {id: "f-pl-prices", name: "prices", basicType: false, entityId: "ent-price", collection: true}
+- id: "model-price"
+  name: "Price"
+  fields:
+  - {id: "f-p-sku", name: "sku", basicType: true, type: "string"}
+  - {id: "f-p-from", name: "validFrom", basicType: true, type: "date"}
+  - {id: "f-p-to", name: "validTo", basicType: true, type: "date"}
+  - {id: "f-p-amount", name: "amount", basicType: true, type: "money"}
+- id: "model-stock-count"
+  name: "StockCount"
+  fields:
+  - {id: "f-sc-warehouse", name: "warehouse", basicType: true, type: "string"}
+  - {id: "f-sc-lines", name: "lines", basicType: false, entityId: "ent-count-line", collection: true}
+- id: "model-count-line"
+  name: "CountLine"
+  fields:
+  - {id: "f-cl-sku", name: "sku", basicType: true, type: "string"}
+  - {id: "f-cl-day", name: "countedOn", basicType: true, type: "date"}
+  - {id: "f-cl-qty", name: "quantity", basicType: true, type: "integer"}
+uiAdapters:
+- id: "app-backoffice"
+  name: "Backoffice"
+  title: "Backoffice"
+  menuItems:
+  - {id: "mi-prices", label: "Price lists", aggregateId: "agg-price-list"}
+  - {id: "mi-counts", label: "Stock counts", aggregateId: "agg-stock-count"}

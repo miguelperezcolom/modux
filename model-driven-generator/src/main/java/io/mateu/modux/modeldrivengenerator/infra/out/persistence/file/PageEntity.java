@@ -51,7 +51,13 @@ public record PageEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
-        String description
+        String description,
+        /**
+         * The page is drawn in Mateu's visual editor: its file under {@code specs/ui/} of the model
+         * (created by the first generation, never overwritten). The content keeps saying what the
+         * page shows and fires. None: modux draws it from the content.
+         */
+        String layoutFile
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-buttonGroups callers and stores). */
@@ -69,7 +75,7 @@ public record PageEntity(
                 listingGatewayId, toolbar, bottomBar, triggers, rules, validations, fieldConfigs,
                 wizardSteps, completionActions, listingQueryServiceId, content, crudDetailPageId,
                 crudDetailAppId, crudCreatePageId, crudCreateAppId, customCodeId, null, null,
-                null, null, null, null, null);
+                null, null, null, null, null, null);
     }
 
     /** Backward-compatible constructor (pre-customCodeId callers and stores). */

@@ -7,7 +7,7 @@ _Fecha: 2026-08-23. Autor del análisis: sesión de exploración sobre el fuente
 
 Nos gusta la **ergonomía y el lenguaje visual de Archi** (árbol de modelo + paleta por
 capas + panel de propiedades + magic connector + notación ArchiMate), pero **no su motor**
-(Eclipse RCP + SWT + GEF/Draw2D + EMF: viejo, pesado, difícil de extender). En RIU ya se
+(Eclipse RCP + SWT + GEF/Draw2D + EMF: viejo, pesado, difícil de extender). En el cliente ya se
 usa Archi, así que reproducir su UI **reduce la barrera de adopción** casi a cero.
 
 **Objetivo:** la UI de Archi, el esquema y el motor de modux.
@@ -32,7 +32,6 @@ El editor `editor/` es un web component en Lit, y ya cubre buena parte del "chro
 | Gestos de conexión        | `gestures.ts` (ya hay `archimateOptions`)            |
 | Theming                   | `theme.ts` (`MODUX_THEME`)                            |
 | Undo/redo                 | `undo.ts` + comandos                                 |
-| Tier ArchiMate (draw.io)  | `src/drawio/*` — puente XML↔DSL, solo tier estratégico|
 
 Conclusión: **no partimos de cero**. Partimos de un reskin + añadidos, no de una reescritura.
 
@@ -162,7 +161,7 @@ semántica de Archi — queremos su **chrome** sobre nuestra semántica. Por tan
 - Panel de propiedades tabbed dirigido por selección.
 - Sincronización bidireccional árbol↔lienzo↔propiedades completa.
 - Aplicar colores/notación por capa en el canvas.
-- **Objetivo:** que un usuario de Archi de RIU diga "esto se ve y se siente como Archi".
+- **Objetivo:** que un usuario habitual de Archi diga "esto se ve y se siente como Archi".
 
 ### Fase 2 — Magic connector (el valor real: menos dibujo)
 - Definir la matriz de validez **de modux** (JSON), usando `relationships.xml` como plantilla.

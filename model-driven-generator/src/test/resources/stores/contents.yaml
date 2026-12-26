@@ -1,0 +1,92 @@
+---
+# Contents (files, images, videos): a contract with a signed PDF its managers see and may share, a
+# photo anybody who reaches the vehicle sees, and a training video. Pinned by ContentsGenerationTest.
+projects:
+- id: "rental"
+  name: "Rental"
+  outputPath: "out"
+  packageName: "com.example.rental"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "SHARED_SCHEMA"
+  scope:
+    field: "branchId"
+    label: "Branch"
+    claim: "branches"
+    globalAggregateIds: ["agg-course"]
+  serviceIds: ["svc-rental"]
+deployments:
+- id: "deployment-rental"
+  environments:
+  - environment: "STAGING"
+    kubernetesContext: "kind-lab"
+    ingressDomain: "staging.example.com"
+  - environment: "PROD"
+    kubernetesContext: "prod"
+    ingressDomain: "example.com"
+    contentStores:
+    - {contentStoreId: "cs-documents", provider: "S3", mode: "PROVIDED", bucket: "acme-documents",
+       region: "fsn1", endpoint: "https://fsn1.example-objects.com", publicEndpoint: "https://fsn1.example-objects.com"}
+services:
+- {id: "svc-rental", name: "Rental", port: 8086, moduleIds: ["mod-fleet"]}
+boundedContexts:
+- id: "bc-fleet"
+  name: "Fleet"
+  aggregateIds: ["agg-vehicle", "agg-contract", "agg-course", "agg-brand"]
+  accessPolicies:
+  - {id: "ap-own-desk", name: "OwnDeskOrManager", appliesToId: "agg-contract",
+     expression: "resource.deskUser == subject.username or subject.hasRole('MANAGER')"}
+modules:
+- {id: "mod-fleet", name: "Fleet", boundedContextId: "bc-fleet", main: true}
+roles:
+- {id: "role-manager", name: "MANAGER"}
+- {id: "role-clerk", name: "CLERK"}
+- {id: "role-mechanic", name: "MECHANIC"}
+contentStores:
+- {id: "cs-documents", name: "Documents"}
+contentTypes:
+- id: "ct-signed-contract"
+  name: "Signed contract"
+  boundedContextId: "bc-fleet"
+  contentStoreId: "cs-documents"
+  accept: ["application/pdf"]
+  maxBytes: 20971520
+  access: {roleIds: ["role-manager", "role-clerk"], groups: ["audit"]}
+  sharing: {roleIds: ["role-manager"], maxDuration: "P7D", maxUses: 3}
+- {id: "ct-photo", name: "Photo", boundedContextId: "bc-fleet", accept: ["image/*"]}
+- {id: "ct-video", name: "Training video", boundedContextId: "bc-fleet", accept: ["video/*"], sharing: {}}
+aggregates:
+- {id: "agg-vehicle", name: "Vehicle", modelId: "model-vehicle", dataAccess: "JPA"}
+- {id: "agg-contract", name: "Contract", modelId: "model-contract", dataAccess: "JDBC"}
+- {id: "agg-course", name: "Course", modelId: "model-course", dataAccess: "JPA"}
+- {id: "agg-brand", name: "Brand", modelId: "model-brand", dataAccess: "JDBC"}
+models:
+- id: "model-vehicle"
+  name: "Vehicle"
+  fields:
+  - {id: "f-v-plate", name: "plate", basicType: true, type: "string", identifier: true}
+  - {id: "f-v-photo", name: "photo", basicType: true, type: "file", contentTypeId: "ct-photo"}
+- id: "model-contract"
+  name: "Contract"
+  fields:
+  - {id: "f-c-number", name: "number", basicType: true, type: "string"}
+  - {id: "f-c-desk", name: "deskUser", basicType: true, type: "string"}
+  - {id: "f-c-signed", name: "signed", basicType: true, type: "file", contentTypeId: "ct-signed-contract"}
+- id: "model-course"
+  name: "Course"
+  fields:
+  - {id: "f-o-title", name: "title", basicType: true, type: "string"}
+  - {id: "f-o-video", name: "video", basicType: true, type: "file", contentTypeId: "ct-video"}
+- id: "model-brand"
+  name: "Brand"
+  fields:
+  - {id: "f-b-name", name: "name", basicType: true, type: "string"}
+  - {id: "f-b-logo", name: "logo", basicType: true, type: "file"}
+uiAdapters:
+- id: "app-backoffice"
+  name: "Backoffice"
+  title: "Backoffice"
+  menuItems:
+  - {id: "mi-vehicles", label: "Vehicles", aggregateId: "agg-vehicle"}
+  - {id: "mi-contracts", label: "Contracts", aggregateId: "agg-contract"}
+  - {id: "mi-courses", label: "Courses", aggregateId: "agg-course"}
+  - {id: "mi-brands", label: "Brands", aggregateId: "agg-brand"}

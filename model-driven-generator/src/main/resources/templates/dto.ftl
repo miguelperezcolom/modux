@@ -30,6 +30,8 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
         String ${field.name}<#sep>,</#sep>
         </#if>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+        /** The version it was read with: an edit sends it back (optimistic locking). */
+        Long version</#if>
 ) {
 }

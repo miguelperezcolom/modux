@@ -1,0 +1,70 @@
+---
+# Explicit references and composite unique keys (X-11, X-12): a product names its warehouses by
+# fields whose names say nothing about the target (a self reference included), and a warehouse code
+# is unique per region. Pinned by ReferencesAndUniqueKeysGenerationTest.
+projects:
+- id: "catalog"
+  name: "Catalog"
+  outputPath: "out"
+  packageName: "com.example.catalog"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-catalog"]
+services:
+- id: "svc-catalog"
+  name: "Catalog"
+  port: 8086
+  moduleIds: ["mod-catalog"]
+boundedContexts:
+- id: "bc-catalog"
+  name: "Catalog"
+  aggregateIds: ["agg-warehouse", "agg-product"]
+  useCaseIds: ["uc-relocate"]
+modules:
+- {id: "mod-catalog", name: "Catalog", boundedContextId: "bc-catalog", main: true}
+aggregates:
+- id: "agg-warehouse"
+  name: "Warehouse"
+  modelId: "model-warehouse"
+  uniqueKeys:
+  - [region, code]
+- id: "agg-product"
+  name: "Product"
+  modelId: "model-product"
+  dataAccess: "JDBC"
+  uniqueKeys:
+  - [sku]
+models:
+- id: "model-warehouse"
+  name: "Warehouse"
+  fields:
+  - {id: "f-w-region", name: "region", basicType: true, type: "string"}
+  - {id: "f-w-code", name: "code", basicType: true, type: "string"}
+  - {id: "f-w-name", name: "name", basicType: true, type: "string"}
+- id: "model-product"
+  name: "Product"
+  fields:
+  - {id: "f-p-sku", name: "sku", basicType: true, type: "string"}
+  - {id: "f-p-stocked", name: "stockedAt", basicType: true, type: "string", referenceAggregateId: "agg-warehouse"}
+  - {id: "f-p-returns", name: "returnsTo", basicType: true, type: "string", referenceAggregateId: "agg-warehouse"}
+  - {id: "f-p-replaced", name: "replacedBy", basicType: true, type: "string", referenceAggregateId: "agg-product"}
+- id: "model-relocate"
+  name: "Relocate"
+  fields:
+  - {id: "f-r-product", name: "item", basicType: true, type: "string", referenceAggregateId: "agg-product"}
+  - {id: "f-r-target", name: "target", basicType: true, type: "string", referenceAggregateId: "agg-warehouse"}
+useCases:
+- id: "uc-relocate"
+  name: "Relocate"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-relocate"
+  steps:
+  - {id: "s-read", name: "Read", type: "ReadAggregate", aggregateId: "agg-product"}
+uiAdapters:
+- id: "app-backoffice"
+  name: "Backoffice"
+  title: "Backoffice"
+  menuItems:
+  - {id: "mi-warehouses", label: "Warehouses", aggregateId: "agg-warehouse"}
+  - {id: "mi-products", label: "Products", aggregateId: "agg-product"}
+  - {id: "mi-relocate", label: "Relocate", useCaseId: "uc-relocate"}

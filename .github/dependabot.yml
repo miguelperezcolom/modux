@@ -1,0 +1,43 @@
+# Weekly dependency updates (part of the secure development lifecycle:
+# doc/src/content/docs/reference/secure-development-lifecycle.md). Security updates are separate and
+# arrive as soon as an advisory is published.
+version: 2
+updates:
+  - package-ecosystem: maven
+    directories: ["/model-driven-generator", "/plugin", "/figma-maven-plugin"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      maven-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: npm
+    directories: ["/editor", "/doc"]
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      npm-minor-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: gradle
+    directory: "/intellij-plugin"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 3
+
+  # The base image of the generator's Dockerfile is pinned by digest; this keeps the digest current.
+  - package-ecosystem: docker
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+
+  - package-ecosystem: github-actions
+    directories: ["/", "/.github/actions/*"]
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]

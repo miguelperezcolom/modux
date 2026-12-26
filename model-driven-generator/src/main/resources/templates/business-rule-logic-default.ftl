@@ -6,7 +6,7 @@ import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?
 import org.springframework.stereotype.Component;
 
 /**
- * Developer-owned condition/action logic for the "${rule.name}" business rule.
+ * Developer-owned condition/action logic for the "${javaComment(rule.name)}" business rule.
  * Scaffolded once by Modux and never overwritten.
  */
 @Component
@@ -17,7 +17,7 @@ public class Default${ruleClass}Logic implements ${ruleClass}Logic {
         // TODO: return true only when ALL of the rule's conditions hold:
 <#if rule.conditions?? && rule.conditions?has_content>
 <#list rule.conditions as c>
-        //   - ${(c.expression)!''}<#if c.description?? && c.description?has_content> (${c.description})</#if>
+        //   - ${javaComment((c.expression)!'')}<#if c.description?? && c.description?has_content> (${javaComment(c.description)})</#if>
 </#list>
 </#if>
         return false;
@@ -28,7 +28,7 @@ public class Default${ruleClass}Logic implements ${ruleClass}Logic {
         // TODO: perform the rule's actions:
 <#if rule.actions?? && rule.actions?has_content>
 <#list rule.actions as a>
-        //   - ${a.type}<#if a.fieldId?? && a.fieldId?has_content> field=${a.fieldId}</#if><#if a.expression?? && a.expression?has_content> expression=${a.expression}</#if><#if a.useCaseId?? && a.useCaseId?has_content> useCase=${a.useCaseId}</#if><#if a.domainEventId?? && a.domainEventId?has_content> event=${a.domainEventId}</#if><#if a.description?? && a.description?has_content> (${a.description})</#if>
+        //   - ${javaComment(a.type)}<#if a.fieldId?? && a.fieldId?has_content> field=${javaComment(a.fieldId)}</#if><#if a.expression?? && a.expression?has_content> expression=${javaComment(a.expression)}</#if><#if a.useCaseId?? && a.useCaseId?has_content> useCase=${javaComment(a.useCaseId)}</#if><#if a.domainEventId?? && a.domainEventId?has_content> event=${javaComment(a.domainEventId)}</#if><#if a.description?? && a.description?has_content> (${javaComment(a.description)})</#if>
 </#list>
 </#if>
     }

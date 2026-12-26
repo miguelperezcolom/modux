@@ -1,0 +1,6 @@
+---
+id: svc-cuentas
+name: cuentas
+moduleIds:
+- mod-cuentas
+projectId: banca

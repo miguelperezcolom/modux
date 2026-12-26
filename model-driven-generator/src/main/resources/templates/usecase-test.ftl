@@ -29,7 +29,7 @@ import ${project.packageName}.${module.slug}.application.usecases.${step.useCase
 </#list>
 </#if>
 <#if usecase.needsStreamBridge>
-import org.springframework.cloud.stream.function.StreamBridge;
+import org.springframework.cloud.stream.function.StreamOperations;
 </#if>
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 
@@ -65,6 +65,38 @@ class ${usecase.className}UseCaseTest {
 </#if>
 </#list>
 </#if>
+<#list usecase.steps![] as step>
+<#if step.type == "ApplyModelMapping" && step.mapper?? && !declaredMocks?seq_contains(step.mapper.mapperClass + "Mapper")>
+<#assign declaredMocks = declaredMocks + [step.mapper.mapperClass + "Mapper"]>
+    // the real mapper (its rules are the model's): a bare mock would map to null
+    @org.mockito.Spy
+    ${project.packageName}.${module.slug}.application.mappers.${step.mapper.mapperClass}Mapper ${step.mapper.mapperClass?uncap_first}Mapper =
+            new ${project.packageName}.${module.slug}.application.mappers.${step.mapper.mapperClass}Mapper(<#if step.mapper.hasCustomPart!false>(source, mapped) -> mapped</#if>);
+
+</#if>
+<#if step.type == "SaveAggregate" && step.aggregate?? && (step.aggregate.invariants![])?has_content && (step.aggregateLoaded!false) && !declaredMocks?seq_contains(step.aggregate.name + "Invariants")>
+<#assign declaredMocks = declaredMocks + [step.aggregate.name + "Invariants"]>
+    @Mock
+    ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.aggregate.name}Invariants ${step.aggregate.name?uncap_first}Invariants;
+
+</#if>
+<#if step.operationCall?? && !declaredMocks?seq_contains(step.operationClass)>
+<#assign declaredMocks = declaredMocks + [step.operationClass]>
+    @Mock
+    ${project.packageName}.${module.slug}.domain.aggregates.${step.aggregate.name?lower_case}.${step.operationClass} ${step.operationClass?uncap_first};
+
+</#if>
+</#list>
+<#if usecase.usesSequences!false>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.Sequences sequences;
+
+</#if>
+<#if usecase.usesCurrentUser!false>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.CurrentUser currentUser;
+
+</#if>
 <#if usecase.steps?has_content && usecase.steps?filter(s -> s.type == "Custom")?has_content>
     @Mock
     ${usecase.className}Steps steps;
@@ -72,15 +104,63 @@ class ${usecase.className}UseCaseTest {
 </#if>
 <#if usecase.needsStreamBridge>
     @Mock
-    StreamBridge streamBridge;
+    StreamOperations streamBridge;
 
 </#if>
+<#list (usecase.steps![])?filter(s -> s.integrationClass??) as step>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.integration.${step.integrationClass}Publisher ${step.integrationClass?uncap_first}Publisher;
+
+</#list>
+<#list (usecase.steps![])?filter(s -> s.type == "CallRemoteUseCase") as step>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.remote.${step.remote.className}Client ${step.remote.var}Client;
+
+</#list>
     @InjectMocks
     ${usecase.className}UseCase useCase;
 
+<#assign reads = (usecase.steps![])?filter(s -> s.type == "ReadAggregate" && (s.idField?? || s.keyField??))>
+<#if reads?has_content>
+<#assign firstRead = reads[0]>
+    @Test
+    void rejects_an_unknown_${firstRead.aggregate.name?lower_case}() {
+        // the repository mock knows no ${javaComment(firstRead.aggregate.name)}: the use case must say so, not fail
+        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.name == (firstRead.idField!firstRead.keyField)><#if field.basicType?? && field.basicType && field.type == "integer">1<#elseif field.basicType?? && field.basicType && (field.type == "string" || field.type == "")>"1"<#elseif !(field.basicType?? && field.basicType)>"1"<#else>1L</#if><#else>null</#if><#sep>, </#sep></#list><#else>1L</#if>);
+        org.junit.jupiter.api.Assertions.assertThrows(
+                ${project.packageName}.application.BusinessRuleException.class, () -> useCase.handle(command));
+    }
+<#else>
     @Test
     void should_execute_successfully() {
         var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field>null<#sep>, </#sep></#list><#else>null</#if>);
+<#assign customs = (usecase.steps![])?filter(s -> s.type == "Custom")>
+<#assign resultStub><#if outputModel??>new ${usecase.className}Result(<#list (outputModel.fields![]) as f>null<#sep>, </#sep></#list>)</#if></#assign>
+<#if (outputModel?? || usecase.outcome??) && customs?has_content>
+        // the last custom step decides the result the later steps read
+        org.mockito.Mockito.when(steps.${customs?last.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(org.mockito.ArgumentMatchers.any()<#list (customs?last.remoteParams![])?filter(r -> r.hasResponse) as r>, org.mockito.ArgumentMatchers.any()</#list>))
+<#if usecase.outcome??>
+                .thenReturn(new ${usecase.outcome.className}(<#if outputModel??>${resultStub}<#if usecase.outcome.fields?has_content>, </#if></#if><#list usecase.outcome.fields as f>null<#sep>, </#sep></#list>));
+<#else>
+                .thenReturn(${resultStub});
+</#if>
+</#if>
         assertDoesNotThrow(() -> useCase.handle(command));
     }
+</#if>
+<#-- the model's own validations: a command that lacks a required field does not pass -->
+<#list (inputModel.fields)![] as field>
+<#if (field.validations![])?filter(v -> ["NotNull", "NotEmpty", "NotBlank"]?seq_contains(v.type))?has_content>
+<#assign component = field.name + ((field.basicType!false) || field.type!"" == "array" || field.enumId?has_content || (field.holds!false))?then("", "Id")>
+
+    @Test
+    void rejects_a_command_without_${field.name}() {
+        var command = new ${usecase.className}Command(<#list inputModel.fields as f>null<#sep>, </#sep></#list>);
+        try (var validation = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            org.junit.jupiter.api.Assertions.assertTrue(validation.getValidator().validate(command).stream()
+                    .anyMatch(v -> v.getPropertyPath().toString().equals("${component}")));
+        }
+    }
+</#if>
+</#list>
 }

@@ -128,8 +128,26 @@ Background process:
 Enable per service:
 
 ```yaml
-outboxPattern: true
+# services/svc-pedidos.yaml
+outboxEnabled: true
+outboxTableName: modux_outbox   # optional, this is the default
 ```
+
+What gets generated in the service's `-app` module:
+
+- `infra/out/outbox/Outbox` replaces `StreamOperations`, the one door every generated send goes
+  through (use cases, CRUD, sagas, integration publishers). It inserts the event instead of
+  sending it, joining the caller's transaction. A use case with a `PublishDomainEvent` step is
+  made `@Transactional`, so the aggregate and its event commit or roll back together.
+- `infra/out/outbox/OutboxRelay` sends pending rows oldest first and deletes each one once the
+  broker accepted it. Rows are taken with `FOR UPDATE SKIP LOCKED`, so several instances can relay
+  at once. Tune it with `modux.outbox.relay-delay-ms` (default 500) and `modux.outbox.batch-size`
+  (default 100).
+- The table and its sequence, in the next Flyway migration.
+
+Delivery is at-least-once: a crash between sending and deleting resends the row, which the
+consumer's inbox discards. Under the `local` profile there is no broker, so neither bean is
+active and events go to the log as before.
 
 ---
 
@@ -143,6 +161,25 @@ Domain command → ACL → External API call
 ```
 
 Configured per bounded context. Modux generates a translation layer with a `ModelMapping` for each ACL.
+
+---
+
+## Integration platform (iPaaS)
+
+Several ACLs and a workflow engine make an integration platform whose output is plain code. Each
+external system is defined once — its gateway, its models and the mappings to the canonical model —
+and that is its ACL: a stateless bounded context whose use cases speak the canonical model and
+translate to the system's.
+
+- **Synchronous**: a use case calls the ACL's use case over HTTP and waits for its answer.
+- **Asynchronous**: a domain event starts a workflow that [EventConductor](https://eventconductor.mateu.io/)
+  runs, calling the same ACL use cases with retries and compensation. The engine orchestrates; the
+  translation lives in the ACLs.
+
+`sample/patterns/ipaas` is a worked example — a reservation held at a hotel supplier synchronously,
+invoiced in an ERP and notified through a CRM asynchronously, the invoice voided when the CRM fails
+for good — that generates with no hook, with WireMock doubles of the three systems and an `e2e.sh`
+that runs both paths.
 
 ---
 
@@ -233,7 +270,7 @@ Beyond answering when called, an agent can **react**: dragging a domain or appli
 
 ## Authorization: roles and access policies
 
-Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* authorization — which rows a subject may see — bounded contexts declare **access policies** (ABAC-lite): a boolean expression over `subject.*` (token claims) and `resource.*` (row fields), e.g. `subject.hotelId == resource.hotelId`. This is the row-level security that enterprise apps otherwise hand-roll.
+Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* authorization — which rows a subject may see — bounded contexts declare **access policies** (ABAC-lite): a boolean expression over `subject.*` (token claims) and `resource.*` (row fields), e.g. `subject.branchId == resource.branchId`. This is the row-level security that enterprise apps otherwise hand-roll.
 
 ---
 
@@ -241,7 +278,7 @@ Use cases carry RBAC (`allowedRoles` / `allowedScopes`). For *data-scoped* autho
 
 - **PII**: model fields carry a `piiClassification` (`PII`, `SENSITIVE`) and an `anonymizationStrategy` (`MASK`, `HASH`, `ERASE`, `CRYPTO_SHRED` — the event-sourcing-safe one: encrypt per subject, forget by destroying the key). The linter warns when PII crosses a context boundary through a flow.
 - **Audit**: aggregates can be marked `audited` (who/what/when trail). Tip: with event sourcing, the event log *is* the audit trail.
-- **Multi-tenancy**: the project declares a `tenancyStrategy` (`NONE`, `SHARED_SCHEMA`, `SCHEMA_PER_TENANT`, `DATABASE_PER_TENANT`) so the tenant dimension is a generation concern instead of a painful retrofit.
+- **Multi-tenancy**: the project declares a `tenancyStrategy` (`NONE`, `SHARED_SCHEMA`, `SCHEMA_PER_TENANT`, `DATABASE_PER_TENANT`) so the tenant dimension is a generation concern instead of a painful retrofit. `SHARED_SCHEMA` (with the project's `scope`) is generated: a scope column on every aggregate, stamped from the caller and enforced in every read and write — see [Scopes & Row-Level Access](/manual/scopes/).
 
 ---
 
@@ -253,19 +290,25 @@ Bounded contexts declare business metrics by intent: a `measure` (`COUNT`, `SUM`
 
 ## Decisions (ADRs) and traceability
 
-Architecture decisions are first-class: a `Decision` records what was decided, why (`rationale`), its status (`PROPOSED`, `ACCEPTED`, `DEPRECATED`, `SUPERSEDED`) and its source document. Model elements link to them through `decisionIds`, so design-doc → spec traceability lives *in* the model (referentially checked) instead of in comments. `PROPOSED` decisions are the open points of the design and surface in Model health.
+Architecture decisions are first-class: a `Decision` records what was decided, why (`rationale`), its status (`PROPOSED`, `ACCEPTED`, `DEPRECATED`, `SUPERSEDED`) and its source document. Model elements link to them through `decisionIds`, so design-doc → spec traceability lives *in* the model (referentially checked) instead of in comments. `PROPOSED` decisions are the open points of the design and surface in `mvn modux:validate`'s lint.
 
 ---
 
 ## The design document, generated
 
-The HLA/design document the team receives is generated **from** the model (Organización › Design document): context and objective (`project.objective`), the ADR table, the structural view, one sequence diagram per business process, one state diagram per aggregate lifecycle (all mermaid), transversal concerns derived from the declared flags, exposed contracts, and open points. It cannot drift from the spec because it is a report of it.
+The HLA/design document the team receives is generated **from** the model (`mvn modux:hla`, which writes `HLA.generated.md`): context and objective (`project.objective`), the ADR table, the structural view, one sequence diagram per business process, one state diagram per aggregate lifecycle (all mermaid), transversal concerns derived from the declared flags, exposed contracts, and open points. It cannot drift from the spec because it is a report of it.
 
 ---
 
-## System and solutions (as-is / to-be)
+## As-is and to-be: branches of the model
 
-The store lives in its own git repo: `main` is the **system** (the as-is), each [solution](/manual/solutions/) a `solution/*` branch (a to-be proposal with its own identity, status and decisions). The editor switches between them, shows the **semantic diff** live (green = added, amber = modified, `＋n ～n −n`), and the solution's design document closes with a generated **«Qué cambia respecto al sistema»** section — the delta, justified by decisions. Approving merges the branch into main; the same change set will feed migrations (see `docs/design/system-and-solutions.md`). The discipline that keeps it honest: **what exists goes to `main`, a solution holds only its proposal** — pre-existing elements discovered mid-design are added to the system and brought in with «⟳ Actualizar del sistema» (see [the working method](/manual/solutions/#the-working-method-where-does-each-change-go)).
+The model is files in the repository, so a to-be proposal is a git branch: `main` holds the
+system as it is, a branch holds only the proposed change, and reviewing it is a pull request —
+one file per element makes `git diff` readable element by element. Decisions (ADRs) that justify
+the proposal are elements of the model and travel in the branch with it. The discipline that
+keeps it honest: **what already exists goes to `main`, a proposal branch holds only its
+proposal** — pre-existing elements discovered mid-design are added on `main` and brought in by
+merging `main` into the branch. (The design rationale is in `docs/design/ide-plugin.md` §4.8.)
 
 ---
 
@@ -289,7 +332,7 @@ A use case consumes functionality — another use case or a query service — in
 
 ## Model health (the linter)
 
-The model validates itself before any code is generated — the core payoff of being model-driven. Two layers: referential integrity (dangling ids are errors) and a semantic rule catalog (lifecycle coherence, subscription idempotency, DLQs, projection rebuild strategies, saga compensation, orphan use cases, PII exposure, human steps without roles, unclassified subdomains…). Open **Model health** in the UI for the full report. It doubles as the feedback loop for AI-authored specs: generate → lint → fix → regenerate.
+The model validates itself before any code is generated — the core payoff of being model-driven. Two layers: referential integrity (dangling ids are errors) and a semantic rule catalog (lifecycle coherence, subscription idempotency, DLQs, projection rebuild strategies, saga compensation, orphan use cases, PII exposure, human steps without roles, unclassified subdomains…). `mvn modux:validate` prints the full report and fails the build on its errors. It doubles as the feedback loop for AI-authored specs: generate → lint → fix → regenerate.
 
 ---
 

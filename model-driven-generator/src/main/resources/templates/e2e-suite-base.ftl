@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package e2e;
 
 import com.microsoft.playwright.Browser;
@@ -28,7 +29,7 @@ public abstract class BaseE2eTest {
                 .inheritIO()
                 .start();
         if (install.waitFor() != 0) {
-            throw new IllegalStateException("playwright install chromium falló — revísalo a mano");
+            throw new IllegalStateException("<#if uiEs>playwright install chromium falló — revísalo a mano<#else>playwright install chromium failed — check it by hand</#if>");
         }
         playwright = Playwright.create();
         browser = playwright.chromium().launch(new BrowserType.LaunchOptions().setHeadless(true));
@@ -42,6 +43,16 @@ public abstract class BaseE2eTest {
 
     protected Page newPage() {
         return browser.newPage();
+    }
+
+    /** A scaffold user's password: the machine's, from the system's .env (source it before running the suite). */
+    protected static String password(String variable) {
+        var value = System.getenv(variable);
+        if (value == null || value.isBlank()) {
+            throw new IllegalStateException(variable + " is not set: run the suite with the system's .env loaded"
+                    + " (set -a; . ../.env; set +a)");
+        }
+        return value;
     }
 
     /**
@@ -77,7 +88,7 @@ public abstract class BaseE2eTest {
     /**
      * Navigates to the app and logs in, landing BACK on the app path.
 <#if idp??>
-     * The model authenticates against ${idp.name}: the Mateu frontend (keycloak.js)
+     * The model authenticates against ${javaComment(idp.name)}: the Mateu frontend (keycloak.js)
      * redirects to the IdP — this waits for that redirect, logs in with the dev
      * keycloak's admin/admin and comes back to the app.
 <#else>
@@ -94,7 +105,7 @@ public abstract class BaseE2eTest {
         }
         if (page.url().contains("/realms/")) {
             page.locator("input[name='username'], #username").first().fill("admin");
-            page.locator("input[name='password'], #password").first().fill("admin");
+            page.locator("input[name='password'], #password").first().fill(password("MODUX_USER_ADMIN_PASSWORD"));
             page.locator("button[type='submit'], input[type='submit'], #kc-login").first().click();
             for (int i = 0; i < 15 && !page.url().startsWith(appUrl); i++) {
                 page.waitForTimeout(1000);

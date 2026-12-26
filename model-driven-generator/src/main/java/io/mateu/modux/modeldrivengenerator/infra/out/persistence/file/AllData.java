@@ -62,9 +62,23 @@ public record AllData(
         /** Systems outside the project's boundary, referenced by it. */
         List<ExternalSystemEntity> externalSystems,
         List<ArchimateRelationEntity> archimateRelations,
+        /** ArchiMate elements modux has no concept for (nodes, databases, topics…): documentation only. */
+        List<ArchimateElementEntity> archimateElements,
         List<UiEntity> uis,
         List<UrlEntity> urls,
-        List<InteractionEntity> interactions
+        List<InteractionEntity> interactions,
+        /** Code tables: code, description, active, sequence (and scope) in one entry each (X-03). */
+        List<CodeTableEntity> codeTables,
+        /** Kinds of content the business keeps (files, images, videos) and their rules. */
+        List<ContentTypeEntity> contentTypes,
+        /** Where contents are kept, by name; each environment says what stands behind. */
+        List<ContentStoreEntity> contentStores,
+        /** Domains the system lives in, with the DNS records no deploy creates. */
+        List<DomainEntity> domains,
+        /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
+        List<FeatureSwitchEntity> featureSwitches,
+        /** Several changes or events joined into one. */
+        List<EventAggregationEntity> eventAggregations
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -135,8 +149,15 @@ public record AllData(
         contextMapRelations = contextMapRelations != null ? contextMapRelations : List.of();
         externalSystems = externalSystems != null ? externalSystems : List.of();
         archimateRelations = archimateRelations != null ? archimateRelations : List.of();
+        archimateElements = archimateElements != null ? archimateElements : List.of();
         uis = uis != null ? uis : List.of();
         urls = urls != null ? urls : List.of();
         interactions = interactions != null ? interactions : List.of();
+        codeTables = codeTables != null ? codeTables : List.of();
+        contentTypes = contentTypes != null ? contentTypes : List.of();
+        contentStores = contentStores != null ? contentStores : List.of();
+        domains = domains != null ? domains : List.of();
+        featureSwitches = featureSwitches != null ? featureSwitches : List.of();
+        eventAggregations = eventAggregations != null ? eventAggregations : List.of();
     }
 }

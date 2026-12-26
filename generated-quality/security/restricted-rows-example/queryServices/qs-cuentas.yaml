@@ -1,0 +1,10 @@
+---
+id: qs-cuentas
+name: CuentaQueries
+boundedContextId: bc-cuentas
+operations:
+- id: qs-cuentas-list
+  name: list
+  cardinality: Page
+  outputModelId: model-cuenta
+projectId: banca

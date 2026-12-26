@@ -10,6 +10,7 @@
 
 import { nested, type Element, type ModelStore } from '../store.js';
 import { add, CommandError, type Handler, remove } from '../spec.js';
+import { t } from '../../i18n/index.js';
 
 export const READSIDE_COMMANDS: Record<string, Handler> = {
   'add-query-service': add({
@@ -18,13 +19,34 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
     init: (c) => ({ boundedContextId: c.boundedContextId, operations: [] }),
   }),
 
+  /** One question the service answers: a page of rows until it is told otherwise. */
+  /** The text search of a query looks in a field of its rows, or no longer does. */
+  'set-query-search-field': (store, { queryServiceId, id, field, on }) => {
+    const service = store.get('queryServices', String(queryServiceId));
+    if (!service) throw new CommandError(t('store.error.unknownKind', { kind: 'queryServices', id: String(queryServiceId) }));
+    store.patch('queryServices', service.id, { operations: ((service.operations ?? []) as Element[]).map((o) => {
+      if (o.id !== id) return o;
+      const { searchFields, ...rest } = o as Element & { searchFields?: { field: string }[] };
+      const others = (searchFields ?? []).filter((x) => x.field !== field);
+      const next = !on ? others : others.length === searchFields?.length || !searchFields ? [...others, { field }] : searchFields;
+      return next.length ? { ...rest, searchFields: next } : rest;
+    }) });
+  },
+
+  'add-query-operation': (store, command) => {
+    const service = store.get('queryServices', String(command.queryServiceId));
+    if (!service) throw new CommandError(t('store.error.unknownKind', { kind: 'queryServices', id: String(command.queryServiceId) }));
+    const operations = nested(service.operations), id = String(command.id);
+    if (operations.some((o) => o.id === id)) return;
+    store.patch('queryServices', service.id, { operations: [...operations, { id, name: command.name, cardinality: 'Page' }] });
+  },
+
   'remove-query-service': (store, command) => {
     const id = String(command.id);
     const consumed = store.all('useCases').some((uc) =>
       nested(uc.steps).some((step) => step.queryServiceId === id));
     if (consumed) {
-      throw new CommandError(`El query service ${id} lo consumen casos de uso;`
-        + ' quita esas llamadas primero');
+      throw new CommandError(t('store.readside.removeQueryServiceConsumed', { id }));
     }
     store.removeFromAllLists('roles', 'allowedQueryServiceIds', id);
     store.removeFromAllLists('aiAgents', 'allowedQueryServiceIds', id);
@@ -58,13 +80,13 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
       }
       if (!holder) {
         throw new CommandError(
-          `El read model ${target} no pertenece a ningún bounded context`);
+          t('store.readside.readModelWithoutContext', { id: target }));
       }
       owner = holder;
     } else {
       const context = store.get('boundedContexts', String(command.boundedContextId));
       if (!context) {
-        throw new CommandError(`Bounded context desconocido: ${command.boundedContextId}`);
+        throw new CommandError(t('store.unknown.boundedContext', { id: command.boundedContextId }));
       }
       owner = context;
       readModelId = `rm-${id.replace(/^proj-/, '')}`;
@@ -86,11 +108,77 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
       name: command.name,
       readModelId,
       mappings: [],
-      aggregateId: aggregate?.id ?? null,
-      externalUseCaseId: command.externalUseCaseId ?? null,
-      externalTableId: command.externalTableId ?? null,
+      // the names the model (ProjectionEntity, the schema) gives them — the server reads these
+      sourceAggregateId: aggregate?.id ?? null,
+      sourceExternalUseCaseId: command.externalUseCaseId ?? null,
+      sourceExternalTableId: command.externalTableId ?? null,
     });
     store.addToList('boundedContexts', owner.id, 'projectionIds', id);
+  },
+
+  /** What a subscription listens to: the event by its name, with what it carries and the topic it travels by. */
+  'set-subscription-event': (store, command) => {
+    const id = String(command.id), eventId = String(command.eventId);
+    if (!store.has('subscriptions', id)) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
+    const event = ['integrationEvents', 'domainEvents'].map((type) => store.get(type, eventId)).find(Boolean);
+    if (!event) throw new CommandError(t('store.unknown.domainEvent', { id: eventId }));
+    store.patch('subscriptions', id, {
+      eventName: event.name,
+      inputModelId: event.payloadModelId ?? event.modelId ?? null,
+      topicName: event.topicName ?? null,
+      externalTableId: null,
+    });
+  },
+
+  /** Instead of an event, the changes of a table of somebody else. */
+  'set-subscription-table': (store, command) => {
+    const id = String(command.id), tableId = String(command.tableId);
+    if (!store.has('subscriptions', id)) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
+    if (!externalTable(store, tableId)) throw new CommandError(t('store.unknown.element', { id: tableId }));
+    store.patch('subscriptions', id, { externalTableId: tableId, eventName: null, inputModelId: null, topicName: null });
+  },
+
+  /** One more of the things an aggregation joins: a table or an event. The name is what its conditions call it. */
+  'add-aggregation-source': (store, command) => {
+    const id = String(command.id), targetId = String(command.targetId);
+    const aggregation = store.get('eventAggregations', id);
+    if (!aggregation) throw new CommandError(t('store.error.unknownKind', { kind: 'eventAggregations', id }));
+    const table = externalTable(store, targetId);
+    const event = table ? undefined : ['integrationEvents', 'domainEvents'].map((type) => store.get(type, targetId)).find(Boolean);
+    if (!table && !event) throw new CommandError(t('store.unknown.element', { id: targetId }));
+    const sources = nested(aggregation.sources);
+    if (sources.some((x) => (x.externalTableId ?? x.eventId) === targetId)) return;
+    const words = String((table ?? event)!.name ?? '').split('.').pop()!.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+    const name = words.map((w, i) => (i ? w.charAt(0).toUpperCase() : w.charAt(0).toLowerCase()) + w.slice(1)).join('') || 'source';
+    let free = name;
+    for (let i = 2; sources.some((x) => x.name === free); i++) free = `${name}${i}`;
+    store.patch('eventAggregations', id, { sources: [...sources, {
+      id: `${id}-${targetId}`, name: free, ...(table ? { externalTableId: targetId } : { eventId: targetId }), ...(command.many ? { many: true } : {}) }] });
+  },
+
+  /** What it does when the event arrives. */
+  'add-subscription-action': (store, command) => {
+    const id = String(command.id), targetId = String(command.targetId);
+    const subscription = store.get('subscriptions', id);
+    if (!subscription) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
+    const kinds = [['useCases', 'CallUseCase', 'useCaseId'], ['sagas', 'StartSaga', 'sagaId'], ['projections', 'UpdateProjection', 'projectionId']] as const;
+    const kind = kinds.find(([type]) => store.has(type, targetId));
+    if (!kind) throw new CommandError(t('store.unknown.element', { id: targetId }));
+    const [type, action, field] = kind, actions = nested(subscription.actions);
+    if (actions.some((a) => a[field] === targetId)) return;
+    store.patch('subscriptions', id, { actions: [...actions, { id: `${id}-${targetId}`, name: store.get(type, targetId)!.name, type: action, [field]: targetId }] });
+  },
+
+  /** The projection reacts to an event: one handler per event. */
+  'add-projection-event': (store, command) => {
+    const id = String(command.id), eventId = String(command.eventId);
+    const projection = store.get('projections', id);
+    if (!projection) throw new CommandError(t('store.error.unknownKind', { kind: 'projections', id }));
+    const event = store.get('domainEvents', eventId);
+    if (!event) throw new CommandError(t('store.unknown.domainEvent', { id: eventId }));
+    const handlers = nested(projection.handlers);
+    if (handlers.some((h) => h.domainEventId === eventId)) return;
+    store.patch('projections', id, { handlers: [...handlers, { id: `on-${eventId}`, name: `on${event.name ?? eventId}`, type: 'Upsert', domainEventId: eventId }] });
   },
 
   'remove-projection': (store, command) => {
@@ -98,8 +186,7 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
     const updated = store.all('subscriptions').some((s) =>
       nested(s.actions).some((action) => action.projectionId === id));
     if (updated) {
-      throw new CommandError(`La proyección ${id} la actualizan subscriptions;`
-        + ' quita esas acciones primero');
+      throw new CommandError(t('store.readside.removeProjectionUpdated', { id }));
     }
     store.removeFromAllLists('boundedContexts', 'projectionIds', id);
     store.remove('projections', id);
@@ -109,11 +196,14 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
 
   'add-scheduled-trigger': add({
     type: 'scheduledTriggers',
-    parent: { type: 'boundedContexts', from: 'boundedContextId', list: 'scheduledTriggerIds' },
+    // may be born free-standing (dropped on a canvas) and nested into a context afterwards
+    parent: { type: 'boundedContexts', from: 'boundedContextId', list: 'scheduledTriggerIds', required: false },
     init: (c) => ({
-      // daily at midnight: a schedule you have to mean to keep, not one that fires every minute
-      cronExpression: c.cronExpression ?? '0 0 * * *',
-      targetUseCaseId: c.targetUseCaseId ?? null,
+      // daily at midnight — a schedule you have to mean to keep, not one that fires every minute.
+      // Six fields (seconds first): the generated @Scheduled is Spring's cron, not crontab's.
+      cronExpression: c.cronExpression ?? '0 0 0 * * *',
+      // the stored field is useCaseId (the schema's and the generator's); the command says targetUseCaseId
+      useCaseId: c.targetUseCaseId ?? null,
     }),
   }),
 
@@ -125,28 +215,42 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
   'set-scheduled-trigger-target': (store, command) => {
     const id = String(command.id);
     if (!store.has('scheduledTriggers', id)) {
-      throw new CommandError(`Disparador desconocido: ${id}`);
+      throw new CommandError(t('store.unknown.trigger', { id: id }));
     }
     const target = command.targetUseCaseId as string | undefined;
     if (target && !store.has('useCases', target)) {
-      throw new CommandError(`Caso de uso desconocido: ${target}`);
+      throw new CommandError(t('store.unknown.useCase', { id: target }));
     }
-    store.patch('scheduledTriggers', id, { targetUseCaseId: target ?? null });
+    store.patch('scheduledTriggers', id, { useCaseId: target ?? null });
+  },
+
+  /** When the trigger fires: a Spring cron (six fields, seconds first). */
+  'set-scheduled-trigger-cron': (store, command) => {
+    const id = String(command.id);
+    if (!store.has('scheduledTriggers', id)) throw new CommandError(t('store.unknown.trigger', { id: id }));
+    const cron = String(command.cronExpression ?? '').trim();
+    if (cron.split(/\s+/).length !== 6) {
+      throw new CommandError(t('store.readside.invalidCron', { cron }));
+    }
+    store.patch('scheduledTriggers', id, { cronExpression: cron });
   },
 };
+
+const externalTable = (store: ModelStore, id: string) =>
+  store.all('externalSystems').flatMap((x) => nested(x.tables)).find((x) => x.id === id);
 
 /** The aggregate a projection reads, when that is its source. Raises when no source is named. */
 function resolveSource(store: ModelStore, command: Record<string, any>): Element | undefined {
   if (command.aggregateId) {
     const aggregate = store.get('aggregates', String(command.aggregateId));
-    if (!aggregate) throw new CommandError(`Agregado desconocido: ${command.aggregateId}`);
+    if (!aggregate) throw new CommandError(t('store.unknown.aggregate', { id: command.aggregateId }));
     return aggregate;
   }
   if (command.externalUseCaseId) {
     const known = store.all('externalSystems')
       .some((x) => nested(x.useCases).some((u) => u.id === command.externalUseCaseId));
     if (!known) {
-      throw new CommandError(`Operación externa desconocida: ${command.externalUseCaseId}`);
+      throw new CommandError(t('store.unknown.externalOperation', { id: command.externalUseCaseId }));
     }
     return undefined;
   }
@@ -157,10 +261,10 @@ function resolveSource(store: ModelStore, command: Record<string, any>): Element
       .some((x) => nested(x.tables).some((t) => t.id === command.externalTableId))
       || store.all('looseElements')
         .some((e) => e.id === command.externalTableId && e.elementType === 'external-table');
-    if (!known) throw new CommandError(`Tabla externa desconocida: ${command.externalTableId}`);
+    if (!known) throw new CommandError(t('store.unknown.externalTable', { id: command.externalTableId }));
     return undefined;
   }
-  throw new CommandError('La proyección necesita una fuente: agregado, operación externa o tabla');
+  throw new CommandError(t('store.readside.projectionNeedsSource'));
 }
 
 /** Element shapes this block creates, for the schema-defaults check in tests. */

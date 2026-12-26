@@ -21,7 +21,7 @@ public class ${aggregate.name}EventCodec {
     private final Map<String, Class<?>> types = Map.ofEntries(
 <#if domainEvents?has_content>
 <#list domainEvents as ev>
-            Map.entry("${ev}Event", ${ev}Event.class)<#sep>,</#sep>
+            Map.entry("${jstr(ev)}Event", ${ev}Event.class)<#sep>,</#sep>
 </#list>
 </#if>
     );

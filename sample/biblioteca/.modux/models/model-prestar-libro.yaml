@@ -1,0 +1,5 @@
+id: model-prestar-libro
+name: PrestarLibroInput
+fields:
+- {id: f-pl-libro, name: libroId, label: Libro, basicType: true, type: string, validations: [{id: v-pl-libro, type: NotEmpty}]}
+- {id: f-pl-socio, name: socioId, label: Socio, basicType: true, type: string, validations: [{id: v-pl-socio, type: NotEmpty}]}

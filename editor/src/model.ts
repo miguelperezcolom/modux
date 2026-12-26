@@ -46,14 +46,51 @@ export interface UseCaseRef {
     applicationEventId?: string;
     externalUseCaseId?: string;
     modelMappingId?: string;
+    gatewayOperationId?: string;
+    /** CallDomainService: with `operationId`, which of its operations. */
+    domainServiceId?: string;
+    /** Which one, when there are two aggregates of the same kind. */
+    as?: string;
+    /** Custom step: what it has to do (the spec of its hook). */
+    intent?: string;
   }[];
+  /** What it must do in concrete cases: each one is a test. */
+  scenarios?: ScenarioRef[];
   /** The request/command model this use case receives. */
   inputModelId?: string;
+  /** The result model it returns. */
+  outputModelId?: string;
+  /** Answers over REST (POST /v1/{name}). */
+  exposedAsRest?: boolean;
+}
+
+/** What a scenario takes for granted or expects: one event, one aggregate or (only after) one rule that refuses it. */
+export interface ScenarioFactRef {
+  eventId?: string;
+  aggregateId?: string;
+  invariantId?: string;
+  /** Example values, by the name of the field. */
+  values?: Record<string, string>;
+}
+
+/** A use case in one concrete case: in plain words, naming the elements it talks about, or both. */
+export interface ScenarioRef {
+  id: string;
+  name?: string;
+  text?: string;
+  given?: ScenarioFactRef[];
+  /** What the use case is asked with. */
+  when?: Record<string, string>;
+  then?: ScenarioFactRef[];
+  /** What it answers. */
+  result?: Record<string, string>;
 }
 
 export interface DomainEventRef {
   id: string;
   name: string;
+  /** The model it carries. */
+  modelId?: string;
   /** Born as a machine-made stub (a CRUD lifecycle event). */
   derived?: boolean;
 }
@@ -61,16 +98,22 @@ export interface DomainEventRef {
 export interface ApplicationEventRef {
   id: string;
   name: string;
+  /** An integration event: the domain event it publishes outside, and the model it carries. */
+  sourceDomainEventId?: string;
+  payloadModelId?: string;
 }
 
 export interface DomainServiceRef {
   id: string;
   name: string;
+  operations?: OperationRef[];
 }
 
 export interface ReadModelRef {
   id: string;
   name: string;
+  /** The model with its fields. */
+  modelId?: string;
   /** The aggregate this read model is a view of (optional). */
   aggregateId?: string;
 }
@@ -92,7 +135,11 @@ export interface QueryServiceRef {
   name: string;
   /** Born as a machine-made stub (a listing's derived query service). */
   derived?: boolean;
-  operations?: { id: string; name: string }[];
+  operations?: {
+    id: string; name: string; inputModelId?: string; outputModelId?: string;
+    /** Where its text search looks: names of fields of its rows. */
+    searchFields?: { field: string; weight?: 'HIGH' | 'MEDIUM' | 'LOW' }[];
+  }[];
 }
 
 /** Use case A consumes query service B (a CallQueryService step in A). */
@@ -222,6 +269,8 @@ export interface AiAgentRef {
   name: string;
   /** Someone else's agent: it enters through MCP gateways, never touching internals. */
   external?: boolean;
+  /** The model of its structured answer: without one no process can ask it anything. */
+  outputModelId?: string;
 }
 
 /** Our MCP gateway: aggregates MCPs and exposes APIs/operations/use cases/RAGs as MCP. */
@@ -356,6 +405,10 @@ export interface ExternalUseCaseRef {
 export interface ExternalTableRef {
   id: string;
   name: string;
+  /** The database whose log its changes are captured from (CDC); without it, it is read whole every minute. */
+  changeCapture?: string;
+  /** What a row of it is. */
+  modelId?: string;
 }
 
 /** An MCP server published by an external system — a tool surface for AI agents. */
@@ -380,6 +433,8 @@ export interface ReferencedProject {
 }
 
 export interface ExternalSystemRef {
+  /** How it is called from here. */
+  gatewayId?: string;
   id: string;
   name: string;
   /** Use cases this external system offers (targets of calls from our use cases). */
@@ -503,6 +558,33 @@ export interface OperationRef {
   name: string;
   inputModelId?: string;
   outputModelId?: string;
+  /** Custom operation: what it does (the spec of its hook). */
+  intent?: string;
+  /** Its body, one step after another. */
+  steps?: OperationStepRef[];
+}
+
+/** A step of an operation. A decision or a loop holds others. */
+export interface OperationStepRef {
+  id: string;
+  name: string;
+  type?: string;
+  intent?: string;
+  aggregateId?: string;
+  operationId?: string;
+  domainEventId?: string;
+  modelMappingId?: string;
+  domainServiceId?: string;
+  /** Which one, when there are two aggregates of the same kind. */
+  as?: string;
+  fieldName?: string;
+  value?: string;
+  condition?: string;
+  collection?: string;
+  itemVar?: string;
+  then?: OperationStepRef[];
+  else?: OperationStepRef[];
+  body?: OperationStepRef[];
 }
 
 export interface AggregateRef {
@@ -571,19 +653,39 @@ export interface AggregateCallRef {
 }
 
 export interface SubscriptionActionRef {
+  id?: string;
+  name?: string;
   type: 'CallUseCase' | 'StartSaga' | 'UpdateProjection' | 'Custom' | string;
   useCaseId?: string;
   sagaId?: string;
   projectionId?: string;
+  modelMappingId?: string;
 }
 
 /** Event listener: reacts to a domain/integration event by name. */
 export interface SubscriptionRef {
   id: string;
   name: string;
+  /** The context it belongs to. */
+  boundedContextId?: string;
   eventName?: string;
   consumerGroup?: string;
+  /** What a message of it is. */
+  inputModelId?: string;
+  /** Instead of an event: a table of somebody else whose changes are captured. */
+  externalTableId?: string;
   actions?: SubscriptionActionRef[];
+}
+
+/** Several changes, or events, that are one for the business: joined by key and published once. */
+export interface EventAggregationRef {
+  id: string;
+  name: string;
+  boundedContextId?: string;
+  sources?: { id: string; name: string; externalTableId?: string; eventId?: string; many?: boolean; modelMappingId?: string }[];
+  /** What is published when it is complete, and when something changes afterwards. */
+  integrationEventId?: string;
+  changedEventId?: string;
 }
 
 /** Projects domain events — or an aggregate's whole state — into a read model. */
@@ -601,6 +703,8 @@ export interface ProjectionRef {
   sourceExternalUseCaseId?: string;
   /** Alternative source: a legacy/external system's table, polled. */
   sourceExternalTableId?: string;
+  /** From what a row of an external source is to what the read model shows. */
+  modelMappingId?: string;
 }
 
 export interface WorkflowStepRef {
@@ -616,6 +720,8 @@ export interface WorkflowStepRef {
   handoffWorkflowId?: string;
   /** HUMAN step: the role whose worklist gets the task (a step with role is human). */
   roleId?: string;
+  /** The AI agent that does the step. */
+  agentId?: string;
   /** HUMAN step: ISO-8601 duration bound (e.g. PT48H). */
   deadline?: string;
   /** Use case run to UNDO this step when the workflow compensates. */
@@ -737,6 +843,8 @@ export interface MockupRef {
 
 export interface UiPageRef {
   id: string;
+  /** Drawn in Mateu's visual editor: its file under specs/ui of the model. */
+  layoutFile?: string;
   name: string;
   type?: string;
   route?: string;
@@ -855,15 +963,48 @@ export interface NoteRef {
 }
 
 export interface ServiceRef {
+  gatewayIds?: string[];
   id: string;
   name: string;
   moduleIds?: string[];
+  /** The port it listens on (8080 when unset). */
+  port?: number;
   /** Infrastructure it leans on (drawn at the distribution level). */
   database?: string;
   outboxEnabled?: boolean;
   /** The URLs this service answers at (one or more). */
   urlIds?: string[];
 }
+
+/** A field of a model: a basic type, or a reference to exactly one other thing. */
+export interface ModelFieldRef {
+  id: string;
+  name: string;
+  type?: string;
+  contentTypeId?: string;
+  required?: boolean;
+  collection?: boolean;
+  /** The rules about its value, besides being required. */
+  validations?: { type: string; params?: string }[];
+  /** What it refers to, when it is not a basic type. */
+  ref?: { kind: 'model' | 'enum' | 'value-object' | 'entity'; id: string };
+}
+
+/** What fills one field of the target: a field of the source, transformed or not. */
+export interface MappingRuleRef {
+  id: string;
+  sourceFieldId?: string;
+  targetFieldId?: string;
+  transform?: string;
+  argument?: string;
+  /** It goes through nested models, has conditions or code: more than a panel row can say. */
+  complex?: boolean;
+}
+
+/** One DNS record a domain needs. It has no id: it is its place in the list. */
+export interface DnsRecordRef { name?: string; type?: string; value?: string; purpose?: string }
+export interface DomainRef { id: string; name: string; provider?: string; records?: DnsRecordRef[] }
+export interface UiShellRef { id: string; name: string; title?: string; url?: string; designSystem?: string; serviceIds?: string[] }
 
 /** A URL: an address the system answers at, served by services. */
 export interface UrlRef {
@@ -893,14 +1034,18 @@ export interface ModuxModel {
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
-  models?: { id: string; name: string; fields?: { id: string; name: string; type?: string }[] }[];
+  models?: { id: string; name: string; fields?: ModelFieldRef[] }[];
+  /** Kinds of content (a signed contract, a photo, a video) the `file` fields hold. */
+  contentTypes?: { id: string; name: string; boundedContextId?: string; contentStoreId?: string }[];
+  /** Where contents are kept; each environment says what is behind the name. */
+  contentStores?: { id: string; name: string }[];
   modelMappings?: {
     id: string;
     name: string;
     sourceModelId?: string;
     targetModelId?: string;
     /** Field-to-field rules, drawn as thin edges between the two fields. */
-    rules?: { id: string; sourceFieldId?: string; targetFieldId?: string }[];
+    rules?: MappingRuleRef[];
     /** The hand-written code this mapping delegates to. */
     customCodeId?: string;
   }[];
@@ -935,11 +1080,11 @@ export interface ModuxModel {
     customCodeId?: string;
   }[];
   /** Legacy sagas awaiting their fusion into workflows (the migrate button counts them). */
-  sagas?: { id: string; name: string }[];
+  sagas?: { id: string; name: string; boundedContextId?: string }[];
   /** Enumerations: data types, like models. */
-  enums?: { id: string; name: string }[];
+  enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */
-  gateways?: { id: string; name: string }[];
+  gateways?: { id: string; name: string; operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[] }[];
   /** Code boundedContexts: how each bounded context DISTRIBUTES its elements into buildable units. */
   modules?: ModuleRef[];
   /** Deployables: a service says where code boundedContexts are DEPLOYED. */
@@ -956,16 +1101,31 @@ export interface ModuxModel {
   areas?: AreaRef[];
   /** URLs on the distribution map — services declare which ones they answer at. */
   urls?: UrlRef[];
+  /** DNS domains: who serves each one, and the records it needs beyond the hosts of its URLs. */
+  domains?: DomainRef[];
+  /** The page a person opens, federating the UIs of several services. */
+  uiShells?: UiShellRef[];
+  /** Settings per level (everybody, a group, a unit, a user) that rules and forms read. */
+  featureSwitches?: { id: string; name: string; boundedContextId?: string; type?: string; defaultValue?: string }[];
+  /** Tables of codes (countries, reasons): data somebody maintains. */
+  codeTables?: { id: string; name: string; boundedContextId?: string; fields?: { id: string; name: string; type?: string }[] }[];
   relations: ContextMapRelation[];
   /** Declared human interfaces (the UI twin of an API), realized by apps and pages. */
   uis?: {
     id: string;
     name: string;
     boundedContextId?: string;
+    /** Where it is mounted: «» or «/backoffice». */
+    path?: string;
     appIds?: string[];
     pageIds?: string[];
     actorIds?: string[];
   }[];
+  /**
+   * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
+   * process…): documentation only, drawn as `am:<concept>`, generating no code.
+   */
+  archimateElements?: { id: string; name: string; concept: string; description?: string }[];
   /** Hand-drawn ArchiMate relationships between any two elements (documentation intent). */
   archimateRelations?: {
     id: string;
@@ -1031,6 +1191,7 @@ export interface ModuxModel {
   /** Domain events published directly by use cases (PublishDomainEvent steps). */
   useCaseEmissions?: EmissionRef[];
   subscriptions?: SubscriptionRef[];
+  eventAggregations?: EventAggregationRef[];
   projections?: ProjectionRef[];
   /** Element id → its description, surfaced as a node's hover tooltip. */
   descriptions?: Record<string, string>;

@@ -26,8 +26,39 @@ public record ProjectionEntity(
         String sourceExternalTableId
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /**
+         * With {@code sourceAggregateId}: the read model counts what each row of the aggregate
+         * contributes (per key, per day), updated in the transaction that saves the row (X-21).
+         */
+        CounterEntity counter,
+        /** With an external source: the mapping from what a row or an answer of it is to what the read model shows. */
+        String modelMappingId
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-modelMappingId callers and stores). */
+    public ProjectionEntity(String id, String name, String readModelId,
+                            List<ProjectionEventHandlerEntity> handlers, String rebuildStrategy,
+                            String errorHandlingStrategy, Integer maxRetries,
+                            boolean snapshotEnabled, Integer snapshotFrequency,
+                            String sourceAggregateId, String sourceExternalUseCaseId,
+                            String sourceExternalTableId, String projectId, CounterEntity counter) {
+        this(id, name, readModelId, handlers, rebuildStrategy, errorHandlingStrategy, maxRetries,
+                snapshotEnabled, snapshotFrequency, sourceAggregateId, sourceExternalUseCaseId,
+                sourceExternalTableId, projectId, counter, null);
+    }
+
+    /** Backward-compatible constructor (pre-counter callers and stores). */
+    public ProjectionEntity(String id, String name, String readModelId,
+                            List<ProjectionEventHandlerEntity> handlers, String rebuildStrategy,
+                            String errorHandlingStrategy, Integer maxRetries,
+                            boolean snapshotEnabled, Integer snapshotFrequency,
+                            String sourceAggregateId, String sourceExternalUseCaseId,
+                            String sourceExternalTableId, String projectId) {
+        this(id, name, readModelId, handlers, rebuildStrategy, errorHandlingStrategy, maxRetries,
+                snapshotEnabled, snapshotFrequency, sourceAggregateId, sourceExternalUseCaseId,
+                sourceExternalTableId, projectId, null);
+    }
 
     /** Backward-compatible constructor (pre-external-sources callers and stores). */
     public ProjectionEntity(String id, String name, String readModelId,

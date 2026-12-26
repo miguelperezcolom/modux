@@ -3,6 +3,7 @@ package io.mateu.modux.idea;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorPolicy;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
+import com.intellij.openapi.project.DumbAware;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.ui.jcef.JBCefApp;
@@ -14,8 +15,11 @@ import org.jetbrains.annotations.NotNull;
  * <p>Graphics first (see {@link #getPolicy()}), with the raw YAML still one tab away — a view is a
  * canvas, and reading it as text stays possible on purpose. The catalog itself is not offered here:
  * it is data, and opens as plain YAML.
+ *
+ * <p>{@link DumbAware}: it needs no index. Without it, a view opened while the IDE indexes showed the
+ * YAML, and got the graphical tab twice when the indexing ended.
  */
-public final class ModuxFileEditorProvider implements FileEditorProvider {
+public final class ModuxFileEditorProvider implements FileEditorProvider, DumbAware {
 
     @Override
     public boolean accept(@NotNull Project project, @NotNull VirtualFile file) {

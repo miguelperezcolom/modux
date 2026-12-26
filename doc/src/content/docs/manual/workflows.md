@@ -92,6 +92,10 @@ gestures:
 - **Supr** deletes steps, dependencies, links, roles and forms (each edge knows what
   its deletion means); **F2** renames; everything is undoable.
 
+In a view of the system, **Split** and **Join** are tools of the palette too: drop them in the box of
+the workflow and draw a line from each step to the next. For a split that takes one branch, the panel
+asks for the condition of each one, and the line shows it.
+
 ## On the context map
 
 Workflows are strategic elements too: the context map shows each one as a lilac
@@ -109,3 +113,138 @@ transitions, worklists, deadlines and compensations out. FORM and WIZARD pages a
 emit an **EventConductor form definition**, which is how a human step's `formPageId`
 becomes the form the task presents. The distribution level of the context map shows
 both engines as infrastructure the deployed services lean on.
+
+### Running them
+
+When the model has workflows, the generated system runs them on **EventConductor's
+orchestrator, as is** — a `procesos` service in `docker-compose.yml` (image
+`miguelperezcolom/orchestrator-standalone-app`, pinned to the EventConductor release modux targets,
+2.55.0 — the same release as the `io.mateu.workflow:shared` library the generated services use;
+`EC_ORCHESTRATOR_IMAGE` runs another build). Modux generates what the model says and
+mounts it:
+
+- `procesos/workflows/*.workflow.json` — the definitions, imported at start.
+- `procesos/config/application.yaml` — the topic of every event a workflow starts on or
+  waits for, and a connection to every service whose use cases its steps run.
+
+The definition is translated so it runs on its own:
+
+| In the model | In the engine |
+|---|---|
+| `triggerEvent`, a domain or an integration event — [several changes that are one](/manual/event-aggregations/), for instance (+ `triggerCondition`, a JEXL expression over the event, its payload as `data`) | A **trigger** on the event's topic; the business key is the event's id field (`reservaId`) |
+| A step with `targetUseCaseId` | An **HTTP_CALL** to the use case's REST endpoint (it gets one), as the system identity |
+| A step with a `completionEventName` and nothing to run | A **WAIT_FOR_MESSAGE** on that event, correlated by the same id |
+| `deadline` | A duration (`PT2H`) or a moment from the process data (`${fechaLimite}`) |
+| `timeoutStepId` | Where the flow goes when the step runs out of time, instead of failing |
+| `whenNotFound: END` | A 404 from the step's use case is an answer: the workflow ends there, completed |
+| `whenNotFound: <step>` | A 404 is an answer: that step runs instead (look it up; not there, create it) |
+| `compensationUseCaseId` | The use case that undoes the step when a later one fails (the process ends `COMPENSATED`) |
+| `type: TIMER` + `timer` | A **TIMER**: `timer.duration` waits from when the step starts; `timer.date` waits until a moment of the process data, moved by `offset`, at a time of day `at`, in a `zone` |
+| `forEach` | The step runs **once per element** of a list from the process data (EventConductor's multi-instance `forEach`) |
+
+The engine calls the services as the system identity: user **`system`** (**`sistema`** when the
+project's language is Spanish, see [i18n](/manual/i18n/)) with role **`SYSTEM`** — a use case a
+workflow runs lists a role named `SYSTEM` (or `SISTEMA`: the identity carries both) among its roles. Its password comes from
+`MODUX_SYSTEM_PASSWORD` (the services only create that user when it is set). Kafka
+subscriptions and scheduled triggers act as the same identity.
+
+A **business key** names the workflow and the thing the event is about — its `localizador`
+or code when the event carries one, else its id (`Prepago R5`): it is what a person reads in
+the worklist, the engine keeps it unique across workflows, and the same thing can run again
+once its last run ended (`businessKeyPolicy: allowAfterFinished`).
+
+An **exclusive split** is the engine's `CHOICE`: each branch carries its condition (a JEXL
+expression over the process variables — what a person submitted in a form among them) and
+a branch with none is the default. When no branch is taken and nothing is left to run, the
+process completes.
+
+### Waiting for a date, and doing something per element
+
+A **TIMER** step waits. Give it `timer.duration` (ISO-8601, counted from when the step starts) or
+`timer.date`, a moment from the process data, optionally moved by `offset` (may be negative), set to
+a time of day `at`, in a `zone` (an IANA zone or a template such as `${propertyZone}`). `ifPast:
+timeout` makes a moment that has already passed a timeout (follow `timeoutStepId`) instead of firing
+at once.
+
+```yaml
+steps:
+  - {id: remind, name: Remind the guest, type: TIMER,
+     timer: {date: "${depositDueDate}", offset: "-P3D", at: "09:00", zone: "${propertyZone}"}}
+  - {id: send-reminder, name: Send the reminder, targetUseCaseId: uc-send-deposit-reminder, dependsOnStepIds: [remind]}
+  - {id: due, name: Until the due date, type: TIMER, timer: {date: "${depositDueDate}"}, dependsOnStepIds: [send-reminder]}
+```
+
+A step with **`forEach`** runs once per element of `forEach.items` (a JEXL expression over the
+process variables: `installments`, `order.lines`). Each iteration is its own task, with its own
+retries and compensation, and sees its element in the variable `forEach.as` (default `item`): a use
+case input field with that name receives it, one named like a field of the element (`articulo` of each
+`lineas`) receives that field, and the others come from the process as usual.
+`mode: sequential` runs them one at a time, `maxConcurrency` caps the parallel ones, `output` names a
+variable that gets one element per item when the step completes, and `onIterationFailure`
+(`failFast`, `continue`, `compensateAll`) says what a failed iteration does.
+
+```yaml
+  - {id: charge, name: Charge each installment, targetUseCaseId: uc-charge-installment,
+     forEach: {items: installments, as: installment, mode: sequential, output: charges}}
+```
+
+### When the thing is not there
+
+A use case that acts on something it looks up (an aggregate read by its id or natural key)
+answers **404** when it is not there. Usually that is a failure. But a workflow started by an
+event about something that **may never have reached this system** — the CRS cancels a booking
+that was never projected to the frontoffice — has nothing to do, and failing after retries would
+leave an incident nobody can fix. Give that step `whenNotFound: END`:
+
+```yaml
+steps:
+  - {id: estancia, name: Anular la estancia, targetUseCaseId: uc-anular-estancia,
+     whenNotFound: END, compensationUseCaseId: uc-reactivar-estancia}
+  - {id: pms, name: Cancelar en el PMS, targetUseCaseId: uc-cancelar-en-pms, dependsOnStepIds: [estancia]}
+```
+
+The step accepts the 404 (no retries), sets `estanciaFound` (the step id + `Found`) and a
+`CHOICE` after it goes on with the steps that depend on it only when it was found; otherwise an
+`END` of its own ("nothing to do") completes the process. What the use case answers when it is
+found becomes variables as usual.
+
+**Look it up; not there, create it.** `whenNotFound` can also name another step of the workflow:
+not found, that step runs **instead** of the ones that depend on the lookup.
+
+```yaml
+steps:
+  - {id: buscar, name: Buscar el perfil, targetUseCaseId: uc-buscar-perfil-en-pms, whenNotFound: alta}
+  - {id: actualizar, name: Actualizar el perfil, targetUseCaseId: uc-actualizar-perfil-en-pms, dependsOnStepIds: [buscar]}
+  - {id: alta, name: Alta del perfil, targetUseCaseId: uc-crear-perfil-en-pms}
+```
+
+The same `CHOICE` sends `buscarFound == true` to `actualizar` and `false` to `alta` (which need
+not list the lookup in `dependsOnStepIds`). The lint refuses a `whenNotFound` that is neither
+`END` nor a step of the workflow.
+
+A lookup through a gateway rarely answers 404 itself: a search answers 200 with an empty list.
+Mark the use case `notFoundWhenEmpty: true` and an answer with nothing in it (no result, every
+field empty) becomes the 404 — «not there».
+
+### People's tasks
+
+A human step (a `roleId`) becomes a **USER_TASK**:
+
+- `assignment.candidateGroups` is its role: the task lands on the worklist of everyone with it;
+- with a `deadline` and an `escalationRoleId`, it is offered to that role too once the
+  deadline passes;
+- its `formPageId` is the form: the page's model, as an EventConductor form — what the
+  person submits becomes process variables, named as the fields.
+
+The system then also runs EventConductor's **forms app** (`formularios`, image
+`forms-standalone-app`, `EC_FORMS_IMAGE`), with the forms generated into `procesos/forms`. It
+is reached only through the gateway, at `/_forms` — the shell shows it as **Tareas** — and the
+gateway tells it who is signed in: it verifies the system's login cookie and forwards that user
+and their roles as a token (`IdentityBridge`), dropping whatever the browser sent.
+
+A reply that arrives before a wait is armed is lost (the engine does not buffer messages). When
+what is awaited happens outside the workflow, give the wait a `timeoutStepId` that **checks
+the current state** (a use case) and branch on it, rather than acting directly on the timeout.
+
+The engine's console answers at http://localhost:8105 (user `admin`, password
+`EC_ADMIN_PASSWORD`): every process, its steps, its variables and its history.

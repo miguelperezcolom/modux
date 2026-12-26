@@ -49,4 +49,9 @@ public interface ModelStore {
 
     /** Re-read the catalog from the underlying persistence, discarding transient state. */
     void reload();
+
+    /** From here until {@link #endDerived()} the store also holds what is derived from the model, only in memory. */
+    default void beginDerived() {}
+
+    default void endDerived() {}
 }

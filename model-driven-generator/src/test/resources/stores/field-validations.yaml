@@ -1,0 +1,73 @@
+---
+# Field validations beyond required (X-13): length, pattern, range, sign, digits, e-mail and a
+# cross-field comparison, generated into the domain (400) and the forms (jakarta annotations Mateu
+# reads). Pinned by FieldValidationsGenerationTest.
+projects:
+- id: "shop"
+  name: "Shop"
+  outputPath: "out"
+  packageName: "com.example.shop"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-shop"]
+services:
+- id: "svc-shop"
+  name: "Shop"
+  port: 8089
+  moduleIds: ["mod-shop"]
+boundedContexts:
+- id: "bc-shop"
+  name: "Shop"
+  aggregateIds: ["agg-offer"]
+  useCaseIds: ["uc-quote"]
+modules:
+- {id: "mod-shop", name: "Shop", boundedContextId: "bc-shop", main: true}
+aggregates:
+- {id: "agg-offer", name: "Offer", modelId: "model-offer"}
+models:
+- id: "model-offer"
+  name: "Offer"
+  fields:
+  - id: "f-o-code"
+    name: "code"
+    basicType: true
+    type: "string"
+    validations:
+    - {id: "v-o-code-req", type: "NotEmpty"}
+    - {id: "v-o-code-size", type: "Size", params: "max=10"}
+    - {id: "v-o-code-pat", type: "Pattern", params: "[A-Z0-9-]+"}
+  - id: "f-o-price"
+    name: "price"
+    basicType: true
+    type: "money"
+    validations:
+    - {id: "v-o-price-min", type: "DecimalMin", params: "0.01"}
+    - {id: "v-o-price-dig", type: "Digits", params: "integer=7,fraction=2"}
+  - id: "f-o-stock"
+    name: "stock"
+    basicType: true
+    type: "integer"
+    validations:
+    - {id: "v-o-stock-min", type: "Min", params: "0"}
+    - {id: "v-o-stock-max", type: "Max", params: "9999"}
+  - {id: "f-o-contact", name: "contact", basicType: true, type: "string", validations: [{id: "v-o-contact", type: "Email"}]}
+  - {id: "f-o-from", name: "validFrom", basicType: true, type: "date"}
+  - {id: "f-o-to", name: "validTo", basicType: true, type: "date"}
+  validations:
+  - {id: "v-o-dates", condition: "validTo >= validFrom", fieldIds: "f-o-from,f-o-to", message: "The offer ends after it starts"}
+- id: "model-quote"
+  name: "Quote"
+  fields:
+  - {id: "f-q-units", name: "units", basicType: true, type: "integer", validations: [{id: "v-q-units", type: "Positive"}]}
+  - {id: "f-q-ref", name: "reference", basicType: true, type: "string", validations: [{id: "v-q-ref", type: "Size", params: "2..20"}]}
+useCases:
+- id: "uc-quote"
+  name: "Quote"
+  exposedAsUi: true
+  inputModelId: "model-quote"
+uiAdapters:
+- id: "app-shop"
+  name: "Shop"
+  title: "Shop"
+  menuItems:
+  - {id: "mi-offers", label: "Offers", aggregateId: "agg-offer"}
+  - {id: "mi-quote", label: "Quote", useCaseId: "uc-quote"}

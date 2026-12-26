@@ -12,6 +12,8 @@
  */
 
 import type { Element } from './store.js';
+import { slug } from '../ids.js';
+import { t } from '../i18n/index.js';
 
 const cap = (value: unknown) => {
   const text = String(value ?? '');
@@ -79,13 +81,13 @@ export function crudUseCases(aggregate: Element): Element[] {
       name: `delete${nameCap}`,
       type: 'Custom',
       aggregateId: aggregate.id,
-      description: `Elimina el agregado ${nameCap}`,
+      intent: t('store.default.deleteAggregateDescription', { name: nameCap }),
     }, publishStep(events[2])]),
   ];
 }
 
 const useCase = (id: string, name: string, inputModelId: unknown, steps: Element[]): Element => ({
-  id, name, transactional: true, inputModelId: inputModelId ?? null, steps,
+  id, name, inputModelId: inputModelId ?? null, steps,
 });
 
 // ---- the listing query ------------------------------------------------------
@@ -102,12 +104,12 @@ export const listingQuery = (aggregate: Element, boundedContextId: string): Elem
   id: listingQueryId(aggregate.id),
   name: `${cap(aggregate.name)}Queries`,
   boundedContextId,
-  description: `Listado canónico del agregado ${aggregate.name}.`,
+  description: t('store.default.queriesDescription', { name: aggregate.name }),
   operations: [{
     id: listOperationId(aggregate.id),
     name: 'list',
-    description: `Listado paginado de ${aggregate.name}`,
-    responseModelId: aggregate.modelId ?? null,
+    description: t('store.default.listDescription', { name: aggregate.name }),
+    outputModelId: aggregate.modelId ?? null,
     cardinality: 'Page',
   }],
 });
@@ -124,7 +126,9 @@ export function crudApi(aggregate: Element, boundedContextId: string): Element {
   const ids = crudUseCaseIds(aggregate.id);
   const apiId = crudApiId(aggregate.id);
   const model = aggregate.modelId ?? null;
-  const base = `/${aggregate.id}`;
+  // the path is public contract: it reads after the aggregate's NAME, not its id (a palette-minted
+  // id is a timestamp). Mirrored in CrudApi.java.
+  const base = `/${slug(String(aggregate.name ?? '')) || aggregate.id}`;
   const nameCap = cap(aggregate.name);
   const create = operation(`${apiId}-create`, `Crear${nameCap}`, 'POST', base,
     boundedContextId, { targetUseCaseId: ids[0], requestModelId: model, responseModelId: model });
@@ -140,11 +144,11 @@ export function crudApi(aggregate: Element, boundedContextId: string): Element {
   return {
     id: apiId,
     name: `${nameCap}API`,
-    description: `CRUD del agregado ${aggregate.name}.`,
+    description: t('store.default.crudApiDescription', { name: aggregate.name }),
     operations: [create, update, remove, list],
     implementedByBoundedContextIds: [boundedContextId],
     operationImplementations: [0, 1, 2].map((i) => ({
-      apiOperationId: [create, update, remove][i].id,
+      operationId: [create, update, remove][i].id,
       boundedContextId,
       useCaseId: ids[i],
     })),

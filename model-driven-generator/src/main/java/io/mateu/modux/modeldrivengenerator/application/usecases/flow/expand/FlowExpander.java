@@ -78,7 +78,7 @@ public class FlowExpander {
                         "act-" + base, "updateProjection", SubscriptionActionType.UpdateProjection,
                         null, null, projId, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, readModel, projection, subscription, null, null);
     }
@@ -102,7 +102,7 @@ public class FlowExpander {
         var rules = mappingRules(flow.getInputMappings(), base);
         var modelMapping = new ModelMappingEntity(
                 mappingId, eventName + "To" + capitalize(useCaseName),
-                modelId, ctx.targetUseCaseInputModelId(), true, rules);
+                modelId, ctx.targetUseCaseInputModelId(), false, rules);
 
         var subscription = new SubscriptionEntity(
                 "sub-" + base, ctx.targetBoundedContextName() + eventName,
@@ -112,7 +112,7 @@ public class FlowExpander {
                         "act-" + base, lowerFirst(useCaseName), SubscriptionActionType.CallUseCase,
                         flow.getTargetUseCaseId(), null, null, mappingId)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, modelMapping, null);
     }
@@ -149,9 +149,11 @@ public class FlowExpander {
 
         // skeleton saga triggered by the event with one placeholder step; the author fills in the
         // real steps and compensations (it is generated as an EventConductor workflow definition)
+        // (one that names the use case it goes to starts with it, and is a workflow the engine runs)
+        var target = flow.getTargetUseCaseId() == null || flow.getTargetUseCaseId().isBlank() ? null : flow.getTargetUseCaseId();
         var firstStep = new SagaStepEntity(
-                "step-" + base, "process", SagaStepType.Custom,
-                null, null, null, null, null, null, null, null);
+                "step-" + base, target == null ? "process" : flow.getName().name(), target == null ? SagaStepType.Custom : SagaStepType.CallUseCase,
+                null, null, null, null, null, null, target, null);
         var saga = new SagaEntity(
                 sagaId, flow.getName().name() + "Saga",
                 null, null, List.of(eventId), List.of(firstStep),
@@ -165,7 +167,7 @@ public class FlowExpander {
                         "act-" + base, "start" + flow.getName().name(), SubscriptionActionType.StartSaga,
                         null, sagaId, null, null)),
                 null, null, null, null, null, null,
-                true, "id", null);
+                true, null, null);
 
         return new FlowExpansion(domainEvent, payloadModel, integrationEvent, null, null, subscription, null, saga);
     }
@@ -173,7 +175,12 @@ public class FlowExpander {
     // --- shared building blocks ---
 
     private String topicOf(Flow flow, FlowExpansionContext ctx) {
-        return kebab(ctx.projectName()) + "." + kebab(ctx.sourceServiceName()) + "." + kebab(flow.getTriggerEvent());
+        return topicOf(ctx.projectName(), ctx.sourceServiceName(), flow.getTriggerEvent());
+    }
+
+    /** The topic an event travels on: {@code project.service.event}, in kebab case (the one name everyone uses). */
+    public static String topicOf(String projectName, String serviceName, String eventName) {
+        return kebab(projectName) + "." + kebab(serviceName) + "." + kebab(eventName);
     }
 
     private ModelEntity payloadModel(Flow flow, FlowExpansionContext ctx, String modelId, String eventName) {
@@ -245,18 +252,28 @@ public class FlowExpander {
         if (s == null || s.isBlank()) {
             return s;
         }
+        // camelCase splits before each capital; anything that is not a letter or a digit (a space
+        // in "Reservas Integradas") separates too — a Kafka topic only allows [a-zA-Z0-9._-]
         var sb = new StringBuilder();
         for (int i = 0; i < s.length(); i++) {
             char c = s.charAt(i);
             if (Character.isUpperCase(c)) {
-                if (i > 0) {
+                // a word starts at a capital after a lower case letter or a digit ("reservaCreada"),
+                // or at the last capital of an acronym followed by a lower case ("CRSBooking"):
+                // an acronym itself stays whole ("CRS PMS" -> crs-pms, not c-r-s-p-m-s)
+                var prev = i > 0 ? s.charAt(i - 1) : ' ';
+                var next = i + 1 < s.length() ? s.charAt(i + 1) : ' ';
+                if (i > 0 && (Character.isLowerCase(prev) || Character.isDigit(prev)
+                        || (Character.isUpperCase(prev) && Character.isLowerCase(next)))) {
                     sb.append('-');
                 }
                 sb.append(Character.toLowerCase(c));
-            } else {
+            } else if (Character.isLetterOrDigit(c)) {
                 sb.append(c);
+            } else {
+                sb.append('-');
             }
         }
-        return sb.toString();
+        return sb.toString().replaceAll("-{2,}", "-").replaceAll("^-|-$", "");
     }
 }

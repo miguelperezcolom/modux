@@ -61,7 +61,7 @@ const legacyProject = () => ({
     { id: 'rel-b', sourceBoundedContextId: 'bc-2', targetBoundedContextId: 'bc-3', type: 'CUSTOMER_SUPPLIER' },
   ],
   externalSystems: [{ id: 'ext-pms', name: 'PMS', protocol: 'DATABASE' }],
-  tracingProvider: 'OTLP',
+  tracingProvider: 'OpenTelemetry',
   dockerRegistry: 'docker.io/acme',
   tenancyStrategy: 'NONE',
 });
@@ -95,7 +95,7 @@ describe('hoisting the elements that used to live inside the project', () => {
 
     const deployment = store.get('deployments', deploymentIdFor('booking'));
     expect(moved.deployments).toBe(1);
-    expect(deployment).toMatchObject({ tracingProvider: 'OTLP', dockerRegistry: 'docker.io/acme' });
+    expect(deployment).toMatchObject({ tracingProvider: 'OpenTelemetry', dockerRegistry: 'docker.io/acme' });
     // ids are unique across the whole model, so the deployment cannot reuse the project's
     expect(deployment?.id).not.toBe('booking');
     expect(store.get('projects', 'booking')?.tracingProvider).toBeUndefined();

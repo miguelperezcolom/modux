@@ -86,7 +86,6 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEn
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowStepEntity;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.MediaType;
-import org.springframework.web.bind.annotation.CrossOrigin;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
@@ -116,7 +115,6 @@ import java.util.Optional;
  */
 @RestController
 @RequestMapping("/modux/editor")
-@CrossOrigin
 @RequiredArgsConstructor
 public class EditorApiController {
 
@@ -495,10 +493,27 @@ public class EditorApiController {
         return Map.of("version", currentVersion());
     }
 
+    /**
+     * The fingerprint is taken over each element AS STORED (its YAML), not over the in-memory
+     * object: an element we just wrote and the same element read back from its file must count
+     * as equal (an empty list is written as nothing and read back as null), or the store watcher
+     * re-reading our own write would look like an external change to every open editor.
+     */
     private String currentVersion() {
         var elements = repository.allElements();
-        var hash = elements.stream().mapToInt(Objects::hashCode).sum() * 31 + elements.size();
+        var hash = elements.stream().mapToInt(EditorApiController::storedHash).sum() * 31 + elements.size();
         return Integer.toHexString(hash);
+    }
+
+    private static final com.fasterxml.jackson.dataformat.yaml.YAMLMapper STORED =
+            io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
+
+    private static int storedHash(Object element) {
+        try {
+            return element.getClass().getName().hashCode() * 31 + STORED.writeValueAsString(element).hashCode();
+        } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
+            return Objects.hashCode(element);
+        }
     }
 
     // The server used to push its fingerprint over SSE so clients never polled. There is no
@@ -1147,12 +1162,8 @@ public class EditorApiController {
             case "ui-app" -> repository.findById(command.id(), UiAdapterEntity.class)
                     .ifPresent(a -> repository.save(a.toBuilder().name(command.name()).build()));
             case "aggregate" -> repository.findById(command.id(), AggregateEntity.class)
-                    .ifPresent(a -> repository.save(new AggregateEntity(
-                            a.id(), command.name(), a.modelId(), a.persistenceType(), a.idType(),
-                            a.tableName(), a.tableSchema(), a.optimisticLockingEnabled(),
-                            a.eventSourcingEnabled(), a.snapshotFrequency(), a.operations(),
-                            a.invariants(), a.valueObjectIds(), a.lifecycle(), a.audited(),
-                            a.decisionIds(), null)));
+                    // a copy, not a positional rebuild: that one dropped title, description, editable…
+                    .ifPresent(a -> repository.save(a.toBuilder().name(command.name()).build()));
             case "entity" -> repository.findById(command.id(), EntityEntity.class)
                     .ifPresent(e -> repository.save(new EntityEntity(
                             e.id(), command.name(), e.modelId(), e.parentAggregateId(), e.isCollection(),
@@ -1198,7 +1209,7 @@ public class EditorApiController {
                         .map(x -> withTables(x, x.tables().stream()
                                 .map(t -> t.id().equals(command.id())
                                         ? new ExternalSystemTableEntity(
-                                                t.id(), command.name(), t.description())
+                                                t.id(), command.name(), t.description(), t.changeCapture(), t.modelId())
                                         : t)
                                 .toList()))
                         .toList());
@@ -1216,6 +1227,10 @@ public class EditorApiController {
             }
             case "actor" -> repository.findById(command.id(), RoleEntity.class)
                     .ifPresent(r -> repository.save(r.withName(command.name())));
+            case "notification" -> repository.findById(command.id(), NotificationEntity.class)
+                    .ifPresent(n -> repository.save(new NotificationEntity(n.id(), command.name(),
+                            n.ownerBoundedContextId(), n.eventId(), n.channels(), n.recipientRoleIds(),
+                            n.recipientExpression(), n.subject(), n.body(), n.projectId(), n.description())));
             case "external-system" -> {
                 var project = projects.owningProject();
                 projects.replaceExternalSystems(projects.externalSystems().stream()
@@ -1255,25 +1270,15 @@ public class EditorApiController {
                                     : s)
                             .toList())));
             case "use-case" -> repository.findById(command.id(), UseCaseEntity.class)
-                    .ifPresent(uc -> repository.save(new UseCaseEntity(
-                            uc.id(), command.name(), uc.exposedAsRest(), uc.exposedAsGrpc(),
-                            uc.exposedAsMcp(), uc.exposedAsAsync(), uc.exposedAsUi(),
-                            uc.inputModelId(), uc.outputModelId(), uc.steps(),
-                            uc.allowedRoles(), uc.allowedScopes(), uc.apiVersion(),
-                            uc.mcpDescription(), uc.restHttpMethod(), uc.restPath(),
-                            uc.asyncRetryCount(), uc.asyncDeadLetterQueue(), uc.asyncOrderingKey(),
-                            uc.asyncTopicName(), uc.asyncConsumerGroup(), uc.cacheable(),
-                            uc.cacheTtlSeconds(), uc.timeoutMs(), uc.transactionBoundary(),
-                            uc.idempotencyEnabled(), uc.idempotencyKeyField(), uc.rateLimitEnabled(),
-                            uc.rateLimitRequestsPerSecond(), uc.grpcServiceName(), uc.grpcMethodName(),
-                            uc.decisionIds(), uc.policy(), null)));
+                    .ifPresent(uc -> repository.save(uc.toBuilder().name(command.name()).build()));
             case "external-use-case" -> {
                 var project = projects.owningProject();
                 projects.replaceExternalSystems(projects.externalSystems().stream()
                         .map(x -> withUseCases(x, x.useCases().stream()
                                 .map(u -> u.id().equals(command.id())
                                         ? new ExternalSystemUseCaseEntity(
-                                                u.id(), command.name(), u.description())
+                                                u.id(), command.name(), u.description(),
+                                                u.inputModelId(), u.outputModelId(), u.path())
                                         : u)
                                 .toList()))
                         .toList());
@@ -1732,10 +1737,23 @@ public class EditorApiController {
                 st.type() == io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.CallUseCase
                         && target.id().equals(st.useCaseId()));
         if (alreadyThere) return;
-        steps.add(new UseCaseStepEntity("step-call-" + target.id(), "call" + capitalize(target.name()),
+        // a call brings what the decision needs: it goes before the first custom step (or the first
+        // publication), so its answer is at hand for the logic — appended only when there is neither
+        var at = callInsertionIndex(steps);
+        steps.add(at, new UseCaseStepEntity("step-call-" + target.id(), "call" + capitalize(target.name()),
                 io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.CallUseCase,
                 null, null, null, null, null, target.id(), null, null, null, null, null));
         repository.save(withSteps(source, steps));
+    }
+
+    static int callInsertionIndex(List<UseCaseStepEntity> steps) {
+        for (var type : List.of(io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.Custom,
+                io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.PublishDomainEvent)) {
+            for (int i = 0; i < steps.size(); i++) {
+                if (steps.get(i).type() == type) return i;
+            }
+        }
+        return steps.size();
     }
 
     private void removeUseCaseCall(EditorCommand command) {
@@ -2510,7 +2528,8 @@ public class EditorApiController {
                         "Unknown external use case: " + command.targetId()));
         var steps = new ArrayList<>(source.steps() == null ? List.of() : source.steps());
         if (steps.stream().anyMatch(st -> target.id().equals(st.externalUseCaseId()))) return;
-        steps.add(new UseCaseStepEntity("step-ext-" + target.id(), "call" + capitalize(target.name()),
+        // like a call to one of ours: before the logic that reads its answer
+        steps.add(callInsertionIndex(steps), new UseCaseStepEntity("step-ext-" + target.id(), "call" + capitalize(target.name()),
                 io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType.CallExternalUseCase,
                 null, null, null, null, null, null, null, null, null, null, null, target.id()));
         repository.save(withSteps(source, steps));
@@ -2669,24 +2688,14 @@ public class EditorApiController {
 
     /** Record copy with only operations replaced — every other field preserved verbatim. */
     static AggregateEntity withOperations(AggregateEntity a, List<OperationEntity> operations) {
-        return new AggregateEntity(
-                a.id(), a.name(), a.modelId(), a.persistenceType(), a.idType(),
-                a.tableName(), a.tableSchema(), a.optimisticLockingEnabled(),
-                a.eventSourcingEnabled(), a.snapshotFrequency(), operations,
-                a.invariants(), a.valueObjectIds(), a.lifecycle(), a.audited(), a.decisionIds(), null);
+        // a copy, not a positional rebuild: that one silently dropped every field added later (title…)
+        return a.toBuilder().operations(operations).build();
     }
 
     /** Record copy with only steps replaced — every other field preserved verbatim. */
     static UseCaseEntity withSteps(UseCaseEntity uc, List<UseCaseStepEntity> steps) {
-        return new UseCaseEntity(
-                uc.id(), uc.name(), uc.exposedAsRest(), uc.exposedAsGrpc(), uc.exposedAsMcp(),
-                uc.exposedAsAsync(), uc.exposedAsUi(), uc.inputModelId(), uc.outputModelId(), steps,
-                uc.allowedRoles(), uc.allowedScopes(), uc.apiVersion(), uc.mcpDescription(),
-                uc.restHttpMethod(), uc.restPath(), uc.asyncRetryCount(), uc.asyncDeadLetterQueue(),
-                uc.asyncOrderingKey(), uc.asyncTopicName(), uc.asyncConsumerGroup(), uc.cacheable(),
-                uc.cacheTtlSeconds(), uc.timeoutMs(), uc.transactionBoundary(), uc.idempotencyEnabled(),
-                uc.idempotencyKeyField(), uc.rateLimitEnabled(), uc.rateLimitRequestsPerSecond(),
-                uc.grpcServiceName(), uc.grpcMethodName(), uc.decisionIds(), uc.policy(), null);
+        // a copy, not a positional rebuild: that one silently dropped every field added later (title…)
+        return uc.toBuilder().steps(steps).build();
     }
 
     /**

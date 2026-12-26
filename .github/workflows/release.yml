@@ -1,0 +1,149 @@
+# Publica una versión al empujar un tag vX.Y.Z.
+#
+# Sin secretos crea igualmente la release de GitHub con sus binarios. Cada canal se activa al
+# configurar los suyos en Settings → Secrets and variables → Actions:
+#   Maven Central:         CENTRAL_USERNAME, CENTRAL_TOKEN, GPG_PRIVATE_KEY, GPG_PASSPHRASE
+#   JetBrains Marketplace: JETBRAINS_TOKEN
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+# Read-only by default; the release job grants itself contents: write (it creates the GitHub Release).
+permissions:
+  contents: read
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write       # create the GitHub Release and attach its files
+      id-token: write       # SLSA build provenance: the job's OIDC identity
+      attestations: write   # store the provenance attestations on GitHub
+    timeout-minutes: 45
+    env:
+      VERSION: ${{ github.ref_name }}
+      PUBLISH_CENTRAL: ${{ secrets.CENTRAL_TOKEN != '' && secrets.GPG_PRIVATE_KEY != '' }}
+      PUBLISH_MARKETPLACE: ${{ secrets.JETBRAINS_TOKEN != '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+
+      - uses: ./.github/actions/maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+
+      - name: El tag coincide con las versiones del repositorio
+        run: |
+          expected="${VERSION#v}"
+          for pom in model-driven-generator/pom.xml plugin/pom.xml; do
+            actual=$(mvn -q -f "$pom" help:evaluate -Dexpression=project.version -DforceStdout)
+            [ "$actual" = "$expected" ] || { echo "::error::$pom está en $actual y el tag dice $expected"; exit 1; }
+          done
+          grep -q "^version = \"$expected\"" intellij-plugin/build.gradle.kts \
+            || { echo "::error::intellij-plugin/build.gradle.kts no está en $expected"; exit 1; }
+
+      - name: Editor
+        working-directory: editor
+        run: |
+          npm ci
+          npm run copy
+
+      - name: Generador y plugin de Maven (con tests)
+        run: |
+          mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml install
+          mvn -B -Dgpg.skip=true -f plugin/pom.xml install
+
+      # the committed gradle-wrapper.jar must match one of Gradle's published checksums before it runs
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Plugin de IntelliJ
+        working-directory: intellij-plugin
+        run: ./gradlew --no-daemon buildPlugin
+
+      - name: Release de GitHub
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$VERSION" > /dev/null 2>&1; then
+            gh release upload "$VERSION" intellij-plugin/build/distributions/*.zip --clobber
+          else
+            gh release create "$VERSION" intellij-plugin/build/distributions/*.zip --title "$VERSION" --generate-notes
+          fi
+
+      # Un canal sin secretos no se publica, pero eso no puede pasar en silencio (0.6.8 no llegó a
+      # Central ni al Marketplace y el run salió verde): aviso en el run, en su resumen y en la release.
+      - name: Canales que no se publican
+        if: env.PUBLISH_CENTRAL != 'true' || env.PUBLISH_MARKETPLACE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          missing=""
+          if [ "$PUBLISH_CENTRAL" != "true" ]; then
+            msg="Maven Central NO se publica: faltan los secretos CENTRAL_TOKEN y/o GPG_PRIVATE_KEY (y CENTRAL_USERNAME, GPG_PASSPHRASE). modux-maven-plugin $VERSION no se podrá descargar."
+            echo "::warning title=Maven Central sin publicar::$msg"
+            echo "- ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            missing="$missing\n- Not published to Maven Central: install the Maven plugin from the sources (see the Installation guide)."
+          fi
+          if [ "$PUBLISH_MARKETPLACE" != "true" ]; then
+            msg="JetBrains Marketplace NO se publica: falta el secreto JETBRAINS_TOKEN. El Marketplace sigue sirviendo la versión anterior del plugin de IntelliJ."
+            echo "::warning title=JetBrains Marketplace sin publicar::$msg"
+            echo "- ⚠️ $msg" >> "$GITHUB_STEP_SUMMARY"
+            missing="$missing\n- Not published to the JetBrains Marketplace: install the IntelliJ plugin from the zip attached here."
+          fi
+          # que quien llegue a la release lo vea también
+          notes="$(gh release view "$VERSION" --json body --jq .body)"
+          printf '%s\n\n### Channels\n%b\n' "$notes" "$missing" | gh release edit "$VERSION" --notes-file -
+
+      - name: Maven Central
+        if: env.PUBLISH_CENTRAL == 'true'
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: |
+          mvn -B -DskipTests -f model-driven-generator/pom.xml deploy
+          mvn -B -DskipTests -f plugin/pom.xml deploy
+
+      - name: JetBrains Marketplace
+        if: env.PUBLISH_MARKETPLACE == 'true'
+        working-directory: intellij-plugin
+        env:
+          JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
+        run: ./gradlew --no-daemon publishPlugin
+
+      # Supply chain (secure development lifecycle): what was released, and proof of where it was built.
+      # Last on purpose — after Central and the Marketplace, so the jars attested are the ones deployed.
+      - name: SBOM del generador y del plugin de Maven (CycloneDX)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for pom in model-driven-generator/pom.xml plugin/pom.xml; do
+            mvn -B -ntp -f "$pom" org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeBom -DoutputFormat=json -DincludeTestScope=false
+          done
+          cp model-driven-generator/target/bom.json "$RUNNER_TEMP/modux-generator-${VERSION#v}.cdx.json"
+          cp plugin/target/bom.json "$RUNNER_TEMP/modux-maven-plugin-${VERSION#v}.cdx.json"
+          gh release upload "$VERSION" "$RUNNER_TEMP"/modux-*.cdx.json --clobber
+
+      - name: Procedencia del build (SLSA)
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: |
+            model-driven-generator/target/*.jar
+            plugin/target/*.jar
+            intellij-plugin/build/distributions/*.zip

@@ -4,22 +4,38 @@
  * `modux-canvas`. NOT wired to the store — handcrafted geometry on purpose.
  */
 import type { Scene } from '../scene.js';
+import { t, type MessageKey } from '../i18n/index.js';
+import { ARCHIMATE_CONCEPTS, archimateKind } from './archimate-concepts.js';
 
 /** ArchiMate-ish pastel fills, mapped to modux concept groups (the "layers"). */
 export const LAYER = {
-  context:      { fill: '#F5DEAA', stroke: '#C9A85E', name: 'Estratégico' },
-  domain:       { fill: '#B5FFFF', stroke: '#5AA9A9', name: 'Dominio' },
-  event:        { fill: '#FFE3B5', stroke: '#D69A3E', name: 'Eventos' },
-  behavior:     { fill: '#FFFFB5', stroke: '#C9C05E', name: 'Comportamiento' },
-  orchestration:{ fill: '#EDE9FE', stroke: '#7C3AED', name: 'Orquestación' },
-  api:          { fill: '#E0E7FF', stroke: '#4F46E5', name: 'Integración' },
-  external:     { fill: '#F1F5F9', stroke: '#64748B', name: 'Externo' },
-  ai:           { fill: '#F3E8FF', stroke: '#9333EA', name: 'IA' },
-  ui:           { fill: '#CCFBF1', stroke: '#0D9488', name: 'UI' },
-  tech:         { fill: '#DCFCE7', stroke: '#16A34A', name: 'Módulos' },
-} as const;
+  context:      { fill: '#F5DEAA', stroke: '#C9A85E', nameKey: 'archi.layer.context' },
+  domain:       { fill: '#B5FFFF', stroke: '#5AA9A9', nameKey: 'archi.layer.domain' },
+  event:        { fill: '#FFE3B5', stroke: '#D69A3E', nameKey: 'archi.layer.event' },
+  behavior:     { fill: '#FFFFB5', stroke: '#C9C05E', nameKey: 'archi.layer.behavior' },
+  orchestration:{ fill: '#EDE9FE', stroke: '#7C3AED', nameKey: 'archi.layer.orchestration' },
+  api:          { fill: '#E0E7FF', stroke: '#4F46E5', nameKey: 'archi.layer.api' },
+  external:     { fill: '#F1F5F9', stroke: '#64748B', nameKey: 'archi.layer.external' },
+  ai:           { fill: '#F3E8FF', stroke: '#9333EA', nameKey: 'archi.layer.ai' },
+  ui:           { fill: '#CCFBF1', stroke: '#0D9488', nameKey: 'archi.layer.ui' },
+  tech:         { fill: '#DCFCE7', stroke: '#16A34A', nameKey: 'archi.layer.tech' },
+  // ArchiMate elements with no modux concept, in Archi's own layer colours.
+  'am-business':       { fill: '#FFFFB5', stroke: '#B2B27E', nameKey: 'archi.layer.am.business' },
+  'am-application':    { fill: '#B5FFFF', stroke: '#7EB2B2', nameKey: 'archi.layer.am.application' },
+  'am-technology':     { fill: '#C9E7B7', stroke: '#8CA180', nameKey: 'archi.layer.am.technology' },
+  'am-physical':       { fill: '#C9E7B7', stroke: '#8CA180', nameKey: 'archi.layer.am.physical' },
+  'am-motivation':     { fill: '#CCCCFF', stroke: '#8E8EB2', nameKey: 'archi.layer.am.motivation' },
+  'am-strategy':       { fill: '#F5DEAA', stroke: '#AB9B76', nameKey: 'archi.layer.am.strategy' },
+  'am-implementation': { fill: '#FFE0E0', stroke: '#B29C9C', nameKey: 'archi.layer.am.implementation' },
+  'am-other':          { fill: '#FBB875', stroke: '#AF8051', nameKey: 'archi.layer.am.other' },
+} as const satisfies Record<string, { fill: string; stroke: string; nameKey: MessageKey }>;
 
 export type LayerKey = keyof typeof LAYER;
+
+/** The display name of a layer, in the current language. */
+export function layerName(key: LayerKey): string {
+  return t(LAYER[key].nameKey);
+}
 
 /** One row of the model tree (left panel). Mirrors the scene node ids. */
 export interface TreeNode {
@@ -56,7 +72,7 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   'value-object': 'value-object', invariant: 'shield', 'read-model': 'readmodel', policy: 'usecase',
   event: 'am-event', usecase: 'am-function', person: 'am-actor', service: 'am-service',
   // High-level constructs (reuse existing glyphs).
-  workflow: 'process', 'workflow-step': 'gear', 'etl-flow': 'flow',
+  workflow: 'process', 'workflow-step': 'gear', 'workflow-split': 'fork', 'workflow-join': 'join', 'use-case-step': 'gear', 'operation-step': 'gear', 'model-field': 'field', 'gateway-operation': 'gear', 'external-table': 'am-object', 'model-mapping': 'flow', 'etl-flow': 'flow',
   api: 'interface', 'api-operation': 'gear', 'proxy-api': 'interface', 'integration-event': 'event',
   'external-system': 'component', 'identity-provider': 'key',
   'ai-agent': 'robot', 'mcp-gateway': 'plug', rag: 'lens',
@@ -66,8 +82,14 @@ export const ARCHIMATE_SYMBOL: Record<string, string> = {
   module: 'gear', bff: 'interface', acl: 'am-acl', 'api-gateway': 'am-gateway',
   adapter: 'plug', saga: 'process', projector: 'readmodel', scheduler: 'clock',
   // Catalog-only kinds: no palette tool (they are reached from the catalog tree), but a view can show them.
-  'query-service': 'am-service', model: 'am-object', system: 'am-component',
-  gateway: 'am-gateway', subscription: 'plug', notification: 'am-event', process: 'process',
+  'query-service': 'am-service', 'query-operation': 'lens', model: 'am-object', system: 'am-component',
+  enum: 'am-object', 'code-table': 'am-object', 'feature-switch': 'gear', document: 'am-object', transformation: 'flow', 'custom-code': 'gear',
+  ui: 'interface', 'ui-shell': 'am-component', mockup: 'interface', 'button-group': 'field',
+  url: 'interface', 'dns-domain': 'am-deployment',
+  'content-type': 'am-object', 'content-store': 'am-deployment',
+  gateway: 'am-gateway', subscription: 'plug', 'event-aggregation': 'flow', notification: 'am-event', process: 'process',
+  // ArchiMate elements with no modux concept: `am:<Concept>` → its type icon.
+  ...Object.fromEntries(ARCHIMATE_CONCEPTS.map((c) => [archimateKind(c.concept), c.symbol])),
 };
 
 const N = (

@@ -3,7 +3,7 @@
 # PATRÓN DIDÁCTICO: ACL (Anti-Corruption Layer) sobre un PMS legacy
 # ============================================================================
 # Un ACL es una capa de TRADUCCIÓN entre tu modelo y un sistema externo
-# cuyo modelo no debe contaminar el tuyo. El PMS legacy (Oracle) guarda
+# cuyo modelo no debe contaminar el tuyo. El PMS legacy guarda
 # reservas con columnas crípticas (codRes, fecEnt "ddMMyyyy"…); el núcleo
 # `reservas` habla de localizador, nombreHuesped y fechaEntrada.
 #
@@ -38,7 +38,7 @@ projects:
   # El sistema externo: `tables` es el esquema sondeable, `useCases` lo que ofrece.
   externalSystems:
   - id: "pms-legacy"
-    name: "PMS legacy (Oracle)"
+    name: "PMS legacy"
     description: "PMS heredado, autoritativo durante la convivencia. Su tabla RESERVAS usa columnas crípticas: el ACL las traduce en ambos sentidos."
     protocol: "DATABASE"
     direction: "BOTH"

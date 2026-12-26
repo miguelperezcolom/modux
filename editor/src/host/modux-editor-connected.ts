@@ -5,6 +5,7 @@ import type { EditorLayout } from '../scene.js';
 import type { ModuxEditor } from '../modux-editor.js';
 import { MODUX_THEME } from '../theme.js';
 import '../modux-editor.js';
+import { LanguageController, t } from '../i18n/index.js';
 
 /**
  * REST-connected host wrapper. Use this element when embedding the editor in
@@ -16,6 +17,50 @@ import '../modux-editor.js';
 export class ModuxEditorConnected extends LitElement {
   /** Base URL of the editor API. */
   @property() base = '/modux/editor';
+  /**
+   * The server's editor-API session token (sent as `X-Modux-Token`). Leave unset and the component
+   * asks `${base}/session` for it — the server answers only same-origin pages and the origins it
+   * allows, so a foreign page cannot obtain it.
+   */
+  @property() token?: string;
+
+  private _tokenPromise?: Promise<string | undefined>;
+
+  private sessionToken(): Promise<string | undefined> {
+    if (this.token) return Promise.resolve(this.token);
+    const given = operatorToken();
+    if (given) return Promise.resolve(given);
+    this._tokenPromise ??= fetch(`${this.base}/session`)
+      .then(async (r) => {
+        if (r.ok) return ((await r.json()) as { token?: string }).token;
+        // a server reachable beyond loopback never hands its token out: the operator gave it to
+        // the people who use it, and they enter it once per tab
+        if (r.status === 404) return askForOperatorToken();
+        return undefined;
+      })
+      .catch(() => undefined)
+      .then((t) => {
+        if (!t) this._tokenPromise = undefined; // retry on the next call
+        return t;
+      });
+    return this._tokenPromise;
+  }
+
+  /** fetch() against the editor API, carrying the session token. */
+  private async api(path: string, init: RequestInit = {}): Promise<Response> {
+    const token = await this.sessionToken();
+    const headers = new Headers(init.headers);
+    if (token) headers.set('X-Modux-Token', token);
+    const response = await fetch(`${this.base}${path}`, { ...init, headers });
+    if (response.status === 401 && !this.token) {
+      // a mistyped or rotated token: forget it, so the next call asks again
+      try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* no storage */ }
+      this._tokenPromise = undefined;
+    }
+    return response;
+  }
+
+  readonly _i18n = new LanguageController(this, { root: true });
 
   @state() private _model: ModuxModel | null = null;
   @state() private _layout: EditorLayout = {};
@@ -155,7 +200,7 @@ export class ModuxEditorConnected extends LitElement {
 
   private async pollVersion(): Promise<void> {
     try {
-      const res = await fetch(`${this.base}/version`);
+      const res = await this.api('/version');
       if (!res.ok) return;
       await this.onVersionSignal((await res.json()).version);
     } catch {
@@ -180,7 +225,7 @@ export class ModuxEditorConnected extends LitElement {
       this._writes--;
       if (this._writes === 0) {
         try {
-          const res = await fetch(`${this.base}/version`);
+          const res = await this.api('/version');
           if (res.ok) this._lastVersion = (await res.json()).version;
         } catch {
           /* transient — the next signal will sort it out */
@@ -209,7 +254,7 @@ export class ModuxEditorConnected extends LitElement {
       // describes valid inverses, so it is discarded rather than misapplied.
       (this.renderRoot.querySelector('modux-editor') as ModuxEditor | null)?.clearHistory();
       this.showToast(
-        'El modelo ha cambiado fuera de este editor: recargado (historial de deshacer reiniciado)',
+        t('hosts.connected.reloadedExternally'),
         'info',
       );
     }
@@ -218,9 +263,9 @@ export class ModuxEditorConnected extends LitElement {
   async reload(): Promise<void> {
     try {
       const [modelRes, layoutRes, versionRes] = await Promise.all([
-        fetch(`${this.base}/model`),
-        fetch(`${this.base}/layout`),
-        fetch(`${this.base}/version`),
+        this.api('/model'),
+        this.api('/layout'),
+        this.api('/version'),
       ]);
       if (!modelRes.ok) throw new Error(`GET ${this.base}/model → ${modelRes.status}`);
       this._model = await modelRes.json();
@@ -250,14 +295,14 @@ export class ModuxEditorConnected extends LitElement {
   private async postCommand(command: unknown): Promise<void> {
     await this.trackWrite(async () => {
       try {
-        const res = await fetch(`${this.base}/commands`, {
+        const res = await this.api('/commands', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(command),
         });
         if (!res.ok) {
           // Rejections arrive as 400 + {message}; anything else gets a generic line.
-          let message = `El servidor rechazó el comando (${res.status})`;
+          let message = t('hosts.connected.commandRejected', { status: res.status });
           try {
             const body = await res.json();
             if (body?.message) message = body.message;
@@ -268,7 +313,7 @@ export class ModuxEditorConnected extends LitElement {
           return;
         }
         // The server is the source of truth: re-read the projection.
-        const modelRes = await fetch(`${this.base}/model`);
+        const modelRes = await this.api('/model');
         if (modelRes.ok) this._model = await modelRes.json();
       } catch (err) {
         this.showToast(String(err));
@@ -283,7 +328,7 @@ export class ModuxEditorConnected extends LitElement {
     this._layoutTimer = window.setTimeout(() => {
       this._layoutDirty = false;
       void this.trackWrite(() =>
-        fetch(`${this.base}/layout`, {
+        this.api('/layout', {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this._layout),
@@ -297,7 +342,7 @@ export class ModuxEditorConnected extends LitElement {
       return html`<div class="status error">modux editor: ${this._error}</div>`;
     }
     if (!this._model) {
-      return html`<div class="status">Cargando el modelo…</div>`;
+      return html`<div class="status">${t('hosts.loadingModel')}</div>`;
     }
     return html`
       <modux-editor
@@ -326,5 +371,38 @@ export class ModuxEditorConnected extends LitElement {
 declare global {
   interface HTMLElementTagNameMap {
     'modux-editor-connected': ModuxEditorConnected;
+  }
+}
+
+const TOKEN_KEY = 'modux-editor-token';
+
+/**
+ * The token an operator handed out, for a server that does not serve /session: opened with
+ * `#token=…` (a fragment never reaches the server or its logs) or entered earlier in this tab.
+ */
+function operatorToken(): string | undefined {
+  try {
+    const m = /(?:^#|&)token=([^&]+)/.exec(globalThis.location?.hash ?? '');
+    if (m) {
+      const token = decodeURIComponent(m[1]);
+      sessionStorage.setItem(TOKEN_KEY, token);
+      // out of the address bar (and of the history), now that the tab keeps it
+      history.replaceState(null, '', location.pathname + location.search);
+      return token;
+    }
+    return sessionStorage.getItem(TOKEN_KEY) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function askForOperatorToken(): string | undefined {
+  try {
+    const token = globalThis.prompt?.('Editor token (ask whoever runs this modux server):')?.trim();
+    if (!token) return undefined;
+    sessionStorage.setItem(TOKEN_KEY, token);
+    return token;
+  } catch {
+    return undefined;
   }
 }

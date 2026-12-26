@@ -1,0 +1,16 @@
+# gitleaks configuration for generated projects: the default rules, and one allow-list entry, with its
+# reason. Used by Modux's CI on the examples and copied into each generated project.
+title = "modux generated project"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Not secrets"
+paths = [
+  # SHA-256 hashes of the generated files (the two-zone manifest): they look like API keys
+  '''(^|/)\.modux/generated-manifest\.json$''',
+  # build output
+  '''(^|/)target/''',
+  '''(^|/)node_modules/''',
+]

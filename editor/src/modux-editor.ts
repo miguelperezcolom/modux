@@ -1,15 +1,18 @@
 import { LitElement, html, css, type PropertyValues } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
-import type { ModuxModel, ContextMapRelationType } from './model.js';
+import type { ModuxModel, ContextMapRelationType, SubdomainType } from './model.js';
 import { normalizeViewLayout, resolveOverlaps as declump } from './scene.js';
 import type { DiagramLayout, EditorLayout, Point, Scene, SceneNode, ViewLayout } from './scene.js';
 import type { ModuxCommand } from './commands.js';
 import { MODUX_THEME } from './theme.js';
-import { contextMapScene, distributionScene, ownershipIndex, rollupOwnershipIndex } from './views/context-map.js';
+import {
+  contextMapScene, distributionScene, ownershipIndex, rollupOwnershipIndex, stageDataModelIds, withoutOffStageDataModels,
+} from './views/context-map.js';
 import { aggregatesScene } from './views/aggregates.js';
 import { flowsScene } from './views/flows.js';
 import { processesScene } from './views/processes.js';
 import { eventstormingScene } from './views/eventstorming.js';
+import { RENAMEABLE_KINDS } from './renameable.js';
 import { workflowsScene } from './views/workflows.js';
 import { uiScene, parseMenuNodeId } from './views/ui.js';
 import { mappingsScene } from './views/mappings.js';
@@ -18,16 +21,18 @@ import type { UiMenuEntryRef, UiComponentNodeRef } from './model.js';
 import { autoLayout } from './autolayout.js';
 import { routeEdgesAroundNodes } from './edge-routing.js';
 import { semanticLayout, semanticPartitions } from './semantic-layout.js';
+import { layoutableNodes, needsInitialLayout } from './initial-layout.js';
 import { derivedElementIds, hideDerived, markDerived } from './derived.js';
 import './modux-canvas.js';
 import './modux-tilt.js';
 import './modux-explorer.js';
 import { inverseOf, type UndoHost } from './undo.js';
 import { applyConnectionGesture, archimateOptions, performDeleteGesture, type GestureHost } from './gestures.js';
-import { PALETTE_GROUPS, PALETTE_NEW } from './palette-defs.js';
+import { PALETTE_GROUPS, PALETTE_NEW, paletteGroupLabel, paletteLabel, paletteShortLabel } from './palette-defs.js';
 import { coordinateFrom, repoNameOf } from './project-reference.js';
 import { slug } from './ids.js';
 import { SYMBOLS } from './modux-canvas.js';
+import { LanguageController, t, type MessageKey } from './i18n/index.js';
 
 /** Strategic context-mapping patterns: abbreviation (as drawn) + full name. */
 const RELATION_META: Record<ContextMapRelationType, { abbr: string; name: string }> = {
@@ -160,22 +165,44 @@ function normalizeActivation(id: string, kind: string): { elementType: string; i
   }
 }
 
-/** Spanish labels for the drawer's element-type header; unknown types fall back to humanizeKey. */
-const ELEMENT_TYPE_LABELS: Record<string, string> = {
-  boundedContext: 'Contexto', aggregate: 'Agregado', entity: 'Entidad',
-  'value-object': 'Value object', 'use-case': 'Caso de uso', field: 'Campo',
-  flow: 'Flow', process: 'Proceso', workflow: 'Workflow', 'domain-event': 'Evento de dominio',
-  subscription: 'Suscripción', projection: 'Proyección', 'read-model': 'Read model',
-  'ui-adapter': 'Adaptador UI', page: 'Página', service: 'Servicio', 'query-service': 'Query service',
-  actor: 'Actor', 'scheduled-trigger': 'Disparador programado', 'workflow-gateway': 'Gateway',
-  model: 'Modelo', mapping: 'Mapping', component: 'Componente', 'external-system': 'Sistema externo',
-  module: 'Módulo', 'custom-code': 'Código a medida', 'ai-agent': 'Agente IA', rag: 'RAG',
-  'mcp-gateway': 'Pasarela MCP', 'identity-provider': 'Proveedor de identidad',
+/** Message keys of the drawer's element-type header; unknown types fall back to humanizeKey. */
+const ELEMENT_TYPE_LABELS: Record<string, MessageKey> = {
+  boundedContext: 'editor.elementType.context',
+  aggregate: 'editor.elementType.aggregate',
+  entity: 'editor.elementType.entity',
+  'value-object': 'editor.elementType.valueObject',
+  'use-case': 'editor.elementType.useCase',
+  field: 'editor.elementType.field',
+  flow: 'editor.elementType.flow',
+  process: 'editor.elementType.process',
+  workflow: 'editor.elementType.workflow',
+  'domain-event': 'editor.elementType.domainEvent',
+  subscription: 'editor.elementType.subscription',
+  projection: 'editor.elementType.projection',
+  'read-model': 'editor.elementType.readModel',
+  'ui-adapter': 'editor.elementType.uiAdapter',
+  page: 'editor.elementType.page',
+  service: 'editor.elementType.service',
+  'query-service': 'editor.elementType.queryService',
+  actor: 'editor.elementType.actor',
+  'scheduled-trigger': 'editor.elementType.scheduledTrigger',
+  'workflow-gateway': 'editor.elementType.workflowGateway',
+  model: 'editor.elementType.model',
+  mapping: 'editor.elementType.mapping',
+  component: 'editor.elementType.component',
+  'external-system': 'editor.elementType.externalSystem',
+  module: 'editor.elementType.module',
+  'custom-code': 'editor.elementType.customCode',
+  'ai-agent': 'editor.elementType.aiAgent',
+  rag: 'editor.elementType.rag',
+  'mcp-gateway': 'editor.elementType.mcpGateway',
+  'identity-provider': 'editor.elementType.identityProvider',
 };
 
-/** «Contexto» for a known elementType, else a spaced-out version of the raw key. */
+/** The translated caption for a known elementType, else a spaced-out version of the raw key. */
 function drawerTypeLabel(type: string): string {
-  return ELEMENT_TYPE_LABELS[type] ?? humanizeKey(type);
+  const key = ELEMENT_TYPE_LABELS[type];
+  return key ? t(key) : humanizeKey(type);
 }
 
 /**
@@ -183,13 +210,6 @@ function drawerTypeLabel(type: string): string {
  * is renamed by its own command and is handled apart. Both the canvas rename and the drawer rename
  * gate on this — a kind not here has no rename affordance rather than a command that no-ops.
  */
-const RENAMEABLE_KINDS = new Set([
-  'note', 'area', 'ui', 'page', 'ui-app', 'url', 'boundedContext', 'system', 'cdc', 'aggregate', 'entity',
-  'value-object', 'operation', 'process-step', 'workflow', 'workflow-step', 'domain-event',
-  'read-model', 'domain-service', 'query-service', 'use-case', 'external-use-case',
-  'external-table', 'mcp-server', 'mcp-gateway', 'application-event', 'integration-event', 'external-system',
-  'actor', 'ai-agent', 'rag', 'api', 'proxy-api', 'api-operation',
-]);
 
 /** camelCase / kebab-case / snake_case → «Palabras legibles» for a field label. */
 function humanizeKey(key: string): string {
@@ -220,6 +240,8 @@ function activationForStep(
  */
 @customElement('modux-editor')
 export class ModuxEditor extends LitElement {
+  readonly _i18n = new LanguageController(this, { root: true });
+
   @property({ attribute: false }) model: ModuxModel = {
     boundedContexts: [],
     externalSystems: [],
@@ -1000,8 +1022,17 @@ export class ModuxEditor extends LitElement {
     return normalizeViewLayout(this.layout[this.layoutKey(view)]);
   }
 
+  /** The active curated view's members, or null on the base sheet (the whole model). */
+  private activeViewMemberIds(): string[] | null {
+    if (!this._activeViewId) return null;
+    return (this.model.views ?? []).find((v) => v.id === this._activeViewId)?.memberIds ?? null;
+  }
+
   private writeViewLayout(view: ViewId, next: ViewLayout): void {
-    this.layout = { ...this.layout, [this.layoutKey(view)]: next };
+    const key = this.layoutKey(view);
+    // The base sheet never draws data models: refs an older layout kept for them go on this write.
+    if (key === 'base') next = withoutOffStageDataModels(this.model, next);
+    this.layout = { ...this.layout, [key]: next };
     this.emit('layout-changed', { layout: this.layout });
   }
 
@@ -1052,6 +1083,32 @@ export class ModuxEditor extends LitElement {
       this.migrateLevelLayouts();
       this.migrateNestedGeometry();
     }
+  }
+
+  /** Sheets already offered an initial layout (key + view + lens), so it runs once each. */
+  private readonly _initialLayoutTried = new Set<string>();
+
+  protected updated(changed: PropertyValues): void {
+    if (['model', 'layout', '_view', '_activeViewId', '_canvasMode', '_yugo', '_tilt'].some((p) => changed.has(p))) {
+      this.maybeInitialLayout();
+    }
+  }
+
+  /**
+   * A view nobody ever placed (a model written from a spec carries no geometry) opens
+   * arranged by ELK instead of on its per-view template — no overlapping boxes, orthogonal
+   * lines, crossings minimised. Once per sheet; a sheet with any stored position is the
+   * author's and stays as it is.
+   */
+  private maybeInitialLayout(): void {
+    if (this._yugo || this._tilt) return;
+    const view = this._view;
+    const tried = `${this.layoutKey(view)}|${view}|${this._canvasMode}`;
+    if (this._initialLayoutTried.has(tried)) return;
+    const scene = this.sceneFor(view);
+    if (!scene.nodes.length) return; // the model may not have arrived yet: try again later
+    this._initialLayoutTried.add(tried);
+    if (needsInitialLayout(scene, this.viewLayout(view))) void this.runAutoLayout({ initial: true });
   }
 
   /**
@@ -1592,16 +1649,16 @@ export class ModuxEditor extends LitElement {
         : (this.model.boundedContexts.find((mo) => mo.id === this._selectedId)?.id ?? null);
     if (!apiId && !homeExternalId && !homeBoundedContextId) {
       this.emit('modux-notice', {
-        message:
-          'Selecciona la API destino, o el sistema externo o contexto que la publicará, antes de importar',
+        message: t('editor.importApi.selectTarget'),
       });
       return;
     }
     const target = apiId ? ` -Dmodux.apiId=${apiId}` : '';
     this.emit('modux-notice', {
       kind: 'info',
-      message: `Importar un contrato es un paso de build: mvn modux:import-api`
-        + ` -Dmodux.filePath=${file.name}${target}`,
+      message: t('editor.importApi.buildStep', {
+        command: `mvn modux:import-api -Dmodux.filePath=${file.name}${target}`,
+      }),
     });
   }
 
@@ -1866,8 +1923,8 @@ export class ModuxEditor extends LitElement {
         options: [
           {
             id: 'invert-connection',
-            label: '⇄ Invertir sentido',
-            hint: 'Intercambia origen y destino y vuelve a ofrecer los tipos',
+            label: t('editor.connect.invert'),
+            hint: t('editor.connect.invertHint'),
             apply: () => {
               this._connectPicker = null;
               this.applyConnection(targetId, sourceId, x, y, connectKind);
@@ -1959,6 +2016,24 @@ export class ModuxEditor extends LitElement {
     return (this.model.apis ?? []).find((a) => a.operations.some((o) => o.id === operationId));
   }
 
+  /** The quick gesture for a context's subdomain: its badge cycles CORE → SUPPORTING → GENERIC (undoable). */
+  private onBadgeClicked(e: CustomEvent): void {
+    const { id, kind } = e.detail as { id: string; kind: string };
+    if (kind !== 'boundedContext') return;
+    const ctx = this.model.boundedContexts.find((m) => m.id === id);
+    if (!ctx) return;
+    const order: SubdomainType[] = ['CORE', 'SUPPORTING', 'GENERIC'];
+    const next = order[(order.indexOf(ctx.subdomainType ?? 'GENERIC') + 1) % order.length];
+    this.command({ kind: 'set-subdomain-type', id, subdomainType: next });
+  }
+
+  private renameAfterCreate(id: string): void {
+    void this.updateComplete.then(() => {
+      const canvas = this.renderRoot.querySelector('modux-canvas') as (HTMLElement & { beginRename?: (id: string) => void }) | null;
+      canvas?.beginRename?.(id);
+    });
+  }
+
   private onNodeRenamed(e: CustomEvent): void {
     const { id, kind, name } = e.detail;
     this.renameElement(id, kind, name);
@@ -2018,8 +2093,8 @@ export class ModuxEditor extends LitElement {
       <label
         class="${opts.child ? 'child' : ''} ${opts.implicit && !members.has(id) ? 'implicit' : ''}"
         title=${opts.implicit && !members.has(id)
-          ? 'Ya se ve por su contenedor; márcalo para que sea miembro explícito'
-          : 'Miembro de la vista — desmarcar lo quita de la vista, NO del proyecto'}
+          ? t('editor.viewTree.implicitHint')
+          : t('editor.viewTree.memberHint')}
       >
         <input
           type="checkbox"
@@ -2033,9 +2108,9 @@ export class ModuxEditor extends LitElement {
       rows.length ? html`<h4>${title}</h4>${rows}` : '';
     return html`
       <aside class="view-tree" @pointerdown=${(e: Event) => e.stopPropagation()}>
-        <div class="tree-title">Vista: ${view.name}</div>
+        <div class="tree-title">${t('editor.viewTree.title', { name: view.name })}</div>
         ${group(
-          'Contextos',
+          t('editor.group.contexts'),
           this.model.boundedContexts.flatMap((m) => [
             row(m.id, m.name),
             ...(this.model.aggregates ?? [])
@@ -2044,17 +2119,17 @@ export class ModuxEditor extends LitElement {
           ]),
         )}
         ${group(
-          'Sistemas externos',
+          t('editor.group.externalSystems'),
           this.model.externalSystems.map((x) => row(x.id, x.name)),
         )}
-        ${group('APIs', (this.model.apis ?? []).map((a) => row(a.id, a.name)))}
-        ${group('Actores', (this.model.actors ?? []).map((a) => row(a.id, a.name)))}
-        ${group('Agentes IA', (this.model.aiAgents ?? []).map((a) => row(a.id, a.name)))}
-        ${group('Gateways MCP', (this.model.mcpGateways ?? []).map((g) => row(g.id, g.name)))}
-        ${group('RAGs', (this.model.rags ?? []).map((r) => row(r.id, r.name)))}
-        ${group('Flows', this.model.flows.map((f) => row(f.id, f.name)))}
-        ${group('Procesos', (this.model.processes ?? []).map((p) => row(p.id, p.name)))}
-        ${group('Workflows', (this.model.workflows ?? []).map((w) => row(w.id, w.name)))}
+        ${group(t('editor.group.apis'), (this.model.apis ?? []).map((a) => row(a.id, a.name)))}
+        ${group(t('editor.group.actors'), (this.model.actors ?? []).map((a) => row(a.id, a.name)))}
+        ${group(t('editor.group.aiAgents'), (this.model.aiAgents ?? []).map((a) => row(a.id, a.name)))}
+        ${group(t('editor.group.mcpGateways'), (this.model.mcpGateways ?? []).map((g) => row(g.id, g.name)))}
+        ${group(t('editor.group.rags'), (this.model.rags ?? []).map((r) => row(r.id, r.name)))}
+        ${group(t('editor.group.flows'), this.model.flows.map((f) => row(f.id, f.name)))}
+        ${group(t('editor.group.processes'), (this.model.processes ?? []).map((p) => row(p.id, p.name)))}
+        ${group(t('editor.group.workflows'), (this.model.workflows ?? []).map((w) => row(w.id, w.name)))}
       </aside>
     `;
   }
@@ -2114,6 +2189,7 @@ export class ModuxEditor extends LitElement {
         case 'page':
         case 'ui-app':
         case 'cdc':
+        case 'model':
           members.add(id);
           break;
         case 'menu-item':
@@ -2235,7 +2311,8 @@ export class ModuxEditor extends LitElement {
       entities,
       // Owned value objects ride with their aggregate; a free-standing one enters as a view member.
       valueObjects: (this.model.valueObjects ?? []).filter((v) => aggregateIds.has(v.aggregateId) || members.has(v.id)),
-      models: (this.model.models ?? []).filter((dm) => scopedModelIds.has(dm.id)),
+      // A data model the user made a member (dropped it on the view) rides in as such.
+      models: (this.model.models ?? []).filter((dm) => scopedModelIds.has(dm.id) || members.has(dm.id)),
       aggregateReferences: (this.model.aggregateReferences ?? []).filter(
         (r) => aggregateIds.has(r.sourceAggregateId) && aggregateIds.has(r.targetAggregateId),
       ),
@@ -2296,10 +2373,10 @@ export class ModuxEditor extends LitElement {
     const next: 'intent' | 'fact' = effective === 'intent' ? 'fact' : 'intent';
     return [{
       id: 'toggle-nature',
-      label: next === 'fact' ? '◆ Marcar como hecho (real)' : '◇ Marcar como intención (boceto)',
+      label: next === 'fact' ? t('editor.nature.markFact') : t('editor.nature.markIntent'),
       hint: next === 'fact'
-        ? 'Cuenta como acoplamiento real: genera y sube por roll-up'
-        : 'Boceto sin peso en el código; se confirma cuando un hecho de abajo la realice',
+        ? t('editor.nature.markFactHint')
+        : t('editor.nature.markIntentHint'),
       apply: () => this.command({ kind: 'set-archimate-relation-nature', id: rel.id, nature: next }),
     }];
   }
@@ -2337,8 +2414,8 @@ export class ModuxEditor extends LitElement {
           options: [
             {
               id: 'invert-direction',
-              label: '↔ Invertir sentido',
-              hint: 'Intercambia origen y destino de la relación',
+              label: t('editor.relation.invert'),
+              hint: t('editor.relation.invertHint'),
               apply: () => this.command({ kind: 'invert-archimate-relation', id: relId }),
             },
             ...this.natureToggleOption(rel),
@@ -2627,37 +2704,37 @@ export class ModuxEditor extends LitElement {
       items: { id: string; name: string }[];
     }[] = [
       {
-        label: 'Sistemas',
+        label: t('editor.group.systems'),
         symbol: 'component',
         color: '#475569',
         items: (m.systems ?? []).map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'CDC',
+        label: t('editor.group.cdcs'),
         symbol: 'flow',
         color: '#0891b2',
         items: (m.cdcs ?? []).map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Contextos',
+        label: t('editor.group.contexts'),
         symbol: 'component',
         color: '#94a3b8',
         items: m.boundedContexts.map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Apps',
+        label: t('editor.group.apps'),
         symbol: 'component',
         color: '#0ea5e9',
         items: (m.uiApps ?? []).map((x) => ({ id: x.id, name: x.title || x.name })),
       },
       {
-        label: 'Páginas',
+        label: t('editor.group.pages'),
         symbol: 'interface',
         color: '#0284c7',
         items: (m.pages ?? []).map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Modelos',
+        label: t('editor.group.models'),
         symbol: 'readmodel',
         color: '#0369a1',
         // A state model belongs to an aggregate/entity (its fields) — not a stand-alone catalog model.
@@ -2666,7 +2743,7 @@ export class ModuxEditor extends LitElement {
           .map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Triggers programados',
+        label: t('editor.group.scheduledTriggers'),
         symbol: 'clock',
         color: '#d97706',
         items: m.boundedContexts.flatMap((mod) =>
@@ -2674,19 +2751,19 @@ export class ModuxEditor extends LitElement {
         ),
       },
       {
-        label: 'Mapeados',
+        label: t('editor.group.mappings'),
         symbol: 'flow',
         color: '#7c3aed',
         items: (m.modelMappings ?? []).map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Casos de uso',
+        label: t('editor.group.useCases'),
         symbol: 'usecase',
         color: '#06b6d4',
         items: m.boundedContexts.flatMap((mod) => (mod.useCases ?? []).map((u) => ({ id: u.id, name: u.name }))),
       },
       {
-        label: 'Eventos',
+        label: t('editor.group.events'),
         symbol: 'event',
         color: '#f59e0b',
         items: m.boundedContexts.flatMap((mod) => [
@@ -2696,19 +2773,19 @@ export class ModuxEditor extends LitElement {
         ]),
       },
       {
-        label: 'Agregados',
+        label: t('editor.group.aggregates'),
         symbol: 'aggregate',
         color: '#8b5cf6',
         items: (m.aggregates ?? []).map((a) => ({ id: a.id, name: a.name })),
       },
       {
-        label: 'Read models',
+        label: t('editor.group.readModels'),
         symbol: 'readmodel',
         color: '#10b981',
         items: m.boundedContexts.flatMap((mod) => (mod.readModels ?? []).map((rm) => ({ id: rm.id, name: rm.name }))),
       },
       {
-        label: 'Operaciones de consulta',
+        label: t('editor.group.queryOperations'),
         symbol: 'lens',
         color: '#0284c7',
         items: m.boundedContexts.flatMap((mod) =>
@@ -2718,25 +2795,25 @@ export class ModuxEditor extends LitElement {
         ),
       },
       {
-        label: 'Query services',
+        label: t('editor.group.queryServices'),
         symbol: 'lens',
         color: '#0284c7',
         items: m.boundedContexts.flatMap((mod) => (mod.queryServices ?? []).map((q) => ({ id: q.id, name: q.name }))),
       },
       {
-        label: 'Actores',
+        label: t('editor.group.actors'),
         symbol: 'person',
         color: '#64748b',
         items: (m.actors ?? []).map((a) => ({ id: a.id, name: a.name })),
       },
       {
-        label: 'Sistemas externos',
+        label: t('editor.group.externalSystems'),
         symbol: 'component',
         color: '#64748b',
         items: m.externalSystems.map((x) => ({ id: x.id, name: x.name })),
       },
       {
-        label: 'Operaciones y tablas externas',
+        label: t('editor.group.externalOperations'),
         symbol: 'usecase',
         color: '#64748b',
         items: m.externalSystems.flatMap((x) => [
@@ -2746,43 +2823,43 @@ export class ModuxEditor extends LitElement {
         ]),
       },
       {
-        label: 'APIs',
+        label: t('editor.group.apis'),
         symbol: 'interface',
         color: '#4f46e5',
         items: (m.apis ?? []).map((a) => ({ id: a.id, name: a.name })),
       },
       {
-        label: 'Operaciones de API',
+        label: t('editor.group.apiOperations'),
         symbol: 'usecase',
         color: '#4f46e5',
         items: (m.apis ?? []).flatMap((a) => a.operations.map((o) => ({ id: o.id, name: o.name }))),
       },
       {
-        label: 'Proxies API',
+        label: t('editor.group.proxyApis'),
         symbol: 'interface',
         color: '#0e7490',
         items: (m.proxyApis ?? []).map((px) => ({ id: px.id, name: px.name })),
       },
       {
-        label: 'Agentes IA',
+        label: t('editor.group.aiAgents'),
         symbol: 'robot',
         color: '#9333ea',
         items: (m.aiAgents ?? []).map((a) => ({ id: a.id, name: a.name })),
       },
       {
-        label: 'Gateways MCP',
+        label: t('editor.group.mcpGateways'),
         symbol: 'plug',
         color: '#7c3aed',
         items: (m.mcpGateways ?? []).map((g) => ({ id: g.id, name: g.name })),
       },
       {
-        label: 'RAGs',
+        label: t('editor.group.rags'),
         symbol: 'lens',
         color: '#0e7490',
         items: (m.rags ?? []).map((r) => ({ id: r.id, name: r.name })),
       },
       {
-        label: 'Workflows',
+        label: t('editor.group.workflows'),
         symbol: 'process',
         color: '#6d28d9',
         items: (m.workflows ?? []).map((w) => ({ id: w.id, name: w.name })),
@@ -3053,12 +3130,12 @@ export class ModuxEditor extends LitElement {
             cur = cur.parentId ? this.mockupComponentIn(mockupHostId, cur.parentId) : null;
           }
           if (!hostId) {
-            this.emit('modux-notice', { message: 'Suelta la pestaña sobre un layout de pestañas' });
+            this.emit('modux-notice', { message: t('editor.drop.tabOnTabLayout') });
             return;
           }
           const componentId = this.newComponentId('tab');
           const host = this.mockupComponent(mockupHostId, hostId);
-          const title = `Pestaña ${(host?.children ?? []).filter((c) => c.kind === 'tab').length + 1}`;
+          const title = t('editor.default.tabN', { n: (host?.children ?? []).filter((c) => c.kind === 'tab').length + 1 });
           this.command({ kind: 'add-page-component', mockupId: mockupHostId, componentId, componentKind: 'tab', parentComponentId: hostId }, false);
           this.command({ kind: 'set-page-component', mockupId: mockupHostId, componentId, title }, false);
           this.pushUndoEntry([{ kind: 'remove-page-component', mockupId: mockupHostId, componentId }]);
@@ -3092,7 +3169,7 @@ export class ModuxEditor extends LitElement {
       }
       const pageId = m ? m[1] : targetId && (this.model.pages ?? []).some((x) => x.id === targetId) ? targetId : null;
       if (!pageId) {
-        this.emit('modux-notice', { message: 'Suelta el layout/componente sobre una página' });
+        this.emit('modux-notice', { message: t('editor.drop.componentOnPage') });
         return;
       }
       let parentComponentId = m ? m[2] : undefined;
@@ -3109,12 +3186,12 @@ export class ModuxEditor extends LitElement {
           cur = cur.parentId ? this.componentIn(pageId, cur.parentId) : null;
         }
         if (!hostId) {
-          this.emit('modux-notice', { message: 'Suelta la pestaña sobre un layout de pestañas' });
+          this.emit('modux-notice', { message: t('editor.drop.tabOnTabLayout') });
           return;
         }
         const host = this.componentIn(pageId, hostId)!.node;
         const componentId = this.newComponentId('tab');
-        const title = `Pestaña ${(host.children ?? []).filter((c) => c.kind === 'tab').length + 1}`;
+        const title = t('editor.default.tabN', { n: (host.children ?? []).filter((c) => c.kind === 'tab').length + 1 });
         this.command({ kind: 'add-page-component', pageId, componentId, componentKind: 'tab', parentComponentId: hostId }, false);
         this.command({ kind: 'set-page-component', pageId, componentId, title }, false);
         this.pushUndoEntry([{ kind: 'remove-page-component', pageId, componentId }]);
@@ -3182,9 +3259,11 @@ export class ModuxEditor extends LitElement {
       }
       const moveOp = place(id, container);
       this.pushUndoEntry([...undo, moveOp]);
+      // born with a generic name: chain the inline rename (Enter keeps a new name, Esc the generic one)
+      if (cmd.kind !== 'add-note' && cmd.kind !== 'add-area') this.renameAfterCreate(id);
     };
     if (!def.child) {
-      const { id, name } = this.uniquePaletteName(def.label);
+      const { id, name } = this.uniquePaletteName(paletteLabel(def));
       const cmd: ModuxCommand =
         type === 'boundedContext'
           ? { kind: 'add-boundedContext', id, name, subdomainType: 'SUPPORTING' }
@@ -3267,7 +3346,7 @@ export class ModuxEditor extends LitElement {
         const parentId = chain.find((cid) => this.model.externalSystems.some((x) => x.id === cid));
         if (parentId) {
           issue({ ...cmd, parentId }, id);
-          this.emit('modux-notice', { message: 'Subsistema creado como parte del sistema' });
+          this.emit('modux-notice', { message: t('editor.notice.subsystemCreatedAsPart') });
           return;
         }
       }
@@ -3277,7 +3356,7 @@ export class ModuxEditor extends LitElement {
         const parentSystemId = chain.find((cid) => (this.model.systems ?? []).some((s) => s.id === cid));
         if (parentSystemId) {
           issue({ ...cmd, parentSystemId }, id);
-          this.emit('modux-notice', { message: 'Subsistema creado dentro del sistema' });
+          this.emit('modux-notice', { message: t('editor.notice.subsystemCreatedInside') });
           return;
         }
       }
@@ -3288,7 +3367,7 @@ export class ModuxEditor extends LitElement {
         if (systemId) {
           issue(cmd, id);
           this.command({ kind: 'set-context-system', id, parentSystemId: systemId });
-          this.emit('modux-notice', { message: 'Contexto creado dentro del sistema' });
+          this.emit('modux-notice', { message: t('editor.notice.contextCreatedInSystem') });
           return;
         }
       }
@@ -3301,20 +3380,20 @@ export class ModuxEditor extends LitElement {
         .map((cid) => /^wizrow:([^:]+):/.exec(cid)?.[1] ?? cid)
         .find((cid) => (this.model.pages ?? []).some((pg) => pg.id === cid && pg.type === 'WIZARD'));
       if (!wizardId) {
-        this.emit('modux-notice', { message: 'Suelta el paso sobre un wizard' });
+        this.emit('modux-notice', { message: t('editor.drop.stepOnWizard') });
         return;
       }
       const steps = (this.model.pages ?? []).find((pg) => pg.id === wizardId)?.wizardSteps ?? [];
       const taken = new Set(steps.map((s) => s.id ?? s.pageId));
       let n = steps.length + 1;
       while (taken.has(`wzs-${n}`)) n++;
-      this.command({ kind: 'add-page-wizard-step', pageId: wizardId, itemId: `wzs-${n}`, label: `Paso ${n}` });
-      this.emit('modux-notice', { message: 'Paso creado — arrastra su asa hasta la página que lo implementa' });
+      this.command({ kind: 'add-page-wizard-step', pageId: wizardId, itemId: `wzs-${n}`, label: t('editor.default.stepN', { n }) });
+      this.emit('modux-notice', { message: t('editor.notice.wizardStepCreated') });
       return;
     }
     if (type === 'page' || type === 'ui-page-crud' || type === 'ui-page-wizard') {
       const pageType = type === 'ui-page-crud' ? 'CRUD' : type === 'ui-page-wizard' ? 'WIZARD' : 'PAGE';
-      const base = pageType === 'CRUD' ? 'CRUD' : pageType === 'WIZARD' ? 'Wizard' : 'Página';
+      const base = pageType === 'CRUD' ? 'CRUD' : pageType === 'WIZARD' ? 'Wizard' : t('editor.default.page');
       const { id, name } = this.uniquePaletteName(base);
       // Dropped on an app (or on one of its menu entries): the page hangs from its menu.
       const chain = this.dropChain(targetId);
@@ -3333,7 +3412,7 @@ export class ModuxEditor extends LitElement {
         this.command({ kind: 'add-page-wizard-step', pageId: wizardId, targetId: id }, false);
         const moveOp = place(id);
         this.pushUndoEntry([{ kind: 'delete-ui-page', id }, moveOp]);
-        this.emit('modux-notice', { message: `${name} creada como paso del wizard` });
+        this.emit('modux-notice', { message: t('editor.notice.pageCreatedAsWizardStep', { name }) });
         return;
       }
       if (appId) {
@@ -3356,7 +3435,7 @@ export class ModuxEditor extends LitElement {
       const chain = this.dropChain(targetId);
       const appId = chain.find((cid) => (this.model.uiApps ?? []).some((a) => a.id === cid));
       if (!appId) {
-        this.emit('modux-notice', { message: 'Suelta la entrada de menú sobre una app' });
+        this.emit('modux-notice', { message: t('editor.drop.menuItemOnApp') });
         return;
       }
       // labels must not collide: they are what the user reads AND the pre-id identity
@@ -3368,8 +3447,8 @@ export class ModuxEditor extends LitElement {
         }
       };
       (this.model.uiApps ?? []).forEach((a) => walkLabels(a.menuItems as never));
-      let label = 'Entrada';
-      for (let n = 2; taken.has(label); n++) label = `Entrada ${n}`;
+      let label = t('editor.default.menuEntry');
+      for (let n = 2; taken.has(label); n++) label = t('editor.default.menuEntryN', { n });
       // dropped on an existing entry: the new one nests under it (a submenu)
       const parentNode = chain.map((cid) => parseMenuNodeId(cid)).find(Boolean);
       this.command({
@@ -3388,7 +3467,7 @@ export class ModuxEditor extends LitElement {
         .map((cid) => (this.model.etlFlows ?? []).find((f) => f.id === cid))
         .find(Boolean);
       if (!flow) {
-        this.emit('modux-notice', { message: 'Suelta la transformación sobre un flujo ETL' });
+        this.emit('modux-notice', { message: t('editor.drop.transformOnEtlFlow') });
         return;
       }
       const taken = new Set((flow.steps ?? []).map((s) => s.id));
@@ -3398,20 +3477,20 @@ export class ModuxEditor extends LitElement {
         kind: 'add-etl-step',
         etlFlowId: flow.id,
         id: `ets-${n}`,
-        name: `Transformación ${n}`,
+        name: t('editor.default.transformationN', { n }),
         stepType: 'TRANSFORM',
       });
       this.emit('modux-notice', {
-        message: 'Transformación añadida — el mapping o el intent se detallan en su ficha',
+        message: t('editor.notice.transformAdded'),
       });
       return;
     }
     if (type === 'etl-flow' && !this.dropContainerFor(type, targetId)) {
       // In the open it floats: the pipeline exists before deciding who operates it.
-      const loose = this.uniquePaletteName(def.label);
+      const loose = this.uniquePaletteName(paletteLabel(def));
       issue({ kind: 'add-etl-flow', id: loose.id, name: loose.name }, loose.id);
       this.emit('modux-notice', {
-        message: 'Integrador creado suelto — su contexto dueño se fija en la ficha; cablea fuentes y escrituras aquí',
+        message: t('editor.notice.etlFlowCreatedLoose'),
       });
       return;
     }
@@ -3421,7 +3500,7 @@ export class ModuxEditor extends LitElement {
       issue({ kind: 'add-workflow-gateway', id, name,
         stepType: type === 'workflow-join' ? 'JOIN' : 'SPLIT' }, id);
       this.emit('modux-notice', {
-        message: 'Gateway creado suelto — sus líneas dirán de qué workflow es (join: n entradas → 1 salida; split: 1 → n)',
+        message: t('editor.notice.gatewayCreatedLoose'),
       });
       return;
     }
@@ -3443,14 +3522,14 @@ export class ModuxEditor extends LitElement {
       if (!wf && workflows.length === 1) wf = workflows[0];
       if (!wf) {
         if (!workflows.length) {
-          this.emit('modux-notice', { message: 'Crea antes un workflow: los pasos viven en uno' });
+          this.emit('modux-notice', { message: t('editor.notice.createWorkflowFirst') });
           return;
         }
         this._wfStepPicker = { pos, stepType };
         return;
       }
       const { id, name } = this.uniquePaletteName(
-        stepType === 'JOIN' ? 'Join' : stepType === 'SPLIT' ? 'Split' : 'Paso');
+        stepType === 'JOIN' ? 'Join' : stepType === 'SPLIT' ? 'Split' : t('editor.default.step'));
       // Chained onto a step: land beside it, downstream (dependencies flow left→right).
       if (stepHit) pos = { x: pos.x + 190, y: pos.y };
       issue(
@@ -3466,7 +3545,7 @@ export class ModuxEditor extends LitElement {
       );
       if (this._view !== 'workflows') {
         this.emit('modux-notice', {
-          message: `Paso añadido a ${wf.name} — se ve en la vista Workflows`,
+          message: t('editor.notice.workflowStepAdded', { name: wf.name }),
         });
       }
       return;
@@ -3477,7 +3556,7 @@ export class ModuxEditor extends LitElement {
       const home = this.dropContainerFor('api', targetId);
       if (!home) {
         this.emit('modux-notice', {
-          message: 'Una API vive en un sistema externo o en un contexto: suéltala sobre uno',
+          message: t('editor.drop.apiNeedsHome'),
         });
         return;
       }
@@ -3509,7 +3588,7 @@ export class ModuxEditor extends LitElement {
     // Free-standing creation: dropped on empty canvas, these are born without an owner and tied to
     // their parent later by drawing a composition edge (they wear a «sin asociar» badge until then).
     if (!container && ['aggregate', 'entity', 'value-object', 'use-case', 'policy'].includes(type)) {
-      const { id, name } = this.uniquePaletteName(def.label);
+      const { id, name } = this.uniquePaletteName(paletteLabel(def));
       const cmd: ModuxCommand =
         type === 'aggregate'
           ? { kind: 'add-aggregate', id, name }
@@ -3520,13 +3599,14 @@ export class ModuxEditor extends LitElement {
               : { kind: 'add-use-case', id, name, ...(type === 'policy' ? { policy: true } : {}) };
       issue(cmd, id);
       const noun =
-        type === 'aggregate' ? 'Agregado'
-          : type === 'entity' ? 'Entidad'
-          : type === 'value-object' ? 'Value object'
-          : type === 'policy' ? 'Policy' : 'Caso de uso';
-      const parentNoun = type === 'entity' || type === 'value-object' ? 'un agregado' : 'un contexto';
+        type === 'aggregate' ? t('editor.noun.aggregate')
+          : type === 'entity' ? t('editor.noun.entity')
+          : type === 'value-object' ? t('editor.noun.valueObject')
+          : type === 'policy' ? t('editor.noun.policy') : t('editor.noun.useCase');
+      const parentNoun = type === 'entity' || type === 'value-object'
+        ? t('editor.parentNoun.anAggregate') : t('editor.parentNoun.aContext');
       this.emit('modux-notice', {
-        message: `${noun} «${name}» creado suelto — arrastra una composición desde ${parentNoun} para asociarlo`,
+        message: t('editor.notice.createdLoose', { noun, name, parent: parentNoun }),
       });
       return;
     }
@@ -3534,21 +3614,22 @@ export class ModuxEditor extends LitElement {
     // their parent's array, so a loose one goes to the looseElements bucket and is adopted into the
     // parent later by a composition edge. It wears a «sin asociar» badge until then.
     if (!container && ['operation', 'invariant', 'field', 'use-case-step', 'read-model', 'external-table', 'integration-event'].includes(type)) {
-      const { id, name } = this.uniquePaletteName(def.label);
+      const { id, name } = this.uniquePaletteName(paletteLabel(def));
       issue({ kind: 'add-loose-element', id, name, elementType: type as 'operation' | 'invariant' | 'field' | 'use-case-step' | 'read-model' | 'external-table' | 'integration-event' }, id);
       const parentNoun =
-        type === 'operation' ? 'un agregado'
-          : type === 'invariant' ? 'un agregado, entidad o value object'
-          : type === 'field' ? 'un modelo'
-          : type === 'read-model' ? 'un contexto o agregado'
-          : type === 'external-table' ? 'un sistema externo'
-          : type === 'integration-event' ? 'un contexto'
-          : 'un caso de uso o policy';
-      const noun = type === 'operation' ? 'Operación' : type === 'invariant' ? 'Invariante'
-        : type === 'field' ? 'Campo' : type === 'read-model' ? 'Read model'
-        : type === 'external-table' ? 'Tabla' : type === 'integration-event' ? 'Evento de integración' : 'Paso';
+        type === 'operation' ? t('editor.parentNoun.anAggregate')
+          : type === 'invariant' ? t('editor.parentNoun.anAggregateEntityOrValueObject')
+          : type === 'field' ? t('editor.parentNoun.aModel')
+          : type === 'read-model' ? t('editor.parentNoun.aContextOrAggregate')
+          : type === 'external-table' ? t('editor.parentNoun.anExternalSystem')
+          : type === 'integration-event' ? t('editor.parentNoun.aContext')
+          : t('editor.parentNoun.aUseCaseOrPolicy');
+      const noun = type === 'operation' ? t('editor.noun.operation') : type === 'invariant' ? t('editor.noun.invariant')
+        : type === 'field' ? t('editor.noun.field') : type === 'read-model' ? t('editor.noun.readModel')
+        : type === 'external-table' ? t('editor.noun.table')
+        : type === 'integration-event' ? t('editor.noun.integrationEvent') : t('editor.noun.step');
       this.emit('modux-notice', {
-        message: `${noun} «${name}» creado suelto — arrastra una composición desde ${parentNoun} para asociarlo`,
+        message: t('editor.notice.createdLoose', { noun, name, parent: parentNoun }),
       });
       return;
     }
@@ -3556,43 +3637,43 @@ export class ModuxEditor extends LitElement {
       this.emit('modux-notice', {
         message:
           type === 'api-operation'
-            ? 'Suelta la operación sobre una API'
+            ? t('editor.drop.operationOnApi')
             : type === 'use-case-step'
-              ? 'Suelta el paso sobre un caso de uso'
+              ? t('editor.drop.stepOnUseCase')
               : ['external-use-case', 'external-table', 'mcp-server'].includes(type)
-                ? 'Suelta el elemento sobre un sistema externo'
+                ? t('editor.drop.elementOnExternalSystem')
                 : ['entity', 'value-object', 'invariant', 'field', 'operation'].includes(type)
-                  ? 'Suéltalo sobre un agregado (o cerca de uno, en la vista de agregados)'
-                  : 'Suelta el elemento sobre un contexto',
+                  ? t('editor.drop.onAggregate')
+                  : t('editor.drop.elementOnContext'),
       });
       return;
     }
-    const { id, name } = this.uniquePaletteName(def.label);
+    const { id, name } = this.uniquePaletteName(paletteLabel(def));
     if (type === 'aggregate') {
       issue({ kind: 'add-aggregate', id, name, boundedContextId: container }, id, container);
     } else if (type === 'entity') {
       issue({ kind: 'add-entity', id, name, aggregateId: container }, id, container);
       const agg = (this.model.aggregates ?? []).find((a) => a.id === container);
-      this.emit('modux-notice', { message: `Entidad «${name}» creada en el agregado «${agg?.name ?? container}»` });
+      this.emit('modux-notice', { message: t('editor.notice.entityCreated', { name, aggregate: agg?.name ?? container }) });
     } else if (type === 'value-object') {
       issue({ kind: 'add-value-object', id, name, aggregateId: container }, id, container);
       const agg = (this.model.aggregates ?? []).find((a) => a.id === container);
-      this.emit('modux-notice', { message: `Value object «${name}» creado en el agregado «${agg?.name ?? container}»` });
+      this.emit('modux-notice', { message: t('editor.notice.valueObjectCreated', { name, aggregate: agg?.name ?? container }) });
     } else if (type === 'operation') {
       issue({ kind: 'add-operation', id, name, aggregateId: container }, id, container);
       const agg = (this.model.aggregates ?? []).find((a) => a.id === container);
       this.emit('modux-notice', {
-        message: `Operación «${name}» creada en «${agg?.name ?? container}» — sus modelos de entrada/salida se editan en la ficha`,
+        message: t('editor.notice.operationCreated', { name, aggregate: agg?.name ?? container }),
       });
     } else if (type === 'invariant') {
       this.command({ kind: 'add-invariant', ownerId: container, id, name });
       const ownerKind = (this.model.valueObjects ?? []).some((v) => v.id === container)
-        ? 'value object'
+        ? t('editor.ownerKind.valueObject')
         : (this.model.entities ?? []).some((e) => e.id === container)
-          ? 'entidad'
-          : 'agregado';
+          ? t('editor.ownerKind.entity')
+          : t('editor.ownerKind.aggregate');
       this.emit('modux-notice', {
-        message: `Invariante declarado en el ${ownerKind} — sus condiciones se detallan en su ficha`,
+        message: t('editor.notice.invariantDeclared', { owner: ownerKind }),
       });
     } else if (type === 'field') {
       // A field IS a ModelField of the owner's Model (one concept).
@@ -3603,10 +3684,10 @@ export class ModuxEditor extends LitElement {
       if (modelId) {
         this.command({ kind: 'add-model-field', modelId, fieldId: id, name });
         this.emit('modux-notice', {
-          message: `Campo «${name}» creado en «${owner?.name ?? container}» — arrastra un value object sobre él para tiparlo`,
+          message: t('editor.notice.fieldCreated', { name, owner: owner?.name ?? container }),
         });
       } else {
-        this.emit('modux-notice', { message: 'Suelta el campo sobre un agregado o entidad' });
+        this.emit('modux-notice', { message: t('editor.drop.fieldOnAggregateOrEntity') });
       }
     } else if (type === 'ui-button') {
       const group = (this.model.buttonGroups ?? []).find((g) => g.id === container);
@@ -3615,7 +3696,7 @@ export class ModuxEditor extends LitElement {
       while (taken.has(`btn-${n2}`)) n2++;
       this.command({ kind: 'add-group-button', id: container, itemId: `btn-${n2}`, label: name });
       this.emit('modux-notice', {
-        message: 'Botón creado — arrastra su asa hasta un caso de uso o policy para fijar qué dispara',
+        message: t('editor.notice.buttonCreated'),
       });
     } else if (type === 'model-field') {
       // the chip's scene id is fld:<modelId>:<fieldId> and its spot is fixed — no layout write
@@ -3623,7 +3704,7 @@ export class ModuxEditor extends LitElement {
     } else if (type === 'module') {
       issue({ kind: 'add-module', id, name, boundedContextId: container }, id, container);
       this.emit('modux-notice', {
-        message: 'Módulo creado — arrastra el asa de los elementos del contexto hasta él para distribuirlos',
+        message: t('editor.notice.moduleCreated'),
       });
     } else if (type === 'use-case' || type === 'policy') {
       issue(
@@ -3644,23 +3725,22 @@ export class ModuxEditor extends LitElement {
     } else if (type === 'scheduled-trigger') {
       issue({ kind: 'add-scheduled-trigger', id, name, boundedContextId: container }, id, container);
       this.emit('modux-notice', {
-        message: 'Trigger creado (cron diario por defecto) — arrástralo a un caso de uso o policy para fijar qué dispara',
+        message: t('editor.notice.triggerCreated'),
       });
     } else if (type === 'notification') {
       issue({ kind: 'add-notification', id, name, boundedContextId: container }, id, container);
       this.emit('modux-notice', {
-        message: 'Notificación creada (canal EMAIL) — arrastra un evento hasta ella y de ella a los roles que avisa',
+        message: t('editor.notice.notificationCreated'),
       });
     } else if (type === 'document') {
       issue({ kind: 'add-document', id, name, boundedContextId: container }, id, container);
       this.emit('modux-notice', {
-        message: 'Documento creado — arrástralo a un modelo (plantilla) o a una consulta (informe)',
+        message: t('editor.notice.documentCreated'),
       });
     } else if (type === 'etl-flow') {
       issue({ kind: 'add-etl-flow', id, name, boundedContextId: container }, id, container);
       this.emit('modux-notice', {
-        message:
-          'Integrador creado en el contexto — cablea fuentes HACIA él (tabla/API = pull, evento = consumidor) y escrituras DESDE él',
+        message: t('editor.notice.etlFlowCreated'),
       });
     } else if (type === 'read-model') {
       const aggregate = (this.model.aggregates ?? []).find((a) => a.id === container);
@@ -3673,7 +3753,7 @@ export class ModuxEditor extends LitElement {
       let opName = name;
       let id = `apiop-${container.replace(/^api-/, '')}-${slug(opName)}`;
       for (let n = 2; taken.has(id); n++) {
-        opName = `${def.label} ${n}`;
+        opName = `${paletteLabel(def)} ${n}`;
         id = `apiop-${container.replace(/^api-/, '')}-${slug(opName)}`;
       }
       issue({ kind: 'add-api-operation', apiId: container, id, name: opName }, id, container);
@@ -3683,7 +3763,7 @@ export class ModuxEditor extends LitElement {
       );
       if (!showsOps) {
         this.emit('modux-notice', {
-          message: `Operación añadida a ${api?.name ?? container} — se ve en el nivel «APIs y operaciones»`,
+          message: t('editor.notice.apiOperationAdded', { name: api?.name ?? container }),
         });
       }
     } else if (type === 'use-case-step') {
@@ -3697,12 +3777,12 @@ export class ModuxEditor extends LitElement {
       let stepName = name;
       let id = `step-${slug(stepName)}`;
       for (let n = 2; taken.has(id); n++) {
-        stepName = `${def.label} ${n}`;
+        stepName = `${paletteLabel(def)} ${n}`;
         id = `step-${slug(stepName)}`;
       }
       issue({ kind: 'add-use-case-step', useCaseId: container, id, name: stepName }, id, container);
       this.emit('modux-notice', {
-        message: `Paso Custom añadido a ${uc?.name ?? container} — detállalo en su ficha; una relación trazada desde el caso de uso crea el paso tipado`,
+        message: t('editor.notice.customStepAdded', { name: uc?.name ?? container }),
       });
     } else if (type === 'external-use-case') {
       issue({ kind: 'add-external-use-case', id, name, boundedContextId: container }, id, container);
@@ -3759,7 +3839,7 @@ export class ModuxEditor extends LitElement {
         });
       } else {
         this.emit('modux-notice', {
-          message: 'Ese elemento no se pinta en este nivel de detalle',
+          message: t('editor.notice.notDrawnAtThisLevel'),
         });
       }
       return;
@@ -3834,7 +3914,7 @@ export class ModuxEditor extends LitElement {
               ? html`<input
                   class="drawer-title-input"
                   .value=${title}
-                  aria-label="Nombre"
+                  aria-label=${t('editor.drawer.name')}
                   @keydown=${(e: KeyboardEvent) => {
                     if (e.key === 'Enter') {
                       e.preventDefault();
@@ -3848,7 +3928,7 @@ export class ModuxEditor extends LitElement {
                 />`
               : html`<div class="drawer-title">${title}</div>`}
           </div>
-          <button class="drawer-close" title="Cerrar (Esc)" @click=${close}>✕</button>
+          <button class="drawer-close" title=${t('editor.drawer.close')} @click=${close}>✕</button>
         </header>
         ${el
           ? html`<dl class="drawer-body">
@@ -3857,7 +3937,7 @@ export class ModuxEditor extends LitElement {
                   <dd>${r.value}</dd>`,
               )}
             </dl>`
-          : html`<div class="drawer-empty">Este elemento ya no está en el modelo.</div>`}
+          : html`<div class="drawer-empty">${t('editor.drawer.elementGone')}</div>`}
       </aside>
     `;
   }
@@ -3895,10 +3975,10 @@ export class ModuxEditor extends LitElement {
         <div class="drawer-backdrop" @pointerdown=${close}></div>
         <aside class="drawer" @pointerdown=${(e: Event) => e.stopPropagation()}>
           <header class="drawer-head">
-            <div class="drawer-head-text"><div class="drawer-type">Componente</div></div>
-            <button class="drawer-close" title="Cerrar (Esc)" @click=${close}>✕</button>
+            <div class="drawer-head-text"><div class="drawer-type">${t('editor.drawer.component')}</div></div>
+            <button class="drawer-close" title=${t('editor.drawer.close')} @click=${close}>✕</button>
           </header>
-          <div class="drawer-empty">Este componente ya no está en el mockup.</div>
+          <div class="drawer-empty">${t('editor.drawer.componentGone')}</div>
         </aside>`;
     }
     const set = (patch: { title?: string | null; label?: string | null; text?: string | null }): void => {
@@ -3923,18 +4003,18 @@ export class ModuxEditor extends LitElement {
       <aside class="drawer" @pointerdown=${(e: Event) => e.stopPropagation()}>
         <header class="drawer-head">
           <div class="drawer-head-text">
-            <div class="drawer-type">Componente · ${c.kind}</div>
+            <div class="drawer-type">${t('editor.drawer.componentKind', { kind: c.kind })}</div>
             <div class="drawer-title">${c.title || c.label || c.kind}</div>
           </div>
-          <button class="drawer-close" title="Cerrar (Esc)" @click=${close}>✕</button>
+          <button class="drawer-close" title=${t('editor.drawer.close')} @click=${close}>✕</button>
         </header>
         <dl class="drawer-body">
-          ${field('Título', 'title')}
-          ${field('Etiqueta', 'label')}
-          ${field('Texto', 'text')}
-          ${c.useCaseId ? html`<dt>Caso de uso</dt><dd>${c.useCaseId}</dd>` : ''}
-          ${c.modelId ? html`<dt>Modelo</dt><dd>${c.modelId}</dd>` : ''}
-          ${c.fieldId ? html`<dt>Campo</dt><dd>${c.fieldId}</dd>` : ''}
+          ${field(t('editor.drawer.title'), 'title')}
+          ${field(t('editor.drawer.label'), 'label')}
+          ${field(t('editor.drawer.text'), 'text')}
+          ${c.useCaseId ? html`<dt>${t('editor.drawer.useCase')}</dt><dd>${c.useCaseId}</dd>` : ''}
+          ${c.modelId ? html`<dt>${t('editor.drawer.model')}</dt><dd>${c.modelId}</dd>` : ''}
+          ${c.fieldId ? html`<dt>${t('editor.drawer.field')}</dt><dd>${c.fieldId}</dd>` : ''}
         </dl>
       </aside>
     `;
@@ -3961,12 +4041,12 @@ export class ModuxEditor extends LitElement {
         value =
           names.length === v.length
             ? names.join(', ')
-            : `${v.length} elemento${v.length === 1 ? '' : 's'}`;
+            : v.length === 1 ? t('editor.drawer.elements.one') : t('editor.drawer.elements.other', { count: v.length });
       } else if (typeof v === 'object') {
         const o = v as Record<string, unknown>;
         value = (o.name as string) ?? (o.label as string) ?? (o.id as string) ?? '—';
       } else if (typeof v === 'boolean') {
-        value = v ? 'sí' : 'no';
+        value = v ? t('editor.drawer.yes') : t('editor.drawer.no');
       } else {
         value = String(v);
       }
@@ -3991,8 +4071,10 @@ export class ModuxEditor extends LitElement {
                 ? ['etl-flow', 'etl-transform', 'external-system', 'external-table'].includes(k.type)
               : this._view === 'mappings'
                 ? ['ui-model', 'model-field', 'transformation', 'custom-code'].includes(k.type)
-                : !['page', 'menu-item', 'model-field', 'transformation', 'ui-button'].includes(k.type)) &&
-        (!needle || k.label.toLowerCase().includes(needle)),
+                : !['page', 'menu-item', 'model-field', 'transformation', 'ui-button'].includes(k.type)
+                  // The system map draws no data models: a new one belongs to a curated view.
+                  && (k.type !== 'ui-model' || !!this._activeViewId)) &&
+        (!needle || paletteLabel(k).toLowerCase().includes(needle)),
     );
     // The workflows view has no catalog section: it always shows the new elements.
     const tab = this._view === 'workflows' ? 'new' : this._paletteTab;
@@ -4001,34 +4083,34 @@ export class ModuxEditor extends LitElement {
         <div class="palette-body">
           <input
             class="palette-filter"
-            placeholder="Filtrar…"
+            placeholder=${t('editor.palette.filter')}
             .value=${this._paletteFilter}
             @input=${(e: Event) => (this._paletteFilter = (e.target as HTMLInputElement).value)}
           />
           ${tab === 'new'
             ? html`
-                <div class="palette-h">Nuevos — arrastra al lienzo${''}</div>
+                <div class="palette-h">${t('editor.palette.newHeader')}</div>
                 ${PALETTE_GROUPS.map((g) => {
                   const items = news.filter((k) => k.group === g);
                   return items.length
                     ? html`
-                        <div class="palette-g">${g}</div>
+                        <div class="palette-g">${paletteGroupLabel(g)}</div>
                         ${items.map(
                           (k) => html`
                             <div
                               class="palette-item ${k.child ? 'palette-child' : ''}"
                               title=${k.type === 'workflow-step'
-                                ? 'Suéltalo sobre un workflow — o sobre uno de sus pasos para encadenarlo'
+                                ? t('editor.palette.dropWorkflowStep')
                                 : k.child
-                                  ? 'Suéltalo sobre su contenedor (contexto, sistema externo o API)'
-                                  : 'Suéltalo en el lienzo'}
+                                  ? t('editor.palette.dropOnContainer')
+                                  : t('editor.palette.dropOnCanvas')}
                               @pointerdown=${(e: PointerEvent) =>
-                                this.startPaletteDrag(e, { new: k.type }, k.label.replace(/^(Layout|Componente) · /, ''))}
+                                this.startPaletteDrag(e, { new: k.type }, paletteShortLabel(k))}
                             >
                               <svg class="pal-ico" viewBox="0 0 12 12" style="color: ${k.color}">
                                 ${SYMBOLS[k.symbol]}
                               </svg>
-                              <span class="pal-label">${k.label.replace(/^(Layout|Componente) · /, '')}</span>
+                              <span class="pal-label">${paletteShortLabel(k)}</span>
                             </div>
                           `,
                         )}
@@ -4037,7 +4119,7 @@ export class ModuxEditor extends LitElement {
                 })}
               `
             : html`
-                <div class="palette-h">Catálogo — arrastra para colocar o conectar</div>
+                <div class="palette-h">${t('editor.palette.catalogHeader')}</div>
                 ${this.paletteCatalog().map(
                   (g) => html`
                     <div class="palette-g">${g.label}</div>
@@ -4045,7 +4127,7 @@ export class ModuxEditor extends LitElement {
                       (it) => html`
                         <div
                           class="palette-item"
-                          title="Suéltalo en el lienzo para colocarlo, o sobre un nodo para conectarlo"
+                          title=${t('editor.palette.catalogItemHint')}
                           @pointerdown=${(e: PointerEvent) =>
                             this.startPaletteDrag(e, { existing: it.id }, it.name)}
                         >
@@ -4067,18 +4149,18 @@ export class ModuxEditor extends LitElement {
                 <button
                   class="palette-vtab"
                   ?data-active=${tab === 'new'}
-                  title="Elementos nuevos para arrastrar al lienzo"
+                  title=${t('editor.palette.newTabHint')}
                   @click=${() => (this._paletteTab = 'new')}
                 >
-                  Nuevos
+                  ${t('editor.palette.newTab')}
                 </button>
                 <button
                   class="palette-vtab"
                   ?data-active=${tab === 'catalog'}
-                  title="El catálogo del modelo: colocar o conectar elementos existentes"
+                  title=${t('editor.palette.catalogTabHint')}
                   @click=${() => (this._paletteTab = 'catalog')}
                 >
-                  Catálogo
+                  ${t('editor.palette.catalogTab')}
                 </button>
               </div>
             `}
@@ -4121,7 +4203,10 @@ export class ModuxEditor extends LitElement {
                   ? eventstormingScene(model, vl.nodes, new Set(vl.expanded ?? []), expandAll)
                 : view === 'context-map' && this._canvasMode === 'distribution'
                   ? distributionScene(model, vl.nodes, vl.sizes ?? {}, new Set(vl.expanded ?? []), expandAll, rollup)
-                : contextMapScene(model, vl.nodes, vl.sizes ?? {}, new Set(vl.expanded ?? []), expandAll, rollup);
+                : contextMapScene(
+                    model, vl.nodes, vl.sizes ?? {}, new Set(vl.expanded ?? []), expandAll, rollup,
+                    stageDataModelIds(model, this.activeViewMemberIds()),
+                  );
     this.withAreas(scene, view);
     this.withNotes(scene, view);
     this.withDescriptions(scene);
@@ -4264,15 +4349,18 @@ export class ModuxEditor extends LitElement {
    * nodes are rearranged, kept in place (their centroid doesn't move) so the rest
    * of the diagram stays put. With nothing selected, the whole view is relaid.
    */
-  private async runAutoLayout(): Promise<void> {
+  private async runAutoLayout(opts?: { initial?: boolean }): Promise<void> {
+    const initial = opts?.initial ?? false;
     const view = this._view;
+    const key = this.layoutKey(view);
     const scene = this.sceneFor(view);
     if (!scene.nodes.length) return;
     // Nested children (aggregates/use cases) are derived from their container's
     // position, so only top-level nodes take part in the layout. Areas are frames:
     // the layout ignores them (they stay where their author framed them).
-    const topNodes = scene.nodes.filter((n) => !n.parentId && n.kind !== 'area');
-    const selection = this._multi.length ? this._multi : this._selectedId ? [this._selectedId] : [];
+    const topNodes = layoutableNodes(scene);
+    // The initial layout arranges the whole sheet, whatever happens to be selected.
+    const selection = initial ? [] : this._multi.length ? this._multi : this._selectedId ? [this._selectedId] : [];
     const scoped = selection.length > 0;
     const selSet = new Set(selection);
     const layoutNodes = scoped ? topNodes.filter((n) => selSet.has(n.id)) : topNodes;
@@ -4291,6 +4379,9 @@ export class ModuxEditor extends LitElement {
     // right meaning — driving side, domain, driven side — is preserved.
     const partitions = isPipeline ? undefined : semanticPartitions(semanticLayout(layoutScene));
     const result = await autoLayout(layoutScene, partitions ? { partitions } : undefined);
+    // ELK is asynchronous: the user may have switched views, or placed a box, meanwhile.
+    if (initial && (this._view !== view || this.layoutKey(view) !== key
+        || !needsInitialLayout(this.sceneFor(view), this.viewLayout(view)))) return;
     const current = this.viewLayout(view);
 
     // A scoped layout keeps the selection where it is: translate ELK's output so
@@ -4331,7 +4422,8 @@ export class ModuxEditor extends LitElement {
       ? [...new Set([...internalEdgeIds, ...boundaryEdgeIds])]
       : Object.keys(current.edges);
 
-    this.pushUndoEntry([
+    // The initial layout is where the view starts, not a step the user took: nothing to undo.
+    if (!initial) this.pushUndoEntry([
       ...layoutNodes.map((n) => ({
         kind: 'move-node' as const,
         view,
@@ -4464,13 +4556,13 @@ export class ModuxEditor extends LitElement {
            @click=${this.refocusCanvasAfterControl}>
         <span
           class="brand"
-          title="Editor gráfico — context map, agregados, flows, procesos y eventstorming sobre lienzo editable; los cambios se guardan en el modelo"
-        >Editor gráfico</span>
+          title=${t('editor.toolbar.brandHint')}
+        >${t('editor.toolbar.brand')}</span>
         <button
           class="tab hamburger"
           ?hidden=${!['context-map', 'distribution', 'workflows', 'ui', 'mappings', 'integrations', 'aggregates'].includes(this._view)}
           ?data-active=${this._paletteOpen}
-          title="Paleta de elementos: arrastra nuevos o existentes al lienzo (P)"
+          title=${t('editor.toolbar.paletteHint')}
           @click=${() => (this._paletteOpen = !this._paletteOpen)}
         >
           ☰
@@ -4480,10 +4572,10 @@ export class ModuxEditor extends LitElement {
               <button
                 class="tab"
                 ?data-active=${this._treeOpen}
-                title="Árbol del catálogo: marca qué elementos pertenecen a la vista (sin borrar nada del proyecto)"
+                title=${t('editor.toolbar.treeHint')}
                 @click=${() => (this._treeOpen = !this._treeOpen)}
               >
-                ☰ Árbol
+                ${t('editor.toolbar.tree')}
               </button>
             `
           : ''}
@@ -4493,10 +4585,10 @@ export class ModuxEditor extends LitElement {
           ? html`
               <input
                 class="new-name"
-                placeholder="Nombre de la vista…"
+                placeholder=${t('editor.toolbar.viewNamePlaceholder')}
                 title=${this.viewSelection().length
-                  ? 'Crear una vista modux con la selección'
-                  : 'Crear una vista modux vacía — luego añades elementos soltándolos o desde el árbol'}
+                  ? t('editor.toolbar.createViewFromSelection')
+                  : t('editor.toolbar.createEmptyView')}
                 .value=${this._newViewName}
                 @input=${(e: Event) => (this._newViewName = (e.target as HTMLInputElement).value)}
                 @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && this.createViewFromSelection()}
@@ -4504,11 +4596,11 @@ export class ModuxEditor extends LitElement {
               <button
                 class="tab"
                 title=${this.viewSelection().length
-                  ? 'Crear una vista modux con la selección'
-                  : 'Crear una vista modux vacía — luego añades elementos soltándolos o desde el árbol'}
+                  ? t('editor.toolbar.createViewFromSelection')
+                  : t('editor.toolbar.createEmptyView')}
                 @click=${this.createViewFromSelection}
               >
-                ⊞ Vista${this.viewSelection().length ? ` (${this.viewSelection().length})` : ''}
+                ${t('editor.toolbar.createView')}${this.viewSelection().length ? ` (${this.viewSelection().length})` : ''}
               </button>
               <span class="sep"></span>
             `
@@ -4524,12 +4616,12 @@ export class ModuxEditor extends LitElement {
           class="tab"
           ?hidden=${this._view !== 'context-map'}
           title=${this.selectedApiId()
-            ? 'Importa un OpenAPI/WSDL sobre la API seleccionada (operaciones y modelos rq/rs)'
-            : 'Importa un OpenAPI/WSDL como una nueva API del diagrama'}
+            ? t('editor.toolbar.importApiIntoHint')
+            : t('editor.toolbar.importApiNewHint')}
           @click=${() =>
             (this.renderRoot.querySelector('input.import-api-file') as HTMLInputElement | null)?.click()}
         >
-          ⇪ Importar API${this.selectedApiId() ? ' aquí' : '…'}
+          ${this.selectedApiId() ? t('editor.toolbar.importApiHere') : t('editor.toolbar.importApi')}
         </button>
         ${this._view === 'context-map' &&
         this._selectedId &&
@@ -4537,19 +4629,19 @@ export class ModuxEditor extends LitElement {
           ? html`
               <span class="sep"></span>
               <select
-                title="Tipo de fuente de contenido del RAG"
+                title=${t('editor.toolbar.ragSourceType')}
                 @change=${(e: Event) =>
                   (this._newRagSourceType = (e.target as HTMLSelectElement).value)}
               >
                 ${['WEB', 'REPO', 'FTP', 'DATABASE', 'BUCKET', 'SHAREPOINT', 'CONFLUENCE', 'DRIVE', 'FILESYSTEM', 'TICKETING', 'CRM'].map(
-                  (t) =>
-                    html`<option value=${t} ?selected=${t === this._newRagSourceType}>${t}</option>`,
+                  (kind) =>
+                    html`<option value=${kind} ?selected=${kind === this._newRagSourceType}>${kind}</option>`,
                 )}
               </select>
               <input
                 class="new-name"
-                placeholder="URI de la fuente…"
-                title="La fuente que alimenta el RAG: repo, web, FTP, base de datos, bucket, SharePoint, Confluence, Drive o sistema de ficheros"
+                placeholder=${t('editor.toolbar.ragSourceUriPlaceholder')}
+                title=${t('editor.toolbar.ragSourceUriHint')}
                 .value=${this._newRagSourceUri}
                 @input=${(e: Event) =>
                   (this._newRagSourceUri = (e.target as HTMLInputElement).value)}
@@ -4558,26 +4650,26 @@ export class ModuxEditor extends LitElement {
               />
               <button
                 class="tab"
-                title="Añadir la fuente de contenido al RAG seleccionado"
+                title=${t('editor.toolbar.addRagSourceHint')}
                 @click=${this.addRagContentSourceFromToolbar}
               >
-                ＋ Fuente
+                ${t('editor.toolbar.addRagSource')}
               </button>
             `
           : ''}
         <button
           class="tab"
-          title="Ajustar la vista a la selección (o a todo el diagrama, si no hay selección)"
+          title=${t('editor.toolbar.fitHint')}
           @click=${() => {
             this.renderRoot.querySelector('modux-canvas')?.fit();
             this.renderRoot.querySelector('modux-explorer')?.fit();
           }}
         >
-          ⌖ Ajustar
+          ${t('editor.toolbar.fit')}
         </button>
         <button
           class="tab"
-          title="Alejar (tecla −)"
+          title=${t('editor.toolbar.zoomOut')}
           ?disabled=${this._yugo}
           @click=${() => this.renderRoot.querySelector('modux-canvas')?.zoomBy(1 / 1.25)}
         >
@@ -4585,7 +4677,7 @@ export class ModuxEditor extends LitElement {
         </button>
         <button
           class="tab"
-          title="Acercar (tecla +)"
+          title=${t('editor.toolbar.zoomIn')}
           ?disabled=${this._yugo}
           @click=${() => this.renderRoot.querySelector('modux-canvas')?.zoomBy(1.25)}
         >
@@ -4594,8 +4686,8 @@ export class ModuxEditor extends LitElement {
         <button
           class="tab"
           title=${this._multi.length >= 2
-            ? `Recoloca solo los ${this._multi.length} elementos seleccionados (deshacible)`
-            : 'Recoloca todo el diagrama automáticamente — o solo la selección si la hay (deshacible)'}
+            ? t('editor.toolbar.autoLayoutSelectionHint', { count: this._multi.length })
+            : t('editor.toolbar.autoLayoutHint')}
           ?disabled=${this._yugo}
           @click=${() => void this.runAutoLayout()}
         >
@@ -4604,28 +4696,28 @@ export class ModuxEditor extends LitElement {
         <button
           class="tab"
           title=${this.viewSelection().length
-            ? 'Recalcula solo las líneas de la selección sobre las posiciones actuales, sin mover los nodos (deshacible)'
-            : 'Recalcula todas las líneas sobre las posiciones actuales, sin mover los nodos (deshacible)'}
+            ? t('editor.toolbar.rerouteSelectionHint')
+            : t('editor.toolbar.rerouteHint')}
           ?disabled=${this._yugo}
           @click=${() => this.runRerouteEdges()}
         >
-          ↻ Líneas
+          ${t('editor.toolbar.reroute')}
         </button>
         ${this._multi.length >= 2 && !this._yugo
           ? html`
               <button
                 class="tab"
-                title="Alinear los seleccionados en una fila (misma altura)"
+                title=${t('editor.toolbar.alignRowHint')}
                 @click=${() => this.alignSelection('row')}
               >
-                ↔ Alinear
+                ${t('editor.toolbar.alignRow')}
               </button>
               <button
                 class="tab"
-                title="Alinear los seleccionados en una columna (misma vertical)"
+                title=${t('editor.toolbar.alignColumnHint')}
                 @click=${() => this.alignSelection('column')}
               >
-                ↕ Alinear
+                ${t('editor.toolbar.alignColumn')}
               </button>
             `
           : ''}
@@ -4633,7 +4725,7 @@ export class ModuxEditor extends LitElement {
           && ((this.model.processes ?? []).length || (this.model.sagas ?? []).length)
           ? html`<button
               class="tab"
-              title="Procesos y sagas se fusionan en workflows: cadena lineal con rol, plazo y compensación en cada paso"
+              title=${t('editor.toolbar.migrateHint')}
               @click=${() => {
                 if ((this.model.processes ?? []).length) {
                   this.command({ kind: 'migrate-processes-to-workflows' }, false);
@@ -4643,20 +4735,20 @@ export class ModuxEditor extends LitElement {
                 }
               }}
             >
-              ⇪ Migrar ${[
+              ${t('editor.toolbar.migrate', { what: [
                 (this.model.processes ?? []).length
-                  ? `${(this.model.processes ?? []).length} procesos` : '',
+                  ? t('editor.toolbar.migrateProcesses', { count: (this.model.processes ?? []).length }) : '',
                 (this.model.sagas ?? []).length
-                  ? `${(this.model.sagas ?? []).length} sagas` : '',
-              ].filter(Boolean).join(' y ')}
+                  ? t('editor.toolbar.migrateSagas', { count: (this.model.sagas ?? []).length }) : '',
+              ].filter(Boolean).join(t('editor.toolbar.migrateAnd')) })}
             </button>`
           : ''}
         <button
           class="tab"
           ?data-active=${this._tilt}
           title=${this._tilt
-            ? 'Volver al lienzo editable (V)'
-            : 'Vista 3D: el diagrama como placas apiladas por contención (V)'}
+            ? t('editor.toolbar.tiltBack')
+            : t('editor.toolbar.tiltHint')}
           @click=${() => {
             this._tilt = !this._tilt;
             if (this._tilt) this._yugo = false;
@@ -4668,8 +4760,8 @@ export class ModuxEditor extends LitElement {
           class="tab"
           ?data-active=${this._yugo}
           title=${this._yugo
-            ? 'Volver al lienzo editable (Y)'
-            : 'Superficie yugo: la vista como organismo físico — click expande, shift+arrastrar relaciona (Y)'}
+            ? t('editor.toolbar.yugoBack')
+            : t('editor.toolbar.yugoHint')}
           @click=${() => {
             this._yugo = !this._yugo;
             if (this._yugo) this._tilt = false;
@@ -4681,18 +4773,18 @@ export class ModuxEditor extends LitElement {
           class="tab"
           ?data-active=${!this._showDerived}
           title=${this._showDerived
-            ? 'Ocultar los elementos inferidos (stubs generados por el sistema, marcados ✦)'
-            : 'Mostrar los elementos inferidos (stubs generados por el sistema, marcados ✦)'}
+            ? t('editor.toolbar.hideDerivedHint')
+            : t('editor.toolbar.showDerivedHint')}
           @click=${() => (this._showDerived = !this._showDerived)}
         >
-          ✦ Inferidos: ${this._showDerived ? 'visibles' : 'ocultos'}
+          ${this._showDerived ? t('editor.toolbar.derivedShown') : t('editor.toolbar.derivedHidden')}
         </button>
         <button
           class="tab"
           ?data-active=${this._fullscreen}
           title=${this._fullscreen
-            ? 'Salir de pantalla completa (F o Esc)'
-            : 'El diagrama a pantalla completa (F)'}
+            ? t('editor.toolbar.exitFullscreen')
+            : t('editor.toolbar.fullscreen')}
           @click=${() => void this.toggleFullscreen()}
         >
           ⛶
@@ -4700,7 +4792,7 @@ export class ModuxEditor extends LitElement {
         <button
           class="tab"
           ?data-active=${this._helpOpen}
-          title="Atajos de teclado y gestos (?)"
+          title=${t('editor.toolbar.helpHint')}
           @click=${() => (this._helpOpen = !this._helpOpen)}
         >
           ?
@@ -4716,6 +4808,8 @@ export class ModuxEditor extends LitElement {
             @delete-requested=${this.onDeleteRequested}
             @delete-selection-requested=${this.onDeleteSelectionRequested}
             @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
+            @badge-clicked=${this.onBadgeClicked}
             @undo-requested=${this.undo}
             @redo-requested=${this.redo}
             @node-activated=${(e: CustomEvent<{ id: string; kind: string }>) => {
@@ -4739,14 +4833,14 @@ export class ModuxEditor extends LitElement {
                 e.detail.members.filter((m) => MEMBER_KINDS.has(m.kind)).map((m) => m.id),
               )];
               if (!memberIds.length) {
-                this.emit('modux-notice', { message: 'Despliega algo antes de crear la vista' });
+                this.emit('modux-notice', { message: t('editor.notice.expandBeforeView') });
                 return;
               }
               const id = crypto.randomUUID();
               this.command({ kind: 'add-view', id, name: e.detail.name, memberIds });
               this.afterViewCreated(id, e.detail.name, memberIds);
               this.emit('modux-notice', {
-                message: `Vista «${e.detail.name}» creada con lo desplegado (${memberIds.length} miembros)`,
+                message: t('editor.notice.viewCreatedFromExpanded', { name: e.detail.name, count: memberIds.length }),
               });
             }}
           ></modux-explorer>`
@@ -4765,6 +4859,8 @@ export class ModuxEditor extends LitElement {
             @delete-requested=${this.onDeleteRequested}
             @delete-selection-requested=${this.onDeleteSelectionRequested}
             @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
+            @badge-clicked=${this.onBadgeClicked}
             @undo-requested=${this.undo}
             @redo-requested=${this.redo}
             @selection-cleared=${() => {
@@ -4795,6 +4891,7 @@ export class ModuxEditor extends LitElement {
         @delete-requested=${this.onDeleteRequested}
         @delete-selection-requested=${this.onDeleteSelectionRequested}
         @node-renamed=${this.onNodeRenamed}
+        @badge-clicked=${this.onBadgeClicked}
         @edge-points-changed=${this.onEdgePointsChanged}
         @element-multi-toggled=${this.onMultiToggled}
         @nodes-boxed=${this.onNodesBoxed}
@@ -4812,22 +4909,13 @@ export class ModuxEditor extends LitElement {
       </div>
       <div class="hint">
         ${this._view === 'context-map'
-          ? html`Arrastra para reordenar · Shift+arrastrar mueve una API de sistema (y un sistema externo dentro/fuera de otro) · Ctrl+arrastrar una API a un sistema crea un proxy · asa azul → crear relación (elige el tipo) · doble click
-            en la etiqueta cambia el tipo · arrastra en vacío para seleccionar · espacio+arrastra
-            mueve el lienzo · Supr borra la relación o el contexto vacío seleccionado · F2 renombra
-            · rueda para zoom`
+          ? t('editor.hint.contextMap')
           : this._view === 'eventstorming'
-            ? html`Vista derivada del modelo: comando azul → agregado amarillo → evento naranja →
-              policy lila → read model verde · se edita desde las otras vistas o los CRUD (doble
-              click abre el CRUD) · ✨ Auto-layout ordena la narrativa · rueda para zoom`
+            ? t('editor.hint.eventstorming')
             : this._view === 'workflows'
-              ? html`Arrastra un paso sobre otro con el asa para declarar dependencia (B espera a A)
-                · Supr borra el paso o la dependencia seleccionada · F2 renombra · doble click abre
-                el CRUD · espacio+arrastra mueve el lienzo · rueda para zoom`
-              : html`Arrastra para reordenar · arrastra en vacío para seleccionar · espacio+arrastra
-            mueve el lienzo · Supr borra (si está vacío) · F2 renombra · doble click abre el CRUD ·
-            rueda para zoom`}
-        · pulsa <b>?</b> para los atajos
+              ? t('editor.hint.workflows')
+              : t('editor.hint.default')}
+        · ${t('editor.hint.press')} <b>?</b> ${t('editor.hint.forShortcuts')}
       </div>
       ${this.renderRelationPicker()} ${this.renderRepoPicker()} ${this.renderWfStepPicker()} ${this.renderInvariantCondEditor()} ${this.renderBranchCondEditor()} ${this.renderExtDepPicker()} ${this.renderConnectPicker()} ${this.renderDeletePicker()}
       ${this.renderHelpPopover()} ${this.renderDrawer()}
@@ -4838,24 +4926,24 @@ export class ModuxEditor extends LitElement {
   private renderHelpPopover() {
     if (!this._helpOpen) return '';
     const rows: [string, string][] = [
-      ['P', 'Mostrar/ocultar la paleta'],
-      ['F', 'Pantalla completa (Esc sale)'],
-      ['0', 'Ajustar la vista a la selección (o a todo el diagrama)'],
-      ['+ / −', 'Zoom (también con la rueda)'],
-      ['1 · 4', 'Mapa del sistema · Distribución'],
-      ['2', 'Secuencias (interacciones)'],
-      ['5 · 6 · 7 · 8 · 9', 'Flows · Procesos · Workflows · UI · Diseño'],
-      ['A', 'Vista de agregados'],
-      ['E', 'Vista EventStorming'],
-      ['V', 'Vista 3D (placas apiladas, tipo Firefox Tilt)'],
-      ['T', 'Árbol del catálogo (con una vista activa)'],
-      ['Supr', 'Borrar la selección'],
-      ['F2', 'Renombrar el nodo seleccionado'],
-      ['Ctrl+Z / Ctrl+Y', 'Deshacer / rehacer'],
-      ['Espacio+arrastrar', 'Mover el lienzo'],
-      ['Shift+click / arrastrar', 'Multi-selección / banda elástica'],
-      ['Alt+arrastrar', 'Arrastre libre (desactiva el snap a rejilla y las guías)'],
-      ['?', 'Esta ayuda'],
+      ['P', t('editor.help.palette')],
+      ['F', t('editor.help.fullscreen')],
+      ['0', t('editor.help.fit')],
+      ['+ / −', t('editor.help.zoom')],
+      ['1 · 4', t('editor.help.systemMapDistribution')],
+      ['2', t('editor.help.sequences')],
+      ['5 · 6 · 7 · 8 · 9', t('editor.help.otherViews')],
+      ['A', t('editor.help.aggregates')],
+      ['E', t('editor.help.eventstorming')],
+      ['V', t('editor.help.tilt')],
+      ['T', t('editor.help.tree')],
+      [t('editor.help.deleteKey'), t('editor.help.delete')],
+      ['F2', t('editor.help.rename')],
+      ['Ctrl+Z / Ctrl+Y', t('editor.help.undoRedo')],
+      [t('editor.help.panKeys'), t('editor.help.pan')],
+      [t('editor.help.multiKeys'), t('editor.help.multi')],
+      [t('editor.help.freeDragKeys'), t('editor.help.freeDrag')],
+      ['?', t('editor.help.help')],
     ];
     return html`
       <div class="picker-backdrop" @pointerdown=${() => (this._helpOpen = false)}></div>
@@ -4864,7 +4952,7 @@ export class ModuxEditor extends LitElement {
         style="left: 50%; top: 90px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">Atajos de teclado</div>
+        <div class="picker-title">${t('editor.help.title')}</div>
         ${rows.map(
           ([keys, what]) => html`
             <div class="help-row"><span class="help-keys">${keys}</span><span>${what}</span></div>
@@ -4887,7 +4975,9 @@ export class ModuxEditor extends LitElement {
       (it) => scene.nodes.find((n) => n.id === it.id)?.label ?? it.id,
     );
     const what =
-      names.length === 1 ? `«${names[0]}»` : `${names.length} elementos (${names.join(', ')})`;
+      names.length === 1
+        ? `«${names[0]}»`
+        : t('editor.delete.elements', { count: names.length, names: names.join(', ') });
     const offerView = p.memberIds.length > 0 && view;
     return html`
       <div class="picker-backdrop" @pointerdown=${() => (this._deletePicker = null)}></div>
@@ -4897,7 +4987,7 @@ export class ModuxEditor extends LitElement {
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
         <div class="picker-title">
-          ${offerView ? `¿Eliminar ${what}, o solo quitar de la vista?` : `¿Eliminar ${what} del modelo?`}
+          ${offerView ? t('editor.delete.titleWithView', { what }) : t('editor.delete.title', { what })}
         </div>
         ${offerView
           ? html`
@@ -4916,7 +5006,7 @@ export class ModuxEditor extends LitElement {
                 }}
               >
                 <span class="abbr">👁</span>
-                <span class="name">Quitar de la vista «${view!.name ?? this._activeViewId}»</span>
+                <span class="name">${t('editor.delete.removeFromView', { name: view!.name ?? this._activeViewId })}</span>
               </button>
             `
           : ''}
@@ -4931,11 +5021,11 @@ export class ModuxEditor extends LitElement {
           }}
         >
           <span class="abbr">🗑</span>
-          <span class="name">Eliminar del modelo — desaparece de todas las vistas y diagramas</span>
+          <span class="name">${t('editor.delete.fromModel')}</span>
         </button>
         <button class="picker-item" @click=${() => (this._deletePicker = null)}>
           <span class="abbr">✕</span>
-          <span class="name">Cancelar</span>
+          <span class="name">${t('editor.common.cancel')}</span>
         </button>
       </div>
     `;
@@ -4967,7 +5057,7 @@ export class ModuxEditor extends LitElement {
         class="relation-picker relation-picker--centered"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">¿Qué relación es esta línea?</div>
+        <div class="picker-title">${t('editor.connect.title')}</div>
         ${p.options.map(
           (o) => html`
             <button
@@ -4993,8 +5083,8 @@ export class ModuxEditor extends LitElement {
       (d) => d.sourceId === p.sourceId && d.targetId === p.targetId,
     )?.type;
     const options = [
-      { type: 'DEPENDS' as const, abbr: 'DEP', name: 'Dependencia simple' },
-      { type: 'CQRS' as const, abbr: 'CQRS', name: 'CQRS — consulta sobre sus datos' },
+      { type: 'DEPENDS' as const, abbr: 'DEP', name: t('editor.extDep.depends') },
+      { type: 'CQRS' as const, abbr: 'CQRS', name: t('editor.extDep.cqrs') },
     ];
     return html`
       <div class="picker-backdrop" @pointerdown=${() => (this._extDepPicker = null)}></div>
@@ -5003,7 +5093,7 @@ export class ModuxEditor extends LitElement {
         style="left:${p.x}px; top:${p.y}px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">Tipo de dependencia</div>
+        <div class="picker-title">${t('editor.extDep.title')}</div>
         ${options.map(
           (o) => html`
             <button
@@ -5054,17 +5144,17 @@ export class ModuxEditor extends LitElement {
         style="left:${this.clientWidth / 2}px; top:120px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">Referenciar otro proyecto modux</div>
+        <div class="picker-title">${t('editor.repo.title')}</div>
         <input
           class="picker-input"
-          placeholder="URL del repositorio, o ../otro-repo/modux"
+          placeholder=${t('editor.repo.placeholder')}
           .value=${p.coordinate}
           @input=${(e: Event) =>
             (this._repoPicker = { ...p, coordinate: (e.target as HTMLInputElement).value })}
           @keydown=${(e: KeyboardEvent) => e.key === 'Enter' && add()}
         />
         <button class="picker-item" ?disabled=${!p.coordinate.trim()} @click=${add}>
-          Referenciar
+          ${t('editor.repo.reference')}
         </button>
       </div>
     `;
@@ -5087,10 +5177,10 @@ export class ModuxEditor extends LitElement {
         style="left:${this.clientWidth / 2}px; top:120px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">⚖ ${p.name} — condición (vacío la quita)</div>
+        <div class="picker-title">${t('editor.invariant.title', { name: p.name })}</div>
         <input
           style=${inputStyle}
-          placeholder="expresión — p. ej. importe >= 0"
+          placeholder=${t('editor.invariant.expressionPlaceholder')}
           .value=${p.expression}
           @input=${(e: Event) => (p.expression = (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => {
@@ -5100,7 +5190,7 @@ export class ModuxEditor extends LitElement {
         />
         <input
           style=${inputStyle}
-          placeholder="mensaje de error — p. ej. El importe no puede ser negativo"
+          placeholder=${t('editor.invariant.errorPlaceholder')}
           .value=${p.errorMessage}
           @input=${(e: Event) => (p.errorMessage = (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => {
@@ -5108,7 +5198,7 @@ export class ModuxEditor extends LitElement {
             if (e.key === 'Escape') this._invariantCondEditor = null;
           }}
         />
-        <button class="picker-item" @click=${save}>Guardar</button>
+        <button class="picker-item" @click=${save}>${t('editor.common.save')}</button>
       </div>
     `;
   }
@@ -5124,10 +5214,10 @@ export class ModuxEditor extends LitElement {
         style="left:${this.clientWidth / 2}px; top:120px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">Condición de la rama (vacío la quita)</div>
+        <div class="picker-title">${t('editor.branch.title')}</div>
         <input
           style="width: 240px; margin: 6px 10px; padding: 5px 8px; border: 1px solid var(--modux-border-strong, #cbd5e1); border-radius: 6px; font: 12px system-ui;"
-          placeholder="p. ej. importe > 1000"
+          placeholder=${t('editor.branch.placeholder')}
           .value=${p.value}
           @input=${(e: Event) => (p.value = (e.target as HTMLInputElement).value)}
           @keydown=${(e: KeyboardEvent) => {
@@ -5145,7 +5235,7 @@ export class ModuxEditor extends LitElement {
             this._branchCondEditor = null;
           }}
         >
-          Guardar
+          ${t('editor.common.save')}
         </button>
       </div>
     `;
@@ -5162,7 +5252,7 @@ export class ModuxEditor extends LitElement {
         style="left:${this.clientWidth / 2}px; top:120px"
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
-        <div class="picker-title">¿De qué workflow es el paso?</div>
+        <div class="picker-title">${t('editor.wfStep.title')}</div>
         ${(this.model.workflows ?? []).map(
           (w) => html`
             <button
@@ -5171,7 +5261,7 @@ export class ModuxEditor extends LitElement {
                 const picked = p;
                 this._wfStepPicker = null;
                 const { id, name } = this.uniquePaletteName(
-                  picked.stepType === 'JOIN' ? 'Join' : picked.stepType === 'SPLIT' ? 'Split' : 'Paso');
+                  picked.stepType === 'JOIN' ? 'Join' : picked.stepType === 'SPLIT' ? 'Split' : t('editor.default.step'));
                 this.command(
                   { kind: 'add-workflow-step', workflowId: w.id, id, name,
                     ...(picked.stepType ? { stepType: picked.stepType } : {}) },
@@ -5213,17 +5303,17 @@ export class ModuxEditor extends LitElement {
         @pointerdown=${(e: Event) => e.stopPropagation()}
       >
         <div class="picker-title">
-          ${p.mode === 'create' ? 'Tipo de relación' : 'Cambiar tipo'}
+          ${p.mode === 'create' ? t('editor.relation.typeTitle') : t('editor.relation.changeType')}
         </div>
         ${RELATION_TYPES.map(
-          (t) => html`
+          (type) => html`
             <button
-              class="picker-item ${t === current ? 'current' : ''}"
-              title=${t}
-              @click=${() => this.pickRelationType(t)}
+              class="picker-item ${type === current ? 'current' : ''}"
+              title=${type}
+              @click=${() => this.pickRelationType(type)}
             >
-              <span class="abbr">${RELATION_META[t].abbr}</span>
-              <span class="name">${RELATION_META[t].name}</span>
+              <span class="abbr">${RELATION_META[type].abbr}</span>
+              <span class="name">${RELATION_META[type].name}</span>
             </button>
           `,
         )}

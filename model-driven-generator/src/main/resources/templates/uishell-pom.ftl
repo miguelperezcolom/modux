@@ -5,14 +5,14 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.4</version>
+        <version>${springBootVersion}</version>
         <relativePath/>
     </parent>
-    <groupId>${project.packageName}</groupId>
-    <artifactId>${shell.name?lower_case?replace("[^a-z0-9]","-",'r')}</artifactId>
+    <groupId>${xmlText(project.packageName)}</groupId>
+    <artifactId>${xmlText(shell.name?lower_case?replace("[^a-z0-9]","-",'r'))}</artifactId>
     <version>0.0.1-SNAPSHOT</version>
-    <name>${shell.name}</name>
-    <description>${shell.title!'UI Shell for ${shell.name}'}</description>
+    <name>${xmlText(shell.name)}</name>
+    <description>${xmlText(shell.title!'UI Shell for ${shell.name}')}</description>
 
     <properties>
         <java.version>21</java.version>
@@ -23,7 +23,17 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-webmvc</artifactId>
         </dependency>
+        <!-- SecurityConfig is generated with or without an IdP: the shell always needs Security -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
 <#if idp??>
+        <!-- people sign in at the model's identity provider (OIDC login) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
@@ -43,18 +53,18 @@
 
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>annotation-processor-mvc</artifactId>
-            <version>0.0.1-MATEU</version>
+            <artifactId>mateu-annotation-processor-mvc</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>mvc-core</artifactId>
-            <version>0.0.1-MATEU</version>
+            <artifactId>mateu-mvc</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>vaadin-lit</artifactId>
-            <version>0.0.1-MATEU</version>
+            <artifactId>${xmlText(renderer!defaultRenderer)}</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
     </dependencies>
 
@@ -71,8 +81,8 @@
                         </path>
                         <path>
                             <groupId>io.mateu</groupId>
-                            <artifactId>annotation-processor-mvc</artifactId>
-                            <version>0.0.1-MATEU</version>
+                            <artifactId>mateu-annotation-processor-mvc</artifactId>
+                            <version>${xmlText(mateuVersion)}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

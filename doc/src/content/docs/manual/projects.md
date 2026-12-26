@@ -7,9 +7,7 @@ A **Project** is the top-level container for your entire system. It holds global
 
 ## Creating a project
 
-1. Click **Organization → Projects** in the sidebar
-2. Click **New**
-3. Fill in the required fields and save
+A repository holds exactly one project: `modux/projects/{id}.yaml`, with `packageName`, `outputPath` and the `serviceIds` it is made of. Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).
 
 ## Configuration
 
@@ -22,6 +20,19 @@ A **Project** is the top-level container for your entire system. It holds global
 | **Output path** | Filesystem path where generated code will be written |
 | **Git repository** | Optional remote repository URL |
 | **Version** | Project version (e.g. `0.1.0-SNAPSHOT`) |
+
+### Scope (tenancy)
+
+`tenancyStrategy: SHARED_SCHEMA` and an optional `scope` (`field`, `label`, `claim`, `header`,
+`allScopesRoles`, `globalAggregateIds`) make every aggregate's rows belong to a tenant, a branch or a
+company: the column is added, stamped from the caller and enforced in every read and write. See
+[Scopes & Row-Level Access](/manual/scopes/).
+
+### Money
+
+`money` (`defaultCurrency`, `rounding`, `currencies: [{code, scale, rounding}]`) gives every `money`
+field of the aggregates a currency's rules: rounded to its scale, defaulted per scope. See
+[Money & Currencies](/manual/money/).
 
 ### Environments
 

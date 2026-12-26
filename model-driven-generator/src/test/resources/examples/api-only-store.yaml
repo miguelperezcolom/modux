@@ -1,0 +1,105 @@
+# A service whose aggregates no UI consumes, reached over REST: the shape the IDE plugin produces when
+# an external system is connected to an aggregate (derived CRUD trio + API + lifecycle events).
+projects:
+- id: "biblioteca"
+  name: "Biblioteca"
+  outputPath: "generated"
+  packageName: "es.biblioteca"
+boundedContexts:
+- id: "bc-prestamos"
+  name: "Prestamos"
+  aggregateIds: ["agg-libro"]
+  scheduledTriggerIds: ["st-diario"]
+  useCaseIds: ["uc-crearAgg-libro", "uc-actualizarAgg-libro", "uc-eliminarAgg-libro", "uc-prestar", "uc-reservar"]
+  domainEventIds: ["ev-agg-libroCreado", "ev-agg-libroModificado", "ev-agg-libroEliminado"]
+  # the editor's «external system → use case» gesture: the call enters through the inbound ACL
+  acls:
+  - {id: "acl-mostrador", name: "AclMostrador", externalSystem: "ext-mostrador", direction: "INBOUND", translatedUseCaseIds: ["uc-prestar"]}
+- id: "bc-avisos"
+  name: "Avisos"
+  useCaseIds: ["uc-registrar"]
+modules:
+- {id: "bc-prestamos-main", name: "Prestamos", boundedContextId: "bc-prestamos", main: true}
+- {id: "bc-avisos-main", name: "Avisos", boundedContextId: "bc-avisos", main: true}
+aggregates:
+- id: "agg-libro"
+  name: "Libro"
+  modelId: "model-libro"
+models:
+# named like the payload a flow derives on purpose: it must not displace it
+- id: "model-retrasado"
+  name: "PrestamoRetrasadoPayload"
+  fields:
+  - {id: "f-r-prestamo", name: "prestamoId", basicType: true, type: "string"}
+  - {id: "f-r-vence", name: "fechaVencimiento", basicType: true, type: "date"}
+- id: "model-libro"
+  name: "Libro"
+  fields:
+  - {id: "f-isbn", name: "isbn", basicType: true, type: "string"}
+  - {id: "f-titulo", name: "titulo", basicType: true, type: "string"}
+domainEvents:
+- {id: "ev-agg-libroCreado", name: "LibroCreado"}
+- {id: "ev-agg-libroModificado", name: "LibroModificado"}
+- {id: "ev-agg-libroEliminado", name: "LibroEliminado"}
+- {id: "ev-retrasado", name: "PrestamoRetrasado", modelId: "model-retrasado"}
+useCases:
+- id: "uc-crearAgg-libro"
+  name: "CrearLibro"
+  transactional: true
+  inputModelId: "model-libro"
+  steps:
+  - {id: "step-save", name: "saveLibro", type: "SaveAggregate", aggregateId: "agg-libro"}
+  - {id: "step-publish", name: "publishLibroCreado", type: "PublishDomainEvent", domainEventId: "ev-agg-libroCreado"}
+- id: "uc-actualizarAgg-libro"
+  name: "ActualizarLibro"
+  transactional: true
+  inputModelId: "model-libro"
+  steps:
+  - {id: "step-read", name: "readLibro", type: "ReadAggregate", aggregateId: "agg-libro"}
+  - {id: "step-save", name: "saveLibro", type: "SaveAggregate", aggregateId: "agg-libro"}
+  - {id: "step-publish", name: "publishLibroModificado", type: "PublishDomainEvent", domainEventId: "ev-agg-libroModificado"}
+- id: "uc-eliminarAgg-libro"
+  name: "EliminarLibro"
+  transactional: true
+  steps:
+  - {id: "step-delete", name: "deleteLibro", type: "Custom", aggregateId: "agg-libro"}
+  - {id: "step-publish", name: "publishLibroEliminado", type: "PublishDomainEvent", domainEventId: "ev-agg-libroEliminado"}
+- id: "uc-prestar"
+  name: "PrestarLibro"
+  inputModelId: "model-libro"
+  steps:
+  - {id: "step-prestar", name: "prestar", type: "Custom", intent: "Presta el libro"}
+# what the plugin's «Opera sobre» and «Invocación» gestures leave: steps with no code of their own
+- id: "uc-reservar"
+  name: "ReservarLibro"
+  inputModelId: "model-libro"
+  steps:
+  - {id: "step-call-agg-libro", name: "callLibro", type: "CallAggregateOperation", aggregateId: "agg-libro"}
+  - {id: "step-call-prestar", name: "callPrestarLibro", type: "CallUseCase", useCaseId: "uc-prestar"}
+- id: "uc-registrar"
+  name: "RegistrarAviso"
+  inputModelId: "model-retrasado"
+  steps:
+  - {id: "step-registrar", name: "registrar", type: "Custom", intent: "Registra el aviso"}
+queryServices:
+- id: "qs-crud-agg-libro"
+  name: "LibroQueries"
+  boundedContextId: "bc-prestamos"
+  operations:
+  - {id: "qs-crud-agg-libro-list", name: "list", responseModelId: "model-libro", cardinality: "Page"}
+apis:
+- id: "api-crud-agg-libro"
+  name: "LibroAPI"
+  operations:
+  - {id: "api-crud-agg-libro-create", name: "CrearLibro", httpMethod: "POST", path: "/libro", targetBoundedContextId: "bc-prestamos", targetUseCaseId: "uc-crearAgg-libro", requestModelId: "model-libro"}
+  - {id: "api-crud-agg-libro-update", name: "ActualizarLibro", httpMethod: "PUT", path: "/libro/{id}", targetBoundedContextId: "bc-prestamos", targetUseCaseId: "uc-actualizarAgg-libro", requestModelId: "model-libro"}
+  - {id: "api-crud-agg-libro-delete", name: "EliminarLibro", httpMethod: "DELETE", path: "/libro/{id}", targetBoundedContextId: "bc-prestamos", targetUseCaseId: "uc-eliminarAgg-libro"}
+  - {id: "api-crud-agg-libro-list", name: "ListarLibro", httpMethod: "GET", path: "/libro", targetBoundedContextId: "bc-prestamos", targetQueryServiceId: "qs-crud-agg-libro", targetQueryOperationId: "qs-crud-agg-libro-list"}
+  implementedByBoundedContextIds: ["bc-prestamos"]
+externalSystems:
+- {id: "ext-mostrador", name: "Mostrador", dependsOnApiIds: ["api-crud-agg-libro"]}
+scheduledTriggers:
+- {id: "st-diario", name: "Diario Retrasos", cronExpression: "0 0 6 * * *", useCaseId: "uc-reservar"}
+# what the plugin draws from an event to a use case of another context: no field list
+flows:
+- {id: "flow-retraso", name: "RegistrarAviso", archetype: "TRIGGERS", triggerAggregateId: "agg-libro", triggerEvent: "PrestamoRetrasado", targetBoundedContextId: "bc-avisos", targetUseCaseId: "uc-registrar"}

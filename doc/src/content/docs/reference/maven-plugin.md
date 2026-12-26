@@ -3,124 +3,231 @@ title: Maven Plugin Reference
 description: Configuration reference for the modux-maven-plugin
 ---
 
-The `modux-maven-plugin` lets you trigger Modux code generation from any Maven build — without running the Modux UI. It shares the same generation logic as the UI-driven generator, so any templates added to `model-driven-generator` take effect automatically without any plugin changes.
+The `modux-maven-plugin` is how a model becomes code: it validates the model, generates the
+system from it, deploys it, and imports contracts into it. It reads the model directory of the
+project it runs in — `modux/`, or `.modux/` when that is what exists (the directory the
+IntelliJ plugin creates) — and carries the generator inside, so any template added to
+`model-driven-generator` takes effect without plugin changes.
 
 ## Coordinates
 
 ```xml
 <groupId>io.mateu.modux</groupId>
 <artifactId>modux-maven-plugin</artifactId>
-<version>0.1.0</version>
+<version>0.7.0</version>
 ```
+
+## Goal: `init`
+
+Starts a project in an empty directory — no pom needed, what an archetype would do:
+
+```bash
+mvn io.mateu.modux:modux-maven-plugin:init -Dmodux.name="Biblioteca" -Dmodux.package=com.acme.biblioteca -Dmodux.locale=es
+```
+
+It writes a `pom.xml` that carries only the plugin, the model directory `modux/` with the project
+element and the JSON schema (completion and validation in any editor), and a `.gitignore` that keeps
+the generated code in `generated/` out of git but not its `*-custom` modules, which hold your hand-written
+code (`git check-ignore -v <file>` tells which rule applies). Nothing that exists is overwritten. Then model in `modux/`, `mvn modux:validate`,
+`mvn modux:generate`.
+
+| Parameter | Default | |
+|---|---|---|
+| `modux.name` | `My project` | The project's name; its slug is the artifactId and the project id |
+| `modux.package` | `com.example.app` | The package of the generated code (and the groupId) |
+| `modux.locale` | `en` | The language of the generated UI and messages |
+| `modux.dir` | the current directory | Where to start it |
+
+## Goal: `validate`
+
+**Default phase:** `validate`
+
+Checks the model before anything is generated from it, and fails the build on any error:
+
+- **Dangling references** — an `*Id` / `*Ids` field naming an element that does not exist.
+- **Duplicate ids** — the same id on two elements (only an element and its backing model may share one).
+- **Declarations that collide once generated** — two aggregates, entities, use cases, events or
+  read models of a context that become the same class (case aside: `Pedido` and `PEDIDO` cannot
+  live side by side on macOS); two bounded contexts that become the same package; two services
+  that become the same project or listen on the same port; a model field named after a Java
+  keyword (`class`, `default`…) or declared twice.
+- **The semantic rule catalog** — a saga step without compensation, a workflow that can loop
+  forever or that nothing starts, a module deployed by two services, and the rest of the lint.
+
+Errors stop the build; warnings are printed and the build goes on.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `ignoredReferences` | `modux.ignoredReferences` | — | Reference fields that legitimately point outside the model |
+| `reportOnly` | `modux.validateOnly` | `false` | Report the problems without failing the build |
+| `reportFile` | `modux.report` | — | A file to leave every finding in, as JSON: what **Check** shows in the editor |
 
 ## Goal: `generate`
 
 **Default phase:** `generate-sources`
 
-Reads the spec file, loads the project identified by `projectId`, and generates all code into `outputPath`.
+Generates the system from the model into the project's `outputPath`. It runs the same checks as
+`validate` first and generates nothing when the model has errors: a conflict is reported on the
+model element that causes it, not as a compiler error in the generated code.
 
-### Parameters
+Everything defaults off the model itself — the project, its output path and its package are
+facts the model carries; the parameters only override them.
 
-| Parameter | Property | Default | Required | Description |
-|---|---|---|---|---|
-| `projectId` | `modux.projectId` | — | **Yes** | ID of the project to generate, as defined in the spec store |
-| `specFile` | `modux.specFile` | `${project.basedir}/.dev/data/model-driven-store.yaml` | No | Absolute path to the YAML spec file |
-| `outputPath` | `modux.outputPath` | `${project.basedir}/generated` | No | Directory where generated code is written |
-| `packageName` | `modux.packageName` | `com.example` | No | Root Java package for generated classes |
-| `sourceOnly` | `modux.sourceOnly` | `false` | No | When `true`, skips the DevOps/IaC artifacts (Dockerfile, Kubernetes manifests, docker-compose, CI workflow, Terraform); generates the Maven project and Java sources only |
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `projectId` | `modux.projectId` | the model's project | Only for a store that still holds several |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | Where the generated code goes |
+| `packageName` | `modux.packageName` | the project's `packageName` | Root Java package |
+| `sourceOnly` | `modux.sourceOnly` | `false` | Skip the DevOps/IaC artifacts; Maven projects and Java sources only |
+| `skipChecks` | `modux.skipChecks` | `false` | Generate even when the model has errors |
 
-### Minimal configuration
-
-```xml
-<plugin>
-    <groupId>io.mateu.modux</groupId>
-    <artifactId>modux-maven-plugin</artifactId>
-    <version>0.1.0</version>
-    <configuration>
-        <projectId>my-project-id</projectId>
-    </configuration>
-    <executions>
-        <execution>
-            <goals><goal>generate</goal></goals>
-        </execution>
-    </executions>
-</plugin>
-```
-
-### Full configuration example
-
-```xml
-<plugin>
-    <groupId>io.mateu.modux</groupId>
-    <artifactId>modux-maven-plugin</artifactId>
-    <version>0.1.0</version>
-    <configuration>
-        <projectId>acme-platform</projectId>
-        <specFile>${project.basedir}/.dev/data/model-driven-store.yaml</specFile>
-        <outputPath>${project.basedir}/generated</outputPath>
-        <packageName>com.acme.platform</packageName>
-        <sourceOnly>false</sourceOnly>
-    </configuration>
-    <executions>
-        <execution>
-            <goals><goal>generate</goal></goals>
-        </execution>
-    </executions>
-</plugin>
+```bash
+mvn modux:validate    # check the model
+mvn modux:generate    # check it again, then generate
 ```
 
 ## Goal: `ai-complete`
 
-**Default phase:** none (run explicitly)
+**Default phase:** none (run explicitly, after `generate`)
 
-Reads the spec, calls the Claude AI API for each bounded context, and writes `AI-PROPOSALS.md` files with ready-to-paste Java implementations for the parts the generator cannot derive automatically.
+Implements the pending hooks of the custom zone — use-case steps, aggregate operations — with
+your local AI command line, from the intent the model wrote on them. It needs no API key, writes
+only under `{service}-custom/src/main/java`, builds the service and retries with the errors (three
+attempts); a service that still does not build is left as it was.
 
 ### Parameters
 
-| Parameter | Property | Default | Required | Description |
-|---|---|---|---|---|
-| `projectId` | `modux.projectId` | — | **Yes** | ID of the project in the spec store |
-| `specFile` | `modux.specFile` | `${project.basedir}/.dev/data/model-driven-store.yaml` | No | Path to the YAML spec file |
-| `outputPath` | `modux.outputPath` | `${project.basedir}/generated` | No | Root directory; proposals go to `{outputPath}/proposals/` |
-| `packageName` | `modux.packageName` | `com.example` | No | Root Java package (used in generated prompts) |
-| `apiKey` | `modux.apiKey` | — | No* | Anthropic API key. Falls back to `ANTHROPIC_API_KEY` env var |
-| `model` | `modux.model` | `claude-haiku-4-5-20251001` | No | Claude model to use for completions |
-
-*Required via `modux.apiKey` or `ANTHROPIC_API_KEY` environment variable.
-
-### Usage
-
-```bash
-# API key from environment (recommended)
-export ANTHROPIC_API_KEY=sk-ant-...
-mvn modux:ai-complete -Dmodux.projectId=my-project-id
-
-# Override model for complex domains
-mvn modux:ai-complete \
-  -Dmodux.projectId=my-project-id \
-  -Dmodux.model=claude-sonnet-4-6
-```
-
-### What it proposes
-
-- `checkInvariants()` body — derived from `InvariantConditionEntity.expression` and `errorMessage`
-- `check{Op}Preconditions()` body — derived from `OperationEntity.preconditions` text
-- Cucumber step bodies — derived from `BddScenarioEntity.steps` and aggregate field context
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `aiCommand` | `modux.ai.command` | `claude -p --output-format text` | Reads the prompt on stdin, answers on stdout |
+| `buildCommand` | `modux.ai.build` | `mvn -q compile -DskipTests` | How a service is checked |
+| `timeoutMinutes` | `modux.ai.timeoutMinutes` | `15` | Per AI call |
 
 See [AI-Assisted Code Completion](/manual/ai-completion/) for the full guide.
+
+## Goal: `test-report`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Runs the tests of the generated services and writes, in `docs/` of the generated system, what they
+answered, which [scenarios](/manual/tests/) hold and how much code was run: `tests.md`, `tests.html`
+and `tests-badge.svg`. A failing test does not fail the goal.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `skipTests` | `modux.skipTests` | `false` | Only report what the last run left behind |
+| `testCommand` | `modux.test.command` | `mvn -q clean test -Dmaven.test.failure.ignore=true` | How a service is tested |
+
+## Goal: `changes`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Compares the generated system with its last release and writes `docs/changes.md`: what each change
+breaks, who depends on it and which record accepts it. Fails while something that breaks has no
+record. See [Change Management](/manual/change-management/).
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
+| `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
+| `fail` | `modux.changes.fail` | `true` | `false`: only tell |
+
+## Goal: `deploy`
+
+**Default phase:** none (run explicitly, after `generate`)
+
+Deploys the generated system to an environment of the model: `local` (the compose on your
+Docker) or one of the deployment's environments, on the Kubernetes context it names — images
+built and loaded (kind) or pushed (any other cluster), manifest applied, rollouts awaited and
+the DNS of its hosts pointed at the ingress.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `environment` | `modux.env` | `local` | `local`, `dev`, `staging` or `prod` |
+| `tag` | `modux.tag` | the moment of the deploy | Image tag |
+| `skipBuild` | `modux.skipBuild` | `false` | Skip `mvn install` of the generated projects |
+| `platform` | `modux.platform` | `linux/amd64` | Architecture of pushed images |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+
+```bash
+mvn modux:deploy -Dmodux.env=prod
+```
+
+See [Deploying](/manual/deploying/) for environments, URLs and DNS providers.
+
+## Goal: `hla`
+
+<div style="max-width: 920px; margin: 1.5rem 0; aspect-ratio: 16 / 9; border-radius: 14px; overflow: hidden;">
+  <iframe src="https://www.youtube-nocookie.com/embed/UtKlo1_AlF0?rel=0" title="Documentation from the model" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen style="width: 100%; height: 100%; border: 0; display: block;"></iframe>
+</div>
+
+*Documentation from the model* — `hla` on a real system, recorded. [The whole series: modux in N minutes](https://www.youtube.com/playlist?list=PLUJRhYAO8b3U)
+
+**Default phase:** none (run explicitly)
+
+Writes the project's high-level architecture document, derived from the model: context and
+objective (`project.objective`), decisions, structural view, sequence and state diagrams,
+transversal concerns, exposed contracts and open points. To see what a change does to it,
+`git diff` the regenerated file. The document's own words follow the project's language (Spanish
+when its `defaultLocale` — or its first locale — is Spanish, English otherwise); the prose comes from
+the model as written.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `output` | `modux.hla.output` | `${project.basedir}/HLA.generated.md` | Where the document goes |
+
+## Goal: `schema`
+
+**Default phase:** `generate-resources`
+
+Writes the model's JSON schema, `model-driven-store-schema.json`, into the model directory —
+the metamodel, which gives any editor or agent completion and validation over the YAML.
+`validate` and `generate` refresh it too; run `schema` after upgrading the plugin.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+
+## Goal: `import-api`
+
+**Default phase:** none (run explicitly)
+
+Imports an OpenAPI (YAML/JSON) or WSDL contract as a **first-class API** of the model — an
+`apis/` element with its operations waiting to be wired to whoever implements them.
+Re-importing an evolved contract updates the operations in place and keeps the wiring.
+
+| Parameter | Property | Default | Required | Description |
+|---|---|---|---|---|
+| `filePath` | `modux.filePath` | — | **Yes** | The contract |
+| `apiId` | `modux.apiId` | derived from the contract's title | No | An existing API to land the operations on |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | Where the model is |
+
+```bash
+mvn modux:import-api -Dmodux.filePath=contracts/payments.yaml
+```
 
 ## Goal: `import-openapi`
 
 **Default phase:** none (run explicitly)
 
-Reads an OpenAPI 3.x YAML or JSON file and upserts `GatewayEntity` + `GatewayOperationEntity` entries into the spec store.
+Reads an OpenAPI 3.x YAML or JSON file and upserts a gateway (something the system *calls*) with its operations into the model.
 
 ### Parameters
 
 | Parameter | Property | Default | Required | Description |
 |---|---|---|---|---|
 | `filePath` | `modux.filePath` | — | **Yes** | Path to the OpenAPI YAML or JSON file |
-| `specFile` | `modux.specFile` | `${project.basedir}/.dev/data/model-driven-store.yaml` | No | Path to the YAML spec store |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | Where the model is (`modux/`, or `.modux/` when there is no `modux/`) |
+| `specFile` | `modux.specFile` | — | No | Deprecated: a store to write to instead of `modelPath` |
 | `serviceId` | `modux.serviceId` | — | No | Service ID to link the imported gateway to |
 
 ### Usage
@@ -137,22 +244,23 @@ See [Importing Existing Specs](/manual/importers/) for the full guide.
 
 **Default phase:** none (run explicitly)
 
-Reads an AsyncAPI 2.x YAML file and upserts `DomainEventEntity` (publish channels) and `SubscriptionEntity` (subscribe channels) into the spec store.
+Reads an AsyncAPI 2.x or 3.x YAML file and upserts, into a bounded context, a domain event for each message the application sends (2.x `subscribe`, 3.x `send`), a subscription for each one it receives (2.x `publish`, 3.x `receive`), and a model for each object payload. Ids are deterministic (`ev-`, `sub-`, `model-aapi-`), so a re-import updates.
 
 ### Parameters
 
 | Parameter | Property | Default | Required | Description |
 |---|---|---|---|---|
 | `filePath` | `modux.filePath` | — | **Yes** | Path to the AsyncAPI YAML file |
-| `specFile` | `modux.specFile` | `${project.basedir}/.dev/data/model-driven-store.yaml` | No | Path to the YAML spec store |
-| `boundedContextId` | `modux.boundedContextId` | — | No | Bounded context ID that owns these events/subscriptions |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | Where the model is (`modux/`, or `.modux/` when there is no `modux/`) |
+| `specFile` | `modux.specFile` | — | No | Deprecated: a store to write to instead of `modelPath` |
+| `boundedContextId` | `modux.boundedContextId` | the only bounded context | When the model has several | The bounded context that owns the imported events and subscriptions (it lists them in `domainEventIds` / `subscriptionIds`). With several and none given, the goal fails listing them and writes nothing |
 
 ### Usage
 
 ```bash
 mvn modux:import-asyncapi \
   -Dmodux.filePath=events/orders-events.yaml \
-  -Dmodux.boundedContextId=my-context-id
+  -Dmodux.boundedContextId=bc-orders
 ```
 
 See [Importing Existing Specs](/manual/importers/) for the full guide.
@@ -172,14 +280,17 @@ mvn modux:generate \
 
 ## How it works
 
-The plugin boots a minimal Spring `AnnotationConfigApplicationContext` containing only two beans:
-
-- `CommonFileRepository` — reads and deserialises the YAML spec file
-- `GenerateCodeUseCase` — renders all Freemarker templates and writes the output files
-
-No Spring Boot auto-configuration or embedded server is started. The plugin then calls `GenerateCodeUseCase.handle()` and shuts the context down.
+Each goal boots a plain Spring `AnnotationConfigApplicationContext` over the generator's
+application and outbound-infrastructure packages, with every bean lazy: only the use case the
+goal calls — and what it depends on — is instantiated. No Spring Boot auto-configuration, web
+server or inbound adapter is started.
 
 Because all generation logic lives in `model-driven-generator`, **adding new templates or domain concepts never requires changes to the plugin itself**.
+
+The generated Java is formatted with google-java-format, which needs the `--add-exports
+jdk.compiler/...` options on the JVM running Maven. Put them in `.mvn/jvm.config` (see the
+[Quick Start](/getting-started/quick-start/#1-a-maven-project-with-the-plugin)); without them the
+code still generates, unformatted.
 
 ## Building the plugin locally
 

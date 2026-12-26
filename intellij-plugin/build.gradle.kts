@@ -3,11 +3,11 @@ import org.jetbrains.intellij.platform.gradle.TestFrameworkType
 
 plugins {
     id("java")
-    id("org.jetbrains.intellij.platform") version "2.18.1"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
 group = "io.mateu.modux"
-version = "0.1.2"
+version = "0.7.0"
 
 repositories {
     mavenCentral()
@@ -41,6 +41,10 @@ intellijPlatform {
     // boots a headless IDE to find that out.
     buildSearchableOptions = false
 
+    publishing {
+        token = providers.environmentVariable("JETBRAINS_TOKEN")
+    }
+
     pluginConfiguration {
         name = "Modux"
         ideaVersion {
@@ -54,13 +58,75 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
-            <h4>0.1.2</h4>
-            <p>First release. The modux model editor, inside the IDE.</p>
+            <h4>0.7.0</h4>
             <ul>
-              <li>Graphical editor over the YAML model in your repository — no server to run.</li>
-              <li>Edits are plain file changes: what you see is what git sees.</li>
-              <li>Diagram geometry is versioned with the model, not stored elsewhere.</li>
-              <li>References to other modux projects resolve from the git URL alone.</li>
+              <li>Generated applications are secure by default: signed-in callers, enforced role grants, signed messages, throttled sign-in. Several defaults are breaking: read the upgrade notes, then regenerate.</li>
+              <li>The editor server binds to loopback and needs a session token; beyond loopback it needs MODUX_EDITOR_TOKEN.</li>
+            </ul>
+            <h4>0.6.8</h4>
+            <ul>
+              <li>Generated listings show an enum with the same label as its detail view.</li>
+              <li>Generated systems get a .gitignore (build outputs, .env, IDE files; the custom modules stay versioned).</li>
+              <li>import-asyncapi: what it imports belongs to a bounded context, under readable ids, with AsyncAPI's direction read right; payloads become models.</li>
+              <li>The HLA document says what actually leaves each context, draws calls and projections, numbers its sections and adds a deployment section.</li>
+            </ul>
+            <h4>0.6.7</h4>
+            <ul>
+              <li>The editor no longer reloads the model when nothing changed on disk.</li>
+              <li>ai-complete finds the hooks pending in English projects too; generated use-case pages and the hand-edit warning are in English.</li>
+              <li>Notifications: renamed and wired to the events that send them.</li>
+              <li>Generated systems: with an outbox, a use case whose custom steps save and publish runs in one transaction.</li>
+              <li>import-openapi: an operation that declares a 2xx response is no longer typed by its default error.</li>
+            </ul>
+            <h4>0.6.6</h4>
+            <ul>
+              <li>A model in modux/ opens in the editor, as the Maven plugin finds it (modux/ wins over .modux/).</li>
+              <li>The system map shows the strategic elements only: data models are no longer scattered over it.</li>
+              <li>Generated systems: one Compose project per system (no more sharing containers and volumes), deploy prints the URLs the system exposes, Mateu 3.0-beta.68 (deep links into federated screens, one active menu section).</li>
+              <li>The HLA document follows the project's language; import-openapi/asyncapi write into the project's model.</li>
+            </ul>
+            <h4>0.6.5</h4>
+            <ul>
+              <li>The editor speaks English by default, Spanish when the IDE does.</li>
+              <li>The generated system follows the project's language (English unless defaultLocale says Spanish): the words the UI adds, messages, scripts, the system user.</li>
+              <li>A form field naming another context's aggregate is a picker over the read model kept of it; money reads as money on a record's detail.</li>
+              <li>Fixes: an operation taking a SEQUENCE number confirms (it hung PENDING); a Create{Agg} use case no longer clashes with the built-in one; no false "edited by hand" warnings.</li>
+            </ul>
+            <h4>0.6.4</h4>
+            <ul>
+              <li>The generated deployment is the same on every generation too (the definitions hash in the compose and deploy/targets.json): regenerating an unchanged model changes no file.</li>
+            </ul>
+            <h4>0.6.3</h4>
+            <ul>
+              <li>Workflow definitions come out the same on every generation: a redeploy no longer recreates EventConductor when the model has not changed.</li>
+            </ul>
+            <h4>0.6.2</h4>
+            <ul>
+              <li>What an event needs is no longer sent back to the caller: fields only the event carries (a confirmation link, a token) are handed over by the last custom step in a generated Outcome, and the caller gets the result only. An item overview opened from a search list shows as the overview, not as a form of its fields.</li>
+            </ul>
+            <h4>0.6.1</h4>
+            <ul>
+              <li>Fixes found by running a generated system end to end: workflow and email notifications listen on the topic their events are published to, the REST API accepts the identity provider's token, sequences and event-store columns are created by the migrations, projections carry list fields, and read models always expose their id.</li>
+            </ul>
+            <h4>0.6.0</h4>
+            <ul>
+              <li>Release aligned with modux-maven-plugin 0.6.0: workflows run on EventConductor (people's tasks with their forms, timeouts, exclusive splits), Mateu's page templates for query use cases (dashboard, to-do list, calendar, smart search, item overview), field stereotypes (rich text, HTML, Markdown), email and notifications.</li>
+              <li>Aggregates: an enforced lifecycle (initial state, operations guarded by their transitions), editable drafts with operations, read-only fields, and values the system supplies (current user, now, correlative numbers without gaps). The event-sourced history records who did each thing.</li>
+            </ul>
+            <h4>0.5.0</h4>
+            <ul>
+              <li>Release aligned with modux-maven-plugin 0.5.0: calls to external systems, projections polled from an external operation or a legacy table, grouped queries for panels, and the identity provider as the system's login (a local Keycloak with its realm).</li>
+              <li>A call to an external system is placed before the logic that reads its answer.</li>
+            </ul>
+            <h4>0.4.0</h4>
+            <ul>
+              <li>Release aligned with modux-maven-plugin 0.4.0: high-level patterns from one line (projections, calls between services, cached proxies), model checks before generating, one login without an identity provider.</li>
+              <li>A view nobody has placed opens laid out by ELK.</li>
+            </ul>
+            <h4>0.3.0</h4>
+            <ul>
+              <li>Release aligned with modux-maven-plugin 0.3.0: deploy to local Docker or Kubernetes, with DNS.</li>
+              <li>The model's environments carry their deploy target, registry, DNS provider and certificate issuer.</li>
             </ul>
             <p>Code generation is the <code>modux-maven-plugin</code>, a separate artifact.</p>
         """.trimIndent()
@@ -148,4 +214,10 @@ tasks.named<JavaExec>("runIde") {
     // opens straight away instead of waiting behind a dialog.
     jvmArgs("-Didea.trust.all.projects=true")
     jvmArgs("-Dide.browser.jcef.debug.port=9222")
+}
+
+/** Where the IDE this plugin is built against is: e2e/run.sh starts that same one. */
+tasks.register("idePath") {
+    val path = provider { intellijPlatform.platformPath.toString() }
+    doLast { println("ide=" + path.get()) }
 }

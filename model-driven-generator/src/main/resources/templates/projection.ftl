@@ -1,32 +1,18 @@
 package ${project.packageName}.${module.slug}.infra.in.projection;
 
 <#assign hasReadModel = readModel??>
-<#assign needsBigDecimal = false><#assign needsLocalDate = false><#assign needsLocalTime = false><#assign needsLocalDateTime = false>
-<#if hasReadModel && readModel.fields??>
-<#list readModel.fields as f>
-<#if f.basicType>
-<#if f.type == "date"><#assign needsLocalDate = true></#if>
-<#if f.type == "time"><#assign needsLocalTime = true></#if>
-<#if f.type == "dateTime"><#assign needsLocalDateTime = true></#if>
-<#if f.type == "number" || f.type == "money"><#assign needsBigDecimal = true></#if>
-</#if>
-</#list>
-</#if>
 <#if hasReadModel>
 import ${project.packageName}.${module.slug}.infra.out.persistence.${readModel.entityClassName};
 import ${project.packageName}.${module.slug}.infra.out.persistence.${readModel.className}EntityRepository;
 </#if>
-import com.fasterxml.jackson.databind.ObjectMapper;
+<#if enrichedHandlers?has_content>
+import ${project.packageName}.${module.slug}.application.mappers.Payloads;
+</#if>
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.messaging.Message;
 
-<#if needsBigDecimal>import java.math.BigDecimal;
-</#if><#if needsLocalDate>import java.time.LocalDate;
-</#if><#if needsLocalTime>import java.time.LocalTime;
-</#if><#if needsLocalDateTime>import java.time.LocalDateTime;
-</#if>import java.util.Map;
 import java.util.function.Consumer;
 
 @Configuration
@@ -36,7 +22,14 @@ public class ${className} {
 <#if hasReadModel>
     final ${readModel.className}EntityRepository repository;
 </#if>
-    final ObjectMapper mapper;
+<#list mappers as m>
+    final ${m.mapperType} ${m.var};
+</#list>
+<#if busIdentity!false>
+    final org.springframework.core.env.Environment env;
+
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(${className}.class);
+</#if>
 
 <#if enrichedHandlers?has_content>
 <#list enrichedHandlers as handler>
@@ -44,14 +37,43 @@ public class ${className} {
     <#-- Qualified with the projection: two projections may handle the same event, and the
          function bean name must be unique in the shared application context. -->
     public Consumer<Message<String>> ${className?uncap_first}${handler.name?cap_first?replace("[^a-zA-Z0-9]","",'r')}() {
+<#if busIdentity!false>
+        var identities = new ${project.packageName}.${module.slug}.infra.in.async.MessageIdentity(env);
+</#if>
         return message -> {
-            try {
-                @SuppressWarnings("unchecked")
-                var payload = (Map<String, Object>) mapper.readValue(message.getPayload(), Map.class);
-<#if handler.idField??>
-                var id = payload.get("${handler.idField}") != null ? String.valueOf(payload.get("${handler.idField}")) : null;
+<#if busIdentity!false>
+<#if handler.trustUnsigned!false>
+            // its event comes from outside the system: unsigned
+            if (identities.verify(message) == null) {
+                log.warn("${jstr(className)}.${jstr(handler.name)}: an unsigned event from an external source");
+            }
 <#else>
+            if (identities.verify(message) == null) {
+                // not put on the bus by a service of this system (no valid signature): the read model is not touched
+                log.error("${jstr(className)}.${jstr(handler.name)}: refused a message without a valid identity (topic {})",
+                        message.getHeaders().get("kafka_receivedTopic"));
+                // with a cause, so the binder can put it aside in the dead-letter topic; never retried (a bad signature never turns good)
+                throw new org.springframework.messaging.MessagingException(message, "message without a valid identity",
+                        new SecurityException("message without a valid identity"));
+            }
+</#if>
+</#if>
+            try {
+<#if handler.idField?? || handler.matchedFields?has_content>
+                var row = Payloads.row(message.getPayload());
+<#if handler.translate??>
+                var payload = ${handler.translate?replace("$", "row")};
+<#else>
+                var payload = row;
+</#if>
+</#if>
+<#if handler.idField??>
+                var id = Payloads.text(Payloads.get(payload, "${jstr(handler.idField)}"));
+<#elseif handler.type == "Delete" || handler.type == "Update">
                 String id = null; // TODO: payload model has no basic field to use as id
+<#elseif !(appendOnly!false) && hasReadModel>
+                // nothing in what arrives says which row it is: each one adds its own
+                var id = java.util.UUID.randomUUID().toString();
 </#if>
 <#if handler.type == "Delete">
                 if (id != null) repository.deleteById(id);
@@ -62,38 +84,22 @@ public class ${className} {
                 if (id == null) return;
                 repository.findById(id).ifPresent(entity -> {
 <#else>
+<#if handler.idField??>
                 var entity = id != null
                         ? repository.findById(id).orElseGet(${readModel.entityClassName}::new)
                         : new ${readModel.entityClassName}();
+<#else>
+                var entity = new ${readModel.entityClassName}();
 </#if>
-                entity.setId(id);
+</#if>
+                entity.setId(<#if appendOnly>java.util.UUID.randomUUID().toString()<#else>id</#if>);
 <#if handler.matchedFields??>
 <#list handler.matchedFields as f>
-<#if f.basicType>
-<#if f.type == "string" || f.type == "json">
-                entity.set${f.name?cap_first}((String) payload.get("${f.name}"));
-<#elseif f.type == "integer">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? ((Number) payload.get("${f.name}")).intValue() : null);
-<#elseif f.type == "number" || f.type == "money">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? new BigDecimal(payload.get("${f.name}").toString()) : null);
-<#elseif f.type == "bool">
-                entity.set${f.name?cap_first}((Boolean) payload.get("${f.name}"));
-<#elseif f.type == "date">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalDate.parse(payload.get("${f.name}").toString()) : null);
-<#elseif f.type == "time">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalTime.parse(payload.get("${f.name}").toString()) : null);
-<#elseif f.type == "dateTime">
-                entity.set${f.name?cap_first}(payload.get("${f.name}") != null ? LocalDateTime.parse(payload.get("${f.name}").toString()) : null);
-<#else>
-                entity.set${f.name?cap_first}((String) payload.get("${f.name}"));
-</#if>
-<#else>
-                entity.set${f.name?cap_first}Id(payload.get("${f.name}") != null ? String.valueOf(payload.get("${f.name}")) : null);
-</#if>
+                entity.set${f.name?cap_first}<#if !f.basicType>Id</#if>(Payloads.${f.as}(Payloads.get(payload, "${jstr(f.name)}")));
 </#list>
 </#if>
 <#if handler.unmatchedFields?? && handler.unmatchedFields?has_content>
-                // TODO: read model has fields with no source in payload: <#list handler.unmatchedFields as u>${u}<#sep>, </#sep></#list>
+                // TODO: read model has fields with no source in payload: <#list handler.unmatchedFields as u>${javaComment(u)}<#sep>, </#sep></#list>
 </#if>
 <#if handler.type == "Update">
                     repository.save(entity);
@@ -104,11 +110,8 @@ public class ${className} {
 <#else>
                 // TODO: no ReadModel linked to this projection
 </#if>
-<#if handler.modelMappingId?? && handler.modelMappingId != "">
-                // Apply model mapping: ${handler.modelMappingId}
-</#if>
             } catch (Exception e) {
-                throw new RuntimeException("Error in ${className}.${handler.name}", e);
+                throw new IllegalStateException("Error in ${jstr(className)}.${jstr(handler.name)}", e);
             }
         };
     }

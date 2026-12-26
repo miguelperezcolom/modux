@@ -33,6 +33,74 @@ clears every trust edge pointing at it. One system usually holds two or three Id
 the corporate one for the back-office apps and contexts, a B2C one for the customer
 portal, a partner's for federated operations.
 
+### In YAML
+
+An IdP is one file under `modux/identityProviders/`, and an app (UI adapter) authenticates against it
+with `identityProviderId`:
+
+```yaml
+# modux/identityProviders/idp-entradas.yaml
+id: "idp-entradas"
+name: "Entradas"
+type: "B2C"                 # CORPORATE, B2C, SOCIAL or PARTNER
+issuer: "http://localhost:8080/realms/entradas"   # a local issuer: Modux generates the Keycloak realm
+projectId: "entradas"
+```
+
+```yaml
+# modux/uiAdapters/ui-taquilla.yaml (excerpt)
+id: "ui-taquilla"
+name: "Taquilla"
+identityProviderId: "idp-entradas"
+appType: "APP"
+```
+
+With an issuer on `localhost`, generation writes a Keycloak realm (`keycloak/<project>-realm.json`)
+with the model's roles, one user per role and the apps' clients; the users' passwords and the
+confidential clients' secrets come from `.env`. With any other issuer, the IdP is yours: create the
+clients and roles there.
+
+## What an IdP generates
+
+An app connected to an IdP with an **issuer** (`https://host/realms/<realm>` for Keycloak) gets
+one login for the whole system, at the IdP:
+
+- the shell (and any service opened directly) signs people in with **OIDC login** — a public
+  client with PKCE, `shell` for the shell and one per app, named after its path;
+- on success it issues the system's own signed cookie, `MODUX_AUTH` (the same one the
+  [login without an IdP](/manual/roles/#one-login-without-an-identity-provider) uses), carrying
+  the user and the **realm roles** (`realm_access.roles` of the access token) as `ROLE_*`
+  authorities — what the use cases' `@PreAuthorize` and the menus check;
+- every service accepts that cookie, and also the IdP's **JWT** on its machine border
+  (`/mateu/**`, `/mcp`) for agents and `curl` — with the same realm roles;
+- leaving (`/logout`) clears the cookie and ends the IdP session.
+
+Nothing is discovered at startup, so a service boots whether or not the IdP answers yet. Two
+variables adapt it to where it runs:
+
+| Variable | What it says | Default |
+|---|---|---|
+| `MODUX_PUBLIC_URL` | Where people enter (the IdP sends them back to `/login/oauth2/code/modux` there) | `http://localhost:8088` for the shell; the Kubernetes manifests set the environment's host |
+| `MODUX_IDP_BACKCHANNEL` | Where the service reaches the IdP when it knows it by another name (token, keys, user info) | the issuer |
+
+### A Keycloak on your machine
+
+When the issuer is on `localhost` (`http://localhost:8080/realms/entradas`), the IdP is part of
+the local system: generation writes its realm, `keycloak/<realm>-realm.json`, with the model's
+roles, **one user per role** (the role's name in lower case; its password is
+`MODUX_USER_<ROLE>_PASSWORD`, generated at random into the output's `.env` and read by the import)
+and the clients of the shell and the apps (public, PKCE, no password grant; the confidential
+clients' secrets come from `.env` too). `mvn modux:deploy` (compose) and `up.sh` start Keycloak 26
+with that realm imported — admin console at <http://localhost:8080> (`admin`/`admin`). Inside
+compose the services reach it as `keycloak:8080` (`MODUX_IDP_BACKCHANNEL`) while the tokens keep
+the browser's issuer.
+
+### An IdP of your own
+
+For an external IdP (a managed Keycloak, say), create in its realm the realm roles named like the
+model's roles, and **public** clients with standard flow and PKCE (S256): `shell`, redirect URI
+`https://<your-host>/*`, post-logout redirect `+`. No client secret travels in the deployment.
+
 ## Access policies (row-level authorization)
 
 Beyond role checks, an **access policy** on a bounded context constrains **which rows** a
@@ -40,13 +108,13 @@ subject may see or act on — ABAC-lite, declared as a boolean expression over s
 and resource attributes:
 
 ```
-subject.hotelId == resource.hotelId
+subject.branchId == resource.branchId
 ```
 
-It applies to an aggregate, a read model or a use case (`appliesToId`), and desugars
-at generation time into query filters on read models/query services, guards on use
-cases and UI hiding — the row-level security enterprise apps otherwise hand-roll.
-Policies are edited in the bounded context's form (**Access policies** section).
+On an aggregate (`appliesToId`) it is compiled into the predicate every read and write of
+its rows goes through: listings, lookups, loads by id or natural key, saves and deletes. See
+[Scopes & Row-Level Access](/manual/scopes/) for the expression language and the project's scope
+(tenancy). Policies are edited in the bounded context's form (**Access policies** section).
 
 ## Roadmap
 

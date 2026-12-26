@@ -1,0 +1,48 @@
+# Hello world from scratch: a bounded context with no aggregates and one use case (REST + UI)
+# whose only step is a declarative mapping (TEMPLATE). The smallest model a newcomer writes.
+projects:
+- id: "hola"
+  name: "Hola"
+  outputPath: "out"
+  packageName: "com.ejemplo.hola"
+  serviceIds: ["svc-hola"]
+services:
+- id: "svc-hola"
+  name: "Hola"
+  port: 8080
+  moduleIds: ["mod-saludos-main"]
+boundedContexts:
+- id: "bc-saludos"
+  name: "Saludos"
+  useCaseIds: ["uc-saludar"]
+modules:
+- id: "mod-saludos-main"
+  name: "Saludos"
+  boundedContextId: "bc-saludos"
+  main: true
+models:
+- id: "model-saludar"
+  name: "Saludar"
+  fields:
+  - {id: "f-nombre", name: "nombre", basicType: true, type: string, validations: [{id: "v-nombre", type: NotEmpty}]}
+- id: "model-saludo"
+  name: "Saludo"
+  fields:
+  - {id: "f-mensaje", name: "mensaje", basicType: true, type: string}
+modelMappings:
+- id: "mm-saludar-a-saludo"
+  name: "SaludarASaludo"
+  sourceModelId: "model-saludar"
+  targetModelId: "model-saludo"
+  hasCustomPart: false
+  rules:
+  - {id: "r-msg", sourceFieldId: "f-nombre", targetFieldId: "f-mensaje", expressions: [{id: "x-msg", transform: "TEMPLATE", argument: "¡Hola, {nombre}!"}]}
+useCases:
+- id: "uc-saludar"
+  name: "Saludar"
+  exposedAsRest: true
+  exposedAsUi: true
+  inputModelId: "model-saludar"
+  outputModelId: "model-saludo"
+  steps:
+  - {id: "step-map", name: "Saludar", type: "ApplyModelMapping", modelMappingId: "mm-saludar-a-saludo"}

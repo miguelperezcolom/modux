@@ -1,0 +1,213 @@
+{
+  "number": 19,
+  "languages": [
+    "en"
+  ],
+  "slug": "generated-app-security",
+  "series": "modux in N minutes",
+  "title": {
+    "en": "What security your generated app gets",
+    "es": "Qué seguridad trae tu aplicación generada"
+  },
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.4
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "min": 3.6,
+      "title": "What security<br>your generated app gets",
+      "subtitle": "Out of the box, under review, and yours."
+    },
+    {
+      "id": "target",
+      "kind": "statement",
+      "kicker": "The target",
+      "lines": [
+        "OWASP ASVS level 1 by default.",
+        "Level 2 when you opt in."
+      ],
+      "lead": "Mapped chapter by chapter. Not certified yet.",
+      "narration": {
+        "en": "modux generates your backend, your screens, your build and your deployment, so its defaults are part of your application's security. The target is OWASP ASVS level one by default, and level two when you opt in. It is mapped chapter by chapter, and it is not certified yet.",
+        "es": "modux genera tu backend, tus pantallas, tu build y tu despliegue, así que sus valores por defecto son parte de la seguridad de tu aplicación. El objetivo es OWASP ASVS nivel uno por defecto, y nivel dos si lo activas. Está mapeado capítulo a capítulo, y todavía no está certificado."
+      }
+    },
+    {
+      "id": "roles",
+      "kind": "code",
+      "lang": "java",
+      "imports": true,
+      "file": "templates/usecase.ftl · every use case",
+      "code": "@file:../../../../model-driven-generator/src/main/resources/templates/usecase.ftl",
+      "from": 139,
+      "to": 139,
+      "numbers": false,
+      "box": {
+        "x": 120,
+        "y": 380,
+        "w": 1680,
+        "h": 160
+      },
+      "size": 26,
+      "caption": "Roles checked in the backend, per use case.",
+      "narration": {
+        "en": "What you get: every use case declares its roles in the model, and the backend checks them, not just the screen.",
+        "es": "Lo que trae: cada caso de uso declara sus roles en el modelo, y el backend los comprueba, no solo la pantalla."
+      }
+    },
+    {
+      "id": "scopes",
+      "kind": "code",
+      "lang": "java",
+      "imports": true,
+      "file": "templates/dbqueryservice.ftl · row-level access",
+      "code": "@file:../../../../model-driven-generator/src/main/resources/templates/dbqueryservice.ftl",
+      "from": 342,
+      "to": 357,
+      "emph": [
+        [
+          14,
+          16
+        ]
+      ],
+      "box": {
+        "x": 120,
+        "y": 120,
+        "w": 1680,
+        "h": 720
+      },
+      "size": 22,
+      "caption": "The caller's scopes, pushed into the query as bound parameters.",
+      "narration": {
+        "en": "Row-level access by scope goes into the query itself, as bound parameters. SQL is always parameterised, and identifiers come from the model, never from the request.",
+        "es": "El acceso por filas según el scope va dentro de la propia consulta, como parámetros. El SQL siempre va parametrizado, y los identificadores salen del modelo, nunca de la petición."
+      }
+    },
+    {
+      "id": "pkce",
+      "kind": "code",
+      "lang": "text",
+      "file": "templates/keycloak-realm.ftl · local identity provider",
+      "code": "@file:../../../../model-driven-generator/src/main/resources/templates/keycloak-realm.ftl",
+      "from": 56,
+      "to": 58,
+      "emph": [
+        [
+          3,
+          3
+        ]
+      ],
+      "box": {
+        "x": 120,
+        "y": 340,
+        "w": 1680,
+        "h": 260
+      },
+      "size": 22,
+      "caption": "Sign-in through OpenID Connect, a public client with PKCE.",
+      "narration": {
+        "en": "Sign-in goes through an OpenID Connect provider, as a public client with PKCE, and specific redirect addresses.",
+        "es": "El inicio de sesión va por un proveedor OpenID Connect, como cliente público con PKCE, y direcciones de redirección concretas."
+      }
+    },
+    {
+      "id": "ci",
+      "kind": "code",
+      "lang": "yaml",
+      "file": "templates/ci-workflow.ftl · the generated CI",
+      "code": "@file:../../../../model-driven-generator/src/main/resources/templates/ci-workflow.ftl",
+      "from": 1,
+      "to": 21,
+      "box": {
+        "x": 120,
+        "y": 100,
+        "w": 1680,
+        "h": 820
+      },
+      "size": 21,
+      "caption": "Today it builds and tests. Scanners are planned.",
+      "narration": {
+        "en": "And here is the honest part. The generated CI workflow builds and tests. Dependency, secret and container scanning, pinned actions and an SBOM for what you ship are planned. Until then, turn on your platform's own scanning.",
+        "es": "Y aquí va la parte honesta. El workflow de CI generado compila y pasa los tests. El análisis de dependencias, de secretos y de contenedores, las acciones fijadas y un SBOM de lo que publicas están planificados. Mientras tanto, activa el análisis de tu propia plataforma."
+      }
+    },
+    {
+      "id": "status",
+      "kind": "cards",
+      "title": "ASVS and the API Top 10 · status",
+      "cols": 3,
+      "step": 0.5,
+      "cards": [
+        {
+          "t": "Provided",
+          "d": "the IDP catalogue of every service and API · secrets made with a secure random source"
+        },
+        {
+          "t": "Under review",
+          "d": "generated, but don't rely on it alone yet: the first review of the generated code is still open"
+        },
+        {
+          "t": "Planned",
+          "d": "scanners in the generated CI · masking personal data"
+        }
+      ],
+      "narration": {
+        "en": "On the docs page, every ASVS chapter and every risk of the OWASP API Security Top Ten has a status. A few are provided. Most, including what you just saw, are under review: generated, but don't rely on them alone yet, because the first security review of the generated code is still open. And some are planned.",
+        "es": "En la página de la documentación, cada capítulo de ASVS y cada riesgo del OWASP API Security Top Ten tiene un estado. Unos pocos están cubiertos. La mayoría, incluido lo que acabas de ver, están en revisión: generados, pero no te fíes solo de ellos todavía, porque la primera revisión de seguridad del código generado sigue abierta. Y algunos están planificados."
+      }
+    },
+    {
+      "id": "yours",
+      "kind": "cards",
+      "title": "Still your job",
+      "cols": 3,
+      "step": 0.35,
+      "cards": [
+        {
+          "t": "Your identity provider",
+          "d": "users, MFA, token lifetimes"
+        },
+        {
+          "t": "The edge",
+          "d": "TLS, a gateway, rate limits"
+        },
+        {
+          "t": "Secrets",
+          "d": "a real store, rotation, never in git"
+        },
+        {
+          "t": "The custom zone",
+          "d": "code you or an AI write: review it"
+        },
+        {
+          "t": "Operations",
+          "d": "regenerate on each release, patch images"
+        },
+        {
+          "t": "Assurance",
+          "d": "your own review before production"
+        }
+      ],
+      "narration": {
+        "en": "And some things stay yours, whatever is generated: your identity provider, the network edge, your secrets, the code in the custom zone, operations, and a review before production. So for now: put a generated app behind your own gateway, and review it before you expose it.",
+        "es": "Y hay cosas que siguen siendo tuyas, se genere lo que se genere: tu proveedor de identidad, el borde de la red, tus secretos, el código de la zona custom, la operación y una revisión antes de producción. Así que, por ahora: pon una aplicación generada detrás de tu propio gateway, y revísala antes de exponerla."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "Secure defaults, an honest status,<br>and what stays yours.",
+      "min": 5,
+      "lines": [
+        "modux.mateu.io/reference/generated-app-security"
+      ],
+      "narration": {
+        "en": "Secure defaults where they exist, an honest status where they don't yet, and a clear line for what stays yours. The full mapping is on the docs page.",
+        "es": "Valores seguros donde existen, un estado honesto donde todavía no, y una línea clara para lo que sigue siendo tuyo. El mapeo completo está en la página de la documentación."
+      }
+    }
+  ]
+}

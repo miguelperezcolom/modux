@@ -19,13 +19,23 @@ import { project } from '../store/project.js';
 import { ModelStore } from '../store/store.js';
 import { flush, loadTree } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, readView, writeView, type IdeFileSystem,
+  hostBridge, ideFileSystem, listViews, readView, writeView, type IdeFileSystem,
 } from './ide-fs.js';
+import { EditHistory, UndoConflict, type Step } from './edit-history.js';
+import { runRequest } from './run-request.js';
 import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
+import '../archi-prototype/changes-panel.js';
+import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel.js';
+import '../archi-prototype/findings-panel.js';
+import type { FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
+import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
-type ViewMember = { id: string; x: number; y: number; w: number; h: number };
+type ViewMember = { id: string; x: number; y: number; w: number; h: number; fill?: string; open?: boolean };
+
+/** What undo restores of the view: its members, and the bends given to its connections. */
+interface ViewState { members: ViewMember[]; bends: ArchiShell['bends'] }
 
 /**
  * The view document (§12): self-contained members + geometry. The Archi shell wants members with
@@ -41,8 +51,9 @@ interface ViewDoc {
 
 /** Paths from here are relative to the model root: the host is already rooted there. */
 const ROOT = '';
-const DEFAULT_W = 200;
-const DEFAULT_H = 110;
+/** Archi's default element size, the same the palette drops elements at. */
+const DEFAULT_W = 120;
+const DEFAULT_H = 55;
 
 @customElement('modux-archi-ide')
 export class ModuxArchiIde extends LitElement {
@@ -58,13 +69,22 @@ export class ModuxArchiIde extends LitElement {
     archi-shell { height: 100%; }
   `;
 
+  readonly _i18n = new LanguageController(this, { root: true });
+
   @state() private model: ModuxModel | null = null;
   @state() private members: ViewMember[] = [];
   @state() private error: string | null = null;
+  /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
+  @state() private changes: ChangesReport | null | undefined;
+  /** What the check found, the same way. */
+  @state() private findings: FindingsReport | null | undefined;
 
   private store = new ModelStore();
   private fs: IdeFileSystem | null = null;
   private doc: ViewDoc = {};
+
+  /** One history for the view and the model: a gesture that changes both is undone at once. */
+  private readonly history = new EditHistory<ViewState>();
 
   /** Serializes edits: a command must land before the next one reads the store. */
   private chain: Promise<void> = Promise.resolve();
@@ -77,7 +97,7 @@ export class ModuxArchiIde extends LitElement {
   private async load(): Promise<void> {
     const bridge = hostBridge();
     if (!bridge) {
-      this.error = 'Sin puente con el IDE: este componente solo funciona dentro del plugin.';
+      this.error = t('hosts.ide.noBridge');
       return;
     }
     this.fs = ideFileSystem(bridge);
@@ -92,7 +112,7 @@ export class ModuxArchiIde extends LitElement {
         __moduxSave?: () => void; __moduxUndo?: () => void; __moduxRedo?: () => void;
         __moduxCopy?: () => void; __moduxPaste?: () => void; __moduxReload?: () => void;
       };
-      const shell = () => this.renderRoot.querySelector('archi-shell') as ArchiShell | null;
+      const shell = () => this.shell;
       w.__moduxSave = this.boundSave;
       w.__moduxUndo = () => shell()?.hostUndo();
       w.__moduxRedo = () => shell()?.hostRedo();
@@ -101,6 +121,8 @@ export class ModuxArchiIde extends LitElement {
       // Another view saved a catalog change: re-read the model from disk so this view reflects it
       // (the plugin calls this after any OTHER editor on the same catalog flushes).
       w.__moduxReload = () => void this.reloadFromDisk();
+      (window as { __moduxChanges?: unknown }).__moduxChanges = (report: ChangesReport | null) => { this.changes = report ?? undefined; };
+      (window as { __moduxFindings?: unknown }).__moduxFindings = (report: FindingsReport | null) => { this.findings = report ?? undefined; };
       // Tell the host when a text field is focused so it lets native copy/paste through there
       // instead of routing the clipboard keys to the canvas.
       document.addEventListener('focusin', this.onFocusChange, true);
@@ -108,7 +130,7 @@ export class ModuxArchiIde extends LitElement {
       this.refresh();
       console.info(`modux archi: vista abierta — corte=${this.doc.viewId ?? '(todo)'} — ${summary(this.store)}`);
     } catch (e) {
-      this.error = `No se pudo abrir la vista: ${message(e)}`;
+      this.error = t('hosts.ide.openViewFailed', { message: message(e) });
       console.error(`modux archi: no se pudo abrir la vista: ${message(e)}`);
     }
   }
@@ -126,6 +148,8 @@ export class ModuxArchiIde extends LitElement {
         y: pos?.y ?? 120 + Math.floor(i / 4) * 180,
         w: size?.w ?? DEFAULT_W,
         h: size?.h ?? DEFAULT_H,
+        ...(geom.fills?.[id] ? { fill: geom.fills[id] } : {}),
+        ...(geom.expanded?.includes(id) ? { open: true } : {}),
       };
     });
   }
@@ -153,7 +177,49 @@ export class ModuxArchiIde extends LitElement {
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
   private onCommand(event: CustomEvent): void {
     const { command } = event.detail;
-    this.chain = this.chain.then(() => this.run(command));
+    // the name field sends one rename per keystroke: undo takes back the name, not a letter
+    const step = this.history.step(this.viewState(),
+      command.kind === 'rename-element' ? `rename:${command.type}/${command.id}` : undefined);
+    this.chain = this.chain.then(() => this.run(command, step));
+  }
+
+  private get shell(): ArchiShell | null {
+    return this.renderRoot.querySelector('archi-shell') as ArchiShell | null;
+  }
+
+  private viewState(): ViewState {
+    return { members: this.members, bends: this.shell?.bends ?? {} };
+  }
+
+  /** The user is about to bend a connection. */
+  private onBendsChanging(): void {
+    this.history.step(this.viewState());
+  }
+
+  /** Undo or redo a step, after whatever edit is still being applied. */
+  private travel(direction: 'undo' | 'redo'): void {
+    this.chain = this.chain.then(async () => {
+      if (!this.fs) return;
+      try {
+        const view = direction === 'undo'
+          ? this.history.undo(this.store, this.viewState())
+          : this.history.redo(this.store);
+        if (!view) return;
+        await flush(this.fs, ROOT, this.store);
+        this.members = view.members;
+        if (this.shell) this.shell.bends = view.bends;
+        this.error = null;
+        this.refresh();
+        this.markDirty();
+      } catch (e) {
+        if (e instanceof UndoConflict) {
+          this.history.clear();
+          this.error = t('hosts.ide.undoConflict', { element: e.message });
+        } else {
+          this.error = t('hosts.ide.applyFailed', { message: message(e) });
+        }
+      }
+    });
   }
 
   /**
@@ -161,6 +227,7 @@ export class ModuxArchiIde extends LitElement {
    * data, so this only touches the in-memory buffer; nothing hits disk until save().
    */
   private onViewChanged(event: CustomEvent): void {
+    this.history.step(this.viewState(), event.detail.mergeKey);
     this.members = (event.detail.view.members as ViewMember[]).map((m) => ({ ...m }));
     this.markDirty();
   }
@@ -183,16 +250,16 @@ export class ModuxArchiIde extends LitElement {
    * Apply and buffer — do NOT touch disk. A failed command changes nothing: applyAll rolls the
    * store back atomically, so the in-memory buffer of earlier (unsaved) work is preserved.
    */
-  private async run(command: unknown): Promise<void> {
+  private async run(command: unknown, step: Step<ViewState>): Promise<void> {
     if (!this.fs) return;
     try {
-      applyAll(this.store, [command as never]);
+      this.history.record(step, this.store, () => applyAll(this.store, [command as never]));
       await flush(this.fs, ROOT, this.store); // queues the writes; commit happens on save()
       this.error = null;
       this.refresh();
       this.markDirty();
     } catch (e) {
-      this.error = e instanceof CommandError ? e.message : `No se pudo aplicar: ${message(e)}`;
+      this.error = e instanceof CommandError ? e.message : t('hosts.ide.applyFailed', { message: message(e) });
     }
   }
 
@@ -209,22 +276,99 @@ export class ModuxArchiIde extends LitElement {
     try {
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
+      const fills: Record<string, string> = {};
+      const expanded = this.members.filter((m) => m.open).map((m) => m.id);
       for (const m of this.members) {
         nodes[m.id] = { x: m.x, y: m.y };
         sizes[m.id] = { w: m.w, h: m.h };
+        if (m.fill) fills[m.id] = m.fill;
       }
       this.doc = {
         viewId: this.doc.viewId,
         ...(this.doc.name ? { name: this.doc.name } : {}),
         memberIds: this.members.map((m) => m.id),
-        geometry: { nodes, edges: {}, sizes },
+        geometry: {
+          nodes, edges: {}, sizes,
+          ...(Object.keys(fills).length ? { fills } : {}),
+          ...(expanded.length ? { expanded } : {}),
+        },
       };
       await writeView(bridge, stringify(this.doc));
       await this.fs.commit();
       this.dirty = false;
       void bridge({ op: 'setModified', modified: false });
     } catch (e) {
-      this.error = `No se pudo guardar: ${message(e)}`;
+      this.error = t('hosts.ide.saveFailed', { message: message(e) });
+    }
+  }
+
+  private readonly loadViews = async () => { const bridge = hostBridge(); return bridge ? listViews(bridge) : []; };
+
+  /** What changed since the last release, or the release of a version: Maven's work, in the Run window. It answers in `__moduxChanges`. */
+  private async askChanges(release?: string): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    this.changes = null;
+    try {
+      await bridge({ op: 'changes', ...runRequest(this.store), ...(release ? { release } : {}) });
+      this.error = null;
+    } catch (e) {
+      this.changes = undefined;
+      this.error = message(e);
+    }
+  }
+
+  /** What is wrong in the model: `modux:validate`'s work, in the Run window. It answers in `__moduxFindings`. */
+  private async askCheck(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    this.findings = null;
+    try {
+      await bridge({ op: 'check' });
+      this.error = null;
+    } catch (e) {
+      this.findings = undefined;
+      this.error = message(e);
+    }
+  }
+
+  private readonly canFix = (f: FieldFix) => {
+    const model = this.store.get('models', f.modelId);
+    return !!model && !((model.fields as { name?: string }[] | undefined) ?? []).some((x) => x.name === f.field);
+  };
+
+  /** One more edit: it can be undone, and it is saved as any other. */
+  private fixFinding(f: FieldFix): void {
+    this.onCommand(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'add-model-field', modelId: f.modelId, fieldId: `f-${f.field}-${Date.now().toString(36)}`, name: f.field, type: f.type } } }));
+  }
+
+  /** The record goes next to the model, in the same commit as the change. */
+  private async acceptChanges({ name, ...record }: Acceptance): Promise<void> {
+    try {
+      await hostBridge()?.({ op: 'flush', writes: [{ path: `changes/${name}.yaml`, content: stringify(record) }], deletes: [] });
+      await this.askChanges();
+    } catch (e) { this.error = message(e); }
+  }
+
+  /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
+  private async onRun(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return; // it could not be saved, and the banner says why
+    try {
+      await bridge({ op: 'run', ...runRequest(this.store) });
+      this.error = null;
+    } catch (e) {
+      this.error = message(e);
     }
   }
 
@@ -275,17 +419,36 @@ export class ModuxArchiIde extends LitElement {
 
   override render() {
     if (!this.model) {
-      return html`<div class="banner">${this.error ?? 'Cargando el modelo…'}</div>`;
+      return html`<div class="banner">${this.error ?? t('hosts.loadingModel')}</div>`;
     }
     return html`
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell
         .model=${this.model}
+        .store=${this.store}
         .view=${{ members: this.members }}
         .viewId=${this.doc.viewId}
         @modux-command=${this.onCommand}
         @view-changed=${this.onViewChanged}
+        @bends-changing=${this.onBendsChanging}
+        @history-undo=${() => this.travel('undo')}
+        @history-redo=${() => this.travel('redo')}
+        .runnable=${true}
+        .loadViews=${this.loadViews}
+        @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
+        @run-requested=${this.onRun}
+        @changes-requested=${() => this.askChanges()}
+        @check-requested=${() => this.askCheck()}
       ></archi-shell>
+      ${this.findings === undefined ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
+        @findings-closed=${() => (this.findings = undefined)}
+        @check-requested=${() => this.askCheck()}
+        @finding-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}
+        @finding-fixed=${(e: CustomEvent<FieldFix>) => this.fixFinding(e.detail)}></modux-findings>`}
+      ${this.changes === undefined ? nothing : html`<modux-changes .report=${this.changes}
+        @changes-closed=${() => (this.changes = undefined)}
+        @changes-accepted=${(e: CustomEvent<Acceptance>) => this.acceptChanges(e.detail)}
+        @changes-released=${(e: CustomEvent<string>) => this.askChanges(e.detail)}></modux-changes>`}
     `;
   }
 }

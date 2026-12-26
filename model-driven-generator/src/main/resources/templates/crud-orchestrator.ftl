@@ -5,14 +5,15 @@ import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${action.slug}.${action.className}UseCase;
 </#list>
 import io.mateu.core.infra.declarative.orchestrators.crud.Crud;
+import io.mateu.core.infra.declarative.orchestrators.crud.CrudAdapterHelper;
 <#if aggregate.rowActionUseCases?has_content>
 import io.mateu.uidl.annotations.Label;
 import io.mateu.uidl.annotations.ListToolbarButton;
 </#if>
 import io.mateu.uidl.annotations.Title;
 import io.mateu.uidl.data.NoFilters;
-import io.mateu.uidl.data.Pageable;
-import io.mateu.uidl.interfaces.CrudAdapter;
+import io.mateu.uidl.data.ListingData;
+import io.mateu.uidl.data.SearchRequest;
 import io.mateu.uidl.interfaces.HttpRequest;
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Row;
 import lombok.RequiredArgsConstructor;
@@ -22,7 +23,11 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Scope("prototype")
-@Title("${aggregate.title!(aggregate.name + 's')}")
+@Title("${jstr(aggregate.title!(aggregate.name + 's'))}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (aggregate.queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${aggregate.name}CrudOrchestrator extends Crud<
 ${aggregate.name}ViewModel,
 ${aggregate.name}ViewModel,
@@ -38,34 +43,24 @@ final ${action.className}UseCase ${action.fieldName}UseCase;
 </#list>
 <#list aggregate.rowActionUseCases![] as action>
 
-/** Row action from the model (rowActionForAggregateId): runs ${action.className} on each selected row. */
+/** Row action from the model (rowActionForAggregateId): runs ${javaComment(action.className)} on each selected row. */
 @ListToolbarButton
-@Label("${action.title}")
+@Label("${jstr(action.title)}")
+<#if (action.roles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list action.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public io.mateu.uidl.data.Message ${action.fieldName}(java.util.List<${aggregate.name}Row> selection,
         HttpRequest httpRequest) {
     for (var row : selection) {
         ${action.fieldName}UseCase.handle(new ${action.className}Command(Long.valueOf(row.id())));
     }
-    return new io.mateu.uidl.data.Message("${action.title}: " + selection.size());
+    return new io.mateu.uidl.data.Message("${jstr(action.title)}: " + selection.size());
 }
 </#list>
 
 @Override
-public CrudAdapter<${aggregate.name}ViewModel,
-${aggregate.name}ViewModel,
-NoFilters, ${aggregate.name}Row, String> adapter() {
-return adapter;
-}
-
-@Override
-public String toId(String s) {
-return s;
-}
-
-@Override
-@SuppressWarnings("unchecked")
-public Object search(String searchText, Object filters, Pageable pageable, HttpRequest httpRequest) {
-return ((CrudAdapter) adapter()).search(searchText, filters, pageable, httpRequest);
+public ListingData<${aggregate.name}Row> search(SearchRequest request, HttpRequest httpRequest) {
+return adapter.search(request.searchText(), filters(request), request.pageable(), httpRequest);
 }
 
 @Override
@@ -74,28 +69,42 @@ return "id";
 }
 
 @Override
-public Object saveNew(HttpRequest httpRequest) {
-return adapter.getCreationForm(httpRequest).create(httpRequest);
+public ${aggregate.name}ViewModel view(String id, HttpRequest httpRequest) {
+return adapter.getView(id, httpRequest);
+}
+
+<#if aggregate.behavioural!false>
+/** ${javaComment(aggregate.name)} changes through its operations, not by editing its fields. */
+@Override
+public boolean canEdit() {
+return false;
+}
+
+</#if>
+@Override
+public ${aggregate.name}ViewModel edit(String id, HttpRequest httpRequest) {
+return adapter.getEditor(id, httpRequest);
 }
 
 @Override
-public Object save(HttpRequest httpRequest) {
-var id = httpRequest.getString(getIdFieldForRow());
-adapter.getEditor(toId(id), httpRequest).save(httpRequest);
-return id;
+public ${aggregate.name}ViewModel creationForm(HttpRequest httpRequest) {
+return adapter.getCreationForm(httpRequest);
 }
 
 @Override
-@SuppressWarnings({"rawtypes", "unchecked"})
-public Class editorClass() {
-return io.mateu.uidl.reflection.GenericClassProvider.getGenericClass(
-this.getClass(), io.mateu.core.infra.declarative.orchestrators.crud.Crud.class, "Editor");
+public void deleteAllById(java.util.List<String> selectedIds, HttpRequest httpRequest) {
+adapter.deleteAllById(selectedIds, httpRequest);
 }
 
 @Override
-@SuppressWarnings({"rawtypes", "unchecked"})
-public Class creationFormClass() {
-return io.mateu.uidl.reflection.GenericClassProvider.getGenericClass(
-this.getClass(), io.mateu.core.infra.declarative.orchestrators.crud.Crud.class, "CreationForm");
+public String create(HttpRequest httpRequest) {
+return CrudAdapterHelper.toView(httpRequest, ${aggregate.name}ViewModel.class).create(httpRequest);
+}
+
+@Override
+public String save(HttpRequest httpRequest) {
+var form = CrudAdapterHelper.toView(httpRequest, ${aggregate.name}ViewModel.class);
+form.save(httpRequest);
+return form.id();
 }
 }

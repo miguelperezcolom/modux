@@ -1,0 +1,14 @@
+---
+id: "uc-cobrar"
+name: "Cobrar"
+inputModelId: "m-compra-realizada"
+steps:
+- id: "step-ext-ext-pasarela-cobrar"
+  name: "callCobrar"
+  type: "CallExternalUseCase"
+  externalUseCaseId: "ext-pasarela-cobrar"
+- id: "step-cobrar"
+  name: "cobrar"
+  type: "Custom"
+  intent: "Con la respuesta de la pasarela registra el Pago (compraId, importe, ACEPTADO si la pasarela lo acepta o RECHAZADO con el motivo que da) y publica PagoAceptado o PagoRechazado."
+projectId: "entradas"

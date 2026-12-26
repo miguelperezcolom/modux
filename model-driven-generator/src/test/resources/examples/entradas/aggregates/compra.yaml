@@ -1,0 +1,57 @@
+---
+id: "compra"
+name: "Compra"
+modelId: "model-compra"
+persistenceType: "EVENT_SOURCED"
+operations:
+- id: "op-confirmar"
+  name: "confirmar"
+  inputModelId: "model-op-confirmar"
+  type: "CUSTOM"
+  intent: "Una compra PENDIENTE pasa a CONFIRMADA; en otro estado se rechaza con «\
+    La compra no está pendiente»."
+- id: "op-rechazar"
+  name: "rechazar"
+  inputModelId: "model-op-rechazar"
+  type: "CUSTOM"
+  intent: "Una compra PENDIENTE pasa a RECHAZADA con el motivo recibido; en otro estado\
+    \ se rechaza con «La compra no está pendiente»."
+- id: "op-cancelar"
+  name: "cancelar"
+  type: "CUSTOM"
+  intent: "Una compra PENDIENTE pasa a CANCELADA; una confirmada no se cancela: «\
+    Una compra confirmada no se puede cancelar»."
+invariants:
+- id: "inv-compra-entradas"
+  name: "entradasPositivas"
+  conditions:
+  - id: "inv-compra-entradas-c"
+    custom: true
+    description: "Una compra es de al menos una entrada."
+    errorMessage: "Compra al menos una entrada"
+lifecycle:
+  stateField: "estado"
+  initialState: "PENDIENTE"
+  states:
+  - "PENDIENTE"
+  - "CONFIRMADA"
+  - "RECHAZADA"
+  - "CANCELADA"
+  transitions:
+  - id: "t-confirmar"
+    fromState: "PENDIENTE"
+    toState: "CONFIRMADA"
+    operationId: "op-confirmar"
+  - id: "t-rechazar"
+    fromState: "PENDIENTE"
+    toState: "RECHAZADA"
+    operationId: "op-rechazar"
+  - id: "t-cancelar"
+    fromState: "PENDIENTE"
+    toState: "CANCELADA"
+    operationId: "op-cancelar"
+  editableStates:
+  - "PENDIENTE"
+editable: true
+title: "Compras"
+projectId: "entradas"

@@ -1,3 +1,5 @@
+<#-- the column of a field: the same snake_case the migrations write (corrigeA → col_corrige_a) -->
+<#function col name><#return ("col_" + name)?replace("([a-z0-9])([A-Z])", "$1_$2", "r")?lower_case></#function>
 package ${project.packageName}.${module.slug}.infra.out.persistence;
 
 <#assign hasDate = false><#assign hasTime = false><#assign hasDateTime = false><#assign hasBigDecimal = false>
@@ -25,7 +27,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "${tableName}")
+@Table(name = "${jstr(tableName)}")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -37,35 +39,36 @@ public class ${className}Entity {
     String id;
 
 <#if model?? && model.fields?has_content>
-<#list model.fields as field>
+<#-- the id the model declares is the one above -->
+<#list model.fields?filter(f -> f.name != "id") as field>
     <#if field.basicType>
         <#if field.type == "string" || field.type == "json">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
         <#elseif field.type == "integer">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     Integer ${field.name};
         <#elseif field.type == "number" || field.type == "money">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     BigDecimal ${field.name};
         <#elseif field.type == "bool">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     Boolean ${field.name};
         <#elseif field.type == "date">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDate ${field.name};
         <#elseif field.type == "time">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalTime ${field.name};
         <#elseif field.type == "dateTime">
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     LocalDateTime ${field.name};
         <#else>
-    @Column(name = "col_${field.name}")
+    @Column(name = "${jstr(col(field.name))}")
     String ${field.name};
         </#if>
     <#else>
-    @Column(name = "col_${field.name}_id")
+    @Column(name = "${jstr(col(field.name))}_id")
     String ${field.name}Id;
     </#if>
 </#list>

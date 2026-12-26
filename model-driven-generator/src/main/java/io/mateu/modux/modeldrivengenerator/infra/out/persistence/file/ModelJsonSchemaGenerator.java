@@ -49,9 +49,36 @@ public class ModelJsonSchemaGenerator {
                     return "id".equals(name) || name.endsWith("Id") || name.endsWith("Ids")
                             ? ID_PATTERN : null;
                 })
-                .withDescriptionResolver(ModelJsonSchemaGenerator::describe);
+                .withDescriptionResolver(ModelJsonSchemaGenerator::describe)
+                .withInstanceAttributeOverride((node, field, context) -> {
+                    var values = field.isFakeContainerItemScope() ? null : KNOWN_VALUES.get(
+                            field.getDeclaringType().getErasedType().getSimpleName() + "." + field.getName());
+                    if (values != null) {
+                        var examples = node.putArray("examples");
+                        for (var value : values.getEnumConstants()) {
+                            examples.add(((Enum<?>) value).name());
+                        }
+                    }
+                });
         generator = new SchemaGenerator(configBuilder.build());
     }
+
+    /**
+     * Text fields the generator reads as one of a closed list. They are published as
+     * {@code examples}, not as {@code enum}, so a store that already holds something else still
+     * validates.
+     */
+    private static final java.util.Map<String, Class<? extends Enum<?>>> KNOWN_VALUES = java.util.Map.of(
+            "UseCaseEntity.restHttpMethod", io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.HttpMethod.class,
+            "ProjectEnvironmentConfigEntity.environment", io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ProjectEnvironment.class,
+            "ContextMapRelationEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.ContextMapRelationType.class,
+            "PageTriggerEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageTriggerType.class,
+            "PageRuleEntity.action", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleAction.class,
+            "PageRuleEntity.fieldAttribute", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleFieldAttribute.class,
+            "PageRuleEntity.result", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageRuleResult.class,
+            "PageFieldConfigEntity.stereotype", io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageFieldStereotype.class,
+            "BusinessRuleActionEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.businessrule.vo.BusinessRuleActionType.class,
+            "OperationEntity.type", io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType.class);
 
     private static String describe(com.github.victools.jsonschema.generator.FieldScope field) {
         if (field.isFakeContainerItemScope()) {
@@ -120,7 +147,7 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("uiAdapters", "Bindings between pages and use cases."),
             java.util.Map.entry("uiShells", "Application shells: menus aggregating pages across bounded contexts."),
             java.util.Map.entry("components", "Reusable UI components."),
-            java.util.Map.entry("bddScenarios", "Given/when/then scenarios attached to use cases."),
+            java.util.Map.entry("bddScenarios", "Given/when/then scenarios of a bounded context: each one is a pending test of the developer-owned module."),
             java.util.Map.entry("enums", "Enumerated types shared by models."),
             java.util.Map.entry("queryServices", "Read-side services exposing query operations."),
             java.util.Map.entry("integrationEvents", "Events published across context boundaries (with DLQ/versioning concerns)."),
@@ -129,7 +156,12 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("processes", "Intent layer: human/automated step lists expanded into sagas, worklists and deadlines."),
             java.util.Map.entry("decisions", "Architecture decision records (ADRs); elements trace to them via decisionIds."),
             java.util.Map.entry("views", "Named slices of the model for focused work and partial generation."),
-            java.util.Map.entry("interactions", "Sequence scenarios: ordered message chains between catalog participants (actor/page/use case/aggregate/…). Intent + documentation + verification; no runtime component is generated."));
+            java.util.Map.entry("interactions", "Sequence scenarios: ordered message chains between catalog participants (actor/page/use case/aggregate/…). Intent + documentation + verification; no runtime component is generated."),
+            java.util.Map.entry("codeTables", "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}."),
+            java.util.Map.entry("contentTypes", "Kinds of content the business keeps (a contract, a photo, a video): what is accepted, who sees it, how it may be shared. A file field holds one with contentTypeId."),
+            java.util.Map.entry("contentStores", "Where contents are kept, by name; each deployment environment says what stands behind it (environments[].contentStores)."),
+            java.util.Map.entry("domains", "Domains the system lives in and the DNS records no deploy creates (mail, verifications). modux:dns compares and adds them; it never touches a record modux did not create."),
+            java.util.Map.entry("featureSwitches", "Feature switches: functions, parameters and settings set per level (global, group, unit, user) on a settings screen; read by rules as feature('key') and by fields as visibleWhen / requiredWhen."));
 
     /** Schema for a single element type (e.g. {@link AggregateEntity}). */
     public JsonNode schemaFor(Class<?> type) {

@@ -1,0 +1,179 @@
+---
+# ============================================================================
+# PATRÓN DIDÁCTICO: TRADUCCIÓN — lo que dicen otros, en los términos de aquí
+# ============================================================================
+# Un ERP que no se puede tocar y un almacén que manda eventos hablan con sus palabras. Todo lo que
+# llega se convierte de un modelo a otro (`modelMappings`) antes de que nada de aquí lo vea:
+#   - Un cambio en la tabla `clientes` del ERP (CDC) llama a un caso de uso. La fila es un modelo
+#     (`tables[].modelId`), y un campo suyo dice qué le ha pasado (`systemValue: CHANGE_KIND`).
+#   - La tabla `tarifas` se ve aquí como un read model, con otros nombres.
+#   - Los eventos del almacén pueden llegar repetidos y en desorden: `idempotencyKeyField` y
+#     `ordering` hacen que cada uno se haga una vez y por su número. Traen una lista de cosas, y
+#     se convierte cada una.
+# Generar:
+#   modux --modux.model-file=sample/patterns/traduccion/model-driven-store.yaml \
+#         --modux.generate=traduccion
+# ============================================================================
+projects:
+- id: "traduccion"
+  name: "Tienda"
+  outputPath: "sample/out-traduccion"
+  packageName: "com.ejemplos.traduccion"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-tienda"]
+externalSystems:
+- id: "erp"
+  name: "ERP"
+  protocol: "DATABASE"
+  direction: "INBOUND"
+  tables:
+  - {id: "tbl-clientes", name: "clientes", changeCapture: "POSTGRES", modelId: "model-fila-cliente"}
+  - {id: "tbl-tarifas", name: "tarifas", changeCapture: "POSTGRES", modelId: "model-fila-tarifa"}
+services:
+- {id: "svc-tienda", name: "Tienda", port: 8096, moduleIds: ["mod-tienda"], outboxEnabled: true}
+modules:
+- {id: "mod-tienda", name: "Tienda", boundedContextId: "tienda", main: true}
+boundedContexts:
+- id: "tienda"
+  name: "Tienda"
+  subdomainType: "GENERIC"
+  description: "Habla de clientes, precios y entradas: nunca de COD_CLI."
+  aggregateIds: ["novedad", "entrada"]
+  useCaseIds: ["uc-novedad", "uc-entrada"]
+  subscriptionIds: ["sub-clientes", "sub-almacen"]
+  readModelIds: ["rm-precios"]
+  projectionIds: ["proj-precios"]
+aggregates:
+- {id: "novedad", name: "NovedadDeCliente", modelId: "model-novedad", persistenceType: "JPA", idType: "LONG"}
+- {id: "entrada", name: "EntradaDeAlmacen", modelId: "model-entrada", persistenceType: "JPA", idType: "LONG"}
+useCases:
+- id: "uc-novedad"
+  name: "ApuntarNovedad"
+  inputModelId: "model-novedad"
+  steps:
+  - {id: "st-novedad", name: "Guardar", type: "SaveAggregate", aggregateId: "novedad"}
+- id: "uc-entrada"
+  name: "ApuntarEntrada"
+  inputModelId: "model-entrada"
+  steps:
+  - {id: "st-entrada", name: "Guardar", type: "SaveAggregate", aggregateId: "entrada"}
+
+subscriptions:
+- id: "sub-clientes"
+  name: "ClientesDelErp"
+  description: "Cada alta, cambio o baja de un cliente en el ERP."
+  externalTableId: "tbl-clientes"
+  filterExpression: "codCli != 'PRUEBA'"
+  idempotencyEnabled: true
+  actions:
+  - {id: "act-clientes", name: "apuntar", type: "CallUseCase", useCaseId: "uc-novedad", modelMappingId: "map-cliente"}
+- id: "sub-almacen"
+  name: "EntradasDelAlmacen"
+  description: "Lo que entra en el almacén, por orden."
+  eventName: "MercanciaRecibida"
+  inputModelId: "model-recepcion"
+  topicName: "almacen.recepciones.v1"
+  deadLetterTopic: "almacen.recepciones.v1.dlq"
+  idempotencyEnabled: true
+  idempotencyKeyField: "evento"
+  ordering: {keyField: "almacen", sequenceField: "numero", mode: "CONSECUTIVE", waitSeconds: 20}
+  actions:
+  - {id: "act-almacen", name: "apuntar", type: "CallUseCase", useCaseId: "uc-entrada", modelMappingId: "map-recepcion"}
+
+readModels:
+- {id: "rm-precios", name: "Precios", boundedContextId: "tienda", modelId: "model-precio", storageType: "Relational", consistency: "Eventual"}
+projections:
+- {id: "proj-precios", name: "PreciosDelErp", readModelId: "rm-precios", sourceExternalTableId: "tbl-tarifas", modelMappingId: "map-tarifa"}
+
+modelMappings:
+- id: "map-cliente"
+  name: "ClienteDelErp"
+  sourceModelId: "model-fila-cliente"
+  targetModelId: "model-novedad"
+  rules:
+  - {id: "r-c1", sourceFieldId: "c-cod", targetFieldId: "n-cliente"}
+  - {id: "r-c2", sourceFieldId: "c-nom", targetFieldId: "n-nombre", expressions: [{id: "x-c2", transform: "UPPER"}]}
+  - {id: "r-c3", sourceFieldId: "c-tipo", targetFieldId: "n-tipo", expressions: [{id: "x-c3", transform: "LOOKUP", argument: "V=VIP; N=NORMAL; *=NORMAL"}]}
+  - {id: "r-c4", sourceFieldId: "c-que", targetFieldId: "n-que", expressions: [{id: "x-c4", transform: "LOOKUP", argument: "CREATED=alta; UPDATED=cambio; DELETED=baja; EXISTING=ya estaba"}]}
+  - {id: "r-c5", sourceFieldId: "c-cuando", targetFieldId: "n-dia"}
+- id: "map-tarifa"
+  name: "TarifaDelErp"
+  sourceModelId: "model-fila-tarifa"
+  targetModelId: "model-precio"
+  rules:
+  - {id: "r-t1", sourceFieldId: "t-art", targetFieldId: "p-id"}
+  - {id: "r-t2", sourceFieldId: "t-pvp", targetFieldId: "p-centimos", expressions: [{id: "x-t2", transform: "SCALE", argument: "2"}]}
+  - {id: "r-t3", sourceFieldId: "t-obs", targetFieldId: "p-descripcion"}
+- id: "map-recepcion"
+  name: "RecepcionDelAlmacen"
+  sourceModelId: "model-recepcion"
+  targetModelId: "model-entrada"
+  rules:
+  - {id: "r-r1", sourcePath: "origen.nave", targetFieldId: "e-nave"}
+  - {id: "r-r2", sourcePath: "bultos[].ref", targetPath: "lineas[].articulo"}
+  - {id: "r-r3", sourcePath: "bultos[].uds", targetPath: "lineas[].unidades"}
+  - {id: "r-r4", sourceFieldId: "s-fecha", targetPath: "lineas[].dia"}
+
+models:
+- id: "model-fila-cliente"
+  name: "FilaDeClientes"
+  fields:
+  - {id: "c-cod", name: "codCli", basicType: true, type: "string"}
+  - {id: "c-nom", name: "nomCli", basicType: true, type: "string"}
+  - {id: "c-tipo", name: "tipCli", basicType: true, type: "string"}
+  - {id: "c-saldo", name: "saldo", basicType: true, type: "money"}
+  - {id: "c-que", name: "queHaPasado", basicType: true, type: "string", systemValue: "CHANGE_KIND"}
+  - {id: "c-cuando", name: "cuando", basicType: true, type: "dateTime", systemValue: "CHANGED_AT"}
+- id: "model-novedad"
+  name: "Novedad"
+  fields:
+  - {id: "n-cliente", name: "cliente", basicType: true, type: "string"}
+  - {id: "n-nombre", name: "nombre", basicType: true, type: "string"}
+  - {id: "n-tipo", name: "tipo", basicType: true, type: "string"}
+  - {id: "n-que", name: "que", basicType: true, type: "string"}
+  - {id: "n-dia", name: "dia", basicType: true, type: "date"}
+  - {id: "n-saldo", name: "saldo", basicType: true, type: "money"}
+- id: "model-fila-tarifa"
+  name: "FilaDeTarifas"
+  fields:
+  - {id: "t-art", name: "codArt", basicType: true, type: "string"}
+  - {id: "t-pvp", name: "pvp", basicType: true, type: "number"}
+  - {id: "t-obs", name: "obs", basicType: true, type: "string"}
+- id: "model-precio"
+  name: "Precio"
+  fields:
+  - {id: "p-id", name: "id", basicType: true, type: "string"}
+  - {id: "p-centimos", name: "centimos", basicType: true, type: "integer"}
+  - {id: "p-descripcion", name: "descripcion", basicType: true, type: "string", stereotype: "textarea"}
+  - {id: "p-desde", name: "desde", basicType: true, type: "date"}
+- id: "model-recepcion"
+  name: "Recepcion"
+  fields:
+  - {id: "s-evento", name: "evento", basicType: true, type: "string"}
+  - {id: "s-almacen", name: "almacen", basicType: true, type: "string"}
+  - {id: "s-numero", name: "numero", basicType: true, type: "integer"}
+  - {id: "s-fecha", name: "fecha", basicType: true, type: "date"}
+  - {id: "s-origen", name: "origen", basicType: false, modelId: "model-origen"}
+  - {id: "s-bultos", name: "bultos", basicType: false, type: "array", modelId: "model-bulto"}
+- id: "model-origen"
+  name: "Origen"
+  fields:
+  - {id: "o-nave", name: "nave", basicType: true, type: "string"}
+- id: "model-bulto"
+  name: "Bulto"
+  fields:
+  - {id: "b-ref", name: "ref", basicType: true, type: "string"}
+  - {id: "b-uds", name: "uds", basicType: true, type: "string"}
+- id: "model-entrada"
+  name: "Entrada"
+  fields:
+  - {id: "e-almacen", name: "almacen", basicType: true, type: "string"}
+  - {id: "e-numero", name: "numero", basicType: true, type: "integer"}
+  - {id: "e-nave", name: "nave", basicType: true, type: "string"}
+  - {id: "e-lineas", name: "lineas", basicType: false, type: "array", modelId: "model-linea-entrada"}
+- id: "model-linea-entrada"
+  name: "LineaDeEntrada"
+  fields:
+  - {id: "l-articulo", name: "articulo", basicType: true, type: "string"}
+  - {id: "l-unidades", name: "unidades", basicType: true, type: "integer"}
+  - {id: "l-dia", name: "dia", basicType: true, type: "date"}

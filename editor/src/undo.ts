@@ -83,6 +83,18 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
       }
       case 'add-model':
         return [{ kind: 'remove-model', id: c.id }];
+      case 'add-content-type':
+        return [{ kind: 'remove-content-type', id: c.id }];
+      case 'add-content-store':
+        return [{ kind: 'remove-content-store', id: c.id }];
+      case 'add-ui-shell':
+        return [{ kind: 'remove-ui-shell', id: c.id }];
+      case 'add-domain':
+        return [{ kind: 'remove-domain', id: c.id }];
+      case 'add-feature-switch':
+        return [{ kind: 'remove-feature-switch', id: c.id }];
+      case 'add-code-table':
+        return [{ kind: 'remove-code-table', id: c.id }];
       case 'add-mockup':
         return [{ kind: 'delete-mockup', id: c.id }];
       case 'delete-mockup': {
@@ -92,6 +104,20 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
       case 'set-mockup-page': {
         const mk = (host.model.mockups ?? []).find((x) => x.id === c.id);
         return mk ? [{ kind: 'set-mockup-page', id: c.id, pageId: mk.pageId ?? null }] : null;
+      }
+      case 'add-mapping-step':
+        return [{ kind: 'remove-use-case-step', useCaseId: c.useCaseId, id: c.id }];
+      case 'set-use-case-scenario':
+      case 'remove-use-case-scenario': {
+        const uc = [...host.model.boundedContexts.flatMap((b) => b.useCases ?? []), ...(host.model.looseUseCases ?? [])].find((x) => x.id === c.useCaseId);
+        const old = uc?.scenarios?.find((s) => s.id === c.id);
+        return old
+          ? [{ kind: 'set-use-case-scenario', useCaseId: c.useCaseId, id: c.id, name: old.name ?? '', text: old.text ?? '', given: old.given ?? [], when: old.when ?? {}, then: old.then ?? [], result: old.result ?? {} }]
+          : [{ kind: 'remove-use-case-scenario', useCaseId: c.useCaseId, id: c.id }];
+      }
+      case 'set-mapping-field': {
+        const old = (host.model.modelMappings ?? []).find((x) => x.id === c.id)?.rules?.find((r) => r.targetFieldId === c.targetId);
+        return old?.complex ? null : [{ ...c, sourceId: old?.sourceFieldId ?? null, transform: old?.transform ?? null, argument: old?.argument ?? null }];
       }
       case 'add-model-mapping':
         return [{ kind: 'remove-model-mapping', id: c.id }];
@@ -259,6 +285,7 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
           { kind: 'create-ui-page', id: pg.id, name: pg.name, pageType: pg.type ?? 'FORM' },
         ];
         if (pg.route) ops.push({ kind: 'set-page-route', pageId: pg.id, path: pg.route });
+        if (pg.layoutFile) ops.push({ kind: 'set-page-layout', pageId: pg.id, file: pg.layoutFile });
         if (pg.modelId) ops.push({ kind: 'set-page-model', pageId: pg.id, modelId: pg.modelId });
         if (pg.listingQueryServiceId) {
           ops.push({ kind: 'set-page-listing', pageId: pg.id, queryServiceId: pg.listingQueryServiceId });
@@ -406,6 +433,8 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
         const page = (host.model.pages ?? []).find((x) => x.id === c.pageId);
         return page ? [{ kind: 'set-page-type', pageId: c.pageId, pageType: page.type ?? 'FORM' }] : null;
       }
+      case 'set-page-layout':
+        return [{ kind: 'set-page-layout', pageId: c.pageId, file: (host.model.pages ?? []).find((x) => x.id === c.pageId)?.layoutFile ?? null }];
       case 'set-page-route': {
         const page = (host.model.pages ?? []).find((x) => x.id === c.pageId);
         return page?.route ? [{ kind: 'set-page-route', pageId: c.pageId, path: page.route }] : null;
@@ -553,9 +582,25 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
       }
       case 'add-system':
         return [{ kind: 'remove-system', id: c.id }];
+      case 'add-archimate-element':
+        return [{ kind: 'remove-archimate-element', id: c.id }];
+      case 'remove-archimate-element': {
+        const e = (host.model.archimateElements ?? []).find((x) => x.id === c.id);
+        return e ? [{ kind: 'add-archimate-element', id: e.id, name: e.name, concept: e.concept }] : null;
+      }
+      case 'add-archimate-relation':
+        return [{ kind: 'remove-archimate-relation', id: c.id }];
+      case 'remove-archimate-relation': {
+        const r = (host.model.archimateRelations ?? []).find((x) => x.id === c.id);
+        return r ? [{ kind: 'add-archimate-relation', id: r.id, sourceId: r.sourceId, targetId: r.targetId, type: r.type, ...(r.label ? { name: r.label } : {}) }] : null;
+      }
       case 'remove-system': {
         const s = (host.model.systems ?? []).find((x) => x.id === c.id);
         return s ? [{ kind: 'add-system', id: s.id, name: s.name, ...(s.parentSystemId ? { parentSystemId: s.parentSystemId } : {}) }] : null;
+      }
+      case 'set-subdomain-type': {
+        const m = host.model.boundedContexts.find((x) => x.id === c.id);
+        return m ? [{ kind: 'set-subdomain-type', id: c.id, subdomainType: m.subdomainType ?? 'GENERIC' }] : null;
       }
       case 'set-context-system': {
         const m = host.model.boundedContexts.find((x) => x.id === c.id);

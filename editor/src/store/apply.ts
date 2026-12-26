@@ -12,21 +12,25 @@ import { AGENT_COMMANDS } from './commands/agents.js';
 import { API_COMMANDS } from './commands/apis.js';
 import { APP_COMMANDS } from './commands/apps.js';
 import { BEHAVIOR_COMMANDS } from './commands/behavior.js';
+import { OPERATION_STEP_COMMANDS } from './commands/operation-steps.js';
 import { CORE_COMMANDS } from './commands/core.js';
 import { CRUD_COMMANDS } from './commands/crud.js';
 import { EXTERNAL_COMMANDS } from './commands/externals.js';
 import { FLOW_COMMANDS } from './commands/flows.js';
+import { GENERIC_COMMANDS } from './commands/generic.js';
 import { LOOSE_COMMANDS } from './commands/loose.js';
 import { MODEL_COMMANDS } from './commands/models.js';
 import { PAGE_COMMANDS } from './commands/pages.js';
 import { PLATFORM_COMMANDS } from './commands/platform.js';
 import { READSIDE_COMMANDS } from './commands/readside.js';
-import { RENAME_COMMANDS } from './commands/rename.js';
+import { DESCRIBE_COMMANDS, RENAME_COMMANDS } from './commands/rename.js';
 import { RETYPE_COMMANDS } from './commands/retype.js';
+import { SURFACE_COMMANDS } from './commands/surface.js';
 import { UI_COMMANDS } from './commands/ui-wiring.js';
 import { WORKFLOW_COMMANDS } from './commands/workflows.js';
 import type { Changes, ModelStore } from './store.js';
 import { CommandError, type Command, type Handler } from './spec.js';
+import { t } from '../i18n/index.js';
 
 /** Every command kind the applier knows, by block. */
 export const HANDLERS: Record<string, Handler> = {
@@ -34,12 +38,15 @@ export const HANDLERS: Record<string, Handler> = {
   ...ACTOR_COMMANDS,
   ...API_COMMANDS,
   ...BEHAVIOR_COMMANDS,
+  ...OPERATION_STEP_COMMANDS,
   ...EXTERNAL_COMMANDS,
   ...FLOW_COMMANDS,
   ...READSIDE_COMMANDS,
   ...CRUD_COMMANDS,
   ...UI_COMMANDS,
+  ...SURFACE_COMMANDS,
   ...RENAME_COMMANDS,
+  ...DESCRIBE_COMMANDS,
   ...RETYPE_COMMANDS,
   // the UI block
   ...APP_COMMANDS,
@@ -50,6 +57,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...WORKFLOW_COMMANDS,
   ...AGENT_COMMANDS,
   ...LOOSE_COMMANDS,
+  ...GENERIC_COMMANDS,
 };
 
 export { CommandError };
@@ -72,7 +80,7 @@ export function unsupported(kinds: string[]): string[] {
  */
 export function apply(store: ModelStore, command: ModuxCommand | Command): Changes {
   const handler = HANDLERS[command.kind];
-  if (!handler) throw new CommandError(`Comando no soportado: ${command.kind}`);
+  if (!handler) throw new CommandError(t('store.apply.unsupportedCommand', { kind: command.kind }));
   store.clearChanges();
   handler(store, command as Command);
   return store.changes();
@@ -88,7 +96,7 @@ export function applyAll(store: ModelStore, commands: (ModuxCommand | Command)[]
   try {
     for (const command of commands) {
       const handler = HANDLERS[command.kind];
-      if (!handler) throw new CommandError(`Comando no soportado: ${command.kind}`);
+      if (!handler) throw new CommandError(t('store.apply.unsupportedCommand', { kind: command.kind }));
       handler(store, command as Command);
     }
   } catch (error) {

@@ -4,7 +4,7 @@
 
 ## 1. Contexto y objetivo
 
-Hoy existe el read side del CQRS: un motor de disponibilidad y precios (dispo) alimentado por CDC desde el PMS legacy Oracle. Falta cerrar el write side: grabar la reserva. Se crea un servicio de dominio reservas (system of record) y una fachada de journey (distribution, un BFF) que expone EasyTravelAPI a las agencias. El flujo de la agencia es disponibilidad → valoración → reserva; el PMS legacy (rumbo) coexiste durante la transición (strangler fig).
+Hoy existe el read side del CQRS: un motor de disponibilidad y precios (dispo) alimentado por CDC desde el PMS legacy. Falta cerrar el write side: grabar la reserva. Se crea un servicio de dominio reservas (system of record) y una fachada de journey (distribution, un BFF) que expone EasyTravelAPI a las agencias. El flujo de la agencia es disponibilidad → valoración → reserva; el PMS legacy (rumbo) coexiste durante la transición (strangler fig).
 
 ## 2. Decisiones (ADR)
 
@@ -13,7 +13,7 @@ Hoy existe el read side del CQRS: un motor de disponibilidad y precios (dispo) a
 | d1 | **reservas es el system of record** — reservas es el SoR de la reserva; el PMS legacy (rumbo) se alimenta downstream. | Strangler-fig: ir sustituyendo el PMS sin big-bang. | ACCEPTED |
 | d2 | **rumbo autoritativo del inventario** — rumbo sigue autoritativo del inventario (hold + folio) durante la transición. | Menos riesgo de overbooking; se reutiliza el allotment legacy. | ACCEPTED |
 | d3 | **Confirmación async por saga** — La agencia recibe ONREQUEST/pending; la confirmación llega async por saga. | Tolerancia a fallos del legacy; compensación explícita. | ACCEPTED |
-| d4 | **Escritura a rumbo vía SP idempotente** — La escritura a rumbo va por stored procedure idempotente que encapsula el esquema legacy. | La SP es la frontera transaccional en Oracle y el contrato del ACL. | ACCEPTED |
+| d4 | **Escritura a rumbo vía SP idempotente** — La escritura a rumbo va por stored procedure idempotente que encapsula el esquema legacy. | La SP es la frontera transaccional en la BD legacy y el contrato del ACL. | ACCEPTED |
 | d5 | **Idempotencia extremo a extremo** — Idempotencia en toda la cadena; clave SP = {reservationId}:{paso}. | Reintentos y relanzar desde la UI del engine sin doblar folio. | ACCEPTED |
 | d6 | **Orquestación con workflow engine** — Saga orquestada (EventConductor), no coreografía. | Saga multi-paso con compensación + visibilidad + re-drive. | ACCEPTED |
 | d7 | **Outbox siempre** — Los eventos se emiten por outbox, atómico con el cambio de estado. | Sin dual-write; EventConductor es outbox-native. | ACCEPTED |
@@ -40,7 +40,7 @@ flowchart LR
   subgraph svc_distribution["servicio distribution"]
     mod_distribution["Distribution · SUPPORTING"]
   end
-  ext_rumbo[["rumbo · PMS (Oracle)"]]
+  ext_rumbo[["rumbo · PMS legacy"]]
   ext_agencia_callback[["Callback de agencias"]]
   mod_reservas -->|OPEN_HOST_SERVICE| mod_distribution
   mod_dispo -->|OPEN_HOST_SERVICE| mod_distribution
@@ -61,7 +61,7 @@ flowchart LR
 | Distribution | SUPPORTING | Expone EasyTravelAPI a las agencias; compone ficha+dispo+valoración y reenvía el comando bookHotel. Stateless, sin dominio. **BFF** EasyTravelAPI (/easytravel). |
 | Valoracion | SUPPORTING | Read side: precio firme (rateId) y suplementos seleccionables (getRates / getHotelPriceDetails). |
 | Ficha | GENERIC | Read side: catálogo descriptivo (definiciones, fotos, meal plans) — estático y cacheable. |
-| rumbo · PMS (Oracle) _(externo)_ | — | PMS legacy. Autoritativo del inventario durante la transición (D2). Se escribe vía SP idempotente con ledger (D4/D5); alimenta el read side por CDC. |
+| rumbo · PMS legacy _(externo)_ | — | PMS legacy. Autoritativo del inventario durante la transición (D2). Se escribe vía SP idempotente con ledger (D4/D5); alimenta el read side por CDC. |
 | Callback de agencias _(externo)_ | — | Notificación opcional a la agencia al confirmarse la reserva (la alternativa es polling getBooking). |
 
 ## 5. Procesos de negocio

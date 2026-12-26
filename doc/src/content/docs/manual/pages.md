@@ -16,11 +16,7 @@ A **Page** is the fundamental unit of UI in Modux. In hexagonal architecture ter
 
 ## Creating a page
 
-1. Open the **Interfaces → Pages** section
-2. Click **New**
-3. Set a name, route and type
-4. Fill in the type-specific fields
-5. Configure optional tabs (toolbar, triggers, rules, validations, field configs)
+Add `modux/pages/{id}.yaml` with its name, route and type, the type-specific fields and the optional parts (toolbar, triggers, rules, validations, field configs). Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).
 
 ## Configuration
 
@@ -177,7 +173,7 @@ Data-bound components wire to the model when you connect them in the designer:
 - A **use case** assigned to a **button** (or FAB) gives it an action; assigned to a
   **form**, it adds a *Guardar* button. Either way the page becomes a Mateu
   `ActionHandler`: the click builds the use case's command from the page's form fields
-  and calls the generated use case, toasting the result. With a **mapping** on the node
+  and calls the generated use case; the toast says what it answered. With a **mapping** on the node
   (drop one from the catalog onto the button or the form), its rules decide which form
   field feeds each command field — the viewmodel and the use case's input model no
   longer need matching names. Without one, fields match by name; anything unresolved
@@ -205,6 +201,44 @@ All pages respect the configured toolbar, bottom bar, triggers, rules, validatio
 
 **FORM** and **WIZARD** pages additionally emit an [EventConductor](https://eventconductor.mateu.io/)
 form definition (`src/main/resources/forms/<Page>.form.json`) derived from the page's model fields.
-EventConductor `USER_TASK` [workflow steps](/manual/sagas/#orchestration-with-eventconductor) can
+EventConductor `USER_TASK` [workflow steps](/manual/workflows/#human-tasks) can
 reference these forms by id, so a human task in a workflow renders the same form you designed in
 Modux.
+
+## Wiring another context's use case
+
+A designed page may have a button that runs a use case of **another context**. When both contexts
+are modules of the **same service**, the page's module gets a Maven dependency on the other module
+(the page imports its use case and command), so it compiles. Two modules that wire each other
+would close a cycle Maven refuses: only one direction gets the dependency, so keep the wiring one-way.
+
+A use case that **another service** packages cannot be imported: the button stays unwired and
+`modux:validate` warns (`cross-service-wiring`). Wire a use case of the same service, or reach the
+other service through a remote use case.
+
+## Drawing a page in Mateu's visual editor
+
+A page has two sides: **what it shows and fires** (its forms, buttons, use cases and mappings), which
+is the model's, and **how it looks**, which can be drawn in
+[Mateu's visual editor](https://miguelperezcolom.github.io/mateu/), the same one for every Mateu screen.
+
+In the properties of the page choose *Drawn by: Mateu's visual editor*, or in the model:
+
+```yaml
+pages:
+  - id: welcome
+    name: Welcome
+    layoutFile: welcome.ui.yaml
+```
+
+1. `mvn modux:generate` creates `specs/ui/welcome.ui.yaml` next to the model, with the drawing modux
+   would have made. It is created once and never overwritten.
+2. Open it: the Mateu plugin of the IDE offers its visual editor for any file under `specs/ui/`.
+3. Generate again. The page binds the drawing by name: the `id` of each field and the `actionId` of
+   each button.
+
+The generation warns when the two sides part: a button or a field of the drawing that the page does
+not have, or one of the model that is not in the drawing.
+
+A page with a list wired to a query is still drawn by modux: a list is code, and a drawing cannot hold
+it yet. The generation says so.

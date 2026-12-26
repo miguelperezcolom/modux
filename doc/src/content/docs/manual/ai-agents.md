@@ -108,7 +108,7 @@ families — **structured** (elements of the map, declared as relations) and
 The curated type catalog for external content: `WEB`, `REPO`, `FTP`, `DATABASE`,
 `BUCKET`, `SHAREPOINT`, `CONFLUENCE`, `DRIVE`, `FILESYSTEM`, `TICKETING`, `CRM` — the
 field stays free-form in the meta-model on purpose, so an unforeseen kind can be
-declared through REST/MCP without waiting for a release. Prefer the structured
+declared in the model's YAML without waiting for a release. Prefer the structured
 relation over a URI whenever the source already exists on the map: the relation
 survives renames, feeds the diff, and says *what* is indexed, not just *where*.
 
@@ -127,3 +127,98 @@ The `rag-orphan` lint rule flags a knowledge base no agent queries.
 Agents with tools or knowledge join the narrative: agent → the commands it consumes
 (MCP), agent → external systems (labelled with the operation or the MCP server), and
 agent → RAG ← the read models feeding it.
+
+## Governed in Baton
+
+The AI a modux system uses is governed in [Baton](https://github.com/miguelperezcolom/ai-baton):
+which tools an agent may call, with which roles, on which model and within which budget. When the
+model has agents, generation writes Baton's catalogue entries (its GitOps format) into
+`baton/catalogue/`:
+
+- **`api-<service>.yaml`** (`kind: apimcp`) — the service's REST use cases as MCP tools, with an
+  inline OpenAPI document. A tool carries the roles the use case allows (`requiredRoles`); only the
+  use cases offered to AI are exposed (`exposedAsMcp`, or allowed to an agent), the rest are listed
+  with `exposed: false`. Who Baton calls the service as is below ("On behalf of the person").
+- **`mcp-<service>.yaml`** (`kind: mcp`) — the MCP server an agent names to reach those tools:
+  Baton's api-mcp serving the API (`http://api-mcp:8113/api-<service>/mcp`; adjust the host to your
+  Baton).
+- **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the MCP servers of
+  the services whose use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
+  `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
+  repo). An agent with an **`outputModelId`** gets an `outputSchema` from that model — that is what
+  publishes it to EventConductor.
+
+```yaml
+aiAgents:
+- id: ag-clasificador
+  name: Clasificador de peticiones
+  systemPrompt: Clasifica la petición; responde solo con el JSON.
+  outputModelId: model-clasificacion
+  allowedUseCaseIds: [uc-alta-reserva]
+```
+
+### A workflow step done by an agent
+
+The generated `docker-compose.yml` points the workflow engine at Baton when a workflow has an agent
+step: `WORKFLOW_AGENTS_CATALOGUE_URL` (`BATON_WORKFLOW_AGENTS_URL`, by default
+`http://baton-control-plane:8110/internal/workflow-agents`), read with the client credentials of
+`workflow-agent-executor` at `BATON_TOKEN_URI` (by default the system's own Keycloak with a local
+identity provider, else Baton's).
+
+
+A step with **`agentId`** runs as EventConductor's `AGENT` step, executed by Baton: the step's
+`description` is the task, the trigger event's fields are the input, and the answer (JSON) lands in a
+process variable named after the step (`clasificar` below; read it with `json:parse(clasificar)`).
+A later step's use case takes the fields the agent answered from that answer: an input field named
+like a property of the agent's output model is sent as `${json:parse(clasificar).<field>}` (the rest as before).
+It is not retried (a paid model call is not repeated) and times out in 5 minutes unless the step has
+a `deadline`.
+
+```yaml
+steps:
+- {id: clasificar, name: Clasificar, description: Clasifica esta petición especial, agentId: ag-clasificador}
+```
+
+`modux:validate` refuses (`agent-step`) a step whose agent does not exist, is external, or has no
+output model.
+
+### Checked against a running Baton
+
+The generated catalogue and an agent-only workflow were run on Baton's own stack (control plane with
+GitOps on `baton/catalogue/`, EventConductor, the workflow worker, Ollama `qwen2.5:3b`): the agent is
+published to EventConductor, the definition imports, and a process completes with the agent's JSON
+in its variable. Two things learnt there are now generated:
+
+- the agent's prompt ends by spelling out the answer's properties (a small model otherwise writes
+  `Categoria` for `categoria`, and the schema rejects it);
+- agents name the `mcp-<service>` entry, not the API entry.
+
+### On behalf of the person
+
+A tool keeps the roles of its use case (`requiredRoles`), and they are checked against **the person
+the agent works for**, never a service identity with roles of its own:
+
+- **With an identity provider in the model**, `mcp-<service>` asks for a token for api-mcp
+  (`callerToken: EXCHANGE`, `tokenAudience: baton-api-mcp`) and `api-<service>` is called with
+  `TOKEN_EXCHANGE` (api-mcp's client `baton-api-mcp`, audience = the service's client).
+  - In a chat, that person is the user.
+  - In an EventConductor workflow, it is **whoever started the process**: Baton's workflow worker
+    exchanges the engine-signed task assertion (EventConductor task assertions) for the token.
+  - api-mcp checks `requiredRoles` against that person's roles; the generated service validates the
+    token and the use case checks the roles again. Each service takes only tokens meant for it: the
+    generated `docker-compose.yml` sets `SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_AUDIENCES` to its
+    client (override with `<SERVICE>_JWT_AUDIENCES`).
+  - With a **local** identity provider, the generated realm (`keycloak/<realm>-realm.json`, Keycloak
+    26.4) has it all: a person's token carries every service and `baton-agent`/`baton-api-mcp` in its
+    audience; the confidential clients `baton-agent`, `baton-api-mcp` and `workflow-agent-executor`
+    (development secrets `dev-<client>-secret`) have standard token exchange, each allowed the
+    audience it asks for (the agent runtime and the workflow worker: api-mcp; api-mcp: each service);
+    the workflow client's service account has the role `workflow-agent-executor`. Checked against
+    Keycloak 26.4: user → `baton-agent` exchange for api-mcp → `baton-api-mcp` exchange for the
+    service, the person's roles kept at every hop. With an identity provider of your own, configure
+    the same there.
+  - No token for the person (task assertions off in the engine, IdP not trusting the engine): the
+    step fails; it never falls back to a service identity.
+- **Without an identity provider**, there is no person to act for: Baton calls the service as its
+  system user (`MODUX_SYSTEM_PASSWORD`), and a tool restricted to roles is refused unless that user
+  holds them.

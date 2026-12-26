@@ -56,12 +56,21 @@ public final class EventConductorWorkflowDefinition {
         for (var step : workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps()) {
             steps.add(step(step, formIdOf, topicPrefix));
         }
+        // the steps that undo others: no preconditions — being named as a compensationStepId is what
+        // makes them reachable, and the engine's rollback starts them directly
+        for (var step : workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps()) {
+            if (step.compensationUseCaseId() == null) continue;
+            var id = compensationStepIdOf(step);
+            steps.add(new LinkedHashMap<>(ordered("id", id, "type", "ACTION",
+                    "name", "Compensate " + (step.name() != null ? step.name() : step.id()),
+                    "topic", topicPrefix + "." + slug(id))));
+        }
         for (var gateway : gateways) {
             steps.add(gateway(gateway));
         }
         // a definition with no steps is rejected by the schema; an END is the honest empty workflow
         if (steps.isEmpty()) {
-            steps.add(new LinkedHashMap<>(Map.of("id", "done", "type", "END", "name", "Done")));
+            steps.add(new LinkedHashMap<>(ordered("id", "done", "type", "END", "name", "Done")));
         }
         definition.put("steps", steps);
         return definition;
@@ -91,13 +100,60 @@ public final class EventConductorWorkflowDefinition {
             out.put("preconditionStepIds", List.copyOf(dependencies));
         }
         if (step.compensationUseCaseId() != null) {
-            out.put("rollbackable", true);
-            out.put("compensationStepId", step.compensationUseCaseId());
+            out.put("compensable", true);
+            out.put("compensationStepId", compensationStepIdOf(step));
         }
         if (step.maxSuccessfulExecutions() != null) {
             out.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
         }
+        if ("TIMER".equals(type)) timer(step, out);
+        if (step.forEach() != null && step.forEach().items() != null && !step.forEach().items().isBlank()) {
+            out.put("forEach", forEach(step.forEach()));
+        }
         return out;
+    }
+
+    /**
+     * A TIMER waits a duration from when it starts, or until a moment of the process data. Without
+     * either, the schema's default (0) would fire at once, so a TIMER with nothing to wait for keeps
+     * its {@code deadline} as the duration when that is one (the older way of writing it).
+     */
+    private static void timer(WorkflowStepEntity step, Map<String, Object> out) {
+        var timer = step.timer();
+        if (timer != null && timer.date() != null && !timer.date().isBlank()) {
+            var plain = blank(timer.offset()) && blank(timer.at()) && blank(timer.zone()) && blank(timer.ifPast());
+            if (plain) {
+                out.put("until", timer.date());
+            } else {
+                var until = new LinkedHashMap<String, Object>();
+                until.put("date", timer.date());
+                if (!blank(timer.offset())) until.put("offset", timer.offset());
+                if (!blank(timer.at())) until.put("at", timer.at());
+                if (!blank(timer.zone())) until.put("zone", timer.zone());
+                if (!blank(timer.ifPast())) until.put("ifPast", timer.ifPast());
+                out.put("until", until);
+            }
+        } else if (timer != null && !blank(timer.duration())) {
+            out.put("duration", timer.duration());
+        } else if (step.deadline() != null && step.deadline().startsWith("P")) {
+            out.put("duration", step.deadline());
+        }
+    }
+
+    /** EventConductor's multi-instance block, with only what the model says. */
+    private static Map<String, Object> forEach(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowForEachEntity f) {
+        var out = new LinkedHashMap<String, Object>();
+        out.put("items", f.items());
+        if (!blank(f.as())) out.put("as", f.as());
+        if (!blank(f.mode())) out.put("mode", f.mode());
+        if (f.maxConcurrency() != null) out.put("maxConcurrency", f.maxConcurrency());
+        if (!blank(f.output())) out.put("output", f.output());
+        if (!blank(f.onIterationFailure())) out.put("onIterationFailure", f.onIterationFailure());
+        return out;
+    }
+
+    private static boolean blank(String value) {
+        return value == null || value.isBlank();
     }
 
     /**
@@ -122,6 +178,397 @@ public final class EventConductorWorkflowDefinition {
         return out;
     }
 
+    /** In a step that runs per element: each field of the element, and where it is read from. */
+    private static Map<String, String> elementFields(WorkflowStepEntity step, String trigger, Runtime runtime) {
+        var each = step.forEach();
+        if (each == null || each.items() == null || each.items().isBlank() || trigger == null) return Map.of();
+        var as = each.as() == null || each.as().isBlank() ? "item" : each.as();
+        var fields = new LinkedHashMap<String, String>();
+        runtime.elementsOf().apply(trigger, each.items().trim()).forEach(f -> {
+            if (!f.equals(as)) fields.put(f, "${" + as + "." + f + "}");
+        });
+        return fields;
+    }
+
+    /** How a step reaches a use case: POST {@code path} on the {@code connection} (its service), with these fields. */
+    public record UseCaseCall(String connection, String path, List<String> fields, List<String> outputs) {
+        public UseCaseCall(String connection, String path, List<String> fields) {
+            this(connection, path, fields, List.of());
+        }
+    }
+
+    /**
+     * What the definition needs to RUN, beyond its shape: how each target use case is reached over
+     * HTTP and which fields each event carries (to correlate it with the process).
+     */
+    public record Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                          Function<String, String> roleNameOf,
+                          /** agentId → its id in Baton's catalogue (null: no such agent). */
+                          Function<String, String> agentRefOf,
+                          /** agentId → the fields of what it answers (its output model). */
+                          Function<String, List<String>> agentOutputsOf,
+                          /** (event, list of its data) → the fields of what the list holds. */
+                          java.util.function.BiFunction<String, String, List<String>> elementsOf) {
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf, Function<String, String> agentRefOf,
+                       Function<String, List<String>> agentOutputsOf) {
+            this(callOf, fieldsOf, roleNameOf, agentRefOf, agentOutputsOf, (event, items) -> List.of());
+        }
+
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf, Function<String, String> agentRefOf) {
+            this(callOf, fieldsOf, roleNameOf, agentRefOf, agentId -> List.of());
+        }
+
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf) {
+            this(callOf, fieldsOf, roleId -> roleId);
+        }
+
+        public Runtime(Function<String, UseCaseCall> callOf, Function<String, List<String>> fieldsOf,
+                       Function<String, String> roleNameOf) {
+            this(callOf, fieldsOf, roleNameOf, agentId -> null, agentId -> List.of());
+        }
+    }
+
+    /**
+     * The definition the engine runs: {@link #of} plus what makes it go on its own.
+     *
+     * <ul>
+     *   <li>A <b>trigger</b> on the trigger event's destination (one per event, see
+     *       {@link #destinationOf}), filtered by the workflow's {@code triggerCondition}; the business
+     *       key is the event's id field ({@code reservaId}), so every later event about the same thing
+     *       finds its process.</li>
+     *   <li>A step with a use case is an <b>HTTP_CALL</b> to it: the use cases already have their REST
+     *       endpoint, and the engine calls them as the system identity (the connection's auth).</li>
+     *   <li>A step waiting for an event (a completion event and nothing to run) is a
+     *       <b>WAIT_FOR_MESSAGE</b> on that event, correlated by the same id. Its {@code deadline} is a
+     *       duration ({@code PT2H}) or a moment from the process data ({@code ${fechaLimite}}).</li>
+     *   <li>{@code timeoutStepId}: when the step runs out of time the flow goes there instead of
+     *       failing. That step is reached only that way (precondition {@code false}), and both outcomes
+     *       meet in an XOR join before the END.</li>
+     * </ul>
+     */
+    public static Map<String, Object> runnable(WorkflowEntity workflow,
+                                               List<WorkflowGatewayEntity> gateways,
+                                               Function<String, String> formIdOf,
+                                               String topicPrefix,
+                                               Runtime runtime) {
+        var definition = new LinkedHashMap<String, Object>();
+        definition.put("id", slug(workflow.name()));
+        definition.put("version", 1);
+        definition.putAll(of(workflow, gateways, formIdOf, topicPrefix));
+        definition.put("status", "ACTIVE");
+
+        var trigger = workflow.triggerEvent();
+        var key = trigger == null ? null : keyField(runtime.fieldsOf().apply(trigger), null);
+        if (trigger != null && !trigger.isBlank()) {
+            var t = new LinkedHashMap<String, Object>();
+            t.put("id", "on-" + slug(trigger));
+            t.put("destination", destinationOf(trigger));
+            t.put("type", "*");   // our events travel as plain JSON records: no CloudEvents type
+            if (workflow.triggerCondition() != null && !workflow.triggerCondition().isBlank()) {
+                t.put("filter", workflow.triggerCondition());
+            }
+            // the engine keeps a business key unique across ALL workflows: two of them started by the
+            // same event about the same thing must not collide, so the key names the workflow too
+            // and it is what a person reads in the worklist: the workflow's name and what the event
+            // is about — its localizador or code when it carries one, else its id
+            if (key != null) {
+                var fields = runtime.fieldsOf().apply(trigger);
+                var shown = List.of("localizador", "codigo", "referencia").stream().filter(fields::contains)
+                        .findFirst().orElse(key);
+                t.put("businessKey", humanize(workflow.name()) + " ${data." + shown + "}");
+            }
+            definition.put("triggers", List.of(t));
+            // the same thing can happen again (an order rejected twice): a new run once the last one
+            // ended; while one runs, another start about the same thing joins it
+            definition.put("businessKeyPolicy", "allowAfterFinished");
+        }
+
+        var modelSteps = workflow.steps() == null ? List.<WorkflowStepEntity>of() : workflow.steps();
+        var timeoutTargets = new java.util.HashMap<String, String>();   // target → the step that times out
+        modelSteps.forEach(st -> { if (st.timeoutStepId() != null) timeoutTargets.put(st.timeoutStepId(), st.id()); });
+
+        @SuppressWarnings("unchecked")
+        var generated = (List<Map<String, Object>>) definition.get("steps");
+        var byId = new LinkedHashMap<String, Map<String, Object>>();
+        generated.forEach(g -> byId.put((String) g.get("id"), g));
+        var steps = new ArrayList<Map<String, Object>>();
+        steps.add(new LinkedHashMap<>(ordered("id", "start", "type", "START", "name", "Start")));
+
+        // what an agent step answered, field by field: a later use case reads its input from it
+        var answeredBy = new java.util.HashMap<String, String>();   // field → the agent step's variable
+        for (var st : modelSteps) {
+            var out = byId.get(st.id());
+            if (out == null) continue;
+            var call = st.targetUseCaseId() == null ? null : runtime.callOf().apply(st.targetUseCaseId());
+            var waits = call == null && st.roleId() == null && st.completionEventName() != null
+                    && !st.completionEventName().isBlank()
+                    // the store's default type: a step with an event to await and nothing to run waits
+                    && (st.type() == null || List.of("ACTION", "TASK", "WAIT_FOR_MESSAGE").contains(st.type()));
+            var agentRef = st.agentId() == null || st.agentId().isBlank() ? null : runtime.agentRefOf().apply(st.agentId());
+            if (agentRef != null) {
+                // an agent does it: Baton runs the published agent; its answer (JSON) is a process variable
+                out.put("type", "AGENT");
+                out.remove("topic");
+                var agent = new LinkedHashMap<String, Object>();
+                agent.put("ref", agentRef);
+                agent.put("taskPrompt", st.description() != null && !st.description().isBlank() ? st.description()
+                        : (st.name() != null ? st.name() : st.id()));
+                var input = new LinkedHashMap<String, Object>();
+                // the trigger's data; a field the event leaves empty must not fail the step (a null
+                // renders as a failure)
+                if (trigger != null) runtime.fieldsOf().apply(trigger).forEach(f -> input.put(f, "${" + f + " ?? ''}"));
+                if (!input.isEmpty()) agent.put("input", input);
+                agent.put("outputVariable", camel(st.id()));
+                runtime.agentOutputsOf().apply(st.agentId()).forEach(f -> answeredBy.putIfAbsent(f, camel(st.id())));
+                out.put("agent", agent);
+                // an agent failure is final: a paid model call is not repeated
+                out.put("retries", 0);
+                if (st.deadline() == null || st.deadline().isBlank()) out.put("timeout", "PT5M");
+            } else if (call != null) {
+                out.put("type", "HTTP_CALL");
+                out.remove("topic");
+                var body = new LinkedHashMap<String, Object>();
+                // a field an agent answered comes from its JSON answer (${traducir.habitacionOpera})
+                // the agent's answer is a JSON string variable: read a property with json:parse
+                // (a bare ${var.field} reads a property of the string, and renders null)
+                // in a forEach iteration the element's variable ({@code as}) lies over the process
+                // variables, so the use case field named like it receives the element; one named like a
+                // field of the element receives that field
+                var element = elementFields(st, trigger, runtime);
+                call.fields().forEach(f -> body.put(f, element.containsKey(f) ? element.get(f) : answeredBy.containsKey(f)
+                        ? "${json:parse(" + answeredBy.get(f) + ")." + f + "}" : "${" + f + "}"));
+                var http = new LinkedHashMap<String, Object>();
+                http.put("connection", call.connection());
+                http.put("method", "POST");
+                http.put("path", call.path());
+                http.put("body", body);
+                // whenNotFound (END, or the step to take instead): a 404 is an answer, not a failure
+                var notFoundEnds = st.whenNotFound() != null && !st.whenNotFound().isBlank();
+                // what the use case answers becomes process variables, for the steps (and branches) after it
+                if ((call.outputs() != null && !call.outputs().isEmpty()) || notFoundEnds) {
+                    var output = new LinkedHashMap<String, Object>();
+                    if (call.outputs() != null) call.outputs().forEach(f -> {
+                        // not found, the answer carries nothing: what the step sent stays as it was
+                        if (notFoundEnds && call.fields().contains(f)) return;
+                        output.put(f, notFoundEnds ? "status == 404 ? null : body." + f : "body." + f);
+                    });
+                    // whenNotFound: END — a 404 is an answer («it is not there»), not a failure
+                    if (notFoundEnds) output.put(foundVariableOf(st), "status != 404");
+                    http.put("output", output);
+                }
+                if (notFoundEnds) http.put("successStatus", List.of(200, 201, 204, 404));
+                out.put("http", http);
+                out.put("retries", 2);
+            } else if (waits) {
+                var event = st.completionEventName();
+                var eventKey = keyField(runtime.fieldsOf().apply(event), key);
+                out.put("type", "WAIT_FOR_MESSAGE");
+                out.remove("topic");
+                out.put("messageName", event);
+                // the id the event is about, as the process holds it (the trigger's data are its variables)
+                out.put("correlationExpression", key != null ? key : "businessKey");
+                var onEvent = new LinkedHashMap<String, Object>();
+                onEvent.put("destination", destinationOf(event));
+                onEvent.put("type", "*");
+                if (eventKey != null) onEvent.put("correlationKey", "${data." + eventKey + "}");
+                out.put("onEvent", onEvent);
+            }
+            if (st.roleId() != null && "USER_TASK".equals(out.get("type"))) {
+                // a person's task: on the worklist of everyone with the role; past its deadline it
+                // goes to the escalation role as well
+                var role = runtime.roleNameOf().apply(st.roleId());
+                out.put("assignment", ordered("candidateGroups", List.of(role)));
+                if (st.deadline() != null && st.deadline().startsWith("P") && st.escalationRoleId() != null) {
+                    out.put("escalation", List.of(ordered("after", st.deadline(), "action", "reassign",
+                            "to", ordered("candidateGroups", List.of(role, runtime.roleNameOf().apply(st.escalationRoleId()))))));
+                }
+            }
+            if (st.deadline() != null && !st.deadline().isBlank() && st.roleId() == null
+                    && !"TIMER".equals(out.get("type"))) {
+                if (st.deadline().startsWith("P")) out.put("timeout", st.deadline());
+                else out.put("deadline", st.deadline());
+            }
+            if (st.timeoutStepId() != null) out.put("onTimeoutStepId", st.timeoutStepId());
+            var into = gatewayInto(st.id(), gateways);
+            if (into != null && isExclusiveSplit(into)) {
+                // a branch of a CHOICE: its condition on the link (no condition: the default, «else»)
+                out.remove("preconditionStepIds");
+                var condition = conditionOf(into, st.id());
+                if (condition == null) out.put("preconditionStepId", into.id());
+                else out.put("preconditions", List.of(ordered("stepId", into.id(), "expression", condition)));
+            } else if (into != null) {
+                out.remove("preconditionStepIds");
+                out.put("preconditionStepId", into.id());
+            } else if (timeoutTargets.containsKey(st.id())) {
+                // reached only when that step runs out of time, never down the normal path
+                out.remove("preconditionStepIds");
+                out.put("preconditions", List.of(ordered("stepId", timeoutTargets.get(st.id()), "expression", "false")));
+            } else if (!out.containsKey("preconditionStepIds")) {
+                out.put("preconditionStepId", "start");
+            }
+            steps.add(out);
+        }
+        // whenNotFound: END — a CHOICE after the step: found, the steps after it go on; not found, an END
+        // of its own («nothing to do»), so the workflow completes instead of failing
+        var notFoundEnds = new java.util.HashSet<String>();
+        // whenNotFound: <step> — the same CHOICE, and not found, that step instead of an END (look it up;
+        // not there, create it): it runs only then, the others only when found
+        for (var st : modelSteps) {
+            if (st.whenNotFound() == null || st.whenNotFound().isBlank() || !byId.containsKey(st.id())) continue;
+            var ends = "END".equals(st.whenNotFound());
+            var instead = ends ? null : byId.get(st.whenNotFound());
+            if (!ends && instead == null) continue;   // the lint reports the unknown step
+            // the last step: a 404 accepted as an answer is enough, the workflow ends after it anyway
+            if (ends && modelSteps.stream().noneMatch(o -> o.dependsOnStepIds() != null && o.dependsOnStepIds().contains(st.id()))) continue;
+            var choiceId = st.id() + "-found";
+            var found = foundVariableOf(st);
+            steps.add(new LinkedHashMap<>(ordered("id", choiceId, "type", "CHOICE",
+                    "name", "¿" + st.name() + "?", "preconditionStepId", st.id())));
+            if (ends) {
+                var nothing = new LinkedHashMap<>(ordered("id", st.id() + "-nothing", "type", "END",
+                        "name", "Nada que hacer", "preconditionStepId", choiceId));
+                steps.add(nothing);
+                notFoundEnds.add((String) nothing.get("id"));
+            }
+            for (var other : steps) {
+                if (choiceId.equals(other.get("id"))) continue;
+                var expression = found + (other == instead ? " == false" : " == true");
+                if (other.get("preconditionStepIds") instanceof List<?> deps && deps.contains(st.id())) {
+                    var guarded = new ArrayList<Object>();
+                    for (var d : deps) guarded.add(st.id().equals(d)
+                            ? ordered("stepId", choiceId, "expression", expression)
+                            : ordered("stepId", String.valueOf(d)));
+                    other.remove("preconditionStepIds");
+                    other.put("preconditions", guarded);
+                } else if (st.id().equals(other.get("preconditionStepId"))) {
+                    other.remove("preconditionStepId");
+                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", expression)));
+                } else if (other == instead) {
+                    // the step to take instead need not list the lookup: it comes after it all the same
+                    other.remove("preconditionStepId");
+                    other.remove("preconditionStepIds");
+                    other.put("preconditions", List.of(ordered("stepId", choiceId, "expression", expression)));
+                }
+            }
+        }
+
+        // the compensations: a call to the use case that undoes the step, outside the normal flow
+        var compensations = new java.util.HashSet<String>();
+        for (var st : modelSteps) {
+            if (st.compensationUseCaseId() == null) continue;
+            var out = byId.get(compensationStepIdOf(st));
+            var call = runtime.callOf().apply(st.compensationUseCaseId());
+            if (out == null) continue;
+            compensations.add((String) out.get("id"));
+            if (call != null) {
+                out.put("type", "HTTP_CALL");
+                out.remove("topic");
+                var body = new LinkedHashMap<String, Object>();
+                var element = elementFields(st, trigger, runtime);
+                call.fields().forEach(f -> body.put(f, element.getOrDefault(f, "${" + f + "}")));
+                out.put("http", ordered("connection", call.connection(), "method", "POST", "path", call.path(), "body", body));
+                out.put("retries", 2);
+            }
+            steps.add(out);
+        }
+        // the gateways: an exclusive split is the engine's CHOICE (the first branch whose condition holds)
+        generated.stream().filter(g -> modelSteps.stream().noneMatch(st -> st.id().equals(g.get("id"))))
+                .filter(g -> !compensations.contains(g.get("id")))
+                .filter(g -> !"END".equals(g.get("type")))
+                .forEach(g -> {
+                    if (gateways.stream().anyMatch(gw -> gw.id().equals(g.get("id")) && isExclusiveSplit(gw))) {
+                        g.put("type", "CHOICE");
+                    }
+                    var gw = gateways.stream().filter(x -> x.id().equals(g.get("id"))).findFirst().orElse(null);
+                    var into = gw == null ? null : gatewayInto(gw.id(), gateways);
+                    if (into != null) {
+                        g.remove("preconditionStepIds");
+                        g.put("preconditionStepId", into.id());
+                    }
+                    steps.add(g);
+                });
+
+        // the END: after the one last step, or after an XOR join of the several ways it can finish
+        var referenced = new java.util.HashSet<String>();
+        steps.forEach(st -> {
+            if (st.get("preconditionStepId") instanceof String one) referenced.add(one);
+            if (st.get("preconditionStepIds") instanceof List<?> many) many.forEach(m -> referenced.add(String.valueOf(m)));
+            // a branch taken on a condition continues its source; a timeout branch («false») does not:
+            // the waiting step that finishes in time is an ending of its own
+            if (st.get("preconditions") instanceof List<?> guarded) guarded.forEach(g -> {
+                if (g instanceof Map<?, ?> m && !"false".equals(m.get("expression"))) referenced.add(String.valueOf(m.get("stepId")));
+            });
+        });
+        var leaves = steps.stream().map(st -> (String) st.get("id"))
+                .filter(id -> !"start".equals(id) && !referenced.contains(id) && !compensations.contains(id)
+                        && !notFoundEnds.contains(id)).toList();
+        if (leaves.size() > 1) {
+            steps.add(new LinkedHashMap<>(ordered("id", "finished", "type", "JOIN", "name", "Finished",
+                    "joinType", "XOR", "preconditionStepIds", leaves)));
+            steps.add(new LinkedHashMap<>(ordered("id", "end", "type", "END", "name", "End", "preconditionStepId", "finished")));
+        } else {
+            steps.add(new LinkedHashMap<>(ordered("id", "end", "type", "END", "name", "End",
+                    "preconditionStepId", leaves.isEmpty() ? "start" : leaves.get(0))));
+        }
+        definition.put("steps", steps);
+        return definition;
+    }
+
+    /** The process variable that says whether a {@code whenNotFound: END} step found its thing: {@code estanciaFound}. */
+    static String foundVariableOf(WorkflowStepEntity step) {
+        var parts = step.id().split("[^A-Za-z0-9]+");
+        var sb = new StringBuilder();
+        for (var part : parts) {
+            if (part.isEmpty()) continue;
+            sb.append(sb.length() == 0 ? Character.toLowerCase(part.charAt(0)) + part.substring(1)
+                    : Character.toUpperCase(part.charAt(0)) + part.substring(1));
+        }
+        return sb + "Found";
+    }
+
+    /** The id of the step that undoes {@code step}: one per compensated step, next to it in the definition. */
+    static String compensationStepIdOf(WorkflowStepEntity step) {
+        return step.id() + "-compensation";
+    }
+
+    /** The gateway whose outgoing link leads to {@code nodeId}, if any. */
+    private static WorkflowGatewayEntity gatewayInto(String nodeId, List<WorkflowGatewayEntity> gateways) {
+        return gateways.stream().filter(g -> g.targetIds() != null && g.targetIds().contains(nodeId))
+                .findFirst().orElse(null);
+    }
+
+    private static boolean isExclusiveSplit(WorkflowGatewayEntity gateway) {
+        return "SPLIT".equals(gateway.type()) && "EXCLUSIVE".equals(gateway.semantics())
+                && gateway.sourceIds() != null && !gateway.sourceIds().isEmpty();
+    }
+
+    /** The JEXL guarding one branch of an exclusive split; null for the branch with none (the default). */
+    private static String conditionOf(WorkflowGatewayEntity split, String targetId) {
+        return split.branchConditions() == null ? null : split.branchConditions().stream()
+                .filter(c -> targetId.equals(c.targetId()) && c.expression() != null && !c.expression().isBlank())
+                .map(c -> c.expression()).findFirst().orElse(null);
+    }
+
+    /** «PedidoRechazado» → «Pedido rechazado». */
+    static String humanize(String name) {
+        var spaced = name.replaceAll("([a-z0-9])([A-Z])", "$1 $2").replaceAll("[_-]+", " ").trim().toLowerCase();
+        return spaced.isEmpty() ? spaced : Character.toUpperCase(spaced.charAt(0)) + spaced.substring(1);
+    }
+
+    /** The topic-independent name the engine knows an event by (mapped to its topic in configuration). */
+    public static String destinationOf(String eventName) {
+        return slug(eventName);
+    }
+
+    /** The field of an event that says which thing it is about: {@code preferred} if it has it, else its first {@code …Id}. */
+    private static String keyField(List<String> fields, String preferred) {
+        if (fields == null || fields.isEmpty()) return null;
+        if (preferred != null && fields.contains(preferred)) return preferred;
+        return fields.stream().filter(f -> f.endsWith("Id")).findFirst().orElse(null);
+    }
+
     /** What the workflow's ACTION topics are namespaced under. */
     public static String topicPrefix(String projectName, String workflowName) {
         return slug(projectName) + ".workflow." + slug(workflowName);
@@ -135,5 +582,27 @@ public final class EventConductorWorkflowDefinition {
     private static String slug(String value) {
         return value == null ? "" : value.toLowerCase().replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-+|-+$)", "");
+    }
+
+    /**
+     * A map in the order its entries are written. Map.of has none (it changes from one JVM run to
+     * the next), so the JSON — and the definitions hash that recreates EventConductor — would too.
+     */
+    private static Map<String, Object> ordered(Object... keysAndValues) {
+        var map = new LinkedHashMap<String, Object>();
+        for (int i = 0; i < keysAndValues.length; i += 2) {
+            map.put((String) keysAndValues[i], keysAndValues[i + 1]);
+        }
+        return map;
+    }
+
+    /** "clasificar-peticion" → clasificarPeticion: a step id as a process variable. */
+    static String camel(String id) {
+        var sb = new StringBuilder();
+        for (var p : id.split("[^A-Za-z0-9]+")) {
+            if (p.isEmpty()) continue;
+            sb.append(sb.length() == 0 ? Character.toLowerCase(p.charAt(0)) : Character.toUpperCase(p.charAt(0))).append(p.substring(1));
+        }
+        return sb.length() == 0 ? "agentAnswer" : sb.toString();
     }
 }

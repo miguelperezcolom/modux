@@ -1,0 +1,28 @@
+---
+id: "bc-catalogo"
+name: "Catalogo"
+aggregateIds:
+- "concierto"
+useCaseIds:
+- "uc-crearConcierto"
+- "uc-actualizarConcierto"
+- "uc-eliminarConcierto"
+- "uc-consultarPrecio"
+- "uc-cerrarVenta"
+- "uc-panelVentas"
+- "uc-agenda"
+- "uc-porRevisar"
+- "uc-buscarConciertos"
+- "uc-fichaConcierto"
+domainEventIds:
+- "ev-conciertoCreado"
+- "ev-conciertoModificado"
+- "ev-conciertoEliminado"
+subdomainType: "GENERIC"
+readModelIds:
+- "rm-recintos"
+projectionIds:
+- "proj-recintos"
+queryServiceIds:
+- "qs-recintos"
+projectId: "entradas"

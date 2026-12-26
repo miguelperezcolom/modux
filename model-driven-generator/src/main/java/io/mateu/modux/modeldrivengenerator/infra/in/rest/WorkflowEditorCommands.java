@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.infra.in.rest;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.Fusion;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.coherence.FlowContextMapCoherenceService;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.flow.vo.FlowArchetype;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.boundedcontext.vo.SubdomainType;
@@ -149,25 +150,7 @@ public class WorkflowEditorCommands {
     public void migrateProcessesToWorkflows() {
         for (var process : repository.findAllOfType(ProcessEntity.class)) {
             if (repository.findById(process.id(), WorkflowEntity.class).isPresent()) continue;
-            var steps = new ArrayList<WorkflowStepEntity>();
-            String previous = null;
-            for (var st : process.steps()) {
-                steps.add(WorkflowStepEntity.builder()
-                        .id(st.id())
-                        .name(st.name())
-                        .targetUseCaseId(st.useCaseId())
-                        .dependsOnStepIds(previous == null ? List.of() : List.of(previous))
-                        .description(st.description())
-                        .roleId(st.roleId())
-                        .deadline(st.deadline())
-                        .escalationRoleId(st.escalationRoleId())
-                        .compensationUseCaseId(st.compensationUseCaseId())
-                        .build());
-                previous = st.id();
-            }
-            repository.save(new WorkflowEntity(process.id(), process.name(), process.description(),
-                    process.triggerAggregateId(), null, null, process.triggerEvent(),
-                    steps, process.onCompletionEventName(), process.decisionIds(), null));
+            repository.save(Fusion.workflowOf(process));
             repository.deleteAllById(List.of(process.id()), ProcessEntity.class);
         }
     }
@@ -180,51 +163,7 @@ public class WorkflowEditorCommands {
     public void migrateSagasToWorkflows() {
         for (var saga : repository.findAllOfType(SagaEntity.class)) {
             if (repository.findById(saga.id(), WorkflowEntity.class).isPresent()) continue;
-            var steps = saga.steps() == null ? List.<SagaStepEntity>of() : saga.steps();
-            var byId = new java.util.HashMap<String, SagaStepEntity>();
-            steps.forEach(st -> byId.put(st.id(), st));
-            var compensators = steps.stream()
-                    .map(SagaStepEntity::compensatingStepId)
-                    .filter(java.util.Objects::nonNull)
-                    .collect(java.util.stream.Collectors.toSet());
-            var chain = new ArrayList<WorkflowStepEntity>();
-            String previous = null;
-            for (var st : steps) {
-                if (compensators.contains(st.id())) continue; // pure compensation: lives on the step it undoes
-                var compensating = st.compensatingStepId() == null ? null : byId.get(st.compensatingStepId());
-                var detail = new java.util.ArrayList<String>();
-                if (st.aggregateId() != null) {
-                    detail.add("opera sobre " + st.aggregateId()
-                            + (st.operationId() != null ? "." + st.operationId() : ""));
-                }
-                if (st.gatewayId() != null) detail.add("llama al gateway " + st.gatewayId());
-                if (compensating != null && compensating.useCaseId() == null) {
-                    detail.add("compensaba con el paso " + compensating.name());
-                }
-                chain.add(WorkflowStepEntity.builder()
-                        .id(st.id())
-                        .name(st.name())
-                        .targetUseCaseId(st.useCaseId())
-                        .dependsOnStepIds(previous == null ? List.of() : List.of(previous))
-                        .compensationUseCaseId(compensating == null ? null : compensating.useCaseId())
-                        .description(detail.isEmpty() ? null : String.join(" · ", detail))
-                        .build());
-                previous = st.id();
-            }
-            var triggers = saga.triggeringEventIds() == null
-                    ? List.<String>of() : saga.triggeringEventIds();
-            var notes = new java.util.ArrayList<String>();
-            if (triggers.size() > 1) {
-                notes.add("también la disparaban: " + String.join(", ", triggers.subList(1, triggers.size())));
-            }
-            if (saga.timeoutMs() != null) notes.add("timeout de la saga: " + saga.timeoutMs() + " ms");
-            if (saga.maxRetries() != null) notes.add("reintentos: " + saga.maxRetries());
-            if (saga.deadLetterQueue() != null) notes.add("DLQ: " + saga.deadLetterQueue());
-            repository.save(new WorkflowEntity(saga.id(), saga.name(),
-                    notes.isEmpty() ? null : String.join(" · ", notes),
-                    null, null, null,
-                    triggers.isEmpty() ? null : triggers.get(0),
-                    chain, null, List.of(), null));
+            repository.save(Fusion.workflowOf(saga, repository));
             // the owning contexts let go: workflows live outside every context
             repository.findAllOfType(BoundedContextEntity.class).stream()
                     .filter(mo -> mo.sagaIds() != null && mo.sagaIds().contains(saga.id()))

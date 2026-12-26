@@ -1,0 +1,92 @@
+{
+  "number": 18,
+  "languages": [
+    "en"
+  ],
+  "slug": "verifying",
+  "series": "modux in N minutes",
+  "title": {
+    "en": "Verifying a release",
+    "es": "Verificar una release"
+  },
+  "status": "PENDING: to record after the first release built by the current release.yml (v0.6.8, the latest on 2026-12-22, predates SBOMs and provenance, and modux is not on Maven Central yet)",
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.4
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "min": 3.6,
+      "title": "Verifying<br>a release",
+      "subtitle": "Provenance and an SBOM, for every release."
+    },
+    {
+      "id": "provenance",
+      "kind": "terminal",
+      "cwd": "~/downloads",
+      "title": "terminal — verify",
+      "command": "gh attestation verify modux-intellij-plugin-$V.zip --repo miguelperezcolom/modux --format json | jq …",
+      "lines": "@lines:real/provenance.txt",
+      "box": {
+        "x": 120,
+        "y": 240,
+        "w": 1680,
+        "h": 520
+      },
+      "size": 22,
+      "perLine": 0.3,
+      "narration": {
+        "en": "Every file a modux release attaches has build provenance: which workflow, at which tag, built it. The GitHub CLI checks it.",
+        "es": "Cada fichero que adjunta una release de modux tiene procedencia de la build: qué flujo, en qué tag, lo construyó. La CLI de GitHub lo comprueba."
+      }
+    },
+    {
+      "id": "sbom",
+      "kind": "terminal",
+      "cwd": "~/downloads",
+      "title": "terminal — verify",
+      "command": "jq '.components | length' *.cdx.json",
+      "lines": "@lines:real/sbom.txt",
+      "box": {
+        "x": 120,
+        "y": 300,
+        "w": 1680,
+        "h": 400
+      },
+      "size": 24,
+      "perLine": 0.3,
+      "narration": {
+        "en": "And a CycloneDX SBOM of the generator and the Maven plugin: everything inside, for your dependency tracking.",
+        "es": "Y un SBOM CycloneDX del generador y del plugin de Maven: todo lo que llevan dentro, para tu seguimiento de dependencias."
+      }
+    },
+    {
+      "id": "scope",
+      "kind": "statement",
+      "kicker": "Mind the scope",
+      "lines": [
+        "This covers <b>modux</b>.",
+        "Not the app you build with it."
+      ],
+      "narration": {
+        "en": "One thing to keep in mind: these cover modux itself. The application you generate is yours to sign and scan, in your own pipeline.",
+        "es": "Una cosa a tener en cuenta: esto cubre a modux. La aplicación que generas la firmas y la analizas tú, en tu propio pipeline."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "Don't trust the download.<br>Verify it.",
+      "min": 5,
+      "lines": [
+        "modux.mateu.io/reference/security"
+      ],
+      "narration": {
+        "en": "Don't trust the download: verify it. The commands are on the security page.",
+        "es": "No te fíes de la descarga: verifícala. Los comandos están en la página de seguridad."
+      }
+    }
+  ]
+}

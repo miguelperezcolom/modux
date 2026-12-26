@@ -7,10 +7,15 @@
  * lists, reference scrubbing — is `spec.ts`'s and is covered in `apply.test.ts`.
  */
 
-import { describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it } from 'vitest';
+import { setLanguage } from '../../i18n/index.js';
 import { apply, applyAll, CommandError, supports } from '../apply.js';
 import { crudApiId, crudUseCaseIds, lifecycleEvents, listingQueryId } from '../scaffold.js';
 import { ModelStore, type Element } from '../store.js';
+import { project } from '../project.js';
+import { inverseOf } from '../../undo.js';
+
+beforeAll(() => setLanguage('es'));
 
 /** A model with one context, one aggregate in it, and one service. */
 function model(extra: Record<string, Element[]> = {}): ModelStore {
@@ -26,24 +31,24 @@ describe('systems (C4 grouping)', () => {
   it('creates a system, nests a context and a subsystem, and refuses to leave while occupied', () => {
     const store = model();
     applyAll(store, [
-      { kind: 'add-system', id: 'sys-riu', name: 'RIU' },
+      { kind: 'add-system', id: 'sys-mirador', name: 'Mirador' },
       { kind: 'add-system', id: 'sys-net', name: 'RumboNet' },
-      { kind: 'set-system-parent', id: 'sys-net', parentSystemId: 'sys-riu' },
-      { kind: 'set-context-system', id: 'bc-res', parentSystemId: 'sys-riu' },
+      { kind: 'set-system-parent', id: 'sys-net', parentSystemId: 'sys-mirador' },
+      { kind: 'set-context-system', id: 'bc-res', parentSystemId: 'sys-mirador' },
     ] as never);
-    expect(store.get('systems', 'sys-net')?.parentSystemId).toBe('sys-riu');
-    expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBe('sys-riu');
+    expect(store.get('systems', 'sys-net')?.parentSystemId).toBe('sys-mirador');
+    expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBe('sys-mirador');
 
     // a system does not leave while it still groups contexts / subsystems
-    expect(() => apply(store, { kind: 'remove-system', id: 'sys-riu' } as never)).toThrow(CommandError);
+    expect(() => apply(store, { kind: 'remove-system', id: 'sys-mirador' } as never)).toThrow(CommandError);
 
     // detach both, then it goes
     applyAll(store, [
       { kind: 'set-system-parent', id: 'sys-net', parentSystemId: null },
       { kind: 'set-context-system', id: 'bc-res', parentSystemId: null },
-      { kind: 'remove-system', id: 'sys-riu' },
+      { kind: 'remove-system', id: 'sys-mirador' },
     ] as never);
-    expect(store.has('systems', 'sys-riu')).toBe(false);
+    expect(store.has('systems', 'sys-mirador')).toBe(false);
     expect(store.get('boundedContexts', 'bc-res')?.parentSystemId).toBeFalsy(); // detached
   });
 
@@ -296,6 +301,123 @@ describe('what things do', () => {
       .toBe('Otro,ReservaCreada');
   });
 
+  it('keeps the scenarios of a use case, and undoes a change or a removal', () => {
+    const store = model({ useCases: [{ id: 'uc', name: 'Saludar', steps: [] }] });
+    const run = (command: object) => {
+      const back = inverseOf({ model: project(store) } as never, command as never)!;
+      apply(store, command as never);
+      return () => back.forEach((c) => apply(store, c));
+    };
+    const now = () => project(store).looseUseCases!.find((u) => u.id === 'uc')!.scenarios;
+    run({ kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', name: 'Con nombre' });
+    const undoText = run({ kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', text: 'Con Ana, «¡Hola, Ana!»' });
+    expect(now()).toEqual([{ id: 's', name: 'Con nombre', text: 'Con Ana, «¡Hola, Ana!»' }]);
+    const undoRemoval = run({ kind: 'remove-use-case-scenario', useCaseId: 'uc', id: 's' });
+    expect(now()).toEqual([]);
+    undoRemoval();
+    expect(now()).toHaveLength(1);
+    undoText();
+    expect(now()![0].text).toBeUndefined();
+  });
+
+  it('a scenario names elements with example values, what is emptied is not written, and it can be undone', () => {
+    const store = model({ useCases: [{ id: 'uc', name: 'Pay', steps: [], scenarios: [{ id: 's', name: 'Paid', when: { total: 10 } }] }] });
+    const saved = () => (store.get('useCases', 'uc')!.scenarios as Element[])[0];
+    const shown = () => project(store).looseUseCases!.find((u) => u.id === 'uc')!.scenarios![0];
+    expect(shown().when).toEqual({ total: '10' });
+    const command = { kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', when: {}, then: [{ eventId: 'paid', values: { total: '10' } }] };
+    const back = inverseOf({ model: project(store) } as never, command as never)!;
+    apply(store, command as never);
+    expect(saved().when ?? null).toBeNull();
+    expect(shown()).toMatchObject({ name: 'Paid', then: [{ eventId: 'paid', values: { total: '10' } }] });
+    back.forEach((c) => apply(store, c));
+    expect(shown().when).toEqual({ total: '10' });
+    expect(saved().then ?? null).toBeNull();
+  });
+
+  it('edits a use case contract and its steps: custom work goes before the publishing', () => {
+    const store = model({
+      models: [{ id: 'm-in', name: 'In' }],
+      domainEvents: [{ id: 'ev', name: 'Hecho' }],
+      useCases: [{ id: 'uc', name: 'Hacer', steps: [] }],
+    });
+    apply(store, { kind: 'add-emission', sourceId: 'uc', targetId: 'ev' } as never);
+    apply(store, { kind: 'add-use-case-step', useCaseId: 'uc', id: 's1', name: 'hacer' } as never);
+    apply(store, { kind: 'set-use-case-step-intent', useCaseId: 'uc', stepId: 's1', intent: 'Hace la cosa' } as never);
+    apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: 'm-in', exposedAsRest: true } as never);
+
+    const uc = store.get('useCases', 'uc')!;
+    expect((uc.steps as Element[]).map((s) => s.type)).toEqual(['Custom', 'PublishDomainEvent']);
+    expect((uc.steps as Element[])[0].intent).toBe('Hace la cosa');
+    expect(uc).toMatchObject({ inputModelId: 'm-in', exposedAsRest: true });
+
+    apply(store, { kind: 'move-use-case-step', useCaseId: 'uc', stepId: 's1', delta: 1 } as never);
+    expect((store.get('useCases', 'uc')!.steps as Element[]).map((s) => s.id)[1]).toBe('s1');
+    expect(() => apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: 'no-existe' } as never)).toThrow(CommandError);
+    apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: null } as never);
+    expect(store.get('useCases', 'uc')!.inputModelId).toBeUndefined();
+    expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true });
+  });
+
+  it('describes an element, top-level or nested, and clears it', () => {
+    const store = model();
+    store.put('aggregates', { id: 'agg-reserva', name: 'Reserva', operations: [{ id: 'op-1', name: 'crear' }] });
+    apply(store, { kind: 'set-element-description', type: 'aggregate', id: 'agg-reserva', description: 'Una reserva' } as never);
+    apply(store, { kind: 'set-element-description', type: 'operation', id: 'op-1', description: 'La crea' } as never);
+    expect(store.get('aggregates', 'agg-reserva')?.description).toBe('Una reserva');
+    expect((store.get('aggregates', 'agg-reserva')!.operations as Element[])[0].description).toBe('La crea');
+    expect(project(store).descriptions?.['agg-reserva']).toBe('Una reserva');
+    apply(store, { kind: 'set-element-description', type: 'aggregate', id: 'agg-reserva', description: '  ' } as never);
+    expect(store.get('aggregates', 'agg-reserva')?.description).toBeUndefined();
+  });
+
+  it('writes operations with the field the generator reads, and describes them', () => {
+    const store = model();
+    apply(store, { kind: 'add-operation', aggregateId: 'agg-reserva', id: 'op-1', name: 'cancelar' } as never);
+    apply(store, { kind: 'set-operation-intent', id: 'op-1', intent: 'Cancela la reserva' } as never);
+    expect((store.get('aggregates', 'agg-reserva')!.operations as Element[])[0])
+      .toEqual({ id: 'op-1', name: 'cancelar', type: 'CUSTOM', intent: 'Cancela la reserva' });
+    expect(project(store).aggregates?.[0].operations?.[0]).toMatchObject({ name: 'cancelar', intent: 'Cancela la reserva' });
+  });
+
+  it('gives a service a valid port of its own', () => {
+    const store = model({ services: [{ id: 'a', name: 'A', moduleIds: [] }, { id: 'b', name: 'B', moduleIds: [] }] });
+    apply(store, { kind: 'set-service-port', id: 'a', port: '8081' } as never);
+    expect(store.get('services', 'a')?.port).toBe(8081);
+    expect(project(store).services?.find((s) => s.id === 'a')?.port).toBe(8081);
+    expect(() => apply(store, { kind: 'set-service-port', id: 'b', port: 8081 } as never)).toThrow(/ya lo usa/);
+    expect(() => apply(store, { kind: 'set-service-port', id: 'b', port: 'abc' } as never)).toThrow(/no es un puerto/);
+    apply(store, { kind: 'set-service-port', id: 'a', port: '' } as never);
+    expect(store.get('services', 'a')?.port).toBeUndefined();
+  });
+
+  it('aims a scheduled trigger with the field the generator reads, on a Spring cron', () => {
+    const store = model({ useCases: [{ id: 'uc-detectar', name: 'DetectarRetrasos' }] });
+    apply(store, { kind: 'add-scheduled-trigger', id: 'st-1', name: 'Diario' } as never);
+    apply(store, { kind: 'set-element-context', type: 'scheduledTriggers', id: 'st-1', boundedContextId: 'bc-res' } as never);
+    apply(store, { kind: 'set-scheduled-trigger-target', id: 'st-1', targetUseCaseId: 'uc-detectar' } as never);
+    expect(store.get('scheduledTriggers', 'st-1')).toMatchObject({ useCaseId: 'uc-detectar', cronExpression: '0 0 0 * * *' });
+    expect(store.get('scheduledTriggers', 'st-1')?.targetUseCaseId).toBeUndefined();
+    expect(store.get('boundedContexts', 'bc-res')?.scheduledTriggerIds).toEqual(['st-1']);
+    expect(() => apply(store, { kind: 'set-scheduled-trigger-cron', id: 'st-1', cronExpression: '0 6 * * *' } as never))
+      .toThrow(/seis campos/);
+    apply(store, { kind: 'set-scheduled-trigger-cron', id: 'st-1', cronExpression: '0 0 6 * * *' } as never);
+    expect(project(store).boundedContexts.find((c) => c.id === 'bc-res')?.scheduledTriggers)
+      .toEqual([{ id: 'st-1', name: 'Diario', cronExpression: '0 0 6 * * *', useCaseId: 'uc-detectar' }]);
+  });
+
+  it('lets a use case publish a domain event as a step, and takes it back', () => {
+    const store = model({
+      domainEvents: [{ id: 'ev-devuelto', name: 'LibroDevuelto' }],
+      useCases: [{ id: 'uc-devolver', name: 'Devolver', steps: [{ id: 's1', name: 'devolver', type: 'Custom' }] }],
+    });
+    apply(store, { kind: 'add-emission', sourceId: 'uc-devolver', targetId: 'ev-devuelto' } as never);
+    apply(store, { kind: 'add-emission', sourceId: 'uc-devolver', targetId: 'ev-devuelto' } as never);
+    expect((store.get('useCases', 'uc-devolver')!.steps as Element[]).map((s) => s.type)).toEqual(['Custom', 'PublishDomainEvent']);
+    apply(store, { kind: 'remove-emission', sourceId: 'uc-devolver', targetId: 'ev-devuelto' } as never);
+    expect((store.get('useCases', 'uc-devolver')!.steps as Element[]).map((s) => s.type)).toEqual(['Custom']);
+  });
+
   it('gives an emitter with no operations a stub to carry the emission, and takes it back', () => {
     const store = model({ domainEvents: [{ id: 'ev-creada', name: 'ReservaCreada' }] });
 
@@ -458,6 +580,54 @@ describe('renaming', () => {
     expect((store.get('aggregates', 'agg-reserva')!.operations as Element[])[0].name).toBe('después');
   });
 
+  it('carries a rename to the companions still named after their owner', () => {
+    const store = model();
+    apply(store, { kind: 'add-boundedContext', id: 'bc-x', name: 'Contexto' } as never);
+    apply(store, { kind: 'add-aggregate', id: 'agg-x', name: 'Agregado', boundedContextId: 'bc-x' } as never);
+
+    apply(store, { kind: 'rename-element', type: 'boundedContext', id: 'bc-x', name: 'Prestamos' } as never);
+    apply(store, { kind: 'rename-element', type: 'aggregate', id: 'agg-x', name: 'Libro' } as never);
+
+    expect(store.get('modules', 'bc-x-main')?.name).toBe('Prestamos');
+    expect(store.get('models', 'model-x')?.name).toBe('Libro');
+  });
+
+  it('lets a service drawn after the contexts deploy their main modules', () => {
+    const store = ModelStore.from({ projects: [{ id: 'p', name: 'P' }] });
+    apply(store, { kind: 'add-boundedContext', id: 'bc-a', name: 'A' } as never);
+    apply(store, { kind: 'add-service', id: 'svc-1', name: 'Uno' } as never);
+    apply(store, { kind: 'add-service', id: 'svc-2', name: 'Dos' } as never);
+    expect(store.get('services', 'svc-1')?.moduleIds).toEqual(['bc-a-main']);
+    expect(store.get('services', 'svc-2')?.moduleIds).toBeUndefined();   // nothing left over
+    expect(store.get('projects', 'p')?.serviceIds).toEqual(['svc-1', 'svc-2']);
+  });
+
+  it('names the CRUD API path after the aggregate, not its (possibly minted) id', () => {
+    const store = model({
+      boundedContexts: [{ id: 'bc-res', name: 'Reservas', aggregateIds: ['aggregate-1794138423702'] }, { id: 'bc-2', name: 'Otro' }],
+      aggregates: [{ id: 'aggregate-1794138423702', name: 'Línea Pedido', modelId: 'm' }],
+    });
+    apply(store, { kind: 'add-context-crud', sourceId: 'bc-2', targetId: 'aggregate-1794138423702' } as never);
+    const ops = store.get('apis', crudApiId('aggregate-1794138423702'))!.operations as Element[];
+    expect(ops.map((o) => o.path)).toEqual(['/linea-pedido', '/linea-pedido/{id}', '/linea-pedido/{id}', '/linea-pedido']);
+  });
+
+  it('keeps an app title in step with its name until it has its own', () => {
+    const store = model();
+    apply(store, { kind: 'create-ui-app', id: 'app', name: 'App UI' } as never);
+    apply(store, { kind: 'rename-element', type: 'ui-app', id: 'app', name: 'Backoffice' } as never);
+    expect(store.get('uiAdapters', 'app')).toMatchObject({ name: 'Backoffice', title: 'Backoffice' });
+    store.patch('uiAdapters', 'app', { title: 'Portal interno' });
+    apply(store, { kind: 'rename-element', type: 'ui-app', id: 'app', name: 'Otra' } as never);
+    expect(store.get('uiAdapters', 'app')?.title).toBe('Portal interno');
+  });
+
+  it('leaves a companion alone once it has a name of its own', () => {
+    const store = model({ models: [{ id: 'model-reserva', name: 'EstadoReserva' }] });
+    apply(store, { kind: 'rename-element', type: 'aggregate', id: 'agg-reserva', name: 'Booking' } as never);
+    expect(store.get('models', 'model-reserva')?.name).toBe('EstadoReserva');
+  });
+
   it('says so for a kind it does not know', () => {
     expect(() => apply(model(), { kind: 'rename-element', type: 'inventado', id: 'x' } as never))
       .toThrow(/no soportado/);
@@ -542,5 +712,54 @@ describe('the block as a whole', () => {
 
     expect(store.all('useCases')).toEqual([]);
     expect(store.get('roles', 'act')?.allowedUseCaseIds).toBeUndefined();
+  });
+});
+
+describe('projections', () => {
+  it('stores the source under the names the model reads (sourceAggregateId…)', () => {
+    const store = model({ boundedContexts: [
+      { id: 'bc-res', name: 'Reservas', aggregateIds: ['agg-reserva'], useCaseIds: [] },
+      { id: 'bc-pan', name: 'Panel', aggregateIds: [], useCaseIds: [] },
+    ] });
+    apply(store, { kind: 'add-projection', id: 'proj-reservas', name: 'Reservas',
+      aggregateId: 'agg-reserva', boundedContextId: 'bc-pan' } as never);
+    const projection = store.get('projections', 'proj-reservas');
+    expect(projection?.sourceAggregateId).toBe('agg-reserva');
+    expect(projection).not.toHaveProperty('aggregateId');
+  });
+});
+
+describe('use case calls', () => {
+  it('puts the call before the logic, so its answer is at hand', () => {
+    const store = model({ useCases: [
+      { id: 'uc-a', name: 'Comprar', steps: [
+        { id: 's1', name: 'decidir', type: 'Custom' },
+        { id: 's2', name: 'publicar', type: 'PublishDomainEvent' }] },
+      { id: 'uc-b', name: 'ConsultarPrecio', steps: [] },
+    ] });
+    apply(store, { kind: 'add-use-case-call', sourceId: 'uc-a', targetId: 'uc-b' } as never);
+    const steps = store.get('useCases', 'uc-a')?.steps as { type: string }[];
+    expect(steps.map((s) => s.type)).toEqual(['CallUseCase', 'Custom', 'PublishDomainEvent']);
+  });
+
+  it('puts a call to an external system before the logic too', () => {
+    const store = model({
+      useCases: [{ id: 'uc-a', name: 'Cobrar', steps: [{ id: 's1', name: 'registrar', type: 'Custom' }] }],
+      externalSystems: [{ id: 'ext-p', name: 'Pasarela', useCases: [{ id: 'ext-p-cobrar', name: 'cobrar' }] }],
+    });
+    apply(store, { kind: 'add-external-uc-call', sourceId: 'uc-a', targetId: 'ext-p-cobrar' } as never);
+    const steps = store.get('useCases', 'uc-a')?.steps as { type: string }[];
+    expect(steps.map((s) => s.type)).toEqual(['CallExternalUseCase', 'Custom']);
+  });
+});
+
+describe('subdomain (the badge gesture)', () => {
+  it('sets a context subdomain and refuses an unknown one', () => {
+    const store = model();
+    apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'CORE' } as never);
+    expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
+    expect(() => apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'MAIN' } as never))
+      .toThrow(CommandError);
+    expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
   });
 });

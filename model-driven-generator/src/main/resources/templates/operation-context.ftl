@@ -16,6 +16,12 @@ ${aggregate.name}Id id();
 
 void id(${aggregate.name}Id id);
 
+<#if aggregate.announces!false>
+    /** Something worth telling happened: whoever runs the operation sends the event once the aggregate is saved. */
+    void announce(String event);
+
+</#if>
+
 <#list safeFields as field>
     <#if field.type == "ValueObject">
         ${field.name?cap_first} ${field.name}();

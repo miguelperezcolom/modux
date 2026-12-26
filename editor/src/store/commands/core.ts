@@ -11,7 +11,7 @@
  * - There is no "current project" to look up: a repository is one project.
  */
 
-import { asList, type Element, type ModelStore } from '../store.js';
+import { asList, nested, type Element, type ModelStore } from '../store.js';
 import {
   add,
   addNested,
@@ -22,6 +22,7 @@ import {
   setField,
   setNested,
 } from '../spec.js';
+import { t } from '../../i18n/index.js';
 
 /** A bounded context is born with its main module; the module is what a service deploys. */
 const mainModuleId = (boundedContextId: string) => `${boundedContextId}-main`;
@@ -59,9 +60,9 @@ const stateModelId = (aggregateId: string) => `model-${aggregateId.replace(/^agg
 
 /**
  * Context-scoped store types → the list a bounded context keeps their ids in. No list: the element
- * names its context itself (`boundedContextId`).
+ * names its context itself (`boundedContextId`, or the `field` given).
  */
-const CONTEXT_MEMBERSHIP: Record<string, { list?: string }> = {
+const CONTEXT_MEMBERSHIP: Record<string, { list?: string; field?: string }> = {
   aggregates: { list: 'aggregateIds' },
   useCases: { list: 'useCaseIds' },
   domainEvents: { list: 'domainEventIds' },
@@ -69,9 +70,25 @@ const CONTEXT_MEMBERSHIP: Record<string, { list?: string }> = {
   domainServices: { list: 'domainServiceIds' },
   readModels: { list: 'readModelIds' },
   projections: { list: 'projectionIds' },
+  sagas: { list: 'sagaIds' },
+  subscriptions: { list: 'subscriptionIds' },
   integrationEvents: {},
+  eventAggregations: {},
   queryServices: {},
+  scheduledTriggers: { list: 'scheduledTriggerIds' },
+  contentTypes: {},
+  uis: {},
+  codeTables: {},
+  featureSwitches: {},
+  uiAdapters: { list: 'uiAdapterIds' },
+  documents: { field: 'ownerBoundedContextId' },
+  notifications: { field: 'ownerBoundedContextId' },
 };
+
+const relationsBetween = (store: ModelStore, command: Record<string, any>) =>
+  store.all('contextMapRelations').filter((r) => (command.id
+    ? r.id === command.id
+    : r.sourceBoundedContextId === command.sourceId && r.targetBoundedContextId === command.targetId));
 
 export const CORE_COMMANDS: Record<string, Handler> = {
   // ---- bounded contexts --------------------------------------------------
@@ -92,7 +109,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     const context = store.get('boundedContexts', id);
     if (!context) return;
     if (asList(context.aggregateIds).length > 0) {
-      throw new CommandError(`El bounded context ${id} tiene agregados; bórralos primero`);
+      throw new CommandError(t('store.core.removeContextHasAggregates', { id }));
     }
     // The strategic relations that mention it go with it.
     for (const relation of store.all('contextMapRelations')) {
@@ -121,11 +138,11 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     guards: [
       {
         type: 'boundedContexts', field: 'parentSystemId',
-        message: (id) => `El sistema ${id} agrupa contextos; sácalos primero`,
+        message: (id) => t('store.core.removeSystemHasContexts', { id }),
       },
       {
         type: 'systems', field: 'parentSystemId',
-        message: (id) => `El sistema ${id} contiene subsistemas; sácalos primero`,
+        message: (id) => t('store.core.removeSystemHasSubsystems', { id }),
       },
     ],
   }),
@@ -137,9 +154,21 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     from: 'parentSystemId',
     map: (value, _command, store) => {
       if (value && !store.has('systems', value)) {
-        throw new CommandError(`Sistema desconocido: ${value}`);
+        throw new CommandError(t('store.unknown.system', { id: value }));
       }
       return value ?? null;
+    },
+  }),
+
+  // CORE / SUPPORTING / GENERIC: what the context map colours and the strategic analysis reads.
+  'set-subdomain-type': setField({
+    type: 'boundedContexts',
+    field: 'subdomainType',
+    map: (value) => {
+      if (value !== 'CORE' && value !== 'SUPPORTING' && value !== 'GENERIC') {
+        throw new CommandError(t('store.core.unknownSubdomain', { value: String(value) }));
+      }
+      return value;
     },
   }),
 
@@ -152,8 +181,8 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     field: 'parentSystemId',
     from: 'parentSystemId',
     map: (value, command, store) => {
-      if (value && value === command.id) throw new CommandError('Un sistema no puede contenerse a sí mismo');
-      if (value && !store.has('systems', value)) throw new CommandError(`Sistema desconocido: ${value}`);
+      if (value && value === command.id) throw new CommandError(t('store.core.systemContainsSelf'));
+      if (value && !store.has('systems', value)) throw new CommandError(t('store.unknown.system', { id: value }));
       return value ?? null;
     },
   }),
@@ -183,7 +212,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     guards: [{
       type: 'entities',
       field: 'parentAggregateId',
-      message: (id) => `El agregado ${id} tiene entidades; bórralas primero`,
+      message: (id) => t('store.core.removeAggregateHasEntities', { id }),
     }],
     parent: { type: 'boundedContexts', from: 'boundedContextId', list: 'aggregateIds' },
   }),
@@ -191,10 +220,10 @@ export const CORE_COMMANDS: Record<string, Handler> = {
   /** Tie a (possibly free-standing) aggregate to a bounded context, or detach it (no target). */
   'set-aggregate-context': (store, command) => {
     const id = String(command.id);
-    if (!store.has('aggregates', id)) throw new CommandError(`Agregado desconocido: ${id}`);
+    if (!store.has('aggregates', id)) throw new CommandError(t('store.unknown.aggregate', { id: id }));
     const target = command.boundedContextId as string | undefined;
     if (target && !store.has('boundedContexts', target)) {
-      throw new CommandError(`Contexto desconocido: ${target}`);
+      throw new CommandError(t('store.unknown.context', { id: target }));
     }
     store.removeFromAllLists('boundedContexts', 'aggregateIds', id);
     if (target) store.addToList('boundedContexts', target, 'aggregateIds', id);
@@ -216,7 +245,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     from: 'aggregateId',
     map: (value, _command, store) => {
       if (!store.has('aggregates', value)) {
-        throw new CommandError(`Agregado desconocido: ${value}`);
+        throw new CommandError(t('store.unknown.aggregate', { id: value }));
       }
       return value;
     },
@@ -241,10 +270,10 @@ export const CORE_COMMANDS: Record<string, Handler> = {
 
   'set-value-object-aggregate': (store, command) => {
     const id = String(command.id);
-    if (!store.has('valueObjects', id)) throw new CommandError(`Value object desconocido: ${id}`);
+    if (!store.has('valueObjects', id)) throw new CommandError(t('store.unknown.valueObject', { id: id }));
     const target = command.aggregateId as string | undefined;
     if (target && !store.has('aggregates', target)) {
-      throw new CommandError(`Agregado desconocido: ${target}`);
+      throw new CommandError(t('store.unknown.aggregate', { id: target }));
     }
     store.removeFromAllLists('aggregates', 'valueObjectIds', id);
     if (target) store.addToList('aggregates', target, 'valueObjectIds', id);
@@ -267,14 +296,14 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     patch: (invariant, command) => {
       const expression = String(command.expression ?? '').trim();
       const errorMessage = String(command.errorMessage ?? '').trim();
-      const blank = !expression && !errorMessage;
+      // its first condition; what else it says (whether it is written by hand, the others) stays
+      const [first, ...others] = nested(invariant.conditions);
       return {
-        conditions: blank ? [] : [{
-          id: `${invariant.id}-cond`,
+        conditions: !expression && !errorMessage ? others : [{
+          ...(first ?? { id: `${invariant.id}-cond` }),
           expression: command.expression ?? null,
-          warning: false,
           errorMessage: command.errorMessage ?? null,
-        }],
+        }, ...others],
       };
     },
   }),
@@ -310,10 +339,10 @@ export const CORE_COMMANDS: Record<string, Handler> = {
   /** Tie a free-standing use case to a context, or detach it (no target). */
   'set-use-case-context': (store, command) => {
     const id = String(command.id);
-    if (!store.has('useCases', id)) throw new CommandError(`Caso de uso desconocido: ${id}`);
+    if (!store.has('useCases', id)) throw new CommandError(t('store.unknown.useCase', { id: id }));
     const target = command.boundedContextId as string | undefined;
     if (target && !store.has('boundedContexts', target)) {
-      throw new CommandError(`Contexto desconocido: ${target}`);
+      throw new CommandError(t('store.unknown.context', { id: target }));
     }
     store.removeFromAllLists('boundedContexts', 'useCaseIds', id);
     if (target) store.addToList('boundedContexts', target, 'useCaseIds', id);
@@ -331,17 +360,18 @@ export const CORE_COMMANDS: Record<string, Handler> = {
   'set-element-context': (store, command) => {
     const type = String(command.type ?? '');
     const spec = CONTEXT_MEMBERSHIP[type];
-    if (!spec) throw new CommandError(`set-element-context no soportado para: ${type}`);
+    if (!spec) throw new CommandError(t('store.core.setContextUnsupported', { type }));
     const id = String(command.id);
     const element = store.get(type, id);
-    if (!element) throw new CommandError(`Elemento desconocido: ${type}/${id}`);
+    if (!element) throw new CommandError(t('store.unknown.element', { id: `${type}/${id}` }));
     const target = (command.boundedContextId as string | undefined) || undefined;
-    if (target && !store.has('boundedContexts', target)) throw new CommandError(`Contexto desconocido: ${target}`);
+    if (target && !store.has('boundedContexts', target)) throw new CommandError(t('store.unknown.context', { id: target }));
     if (spec.list) {
       store.removeFromAllLists('boundedContexts', spec.list, id);
       if (target) store.addToList('boundedContexts', target, spec.list, id);
     }
-    if (!spec.list || 'boundedContextId' in element) store.patch(type, id, { boundedContextId: target ?? null });
+    const field = spec.field ?? 'boundedContextId';
+    if (!spec.list || field in element) store.patch(type, id, { [field]: target ?? null });
   },
 
   // ---- strategic relations (top-level, one file each) ---------------------
@@ -361,8 +391,13 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     });
   },
 
-  'remove-relation': remove({ type: 'contextMapRelations' }),
-  'set-relation-type': setField({ type: 'contextMapRelations', field: 'type' }),
+  // the canvas knows a relation by its two ends; the id is only the name of its file
+  'remove-relation': (store, command) => {
+    for (const r of relationsBetween(store, command)) store.remove('contextMapRelations', r.id);
+  },
+  'set-relation-type': (store, command) => {
+    for (const r of relationsBetween(store, command)) store.patch('contextMapRelations', r.id, { type: command.type ?? null });
+  },
 
   'add-archimate-relation': add({
     type: 'archimateRelations',
@@ -370,6 +405,14 @@ export const CORE_COMMANDS: Record<string, Handler> = {
   }),
 
   'remove-archimate-relation': remove({ type: 'archimateRelations' }),
+
+  // ---- ArchiMate elements with no modux concept (documentation only) ----------------------
+
+  'add-archimate-element': add({
+    type: 'archimateElements',
+    init: (c) => ({ concept: c.concept }),
+  }),
+  'remove-archimate-element': remove({ type: 'archimateElements' }),
   'set-archimate-relation-type': setField({ type: 'archimateRelations', field: 'type' }),
   'set-archimate-relation-nature': setField({ type: 'archimateRelations', field: 'nature' }),
 
@@ -407,7 +450,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
    */
   'note-attach': (store, command) => {
     const note = store.get('notes', String(command.id));
-    if (!note) throw new CommandError(`Nota desconocida: ${command.id}`);
+    if (!note) throw new CommandError(t('store.unknown.note', { id: command.id }));
     const target = String(command.targetId);
     store.addToList('notes', note.id, listForTarget(target), target);
   },
@@ -433,11 +476,38 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     store.remove('modules', id);
   },
 
-  'add-service': add({ type: 'services', init: () => ({ moduleIds: [] }) }),
+  'add-service': add({
+    type: 'services',
+    init: () => ({ moduleIds: [] }),
+    // Contexts drawn before any service exists have main modules nothing deploys: the new
+    // service takes them, as it would have had it been there first (see wireMainModule).
+    after: (id, store) => {
+      const deployed = new Set(store.all('services').flatMap((s) => asList(s.moduleIds)));
+      for (const m of store.all('modules')) {
+        if (m.main === true && !deployed.has(m.id)) store.addToList('services', id, 'moduleIds', m.id);
+      }
+      // the generator builds the services the project lists — one drawn and not listed is ignored
+      const project = store.all('projects')[0];
+      if (project) store.addToList('projects', project.id, 'serviceIds', id);
+    },
+  }),
   'remove-service': remove({ type: 'services' }),
+
+  /** The port a service listens on: unique, since `up.sh` starts them all on the same host. */
+  'set-service-port': (store, command) => {
+    const id = String(command.id);
+    if (!store.has('services', id)) throw new CommandError(t('store.unknown.service', { id: id }));
+    const raw = String(command.port ?? '').trim();
+    if (!raw) { store.patch('services', id, { port: null }); return; }
+    const port = Number(raw);
+    if (!Number.isInteger(port) || port < 1 || port > 65535) throw new CommandError(t('store.core.invalidPort', { value: raw }));
+    const taken = store.all('services').find((s) => s.id !== id && s.port === port);
+    if (taken) throw new CommandError(t('store.core.portTaken', { port, service: String(taken.name ?? taken.id) }));
+    store.patch('services', id, { port });
+  },
   'add-service-module': (store, command) => {
     const service = String(command.id);
-    if (!store.has('services', service)) throw new CommandError(`Servicio desconocido: ${service}`);
+    if (!store.has('services', service)) throw new CommandError(t('store.unknown.service', { id: service }));
     // A module is deployed by exactly one service.
     store.removeFromAllLists('services', 'moduleIds', String(command.targetId));
     store.addToList('services', service, 'moduleIds', String(command.targetId));

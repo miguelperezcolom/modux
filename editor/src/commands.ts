@@ -1,4 +1,4 @@
-import type { ContextMapRelationType, SubdomainType } from './model.js';
+import type { ContextMapRelationType, ScenarioFactRef, SubdomainType } from './model.js';
 
 /**
  * Mutations the editor asks the host to apply to the model. The editor never
@@ -24,6 +24,15 @@ export type ModuxCommand =
       nature?: 'intent' | 'fact';
     }
   | { kind: 'set-archimate-relation-type'; id: string; type: string }
+  | {
+      /** An ArchiMate element modux has no concept for — documentation only, generates no code. */
+      kind: 'add-archimate-element';
+      id: string;
+      name: string;
+      /** Archi's concept name: Node, SystemSoftware, Artifact, BusinessProcess, DataObject… */
+      concept: string;
+    }
+  | { kind: 'remove-archimate-element'; id: string }
   | {
       /** Override the structural intent/fact classification (null clears the override). */
       kind: 'set-archimate-relation-nature';
@@ -207,6 +216,12 @@ export type ModuxCommand =
   | {
       kind: 'remove-system';
       id: string;
+    }
+  | {
+      /** A bounded context's subdomain: CORE, SUPPORTING or GENERIC. */
+      kind: 'set-subdomain-type';
+      id: string;
+      subdomainType: SubdomainType;
     }
   | {
       /** Put a bounded context inside a system (null detaches it back to top level). */
@@ -746,6 +761,37 @@ export type ModuxCommand =
       boundedContextId?: string;
     }
   | {
+      /** Set or clear an element's free-text description (same type vocabulary as rename). */
+      kind: 'set-element-description';
+      type: string;
+      id: string;
+      description?: string;
+    }
+  | {
+      /** When a scheduled trigger fires (Spring cron, six fields). */
+      kind: 'set-scheduled-trigger-cron';
+      id: string;
+      cronExpression: string;
+    }
+  | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
+  | {
+      /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */
+      kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string;
+      given?: ScenarioFactRef[]; when?: Record<string, string>; then?: ScenarioFactRef[]; result?: Record<string, string>;
+    }
+  | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
+  | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
+  | {
+      /** What a use case takes and returns, and whether it answers over REST. */
+      kind: 'set-use-case-contract';
+      id: string;
+      inputModelId?: string | null;
+      outputModelId?: string | null;
+      exposedAsRest?: boolean;
+    }
+  | { kind: 'set-operation-intent'; id: string; intent?: string }
+  | { kind: 'set-service-port'; id: string; port?: number | string | null }
+  | {
       /** Change what an element is, within a family (see store/commands/retype.ts); blocked while referenced. */
       kind: 'change-element-type';
       id: string;
@@ -820,6 +866,7 @@ export type ModuxCommand =
       useCaseId: string;
       id: string;
       name: string;
+      intent?: string;
     }
   | {
       kind: 'remove-use-case-step';
@@ -870,6 +917,49 @@ export type ModuxCommand =
       type: string;
       id: string;
       name: string;
+    }
+  | {
+      /** Any field the model has, wherever it is (see `store/schema.ts`). `type`: the store's. */
+      kind: 'set-element-field';
+      type: string;
+      id: string;
+      path: (string | number)[];
+      value: unknown;
+    }
+  | {
+      /** Any type of element; the ones in the palette have their own command, which also wires them. */
+      kind: 'add-element';
+      type: string;
+      id: string;
+      name?: string;
+    }
+  | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
+  | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
+  | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }
+  | { kind: 'set-query-search-field'; queryServiceId: string; id: string; field: string; on: boolean }
+  | { kind: 'set-use-case-step-target'; useCaseId: string; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-use-case-step'; useCaseId: string; id: string; afterId: string }
+  /** `ownerId`: the operation, or the step it is inside of. */
+  | { kind: 'add-operation-step'; ownerId: string; id: string; name: string; branch?: 'then' | 'else' }
+  | { kind: 'remove-operation-step'; id: string }
+  | { kind: 'set-operation-step-target'; id: string; targetId: string | null; reads?: boolean }
+  | { kind: 'order-operation-step'; id: string; afterId: string }
+  | { kind: 'set-operation-step'; id: string; type?: string; intent?: string; condition?: string; collection?: string; itemVar?: string; value?: string; as?: string }
+  | { kind: 'set-operation-step-branch'; id: string; branch: 'then' | 'else' }
+  | { kind: 'set-model-field-validation'; modelId: string; fieldId: string; type: string; params?: string }
+  | { kind: 'remove-model-field-validation'; modelId: string; fieldId: string; type: string }
+  | { kind: 'map-field'; sourceId: string; targetId: string; mappingId: string }
+  | { kind: 'add-query-operation'; queryServiceId: string; id: string; name: string }
+  | { kind: 'set-api-operation-query'; apiId: string; id: string; queryOperationId: string | null }
+  | { kind: 'set-subscription-event'; id: string; eventId: string }
+  | { kind: 'set-subscription-table'; id: string; tableId: string }
+  | { kind: 'add-aggregation-source'; id: string; targetId: string; many?: boolean }
+  | { kind: 'add-subscription-action'; id: string; targetId: string }
+  | { kind: 'add-projection-event'; id: string; eventId: string }
+  | {
+      kind: 'remove-element';
+      type: string;
+      id: string;
     }
   | {
       kind: 'add-flow';
@@ -1101,6 +1191,48 @@ export type ModuxCommand =
     }
   | { kind: 'remove-model'; id: string }
   | {
+      /** A kind of content (a signed contract, a photo): who sees it and how it is shared. */
+      kind: 'add-content-type';
+      id: string;
+      name: string;
+      boundedContextId?: string;
+    }
+  | { kind: 'remove-content-type'; id: string }
+  | {
+      /** Where contents are kept, by name; each environment says what is behind it. */
+      kind: 'add-content-store';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-content-store'; id: string }
+  | { kind: 'set-content-type-store'; id: string; contentStoreId: string | null }
+  | { kind: 'rename-menu-item'; appId: string; itemId: string; name: string }
+  | { kind: 'add-ui-shell'; id: string; name: string }
+  | { kind: 'remove-ui-shell'; id: string }
+  | { kind: 'set-ui-shell'; id: string; title?: string | null; url?: string | null; designSystem?: string | null }
+  | { kind: 'add-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'remove-ui-shell-service'; id: string; targetId: string }
+  | { kind: 'set-ui-path'; id: string; path: string }
+  | { kind: 'set-url'; id: string; uri?: string | null }
+  | {
+      /** A DNS domain. modux only ever touches the records it creates itself. */
+      kind: 'add-domain';
+      id: string;
+      name: string;
+    }
+  | { kind: 'remove-domain'; id: string }
+  | { kind: 'set-domain-provider'; id: string; provider?: string | null }
+  | { kind: 'add-domain-record'; id: string; name?: string; type?: string; value?: string }
+  | { kind: 'set-domain-record'; id: string; index: number; name?: string; type?: string; value?: string; purpose?: string }
+  | { kind: 'remove-domain-record'; id: string; index: number }
+  | { kind: 'add-code-table'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-code-table'; id: string }
+  | { kind: 'add-feature-switch'; id: string; name: string; boundedContextId?: string }
+  | { kind: 'remove-feature-switch'; id: string }
+  | { kind: 'add-enum-value'; id: string; name: string }
+  | { kind: 'remove-enum-value'; id: string; valueId: string }
+  | { kind: 'set-model-field-content-type'; modelId: string; fieldId: string; contentTypeId?: string | null }
+  | {
       /** A declarative mapping between two models (rules grow in its form). */
       kind: 'add-model-mapping';
       id: string;
@@ -1127,6 +1259,17 @@ export type ModuxCommand =
       targetId: string;
     }
   | { kind: 'remove-model-mapping-rule'; id: string; itemId: string }
+  | {
+      /** What fills a field of the target: its whole rule, or none when there is neither source nor transform. */
+      kind: 'set-mapping-field';
+      id: string;
+      targetId: string;
+      sourceId?: string | null;
+      transform?: string | null;
+      argument?: string | null;
+    }
+  /** The use case makes its result (or what a later step needs) with a mapping. */
+  | { kind: 'add-mapping-step'; useCaseId: string; id: string; mappingId: string }
   | {
       /**
        * References ANOTHER modux project as an external system.
@@ -1425,6 +1568,7 @@ export type ModuxCommand =
   | { kind: 'rename-ui-page'; pageId: string; name: string }
   | { kind: 'set-page-type'; pageId: string; pageType: string }
   | { kind: 'set-page-route'; pageId: string; path: string }
+  | { kind: 'set-page-layout'; pageId: string; file: string | null }
   | {
       kind: 'set-page-button';
       pageId: string;

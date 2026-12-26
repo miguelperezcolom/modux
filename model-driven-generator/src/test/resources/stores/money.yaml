@@ -1,0 +1,51 @@
+---
+# Money with currency (X-07): a car rental with branches in several countries. A tariff has a daily
+# price in its own currency (priceCurrency, added by the generator), a deposit and a fuel charge in
+# the tariff's shared currency field, and an admin fee in the default currency. Rounding per currency
+# (JPY 0 decimals by ISO, fuel litres priced in a points currency PTS with 0, CHF rounded HALF_EVEN),
+# the default currency per branch. Pinned by MoneyGenerationTest.
+projects:
+- id: "rental"
+  name: "Rental"
+  outputPath: "out"
+  packageName: "com.example.rental"
+  dbMigrationTool: Flyway
+  scope:
+    field: "branchId"
+    label: "Branch"
+  money:
+    defaultCurrency: "eur"
+    rounding: "HALF_UP"
+    currencies:
+    - {code: "CHF", rounding: "HALF_EVEN"}
+    - {code: "PTS", scale: 0}
+  serviceIds: ["svc-rental"]
+services:
+- id: "svc-rental"
+  name: "Rental"
+  port: 8087
+  moduleIds: ["mod-fleet"]
+boundedContexts:
+- id: "bc-fleet"
+  name: "Fleet"
+  aggregateIds: ["agg-tariff"]
+modules:
+- {id: "mod-fleet", name: "Fleet", boundedContextId: "bc-fleet", main: true}
+aggregates:
+- {id: "agg-tariff", name: "Tariff", modelId: "model-tariff"}
+models:
+- id: "model-tariff"
+  name: "Tariff"
+  fields:
+  - {id: "f-t-code", name: "code", basicType: true, type: "string", validations: [{id: "v-t-code", type: "NotEmpty"}]}
+  - {id: "f-t-price", name: "dailyPrice", basicType: true, type: "money", currencyField: "priceCurrency", label: "Daily price"}
+  - {id: "f-t-cur", name: "currency", basicType: true, type: "string"}
+  - {id: "f-t-deposit", name: "deposit", basicType: true, type: "money", currencyField: "currency"}
+  - {id: "f-t-fuel", name: "fuelCharge", basicType: true, type: "money", currencyField: "currency"}
+  - {id: "f-t-fee", name: "adminFee", basicType: true, type: "money"}
+uiAdapters:
+- id: "app-rental"
+  name: "Rental"
+  title: "Rental"
+  menuItems:
+  - {id: "mi-tariffs", label: "Tariffs", aggregateId: "agg-tariff"}

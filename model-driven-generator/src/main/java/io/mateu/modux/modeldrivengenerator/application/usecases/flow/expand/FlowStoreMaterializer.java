@@ -38,6 +38,11 @@ public class FlowStoreMaterializer {
     final ModelStore repository;
     final FlowExpander expander;
     final FlowExpansionContextResolver resolver;
+    final AggregateStateProjections stateProjections;
+
+    public AggregateStateProjections stateProjections() {
+        return stateProjections;
+    }
 
     /** Per-boundedContext ids to append to the boundedContext's domain-event / projection / subscription / saga lists. */
     private record BoundedContextAdditions(List<String> domainEvents, List<String> projections,
@@ -48,14 +53,19 @@ public class FlowStoreMaterializer {
     }
 
     public void materialize() {
+        repository.beginDerived();
+        // an aggregate drawn into a read model: its state travels as events (see AggregateStateProjections)
+        stateProjections.materialize();
         var flows = repository.findAllOfType(FlowEntity.class).stream()
-                .map(FlowExpansionService::toDomain)
+                .map(e -> FlowExpansionService.withEventPayload(e, repository))
                 .toList();
         if (flows.isEmpty()) {
             return;
         }
 
-        var seenModelNames = keys(ModelEntity.class, ModelEntity::name);
+        // by id: the derived pieces reference the model by id, so a hand-written model that merely
+        // shares its name must not displace it (the reference would dangle)
+        var seenModelIds = keys(ModelEntity.class, ModelEntity::id);
         var seenEventNames = keys(DomainEventEntity.class, DomainEventEntity::name);
         var seenTopics = keys(IntegrationEventEntity.class, IntegrationEventEntity::topicName);
         var seenReadModels = keys(ReadModelEntity.class, rm -> rm.boundedContextId() + "/" + rm.name());
@@ -72,7 +82,7 @@ public class FlowStoreMaterializer {
             var sourceBoundedContextId = ctx.sourceBoundedContextId();
             var targetBoundedContextId = flow.getTargetBoundedContextId();
 
-            saveIfNew(x.payloadModel(), seenModelNames, ModelEntity::name);
+            saveIfNew(x.payloadModel(), seenModelIds, ModelEntity::id);
             saveIfNew(x.integrationEvent(), seenTopics, IntegrationEventEntity::topicName);
             saveIfNew(x.readModel(), seenReadModels, rm -> rm.boundedContextId() + "/" + rm.name());
             saveIfNew(x.modelMapping(), seenMappings, ModelMappingEntity::name);
@@ -102,7 +112,11 @@ public class FlowStoreMaterializer {
 
     /** Restores the store from disk, discarding the transient flow-derived pieces. */
     public void restore() {
-        repository.reload();
+        try {
+            repository.reload();
+        } finally {
+            repository.endDerived();
+        }
     }
 
     private <T extends Identifiable> boolean saveIfNew(T entity, Set<String> seen, Function<T, String> key) {
@@ -111,7 +125,7 @@ public class FlowStoreMaterializer {
         }
         var k = key.apply(entity);
         if (seen.contains(k)) {
-            log.warn("Flow expansion: a {} matching '{}' already exists; skipping the derived one",
+            log.debug("Flow expansion: a {} matching '{}' already exists; skipping the derived one",
                     entity.getClass().getSimpleName(), k);
             return false;
         }

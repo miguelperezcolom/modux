@@ -10,5 +10,11 @@ CREATE TABLE IF NOT EXISTS ${table.name} (
 <#list table.columns as col>
     ${col.name} ${col.type}<#if col.pk> PRIMARY KEY</#if><#sep>,</#sep>
 </#list>
+<#list table.constraints![] as constraint>
+    , ${constraint}
+</#list>
 );
+<#list table.indexes![] as index>
+${index.sql};
+</#list>
 </#list>

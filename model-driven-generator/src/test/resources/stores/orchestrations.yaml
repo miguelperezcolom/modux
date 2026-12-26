@@ -1,0 +1,58 @@
+# What orchestrates, said in every way a model may still say it: a flow, a saga and a process.
+projects:
+- {id: "proyecto", name: "Tienda", outputPath: "sample/out-tienda", packageName: "com.ejemplos.tienda", dbMigrationTool: Flyway, serviceIds: ["svc-tienda"]}
+services:
+- {id: "svc-tienda", name: "Tienda", port: 8097, moduleIds: ["mod-tienda"], outboxEnabled: true}
+modules:
+- {id: "mod-tienda", name: "Tienda", boundedContextId: "tienda", main: true}
+boundedContexts:
+- id: "tienda"
+  name: "Tienda"
+  subdomainType: "CORE"
+  aggregateIds: ["compra"]
+  useCaseIds: ["uc-comprar", "uc-cobrar", "uc-devolver", "uc-enviar", "uc-avisar"]
+  domainEventIds: ["ev-comprada"]
+  sagaIds: ["saga-compra"]
+aggregates:
+- {id: "compra", name: "Compra", modelId: "m-compra", persistenceType: "JPA", idType: "LONG"}
+useCases:
+- id: "uc-comprar"
+  name: "Comprar"
+  exposedAsRest: true
+  inputModelId: "m-compra"
+  steps:
+  - {id: "st-guardar", name: "Guardar", type: "SaveAggregate", aggregateId: "compra"}
+  - {id: "st-avisar", name: "Avisar", type: "PublishDomainEvent", domainEventId: "ev-comprada"}
+- {id: "uc-cobrar", name: "Cobrar", inputModelId: "m-compra", steps: [{id: "s1", name: "Cobrar", type: "Custom", intent: "Cobra"}]}
+- {id: "uc-devolver", name: "Devolver", inputModelId: "m-compra", steps: [{id: "s2", name: "Devolver", type: "Custom", intent: "Devuelve el dinero"}]}
+- {id: "uc-enviar", name: "Enviar", inputModelId: "m-compra", steps: [{id: "s3", name: "Enviar", type: "Custom", intent: "Envia"}]}
+- {id: "uc-avisar", name: "Avisar", inputModelId: "m-compra", steps: [{id: "s4", name: "Avisar", type: "Custom", intent: "Avisa"}]}
+domainEvents:
+- {id: "ev-comprada", name: "CompraHecha", modelId: "m-compra", publishAsIntegrationEvent: true, topicName: "tienda.comprada.v1", serializationFormat: "JSON"}
+sagas:
+- id: "saga-compra"
+  name: "Compra"
+  triggeringEventIds: ["ev-comprada"]
+  steps:
+  - {id: "sg-cobrar", name: "Cobrar", type: "CallUseCase", useCaseId: "uc-cobrar", compensatingStepId: "sg-devolver"}
+  - {id: "sg-enviar", name: "Enviar", type: "CallUseCase", useCaseId: "uc-enviar"}
+  - {id: "sg-devolver", name: "Devolver", type: "CallUseCase", useCaseId: "uc-devolver"}
+flows:
+- {id: "fl-aviso", name: "AvisarDeLaCompra", archetype: "ORCHESTRATES", triggerAggregateId: "compra", triggerEvent: "CompraHecha", targetBoundedContextId: "tienda", targetUseCaseId: "uc-avisar", materializedFields: ["referencia"]}
+- {id: "fl-mano", name: "RevisarLaCompra", archetype: "ORCHESTRATES", triggerAggregateId: "compra", triggerEvent: "CompraRara", targetBoundedContextId: "tienda", materializedFields: ["referencia"]}
+processes:
+- id: "pr-entrega"
+  name: "Entrega"
+  triggerAggregateId: "compra"
+  triggerEvent: "CompraHecha"
+  ownerBoundedContextId: "tienda"
+  steps:
+  - {id: "pe-enviar", name: "Enviar", type: "AUTOMATED", useCaseId: "uc-enviar"}
+roles:
+- {id: "role-system", name: "SYSTEM"}
+models:
+- id: "m-compra"
+  name: "DatosDeCompra"
+  fields:
+  - {id: "c-ref", name: "referencia", basicType: true, type: "string"}
+  - {id: "c-total", name: "total", basicType: true, type: "money"}

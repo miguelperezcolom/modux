@@ -1,0 +1,11 @@
+---
+id: model-cuenta
+name: Cuenta
+fields:
+- name: titular
+  basicType: true
+  type: string
+- name: saldo
+  basicType: true
+  type: money
+projectId: banca

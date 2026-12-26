@@ -13,9 +13,9 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-/** Append-only event log for the event-sourced ${aggregate.name} aggregate. */
+/** Append-only event log for the event-sourced ${javaComment(aggregate.name)} aggregate. */
 @Entity
-@Table(name = "${aggregate.name?lower_case}_event")
+@Table(name = "${jstr(aggregate.name?lower_case)}_event")
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
@@ -23,10 +23,10 @@ import lombok.Setter;
 public class ${aggregate.name}EventEntity {
 
     @Id
-    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${aggregate.name?lower_case}_event_seq_gen")
+    @GeneratedValue(strategy = GenerationType.SEQUENCE, generator = "${jstr(aggregate.name?lower_case)}_event_seq_gen")
     @SequenceGenerator(
-            name = "${aggregate.name?lower_case}_event_seq_gen",
-            sequenceName = "${aggregate.name?lower_case}_event_sequence",
+            name = "${jstr(aggregate.name?lower_case)}_event_seq_gen",
+            sequenceName = "${jstr(aggregate.name?lower_case)}_event_sequence",
             allocationSize = 1
     )
     Long id;
@@ -40,9 +40,14 @@ public class ${aggregate.name}EventEntity {
     @Column(name = "event_type")
     String eventType;
 
-    @Column(name = "payload", length = 4000)
+    /** The event (or the saved state), as JSON: no length limit (a document's blocks are long). */
+    @Column(name = "payload", columnDefinition = "text")
     String payload;
 
     @Column(name = "occurred_at")
     LocalDateTime occurredAt;
+
+    /** Who did it: the signed-in user (or the calling service) when it was recorded. */
+    @Column(name = "recorded_by")
+    String recordedBy;
 }

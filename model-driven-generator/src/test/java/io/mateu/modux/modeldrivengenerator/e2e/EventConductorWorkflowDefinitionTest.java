@@ -4,7 +4,9 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.EventCo
 import io.mateu.modux.modeldrivengenerator.application.usecases.workflow.EventConductorWorkflowDefinition;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowGatewayEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowForEachEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowStepEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowTimerEntity;
 import org.junit.jupiter.api.Test;
 
 import java.util.List;
@@ -55,6 +57,17 @@ class EventConductorWorkflowDefinitionTest {
         var known = EventConductorSchema.stepTypes();
         assertThat(steps(definition)).allSatisfy(s ->
                 assertThat(known).contains((String) s.get("type")));
+    }
+
+    /** Same model, same file: a key order that changes per run changes the hash that recreates EC. */
+    @Test
+    void itsStepsKeepTheOrderTheyAreWrittenIn() {
+        var definition = definitionOf(workflow(step("s1", "Cobrar")),
+                new WorkflowGatewayEntity("gw-1", "Join", "JOIN", List.of("s1"), List.of()));
+
+        assertThat(steps(definition).get(0).keySet()).startsWith("id", "type", "name");
+        assertThat(steps(definition)).allSatisfy(s ->
+                assertThat(s).isInstanceOf(java.util.LinkedHashMap.class));
     }
 
     @Test
@@ -159,6 +172,244 @@ class EventConductorWorkflowDefinitionTest {
     void topicsAreNamespacedPerProjectAndWorkflow() {
         assertThat(EventConductorWorkflowDefinition.topicPrefix("Booking", "Check In"))
                 .isEqualTo("booking.workflow.check-in");
+    }
+
+    /** A booking on prepayment: wait for its confirmation until its own deadline; if it does not come, expire it. */
+    private static Map<String, Object> prepago() {
+        var workflow = WorkflowEntity.builder().id("wf-prepago").name("Prepago")
+                .triggerEvent("ReservaCreada").triggerCondition("data.confirmada == false")
+                .steps(List.of(
+                        step("esperar", "Esperar el cobro").toBuilder().type("ACTION")   // the store's default
+                                .completionEventName("ReservaConfirmada").deadline("${fechaLimite}")
+                                .timeoutStepId("caducar").build(),
+                        step("caducar", "Caducar").toBuilder().targetUseCaseId("uc-caducar").build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                useCaseId -> new EventConductorWorkflowDefinition.UseCaseCall("reservas", "/v1/caducar-reserva", List.of("reservaId")),
+                event -> List.of("reservaId", "confirmada", "fechaLimite"));
+        return EventConductorWorkflowDefinition.runnable(workflow, List.of(), pageId -> null, TOPIC, runtime);
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> stepNamed(Map<String, Object> definition, String id) {
+        return steps(definition).stream().filter(s -> id.equals(s.get("id"))).findFirst().orElseThrow();
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void itStartsOnItsEventWhenItsConditionHoldsKeyedByWhatTheEventIsAbout() {
+        var definition = prepago();
+        assertThat(definition).containsEntry("status", "ACTIVE").containsEntry("id", "prepago")
+                .containsEntry("businessKeyPolicy", "allowAfterFinished");
+        var trigger = ((List<Map<String, Object>>) definition.get("triggers")).get(0);
+        assertThat(trigger).containsEntry("destination", "reservacreada")
+                .containsEntry("type", "*")
+                .containsEntry("filter", "data.confirmada == false")
+                .containsEntry("businessKey", "Prepago ${data.reservaId}");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aWaitListensForItsEventUntilItsDeadlineAndThenTakesItsTimeoutBranch() {
+        var definition = prepago();
+        var wait = stepNamed(definition, "esperar");
+        assertThat(wait).containsEntry("type", "WAIT_FOR_MESSAGE")
+                .containsEntry("messageName", "ReservaConfirmada")
+                .containsEntry("correlationExpression", "reservaId")
+                .containsEntry("deadline", "${fechaLimite}")
+                .containsEntry("onTimeoutStepId", "caducar")
+                .containsEntry("preconditionStepId", "start");
+        assertThat((Map<String, Object>) wait.get("onEvent")).containsEntry("destination", "reservaconfirmada")
+                .containsEntry("correlationKey", "${data.reservaId}");
+        // the timeout branch is reached only that way, and both ways meet before the end
+        assertThat(stepNamed(definition, "caducar")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "esperar", "expression", "false")));
+        assertThat(stepNamed(definition, "finished")).containsEntry("joinType", "XOR")
+                .containsEntry("preconditionStepIds", List.of("esperar", "caducar"));
+        assertThat(stepNamed(definition, "end")).containsEntry("preconditionStepId", "finished");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aStepWithAUseCaseCallsItOverHttpAsTheSystem() {
+        var call = stepNamed(prepago(), "caducar");
+        assertThat(call).containsEntry("type", "HTTP_CALL").doesNotContainKey("topic");
+        assertThat((Map<String, Object>) call.get("http")).containsEntry("connection", "reservas")
+                .containsEntry("method", "POST").containsEntry("path", "/v1/caducar-reserva")
+                .containsEntry("body", Map.of("reservaId", "${reservaId}"));
+    }
+
+    @Test
+    void anExclusiveSplitIsTheConditionOfEachBranchAfterItsSource() {
+        var workflow = WorkflowEntity.builder().id("wf-rechazo").name("Rechazo").triggerEvent("PedidoRechazado")
+                .steps(List.of(
+                        step("decidir", "Decidir").toBuilder().roleId("role-ops").type("USER_TASK").build(),
+                        step("reenviar", "Reenviar").toBuilder().targetUseCaseId("uc-reenviar").build(),
+                        step("cancelar", "Cancelar").toBuilder().targetUseCaseId("uc-cancelar").build()))
+                .build();
+        var split = new WorkflowGatewayEntity("gw-decision", "Decisión", "SPLIT", "EXCLUSIVE", List.of("decidir"),
+                List.of("reenviar", "cancelar"), List.of(
+                        new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayBranchConditionEntity("reenviar", "decision != 'CANCELAR'"),
+                        new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayBranchConditionEntity("cancelar", "decision == 'CANCELAR'")), null);
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("ops", "/v1/" + id, List.of("pedidoId")),
+                event -> List.of("pedidoId"), role -> "OPERACIONES");
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(split), pageId -> null, TOPIC, runtime);
+
+        // the engine's exclusive split: a CHOICE after the source, the conditions on its links
+        assertThat(stepNamed(definition, "gw-decision")).containsEntry("type", "CHOICE")
+                .containsEntry("preconditionStepIds", List.of("decidir"));
+        assertThat(stepNamed(definition, "reenviar")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "gw-decision", "expression", "decision != 'CANCELAR'")));
+        assertThat(stepNamed(definition, "cancelar")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "gw-decision", "expression", "decision == 'CANCELAR'")));
+        assertThat(stepNamed(definition, "finished")).containsEntry("joinType", "XOR")
+                .containsEntry("preconditionStepIds", List.of("reenviar", "cancelar"));
+        assertThat(stepNamed(definition, "decidir")).containsEntry("assignment", Map.of("candidateGroups", List.of("OPERACIONES")));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void whatAUseCaseAnswersBecomesProcessVariables() {
+        var workflow = WorkflowEntity.builder().id("wf-x").name("X").triggerEvent("PedidoEnviado")
+                .steps(List.of(step("comprobar", "Comprobar").toBuilder().targetUseCaseId("uc-estado").build())).build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("ops", "/v1/estado", List.of("reservaId"), List.of("estado")),
+                event -> List.of("reservaId"));
+        var http = (Map<String, Object>) stepNamed(EventConductorWorkflowDefinition.runnable(workflow, List.of(), id -> null, TOPIC, runtime), "comprobar").get("http");
+        assertThat(http).containsEntry("output", Map.of("estado", "body.estado"));
+    }
+
+    @Test
+    void aBranchWithNoConditionIsTheChoicesDefault() {
+        var workflow = WorkflowEntity.builder().id("wf-y").name("Y").triggerEvent("Algo")
+                .steps(List.of(step("mirar", "Mirar").toBuilder().targetUseCaseId("uc-mirar").build(),
+                        step("avisar", "Avisar").toBuilder().targetUseCaseId("uc-avisar").build(),
+                        step("archivar", "Archivar").toBuilder().targetUseCaseId("uc-archivar").build()))
+                .build();
+        var split = new WorkflowGatewayEntity("gw", "¿Avisar?", "SPLIT", "EXCLUSIVE", List.of("mirar"),
+                List.of("avisar", "archivar"), List.of(
+                        new io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayBranchConditionEntity("avisar", "estado == 'ENVIADO'")), null);
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("x", "/v1/" + id, List.of("id")), event -> List.of("id"));
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(split), id -> null, TOPIC, runtime);
+        assertThat(stepNamed(definition, "archivar")).containsEntry("preconditionStepId", "gw").doesNotContainKey("preconditions");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aStepWhoseThingIsNotThereEndsTheWorkflowInsteadOfFailingIt() {
+        // a cancellation of a booking that was never projected: the stay is not there, nothing to cancel
+        var workflow = WorkflowEntity.builder().id("wf-c").name("ProyectarCancelacion").triggerEvent("ReservaAnulada")
+                .steps(List.of(step("estancia", "Anular la estancia").toBuilder().targetUseCaseId("uc-anular")
+                                .whenNotFound("END").build(),
+                        step("pms", "Cancelar en el PMS").toBuilder().targetUseCaseId("uc-cancelar")
+                                .dependsOnStepIds(List.of("estancia")).build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("fo", "/v1/" + id, List.of("localizador"), List.of("pmsId")),
+                event -> List.of("localizador"));
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(), id -> null, TOPIC, runtime);
+
+        var http = (Map<String, Object>) stepNamed(definition, "estancia").get("http");
+        assertThat(http).containsEntry("successStatus", List.of(200, 201, 204, 404))
+                .containsEntry("output", Map.of("pmsId", "status == 404 ? null : body.pmsId", "estanciaFound", "status != 404"));
+        assertThat(stepNamed(definition, "estancia-found")).containsEntry("type", "CHOICE").containsEntry("preconditionStepId", "estancia");
+        assertThat(stepNamed(definition, "pms")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "estancia-found", "expression", "estanciaFound == true")));
+        assertThat(stepNamed(definition, "estancia-nothing")).containsEntry("type", "END").containsEntry("preconditionStepId", "estancia-found");
+        assertThat(stepNamed(definition, "end")).containsEntry("preconditionStepId", "pms");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void notFoundTheWorkflowTakesTheStepNamedInstead() {
+        // the agency's profile: looked up by its code; there, updated; not there, created
+        var workflow = WorkflowEntity.builder().id("wf-i").name("ProyectarInterlocutor").triggerEvent("AgenciaRecibida")
+                .steps(List.of(step("buscar", "Buscar el perfil").toBuilder().targetUseCaseId("uc-buscar")
+                                .whenNotFound("crear").build(),
+                        step("actualizar", "Actualizar").toBuilder().targetUseCaseId("uc-actualizar")
+                                .dependsOnStepIds(List.of("buscar")).build(),
+                        step("crear", "Crear").toBuilder().targetUseCaseId("uc-crear").build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                id -> new EventConductorWorkflowDefinition.UseCaseCall("acl", "/v1/" + id, List.of("codigo"), List.of("perfilId")),
+                event -> List.of("codigo"));
+        var definition = EventConductorWorkflowDefinition.runnable(workflow, List.of(), id -> null, TOPIC, runtime);
+
+        assertThat((Map<String, Object>) stepNamed(definition, "buscar").get("http"))
+                .containsEntry("successStatus", List.of(200, 201, 204, 404));
+        assertThat(stepNamed(definition, "actualizar")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "buscar-found", "expression", "buscarFound == true")));
+        assertThat(stepNamed(definition, "crear")).containsEntry("preconditions",
+                List.of(Map.of("stepId", "buscar-found", "expression", "buscarFound == false")))
+                .doesNotContainKey("preconditionStepId");
+        assertThat(steps(definition)).noneMatch(st -> "buscar-nothing".equals(st.get("id")));
+    }
+
+    @Test
+    void theRunnableDefinitionSpeaksOnlyTheEnginesLanguage() {
+        var known = EventConductorSchema.stepTypes();
+        var declared = EventConductorSchema.stepFields();
+        assertThat(steps(prepago())).allSatisfy(s -> {
+            assertThat(known).contains((String) s.get("type"));
+            assertThat(declared).containsAll(s.keySet());
+        });
+    }
+
+    /** A deposit schedule: remind three days before the due date at 09:00, then charge once per installment. */
+    private static Map<String, Object> deposit() {
+        var workflow = WorkflowEntity.builder().id("wf-deposit").name("Deposit")
+                .triggerEvent("BookingCreated")
+                .steps(List.of(
+                        step("cool-off", "Cool off").toBuilder().type("TIMER")
+                                .timer(WorkflowTimerEntity.builder().duration("PT1H").build()).build(),
+                        step("remind", "Remind").toBuilder().type("TIMER").dependsOnStepIds(List.of("cool-off"))
+                                .timer(WorkflowTimerEntity.builder().date("${depositDueDate}").offset("-P3D")
+                                        .at("09:00").zone("${propertyZone}").build()).build(),
+                        step("charge", "Charge each installment").toBuilder().targetUseCaseId("uc-charge")
+                                .dependsOnStepIds(List.of("remind"))
+                                .forEach(WorkflowForEachEntity.builder().items("installments").as("installment")
+                                        .mode("sequential").output("charges").build()).build(),
+                        step("due", "Until the due date").toBuilder().type("TIMER").dependsOnStepIds(List.of("charge"))
+                                .timer(WorkflowTimerEntity.builder().date("${depositDueDate}").build()).build()))
+                .build();
+        var runtime = new EventConductorWorkflowDefinition.Runtime(
+                useCaseId -> new EventConductorWorkflowDefinition.UseCaseCall("billing", "/v1/charge",
+                        List.of("bookingId", "installment")),
+                event -> List.of("bookingId", "depositDueDate", "installments", "propertyZone"));
+        return EventConductorWorkflowDefinition.runnable(workflow, List.of(), pageId -> null, TOPIC, runtime);
+    }
+
+    @Test
+    void aTimerWaitsADurationOrAMomentOfTheProcessData() {
+        var definition = deposit();
+        assertThat(stepNamed(definition, "cool-off")).containsEntry("type", "TIMER").containsEntry("duration", "PT1H")
+                .doesNotContainKey("timeout");
+        assertThat(stepNamed(definition, "remind")).containsEntry("until", Map.of("date", "${depositDueDate}",
+                "offset", "-P3D", "at", "09:00", "zone", "${propertyZone}"));
+        assertThat(stepNamed(definition, "due")).containsEntry("until", "${depositDueDate}");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void aForEachStepRunsItsUseCaseOncePerElement() {
+        var charge = stepNamed(deposit(), "charge");
+        assertThat(charge).containsEntry("type", "HTTP_CALL").containsEntry("forEach", Map.of(
+                "items", "installments", "as", "installment", "mode", "sequential", "output", "charges"));
+        // the element reaches the use case field named like the iteration variable
+        assertThat((Map<String, Object>) ((Map<String, Object>) charge.get("http")).get("body"))
+                .containsEntry("installment", "${installment}").containsEntry("bookingId", "${bookingId}");
+    }
+
+    @Test
+    void timersAndLoopsSpeakOnlyTheEnginesLanguage() {
+        var known = EventConductorSchema.stepTypes();
+        var declared = EventConductorSchema.stepFields();
+        assertThat(steps(deposit())).allSatisfy(s -> {
+            assertThat(known).contains((String) s.get("type"));
+            assertThat(declared).containsAll(s.keySet());
+        });
     }
 
     private static WorkflowGatewayEntity gateway(String id, String type, String semantics) {

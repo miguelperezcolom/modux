@@ -2,8 +2,12 @@
 
 **Modux** is a model-driven code generation framework for Domain-Driven Design (DDD) systems. Define your domain model using YAML files and let Modux generate the full Java boilerplate — aggregates, use cases, repositories, UI, and database migrations — so you can focus on business logic.
 
+[![Tests](https://raw.githubusercontent.com/miguelperezcolom/modux/test-report/tests.svg)](https://github.com/miguelperezcolom/modux/tree/test-report)
+[![Coverage](https://raw.githubusercontent.com/miguelperezcolom/modux/test-report/coverage.svg)](https://github.com/miguelperezcolom/modux/tree/test-report)
+
 **Documentation:** [modux.mateu.io](https://modux.mateu.io)
 **Community:** [Join us on Discord](https://discord.gg/Rt8ae3m4a3)
+**Security:** [policy](SECURITY.md) · [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/miguelperezcolom/modux/badge)](https://scorecard.dev/viewer/?uri=github.com/miguelperezcolom/modux)
 
 ---
 
@@ -14,7 +18,7 @@ You write a YAML specification describing your domain (aggregates, entities, val
 - Domain layer: aggregate roots, entities, value objects, domain events
 - Application layer: use cases (create/update/delete), query services, DTOs
 - Infrastructure layer: JPA entities, Spring Data repositories, DB implementations
-- UI layer: auto-generated CRUD pages (Vaadin / Mateu UIDL)
+- UI layer: CRUD pages (Vaadin / Mateu UIDL) for the aggregates a UI consumes
 - Database migrations: DDL files, foreign key scripts
 - DevOps artifacts: Dockerfile, Docker Compose, Kubernetes manifests, Terraform skeleton, CI workflow (GitHub Actions), JaCoCo coverage
 
@@ -84,26 +88,42 @@ A **Project** contains one or more **Bounded Contexts** — each born with a mai
 
 ## Generated code structure
 
+Each service is a Maven project with one module per bounded context, one that starts it, and one for your own code:
+
 ```
-src/main/java/{package}
-├── domain/
-│   └── aggregates/{aggregate}/
-│       ├── {Aggregate}.java          # Aggregate root
-│       ├── vo/
-│       │   ├── {Aggregate}Id.java
-│       │   └── {Field}.java          # Typed value objects
-│       └── events/
-├── application/
-│   ├── usecases/                     # Create / Update / Delete use cases
-│   ├── query/                        # Query services and DTOs
-│   └── out/                          # Repository interfaces
-└── infra/
-    ├── in/ui/                        # CRUD pages and adapters
-    └── out/persistence/              # JPA entities, Spring Data repos
-src/main/resources/
-└── application.yaml
-pom.xml
+{service}/
+├── {context}/                            # One per bounded context, generated
+│   └── src/main/java/{package}/{context}/
+│       ├── domain/
+│       │   ├── aggregates/{aggregate}/
+│       │   │   ├── {Aggregate}.java      # Aggregate root: its invariants and operations
+│       │   │   └── vo/                   # Its id and typed value objects
+│       │   ├── services/                 # Domain services: rules that span several aggregates
+│       │   ├── events/                   # Domain events
+│       │   ├── vo/                       # Value objects shared by the context
+│       │   └── shared/                   # Money, date ranges, business date
+│       ├── application/
+│       │   ├── usecases/{useCase}/       # Create / update / delete, and your use cases
+│       │   │   ├── {UseCase}Command.java # What is asked for
+│       │   │   ├── {UseCase}UseCase.java # Its handler, and the way in: handle(command)
+│       │   │   └── {UseCase}Result.java  # What it answers, when it answers something
+│       │   ├── sagas/                    # Sagas with hand-written steps; the rest are workflows
+│       │   ├── rules/                    # Business rules: when this holds, do that
+│       │   ├── mappers/                  # Conversions between models
+│       │   ├── query/                    # Reads: {Aggregate}QueryService
+│       │   │   └── dto/                  # What they return: {Aggregate}Dto, {Aggregate}Row
+│       │   └── out/                      # Outbound ports: repositories, gateways, messaging
+│       └── infra/
+│           ├── in/                       # What comes in: ui, rest, grpc, soap, mcp, async, scheduler
+│           └── out/                      # What goes out: persistence, gateway, integration, outbox
+├── {service}-app/                        # Spring Boot application, application.yaml, migrations
+└── {service}-custom/                     # Your code: written once, never overwritten
 ```
+
+REST, the UI and scheduled jobs call the use cases. What the application needs from outside is behind the
+interfaces of `application/out/`, so that it does not depend on `infra`.
+
+Only what the model uses is generated: a context without domain services has no `services/`.
 
 ---
 
@@ -117,8 +137,7 @@ The same binary runs against your disk or against a database — see
   `MODUX_HOME` to vary).
 - `./install.sh --docker` builds the runtime image instead and the launcher runs
   the container with `~/.modux` mounted as home. The [`Dockerfile`](Dockerfile)
-  is runtime-only: the jar is built on the host, because the mateu
-  `0.0.1-MATEU` artifacts are not published yet.
+  is runtime-only: the jar is built on the host.
 - The Helm chart [`deploy/chart/modux`](deploy/chart/modux) deploys modux
   together with Bitnami PostgreSQL (`postgresql.enabled=false` plus
   `externalDatabase.jdbcUrl` to point at an external database). The first boot

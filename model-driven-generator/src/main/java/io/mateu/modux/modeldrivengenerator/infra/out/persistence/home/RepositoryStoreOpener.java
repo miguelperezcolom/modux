@@ -42,7 +42,7 @@ public class RepositoryStoreOpener implements ProjectStorePort {
         // A project selection from another repository does not survive the switch.
         selectProject(home.loadCurrentProjectId().orElse(null));
         adoptOrphans();
-        log.info("proyecto abierto desde el repositorio {} en {}", repo.getName().name(), storePath);
+        log.info("project opened from repository {} at {}", repo.getName().name(), storePath);
         return storePath;
     }
 
@@ -76,7 +76,7 @@ public class RepositoryStoreOpener implements ProjectStorePort {
         currentProjectId().ifPresent(projectId -> {
             var claimed = repository.claimOrphans(projectId);
             if (claimed > 0) {
-                log.info("{} elementos sin proyecto adoptados por el proyecto '{}'", claimed, projectId);
+                log.info("{} project-less elements adopted by project '{}'", claimed, projectId);
             }
         });
     }
@@ -91,7 +91,7 @@ public class RepositoryStoreOpener implements ProjectStorePort {
         home.saveCurrentRepositoryId(repo.getId().id());
         selectProject(home.loadCurrentProjectId().orElse(null));
         adoptOrphans();
-        log.info("proyecto abierto desde el repositorio DATABASE {} ({})",
+        log.info("project opened from DATABASE repository {} ({})",
                 repo.getName().name(), repo.getJdbcUrl());
         return home.homeDir();
     }
@@ -108,18 +108,38 @@ public class RepositoryStoreOpener implements ProjectStorePort {
         var dir = home.homeDir().resolve("checkouts").resolve(repo.getId().id());
         if (Files.exists(dir.resolve(".git"))) return dir;
         Files.createDirectories(dir.getParent());
-        var command = new java.util.ArrayList<>(java.util.List.of("git", "clone"));
-        if (repo.getBranch() != null && !repo.getBranch().isBlank()) {
-            command.addAll(java.util.List.of("--branch", repo.getBranch()));
-        }
-        command.addAll(java.util.List.of(repo.getGitUrl(), dir.toString()));
-        log.info("clonando {} en {}", repo.getGitUrl(), dir);
+        var command = cloneCommand(repo.getGitUrl(), repo.getBranch(), dir);
+        log.info("cloning {} into {}", repo.getGitUrl(), dir);
         var process = new ProcessBuilder(command).redirectErrorStream(true).start();
         var output = new String(process.getInputStream().readAllBytes());
         if (!process.waitFor(120, TimeUnit.SECONDS) || process.exitValue() != 0) {
-            throw new IllegalStateException("No se pudo clonar " + repo.getGitUrl() + ": " + output);
+            throw new IllegalStateException("Could not clone " + repo.getGitUrl() + ": " + output);
         }
         return dir;
+    }
+
+    /**
+     * The {@code git clone} command for a repository's URL and branch. Both come from whoever
+     * registered the repository, so neither may be read by git as an option: a URL such as
+     * {@code --upload-pack=<command>} (or a branch starting with {@code -}) would make git run a
+     * command of the caller's choosing. Values starting with {@code -} are refused, the URL must use a
+     * transport git clones over (https, ssh, git, file or scp-like {@code user@host:path}), and
+     * {@code --} ends git's options before the positional arguments.
+     */
+    static java.util.List<String> cloneCommand(String gitUrl, String branch, Path dir) {
+        if (gitUrl == null || gitUrl.isBlank()) throw new IllegalArgumentException("A git repository needs a URL");
+        var url = gitUrl.trim();
+        if (url.startsWith("-") || !url.matches("(?i)^(https?|ssh|git|file)://\\S+$|^[\\w.-]+@[\\w.-]+:\\S+$")) {
+            throw new IllegalArgumentException("Not a git URL: " + url);
+        }
+        var command = new java.util.ArrayList<>(java.util.List.of("git", "clone"));
+        if (branch != null && !branch.isBlank()) {
+            var b = branch.trim();
+            if (b.startsWith("-") || !b.matches("[\\w./-]+")) throw new IllegalArgumentException("Not a branch name: " + b);
+            command.add("--branch=" + b);
+        }
+        command.addAll(java.util.List.of("--", url, dir.toString()));
+        return command;
     }
 
     private static Path expandTilde(String folder) {

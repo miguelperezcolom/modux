@@ -1,0 +1,4 @@
+name: modux CodeQL config
+# The built editor bundle is not analysed: its sources under editor/src are.
+paths-ignore:
+  - model-driven-generator/src/main/resources/static/modux-editor

@@ -1,0 +1,57 @@
+---
+# Code tables and shared field sets (X-03, X-04): a library's genres (global codes) and shelf
+# locations (codes unique per branch), each one entry; a book references a genre and has the audit
+# fields of a mixin. Pinned by CodeTablesAndMixinsGenerationTest.
+projects:
+- id: "library"
+  name: "Library"
+  outputPath: "out"
+  packageName: "com.example.library"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-library"]
+services:
+- id: "svc-library"
+  name: "Library"
+  port: 8087
+  moduleIds: ["mod-catalogue"]
+boundedContexts:
+- id: "bc-catalogue"
+  name: "Catalogue"
+  aggregateIds: ["agg-book"]
+modules:
+- {id: "mod-catalogue", name: "Catalogue", boundedContextId: "bc-catalogue", main: true}
+codeTables:
+- id: "ct-genre"
+  name: "Genre"
+  title: "Genres"
+  boundedContextId: "bc-catalogue"
+  fields:
+  - {id: "f-g-colour", name: "colour", basicType: true, type: "string"}
+- id: "ct-shelf"
+  name: "ShelfLocation"
+  boundedContextId: "bc-catalogue"
+  scoped: true
+  mixinModelIds: ["model-audit"]
+  fields:
+  - {id: "f-s-floor", name: "floor", basicType: true, type: "integer"}
+aggregates:
+- {id: "agg-book", name: "Book", modelId: "model-book"}
+models:
+- id: "model-audit"
+  name: "Audit"
+  fields:
+  - {id: "f-a-by", name: "createdBy", basicType: true, type: "string", readOnly: true}
+  - {id: "f-a-at", name: "createdAt", basicType: true, type: "dateTime", readOnly: true}
+- id: "model-book"
+  name: "Book"
+  mixinModelIds: ["model-audit"]
+  fields:
+  - {id: "f-b-title", name: "title", basicType: true, type: "string"}
+  - {id: "f-b-genre", name: "genre", basicType: true, type: "string", referenceAggregateId: "ct-genre"}
+uiAdapters:
+- id: "app-desk"
+  name: "Desk"
+  title: "Desk"
+  menuItems:
+  - {id: "mi-books", label: "Books", aggregateId: "agg-book"}
+  - {id: "mi-genres", label: "Genres", aggregateId: "ct-genre"}

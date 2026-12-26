@@ -1,0 +1,9 @@
+---
+id: banca
+name: Banca
+outputPath: generated
+packageName: com.example.banca
+dbMigrationTool: Flyway
+tenancyStrategy: NONE
+serviceIds:
+- svc-cuentas

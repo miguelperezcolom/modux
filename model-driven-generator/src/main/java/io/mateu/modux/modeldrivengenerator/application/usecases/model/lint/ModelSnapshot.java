@@ -72,8 +72,53 @@ public record ModelSnapshot(
         /** Top-level now, no longer nested in the project. */
         List<ExternalSystemEntity> externalSystems,
         List<ContextMapRelationEntity> contextMapRelations,
-        List<DeploymentEntity> deployments
+        List<DeploymentEntity> deployments,
+        /** External APIs the system calls: their models are named by a contract modux does not own. */
+        List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity> gateways
 ) {
+
+    /** Backward-compatible constructor (pre-gateways callers). */
+    public ModelSnapshot(List<ProjectEntity> projects, List<ServiceEntity> services,
+                         List<BoundedContextEntity> boundedContexts, List<AggregateEntity> aggregates,
+                         List<ModelEntity> models, List<UseCaseEntity> useCases,
+                         List<DomainEventEntity> domainEvents, List<IntegrationEventEntity> integrationEvents,
+                         List<SubscriptionEntity> subscriptions, List<ProjectionEntity> projections,
+                         List<ReadModelEntity> readModels, List<SagaEntity> sagas, List<FlowEntity> flows,
+                         List<ProcessEntity> processes, List<DecisionEntity> decisions, List<PageEntity> pages,
+                         List<QueryServiceEntity> queryServices, List<ModelMappingEntity> modelMappings,
+                         List<EntityEntity> entities, List<WorkflowEntity> workflows, List<AiAgentEntity> aiAgents,
+                         List<RagEntity> rags, List<ApiEntity> apis, List<McpGatewayEntity> mcpGateways,
+                         List<ModuleEntity> modules, List<RoleEntity> roles, List<UiAdapterEntity> uiAdapters,
+                         List<DomainServiceEntity> domainServices, List<ApplicationEventEntity> applicationEvents,
+                         List<InteractionEntity> interactions, List<ExternalSystemEntity> externalSystems,
+                         List<ContextMapRelationEntity> contextMapRelations, List<DeploymentEntity> deployments) {
+        this(projects, services, boundedContexts, aggregates, models, useCases, domainEvents, integrationEvents,
+                subscriptions, projections, readModels, sagas, flows, processes, decisions, pages, queryServices,
+                modelMappings, entities, workflows, aiAgents, rags, apis, mcpGateways, modules, roles, uiAdapters,
+                domainServices, applicationEvents, interactions, externalSystems, contextMapRelations, deployments, null);
+    }
+
+    /** The ids of the models a gateway's operations reach (bodies and what they nest). */
+    public java.util.Set<String> gatewayModelIds() {
+        var byId = new java.util.HashMap<String, ModelEntity>();
+        models.forEach(m -> byId.put(m.id(), m));
+        var reached = new java.util.HashSet<String>();
+        var pending = new java.util.ArrayDeque<String>();
+        for (var g : gateways) {
+            if (g.operations() == null) continue;
+            for (var op : g.operations()) {
+                if (op.inputModelId() != null) pending.add(op.inputModelId());
+                if (op.outputModelId() != null) pending.add(op.outputModelId());
+            }
+        }
+        while (!pending.isEmpty()) {
+            var id = pending.poll();
+            if (!reached.add(id)) continue;
+            var m = byId.get(id);
+            if (m != null && m.fields() != null) m.fields().forEach(f -> { if (f.modelId() != null) pending.add(f.modelId()); });
+        }
+        return reached;
+    }
 
     /** Backward-compatible constructor (pre-interactions callers). */
     public ModelSnapshot(List<ProjectEntity> projects, List<ServiceEntity> services,
@@ -243,6 +288,7 @@ public record ModelSnapshot(
         externalSystems = nvl(externalSystems);
         contextMapRelations = nvl(contextMapRelations);
         deployments = nvl(deployments);
+        gateways = nvl(gateways);
     }
 
     public static ModelSnapshot from(ModelStore repository) {
@@ -279,7 +325,8 @@ public record ModelSnapshot(
                 repository.findAllOfType(InteractionEntity.class),
                 repository.findAllOfType(ExternalSystemEntity.class),
                 repository.findAllOfType(ContextMapRelationEntity.class),
-                repository.findAllOfType(DeploymentEntity.class));
+                repository.findAllOfType(DeploymentEntity.class),
+                repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity.class));
     }
 
     /** Snapshot with only the given slices — for tests. Everything else is empty. */

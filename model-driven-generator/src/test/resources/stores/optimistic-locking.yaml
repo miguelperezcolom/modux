@@ -1,0 +1,43 @@
+---
+# Optimistic locking (X-18): a member card (JPA reads) and a book copy (the default stored-procedure
+# reads, JDBC fallback) carry a version from the row to the form and back; an edit on a stale copy
+# answers 409. Pinned by OptimisticLockingGenerationTest.
+projects:
+- id: "lending"
+  name: "Lending"
+  outputPath: "out"
+  packageName: "com.example.lending"
+  dbMigrationTool: Flyway
+  serviceIds: ["svc-lending"]
+services:
+- id: "svc-lending"
+  name: "Lending"
+  port: 8088
+  moduleIds: ["mod-lending"]
+boundedContexts:
+- id: "bc-lending"
+  name: "Lending"
+  aggregateIds: ["agg-member", "agg-copy"]
+modules:
+- {id: "mod-lending", name: "Lending", boundedContextId: "bc-lending", main: true}
+aggregates:
+- {id: "agg-member", name: "Member", modelId: "model-member", dataAccess: "JPA", optimisticLockingEnabled: true}
+- {id: "agg-copy", name: "Copy", modelId: "model-copy", optimisticLockingEnabled: true}
+models:
+- id: "model-member"
+  name: "Member"
+  fields:
+  - {id: "f-m-card", name: "card", basicType: true, type: "string"}
+  - {id: "f-m-name", name: "name", basicType: true, type: "string"}
+- id: "model-copy"
+  name: "Copy"
+  fields:
+  - {id: "f-c-barcode", name: "barcode", basicType: true, type: "string"}
+  - {id: "f-c-shelf", name: "shelf", basicType: true, type: "string"}
+uiAdapters:
+- id: "app-desk"
+  name: "Desk"
+  title: "Desk"
+  menuItems:
+  - {id: "mi-members", label: "Members", aggregateId: "agg-member"}
+  - {id: "mi-copies", label: "Copies", aggregateId: "agg-copy"}

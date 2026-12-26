@@ -7,10 +7,7 @@ A **Service** represents a deployable microservice within your project. Each ser
 
 ## Creating a service
 
-1. Open a project and go to **Services**
-2. Click **New**
-3. Fill in the name and configuration
-4. Save
+Add `modux/services/{id}.yaml` with the modules it deploys (`moduleIds`) and its `port`, and list the id in the project's `serviceIds`. Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).
 
 ## Configuration
 
@@ -54,6 +51,14 @@ A **Service** represents a deployable microservice within your project. Each ser
 |---|---|
 | **BFF** | Add a Backend-for-Frontend layer to this service |
 | **ACL** | Add an Anti-Corruption Layer for external integrations |
+
+### The pacts of those who call it
+
+`consumerPactsFrom` says where they are: a folder next to the model (`pacts`) or the address of a Pact
+Broker (its token, in `PACT_BROKER_TOKEN`). The service gets a `PactProviderTest` that starts it with its in-memory
+database, makes every call of the pacts that name it as their provider, and fails saying what is
+missing. The data each call needs goes in `PactStates`, which is yours: one method per state, created
+once. Who may call is not checked there: the test lets everybody in.
 
 ## What gets generated
 

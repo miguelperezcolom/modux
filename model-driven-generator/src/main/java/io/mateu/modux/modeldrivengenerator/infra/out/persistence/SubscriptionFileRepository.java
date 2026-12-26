@@ -42,6 +42,8 @@ public class SubscriptionFileRepository implements SubscriptionRepository {
 
     @Override
     public Subscription save(Subscription entity) {
+        // what the domain Subscription does not model survives a save
+        var existing = repository.findById(entity.getId().id(), SubscriptionEntity.class).orElse(null);
         repository.save(new SubscriptionEntity(
                 entity.getId().id(),
                 entity.getName().name(),
@@ -57,7 +59,10 @@ public class SubscriptionFileRepository implements SubscriptionRepository {
                 entity.getFilterExpression(),
                 entity.getBatchSize(), entity.getBatchTimeout(), entity.getOffsetResetStrategy(),
                 entity.getConsumerTimeout(),
-                entity.isIdempotencyEnabled(), entity.getIdempotencyKeyField(), null));
+                entity.isIdempotencyEnabled(), entity.getIdempotencyKeyField(),
+                existing != null ? existing.projectId() : null, existing != null ? existing.description() : null,
+                existing != null ? existing.externalTableId() : null, existing != null && existing.includeExisting(),
+                existing != null ? existing.ordering() : null));
         return entity;
     }
 

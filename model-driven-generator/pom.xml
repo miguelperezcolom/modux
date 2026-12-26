@@ -10,7 +10,7 @@
     </parent>
     <groupId>io.mateu.modux</groupId>
     <artifactId>model-driven-generator</artifactId>
-    <version>0.1.0</version>
+    <version>0.7.0</version>
     <name>model-driven-generator</name>
     <description>model-driven-generator</description>
     <url>https://modux.mateu.io</url>
@@ -39,9 +39,11 @@
     </developers>
 
     <properties>
+        <!-- JaCoCo puts its agent here when it runs; the surefire configurations below include it -->
+        <argLine/>
         <java.version>21</java.version>
         <!-- the Mateu release whose design contract (mateu-uidl) the Figma importer reads -->
-        <mateu.version>3.0-beta.51</mateu.version>
+        <mateu.version>3.3.3</mateu.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -58,7 +60,7 @@
         <dependency>
             <groupId>org.freemarker</groupId>
             <artifactId>freemarker</artifactId>
-            <version>2.3.32</version>
+            <version>2.3.35</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -141,6 +143,13 @@
             <artifactId>jackson-datatype-jsr310</artifactId>
         </dependency>
 
+        <!-- Avro: the compatibility lint of AVRO events against their released schema -->
+        <dependency>
+            <groupId>org.apache.avro</groupId>
+            <artifactId>avro</artifactId>
+            <version>1.12.0</version>
+        </dependency>
+
         <dependency>
             <groupId>io.swagger.parser.v3</groupId>
             <artifactId>swagger-parser</artifactId>
@@ -157,16 +166,22 @@
             <artifactId>jsonschema-module-jackson</artifactId>
             <version>4.38.0</version>
         </dependency>
+        <!-- the generated aggregation runs in a test, on H2 -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-jdbc</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <version>2.1.214</version>
+            <version>2.2.220</version>
             <scope>runtime</scope>
         </dependency>
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.3</version>
+            <version>42.7.12</version>
             <scope>runtime</scope>
         </dependency>
     </dependencies>
@@ -182,6 +197,7 @@
                     <excludedGroups>e2e</excludedGroups>
                     <!-- google-java-format needs access to jdk.compiler internals -->
                     <argLine>
+                        @{argLine}
                         --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
                         --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
                         --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED
@@ -339,6 +355,7 @@
                             <excludedGroups>none</excludedGroups>
                             <groups>e2e</groups>
                             <argLine>
+                                @{argLine}
                                 --add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED
                                 --add-exports jdk.compiler/com.sun.tools.javac.code=ALL-UNNAMED
                                 --add-exports jdk.compiler/com.sun.tools.javac.file=ALL-UNNAMED

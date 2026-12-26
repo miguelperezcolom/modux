@@ -12,76 +12,191 @@ import '../modux-canvas.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
-import { catalogEntries, retypeKey, type CatalogEntry } from './catalog.js';
+import './all-fields.js';
+import { fieldLabel, typeLabel } from './all-fields.js';
+import type { ViewDocument } from '../host/ide-fs.js';
+import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
+import type { ModelStore } from '../store/store.js';
+import { generatesNothing } from './not-generated.js';
+import { whereUsed, type Use } from '../store/where-used.js';
+import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
+import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
 import { snapValue } from '../snap.js';
 
 /** SPIKE: a free-form view is just which model elements it shows and where. */
-type ViewMembers = { members: { id: string; x: number; y: number; w: number; h: number }[] };
-import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, type LayerKey } from './example-scene.js';
-import { validRelations, canDraw, REL_NOTATION, REL_TYPES, type RelOption } from './magic.js';
+type ViewMembers = { members: { id: string; x: number; y: number; w: number; h: number; fill?: string; /** Shows its detail (fields, menu, steps). */ open?: boolean }[] };
+import { EXAMPLE_SCENE, LAYER, ARCHIMATE_SYMBOL, layerName, type LayerKey } from './example-scene.js';
+import { validRelations, canDraw, REL_NOTATION, REL_TYPES, relLabel, type RelOption } from './magic.js';
+import { connectionOptions, type GestureHost } from '../gestures.js';
+import type { ModuxCommand } from '../commands.js';
+import { fieldsPanel, mappingPanel, resultMapping, scenariosPanel, specificProps, type PropsHost } from './element-props.js';
+import { viewConnections } from './view-connect.js';
+import { lineRemoval } from './view-lines.js';
+import { LanguageController, language, t, type MessageKey } from '../i18n/index.js';
+import { ARCHIMATE_CONCEPTS, COMMON_CONCEPTS, archimateConcept, archimateKind, conceptLabel, conceptOfKind } from './archimate-concepts.js';
 
-interface ElementTool { kind: string; label: string; layer: LayerKey; w: number; h: number; container?: boolean; group: string; }
+/** A meaning the traced line can take in the model (from the editor's gesture vocabulary). */
+interface ConnectOption { id: string; label: string; hint: string; apply(): void }
+
+/**
+ * A palette tool. A freshly minted model element is named after `toolLabel()`, in the UI language;
+ * `defaultName` (Spanish, the original label) is only the fallback for a kind without a message key.
+ */
+interface ElementTool { kind: string; defaultName: string; layer: LayerKey; w: number; h: number; container?: boolean; group: PaletteGroup; }
 /** Element palette groups, in display order — new (high-level) groups slot in here. */
-const ELEMENT_GROUPS = ['Estratégico', 'Dominio', 'Comportamiento', 'Orquestación', 'Integración', 'Externo', 'IA', 'UI', 'Despliegue', 'Módulos', 'Otros'];
+const ELEMENT_GROUPS = ['strategic', 'domain', 'behavior', 'orchestration', 'integration', 'external', 'ai', 'ui', 'deployment', 'modules', 'other',
+  'am-business', 'am-application', 'am-technology', 'am-physical', 'am-motivation', 'am-strategy', 'am-implementation', 'am-other'] as const;
+const BUILD_GROUPS = ELEMENT_GROUPS.filter((g) => !g.startsWith('am-'));
+const DOCUMENT_GROUPS = ELEMENT_GROUPS.filter((g) => g.startsWith('am-'));
+type PaletteGroup = (typeof ELEMENT_GROUPS)[number] | 'extras';
+const PALETTE_GROUP_KEY: Record<PaletteGroup, MessageKey> = {
+  strategic: 'archi.group.strategic', domain: 'archi.group.domain', behavior: 'archi.group.behavior',
+  orchestration: 'archi.group.orchestration', integration: 'archi.group.integration', external: 'archi.group.external',
+  ai: 'archi.group.ai', ui: 'archi.group.ui', deployment: 'archi.group.deployment', modules: 'archi.group.modules',
+  other: 'archi.group.other', extras: 'archi.group.extras',
+  'am-business': 'archi.group.am.business', 'am-application': 'archi.group.am.application',
+  'am-technology': 'archi.group.am.technology', 'am-physical': 'archi.group.am.physical',
+  'am-motivation': 'archi.group.am.motivation', 'am-strategy': 'archi.group.am.strategy',
+  'am-implementation': 'archi.group.am.implementation', 'am-other': 'archi.group.am.other',
+};
+/**
+ * Like Archi: every element is dropped at the same default size — its shape and icon say what it is.
+ * Only containers (contexts, apps, deployments, groups…) start bigger, to have room for what they hold.
+ */
+const ARCHI_W = 120;
+const ARCHI_H = 55;
+/** What is listed inside a box: one line of text. */
+const PIECE_H = 26;
 const ELEMENT_TOOLS: ElementTool[] = [
-  { kind: 'component', label: 'Contexto', layer: 'context', w: 240, h: 130, container: true, group: 'Estratégico' },
-  { kind: 'aggregate', label: 'Agregado', layer: 'domain', w: 160, h: 66, group: 'Dominio' },
-  { kind: 'entity', label: 'Entidad', layer: 'domain', w: 160, h: 66, group: 'Dominio' },
-  { kind: 'value-object', label: 'Value object', layer: 'domain', w: 150, h: 56, group: 'Dominio' },
-  { kind: 'invariant', label: 'Invariante', layer: 'domain', w: 150, h: 56, group: 'Dominio' },
-  { kind: 'read-model', label: 'Read model', layer: 'domain', w: 160, h: 56, group: 'Dominio' },
-  { kind: 'policy', label: 'Policy', layer: 'domain', w: 150, h: 56, group: 'Dominio' },
-  { kind: 'event', label: 'Evento', layer: 'event', w: 200, h: 62, group: 'Dominio' },
-  { kind: 'usecase', label: 'Caso de uso', layer: 'behavior', w: 160, h: 62, group: 'Comportamiento' },
-  { kind: 'service', label: 'Servicio', layer: 'behavior', w: 170, h: 50, group: 'Comportamiento' },
-  { kind: 'person', label: 'Actor', layer: 'behavior', w: 130, h: 74, group: 'Comportamiento' },
-  { kind: 'workflow', label: 'Workflow', layer: 'orchestration', w: 240, h: 130, container: true, group: 'Orquestación' },
-  { kind: 'workflow-step', label: 'Paso', layer: 'orchestration', w: 150, h: 56, group: 'Orquestación' },
-  { kind: 'etl-flow', label: 'Flujo ETL', layer: 'orchestration', w: 160, h: 56, group: 'Orquestación' },
-  { kind: 'api', label: 'API', layer: 'api', w: 160, h: 56, group: 'Integración' },
-  { kind: 'api-operation', label: 'Operación API', layer: 'api', w: 170, h: 52, group: 'Integración' },
-  { kind: 'proxy-api', label: 'Proxy API', layer: 'api', w: 160, h: 56, group: 'Integración' },
-  { kind: 'integration-event', label: 'Evento integración', layer: 'api', w: 200, h: 56, group: 'Integración' },
-  { kind: 'external-system', label: 'Sistema externo', layer: 'external', w: 220, h: 120, container: true, group: 'Externo' },
-  { kind: 'identity-provider', label: 'IdP', layer: 'external', w: 150, h: 56, group: 'Externo' },
-  { kind: 'ai-agent', label: 'Agente IA', layer: 'ai', w: 160, h: 60, group: 'IA' },
-  { kind: 'mcp-gateway', label: 'Gateway MCP', layer: 'ai', w: 170, h: 56, group: 'IA' },
-  { kind: 'rag', label: 'RAG', layer: 'ai', w: 140, h: 56, group: 'IA' },
-  { kind: 'ui-app', label: 'App UI', layer: 'ui', w: 240, h: 130, container: true, group: 'UI' },
-  { kind: 'page', label: 'Página', layer: 'ui', w: 150, h: 60, group: 'UI' },
-  { kind: 'menu-item', label: 'Menú', layer: 'ui', w: 140, h: 48, group: 'UI' },
-  { kind: 'deployment', label: 'Servicio (despliegue)', layer: 'tech', w: 280, h: 170, container: true, group: 'Despliegue' },
-  { kind: 'module', label: 'Módulo', layer: 'tech', w: 160, h: 60, group: 'Módulos' },
-  { kind: 'bff', label: 'BFF', layer: 'tech', w: 160, h: 56, group: 'Módulos' },
-  { kind: 'acl', label: 'ACL', layer: 'tech', w: 150, h: 56, group: 'Módulos' },
-  { kind: 'api-gateway', label: 'API Gateway', layer: 'tech', w: 170, h: 56, group: 'Módulos' },
-  { kind: 'adapter', label: 'Adaptador', layer: 'tech', w: 160, h: 56, group: 'Módulos' },
-  { kind: 'saga', label: 'Saga', layer: 'tech', w: 160, h: 56, group: 'Módulos' },
-  { kind: 'projector', label: 'Projector', layer: 'tech', w: 160, h: 56, group: 'Módulos' },
-  { kind: 'scheduler', label: 'Scheduler', layer: 'tech', w: 150, h: 56, group: 'Módulos' },
-  { kind: 'junction', label: 'Junction', layer: 'behavior', w: 16, h: 16, group: 'Otros' },
+  { kind: 'system', defaultName: 'Sistema', layer: 'context', w: 280, h: 170, container: true, group: 'strategic' },
+  { kind: 'component', defaultName: 'Contexto', layer: 'context', w: 240, h: 130, container: true, group: 'strategic' },
+  { kind: 'aggregate', defaultName: 'Agregado', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'entity', defaultName: 'Entidad', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'value-object', defaultName: 'Value object', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'invariant', defaultName: 'Invariante', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'operation', defaultName: 'Operación', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'operation-step', defaultName: 'Paso de operación', layer: 'behavior', w: ARCHI_W, h: PIECE_H, group: 'domain' },
+  { kind: 'enum', defaultName: 'Enumerado', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'read-model', defaultName: 'Read model', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'model', defaultName: 'Modelo', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'code-table', defaultName: 'Tabla de códigos', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'model-field', defaultName: 'Campo', layer: 'domain', w: ARCHI_W, h: PIECE_H, group: 'domain' },
+  { kind: 'model-mapping', defaultName: 'Traducción', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'feature-switch', defaultName: 'Interruptor', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'document', defaultName: 'Documento', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'content-type', defaultName: 'Tipo de contenido', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'policy', defaultName: 'Policy', layer: 'domain', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'event', defaultName: 'Evento', layer: 'event', w: ARCHI_W, h: ARCHI_H, group: 'domain' },
+  { kind: 'usecase', defaultName: 'Caso de uso', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'use-case-step', defaultName: 'Paso de caso de uso', layer: 'behavior', w: ARCHI_W, h: PIECE_H, group: 'behavior' },
+  { kind: 'query-service', defaultName: 'Query service', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'query-operation', defaultName: 'Consulta', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'transformation', defaultName: 'Transformación', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'custom-code', defaultName: 'Código propio', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'service', defaultName: 'Servicio', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'person', defaultName: 'Actor', layer: 'behavior', w: ARCHI_W, h: ARCHI_H, group: 'behavior' },
+  { kind: 'workflow', defaultName: 'Workflow', layer: 'orchestration', w: 240, h: 130, container: true, group: 'orchestration' },
+  { kind: 'workflow-step', defaultName: 'Paso', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'workflow-split', defaultName: 'Bifurcación', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'workflow-join', defaultName: 'Unión', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'etl-flow', defaultName: 'Flujo ETL', layer: 'orchestration', w: ARCHI_W, h: ARCHI_H, group: 'orchestration' },
+  { kind: 'api', defaultName: 'API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'api-operation', defaultName: 'Operación API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'proxy-api', defaultName: 'Proxy API', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'integration-event', defaultName: 'Evento integración', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'subscription', defaultName: 'Suscripción', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'event-aggregation', defaultName: 'Agregación de eventos', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'notification', defaultName: 'Notificación', layer: 'api', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'gateway', defaultName: 'Gateway', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'integration' },
+  { kind: 'gateway-operation', defaultName: 'Operación de gateway', layer: 'external', w: ARCHI_W, h: PIECE_H, group: 'integration' },
+  { kind: 'external-system', defaultName: 'Sistema externo', layer: 'external', w: 220, h: 120, container: true, group: 'external' },
+  { kind: 'external-table', defaultName: 'Tabla externa', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'external' },
+  { kind: 'identity-provider', defaultName: 'IdP', layer: 'external', w: ARCHI_W, h: ARCHI_H, group: 'external' },
+  { kind: 'ai-agent', defaultName: 'Agente IA', layer: 'ai', w: ARCHI_W, h: ARCHI_H, group: 'ai' },
+  { kind: 'mcp-gateway', defaultName: 'Gateway MCP', layer: 'ai', w: ARCHI_W, h: ARCHI_H, group: 'ai' },
+  { kind: 'rag', defaultName: 'RAG', layer: 'ai', w: ARCHI_W, h: ARCHI_H, group: 'ai' },
+  { kind: 'ui-shell', defaultName: 'Shell de UI', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'ui', defaultName: 'Interfaz (UI)', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'ui-app', defaultName: 'App UI', layer: 'ui', w: 240, h: 130, container: true, group: 'ui' },
+  { kind: 'page', defaultName: 'Página', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'button-group', defaultName: 'Grupo de botones', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'mockup', defaultName: 'Mockup', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'menu-item', defaultName: 'Menú', layer: 'ui', w: ARCHI_W, h: ARCHI_H, group: 'ui' },
+  { kind: 'deployment', defaultName: 'Servicio (despliegue)', layer: 'tech', w: 280, h: 170, container: true, group: 'deployment' },
+  { kind: 'content-store', defaultName: 'Almacén de contenidos', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'deployment' },
+  { kind: 'url', defaultName: 'URL', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'deployment' },
+  { kind: 'dns-domain', defaultName: 'Dominio DNS', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'deployment' },
+  { kind: 'module', defaultName: 'Módulo', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'bff', defaultName: 'BFF', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'acl', defaultName: 'ACL', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'api-gateway', defaultName: 'API Gateway', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'adapter', defaultName: 'Adaptador', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'saga', defaultName: 'Saga', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'projector', defaultName: 'Projector', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'scheduler', defaultName: 'Scheduler', layer: 'tech', w: ARCHI_W, h: ARCHI_H, group: 'modules' },
+  { kind: 'junction', defaultName: 'Junction', layer: 'behavior', w: 16, h: 16, group: 'other' },
 ];
+
+// The ArchiMate elements modux has no concept for — documentation only (archimateElements).
+for (const c of ARCHIMATE_CONCEPTS) {
+  ELEMENT_TOOLS.push({ kind: archimateKind(c.concept), defaultName: c.es, layer: `am-${c.layer}` as LayerKey, w: ARCHI_W, h: ARCHI_H, group: `am-${c.layer}` as PaletteGroup });
+}
 
 /** Non-ArchiMate extras (Archi's Note/Group section of the palette). */
 const EXTRA_TOOLS: ElementTool[] = [
-  { kind: 'group', label: 'Grupo', layer: 'context', w: 240, h: 150, container: true, group: 'Extras' },
-  { kind: 'note', label: 'Nota', layer: 'event', w: 160, h: 64, group: 'Extras' },
+  { kind: 'group', defaultName: 'Grupo', layer: 'context', w: 240, h: 150, container: true, group: 'extras' },
+  { kind: 'note', defaultName: 'Nota', layer: 'event', w: ARCHI_W, h: ARCHI_H, group: 'extras' },
 ];
+
+/** Palette kind → the message key of its palette label. */
+const TOOL_LABEL_KEY: Record<string, MessageKey> = {
+  component: 'archi.element.context', aggregate: 'archi.element.aggregate', entity: 'archi.element.entity',
+  'value-object': 'archi.element.valueObject', invariant: 'archi.element.invariant', operation: 'archi.element.operation', 'query-operation': 'archi.element.queryOperation', enum: 'archi.kind.enum', subscription: 'archi.kind.subscription', 'read-model': 'archi.element.readModel',
+  policy: 'archi.element.policy', event: 'archi.element.event', usecase: 'archi.element.useCase',
+  service: 'archi.element.service', person: 'archi.element.actor', workflow: 'archi.element.workflow',
+  'workflow-step': 'archi.element.workflowStep', 'workflow-split': 'archi.element.workflowSplit', 'workflow-join': 'archi.element.workflowJoin', 'use-case-step': 'archi.element.useCaseStep', 'operation-step': 'archi.element.operationStep', 'model-field': 'archi.element.modelField',
+  gateway: 'archi.kind.gateway', 'gateway-operation': 'archi.element.gatewayOperation', 'model-mapping': 'archi.element.modelMapping', 'etl-flow': 'archi.element.etlFlow', api: 'archi.element.api',
+  'api-operation': 'archi.element.apiOperation', system: 'archi.kind.system', 'proxy-api': 'archi.element.proxyApi',
+  'integration-event': 'archi.element.integrationEvent', 'event-aggregation': 'archi.element.eventAggregation', 'external-system': 'archi.element.externalSystem', 'external-table': 'archi.element.externalTable',
+  'identity-provider': 'archi.element.identityProvider', 'ai-agent': 'archi.element.aiAgent',
+  'mcp-gateway': 'archi.element.mcpGateway', rag: 'archi.element.rag', 'ui-app': 'archi.element.uiApp',
+  page: 'archi.element.page', 'menu-item': 'archi.element.menuItem', deployment: 'archi.element.deployment',
+  module: 'archi.element.module', bff: 'archi.element.bff', acl: 'archi.element.acl',
+  'api-gateway': 'archi.element.apiGateway', adapter: 'archi.element.adapter', saga: 'archi.element.saga',
+  projector: 'archi.element.projector', scheduler: 'archi.element.scheduler', junction: 'archi.element.junction',
+  'content-type': 'archi.element.contentType', 'content-store': 'archi.element.contentStore',
+  model: 'archi.element.model', 'query-service': 'archi.element.queryService', ui: 'archi.element.ui', 'ui-shell': 'archi.element.uiShell',
+  mockup: 'archi.element.mockup', 'button-group': 'archi.element.buttonGroup', 'custom-code': 'archi.element.customCode',
+  'code-table': 'archi.element.codeTable', 'feature-switch': 'archi.element.featureSwitch', document: 'archi.element.document', notification: 'archi.element.notification',
+  transformation: 'archi.element.transformation', url: 'archi.element.url', 'dns-domain': 'archi.element.domain',
+  group: 'archi.element.group', note: 'archi.element.note',
+};
+/** What the palette (and the hints and menus) call a tool, in the current language. */
+function toolLabel(el: ElementTool): string {
+  if (conceptOfKind(el.kind)) return conceptLabel(el.kind, language());
+  const key = TOOL_LABEL_KEY[el.kind];
+  return key ? t(key) : el.defaultName;
+}
 
 const KIND_LAYER: Record<string, LayerKey> = {
   component: 'context', area: 'context', system: 'context',
   event: 'event',
-  usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
-  workflow: 'orchestration', 'workflow-step': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
-  api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', notification: 'api',
-  gateway: 'external',
-  'external-system': 'external', 'identity-provider': 'external',
+  operation: 'behavior', 'query-operation': 'behavior', usecase: 'behavior', person: 'behavior', service: 'behavior', policy: 'behavior', 'query-service': 'behavior',
+  workflow: 'orchestration', 'workflow-step': 'orchestration', 'workflow-split': 'orchestration', 'workflow-join': 'orchestration', 'etl-flow': 'orchestration', process: 'orchestration',
+  api: 'api', 'api-operation': 'api', 'proxy-api': 'api', 'integration-event': 'api', subscription: 'api', 'event-aggregation': 'api', notification: 'api',
+  gateway: 'external', 'gateway-operation': 'external', 'use-case-step': 'behavior', 'operation-step': 'behavior', 'model-field': 'domain', 'model-mapping': 'domain',
+  'external-system': 'external', 'external-table': 'external', 'identity-provider': 'external',
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
-  'ui-app': 'ui', page: 'ui', 'menu-item': 'ui',
-  deployment: 'tech', module: 'tech', bff: 'tech', acl: 'tech', 'api-gateway': 'tech', adapter: 'tech', saga: 'tech', projector: 'tech', scheduler: 'tech',
+  'ui-app': 'ui', page: 'ui', 'menu-item': 'ui', ui: 'ui', 'ui-shell': 'ui', mockup: 'ui', 'button-group': 'ui',
+  transformation: 'behavior', 'custom-code': 'behavior', url: 'tech', 'dns-domain': 'tech',
+  deployment: 'tech', module: 'tech', bff: 'tech', acl: 'tech', 'api-gateway': 'tech', adapter: 'tech', saga: 'tech', projector: 'tech', scheduler: 'tech', 'content-store': 'tech',
 };
-function kindLayer(kind: string): LayerKey { return KIND_LAYER[kind] ?? 'domain'; }
+function kindLayer(kind: string): LayerKey {
+  const am = archimateConcept(kind);
+  if (am) return `am-${am.layer}` as LayerKey;
+  return KIND_LAYER[kind] ?? 'domain';
+}
 
 /**
  * Bound-mode wiring (free-form view over a real catalog): palette kind → the real modux command
@@ -91,14 +206,21 @@ function kindLayer(kind: string): LayerKey { return KIND_LAYER[kind] ?? 'domain'
  * módulos» — until the schema carries a module pattern.
  */
 const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, unknown>> = {
+  system: (id, name) => ({ kind: 'add-system', id, name }),
   component: (id, name) => ({ kind: 'add-boundedContext', id, name, subdomainType: 'GENERIC' }),
   aggregate: (id, name) => ({ kind: 'add-aggregate', id, name }),
+  // a domain event: dropped inside a context it joins it (BOUND_CONTEXT_TYPE)
+  event: (id, name) => ({ kind: 'add-domain-event', id, name }),
+  // a cron that fires a use case: dropped in a context it joins it, a line to a use case aims it
+  scheduler: (id, name) => ({ kind: 'add-scheduled-trigger', id, name }),
   entity: (id, name) => ({ kind: 'add-entity', id, name }),
   'value-object': (id, name) => ({ kind: 'add-value-object', id, name }),
   person: (id, name) => ({ kind: 'add-actor', id, name }),
   usecase: (id, name) => ({ kind: 'add-use-case', id, name }),
   policy: (id, name) => ({ kind: 'add-use-case', id, name, policy: true }),
   workflow: (id, name) => ({ kind: 'add-workflow', id, name }),
+  'workflow-split': (id, name) => ({ kind: 'add-workflow-gateway', id, name, stepType: 'SPLIT' }),
+  'workflow-join': (id, name) => ({ kind: 'add-workflow-gateway', id, name, stepType: 'JOIN' }),
   'etl-flow': (id, name) => ({ kind: 'add-etl-flow', id, name }),
   api: (id, name) => ({ kind: 'add-api', id, name }),
   'proxy-api': (id, name) => ({ kind: 'add-proxy-api', id, name }),
@@ -107,37 +229,102 @@ const BOUND_CREATE: Record<string, (id: string, name: string) => Record<string, 
   'ai-agent': (id, name) => ({ kind: 'add-ai-agent', id, name }),
   'mcp-gateway': (id, name) => ({ kind: 'add-mcp-gateway', id, name }),
   rag: (id, name) => ({ kind: 'add-rag', id, name }),
+  'content-type': (id, name) => ({ kind: 'add-content-type', id, name }),
+  'content-store': (id, name) => ({ kind: 'add-content-store', id, name }),
   'ui-app': (id, name) => ({ kind: 'create-ui-app', id, name }),
   page: (id, name) => ({ kind: 'create-ui-page', id, name }),
+  ui: (id, name) => ({ kind: 'add-ui', id, name }),
+  'ui-shell': (id, name) => ({ kind: 'add-ui-shell', id, name }),
+  mockup: (id, name) => ({ kind: 'add-mockup', id, name }),
+  'button-group': (id, name) => ({ kind: 'add-button-group', id, name }),
+  'custom-code': (id, name) => ({ kind: 'add-custom-code', id, name }),
+  model: (id, name) => ({ kind: 'add-model', id, name }),
+  transformation: (id, name) => ({ kind: 'add-transformation', id, name }),
+  'feature-switch': (id, name) => ({ kind: 'add-feature-switch', id, name }),
+  'code-table': (id, name) => ({ kind: 'add-code-table', id, name }),
+  service: (id, name) => ({ kind: 'add-domain-service', id, name }),
+  url: (id, name) => ({ kind: 'add-url', id, name }),
+  'dns-domain': (id, name) => ({ kind: 'add-domain', id, name }),
   deployment: (id, name) => ({ kind: 'add-service', id, name }),
   module: (id, name) => ({ kind: 'add-module', id, name, boundedContextId: '' }),
   bff: (id, name) => ({ kind: 'add-module', id, name, boundedContextId: '' }),
   acl: (id, name) => ({ kind: 'add-module', id, name, boundedContextId: '' }),
   'api-gateway': (id, name) => ({ kind: 'add-module', id, name, boundedContextId: '' }),
   adapter: (id, name) => ({ kind: 'add-module', id, name, boundedContextId: '' }),
-  // These live nested inside a parent; created loose (top-level) and adopted later by a composition edge.
+  // to explain, not to build
+  note: (id, name) => ({ kind: 'add-note', id, name }),
+  group: (id, name) => ({ kind: 'add-area', id, name }),
+  // They live inside a parent: dropped on it (BOUND_NEST), or created loose and adopted later by a line.
   invariant: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'invariant' }),
-  'read-model': (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'read-model' }),
-  'integration-event': (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'integration-event' }),
+  operation: (id, name) => ({ kind: 'add-loose-element', id, name, elementType: 'operation' }),
+  gateway: (id, name) => ({ kind: 'add-element', type: 'gateways', id, name }),
+  'model-mapping': (id, name) => ({ kind: 'add-element', type: 'modelMappings', id, name }),
+  enum: (id, name) => ({ kind: 'add-element', type: 'enums', id, name }),
+  projector: (id, name) => ({ kind: 'add-element', type: 'projections', id, name }),
+  subscription: (id, name) => ({ kind: 'add-element', type: 'subscriptions', id, name }),
+  'event-aggregation': (id, name) => ({ kind: 'add-element', type: 'eventAggregations', id, name }),
+  saga: (id, name) => ({ kind: 'add-element', type: 'sagas', id, name }),
+  'read-model': (id, name) => ({ kind: 'add-element', type: 'readModels', id, name }),
+  'integration-event': (id, name) => ({ kind: 'add-element', type: 'integrationEvents', id, name }),
+};
+
+/** Kinds that live inside another element: dropped on its box, they are born there, and drawn below it (or where they fall, `inside` it; or in its list, `stacked`, and it grows). */
+const BOUND_NEST: Partial<Record<string, { in: string[]; inside?: boolean; stacked?: boolean; add(id: string, name: string, ownerId: string): Record<string, unknown> }>> = {
+  'api-operation': { in: ['api'], add: (id, name, apiId) => ({ kind: 'add-api-operation', apiId, id, name }) },
+  invariant: { in: ['aggregate', 'entity', 'value-object'], add: (id, name, ownerId) => ({ kind: 'add-invariant', ownerId, id, name }) },
+  'query-operation': { in: ['query-service'], add: (id, name, queryServiceId) => ({ kind: 'add-query-operation', queryServiceId, id, name }) },
+  'workflow-step': { in: ['workflow'], inside: true, add: (id, name, workflowId) => ({ kind: 'add-workflow-step', workflowId, id, name }) },
+  'model-field': { in: ['model'], stacked: true, add: (id, name, modelId) => ({ kind: 'add-model-field', modelId, fieldId: id, name }) },
+  'use-case-step': { in: ['usecase', 'policy'], stacked: true, add: (id, name, useCaseId) => ({ kind: 'add-use-case-step', useCaseId, id, name }) },
+  'gateway-operation': { in: ['gateway'], stacked: true, add: (id, name, gatewayId) => ({ kind: 'add-piece', type: 'gateways', id: gatewayId, list: 'operations', piece: { id, name } }) },
+  'external-table': { in: ['external-system'], inside: true, add: (id, name, boundedContextId) => ({ kind: 'add-external-table', id, name, boundedContextId }) },
+  // on a step that decides or repeats: what is done when it holds, or with each one
+  'operation-step': { in: ['operation', 'operation-step'], stacked: true, add: (id, name, ownerId) => ({ kind: 'add-operation-step', ownerId, id, name }) },
+  operation: { in: ['aggregate', 'service'], add: (id, name, aggregateId) => ({ kind: 'add-operation', aggregateId, id, name }) },
+};
+
+/** Kinds the model has no place for outside a bounded context: they are minted where they are dropped. */
+const BOUND_CREATE_IN_CONTEXT: Partial<Record<string, (id: string, name: string, boundedContextId: string) => Record<string, unknown>>> = {
+  'query-service': (id, name, boundedContextId) => ({ kind: 'add-query-service', id, name, boundedContextId }),
+  document: (id, name, boundedContextId) => ({ kind: 'add-document', id, name, boundedContextId }),
+  notification: (id, name, boundedContextId) => ({ kind: 'add-notification', id, name, boundedContextId }),
 };
 
 /** Human label of a node kind, for the catalog tree — elements of different kinds often share a name. */
-const CATALOG_KIND_LABEL: Record<string, string> = {
-  ...Object.fromEntries(ELEMENT_TOOLS.map((t) => [t.kind, t.label])),
-  deployment: 'Servicio', service: 'Servicio de dominio', 'query-service': 'Query service', model: 'Modelo',
-  system: 'Sistema', projector: 'Proyección', saga: 'Saga', gateway: 'Gateway', subscription: 'Suscripción',
-  notification: 'Notificación', process: 'Proceso',
+const CATALOG_KIND_LABEL_KEY: Record<string, MessageKey> = {
+  ...TOOL_LABEL_KEY,
+  deployment: 'archi.kind.deployment', service: 'archi.kind.domainService', 'query-service': 'archi.kind.queryService',
+  model: 'archi.kind.model', enum: 'archi.kind.enum', system: 'archi.kind.system', projector: 'archi.kind.projection', saga: 'archi.kind.saga',
+  area: 'archi.element.group', gateway: 'archi.kind.gateway', subscription: 'archi.kind.subscription', notification: 'archi.kind.notification',
+  process: 'archi.kind.process',
 };
+function catalogKindLabel(kind: string): string {
+  if (conceptOfKind(kind)) return conceptLabel(kind, language());
+  const key = CATALOG_KIND_LABEL_KEY[kind];
+  return key ? t(key) : kind;
+}
 
 /** Palette kind → store type, for a freshly minted element that is not in the projection yet. */
 const BOUND_CONTEXT_TYPE: Record<string, string> = {
-  aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases',
+  aggregate: 'aggregates', usecase: 'useCases', policy: 'useCases', event: 'domainEvents',
+  scheduler: 'scheduledTriggers', service: 'domainServices', 'code-table': 'codeTables', 'feature-switch': 'featureSwitches', 'content-type': 'contentTypes',
+  ui: 'uis', 'ui-app': 'uiAdapters', 'read-model': 'readModels', 'integration-event': 'integrationEvents', projector: 'projections', saga: 'sagas', subscription: 'subscriptions', 'event-aggregation': 'eventAggregations',
 };
+
+/**
+ * Which way an ArchiMate relation can be drawn between two node kinds, if at all: as traced
+ * (forward) or reversed. An actor is only ever served, so it is never the relation's source.
+ */
+function archiDirection(rel: string, s: string, t: string): 'forward' | 'reverse' | null {
+  if (s !== 'person' && canDraw(rel, s, t) === 'forward') return 'forward';
+  if (t !== 'person' && canDraw(rel, t, s) === 'forward') return 'reverse';
+  return null;
+}
 
 /** The size a kind is placed at: its palette tool's, or a plain box for catalog-only kinds. */
 function defaultSize(kind: string): { w: number; h: number } {
   const tool = ELEMENT_TOOLS.find((t) => t.kind === kind);
-  return tool ? { w: tool.w, h: tool.h } : { w: 170, h: 56 };
+  return tool ? { w: tool.w, h: tool.h } : { w: ARCHI_W, h: ARCHI_H };
 }
 
 /** Node kind → the `type` the rename-element command expects (rename.ts). Absent ⇒ rename unsupported. */
@@ -146,6 +333,11 @@ const RENAME_TYPE: Record<string, string> = {
   person: 'actor', usecase: 'use-case', workflow: 'workflow', api: 'api', 'proxy-api': 'proxy-api',
   'external-system': 'external-system', 'ai-agent': 'ai-agent', 'mcp-gateway': 'mcp-gateway', rag: 'rag',
   'ui-app': 'ui-app', page: 'page', 'read-model': 'read-model', 'integration-event': 'integration-event',
+  event: 'domain-event', policy: 'use-case', scheduler: 'scheduled-trigger',
+  'content-type': 'content-type', 'content-store': 'content-store',
+  model: 'model', 'query-service': 'query-service', service: 'domain-service', ui: 'ui', 'ui-shell': 'ui-shell', mockup: 'mockup',
+  'button-group': 'button-group', 'custom-code': 'custom-code', 'code-table': 'code-table', 'feature-switch': 'feature-switch', document: 'document',
+  notification: 'notification', note: 'note', group: 'area', area: 'area', transformation: 'transformation', url: 'url', 'dns-domain': 'dns-domain',
 };
 
 /**
@@ -174,8 +366,15 @@ type Tool =
   | { kind: 'place'; el: ElementTool }
   | { kind: 'connect'; rel: string | null }; // rel null = magic connector
 
+/** For searching: no case, no accents. */
+const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
+const TREE_MIN_KEY = 'modux-archi-tree-min';
+const readTreeMin = () => { try { return localStorage.getItem(TREE_MIN_KEY) === '1'; } catch { return false; } };
+
 @customElement('archi-shell')
 export class ArchiShell extends LitElement {
+  readonly _i18n = new LanguageController(this, { root: true });
   @state() private scene: Scene = structuredClone(EXAMPLE_SCENE);
   /**
    * SPIKE (vista libre): el modelo es la fuente de verdad; la VISTA solo dice qué
@@ -183,9 +382,15 @@ export class ArchiShell extends LitElement {
    * incluir. La escena se resuelve: miembros de la vista → elementos del modelo.
    */
   @property({ attribute: false }) model: ModuxModel | null = null;
+  /** The elements as they are stored: with them, everything the model accepts can be seen and edited. */
+  @property({ attribute: false }) store: ModelStore | null = null;
   @property({ attribute: false }) view: ViewMembers = { members: [] };
   /** Which view this shell edits — distinguishes same-view (duplicate) from cross-view (add) paste. */
   @property() viewId?: string;
+  /** The host can deploy and run the project: show ▶. */
+  @property({ type: Boolean }) runnable = false;
+  /** How to read every view of the project; without it, the analysis does not speak of views. */
+  @property({ attribute: false }) loadViews?: () => Promise<ViewDocument[]>;
   private _viewKey = `v-${++viewSeq}-${Date.now()}`;
   /** Stable per-view key: the document's id when it has one, else a per-instance fallback. */
   private get vk() { return this.viewId ?? this._viewKey; }
@@ -214,50 +419,40 @@ export class ArchiShell extends LitElement {
   /** Escena = miembros de la vista (resueltos contra el modelo) + relaciones entre ellos. */
   private buildViewScene(): Scene {
     const m = this.model!;
-    const ids = new Set(this.view.members.map((x) => x.id));
     const nodes: SceneNode[] = [];
     for (const mem of this.view.members) {
       const el = this.resolveElement(mem.id); if (!el) continue;
       nodes.push({
-        id: mem.id, label: el.label, kind: el.kind, symbol: ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
+        id: mem.id, label: el.label, kind: el.kind, symbol: BOUND_NEST[el.kind]?.stacked ? undefined : ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
         x: mem.x, y: mem.y, w: mem.w, h: mem.h,
-        fill: LAYER[kindLayer(el.kind)].fill, stroke: '#5C5C5C',
+        fill: mem.fill ?? (el.kind === 'note' ? '#FEF9C3' : el.kind === 'area' ? '#F8FAFC' : LAYER[kindLayer(el.kind)].fill), stroke: '#5C5C5C',
+        ...(mem.open ? { details: detailRows(m, mem.id) } : {}),
       });
     }
-    const edges: SceneEdge[] = [];
-    // A child drawn inside its owner needs no composition line: the nesting already says it (as in
-    // ArchiMate). The line only shows when the two are apart on the canvas.
-    const box = new Map(this.view.members.map((x) => [x.id, x]));
-    const nestedIn = (childId: string, ownerId: string) => {
-      const c = box.get(childId), o = box.get(ownerId);
-      return !!c && !!o && Math.abs(c.x - o.x) < o.w / 2 && Math.abs(c.y - o.y) < o.h / 2;
-    };
-    for (const r of m.relations ?? []) if (ids.has(r.sourceId) && ids.has(r.targetId))
-      edges.push({ id: `rel:${r.sourceId}->${r.targetId}`, sourceId: r.sourceId, targetId: r.targetId, kind: 'association', markerEnd: 'open-arrow', label: r.type ?? undefined });
-    for (const a of m.aggregates ?? []) if (a.boundedContextId && ids.has(a.id) && ids.has(a.boundedContextId) && !nestedIn(a.id, a.boundedContextId))
-      edges.push({ id: `agg-ctx:${a.id}`, sourceId: a.boundedContextId, targetId: a.id, kind: 'composition', markerStart: 'diamond' });
-    for (const e of m.entities ?? []) if (e.aggregateId && ids.has(e.id) && ids.has(e.aggregateId))
-      edges.push({ id: `ent-agg:${e.id}`, sourceId: e.aggregateId, targetId: e.id, kind: 'composition', markerStart: 'diamond' });
-    for (const v of m.valueObjects ?? []) if (v.aggregateId && ids.has(v.id) && ids.has(v.aggregateId))
-      edges.push({ id: `vo-agg:${v.id}`, sourceId: v.aggregateId, targetId: v.id, kind: 'composition', markerStart: 'diamond' });
-    // What else a context nests (use cases, events, read models, query services…): composed by it too.
-    for (const e of catalogEntries(m)) if (e.ownerId && e.kind !== 'aggregate' && ids.has(e.id) && ids.has(e.ownerId) && !nestedIn(e.id, e.ownerId))
-      edges.push({ id: `nest-ctx:${e.id}`, sourceId: e.ownerId, targetId: e.id, kind: 'composition', markerStart: 'diamond' });
-    // A projection writes its read model.
-    for (const p of m.projections ?? []) if (p.readModelId && ids.has(p.id) && ids.has(p.readModelId))
-      edges.push({ id: `proj-rm:${p.id}`, sourceId: p.id, targetId: p.readModelId, kind: 'access', markerEnd: 'open-arrow', dashed: true, dashArray: '2 3' });
+    // an area is a rectangle behind what it groups
+    nodes.sort((a, b) => Number(b.kind === 'area') - Number(a.kind === 'area'));
+    const edges = viewEdges(m, new Map(this.view.members.map((x) => [x.id, x])));
     return { nodes, edges };
   }
   @state() private selectedId: string | null = null;
   @state() private selectedIds: string[] = [];
   @state() private edgePoints: Record<string, Point[]> = {};
   @state() private collapsed = new Set<string>();
-  @state() private tab: 'main' | 'appearance' | 'properties' = 'main';
+  /** The palette shows every ArchiMate concept, not only the usual ones. */
+  @state() private allArchimate = false;
+  @state() private tab: 'main' | 'all' | 'analysis' | 'appearance' | 'properties' = 'main';
+  /** The other views of the project, read each time the analysis is opened. */
+  @state() private views: ViewDocument[] | null = null;
   @state() private treeQuery = '';
+  @state() private paletteQuery = '';
+  /** The catalog is minimised to a strip. A preference of the person, so it holds across views. */
+  @state() private treeMin = readTreeMin();
   @state() private paletteWidth = 236;
 
   @state() private tool: Tool = { kind: 'select' };
   @state() private menu: { x: number; y: number; src: SceneNode; tgt: SceneNode; opts: RelOption[] } | null = null;
+  /** Bound mode: several model meanings fit the traced line — pick one. */
+  @state() private connectMenu: { x: number; y: number; src: SceneNode; tgt: SceneNode; options: ConnectOption[] } | null = null;
   @state() private createMenu: { x: number; y: number; src: SceneNode; sx: number; sy: number } | null = null;
   @state() private createExpand: string | null = null;
   @state() private toast: string | null = null;
@@ -276,13 +471,15 @@ export class ArchiShell extends LitElement {
   private seq = 0;
   private toastTimer = 0;
 
-  connectedCallback() { super.connectedCallback(); window.addEventListener('keydown', this.onKey); }
-  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener('keydown', this.onKey); }
+  connectedCallback() { super.connectedCallback(); window.addEventListener('keydown', this.onKey);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, this.onPress, true); }
+  disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener('keydown', this.onKey);
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, this.onPress, true); }
   private onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { this.resetTool(); return; }
     const path = e.composedPath();
     const tag = (path[0] as HTMLElement | undefined)?.tagName;
-    if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+    if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
     // Copy/paste: the canvas doesn't handle these, so act regardless of focus.
     if ((e.metaKey || e.ctrlKey) && (e.key === 'c' || e.key === 'C')) { this.copy(); return; }
     if ((e.metaKey || e.ctrlKey) && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); this.paste(); return; }
@@ -294,9 +491,11 @@ export class ArchiShell extends LitElement {
   };
 
   static styles = css`
-    :host { display: grid; grid-template-columns: 264px 1fr var(--pal-w, 236px); grid-template-rows: 40px 1fr 224px;
+    :host { display: grid; grid-template-columns: var(--tree-w, 264px) 1fr var(--pal-w, 236px); grid-template-rows: 40px 1fr 224px;
       grid-template-areas: 'toolbar toolbar toolbar' 'tree canvas palette' 'tree props palette';
       height: 100vh; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: #1e293b; background: #eef1f5; }
+    /* nothing selected: no properties, and the canvas takes their place */
+    :host([noprops]) { grid-template-rows: 40px 1fr 0; }
     .toolbar { grid-area: toolbar; display: flex; align-items: center; gap: 12px; padding: 0 14px;
       background: linear-gradient(#fbfcfe, #eef1f5); border-bottom: 1px solid #cbd5e1; }
     .toolbar .brand { font-weight: 700; color: #0f172a; }
@@ -318,7 +517,17 @@ export class ArchiShell extends LitElement {
     .panel > .body { flex: 1; overflow: auto; }
 
     .tree { grid-area: tree; border-right: 1px solid #cbd5e1; }
-    .tree .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
+    .tree header { display: flex; align-items: center; justify-content: space-between; }
+    .treetoggle { border: 0; background: none; color: #64748b; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+    .treetoggle:hover { background: #dbe3ee; color: #0f172a; }
+    .treetoggle:focus-visible { outline: 2px solid #2563eb; }
+    .tree.min { align-items: center; padding-top: 6px; gap: 8px; }
+    .tree.min span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; cursor: pointer; }
+    .palette .treesearch { margin: 6px 8px 0; }
+    .palette .pempty { padding: 14px 10px; color: #64748b; }
+    .tree .treesearch, .palette .treesearch { flex: none; }
+    .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
+    .newany { margin: 0 8px 6px; font: inherit; font-size: 12px; color: #2563eb; border: 1px dashed #94a3b8; border-radius: 6px; background: none; padding: 4px 6px; }
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
     .row.sel { background: #d6e4ff; box-shadow: inset 2px 0 0 #3b82f6; }
@@ -374,6 +583,22 @@ export class ArchiShell extends LitElement {
     .form input, .form textarea, .form .ro, .form select { font: inherit; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 8px; background: #fff; color: #1e293b; }
     .form .ro { background: #f1f5f9; color: #475569; }
     .form textarea { resize: vertical; min-height: 46px; }
+    .form .sec { grid-column: 1 / -1; margin-top: 6px; padding-top: 8px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .form .sec button, .form .rowx button { border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; font: inherit; font-size: 12px; padding: 1px 7px; cursor: pointer; color: #475569; }
+    .form .rowx { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
+    .form .rowx.step { grid-template-columns: 1fr auto auto auto; }
+    .form .rowx.fact { grid-template-columns: 1fr auto; padding-left: 12px; }
+    .pband { margin: 10px 0 2px; padding: 5px 8px; background: #e2e8f0; border-radius: 5px; color: #334155; font-size: 12px; font-weight: 600; }
+    .form .fieldrow .flags { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; color: #64748b; font-size: 12px; padding-bottom: 4px; }
+    .form .fieldrow .flags label { display: inline-flex; gap: 4px; align-items: center; }
+    .form .fieldrow .flags select { flex: 1; min-width: 0; }
+    .form .rowx textarea { grid-column: 1 / -1; min-height: 34px; }
+    .form .rowx .kind { color: #94a3b8; font-size: 11px; margin-left: 6px; }
+    .analysis h4 { margin: 10px 0 4px; font-size: 12px; } .analysis .ro { color: #64748b; font-weight: normal; }
+    .analysis .use { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
+    .analysis .use:hover { background: #e2e8f0; }
+    .form .hintx { grid-column: 1 / -1; color: #94a3b8; font-size: 12px; }
+    .form .check { display: flex; align-items: center; gap: 6px; color: #1e293b; }
     .empty { padding: 22px; color: #94a3b8; }
     .colorrow { display: flex; align-items: center; gap: 8px; }
     .colorrow input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
@@ -411,22 +636,21 @@ export class ArchiShell extends LitElement {
   private onMultiToggle = (e: Event) => this.toggleSel((e as CustomEvent).detail.id);
   private onBoxed = (e: Event) => { const ids = (e as CustomEvent).detail.ids as string[]; this.selectedIds = ids; this.selectedId = ids[0] ?? null; };
   private onSelCleared = () => { this.selectedIds = []; this.selectedId = null; };
-  private resetTool() { this.tool = { kind: 'select' }; this.menu = null; this.createMenu = null; this.createExpand = null; this.sticky = false; this.ctx = null; this.painter = null; }
+  private resetTool() { this.tool = { kind: 'select' }; this.menu = null; this.connectMenu = null; this.createMenu = null; this.createExpand = null; this.sticky = false; this.ctx = null; this.painter = null; }
   /** Select a palette tool; Shift-click makes it sticky (stays active after one use). */
   private pickTool(t: Tool, e: MouseEvent) { this.sticky = e.shiftKey; this.tool = t; this.menu = null; this.createMenu = null; }
   private metaOf(id: string) { return this.meta[id] ?? { doc: '', props: [] }; }
   private patchMeta(id: string, patch: Partial<{ doc: string; props: { k: string; v: string }[] }>) {
     this.meta = { ...this.meta, [id]: { ...this.metaOf(id), ...patch } };
   }
-  private flash(msg: string) {
-    this.toast = msg; clearTimeout(this.toastTimer);
+  private flash(msg: string, refused = false) {
+    this.toast = msg; this.refused = refused; clearTimeout(this.toastTimer);
     this.toastTimer = window.setTimeout(() => (this.toast = null), 2600);
   }
   private validator = (s: string, t: string, rel: string | null) => {
-    if (this.bound) {
-      const pair = (a: string, b: string) => (s === a && t === b) || (s === b && t === a);
-      return (s === 'component' && t === 'component') || pair('component', 'aggregate') || pair('aggregate', 'entity') || pair('aggregate', 'value-object');
-    }
+    // bound: the magic connector asks the model what a line means; an armed relation must fit
+    // the ArchiMate matrix (and never start at an actor)
+    if (this.bound) return rel === null || archiDirection(rel, s, t) !== null;
     return rel === null ? validRelations(s, t).length > 0 : canDraw(rel, s, t) !== null;
   };
 
@@ -442,21 +666,31 @@ export class ArchiShell extends LitElement {
   private history: { scene: Scene; edgePoints: Record<string, Point[]> }[] = [];
   private future: { scene: Scene; edgePoints: Record<string, Point[]> }[] = [];
   private snap() { return { scene: structuredClone(this.scene), edgePoints: structuredClone(this.edgePoints) }; }
-  /** Call before any model mutation so it can be undone. */
-  private commit() { this.history = [...this.history, this.snap()].slice(-60); this.future = []; }
+  /**
+   * Call before any mutation of the free scene so it can be undone. On a view of the model the host
+   * keeps the history: a gesture there changes the view and the model, and only the host has both.
+   */
+  private commit() { if (this.bound) return; this.history = [...this.history, this.snap()].slice(-60); this.future = []; }
   /** The IDE host re-dispatches Cmd/Ctrl+Z here (macOS IntelliJ grabs it before the webview). */
   hostUndo() { this.undo(); }
+  /** Selects an element from outside the shell, and brings it into sight when the view holds it. */
+  hostShow(id: string) { this.select(id); this.revealSelected(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
   hostCopy() { this.copy(); }
   hostPaste() { this.paste(); }
+  /** The bends the user gave the connections of a bound view: part of what the host undoes. */
+  get bends(): Record<string, Point[]> { return this.edgePoints; }
+  set bends(points: Record<string, Point[]>) { this.edgePoints = points; }
   private undo() {
+    if (this.bound) { this.emit('history-undo', null); return; }
     const prev = this.history.at(-1); if (!prev) return;
     this.future = [this.snap(), ...this.future];
     this.history = this.history.slice(0, -1);
     this.scene = prev.scene; this.edgePoints = prev.edgePoints;
   }
   private redo() {
+    if (this.bound) { this.emit('history-redo', null); return; }
     const nxt = this.future[0]; if (!nxt) return;
     this.history = [...this.history, this.snap()];
     this.future = this.future.slice(1);
@@ -474,8 +708,20 @@ export class ArchiShell extends LitElement {
   }
   private moveNodes(moves: { id: string; x: number; y: number }[]) {
     if (this.bound) {
-      const byId = new Map(moves.map((m) => [m.id, m]));
-      this.view = { members: this.view.members.map((mem) => byId.has(mem.id) ? { ...mem, x: byId.get(mem.id)!.x, y: byId.get(mem.id)!.y } : mem) };
+      const byId = new Map(moves.map((m) => [m.id, { x: m.x, y: m.y }]));
+      // A context carries what sits inside its box, as in free mode: otherwise moving it leaves
+      // its aggregates behind, still owned but drawn outside.
+      for (const mv of moves) {
+        const box = this.view.members.find((mem) => mem.id === mv.id);
+        if (!box || !['component', 'area'].includes(this.node(mv.id)?.kind ?? '')) continue;
+        const dx = mv.x - box.x, dy = mv.y - box.y;
+        if (!dx && !dy) continue;
+        for (const mem of this.view.members) {
+          if (byId.has(mem.id) || mem.id === box.id) continue;
+          if (Math.abs(mem.x - box.x) < box.w / 2 && Math.abs(mem.y - box.y) < box.h / 2) byId.set(mem.id, { x: mem.x + dx, y: mem.y + dy });
+        }
+      }
+      this.view = { members: this.view.members.map((mem) => byId.has(mem.id) ? { ...mem, ...byId.get(mem.id)! } : mem) };
       this.emit('view-changed', { view: this.view });
       return;
     }
@@ -523,14 +769,25 @@ export class ArchiShell extends LitElement {
    * accidental drag from orphaning it. Only context-scoped elements nest; for anything else, or
    * when it already belongs there, this is a no-op.
    */
-  private adoptIntoContext(id: string, x: number, y: number) {
+  private adoptIntoContext(id: string, x: number, y: number, label?: string) {
     const entry = this.catalogById().get(id);
+    if ((entry?.kind ?? this.pendingKinds.get(id)) === 'module') { this.deployInto(id, x, y, entry?.label); return; }
     const contextType = entry?.contextType ?? BOUND_CONTEXT_TYPE[this.pendingKinds.get(id) ?? ''];
     if (!contextType) return;
     const ctx = this.contextAt(x, y, id);
     if (!ctx || entry?.ownerId === ctx.id) return;
     this.emit('modux-command', { command: { kind: 'set-element-context', type: contextType, id, boundedContextId: ctx.id } });
-    this.flash(`«${entry?.label ?? this.node(id)?.label ?? id}» pasa a «${ctx.label}»`);
+    this.flash(t('archi.toast.movedToContext', { element: entry?.label ?? label ?? this.node(id)?.label ?? id, context: ctx.label }));
+  }
+  /** A module dropped inside a service (deployment) box is deployed by it — and only by it. */
+  private deployInto(id: string, x: number, y: number, label?: string) {
+    const svc = this.scene.nodes.find((c) => c.kind === 'deployment' && c.id !== id
+      && Math.abs(x - c.x) < c.w / 2 && Math.abs(y - c.y) < c.h / 2);
+    if (!svc) return;
+    const deployer = this.model?.services?.find((s) => (s.moduleIds ?? []).includes(id));
+    if (deployer?.id === svc.id) return;
+    this.emit('modux-command', { command: { kind: 'add-service-module', id: svc.id, targetId: id } });
+    this.flash(t('archi.toast.deployedIn', { module: label ?? id, service: svc.label }));
   }
   /** The innermost bounded context of this view whose box holds the point. */
   private contextAt(x: number, y: number, excludeId?: string): SceneNode | undefined {
@@ -576,7 +833,15 @@ export class ArchiShell extends LitElement {
     if (c) this.setParentId(id, c.id);
   }
   private onNodeResized = (e: Event) => {
-    const d = (e as CustomEvent).detail; this.commit();
+    const d = (e as CustomEvent).detail;
+    if (this.bound) {
+      // the scene is derived from the view: a resize has to land in the view, or the next
+      // projection puts the old size back
+      this.view = { members: this.view.members.map((mem) => (mem.id === d.id ? { ...mem, x: d.x, y: d.y, w: d.w, h: d.h } : mem)) };
+      this.emit('view-changed', { view: this.view });
+      return;
+    }
+    this.commit();
     this.patchNodes((n) => (n.id === d.id ? { ...n, x: d.x, y: d.y, w: d.w, h: d.h } : n));
   };
   private onNodeRenamed = (e: Event) => {
@@ -597,10 +862,21 @@ export class ArchiShell extends LitElement {
   };
   private removeElements(ids: string[], commit = true) {
     if (this.bound) {
-      // Del removes from the VIEW (the element stays in the model), like Archi.
+      // A selected model relation is deleted from the model (its line has no other existence)…
+      for (const id of ids) {
+        if (!this.model || this.view.members.some((mem) => mem.id === id) || !id.includes(':')) continue;
+        const undoes = lineRemoval(this.model, id);
+        // some lines only follow from something else (a step, an address): say so instead of doing nothing
+        if (undoes?.length) undoes.forEach((c) => this.cmd(c)); else this.flash(t('archi.toast.lineElsewhere'));
+      }
+      // …and an element, from the VIEW (it stays in the model), like Archi.
       const set = new Set(ids);
+      const gone = this.view.members.filter((mem) => set.has(mem.id));
+      const label = gone.length === 1 ? this.node(gone[0].id)?.label ?? gone[0].id : '';
       this.view = { members: this.view.members.filter((mem) => !set.has(mem.id)) };
       this.emit('view-changed', { view: this.view });
+      if (gone.length === 1) this.flash(t('archi.toast.removedFromView', { element: label }));
+      else if (gone.length) this.flash(t('archi.toast.removedManyFromView', { count: gone.length }));
       this.selectedId = null; this.selectedIds = [];
       return;
     }
@@ -685,7 +961,31 @@ export class ArchiShell extends LitElement {
     this.selectedId = additions[0]?.id ?? null;
   }
 
-  protected updated() { this.style.setProperty('--pal-w', this.paletteWidth + 'px'); }
+  private toggleTree() {
+    this.treeMin = !this.treeMin;
+    try { localStorage.setItem(TREE_MIN_KEY, this.treeMin ? '1' : ''); } catch { /* no storage: it lasts what the view does */ }
+  }
+  /** Whether what is selected has properties to show: the panel is only there when it does. */
+  private get hasProps(): boolean {
+    if (!this.selectedId) return false;
+    if (this.bound) return this.catalogById().has(this.selectedId) || !!this.stored(this.selectedId);
+    return !!this.selectedNode() || !!this.selectedEdge();
+  }
+  protected updated() {
+    this.style.setProperty('--pal-w', this.paletteWidth + 'px');
+    this.style.setProperty('--tree-w', this.treeMin ? '30px' : '264px');
+    const appeared = this.hasProps && this.hasAttribute('noprops');
+    this.toggleAttribute('noprops', !this.hasProps);
+    if (appeared) this.revealSelected();
+  }
+  /** The panel takes its room from the canvas: do not let it cover what was just selected. */
+  private revealSelected() {
+    const reveal = () => requestAnimationFrame(() => { if (this.selectedId) this.canvasEl?.reveal(this.selectedId); });
+    // selecting starts with the button down, maybe a drag: moving the canvas then would drag the node
+    if (this.pressing) window.addEventListener('pointerup', reveal, { once: true }); else reveal();
+  }
+  private pressing = false;
+  private onPress = (e: PointerEvent) => { this.pressing = e.type === 'pointerdown'; };
   private startPaletteResize = (e: PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX, startW = this.paletteWidth;
@@ -709,6 +1009,69 @@ export class ArchiShell extends LitElement {
     const c = this.canvasEl; c?.focus();
     requestAnimationFrame(() => c?.dispatchEvent(new KeyboardEvent('keydown', { key: 'F2', bubbles: true, composed: true })));
   }
+  /** What the element is related to in the model and this view does not show yet. */
+  private missingRelated(id: string): { sources: string[]; targets: string[] } {
+    if (!this.model) return { sources: [], targets: [] };
+    const here = new Set(this.view.members.map((m) => m.id));
+    const { sources, targets } = relatedTo(this.model, id);
+    return { sources: sources.filter((x) => !here.has(x)), targets: targets.filter((x) => !here.has(x)) };
+  }
+  /** Brings them in as references: what leads to the element on its left, what it leads to on its right. */
+  private ctxAddRelated() {
+    const id = this.ctx?.id; this.ctx = null;
+    const from = this.view.members.find((m) => m.id === id); if (!id || !from) return;
+    const { sources, targets } = this.missingRelated(id);
+    const members = [...this.view.members];
+    const column = (ids: string[], side: -1 | 1) => {
+      const GAP_X = 130, GAP_Y = 60;
+      const boxes = ids.map((x) => ({ id: x, ...defaultSize(this.resolveElement(x)?.kind ?? '') }));
+      let top = from.y - (boxes.reduce((sum, b) => sum + b.h, 0) + GAP_Y * (boxes.length - 1)) / 2;
+      for (const { id: x, w, h } of boxes) {
+        const at = { x: snapValue(from.x + side * ((from.w + w) / 2 + GAP_X)), y: snapValue(top + h / 2) };
+        members.push({ id: x, x: at.x, y: freeInColumn({ ...at, w, h }, members), w, h });
+        top += h + GAP_Y;
+      }
+    };
+    column(sources, -1); column(targets, 1);
+    this.view = { members };
+    this.emit('view-changed', { view: this.view });
+    this.selectedIds = [id, ...sources, ...targets]; this.selectedId = id;
+    void this.showSelection();
+  }
+  /** Frames the selection when part of it fell outside the canvas; otherwise the view stays put. */
+  private async showSelection() {
+    await this.updateComplete;
+    const c = this.canvasEl; if (!c) return;
+    await c.updateComplete;
+    const r = c.getBoundingClientRect();
+    const a = c.sceneFromClient(r.left, r.top), b = c.sceneFromClient(r.right, r.bottom);
+    const out = this.view.members.some((m) => this.selectedIds.includes(m.id)
+      && (m.x - m.w / 2 < a.x || m.x + m.w / 2 > b.x || m.y - m.h / 2 < a.y || m.y + m.h / 2 > b.y));
+    if (out) c.fit();
+  }
+  /** Opens the box to list its detail, or folds it back to the size it is dropped at. */
+  private ctxToggleDetail() {
+    const id = this.ctx?.id; this.ctx = null; if (!id || !this.model) return;
+    const rows = detailRows(this.model, id);
+    this.view = { members: this.view.members.map((m) => {
+      if (m.id !== id) return m;
+      const { open, ...rest } = m;
+      if (!open) return { ...rest, ...openBox(m, rows), open: true };
+      const { w, h } = defaultSize(this.resolveElement(id)?.kind ?? '');
+      return { ...rest, ...resizeFromCorner(m, w, h) };
+    }) };
+    this.emit('view-changed', { view: this.view });
+  }
+  /** The context-menu entries that only make sense on a view of the model. */
+  private renderModelContextItems(id: string) {
+    if (!this.model) return nothing;
+    const { sources, targets } = this.missingRelated(id);
+    const count = sources.length + targets.length;
+    const open = this.view.members.find((m) => m.id === id)?.open;
+    return html`
+      ${count ? html`<div class="mi" @click=${() => this.ctxAddRelated()}>${t('archi.context.addRelated', { count })}</div>` : nothing}
+      ${open || detailRows(this.model, id).length ? html`<div class="mi" @click=${() => this.ctxToggleDetail()}>${t(open ? 'archi.context.hideDetail' : 'archi.context.showDetail')}</div>` : nothing}`;
+  }
   private ctxDelete() { const id = this.ctx?.id; this.ctx = null; if (id) this.removeElements([id]); }
   private ctxUnnest() { const id = this.ctx?.id; this.ctx = null; if (!id) return; this.commit(); this.setParentId(id, undefined); }
 
@@ -729,20 +1092,36 @@ export class ArchiShell extends LitElement {
   private onCanvasSelected(e: Event) {
     const d = (e as CustomEvent).detail;
     if (d?.elementType === 'node') {
-      if (this.painter !== null) { this.commit(); this.patchNodes((n) => (n.id === d.id ? { ...n, fill: this.painter! } : n)); return; }
+      if (this.painter !== null) { this.paintFill(d.id, this.painter); return; }
       this.select(d.id);
     } else if (d?.elementType === 'edge') { this.selectedId = d.id; this.selectedIds = []; this.ctx = null; }
   }
+  /**
+   * Format painter (Archi's): load the selected element's fill, then each click on another node
+   * applies it. The colour itself is chosen in the Appearance tab.
+   */
   private toggleFormatPainter() {
     if (this.painter !== null) { this.painter = null; return; }
     const n = this.selectedNode();
-    if (n?.fill) this.painter = n.fill;
+    if (!n?.fill) { this.flash(t('archi.toast.formatPainterNeedsSelection')); return; }
+    this.painter = n.fill;
+  }
+  private paintFill(id: string, fill: string) {
+    if (this.bound) {
+      this.view = { members: this.view.members.map((m) => (m.id === id ? { ...m, fill } : m)) };
+      this.emit('view-changed', { view: this.view });
+      return;
+    }
+    this.commit();
+    this.patchNodes((n) => (n.id === id ? { ...n, fill } : n));
   }
 
   private rename(name: string) {
     if (this.bound) {
-      const n = this.selectedNode();
-      if (n) this.emit('modux-command', { command: { kind: 'rename-element', type: this.modelType(n), id: n.id, name } });
+      // the selection may be a catalog row not drawn in this view: its type comes from the catalog
+      const id = this.selectedId, n = this.selectedNode();
+      const type = n ? this.modelType(n) : id ? this.catalogById().get(id)?.renameType : undefined;
+      if (id && type) this.emit('modux-command', { command: { kind: 'rename-element', type, id, name } });
       return;
     }
     const id = this.selectedId; if (!id) return;
@@ -750,6 +1129,12 @@ export class ArchiShell extends LitElement {
   }
   private setFill(v: string) {
     const id = this.selectedId; if (!id) return;
+    if (this.bound) {
+      // a colour is this view's presentation, kept in the view document — never the model
+      this.view = { members: this.view.members.map((m) => (m.id === id ? { ...m, fill: v } : m)) };
+      this.emit('view-changed', { view: this.view, mergeKey: `fill:${id}` });
+      return;
+    }
     this.patchNodes((n) => (n.id === id ? { ...n, fill: v } : n));
   }
   private selectedEdge() { return this.scene.edges.find((e) => e.id === this.selectedId) ?? null; }
@@ -767,22 +1152,22 @@ export class ArchiShell extends LitElement {
     const id = this.selectedId; const m = id ? this.metaOf(id) : { props: [] };
     return html`<div class="proptable">
       ${m.props.map((p, i) => html`<div class="proprow">
-        <input placeholder="clave" .value=${p.k} @input=${(e: Event) => this.setProp(i, 'k', (e.target as HTMLInputElement).value)} />
-        <input placeholder="valor" .value=${p.v} @input=${(e: Event) => this.setProp(i, 'v', (e.target as HTMLInputElement).value)} />
+        <input placeholder=${t('archi.props.keyPlaceholder')} .value=${p.k} @input=${(e: Event) => this.setProp(i, 'k', (e.target as HTMLInputElement).value)} />
+        <input placeholder=${t('archi.props.valuePlaceholder')} .value=${p.v} @input=${(e: Event) => this.setProp(i, 'v', (e.target as HTMLInputElement).value)} />
         <button class="del" @click=${() => this.removeProp(i)}>✕</button></div>`)}
-      <button class="addprop" @click=${() => this.addProp()}>+ Añadir propiedad</button></div>`;
+      <button class="addprop" @click=${() => this.addProp()}>${t('archi.props.addProperty')}</button></div>`;
   }
   private renderEdgeProps(edge: SceneEdge) {
-    const s = this.node(edge.sourceId), t = this.node(edge.targetId), m = this.metaOf(edge.id);
+    const s = this.node(edge.sourceId), tgt = this.node(edge.targetId), m = this.metaOf(edge.id);
     if (this.tab === 'properties') return this.renderPropsTable();
     if (this.tab === 'appearance')
-      return html`<div class="form"><label>Tipo de línea</label><div class="ro">${(REL_NOTATION[edge.kind]?.dashed ? 'discontinua' : 'sólida')}</div>
-        <label>Color</label><div class="ro">#5C5C5C (notación ArchiMate)</div></div>`;
+      return html`<div class="form"><label>${t('archi.props.lineStyle')}</label><div class="ro">${(REL_NOTATION[edge.kind]?.dashed ? t('archi.props.lineDashed') : t('archi.props.lineSolid'))}</div>
+        <label>${t('archi.props.color')}</label><div class="ro">${t('archi.props.archimateStroke')}</div></div>`;
     return html`<div class="form">
-      <label>Relación</label><div class="ro">${REL_NOTATION[edge.kind]?.label ?? edge.kind}</div>
-      <label>Origen</label><div class="ro">${s?.label ?? '—'}</div>
-      <label>Destino</label><div class="ro">${t?.label ?? '—'}</div>
-      <label>Documentación</label><textarea placeholder="Descripción de la relación…" .value=${m.doc} @input=${(e: Event) => this.setDoc((e.target as HTMLTextAreaElement).value)}></textarea></div>`;
+      <label>${t('archi.props.relation')}</label><div class="ro">${relLabel(edge.kind)}</div>
+      <label>${t('archi.props.source')}</label><div class="ro">${s?.label ?? '—'}</div>
+      <label>${t('archi.props.target')}</label><div class="ro">${tgt?.label ?? '—'}</div>
+      <label>${t('archi.props.documentation')}</label><textarea placeholder=${t('archi.props.relationDocPlaceholder')} .value=${m.doc} @input=${(e: Event) => this.setDoc((e.target as HTMLTextAreaElement).value)}></textarea></div>`;
   }
 
   // ---- canvas tool events --------------------------------------------------
@@ -790,7 +1175,7 @@ export class ArchiShell extends LitElement {
     const d = (e as CustomEvent).detail as { nodeKind: string; w: number; h: number; x: number; y: number };
     const el = ELEMENT_TOOLS.find((x) => x.kind === d.nodeKind)
       ?? EXTRA_TOOLS.find((x) => x.kind === d.nodeKind)
-      ?? { kind: d.nodeKind, label: d.nodeKind, layer: 'domain', w: d.w, h: d.h } as ElementTool;
+      ?? { kind: d.nodeKind, defaultName: d.nodeKind, layer: 'domain', w: d.w, h: d.h } as ElementTool;
     this.commit();
     this.addNodeAt(el, d.x, d.y);
     if (!this.sticky) this.tool = { kind: 'select' };
@@ -803,21 +1188,40 @@ export class ArchiShell extends LitElement {
     if (this.bound) {
       const S = src.kind, T = tgt.kind;
       const cmd = (command: unknown) => this.emit('modux-command', { command });
+      // A relation armed in the palette is that ArchiMate relation, as drawn — documentation that
+      // relates anything to anything the ArchiMate matrix allows.
+      if (d.rel) {
+        const dir = archiDirection(d.rel, S, T);
+        if (!dir) this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src.label, target: tgt.label }));
+        else this.addArchimateRelation(d.rel, dir === 'forward' ? src : tgt, dir === 'forward' ? tgt : src);
+        this.afterConnect();
+        return;
+      }
+      const agg = S === 'aggregate' ? src : T === 'aggregate' ? tgt : null;
+      const mem = ['entity', 'value-object'].includes(S) ? src : ['entity', 'value-object'].includes(T) ? tgt : null;
       if (S === 'component' && T === 'component') cmd({ kind: 'add-relation', sourceId: src.id, targetId: tgt.id, type: 'CUSTOMER_SUPPLIER' });
-      else if (S === 'aggregate' && T === 'component') cmd({ kind: 'set-aggregate-context', id: src.id, boundedContextId: tgt.id });
-      else if (S === 'component' && T === 'aggregate') cmd({ kind: 'set-aggregate-context', id: tgt.id, boundedContextId: src.id });
+      else if (S === 'scheduler' && (T === 'usecase' || T === 'policy')) {
+        cmd({ kind: 'set-scheduled-trigger-target', id: src.id, targetUseCaseId: tgt.id });
+        this.flash(t('archi.toast.triggers', { source: src.label, target: tgt.label }));
+      }
+      else if (agg && mem) cmd({ kind: mem.kind === 'entity' ? 'set-entity-aggregate' : 'set-value-object-aggregate', id: mem.id, aggregateId: agg.id });
       else {
-        const agg = S === 'aggregate' ? src : T === 'aggregate' ? tgt : null;
-        const mem = ['entity', 'value-object'].includes(S) ? src : ['entity', 'value-object'].includes(T) ? tgt : null;
-        if (agg && mem) cmd({ kind: mem.kind === 'entity' ? 'set-entity-aggregate' : 'set-value-object-aggregate', id: mem.id, aggregateId: agg.id });
-        else this.flash(`No sé conectar «${src.label}» con «${tgt.label}»`);
+        // Everything else means what the editor's gesture vocabulary says it means — the same
+        // rules the classic canvas applies (CRUD API, use case → aggregate, emissions, flows…).
+        // Past modux's own meanings, any ArchiMate relation the matrix allows: what has no meaning
+        // for the generator can still be documented, so any system can be described.
+        const typed = [...viewConnections(this.model!, src, tgt, (c) => this.cmdHere(c, [src.id, tgt.id])), ...connectionOptions(this.gestureHost(), src.id, tgt.id)] as ConnectOption[];
+        const options = typed.length === 1 ? typed : [...typed, ...this.archimateConnectOptions(src, tgt)];
+        if (!options.length) this.flash(t('archi.toast.cannotConnect', { source: src.label, target: tgt.label }), true);
+        else if (options.length === 1) this.applyConnect(options[0], src, tgt);
+        else { this.connectMenu = { x: d.x, y: d.y, src, tgt, options }; return; }
       }
       this.afterConnect();
       return;
     }
     if (d.rel === null) {
       const opts = validRelations(src.kind, tgt.kind);
-      if (!opts.length) { this.flash(`No hay ninguna relación válida entre «${src.label}» y «${tgt.label}»`); this.afterConnect(); return; }
+      if (!opts.length) { this.flash(t('archi.toast.noValidRelation', { source: src.label, target: tgt.label })); this.afterConnect(); return; }
       this.menu = { x: d.x, y: d.y, src, tgt, opts }; // pending pick — reset on pickFromMenu
     } else {
       const dir = canDraw(d.rel, src.kind, tgt.kind);
@@ -828,7 +1232,7 @@ export class ArchiShell extends LitElement {
   private onRejected = (e: Event) => {
     const d = (e as CustomEvent).detail as { sourceId: string; targetId: string; rel: string };
     const src = this.node(d.sourceId), tgt = this.node(d.targetId);
-    this.flash(`«${REL_NOTATION[d.rel]?.label ?? d.rel}» no es válida entre «${src?.label}» y «${tgt?.label}»`);
+    this.flash(t('archi.toast.relationNotValid', { relation: relLabel(d.rel), source: src?.label, target: tgt?.label }));
     this.afterConnect();
   };
   private onConnectEmpty = (e: Event) => {
@@ -839,25 +1243,78 @@ export class ArchiShell extends LitElement {
 
   private addNodeAt(el: ElementTool, x: number, y: number): SceneNode {
     if (this.bound) {
-      const id = `${el.kind}-${Date.now()}`;
-      const name = el.label;
-      const build = BOUND_CREATE[el.kind];
+      // an id becomes a file name: an ArchiMate kind (`am:Node`) mints `node-…`, no colon
+      const id = `${(conceptOfKind(el.kind) ?? el.kind).replace(/([a-z])([A-Z])/g, '$1-$2').toLowerCase()}-${Date.now()}`;
+      // the default name follows the UI language (the user renames it anyway)
+      const name = toolLabel(el);
+      const concept = conceptOfKind(el.kind);
+      const nest = BOUND_NEST[el.kind];
+      // the smallest one: a step inside a decision, not the operation around both
+      const parent = nest && this.scene.nodes.filter((n) => nest.in.includes(n.kind) && (n.kind !== 'operation-step' || holdsSteps(this.model!, n.id)) && Math.abs(x - n.x) <= n.w / 2 + 8 && Math.abs(y - n.y) <= n.h / 2 + 8)
+        .sort((a, b) => a.w * a.h - b.w * b.h)[0];
+      // an API operation cannot wait for its API; an invariant or an operation can
+      if (!parent && nest && !BOUND_CREATE[el.kind]) {
+        this.flash(el.kind === 'api-operation' ? t('archi.toast.dropOperationOnApi') : el.kind === 'workflow-step' ? t('archi.toast.dropStepOnWorkflow') : el.kind === 'query-operation' ? t('archi.toast.dropQueryOnService') : t('archi.toast.dropInside', { element: name }));
+        return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
+      }
+      if (nest && parent) {
+        this.emit('modux-command', { command: nest.add(id, name, parent.id) });
+        const wanted = { x: parent.x, y: parent.y + parent.h / 2 + el.h / 2 + 30, w: el.w, h: el.h };
+        // containers are around it, not in its way
+        let at = nest.inside ? { x, y } : { x: wanted.x, y: freeInColumn(wanted, this.scene.nodes.filter((n) => !n.container), 10) };
+        let w = el.w, members = this.view.members;
+        if (nest.stacked) {
+          const box = members.find((mem) => mem.id === parent.id) ?? parent, top = box.y - box.h / 2;
+          const holds = members.filter((mem) => mem.id !== parent.id && mem.h < box.h && Math.abs(mem.x - box.x) < box.w / 2 && Math.abs(mem.y - box.y) < box.h / 2);
+          const y0 = Math.max(top + 34, ...holds.map((mem) => mem.y + mem.h / 2 + 4)), h = Math.max(box.h, y0 + el.h + 8 - top);
+          w = box.w - 16;
+          at = { x: box.x, y: y0 + el.h / 2 };
+          // its top edge stays where it was, and so for whatever it is inside of; what was below moves down
+          const around = new Map(catalogEntries(this.model!).map((e) => [e.id, e.ownerId]));
+          const grow = (id: string, by: number) => {
+            const grown = members.find((mem) => mem.id === id);
+            if (!grown || by <= 0) return;
+            const bottom = grown.y + grown.h / 2, holder = members.find((mem) => mem.id === around.get(id));
+            const inside = holder && around.has(id) && Math.abs(grown.x - holder.x) < holder.w / 2 && Math.abs(grown.y - holder.y) < holder.h / 2 && BOUND_NEST[this.catalogById().get(id)?.kind ?? '']?.stacked;
+            members = members.map((mem) => (mem.id === id ? { ...mem, h: mem.h + by, y: mem.y + by / 2 }
+              : inside && mem.id !== holder.id && mem.y - mem.h / 2 >= bottom - 1 && mem.y < holder.y + holder.h / 2 && Math.abs(mem.x - holder.x) < holder.w / 2 ? { ...mem, y: mem.y + by } : mem));
+            if (inside) grow(holder.id, by);
+          };
+          grow(parent.id, h - box.h);
+        }
+        this.view = { members: [...members, { id, ...at, w, h: el.h }] };
+        this.emit('view-changed', { view: this.view });
+        this.pendingKinds.set(id, el.kind);
+        this.select(id);
+        return { id, label: name, kind: el.kind, symbol: el.kind, ...at, w, h: el.h } as SceneNode;
+      }
+      const inContext = BOUND_CREATE_IN_CONTEXT[el.kind];
+      const owner = inContext ? this.contextAt(x, y) : undefined;
+      if (inContext && !owner) {
+        this.flash(t('archi.toast.needsContext', { element: toolLabel(el) }));
+        return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
+      }
+      const build: ((bid: string, bname: string) => Record<string, unknown>) | undefined = inContext
+        ? (bid, bname) => inContext(bid, bname, owner!.id)
+        : BOUND_CREATE[el.kind]
+        ?? (concept ? (bid: string, bname: string) => ({ kind: 'add-archimate-element', id: bid, name: bname, concept }) : undefined);
       if (build) {
         this.emit('modux-command', { command: build(id, name) });
         this.view = { members: [...this.view.members, { id, x, y, w: el.w, h: el.h }] };
         this.emit('view-changed', { view: this.view });
         this.pendingKinds.set(id, el.kind);
-        this.adoptIntoContext(id, x, y);
+        // just minted: not in the projected model yet, so name it by what was dropped
+        this.adoptIntoContext(id, x, y, name);
         this.select(id);
       } else {
-        this.flash(`«${el.label}» necesita un contenedor o aún no se puede crear suelto`);
+        this.flash(t('archi.toast.cannotCreateStandalone', { element: toolLabel(el) }));
       }
       return { id, label: name, kind: el.kind, symbol: el.kind, x, y, w: el.w, h: el.h } as SceneNode;
     }
     const lay = LAYER[el.layer];
     const isGroup = el.kind === 'group';
     const n: SceneNode = {
-      id: `${el.kind}-${++this.seq}`, label: el.label, kind: el.kind, symbol: ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
+      id: `${el.kind}-${++this.seq}`, label: toolLabel(el), kind: el.kind, symbol: ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
       x, y, w: el.w, h: el.h,
       fill: el.kind === 'note' ? '#FEF9C3' : isGroup ? '#F8FAFC' : lay.fill, stroke: lay.stroke,
       ...(el.container ? { container: true, collapsible: true } : {}),
@@ -869,9 +1326,9 @@ export class ArchiShell extends LitElement {
   }
 
   private addEdge(rel: string, a: SceneNode, b: SceneNode) {
-    if (this.bound) return; // SPIKE: edición de relaciones aún no cableada al modelo
+    if (this.bound) return; // SPIKE: relation editing is not wired to the model yet
     const note = REL_NOTATION[rel] ?? {};
-    const edge = { id: `edge-${++this.seq}`, sourceId: a.id, targetId: b.id, kind: rel, ...note } as SceneEdge;
+    const edge = { id: `edge-${++this.seq}`, sourceId: a.id, targetId: b.id, kind: rel, label: relLabel(rel), ...note } as SceneEdge;
     this.scene = { ...this.scene, edges: [...this.scene.edges, edge] };
   }
 
@@ -931,20 +1388,42 @@ export class ArchiShell extends LitElement {
       const items = entries.filter((e) => kindLayer(e.kind) === fk).sort((a, b) => a.label.localeCompare(b.label));
       if (!items.length) return nothing;
       const shown = items.filter((e) => here.has(e.id)).length;
-      return this.folder(fk, LAYER[fk].name, items.map((e) => this.catalogRow(e, here.has(e.id))), `${shown}/${items.length}`);
-    })}${this.renderTreeRelations(q)}`;
+      return this.folder(fk, layerName(fk), items.map((e) => this.catalogRow(e, here.has(e.id))), `${shown}/${items.length}`);
+    })}${this.renderOtherElements(q)}${this.renderTreeRelations(q)}`;
   }
+  /** What the model has and no view draws (mappings, rules, scenarios, projects…), by type. */
+  private renderOtherElements(q: string) {
+    if (!this.store) return nothing;
+    const drawn = this.catalogById();
+    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations'
+      && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
+    if (!others.length) return nothing;
+    return this.folder('others', t('archi.tree.others'), others.map((x) => html`
+      <div class="row child ${this.selectedId === x.id ? 'sel' : ''}" data-id=${x.id} title=${x.name} @click=${() => this.select(x.id)}>
+        <span class="twisty"></span><span class="lbl">${x.name}</span><span class="kindtag">${typeLabel(x.def)}</span></div>`), others.length);
+  }
+  /** Creates an element of any type of the model, also the ones the palette does not have. */
+  private createAny = (e: Event) => {
+    const select = e.target as HTMLSelectElement, type = select.value;
+    select.value = '';
+    if (!type) return;
+    const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
+    this.cmd({ kind: 'add-element', type, id, name });
+    this.treeQuery = '';
+    this.tab = 'all';
+    this.select(id);
+  };
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {
     const sw = LAYER[kindLayer(e.kind)];
-    const sel = inView && (this.selectedIds.includes(e.id) || this.selectedId === e.id);
-    return html`<div class="row child ${inView ? '' : 'absent'} ${sel ? 'sel' : ''}"
-         title=${inView ? e.label : `${e.label} — arrastra al lienzo (o doble click) para añadirlo a la vista`}
+    const sel = this.selectedIds.includes(e.id) || this.selectedId === e.id;
+    return html`<div class="row child ${inView ? '' : 'absent'} ${sel ? 'sel' : ''}" data-id=${e.id}
+         title=${inView ? e.label : t('archi.tree.addToViewHint', { name: e.label })}
          @pointerdown=${(ev: PointerEvent) => this.beginCatalogDrag(e, inView, ev)}
          @dblclick=${() => { if (!inView) this.addCatalogMember(e); }}>
       <span class="twisty"></span>
       <span class="swatch" style="background:${sw.fill};border-color:${sw.stroke}"></span>
-      <span class="lbl">${e.label}</span><span class="kindtag">${CATALOG_KIND_LABEL[e.kind] ?? e.kind}</span>
-      ${inView ? nothing : html`<span class="add">＋</span>`}</div>`;
+      <span class="lbl">${e.label}</span><span class="kindtag">${catalogKindLabel(e.kind)}</span>
+      ${inView ? nothing : html`<span class="add">+</span>`}</div>`;
   }
   /** Pointer-based, like the palette drag — native DnD hangs inside JCEF. */
   private beginCatalogDrag(entry: CatalogEntry, inView: boolean, e: PointerEvent) {
@@ -967,7 +1446,10 @@ export class ArchiShell extends LitElement {
     window.removeEventListener('pointermove', this.onCatalogDragMove);
     window.removeEventListener('pointerup', this.onCatalogDragUp);
     const d = this._catalogDrag; this._catalogDrag = null;
-    if (!d?.moved) return;                                   // a tap on an absent row does nothing
+    if (!d) return;
+    // A tap on an absent row selects it — the properties panel then shows THAT element. Doing
+    // nothing left the previous selection in the panel, and typing renamed the wrong thing.
+    if (!d.moved) { this.select(d.entry.id); return; }
     const c = this.canvasEl; if (!c) return;
     const r = c.getBoundingClientRect();
     if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) return;
@@ -1007,7 +1489,7 @@ export class ArchiShell extends LitElement {
           .filter((n) => !q || n.label.toLowerCase().includes(q))
           .sort((a, b) => a.label.localeCompare(b.label));
         if (!nodes.length) return nothing;
-        return this.folder(fk, LAYER[fk].name, nodes.map((n) => this.treeRow(n)), nodes.length);
+        return this.folder(fk, layerName(fk), nodes.map((n) => this.treeRow(n)), nodes.length);
       })}
       ${this.renderTreeRelations(q)}`;
   }
@@ -1016,13 +1498,13 @@ export class ArchiShell extends LitElement {
     const edges = this.scene.edges
       .map((e) => ({ e, s: this.node(e.sourceId), t: this.node(e.targetId) }))
       .filter(({ s, t }) => s && t)
-      .map(({ e, s, t }) => ({ e, text: `${s!.label} — ${REL_NOTATION[e.kind]?.label ?? e.kind} → ${t!.label}` }))
+      .map(({ e, s, t: tgt }) => ({ e, text: `${s!.label} — ${relLabel(e.kind)} → ${tgt!.label}` }))
       .filter(({ text }) => !q || text.toLowerCase().includes(q));
     if (q && !edges.length) return nothing;
     const rows = edges.map(({ e, text }) => html`<div class="row child ${this.selectedId === e.id ? 'sel' : ''}"
         @click=${() => { this.selectedId = e.id; this.selectedIds = []; }}>
       <span class="twisty"></span><span class="rel-ic">╱</span><span class="lbl">${text}</span></div>`);
-    return this.folder('rel', 'Relaciones', rows, edges.length);
+    return this.folder('rel', t('archi.tree.relations'), rows, edges.length);
   }
 
   // ---- palette -------------------------------------------------------------
@@ -1052,7 +1534,8 @@ export class ArchiShell extends LitElement {
   }
   /** A collapsible palette section (click the header to fold), like Archi's palette. */
   private palGroup(key: string, label: string, body: unknown, extra = '') {
-    const collapsed = this.collapsed.has('pal:' + key);
+    // a search looks inside the folded groups too
+    const collapsed = !this.paletteQuery.trim() && this.collapsed.has('pal:' + key);
     return html`
       <div class="pgroup pfold" @click=${() => this.toggle('pal:' + key)}>
         <span class="ptw">${collapsed ? '▶' : '▼'}</span>${label}${extra ? html`<span class="pnote">${extra}</span>` : nothing}
@@ -1064,8 +1547,9 @@ export class ArchiShell extends LitElement {
     // Pointer-based drag, NOT the HTML5 draggable API: native drag-and-drop hangs inside JCEF
     // (the drag grabs the pointer and never releases, freezing the view). A tap arms the place
     // tool (click-on-canvas to drop); a real drag drops the element where the pointer is released.
-    return html`<div class="pitem ${on ? 'on' : ''}" title=${el.label}
-      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${el.label}</span></div>`;
+    const label = toolLabel(el);
+    return html`<div class="pitem ${on ? 'on' : ''}" title=${label}
+      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span></div>`;
   }
   private beginPaletteDrag(el: ElementTool, e: PointerEvent) {
     if (e.button !== 0) return;
@@ -1093,40 +1577,67 @@ export class ArchiShell extends LitElement {
     const n = this.addNodeAt(d.el, snapValue(p.x), snapValue(p.y));
     if (!this.bound) this.maybeNest(n.id);
   };
+  /** What the palette offers to build with: over a real model, only what can actually be created on its own. */
+  private paletteTools(): ElementTool[] {
+    return ELEMENT_TOOLS.filter((el) => !conceptOfKind(el.kind)
+      && (!this.bound || !!BOUND_NEST[el.kind] || !!BOUND_CREATE[el.kind] || !!BOUND_CREATE_IN_CONTEXT[el.kind]));
+  }
   private renderPalette() {
     const magicOn = this.tool.kind === 'connect' && this.tool.rel === null;
+    const q = plain(this.paletteQuery.trim());
+    // by its name or its group's: «dominio» lists the whole domain
+    const matches = (label: string, group: string) => plain(label).includes(q) || plain(group).includes(q);
+    const relGroup = t('archi.palette.relations'), extrasGroup = t(PALETTE_GROUP_KEY.extras);
+    const rels = REL_TYPES.filter((rel) => matches(relLabel(rel), relGroup));
+    const elements = (tools: ElementTool[], group: string) => tools.filter((el) => matches(toolLabel(el), group));
+    const groupsOf = (gs: readonly (typeof ELEMENT_GROUPS)[number][], tools: ElementTool[]) => gs.map((g) => ({ g, label: t(PALETTE_GROUP_KEY[g]) }))
+      .map(({ g, label }) => ({ g, label, items: elements(tools.filter((el) => el.group === g), label) }))
+      .filter((x) => x.items.length);
+    const build = groupsOf(BUILD_GROUPS, this.paletteTools());
+    const isCommon = (el: ElementTool) => COMMON_CONCEPTS.has(conceptOfKind(el.kind) ?? '');
+    const common = elements([...EXTRA_TOOLS, ...ELEMENT_TOOLS.filter(isCommon)], extrasGroup);
+    // a search lists each concept once: the usual ones are already above
+    const documents = groupsOf(DOCUMENT_GROUPS, ELEMENT_TOOLS.filter((el) => !q || !common.includes(el)));
+    if (q && !rels.length && !build.length && !common.length && !documents.length)
+      return html`<div class="pempty">${t('archi.palette.noMatches', { query: this.paletteQuery.trim() })}</div>`;
     return html`
-      <div class="pgroup">Herramientas</div>
+      ${q ? nothing : html`
+      <div class="pgroup">${t('archi.palette.tools')}</div>
       <div class="pgrid">
-        <div class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">Seleccionar</span></div>
-        <div class="pitem ${magicOn ? 'on' : ''}" @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel: null }, e)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">Conector mágico ✦</span></div>
-      </div>
+        <div class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">${t('archi.tool.select')}</span></div>
+        <div class="pitem ${magicOn ? 'on' : ''}" @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel: null }, e)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">${t('archi.tool.magicConnector')}</span></div>
+      </div>`}
 
-      ${this.palGroup('rel', 'Relaciones', REL_TYPES.map((rel) => {
+      ${rels.length ? this.palGroup('rel', relGroup, rels.map((rel) => {
         const on = this.tool.kind === 'connect' && this.tool.rel === rel;
-        return html`<div class="pitem ${on ? 'on' : ''}" title=${REL_NOTATION[rel]?.label ?? rel} @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel }, e)}>${this.relPreview(rel)}<span class="lbl">${REL_NOTATION[rel]?.label ?? rel}</span></div>`;
-      }))}
+        const label = relLabel(rel);
+        return html`<div class="pitem ${on ? 'on' : ''}" title=${label} @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel }, e)}>${this.relPreview(rel)}<span class="lbl">${label}</span></div>`;
+      })) : nothing}
 
-      ${ELEMENT_GROUPS.map((g, i) => {
-        const items = ELEMENT_TOOLS.filter((el) => el.group === g);
-        return items.length ? this.palGroup('el:' + g, g, items.map((el) => this.elItem(el)), i === 0 ? 'Shift = fija' : '') : nothing;
-      })}
+      ${build.length ? html`<div class="pband" title=${t('archi.palette.buildHint')}>${t('archi.palette.build')}</div>` : nothing}
+      ${build.map(({ g, label, items }, i) =>
+        this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)), i === 0 && !q ? t('archi.palette.stickyHint') : ''))}
 
-      ${this.palGroup('extras', 'Extras', EXTRA_TOOLS.map((el) => this.elItem(el)))}
+      ${common.length || documents.length || !q ? html`<div class="pband" title=${t('archi.palette.documentHint')}>${t('archi.palette.document')}</div>` : nothing}
+      ${common.length ? html`<div class="pgrid">${common.map((el) => this.elItem(el))}</div>` : nothing}
+      ${q ? nothing : html`<div class="pgroup pfold" @click=${() => (this.allArchimate = !this.allArchimate)}>
+        <span class="ptw">${this.allArchimate ? '▼' : '▶'}</span>${t('archi.palette.allArchimate')}
+      </div>`}
+      ${q || this.allArchimate ? documents.map(({ g, label, items }) => this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)))) : nothing}
     `;
   }
 
   // ---- properties ----------------------------------------------------------
   /** SPIKE: properties bound to the real model (aggregates view). */
   /**
-   * The «Tipo» field: read-only, or — for the closed list of convertible types — a picker of what
+   * The Type field: read-only, or — for the closed list of convertible types — a picker of what
    * it can become. The model refuses (and says why) when something still points at the element.
    */
   private typeField(id: string, fallback: string) {
     const entry = this.catalogById().get(id);
     const from = entry ? retypeKey(entry) : undefined;
     const targets = from ? retypeTargets(from) : [];
-    if (!from || !targets.length) return html`<label>Tipo</label><div class="ro">${fallback}</div>`;
+    if (!from || !targets.length) return html`<label>${t('archi.props.type')}</label><div class="ro">${fallback}</div>`;
     const change = (e: Event) => {
       const select = e.target as HTMLSelectElement, to = select.value;
       // Show the CURRENT type until the model says otherwise: a refused change (banner) leaves it as
@@ -1134,8 +1645,8 @@ export class ArchiShell extends LitElement {
       select.value = from;
       if (to !== from) this.emit('modux-command', { command: { kind: 'change-element-type', id, from, to } });
     };
-    return html`<label>Tipo</label>
-      <select .value=${from} @change=${change} title="Cambiar el tipo conserva id, nombre y lo común; se bloquea si algo lo referencia">
+    return html`<label>${t('archi.props.type')}</label>
+      <select .value=${from} @change=${change} title=${t('archi.props.changeTypeHint')}>
         ${/* fixed family order: options must not be reordered in place, or the select's value
             (set before its children update) would end up on the wrong one after a change */ ''}
         ${Object.keys(RETYPES).filter((k) => k === from || targets.includes(k))
@@ -1143,33 +1654,181 @@ export class ArchiShell extends LitElement {
       </select>`;
   }
 
+  /** Bound mode: the description of the selected element, edited in the model. */
+  private describeField(id: string) {
+    const entry = this.catalogById().get(id);
+    const type = entry?.renameType;
+    if (!type) return nothing;
+    const set = (e: Event) => this.emit('modux-command', { command: {
+      kind: 'set-element-description', type, id, description: (e.target as HTMLTextAreaElement).value } });
+    return html`<label>${t('archi.props.description')}</label>
+      <textarea placeholder=${t('archi.props.descriptionPlaceholder')} .value=${this.model?.descriptions?.[id] ?? ''} @change=${set}></textarea>`;
+  }
+  private cmd(command: unknown) { this.emit('modux-command', { command }); }
+  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id) }; }
+  /** A command that may bring a page to life: it joins the view, under what it was made from. */
+  private cmdHere(c: ModuxCommand, near: string[]) {
+    this.cmd(c);
+    const by = this.view.members.filter((x) => near.includes(x.id));
+    if (c.kind !== 'create-ui-page' || !by.length || this.view.members.some((x) => x.id === c.id)) return;
+    const x = by.reduce((sum, b) => sum + b.x + (b.w ?? ARCHI_W) / 2, 0) / by.length - ARCHI_W / 2;
+    const y = Math.max(...by.map((b) => b.y + (b.h ?? ARCHI_H))) + ARCHI_H;
+    this.view = { members: [...this.view.members, { id: c.id, x: Math.round(x), y, w: ARCHI_W, h: ARCHI_H }] };
+    this.emit('view-changed', { view: this.view });
+  }
+  private renderFields(modelId: string) { return fieldsPanel(this.propsHost(), modelId); }
+  /** Named rules of an aggregate; their code goes in its Invariants hook (custom module). */
+  private renderInvariants(aggregateId: string, invariants: { id: string; name: string }[]) {
+    const nameIt = () => {
+      const input = this.renderRoot.querySelector('#new-invariant') as HTMLInputElement | null;
+      const name = input?.value.trim(); if (!input || !name) return;
+      this.cmd({ kind: 'add-invariant', ownerId: aggregateId, id: `inv-${Date.now()}`, name });
+      input.value = '';
+    };
+    return html`<div class="sec"><span>${t('archi.props.invariants')}</span></div>
+      ${invariants.map((i) => html`<div class="rowx" style="grid-template-columns:1fr auto"><div class="ro">${i.name}</div>
+        <button title=${t('archi.props.removeInvariant')} @click=${() => this.cmd({ kind: 'remove-invariant', id: i.id })}>✕</button></div>`)}
+      <div class="rowx" style="grid-template-columns:1fr auto"><input id="new-invariant" placeholder=${t('archi.props.newInvariantPlaceholder')} @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') nameIt(); }} />
+        <button @click=${nameIt}>+</button></div>`;
+  }
+  /** What an aggregate can do: named operations whose body is a hook in the custom module. */
+  private renderOperations(aggregateId: string, operations: { id: string; name: string; intent?: string }[]) {
+    const add = () => {
+      const input = this.renderRoot.querySelector('#new-operation') as HTMLInputElement | null;
+      const name = input?.value.trim(); if (!input || !name) return;
+      this.cmd({ kind: 'add-operation', aggregateId, id: `op-${Date.now()}`, name });
+      input.value = '';
+    };
+    return html`<div class="sec"><span>${t('archi.props.operations')}</span></div>
+      ${operations.map((o) => html`<div class="rowx" style="grid-template-columns:1fr auto">
+        <input .value=${o.name} @change=${(e: Event) => this.cmd({ kind: 'rename-element', type: 'operation', id: o.id, name: (e.target as HTMLInputElement).value })} />
+        <button title=${t('archi.props.removeOperation')} @click=${() => this.cmd({ kind: 'remove-operation', id: o.id })}>✕</button>
+        <textarea placeholder=${t('archi.props.operationIntentPlaceholder')} .value=${o.intent ?? ''}
+          @change=${(e: Event) => this.cmd({ kind: 'set-operation-intent', id: o.id, intent: (e.target as HTMLTextAreaElement).value })}></textarea></div>`)}
+      <div class="rowx" style="grid-template-columns:1fr auto"><input id="new-operation" placeholder=${t('archi.props.newOperationPlaceholder')} @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') add(); }} />
+        <button @click=${add}>+</button></div>`;
+  }
+  /** A use case's contract and pipeline: what it takes, what it returns, what it does. */
+  private renderUseCaseContract(id: string) {
+    const m = this.model!;
+    const uc = [...m.boundedContexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => u.id === id);
+    if (!uc) return nothing;
+    const models = m.models ?? [];
+    const pick = (key: 'inputModelId' | 'outputModelId', current: string | undefined, suffix: string, label: string) => html`
+      <label>${label}</label>
+      <span class="colorrow"><select style="flex:1" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, [key]: (e.target as HTMLSelectElement).value || null })}>
+        <option value="" ?selected=${!current}>${t('archi.props.none')}</option>
+        ${models.map((x) => html`<option value=${x.id} ?selected=${x.id === current}>${x.name}</option>`)}
+      </select>
+      ${current
+        ? html`<button class="addprop" style="margin:0" title=${t('archi.useCase.editFields')} @click=${() => this.select(current)}>${t('archi.props.fields')}</button>`
+        : html`<button class="addprop" style="margin:0" title=${t('archi.useCase.createModelHint')} @click=${() => {
+            const modelId = `model-${id}-${suffix}`;
+            this.cmd({ kind: 'add-model', id: modelId, name: `${uc.name}${suffix === 'in' ? 'Input' : 'Result'}` });
+            this.cmd({ kind: 'set-use-case-contract', id, [key]: modelId });
+            this.select(modelId);
+          }}>${t('archi.useCase.create')}</button>`}</span>`;
+    const steps = uc.steps ?? [];
+    // the default step name is model content: it is persisted, so it is not translated
+    return html`${pick('inputModelId', uc.inputModelId, 'in', t('archi.useCase.input'))}${pick('outputModelId', uc.outputModelId, 'out', t('archi.useCase.result'))}
+      <label>REST</label>
+      <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
+      <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
+      ${steps.map((st, i) => html`<div class="rowx step">
+        <div class="ro">${st.name ?? st.id}<span class="kind">${st.type ?? ''}</span></div>
+        <button title=${t('archi.useCase.moveStepUp')} ?disabled=${i === 0} @click=${() => this.cmd({ kind: 'move-use-case-step', useCaseId: id, stepId: st.id, delta: -1 })}>↑</button>
+        <button title=${t('archi.useCase.moveStepDown')} ?disabled=${i === steps.length - 1} @click=${() => this.cmd({ kind: 'move-use-case-step', useCaseId: id, stepId: st.id, delta: 1 })}>↓</button>
+        <button title=${t('archi.useCase.removeStep')} @click=${() => this.cmd({ kind: 'remove-use-case-step', useCaseId: id, id: st.id })}>✕</button>
+        ${st.type === 'Custom' ? html`<textarea placeholder=${t('archi.useCase.stepIntentPlaceholder')} .value=${st.intent ?? ''}
+          @change=${(e: Event) => this.cmd({ kind: 'set-use-case-step-intent', useCaseId: id, stepId: st.id, intent: (e.target as HTMLTextAreaElement).value })}></textarea>` : nothing}
+        ${st.aggregateId ? html`<input data-step-as=${st.id} style="grid-column:1/-1" title=${t('archi.step.as')} placeholder=${`${t('archi.step.as')}: ${t('archi.step.asPlaceholder')}`} .value=${st.as ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+          @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'useCases', id, path: ['steps', st.id, 'as'], value: (e.target as HTMLInputElement).value.trim() || undefined })} />` : nothing}
+      </div>`)}
+      ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}
+      ${resultMapping(this.propsHost(), uc)}
+      ${scenariosPanel(this.propsHost(), uc)}`;
+  }
+  /** Bound mode, Appearance: the fill this view gives the element (presentation only). */
+  private renderBoundAppearance(id: string | null) {
+    const mem = id ? this.view.members.find((m) => m.id === id) : undefined;
+    const entry = id ? this.catalogById().get(id) : undefined;
+    if (!mem || !entry) return html`<div class="empty">${t('archi.props.selectViewElement')}</div>`;
+    const layerKey = kindLayer(entry.kind);
+    const layer = LAYER[layerKey];
+    const fill = mem.fill ?? layer.fill;
+    return html`<div class="form">
+      <label>${t('archi.props.fill')}</label>
+      <span class="colorrow"><input type="color" .value=${fill} @input=${(e: Event) => this.setFill((e.target as HTMLInputElement).value)} /><span class="ro">${fill}</span></span>
+      ${mem.fill ? html`<label></label><button class="addprop" @click=${() => this.resetFill(mem.id)}>${t('archi.props.resetFill')}</button>` : nothing}
+      <label>${t('archi.props.border')}</label><div class="ro">${t('archi.props.archimateStroke')}</div>
+      <label>${t('archi.props.layer')}</label><div class="ro">${layerName(layerKey)}</div>
+      <label></label><div class="ro">${t('archi.props.fillIsViewOnly')}</div></div>`;
+  }
+  private resetFill(id: string) {
+    this.view = { members: this.view.members.map((m) => { if (m.id !== id) return m; const { fill: _f, ...rest } = m; return rest; }) };
+    this.emit('view-changed', { view: this.view });
+  }
+  private stored(id: string): Located | undefined { return this.store ? locate(this.store, id) : undefined; }
+  private renderAllFields() {
+    const id = this.selectedId!;
+    // an element created on its own that only exists inside another (an invariant, an operation)
+    if (!this.stored(id)) return html`<div class="empty">${t('archi.all.attachFirst')}</div>`;
+    return html`<modux-all-fields .store=${this.store} .model=${this.model} .elementId=${id}
+      @element-chosen=${(e: CustomEvent) => this.select(e.detail.id)}></modux-all-fields>`;
+  }
+  /** Where the selected element is: the views that show it, who names it and what it names. */
+  private renderAnalysis() {
+    const id = this.selectedId;
+    if (!id) return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
+    const { usedBy, uses } = whereUsed(this.store!, id);
+    // the open one, as it is now: what was just drawn may not be on disk yet
+    const shown = this.views?.filter((v) => (v.viewId === this.viewId ? this.view.members.some((x) => x.id === id) : v.memberIds.includes(id)));
+    const list = (title: MessageKey, items: unknown[]) => html`<h4>${t(title)} <span class="ro">${items.length}</span></h4>
+      ${items.length ? items : html`<div class="ro">${t('archi.analysis.none')}</div>`}`;
+    const use = (u: Use) => html`<button class="use" title=${u.id} @click=${() => this.select(u.id)}>
+      <b>${u.name}</b>${u.piece ? ` › ${u.piece}` : ''} <span class="ro">${typeLabel(rootDef(u.type) ?? u.type)} · ${fieldLabel(u.field)}</span></button>`;
+    return html`<div class="analysis">
+      ${shown ? list('archi.analysis.views', shown.map((v) => html`<button class="use" title=${v.path} @click=${() => this.emit('view-chosen', { path: v.path })}><b>${v.name}</b></button>`)) : nothing}
+      ${list('archi.analysis.usedBy', usedBy.map(use))}
+      ${list('archi.analysis.uses', uses.map(use))}</div>`;
+  }
+  private openTab(tab: typeof this.tab) {
+    this.tab = tab;
+    if (tab === 'analysis') void this.loadViews?.().then((views) => { this.views = views; }, () => { this.views = null; });
+  }
   private renderBoundProps() {
+    if (this.tab === 'appearance') return this.renderBoundAppearance(this.selectedId);
+    if (this.tab === 'all' && this.store) return this.renderAllFields();
+    if (this.tab === 'analysis' && this.store) return this.renderAnalysis();
     const m = this.model!, id = this.selectedId;
     const rename = (e: Event) => this.rename((e.target as HTMLInputElement).value);
     const bc = m.boundedContexts.find((x) => x.id === id);
     if (bc) {
       const aggs = (m.aggregates ?? []).filter((a) => a.boundedContextId === bc.id).length;
       return html`<div class="form">
-        <label>Nombre</label><input .value=${bc.name} @input=${rename} />
-        <label>Tipo</label><div class="ro">Bounded context</div>
-        <label>Subdominio</label><div class="ro">${bc.subdomainType}</div>
-        <label>Agregados</label><div class="ro">${aggs}</div></div>`;
+        <label>${t('archi.props.name')}</label><input .value=${bc.name} @input=${rename} />
+        <label>${t('archi.props.type')}</label><div class="ro">${t('archi.props.boundedContext')}</div>
+        <label>${t('archi.props.subdomain')}</label><div class="ro">${bc.subdomainType}</div>
+        <label>${t('archi.props.aggregates')}</label><div class="ro">${aggs}</div>
+        ${this.describeField(bc.id)}</div>`;
     }
     const agg = (m.aggregates ?? []).find((a) => a.id === id);
     if (agg) {
       const ents = (m.entities ?? []).filter((x) => x.aggregateId === agg.id).length;
       const vos = (m.valueObjects ?? []).filter((x) => x.aggregateId === agg.id).length;
-      const invs = (agg.invariants ?? []).length;
       return html`<div class="form">
-        <label>Nombre</label><input .value=${agg.name} @input=${rename} />
-        ${this.typeField(agg.id, 'Agregado')}
-        <label>Contexto</label>
+        <label>${t('archi.props.name')}</label><input .value=${agg.name} @input=${rename} />
+        ${this.typeField(agg.id, catalogKindLabel('aggregate'))}
+        <label>${t('archi.props.context')}</label>
         <select .value=${agg.boundedContextId ?? ''} @change=${(e: Event) => this.emit('modux-command', { command: { kind: 'set-aggregate-context', id: agg.id, boundedContextId: (e.target as HTMLSelectElement).value } })}>
           ${m.boundedContexts.map((bc) => html`<option value=${bc.id}>${bc.name}</option>`)}
         </select>
-        <label>Entidades</label><div class="ro">${ents}</div>
-        <label>Value objects</label><div class="ro">${vos}</div>
-        <label>Invariantes</label><div class="ro">${invs}</div></div>`;
+        <label>${t('archi.props.entities')}</label><div class="ro">${ents}</div>
+        <label>${t('archi.props.valueObjects')}</label><div class="ro">${vos}</div>
+        ${this.describeField(agg.id)}
+        ${agg.modelId ? this.renderFields(agg.modelId) : nothing}
+        ${this.renderInvariants(agg.id, agg.invariants ?? [])}
+        ${this.renderOperations(agg.id, agg.operations ?? [])}</div>`;
     }
     const ent = (m.entities ?? []).find((x) => x.id === id);
     const vo = (m.valueObjects ?? []).find((x) => x.id === id);
@@ -1177,12 +1836,13 @@ export class ArchiShell extends LitElement {
     if (mem) {
       const cmdKind = ent ? 'set-entity-aggregate' : 'set-value-object-aggregate';
       return html`<div class="form">
-        <label>Nombre</label><input .value=${mem.name} @input=${rename} />
-        ${this.typeField(mem.id, ent ? 'Entidad' : 'Value object')}
-        <label>Agregado</label>
+        <label>${t('archi.props.name')}</label><input .value=${mem.name} @input=${rename} />
+        ${this.typeField(mem.id, catalogKindLabel(ent ? 'entity' : 'value-object'))}
+        <label>${t('archi.props.aggregate')}</label>
         <select .value=${mem.aggregateId ?? ''} @change=${(e: Event) => this.emit('modux-command', { command: { kind: cmdKind, id: mem.id, aggregateId: (e.target as HTMLSelectElement).value } })}>
           ${(m.aggregates ?? []).map((a) => html`<option value=${a.id}>${a.name}</option>`)}
-        </select></div>`;
+        </select>
+        ${this.describeField(mem.id)}</div>`;
     }
     // Everything else in the catalog: its name, what it is and — when it can belong to one — its context.
     const entry = id ? this.catalogById().get(id) : undefined;
@@ -1190,17 +1850,34 @@ export class ArchiShell extends LitElement {
       const setContext = (e: Event) => this.emit('modux-command', { command: {
         kind: 'set-element-context', type: entry.contextType, id: entry.id,
         boundedContextId: (e.target as HTMLSelectElement).value || undefined } });
+      const trigger = entry.kind === 'scheduler'
+        ? m.boundedContexts.flatMap((c) => c.scheduledTriggers ?? []).find((t) => t.id === entry.id) : undefined;
+      const setCron = (e: Event) => this.emit('modux-command', { command: {
+        kind: 'set-scheduled-trigger-cron', id: entry.id, cronExpression: (e.target as HTMLInputElement).value } });
       return html`<div class="form">
-        <label>Nombre</label><input .value=${entry.label} @input=${rename} />
-        ${this.typeField(entry.id, CATALOG_KIND_LABEL[entry.kind] ?? entry.kind)}
-        ${entry.contextType ? html`<label>Contexto</label>
+        <label>${t('archi.props.name')}</label><input .value=${entry.label} @input=${rename} />
+        ${this.typeField(entry.id, catalogKindLabel(entry.kind))}
+        ${conceptOfKind(entry.kind) || ['note', 'area'].includes(entry.kind) || generatesNothing(entry.kind, entry.renameType) ? html`<label></label><div class="hintx" style="grid-column:2">${t('archi.props.documentsOnly')}</div>` : nothing}
+        ${entry.kind === 'scheduler' ? html`<label>${t('archi.props.cron')}</label>
+          <input title=${t('archi.props.cronHint')} .value=${trigger?.cronExpression ?? ''} @change=${setCron} />
+          <label>${t('archi.props.triggers')}</label><div class="ro">${m.boundedContexts.flatMap((c) => c.useCases ?? []).find((u) => u.id === trigger?.useCaseId)?.name ?? t('archi.props.triggersNone')}</div>` : nothing}
+        ${entry.contextType ? html`<label>${t('archi.props.context')}</label>
           <select .value=${entry.ownerId ?? ''} @change=${setContext}>
-            <option value="">— sin contexto —</option>
+            <option value="">${t('archi.props.noContext')}</option>
             ${m.boundedContexts.map((c) => html`<option value=${c.id} ?selected=${c.id === entry.ownerId}>${c.name}</option>`)}
           </select>` : nothing}
+        ${this.describeField(entry.id)}
+        ${entry.kind === 'deployment' ? html`<label>${t('archi.props.port')}</label>
+          <input type="number" min="1" max="65535" placeholder="8080" .value=${String(m.services?.find((x) => x.id === entry.id)?.port ?? '')}
+            @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
+        ${specificProps(this.propsHost(), entry.kind, entry.id)}
+        ${entry.kind === 'usecase' || entry.kind === 'policy' ? this.renderUseCaseContract(entry.id) : nothing}
       </div>`;
     }
-    return html`<div class="empty">Selecciona un elemento del modelo.</div>`;
+    if (id?.startsWith('mapping:')) return html`<div class="form">${mappingPanel(this.propsHost(), id.slice(8))}</div>`;
+    // no panel of its own: everything it has
+    if (id && this.stored(id)) return this.renderAllFields();
+    return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;
   }
 
   private renderProps() {
@@ -1209,49 +1886,102 @@ export class ArchiShell extends LitElement {
     if (!n) {
       const edge = this.selectedEdge();
       if (edge) return this.renderEdgeProps(edge);
-      return html`<div class="empty">Selecciona un elemento en el árbol o el lienzo.</div>`;
+      return html`<div class="empty">${t('archi.props.selectTreeOrCanvasElement')}</div>`;
     }
-    const layer = LAYER[kindLayer(n.kind)];
+    const layer = layerName(kindLayer(n.kind));
     const m = this.metaOf(n.id);
     if (this.tab === 'appearance')
       return html`<div class="form">
-        <label>Relleno</label>
+        <label>${t('archi.props.fill')}</label>
         <span class="colorrow"><input type="color" .value=${n.fill ?? '#ffffff'} @input=${(e: Event) => this.setFill((e.target as HTMLInputElement).value)} /><span class="ro">${n.fill}</span></span>
-        <label>Borde</label><div class="ro">#5C5C5C (notación ArchiMate)</div>
-        <label>Capa</label><div class="ro">${layer.name}</div></div>`;
+        <label>${t('archi.props.border')}</label><div class="ro">${t('archi.props.archimateStroke')}</div>
+        <label>${t('archi.props.layer')}</label><div class="ro">${layer}</div></div>`;
     if (this.tab === 'properties') return this.renderPropsTable();
     return html`<div class="form">
-      <label>Nombre</label><input .value=${n.label} @input=${(e: Event) => this.rename((e.target as HTMLInputElement).value)} />
-      <label>Tipo</label><div class="ro">${n.kind}</div>
-      <label>Capa</label><div class="ro">${layer.name}</div>
-      <label>Documentación</label><textarea placeholder="Descripción del elemento…" .value=${m.doc} @input=${(e: Event) => this.setDoc((e.target as HTMLTextAreaElement).value)}></textarea></div>`;
+      <label>${t('archi.props.name')}</label><input .value=${n.label} @input=${(e: Event) => this.rename((e.target as HTMLInputElement).value)} />
+      <label>${t('archi.props.type')}</label><div class="ro">${n.kind}</div>
+      <label>${t('archi.props.layer')}</label><div class="ro">${layer}</div>
+      <label>${t('archi.props.documentation')}</label><textarea placeholder=${t('archi.props.elementDocPlaceholder')} .value=${m.doc} @input=${(e: Event) => this.setDoc((e.target as HTMLTextAreaElement).value)}></textarea></div>`;
   }
 
   // ---- menus ---------------------------------------------------------------
+  private renderConnectMenu() {
+    if (!this.connectMenu) return nothing;
+    const m = this.connectMenu;
+    return html`<div class="menu" style="left:${m.x}px;top:${m.y}px">
+      <div class="mhead">${m.src.label} → ${m.tgt.label}</div>
+      ${m.options.map((o) => html`<div class="mi" title=${o.hint} @click=${() => { this.connectMenu = null; this.applyConnect(o, m.src, m.tgt); this.afterConnect(); }}><span>${o.label}</span></div>`)}
+    </div>`;
+  }
+  private applyConnect(o: ConnectOption, src: SceneNode, tgt: SceneNode) {
+    this.gestureNotice = null;
+    o.apply();
+    // a gesture that could not go ahead says why (e.g. a flow needs to know who emits the event)
+    this.flash(this.gestureNotice ?? t('archi.toast.connected', { action: o.label, source: src.label, target: tgt.label }), this.gestureNotice !== null);
+  }
+  private gestureNotice: string | null = null;
+  /** Whether the toast says that something was not done. */
+  private refused = false;
+
+  /** A hand-drawn ArchiMate relation between two elements of the model (`archimateRelations`). */
+  private addArchimateRelation(rel: string, a: SceneNode, b: SceneNode) {
+    const id = `ar-${a.id}-${b.id}-${rel}`;
+    if ((this.model?.archimateRelations ?? []).some((r) => r.id === id)) return;
+    this.emit('modux-command', { command: { kind: 'add-archimate-relation', id, sourceId: a.id, targetId: b.id, type: rel } });
+    this.flash(t('archi.toast.connected', { action: relLabel(rel), source: a.label, target: b.label }));
+  }
+  /** Every ArchiMate relation drawable between two nodes, as connect-menu options. */
+  private archimateConnectOptions(src: SceneNode, tgt: SceneNode): ConnectOption[] {
+    return REL_TYPES.flatMap((rel) => {
+      const dir = archiDirection(rel, src.kind, tgt.kind);
+      if (!dir) return [];
+      const [a, b] = dir === 'forward' ? [src, tgt] : [tgt, src];
+      const label = `${relLabel(rel)} — ${a.label} → ${b.label}`;
+      return [{ id: `archimate:${rel}`, label, hint: label, apply: () => this.addArchimateRelation(rel, a, b) }];
+    });
+  }
+  /**
+   * The slice of the classic editor's host the connection vocabulary needs: the model and a way
+   * to issue commands. The pickers and view plumbing it can also ask for have no counterpart in
+   * this canvas, so they are inert.
+   */
+  private gestureHost(): GestureHost {
+    const self = this;
+    const none = () => undefined;
+    return {
+      get model() { return self.model!; },
+      command: (c: unknown) => self.emit('modux-command', { command: c }),
+      emit: (name: string, detail?: { message?: string }) => { if (name === 'modux-notice' && detail?.message) self.gestureNotice = detail.message; },
+      sceneFor: () => self.scene, owningProcessOf: none, owningUseCaseOf: none,
+      owningWorkflowOf: none, owningApiOf: none, menuEntryIn: () => null, newMenuItemId: (l: string) => l,
+      openExtDepPicker: none, openRelationPicker: none, openConnectPicker: none,
+      nodeClientRect: () => null, clearSelection: none, expandNode: none,
+    } as unknown as GestureHost;
+  }
   private renderMenu() {
     if (!this.menu) return nothing;
     const m = this.menu;
     return html`<div class="menu" style="left:${m.x}px;top:${m.y}px">
       <div class="mhead">${m.src.label} → ${m.tgt.label}</div>
-      ${m.opts.map((o) => html`<div class="mi" @click=${() => this.pickFromMenu(o)}>${this.relPreview(o.type)}<span>${o.label}</span>${o.reverse ? html`<span class="rev">inversa</span>` : nothing}</div>`)}
+      ${m.opts.map((o) => html`<div class="mi" @click=${() => this.pickFromMenu(o)}>${this.relPreview(o.type)}<span>${relLabel(o.type)}</span>${o.reverse ? html`<span class="rev">${t('archi.menu.reverse')}</span>` : nothing}</div>`)}
     </div>`;
   }
   private renderCreateMenu() {
     if (!this.createMenu) return nothing;
     const m = this.createMenu;
     return html`<div class="menu" style="left:${m.x}px;top:${m.y}px">
-      <div class="mhead">Crear elemento desde «${m.src.label}»</div>
-      ${ELEMENT_TOOLS.filter((e) => e.kind !== 'junction').map((el) => {
+      <div class="mhead">${t('archi.menu.createFrom', { name: m.src.label })}</div>
+      ${[...this.paletteTools().filter((e) => e.kind !== 'junction'), ...ELEMENT_TOOLS.filter((e) => COMMON_CONCEPTS.has(conceptOfKind(e.kind) ?? ''))].map((el) => {
         const opts = validRelations(m.src.kind, el.kind);
         const expanded = this.createExpand === el.kind;
         return html`
           <div class="mi" @click=${() => this.toggleCreateExpand(el.kind)}>
-            ${this.elIcon(el.kind)}<span>${el.label}</span><span class="rev">${opts.length ? (expanded ? '▾' : '▸') : ''}</span>
+            ${this.elIcon(el.kind)}<span>${toolLabel(el)}</span><span class="rev">${opts.length ? (expanded ? '▾' : '▸') : ''}</span>
           </div>
           ${expanded ? html`
-            <div class="mi sub" @click=${() => this.pickCascade(el, null)}><span class="subl">(solo crear)</span></div>
+            <div class="mi sub" @click=${() => this.pickCascade(el, null)}><span class="subl">${t('archi.menu.createOnly')}</span></div>
             ${opts.map((o) => html`<div class="mi sub" @click=${() => this.pickCascade(el, o)}>
-              <span class="subl">${this.relPreview(o.type)}</span><span>${o.label}</span>${o.reverse ? html`<span class="rev">inversa</span>` : nothing}</div>`)}
+              <span class="subl">${this.relPreview(o.type)}</span><span>${relLabel(o.type)}</span>${o.reverse ? html`<span class="rev">${t('archi.menu.reverse')}</span>` : nothing}</div>`)}
           ` : nothing}
         `;
       })}
@@ -1259,44 +1989,57 @@ export class ArchiShell extends LitElement {
   }
 
   render() {
-    const t = this.tool;
-    const hint = this.painter !== null ? 'Pincel activo — click en un nodo para pintar su relleno'
-      : t.kind === 'place' ? `Coloca «${t.el.label}» — click en el lienzo`
-      : t.kind === 'connect' ? `${t.rel === null ? 'Conector mágico' : `Relación «${REL_NOTATION[t.rel]?.label ?? t.rel}»`} — click en origen y luego en destino`
+    const tool = this.tool;
+    const hint = this.painter !== null ? t('archi.hint.formatPainter')
+      : tool.kind === 'place' ? t('archi.hint.place', { element: toolLabel(tool.el) })
+      : tool.kind === 'connect' ? t('archi.hint.connect', {
+          tool: tool.rel === null ? t('archi.tool.magicConnectorName') : t('archi.hint.relationTool', { relation: relLabel(tool.rel) }) })
       : '';
     return html`
       <div class="toolbar">
-        <span class="brand">modux <small>· experimento UI estilo Archi</small></span>
-        ${hint ? html`<span class="hint">${hint} · Esc cancela</span>` : nothing}
+        <span class="brand">modux <small>${t('archi.toolbar.brandView')}</small></span>
+        ${hint ? html`<span class="hint">${t('archi.hint.escCancels', { hint })}</span>` : nothing}
         ${this.selectedIds.length >= 2 ? html`<span class="aligngrp">
-          <button title="Alinear izquierda" @click=${() => this.align('left')}>⇤</button>
-          <button title="Centrar horizontal" @click=${() => this.align('centerH')}>⇔</button>
-          <button title="Alinear derecha" @click=${() => this.align('right')}>⇥</button>
+          <button title=${t('archi.align.left')} @click=${() => this.align('left')}>⇤</button>
+          <button title=${t('archi.align.centerH')} @click=${() => this.align('centerH')}>⇔</button>
+          <button title=${t('archi.align.right')} @click=${() => this.align('right')}>⇥</button>
           <span class="asep"></span>
-          <button title="Alinear arriba" @click=${() => this.align('top')}>⤒</button>
-          <button title="Centrar vertical" @click=${() => this.align('middleV')}>⇳</button>
-          <button title="Alinear abajo" @click=${() => this.align('bottom')}>⤓</button>
+          <button title=${t('archi.align.top')} @click=${() => this.align('top')}>⤒</button>
+          <button title=${t('archi.align.middleV')} @click=${() => this.align('middleV')}>⇳</button>
+          <button title=${t('archi.align.bottom')} @click=${() => this.align('bottom')}>⤓</button>
         </span>` : nothing}
         <div class="spacer"></div>
-        <button class=${t.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>Seleccionar</button>
-        <button title="Copiar formato: coge el relleno del elemento seleccionado y píntalo en otros"
-          class=${this.painter !== null ? 'on' : ''} @click=${() => this.toggleFormatPainter()}>Pincel 🖌</button>
-        <button class=${t.kind === 'connect' && t.rel === null ? 'on' : ''} @click=${() => (this.tool = { kind: 'connect', rel: null })}>Conector mágico ✦</button>
+        ${this.runnable ? html`<button class="run" title=${t('archi.toolbar.runHint')} @click=${() => this.emit('run-requested', null)}>▶ ${t('archi.toolbar.run')}</button>
+          <button title=${t('archi.toolbar.checkHint')} @click=${() => this.emit('check-requested', null)}>${t('archi.toolbar.check')}</button>
+          <button title=${t('archi.toolbar.changesHint')} @click=${() => this.emit('changes-requested', null)}>${t('archi.toolbar.changes')}</button>` : nothing}
+        <button class=${tool.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>${t('archi.tool.select')}</button>
+        <button title=${t('archi.tool.formatPainterHint')}
+          class=${this.painter !== null ? 'on' : ''} @click=${() => this.toggleFormatPainter()}>${this.painter !== null
+            ? html`<span class="swatch" style="background:${this.painter};display:inline-block;width:12px;height:12px;border:1px solid #5C5C5C;margin-right:6px;vertical-align:-1px"></span>`
+            : nothing}${t('archi.tool.formatPainter')}</button>
+        <button class=${tool.kind === 'connect' && tool.rel === null ? 'on' : ''} @click=${() => (this.tool = { kind: 'connect', rel: null })}>${t('archi.tool.magicConnector')}</button>
       </div>
 
-      <div class="panel tree">
-        <header>${this.bound ? 'Catálogo' : 'Modelo'}</header>
-        <input class="treesearch" type="search" placeholder="Buscar…" .value=${this.treeQuery}
+      ${this.treeMin ? html`<div class="panel tree min">
+        <button class="treetoggle" aria-expanded="false" title=${t('archi.tree.expand')} aria-label=${t('archi.tree.expand')} @click=${() => this.toggleTree()}>»</button>
+        <span @click=${() => this.toggleTree()}>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}</span>
+      </div>` : html`<div class="panel tree">
+        <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}<button class="treetoggle" aria-expanded="true" title=${t('archi.tree.minimize')} aria-label=${t('archi.tree.minimize')} @click=${() => this.toggleTree()}>«</button></header>
+        <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
+        ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
+          <option value="">+ ${t('archi.tree.newElement')}</option>
+          ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
+            .map(({ type, name }) => html`<option value=${type}>${name}</option>`)}</select>` : nothing}
         <div class="body">${this.renderTree()}</div>
-      </div>
+      </div>`}
 
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
           .edgePoints=${this.edgePoints}
           .tool=${this.canvasTool} .connectValidator=${this.validator}
-          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) this.commit(); this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
+          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) { this.commit(); if (this.bound) this.emit('bends-changing', null); } this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
           @element-selected=${this.onCanvasSelected}
           @element-multi-toggled=${this.onMultiToggle}
           @nodes-boxed=${this.onBoxed}
@@ -1315,38 +2058,42 @@ export class ArchiShell extends LitElement {
           @connect-rejected=${this.onRejected}
           @connect-on-empty=${this.onConnectEmpty}></modux-canvas>
         <div class="zoombar">
-          <button title="Acercar" @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
-          <button title="Alejar" @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
-          <button title="Ajustar a la ventana" @click=${() => this.canvasEl?.fit()}>⤢</button>
+          <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
+          <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
+          <button title=${t('archi.zoom.fit')} @click=${() => this.canvasEl?.fit()}>⤢</button>
         </div>
         <div class="legend">${(() => {
           const used = new Set(this.scene.nodes.map((n) => kindLayer(n.kind)));
-          return Object.entries(LAYER).filter(([k]) => used.has(k as LayerKey)).map(([, l]) => html`<span class="k"><span class="sw" style="background:${l.fill};border-color:${l.stroke}"></span>${l.name}</span>`);
+          return (Object.keys(LAYER) as LayerKey[]).filter((k) => used.has(k)).map((k) => html`<span class="k"><span class="sw" style="background:${LAYER[k].fill};border-color:${LAYER[k].stroke}"></span>${layerName(k)}</span>`);
         })()}</div>
       </div>
 
       <div class="panel palette">
-        <div class="presize" title="Arrastra para ajustar el ancho" @pointerdown=${this.startPaletteResize}></div>
-        <header>Paleta</header><div class="body">${this.renderPalette()}</div>
+        <div class="presize" title=${t('archi.palette.resizeHint')} @pointerdown=${this.startPaletteResize}></div>
+        <header>${t('archi.palette.title')}</header>
+        <input class="treesearch" type="search" placeholder=${t('archi.palette.searchPlaceholder')} .value=${this.paletteQuery}
+          @input=${(e: Event) => (this.paletteQuery = (e.target as HTMLInputElement).value)} />
+        <div class="body">${this.renderPalette()}</div>
       </div>
 
-      <div class="panel props">
-        <div class="tabs">${(['main', 'appearance', 'properties'] as const).map((tb) => html`
-          <button class=${this.tab === tb ? 'on' : ''} @click=${() => (this.tab = tb)}>${tb === 'main' ? 'Principal' : tb === 'appearance' ? 'Apariencia' : 'Propiedades'}</button>`)}</div>
+      ${this.hasProps ? html`<div class="panel props">
+        <div class="tabs">${(this.bound ? (this.store ? ['main', 'all', 'analysis', 'appearance'] as const : ['main', 'appearance'] as const) : ['main', 'appearance', 'properties'] as const).map((tb) => html`
+          <button class=${this.tab === tb ? 'on' : ''} @click=${() => this.openTab(tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'all' ? t('archi.tab.all') : tb === 'analysis' ? t('archi.tab.analysis') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
         <div class="body">${this.renderProps()}</div>
-      </div>
+      </div>` : nothing}
 
-      ${this.renderMenu()}${this.renderCreateMenu()}
+      ${this.renderMenu()}${this.renderConnectMenu()}${this.renderCreateMenu()}
       ${this.ctx ? html`
         <div class="ctxback" @pointerdown=${() => (this.ctx = null)} @contextmenu=${(e: Event) => e.preventDefault()}></div>
         <div class="menu" style="left:${this.ctx.x}px;top:${this.ctx.y}px">
-          <div class="mi" @click=${() => this.ctxRename()}>Renombrar <span class="rev">F2</span></div>
-          ${this.node(this.ctx.id)?.parentId ? html`<div class="mi" @click=${() => this.ctxUnnest()}>Sacar del contenedor</div>` : nothing}
-          <div class="mi" @click=${() => this.ctxDelete()}>Borrar <span class="rev">Supr</span></div>
+          <div class="mi" @click=${() => this.ctxRename()}>${t('archi.context.rename')} <span class="rev">F2</span></div>
+          ${this.node(this.ctx.id)?.parentId ? html`<div class="mi" @click=${() => this.ctxUnnest()}>${t('archi.context.unnest')}</div>` : nothing}
+          ${this.renderModelContextItems(this.ctx.id)}
+          <div class="mi" @click=${() => this.ctxDelete()}>${t('archi.context.delete')} <span class="rev">${t('archi.context.deleteKey')}</span></div>
         </div>` : nothing}
-      ${this.toast ? html`<div class="toast">${this.toast}</div>` : nothing}
+      ${this.toast ? html`<div class="toast" ?data-refused=${this.refused}>${this.toast}</div>` : nothing}
       ${this._paletteDrag?.moved
-        ? html`<div class="drag-ghost" style="left:${this._paletteDrag.x}px;top:${this._paletteDrag.y}px">${this._paletteDrag.el.label}</div>`
+        ? html`<div class="drag-ghost" style="left:${this._paletteDrag.x}px;top:${this._paletteDrag.y}px">${toolLabel(this._paletteDrag.el)}</div>`
         : nothing}
       ${this._catalogDrag?.moved
         ? html`<div class="drag-ghost" style="left:${this._catalogDrag.x}px;top:${this._catalogDrag.y}px">${this._catalogDrag.entry.label}</div>`

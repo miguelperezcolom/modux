@@ -45,6 +45,11 @@ function applyCommand(command: ModuxCommand): void {
     case 'add-boundedContext':
       model.boundedContexts.push({ id: command.id, name: command.name, subdomainType: command.subdomainType });
       break;
+    case 'set-subdomain-type': {
+      const ctx = model.boundedContexts.find((m) => m.id === command.id);
+      if (ctx) ctx.subdomainType = command.subdomainType;
+      break;
+    }
     case 'add-aggregate':
       (model.aggregates ??= []).push({ id: command.id, name: command.name, boundedContextId: command.boundedContextId ?? '' });
       break;
@@ -179,7 +184,7 @@ editor.addEventListener('layout-changed', (e) => {
   const { layout: next } = (e as CustomEvent).detail;
   layout = next;
   localStorage.setItem(LAYOUT_KEY, JSON.stringify(next));
-  log('layout-changed', Object.keys(next['context-map'] ?? {}).length + ' nodos posicionados');
+  log('layout-changed', Object.keys(next['context-map'] ?? {}).length + ' nodes positioned');
 });
 
 editor.addEventListener('modux-select', (e) => {

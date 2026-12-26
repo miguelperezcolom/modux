@@ -62,7 +62,8 @@ export async function loadTree(fs: FileSystem, root: string): Promise<ModelStore
     const elements: Element[] = [];
     for (const file of files.sort()) {
       const element = await readYaml<Element>(fs, join(root, `${type}/${file}`));
-      if (element) elements.push(element);
+      // what has no id is not an element: `changes/` holds records of why the model changed
+      if (element?.id) elements.push(element);
     }
     if (elements.length) data[type] = elements;
   }

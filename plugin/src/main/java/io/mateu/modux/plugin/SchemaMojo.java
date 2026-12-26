@@ -30,19 +30,19 @@ public class SchemaMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoExecutionException {
         try {
-            var target = Path.of(modelPath).resolve(SCHEMA_FILE);
+            var target = ModuxModel.locate(modelPath).resolve(SCHEMA_FILE);
             var schema = new ModelJsonSchemaGenerator().fullSchema();
             var json = new ObjectMapper().writerWithDefaultPrettyPrinter().writeValueAsString(schema);
 
             Files.createDirectories(target.getParent());
             if (Files.exists(target) && Files.readString(target).equals(json)) {
-                getLog().info("Modux: el esquema ya estaba al día en " + target);
+                getLog().info("Modux: schema already up to date at " + target);
                 return;
             }
             Files.writeString(target, json);
-            getLog().info("Modux: esquema escrito en " + target);
+            getLog().info("Modux: schema written to " + target);
         } catch (Exception e) {
-            throw new MojoExecutionException("No se pudo escribir el esquema: " + e.getMessage(), e);
+            throw new MojoExecutionException("Could not write the schema: " + e.getMessage(), e);
         }
     }
 }

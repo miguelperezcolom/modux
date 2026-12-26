@@ -3,33 +3,33 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>${project.packageName}</groupId>
-        <artifactId>${service.name?replace(" ","-")?lower_case}-parent</artifactId>
-        <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+        <groupId>${xmlText(project.packageName)}</groupId>
+        <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-parent</artifactId>
+        <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
     </parent>
-    <artifactId>${service.name?replace(" ","-")?lower_case}-app</artifactId>
-    <name>${service.name} App</name>
+    <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-app</artifactId>
+    <name>${xmlText(service.name)} App</name>
     <properties>
         <java.version>21</java.version>
     </properties>
     <dependencies>
 <#list service.modules as module>
         <dependency>
-            <groupId>${project.packageName}</groupId>
-            <artifactId>${module.name?lower_case?replace("[^a-z0-9]","",'r')}</artifactId>
-            <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+            <groupId>${xmlText(project.packageName)}</groupId>
+            <artifactId>${xmlText(module.name?lower_case?replace("[^a-z0-9]","",'r'))}</artifactId>
+            <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
         </dependency>
 </#list>
         <!-- developer-owned implementations of generated hooks (never overwritten) -->
         <dependency>
-            <groupId>${project.packageName}</groupId>
-            <artifactId>${service.name?replace(" ","-")?lower_case}-custom</artifactId>
-            <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+            <groupId>${xmlText(project.packageName)}</groupId>
+            <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-custom</artifactId>
+            <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>annotation-processor-mvc</artifactId>
-            <version>0.0.1-MATEU</version>
+            <artifactId>mateu-annotation-processor-mvc</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -90,9 +90,37 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 </#if>
+<#if pacts!false>
+        <!-- the pacts of those who call this service, verified against it (PactProviderTest) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>au.com.dius.pact.provider</groupId>
+            <artifactId>junit5</artifactId>
+            <version>4.7.7</version>
+            <scope>test</scope>
+        </dependency>
+</#if>
     </dependencies>
     <build>
         <plugins>
+            <!-- what the tests of every module went through, the custom ones too: target/site/jacoco-aggregate -->
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <executions>
+                    <execution>
+                        <id>report-aggregate</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report-aggregate</goal>
+                        </goals>
+                    </execution>
+                </executions>
+            </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-compiler-plugin</artifactId>
@@ -104,8 +132,8 @@
                         </path>
                         <path>
                             <groupId>io.mateu</groupId>
-                            <artifactId>annotation-processor-mvc</artifactId>
-                            <version>0.0.1-MATEU</version>
+                            <artifactId>mateu-annotation-processor-mvc</artifactId>
+                            <version>${xmlText(mateuVersion)}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

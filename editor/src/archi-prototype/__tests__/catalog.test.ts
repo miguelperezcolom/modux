@@ -23,7 +23,7 @@ const CQRS = fileURLToPath(new URL('../../../../sample/patterns/cqrs/model-drive
 const NOT_DRAWN = new Set([
   'projects', 'deployments',
   'contextMapRelations', 'archimateRelations', 'flows', 'modelMappings',
-  'views', 'notes', 'areas',
+  'views',
 ]);
 
 function load(path = CQRS): ModelStore {

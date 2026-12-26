@@ -4,8 +4,8 @@
 package ${project.packageName}.${module.slug}.application.mappers;
 
 <#if hasModels>
-import ${project.packageName}.${module.slug}.application.mappers.dto.${sourceTypeName};
-import ${project.packageName}.${module.slug}.application.mappers.dto.${targetTypeName};
+import ${sourceTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + sourceTypeName)};
+import ${targetTypeFqn!(project.packageName + "." + module.slug + ".application.mappers.dto." + targetTypeName)};
 </#if>
 <#if hasCustom>
 import lombok.RequiredArgsConstructor;
@@ -24,14 +24,14 @@ public class ${mapperClass}Mapper {
 </#if>
 <#if hasModels>
     public ${targetTypeName} map(${sourceTypeName} source) {
-<#if mapping.rules?has_content>
+<#if assignments?? && assignments?has_content>
         var mapped = new ${targetTypeName}(
-<#list mapping.rules as rule>
-            source.${rule.sourceFieldName!'?'}()<#sep>,</#sep>
+<#list assignments as expr>
+            ${expr}<#sep>,</#sep>
 </#list>
         );
 <#else>
-        // TODO: implement the declarative mapping from ${sourceModel.name} to ${targetModel.name}
+        // TODO: implement the declarative mapping from ${javaComment(sourceModel.name)} to ${javaComment(targetModel.name)}
         var mapped = new ${targetTypeName}(<#if targetModel?? && targetModel.fields?has_content><#list targetModel.fields as f>null<#sep>, </#sep></#list></#if>);
 </#if>
 <#if hasCustom>

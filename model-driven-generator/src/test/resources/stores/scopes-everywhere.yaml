@@ -1,0 +1,71 @@
+---
+# Scopes beyond plain aggregates (X-01): a car rental with branches where an event-sourced
+# aggregate (Contract), the child rows of an aggregate (a Vehicle's damages) and a read model that
+# declares the scope field (VehicleAvailability) keep each branch's rows apart, and the app's header
+# has the branch selector. Pinned by ScopesEverywhereGenerationTest.
+projects:
+- id: "rental"
+  name: "Rental"
+  outputPath: "out"
+  packageName: "com.example.rental"
+  dbMigrationTool: Flyway
+  scope:
+    field: "branchId"
+    label: "Branch"
+    globalAggregateIds: ["rm-models"]
+  serviceIds: ["svc-rental"]
+services:
+- id: "svc-rental"
+  name: "Rental"
+  port: 8087
+  moduleIds: ["mod-fleet"]
+boundedContexts:
+- id: "bc-fleet"
+  name: "Fleet"
+  aggregateIds: ["agg-vehicle", "agg-contract"]
+  entityIds: ["ent-damage"]
+  readModelIds: ["rm-availability", "rm-models"]
+modules:
+- {id: "mod-fleet", name: "Fleet", boundedContextId: "bc-fleet", main: true}
+aggregates:
+- {id: "agg-vehicle", name: "Vehicle", modelId: "model-vehicle", dataAccess: "JPA"}
+- {id: "agg-contract", name: "Contract", modelId: "model-contract", persistenceType: "EVENT_SOURCED", eventSourcingEnabled: true}
+entities:
+- {id: "ent-damage", name: "Damage", modelId: "model-damage", parentAggregateId: "agg-vehicle", isCollection: true}
+readModels:
+- {id: "rm-availability", name: "VehicleAvailability", boundedContextId: "bc-fleet", modelId: "model-availability"}
+- {id: "rm-models", name: "ModelCatalogue", boundedContextId: "bc-fleet", modelId: "model-catalogue"}
+models:
+- id: "model-vehicle"
+  name: "Vehicle"
+  fields:
+  - {id: "f-v-plate", name: "plate", basicType: true, type: "string"}
+  - {id: "f-v-damages", name: "damages", basicType: false, entityId: "ent-damage", collection: true}
+- id: "model-damage"
+  name: "Damage"
+  fields:
+  - {id: "f-d-part", name: "part", basicType: true, type: "string"}
+  - {id: "f-d-day", name: "reportedOn", basicType: true, type: "date"}
+- id: "model-contract"
+  name: "Contract"
+  fields:
+  - {id: "f-c-number", name: "number", basicType: true, type: "string"}
+  - {id: "f-c-plate", name: "plate", basicType: true, type: "string"}
+- id: "model-availability"
+  name: "VehicleAvailability"
+  fields:
+  - {id: "f-a-branch", name: "branchId", basicType: true, type: "string"}
+  - {id: "f-a-plate", name: "plate", basicType: true, type: "string"}
+  - {id: "f-a-free", name: "free", basicType: true, type: "bool"}
+- id: "model-catalogue"
+  name: "ModelCatalogue"
+  fields:
+  - {id: "f-m-branch", name: "branchId", basicType: true, type: "string"}
+  - {id: "f-m-name", name: "name", basicType: true, type: "string"}
+uiAdapters:
+- id: "app-backoffice"
+  name: "Backoffice"
+  title: "Backoffice"
+  menuItems:
+  - {id: "mi-vehicles", label: "Vehicles", aggregateId: "agg-vehicle"}
+  - {id: "mi-contracts", label: "Contracts", aggregateId: "agg-contract"}

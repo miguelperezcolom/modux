@@ -1,7 +1,14 @@
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.out.persistence;
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- a child collection has no column: its rows live in their own table -->
+<#assign columnFields = safeFields?filter(f -> !(f.children!false))>
+<#assign childFields = safeFields?filter(f -> f.children!false)>
 <#assign visibleFields = safeFields?filter(f -> f.searchable || f.visible)>
+<#assign enumPackage = project.packageName + "." + module.name?lower_case?replace("[^a-z0-9]","",'r') + ".domain.aggregates." + aggregate.name?lower_case + ".vo.">
+<#assign rowEnums = visibleFields?filter(f -> (f.isEnum!false) && f.type != "Entity")>
 <#assign firstStringField = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))?first!"">
+<#-- the listing search matches any text column (a status, a name…), not just the first one -->
+<#assign searchFields = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))>
 <#function selectColumns fields>
   <#assign cols = "">
   <#list fields as f>
@@ -9,6 +16,7 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
   </#list>
   <#return cols>
 </#function>
+<#assign versionColumn = (aggregate.versioned!false)?then(", row_version", "")>
 
 import io.mateu.uidl.data.ListingData;
 import io.mateu.uidl.data.Page;
@@ -18,7 +26,16 @@ import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Row;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-<#if dataAccess == "JPA">
+<#assign guarded = aggregate.guarded!false>
+<#-- an access policy is a Java predicate over the row: those listings read the rows through JPA -->
+<#assign jpaReads = dataAccess == "JPA" || (aggregate.accessPolicies![])?has_content>
+<#macro searchConstant><#if search??><#assign s = search>
+    private static final TextSearch SEARCH = new TextSearch("${s.language}",
+            "${s.document}",
+            <#list s.fields as f>new TextSearch.Field("${f.column}", ${f.weight})<#sep>, </#sep></#list>);
+
+</#if></#macro>
+<#if jpaReads>
 
 import java.util.Optional;
 
@@ -26,15 +43,48 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
-    final ${aggregate.name}EntityRepository repository;
+<@searchConstant/>    final ${aggregate.name}EntityRepository repository;
+<#if search??>
+    final org.springframework.jdbc.core.JdbcTemplate jdbc;
+</#if>
+<#if guarded>
+    /** Which rows the caller may see (its scope, the access policies). */
+    final ${aggregate.name}Access access;
+</#if>
+<#assign rowMethod>
+    private ${aggregate.name}Row toRow(${aggregate.name}Entity entity) {
+        return new ${aggregate.name}Row(
+                entity.getId().toString()<#if visibleFields?has_content>,</#if>
+<#list visibleFields as field>
+    <#if field.type == "Entity">
+                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.isEnum!false>
+                enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())<#sep>,</#sep>
+    <#elseif (rowLookups!{})[field.name]??>
+                label(${field.name}Labels, entity.get${field.name?cap_first}()<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
+                decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
+    <#else>
+                entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null<#sep>,</#sep>
+    </#if>
+</#list>
+        );
+    }
+</#assign>
+<#list (rowLookups!{})?keys as f>
+<#if rowMethod?contains("(" + f + "Labels")>
+    /** {@code ${javaComment(f)}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
+    final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
+</#if>
+</#list>
 
     @Override
     public String getLabel(String id) {
-        return repository.findById(Long.valueOf(id))
+        return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>
 <#if firstStringField?is_hash>
                 .map(e -> e.get${firstStringField.name?cap_first}())
-<#elseif safeFields?has_content>
-                .map(e -> String.valueOf(e.get${safeFields?first.name?cap_first}()))
+<#elseif columnFields?has_content>
+                .map(e -> String.valueOf(e.get${columnFields?first.name?cap_first}()))
 <#else>
                 .map(e -> e.getId().toString())
 </#if>
@@ -43,7 +93,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
-        return repository.findById(Long.valueOf(id)).map(this::toDto);
+        return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>.map(this::toDto);
     }
 
     private ${aggregate.name}Dto toDto(${aggregate.name}Entity entity) {
@@ -54,32 +104,63 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     <#elseif field.type == "Entity">
                 entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+    <#elseif field.children!false>
+                ${field.childClass}.toJson(entity.get${field.name?cap_first}())<#sep>,</#sep>
     <#else>
         <#-- Pass native type directly — Dto has the correct type already -->
                 entity.get${field.name?cap_first}()<#sep>,</#sep>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                entity.getVersion()</#if>
         );
     }
 
-    private ${aggregate.name}Row toRow(${aggregate.name}Entity entity) {
-        return new ${aggregate.name}Row(
-                entity.getId().toString()<#if visibleFields?has_content>,</#if>
-<#list visibleFields as field>
-    <#if field.type == "Entity">
-                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
-    <#else>
-                entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null<#sep>,</#sep>
-    </#if>
-</#list>
-        );
+<#if rowMethod?contains(" label(")>
+    /** The label of the aggregate a reference names, or the id itself when it cannot be found or may not be read. */
+    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id, String... roles) {
+        return ${project.packageName}.application.RowNames.nameOf(id, key -> labels.getObject().getLabel(key), roles);
     }
+</#if>
 
+<#if rowMethod?contains(" decimal(")>
+    /** A decimal as people read it: money with two decimals, anything else without trailing zeros. */
+    private static String decimal(java.math.BigDecimal value, boolean money) {
+        if (value == null) return null;
+        return money ? value.setScale(2, java.math.RoundingMode.HALF_EVEN).toPlainString()
+                : value.stripTrailingZeros().toPlainString();
+    }
+</#if>
+<#if rowEnums?has_content>
+
+    /**
+     * The enum constant a column holds, so the listing shows it with the same label as the detail
+     * view (Mateu labels enum columns); null when the column holds no known constant.
+     */
+    private static <E extends Enum<E>> E enumOf(Class<E> type, Object value) {
+        if (value == null) return null;
+        try {
+            return Enum.valueOf(type, value.toString());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+</#if>
+
+${rowMethod}
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
+<#if search??>
+        var allEntities = searchText == null || searchText.isBlank() ? repository.findAll() : found(searchText);
+<#else>
         var allEntities = repository.findAll();
+</#if>
         var filtered = allEntities.stream()
+<#if guarded>
+                .filter(access::visible)
+</#if>
+<#if !search??>
                 .filter(e -> searchText == null || searchText.isBlank() || matchesSearch(e, searchText))
+</#if>
                 .toList();
         var total = filtered.size();
         var paged = filtered.stream()
@@ -96,11 +177,26 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         ));
     }
 
-    private boolean matchesSearch(${aggregate.name}Entity entity, String searchText) {
-        var lower = searchText.toLowerCase();
-        return <#if firstStringField?is_hash>entity.get${firstStringField.name?cap_first}() != null
-                && entity.get${firstStringField.name?cap_first}().toLowerCase().contains(lower)<#else>entity.getId().toString().contains(lower)</#if>;
+<#if search??>
+    /** The rows where every word of the text is, the best matches first. */
+    private java.util.List<${aggregate.name}Entity> found(String text) {
+        var match = SEARCH.match(jdbc, text);
+        var params = new java.util.ArrayList<>(match.whereParams());
+        params.addAll(match.orderParams());
+        var ids = jdbc.queryForList("SELECT id FROM ${aggregate.tableName} WHERE " + match.where() + " ORDER BY " + match.orderBy(),
+                Long.class, params.toArray());
+        var rows = new java.util.HashMap<Long, ${aggregate.name}Entity>();
+        repository.findAllById(ids).forEach(e -> rows.put(e.getId(), e));
+        return ids.stream().map(rows::get).filter(java.util.Objects::nonNull).toList();
     }
+<#else>
+    private boolean matchesSearch(${aggregate.name}Entity entity, String searchText) {
+        var lower = searchText.toLowerCase(java.util.Locale.ROOT);
+        return <#if searchFields?has_content><#list searchFields as f>(entity.get${f.name?cap_first}() != null
+                && entity.get${f.name?cap_first}().toLowerCase(java.util.Locale.ROOT).contains(lower))<#sep>
+                || </#sep></#list><#else>entity.getId().toString().contains(lower)</#if>;
+    }
+</#if>
 
 }
 <#else>
@@ -115,27 +211,70 @@ import java.util.Optional;
 
 /**
  * Read side over plain JDBC: filtering and pagination happen in SQL — the table is
- * never loaded into memory. The write side stays JPA (see ${aggregate.name}DBRepository).
+ * never loaded into memory. The write side stays JPA (see ${javaComment(aggregate.name)}DBRepository).
  */
 @Service
 @RequiredArgsConstructor
 public class ${aggregate.name}DBQueryService implements ${aggregate.name}QueryService {
 
-    final JdbcTemplate jdbc;
+<@searchConstant/>    final JdbcTemplate jdbc;
+<#if guarded>
+    /** Which rows the caller may see: its scope, as a condition of the SQL. */
+    final ${aggregate.name}Access access;
+</#if>
+<#list childFields as field>
+    final ${field.childClass}Repository ${field.name}Rows;
+</#list>
+<#assign rowMethod>
+    private ${aggregate.name}Row toRow(ResultSet rs) throws SQLException {
+        return new ${aggregate.name}Row(
+                String.valueOf(rs.getLong("id"))<#if visibleFields?has_content>,</#if>
+<#list visibleFields as field>
+    <#if field.isEnum!false>
+                enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))<#sep>,</#sep>
+    <#elseif (rowLookups!{})[field.name]??>
+                label(${field.name}Labels, rs.getObject("${field.columnName}")<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
+                rs.getString("${field.columnName}")<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
+                decimal(rs.getBigDecimal("${field.columnName}"), ${(field.money!false)?c})<#sep>,</#sep>
+    <#else>
+                Objects.toString(rs.getObject("${field.columnName}"), null)<#sep>,</#sep>
+    </#if>
+</#list>
+        );
+    }
+</#assign>
+<#list (rowLookups!{})?keys as f>
+<#if rowMethod?contains("(" + f + "Labels")>
+    /** {@code ${javaComment(f)}} names another aggregate: the listing shows its label (lazy, so two listings can reference each other). */
+    final org.springframework.beans.factory.ObjectProvider<${rowLookups[f]}> ${f}Labels;
+</#if>
+</#list>
 
     @Override
     public String getLabel(String id) {
+<#if guarded>
+        var where = new StringBuilder(" WHERE id = ?");
+        var params = new ArrayList<Object>(java.util.List.of(Long.valueOf(id)));
+        scopeCondition(where, params);
+</#if>
         var rows = jdbc.query(
-                "SELECT CAST(${firstStringField?is_hash?then(firstStringField.columnName, (safeFields?has_content)?then(safeFields?first.columnName, "id"))} AS varchar) FROM ${aggregate.tableName} WHERE id = ?",
-                (rs, n) -> rs.getString(1), Long.valueOf(id));
+                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id")))} AS varchar) FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                (rs, n) -> rs.getString(1), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst().orElse("Unknown");
     }
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
+<#if guarded>
+        var where = new StringBuilder(" WHERE id = ?");
+        var params = new ArrayList<Object>(java.util.List.of(Long.valueOf(id)));
+        scopeCondition(where, params);
+</#if>
         var rows = jdbc.query(
-                "SELECT id${selectColumns(safeFields)} FROM ${aggregate.tableName} WHERE id = ?",
-                (rs, n) -> toDto(rs), Long.valueOf(id));
+                "SELECT id${jstr(selectColumns(columnFields))}${jstr(versionColumn)} FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                (rs, n) -> toDto(rs), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst();
     }
 
@@ -143,52 +282,97 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         return new ${aggregate.name}Dto(
                 String.valueOf(rs.getLong("id"))<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
-    <#if field.type == "Wrapper" && field.primitiveType == "integer">
-                rs.getObject("${field.columnName}", Integer.class)<#sep>,</#sep>
+    <#if field.children!false>
+                ${field.childClass}.toJson(${field.name}Rows.findByParentIdOrderByLineNoAsc(rs.getLong("id")))<#sep>,</#sep>
+    <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
+                rs.getObject("${jstr(field.columnName)}", Integer.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
-                rs.getBigDecimal("${field.columnName}")<#sep>,</#sep>
+                rs.getBigDecimal("${jstr(field.columnName)}")<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "bool">
-                rs.getObject("${field.columnName}", Boolean.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", Boolean.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "date">
-                rs.getObject("${field.columnName}", java.time.LocalDate.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "time">
-                rs.getObject("${field.columnName}", java.time.LocalTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)<#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "datetime">
-                rs.getObject("${field.columnName}", java.time.LocalDateTime.class)<#sep>,</#sep>
+                rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)<#sep>,</#sep>
     <#else>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
     </#if>
-</#list>
+</#list><#if aggregate.versioned!false>,
+                rs.getObject("row_version", Long.class)</#if>
         );
     }
 
-    private ${aggregate.name}Row toRow(ResultSet rs) throws SQLException {
-        return new ${aggregate.name}Row(
-                String.valueOf(rs.getLong("id"))<#if visibleFields?has_content>,</#if>
-<#list visibleFields as field>
-    <#if field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
-    <#else>
-                Objects.toString(rs.getObject("${field.columnName}"), null)<#sep>,</#sep>
-    </#if>
-</#list>
-        );
+<#if rowMethod?contains(" label(")>
+    /** The label of the aggregate a reference names, or the id itself when it cannot be found or may not be read. */
+    private static String label(org.springframework.beans.factory.ObjectProvider<? extends ${project.packageName}.application.query.QueryService<?, ?, ?>> labels, Object id, String... roles) {
+        return ${project.packageName}.application.RowNames.nameOf(id, key -> labels.getObject().getLabel(key), roles);
     }
+</#if>
 
+<#if rowMethod?contains(" decimal(")>
+    /** A decimal as people read it: money with two decimals, anything else without trailing zeros. */
+    private static String decimal(java.math.BigDecimal value, boolean money) {
+        if (value == null) return null;
+        return money ? value.setScale(2, java.math.RoundingMode.HALF_EVEN).toPlainString()
+                : value.stripTrailingZeros().toPlainString();
+    }
+</#if>
+<#if rowEnums?has_content>
+
+    /**
+     * The enum constant a column holds, so the listing shows it with the same label as the detail
+     * view (Mateu labels enum columns); null when the column holds no known constant.
+     */
+    private static <E extends Enum<E>> E enumOf(Class<E> type, Object value) {
+        if (value == null) return null;
+        try {
+            return Enum.valueOf(type, value.toString());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+</#if>
+
+${rowMethod}
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
         var where = new StringBuilder();
         var params = new ArrayList<Object>();
+<#if search??>
+        var orderBy = "id";
+        var orderParams = java.util.List.<Object>of();
+</#if>
         if (searchText != null && !searchText.isBlank()) {
-            where.append(" WHERE lower(CAST(${firstStringField?is_hash?then(firstStringField.columnName, "id")} AS varchar)) LIKE ?");
-            params.add("%" + searchText.toLowerCase() + "%");
+<#if search??>
+            var match = SEARCH.match(jdbc, searchText);
+            where.append(" WHERE ").append(match.where());
+            params.addAll(match.whereParams());
+            orderBy = match.orderBy();
+            orderParams = match.orderParams();
+<#elseif searchFields?has_content>
+            where.append(" WHERE (<#list searchFields as f>lower(CAST(${jstr(f.columnName)} AS varchar)) LIKE ?<#sep> OR </#sep></#list>)");
+<#list searchFields as f>
+            params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
+</#list>
+<#else>
+            where.append(" WHERE lower(CAST(id AS varchar)) LIKE ?");
+            params.add("%" + searchText.toLowerCase(java.util.Locale.ROOT) + "%");
+</#if>
         }
-        var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${aggregate.tableName}" + where,
+<#if guarded>
+        scopeCondition(where, params);
+</#if>
+        var total = jdbc.queryForObject("SELECT COUNT(*) FROM ${jstr(aggregate.tableName)}" + where,
                 Integer.class, params.toArray());
+<#if search??>
+        params.addAll(orderParams);
+</#if>
         params.add(pageable.size());
         params.add((long) pageable.page() * pageable.size());
         var rows = jdbc.query(
-                "SELECT id${selectColumns(visibleFields)} FROM ${aggregate.tableName}" + where + " ORDER BY id LIMIT ? OFFSET ?",
+                "SELECT id${jstr(selectColumns(visibleFields))} FROM ${jstr(aggregate.tableName)}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
                 (rs, n) -> toRow(rs), params.toArray());
         return new ListingData<>(new Page<>(
                 searchText,
@@ -199,5 +383,25 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         ));
     }
 
+<#if guarded>
+
+    /**
+     * Only the rows of the caller's scope: the one it selected, else every one it is granted (none:
+     * no row). The system identity with none selected sees them all.
+     */
+    private void scopeCondition(StringBuilder where, java.util.List<Object> params) {
+        var scopes = access.scopes;
+        if (scopes.current() == null && scopes.all()) return;
+        var visible = scopes.visible();
+        where.append(where.length() == 0 ? " WHERE " : " AND ");
+        if (visible.isEmpty()) {
+            where.append("1 = 0");
+            return;
+        }
+        where.append("${jstr(aggregate.scope.column)} IN (")
+                .append(String.join(", ", java.util.Collections.nCopies(visible.size(), "?"))).append(")");
+        params.addAll(visible);
+    }
+</#if>
 }
 </#if>

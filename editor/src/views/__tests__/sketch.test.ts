@@ -61,7 +61,7 @@ describe('sketch (intent) vs fact', () => {
 
   it('treats a landscape line (actor→system) as intent, like system→external', () => {
     const m = baseModel({
-      systems: [{ id: 'sys', name: 'RIU' }],
+      systems: [{ id: 'sys', name: 'Mirador' }],
       actors: [{ id: 'act', name: 'Cliente' }],
       externalSystems: [{ id: 'ext', name: 'ixo' }],
       archimateRelations: [

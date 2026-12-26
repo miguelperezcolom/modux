@@ -36,8 +36,90 @@ public record WorkflowStepEntity(
          * Cap on how many times this step may SUCCESSFULLY run in one workflow instance (runtime
          * backstop against runaway loops). {@code null} inherits the workflow's default.
          */
-        Integer maxSuccessfulExecutions
+        Integer maxSuccessfulExecutions,
+        /**
+         * The step the workflow goes on with when this one runs out of time (its deadline passes
+         * unfinished) — a wait that is not answered in time, say. Null = running out of time fails.
+         */
+        String timeoutStepId,
+        /**
+         * What a 404 from the step's use case means. {@code END}: the thing it acts on does not exist
+         * (a cancellation of a booking that was never projected), so there is nothing to do — the
+         * workflow ends there, completed, instead of failing. Null: a 404 fails the step.
+         */
+        String whenNotFound,
+        /**
+         * An AI agent of the model that does this step: the definition runs it as an EventConductor
+         * {@code AGENT} step, executed by Baton (the agent is published in Baton's catalogue). The
+         * step's description is the task; the trigger's data its input.
+         */
+        String agentId,
+        /**
+         * TIMER step: how long or until when it waits. {@code duration} (ISO-8601, {@code P3D}) counts
+         * from the moment the step starts; {@code date} waits for a moment from the process data
+         * ({@code ${depositDueDate}}), shifted by {@code offset} ({@code -P3D}: three days before), at a
+         * time of day ({@code at}: {@code 09:00}) in a zone. EventConductor's TIMER {@code duration} /
+         * {@code until}.
+         */
+        WorkflowTimerEntity timer,
+        /**
+         * Run the step once per element of a list from the process data ({@code items}:
+         * {@code allocations}): EventConductor's multi-instance {@code forEach}. Each iteration sees its
+         * element in the variable {@code as} (default {@code item}); a use case input field with that
+         * name receives it.
+         */
+        WorkflowForEachEntity forEach
 ) {
+    /** Backward-compatible constructor (pre-timer/forEach callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId,
+                              String whenNotFound, String agentId) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, whenNotFound,
+                agentId, null, null);
+    }
+
+    /** Backward-compatible constructor (pre-agentId callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId,
+                              String whenNotFound) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, whenNotFound, null);
+    }
+
+    /** Backward-compatible constructor (pre-whenNotFound callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions, String timeoutStepId) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, timeoutStepId, null);
+    }
+
+    /** Backward-compatible constructor (pre-timeoutStepId callers and stores). */
+    public WorkflowStepEntity(String id, String name, String emittedEventName,
+                              String targetUseCaseId, String completionEventName,
+                              List<String> dependsOnStepIds, String description, String type,
+                              String handoffWorkflowId, String roleId, String deadline,
+                              String escalationRoleId, String compensationUseCaseId,
+                              String formPageId, Integer maxSuccessfulExecutions) {
+        this(id, name, emittedEventName, targetUseCaseId, completionEventName, dependsOnStepIds,
+                description, type, handoffWorkflowId, roleId, deadline, escalationRoleId,
+                compensationUseCaseId, formPageId, maxSuccessfulExecutions, null, null);
+    }
 
     /** Backward-compatible constructor (pre-maxSuccessfulExecutions callers and stores). */
     public WorkflowStepEntity(String id, String name, String emittedEventName,

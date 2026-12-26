@@ -1,0 +1,324 @@
+# Checks what Modux GENERATES, not Modux itself: generates every versioned example (sample/hla-booking,
+# sample/patterns/*) with the generator of the pull request and runs standard tools on the result, so a
+# template that makes the generated code worse is stopped here and not in users' projects. The scripts
+# live in generated-quality/ (README there) and run the same on a laptop.
+#
+#  - API contracts: Spectral (spectral:oas, spectral:asyncapi, OWASP API Security Top 10 2023) with
+#    modux's ruleset; breaking changes between two versions of a model with oasdiff; a Java client from
+#    every OpenAPI with OpenAPI Generator, compiled.
+#  - Java: SpotBugs, Checkstyle and PMD against a baseline that may only go down, and ArchUnit rules for
+#    the layering the generator promises, with no baseline.
+#  - Supply chain: a CycloneDX SBOM per generated project, and gitleaks on the generated trees.
+#  - Security (off until the variable GENERATED_SECURITY_SCANS is "true"): Trivy config and fs, ZAP.
+name: Generated quality
+
+on:
+  pull_request:
+    paths:
+      - model-driven-generator/**
+      - generated-quality/**
+      - sample/hla-booking/**
+      - sample/patterns/**
+      - .github/workflows/generated-quality.yml
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  contracts:
+    name: API contracts of the examples
+    # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+      OASDIFF_VERSION: 1.46.0
+      OASDIFF_SHA256: f426537c8798109d096d2b72e63b02bfcc1de03f3b732c215032b872f76b39c9
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+          cache: npm
+          cache-dependency-path: generated-quality/package-lock.json
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples
+        run: generated-quality/generate-samples.sh "$OUT"
+
+      - name: The contracts are reproducible (a second generation writes the same files)
+        run: |
+          generated-quality/generate-samples.sh "$RUNNER_TEMP/again" > /dev/null
+          for d in "$OUT"/*/; do
+            name=$(basename "$d")
+            [ -d "$d/out/docs" ] || continue
+            diff -r "$d/out/docs/openapi" "$RUNNER_TEMP/again/$name/out/docs/openapi" 2>/dev/null || [ ! -d "$d/out/docs/openapi" ]
+            diff -r "$d/out/docs/asyncapi" "$RUNNER_TEMP/again/$name/out/docs/asyncapi" 2>/dev/null || [ ! -d "$d/out/docs/asyncapi" ]
+          done
+
+      - name: Spectral (OpenAPI, AsyncAPI, OWASP API Top 10)
+        run: |
+          (cd generated-quality && npm ci --ignore-scripts --no-audit --no-fund)
+          generated-quality/lint-contracts.sh "$OUT"
+
+      - name: oasdiff (breaking changes between model versions)
+        run: |
+          tmp=$(mktemp -d)
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$tmp/oasdiff.tar.gz" \
+            "https://github.com/oasdiff/oasdiff/releases/download/v${OASDIFF_VERSION}/oasdiff_${OASDIFF_VERSION}_linux_amd64.tar.gz"
+          echo "$OASDIFF_SHA256  $tmp/oasdiff.tar.gz" | sha256sum -c -
+          tar -xzf "$tmp/oasdiff.tar.gz" -C "$tmp" oasdiff
+          OASDIFF="$tmp/oasdiff" generated-quality/oasdiff-check.sh "$RUNNER_TEMP/oasdiff-check"
+
+      - name: OpenAPI Generator (a compiling Java client per contract)
+        run: generated-quality/client-roundtrip.sh "$OUT"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-contracts
+          path: |
+            target/generated-samples/reports/
+            target/generated-samples/clients/*.log
+            target/generated-samples/*/generate.log
+          if-no-files-found: ignore
+          retention-days: 14
+
+  java:
+    # Static analysis of the generated Java (generated-quality/static-analysis.sh): SpotBugs, Checkstyle
+    # and PMD against the counts in generated-quality/java/baseline.json (more fails, fewer asks to lower
+    # it), and ArchUnit (the hexagonal layering and the isolation of bounded contexts) with no baseline.
+    name: Static analysis of the generated Java
+    # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+      PMD_VERSION: 7.30.0
+      PMD_SHA256: 14fbf34dbcb51e895e27c33898cd6d7e9d028b1cc22ae23a5e8b100f7538446e
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples
+        run: generated-quality/generate-samples.sh "$OUT"
+
+      - name: PMD
+        run: |
+          tmp=$(mktemp -d)
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$tmp/pmd.zip" \
+            "https://github.com/pmd/pmd/releases/download/pmd_releases%2F${PMD_VERSION}/pmd-dist-${PMD_VERSION}-bin.zip"
+          echo "$PMD_SHA256  $tmp/pmd.zip" | sha256sum -c -
+          python3 -I -m zipfile -e "$tmp/pmd.zip" "$RUNNER_TEMP"
+          chmod +x "$RUNNER_TEMP/pmd-bin-${PMD_VERSION}/bin/pmd"
+          echo "PMD=$RUNNER_TEMP/pmd-bin-${PMD_VERSION}/bin/pmd" >> "$GITHUB_ENV"
+
+      - name: Build and analyse every generated project
+        run: generated-quality/static-analysis.sh "$OUT"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-java
+          path: |
+            target/generated-samples/reports/
+            target/generated-samples/*/out/**/target/spotbugsXml.xml
+            target/generated-samples/*/out/**/target/checkstyle-result.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+  supply-chain:
+    # A CycloneDX SBOM for every generated project (generated-quality/sbom.sh), gitleaks on every
+    # generated tree (generated-quality/security/scan.sh, secrets only) with a planted token it must
+    # catch, and actionlint on the CI workflow each generated project gets.
+    name: SBOM, secrets and CI workflow of the generated projects
+    # self-hosted while the repository variable SELF_HOSTED is 'true' (.github/CI.md)
+    runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/self-hosted-setup
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples
+        run: generated-quality/generate-samples.sh "$OUT"
+
+      - name: CycloneDX SBOMs
+        run: generated-quality/sbom.sh "$OUT"
+
+      - name: gitleaks
+        run: ONLY=secrets generated-quality/security/scan.sh "$OUT"
+
+      - name: actionlint on the CI workflow of every generated project
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+        run: |
+          curl --proto '=https' --tlsv1.2 -fsSL --retry 5 -o "$RUNNER_TEMP/actionlint.tgz" \
+            "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          echo "${ACTIONLINT_SHA256}  $RUNNER_TEMP/actionlint.tgz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/actionlint.tgz" -C "$RUNNER_TEMP" actionlint
+          find "$OUT" -path '*/out/.github/workflows/*.yml' -print0 | xargs -0 "$RUNNER_TEMP/actionlint" -color -shellcheck=
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-supply-chain
+          path: |
+            target/generated-samples/reports/sbom/
+            target/generated-samples/reports/security/
+          if-no-files-found: ignore
+          retention-days: 14
+
+  restricted-rows:
+    # Read restrictions on behaviour: examples are generated with one aggregate restricted to a role,
+    # booted and walked in a browser and through their APIs as a user with the role and one without;
+    # the second must never get the restricted rows' value (generated-quality/security/restricted-rows.sh).
+    name: Restricted rows stay restricted
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+
+      - name: Tools
+        # Playwright stays out of generated-quality/package.json: that file is copied into every
+        # generated project's CI, which has no use for a browser
+        run: |
+          npm install --prefix "${{ runner.temp }}/pw" --no-save playwright@1.64.1
+          "${{ runner.temp }}/pw/node_modules/.bin/playwright" install --with-deps chromium
+          python3 -m pip install --user pyyaml==6.0.5
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Every aggregate of the examples restricted in turn
+        env:
+          RR_ALL: "1"
+          PLAYWRIGHT: ${{ runner.temp }}/pw/node_modules/playwright
+        run: generated-quality/security/restricted-rows.sh "${{ runner.temp }}/restricted-rows"
+
+      - name: Logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: restricted-rows
+          path: ${{ runner.temp }}/restricted-rows/**/*.txt
+          if-no-files-found: ignore
+          retention-days: 14
+
+  security:
+    # Configuration (Trivy config on the Dockerfiles, Compose, Kubernetes manifests and Terraform),
+    # dependencies (Trivy fs, fixable HIGH and CRITICAL) and DAST (ZAP baseline and API scan against a
+    # booted service). Off until the repository variable GENERATED_SECURITY_SCANS is "true": plan §3.7
+    # switches these on after the pending security release.
+    name: Security scans of the generated projects
+    if: vars.GENERATED_SECURITY_SCANS == 'true'
+    # never self-hosted: the ZAP container uses the host network (.github/CI.md)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      OUT: ${{ github.workspace }}/target/generated-samples
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ./.github/actions/maven
+
+      - name: Build the generator
+        run: mvn -B -ntp -Dgpg.skip=true -DskipTests -Djacoco.skip=true -f model-driven-generator/pom.xml package
+
+      - name: Generate the examples, and build the service the DAST boots
+        run: |
+          generated-quality/generate-samples.sh "$OUT"
+          mvn -B -ntp -q -DskipTests -f "$OUT/ipaas/out/reservas/pom.xml" package
+
+      - name: Trivy config and Trivy fs
+        run: ONLY="config dependencies" generated-quality/security/scan.sh "$OUT"
+
+      - name: ZAP baseline and API scan
+        if: always()
+        run: generated-quality/security/zap.sh "$OUT"
+
+      - name: Reports
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: generated-quality-security
+          path: target/generated-samples/reports/security/
+          if-no-files-found: ignore
+          retention-days: 14
