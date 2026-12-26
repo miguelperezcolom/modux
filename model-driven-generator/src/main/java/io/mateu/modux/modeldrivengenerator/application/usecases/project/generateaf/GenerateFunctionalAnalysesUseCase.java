@@ -1,0 +1,47 @@
+package io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf;
+
+import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.FunctionalAnalysisEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
+import lombok.RequiredArgsConstructor;
+import lombok.SneakyThrows;
+import org.springframework.stereotype.Service;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.text.Normalizer;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+
+/** Writes the document of each functional analysis of the model. It needs no design: it is there before it. */
+@Service
+@RequiredArgsConstructor
+public class GenerateFunctionalAnalysesUseCase {
+
+    final ModelStore repository;
+
+    /** One document per analysis in {@code folder}, named after it; what it wrote. */
+    @SneakyThrows
+    public List<Path> writeTo(Path folder) {
+        var analyses = repository.findAllOfType(FunctionalAnalysisEntity.class);
+        if (analyses.isEmpty()) return List.of();
+        var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
+        var document = new FunctionalAnalysisDocument(repository.allElements(), es);
+        Files.createDirectories(folder);
+        var written = new ArrayList<Path>();
+        var names = new HashSet<String>();
+        for (var analysis : analyses) {
+            var slug = slug(analysis.name());
+            if (slug.isEmpty() || !names.add(slug)) names.add(slug = slug(analysis.id()));
+            written.add(Files.writeString(folder.resolve(slug + ".md"), document.markdown(analysis)));
+        }
+        return written;
+    }
+
+    private static String slug(String name) {
+        return name == null ? "" : Normalizer.normalize(name, Normalizer.Form.NFD).replaceAll("\\p{M}", "")
+                .toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]+", "-").replaceAll("^-|-$", "");
+    }
+}

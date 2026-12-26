@@ -275,7 +275,7 @@ public final class CatalogRules {
      */
     static final Set<String> FREE_TEXT_NAMES = Set.of("DecisionEntity", "NoteEntity", "KpiEntity",
             "DiagramEntity", "DiagramNodeEntity", "DiagramEdgeEntity", "ArchimateElementEntity",
-            "ArchimateRelationEntity", "AreaEntity", "BddScenarioEntity");
+            "ArchimateRelationEntity", "AreaEntity", "BddScenarioEntity", "RequirementEntity", "FunctionalAnalysisEntity");
 
     public static List<LintFinding> unsafeNames(java.util.Collection<?> elements) {
         var findings = new ArrayList<LintFinding>();

@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 4b, primera PR (AF y requisitos), con su nota ya aprobada:
+> **Siguiente paso:** pieza 4b, segunda PR de cinco (requisitos probados por escenarios):
 > [functional-analysis-and-hla.md](functional-analysis-and-hla.md).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.

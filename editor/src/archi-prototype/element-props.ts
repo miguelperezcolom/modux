@@ -9,6 +9,7 @@ import type { ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseR
 import { t } from '../i18n/index.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
+import { requirementPanel } from './requirements-panel.js';
 import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
 export interface PropsHost {
@@ -389,5 +390,8 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
       <div class="rowx" style="grid-template-columns:1fr"><input placeholder=${t('archi.props.newValue')} @keydown=${keys} @change=${add} /></div>`;
   }
   if (m.models?.some((x) => x.id === id)) return fieldsPanel(host, id);
+  const requirement = m.requirements?.find((x) => x.id === id);
+  if (requirement) return requirementPanel(host, requirement);
+  if (kind === 'am:Requirement') return html`<label></label><button style="justify-self:start" title=${t('archi.req.makeHint')} @click=${() => run({ kind: 'make-requirement', id })}>${t('archi.req.make')}</button>`;
   return nothing;
 }

@@ -212,6 +212,8 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   // ArchiMate elements with no modux concept: drawn as `am:<concept>`, so the relation matrix applies.
   for (const ae of m.archimateElements ?? [])
     put({ id: ae.id, kind: `am:${ae.concept}`, label: ae.name || ae.id, renameType: 'archimate-element' });
+  // a requirement is drawn as what it is in ArchiMate
+  for (const r of m.requirements ?? []) put({ id: r.id, kind: 'am:Requirement', label: r.name || r.id, renameType: 'requirement' });
   for (const le of m.looseElements ?? []) put({ id: le.id, kind: LOOSE_KIND[le.elementType] ?? le.elementType, label: le.name || le.id, renameType: le.elementType, loose: true });
   const entries = [...byId.values()];
   catalogCache.set(m, entries);

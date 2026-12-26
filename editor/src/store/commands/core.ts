@@ -413,6 +413,14 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     init: (c) => ({ concept: c.concept }),
   }),
   'remove-archimate-element': remove({ type: 'archimateElements' }),
+
+  'make-requirement': (store, { id }) => {
+    const drawn = store.get('archimateElements', String(id));
+    if (!drawn) return;
+    const { concept: _, ...rest } = drawn;
+    store.remove('archimateElements', drawn.id);
+    store.put('requirements', rest as Element);
+  },
   'set-archimate-relation-type': setField({ type: 'archimateRelations', field: 'type' }),
   'set-archimate-relation-nature': setField({ type: 'archimateRelations', field: 'nature' }),
 

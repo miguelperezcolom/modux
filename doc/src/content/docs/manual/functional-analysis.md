@@ -1,0 +1,75 @@
+---
+title: Functional analysis and requirements
+description: Write what is asked for next to what is designed, and see what resolves each requirement
+---
+
+A **functional analysis** says what is asked for, before and apart from how it is built: an objective, the
+functional and non-functional requirements, and the use cases. Each requirement says **what of the design
+resolves it**. None of it generates code, and all of it is optional.
+
+## In the model
+
+```yaml
+functionalAnalyses:
+  - id: af-payments
+    name: Order payments
+    objective: Charge on the web without anybody's help.
+    outOfScope: Refunds.
+    source: https://acme.test/af-payments-v3
+    requirementIds: [req-once, req-fast]
+    useCaseIds: [uc-pay]
+
+requirements:
+  - id: req-once
+    code: RF-07
+    name: An order is paid only once
+    resolvedByIds: [uc-pay]
+  - id: req-fast
+    code: RNF-02
+    name: Paying is quick
+    kind: NON_FUNCTIONAL
+    category: performance
+    criterion: 95 % of the payments answer in under 500 ms.
+    resolvedByIds: [svc-payments, adr-async-receipt]
+    evidence: https://acme.test/load-test-march
+```
+
+- **The use cases are those of the model**, not copies. While no bounded context lists one, it is still to
+  be designed and generates nothing.
+- **`resolvedByIds` takes any element**: a use case, a rule, a service, a gateway, a decision. An ArchiMate
+  *realization* drawn from an element to the requirement counts too.
+- **`criterion`** says how it is known to be met, with its figures.
+- **`evidence`** links to a proof made outside, such as a load test. modux does not check it.
+
+## In the editor
+
+Create it with **+ New element of any type → Functional analysis**. Its properties hold the objective, the
+requirements and the use cases; write the name of a new one, or choose one that is already in the model.
+Choose a requirement to say its code, its kind and what resolves it.
+
+Requirements are drawn as in ArchiMate. One that was only a drawing becomes one of these with **Make it a
+requirement**, and stays in its views. Those imported from Archi with `modux:import-archimate` already are.
+
+**Where it is used**, in any element, shows the requirements it resolves.
+
+## From a document
+
+Ask an AI agent with the `modux-model` skill to read the document and write these files, and review them in
+the pull request. Requirements are recognised by their `code` when the document changes.
+
+## The document
+
+```bash
+mvn modux:af
+```
+
+It writes one document per analysis in `docs/af/`, in the language of the project, with a **traceability
+matrix**: each requirement and what resolves it, with the unresolved first. It needs no design and generates
+no code, so it works from the first day.
+
+What resolves a requirement is what the design says. It does not prove that it works.
+
+## What is checked
+
+`mvn modux:validate`, and **Check** in the editor, warn about a requirement nothing resolves, a
+non-functional one without a `criterion`, and two with the same `code`.

@@ -2415,6 +2415,54 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "FunctionalAnalysisEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "objective" : {
+          "type" : "string"
+        },
+        "outOfScope" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "requirementIds" : {
+          "description" : "References to existing 'requirement' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "source" : {
+          "type" : "string"
+        },
+        "useCaseIds" : {
+          "description" : "References to existing 'useCase' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "GatewayAuthType" : {
       "type" : "string",
       "enum" : [ "None", "Basic", "ApiKey", "BearerToken", "OAuth2ClientCredentials" ]
@@ -4832,6 +4880,56 @@
       },
       "additionalProperties" : false
     },
+    "RequirementEntity" : {
+      "type" : "object",
+      "properties" : {
+        "category" : {
+          "type" : "string"
+        },
+        "code" : {
+          "type" : "string"
+        },
+        "criterion" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "evidence" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/RequirementKind"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "resolvedByIds" : {
+          "description" : "References to existing 'resolvedBy' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "RequirementKind" : {
+      "type" : "string",
+      "enum" : [ "FUNCTIONAL", "NON_FUNCTIONAL" ]
+    },
     "RoleEntity" : {
       "type" : "object",
       "properties" : {
@@ -6772,6 +6870,13 @@
         "$ref" : "#/$defs/FlowEntity"
       }
     },
+    "functionalAnalyses" : {
+      "description" : "Functional analyses: an objective, its requirements and its use cases. modux:af writes their documents, with what resolves each requirement.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/FunctionalAnalysisEntity"
+      }
+    },
     "gateways" : {
       "description" : "Outbound ports to external services, with circuit breakers and rate limits.",
       "type" : "array",
@@ -6897,6 +7002,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/ReadModelEntity"
+      }
+    },
+    "requirements" : {
+      "description" : "What the system has to do (FUNCTIONAL) or how well (NON_FUNCTIONAL), and what resolves it (resolvedByIds). Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/RequirementEntity"
       }
     },
     "roles" : {

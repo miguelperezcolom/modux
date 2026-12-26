@@ -49,6 +49,18 @@ A bounded context is born with a **main module** (`{contextId}-main`), and a ser
 that module. If you add a context by hand, add its main module too, and add the module's id to
 a service's `moduleIds` — otherwise the context exists but nothing deploys it.
 
+### Writing down a functional analysis
+
+From a document of the business (an «AF»), write one `functionalAnalyses/{id}.yaml` (`objective`,
+`outOfScope`, `source`, `requirementIds`, `useCaseIds`) and a `requirements/{id}.yaml` per requirement:
+`code` as the document has it, `name` in a line, `kind` (`FUNCTIONAL` | `NON_FUNCTIONAL`), `description` in its
+own words, `criterion` with its figures. When reading a newer version, match by `code` and keep the ids.
+
+- Never invent a requirement, a figure or a criterion the document does not give: leave it out and say so.
+- Its use cases are `useCases` with `name` and `description`, in no bounded context until they are designed.
+- `resolvedByIds` is for what is designed: any elements. Fill it when designing, not when reading.
+- `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
+
 ### Describing what modux does not build
 
 Any system can be described, not only the parts modux generates. What has no modux concept —
