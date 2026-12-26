@@ -320,6 +320,10 @@ use case's response, an aggregate it created or loaded (and, once saved, its `{a
 every input is at hand the step is real code; when one is missing it becomes a hook. So name fields
 alike across the models a pipeline chains (`codigoBloqueo` in the response and in the aggregate).
 
+A field with no origin is generated empty (`null`): `modux:validate` warns with `field-without-source`,
+says which element and field, and suggests the one at hand with a similar name. Give it a source; do
+not leave the warning.
+
 - **A new aggregate is born, not hand-built.** A `SaveAggregate` of an aggregate nothing loaded, or a
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the

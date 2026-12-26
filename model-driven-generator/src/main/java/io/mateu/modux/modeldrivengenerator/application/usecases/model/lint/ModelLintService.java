@@ -1,8 +1,11 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -17,10 +20,13 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ModelLintService {
 
     private final ModelStore repository;
     private final CheckModelUseCase checkModelUseCase;
+    /** Asked late: the generator uses this lint for its catalogue. */
+    private final ObjectProvider<GenerateCodeUseCase> generator;
 
     public List<LintFinding> lint() {
         var findings = new ArrayList<LintFinding>();
@@ -81,6 +87,14 @@ public class ModelLintService {
         var snapshot = ModelSnapshot.from(repository);
         for (var rule : LintRules.all()) {
             findings.addAll(rule.apply(snapshot));
+        }
+
+        // 3. fields nothing gives a value to, resolved as the generator does. Last: it derives the
+        // flows and the sugar into the store and takes them out again
+        try {
+            findings.addAll(FieldSourceRules.check(generator.getObject().fieldGaps()));
+        } catch (RuntimeException e) {
+            log.debug("The origin of the fields is not checked: the model cannot be resolved ({})", e.toString());
         }
 
         findings.sort(Comparator
