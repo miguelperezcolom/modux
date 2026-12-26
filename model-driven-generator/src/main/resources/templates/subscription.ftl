@@ -114,7 +114,7 @@ public class ${subscription.name?cap_first}Subscription {
 <#if keyField??>
             // the same event, however many times it is sent
             var said = Payloads.get(row, ${keyField}) != null ? Payloads.get(row, ${keyField}) : message.getHeaders().get(${keyField});
-            var id = said == null ? Inbox.dedupKey(message) : Inbox.hashOf("id:" + said);
+            var id = Inbox.dedupKey(message, said);
 <#else>
 <#if busIdentity!false>
             // a signed message is done once per message id, however often it is delivered (redelivered,
