@@ -13,7 +13,7 @@
  * furniture — plus the UI block, which lives in `project-ui.ts` because it
  * answers a different question and is the half that keeps moving, and the
  * orchestration block (`project-orchestration.ts`). What is left unprojected is
- * `processes`, which have a view of their own, `decisions` and `deployments`.
+ * `processes`, which have a view of their own, and `deployments`.
  * `projectedTypes()` reports what is covered, so a host can tell the difference
  * between "empty" and "not ported" — and say so rather than draw a blank.
  */
@@ -47,7 +47,7 @@ export function projectedTypes(): string[] {
   return [
     'projects', 'services', 'modules', 'boundedContexts', 'aggregates', 'entities',
     'valueObjects', 'useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
-    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'roles', 'externalSystems', 'systems', 'cdcs',
+    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'hlas', 'decisions', 'roles', 'externalSystems', 'systems', 'cdcs',
     'notes', 'areas', 'urls', 'views', 'apis', 'proxyApis', 'queryServices', 'projections',
     'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables', 'featureSwitches',
     ...UI_PROJECTED_TYPES,
@@ -174,6 +174,11 @@ export function project(store: ModelStore): ModuxModel {
     functionalAnalyses: store.all('functionalAnalyses').map((a) => ({
       id: a.id, name: name(a), objective: str(a.objective), outOfScope: str(a.outOfScope), source: str(a.source),
       requirementIds: asList(a.requirementIds), useCaseIds: asList(a.useCaseIds),
+    })),
+    decisions: store.all('decisions').map((d) => ({ id: d.id, name: name(d) })),
+    hlas: store.all('hlas').map((h) => ({
+      id: h.id, name: name(h), summary: str(h.summary), analysisIds: asList(h.analysisIds), decisionIds: asList(h.decisionIds),
+      views: (Array.isArray(h.views) ? (h.views as Record<string, unknown>[]) : []).map((v) => ({ view: String(v.view ?? ''), ...(str(v.comment) ? { comment: str(v.comment) } : {}) })),
     })),
     archimateElements: store.all('archimateElements').map((e) => ({
       id: e.id,

@@ -26,9 +26,7 @@ public class AfMojo extends AbstractMojo {
     public void execute() throws MojoExecutionException {
         try {
             var model = ModuxModel.read(ModuxModel.locate(modelPath));
-            var generated = Path.of(outputPath != null && !outputPath.isBlank()
-                    ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize();
-            var outcomes = TestReport.outcomes(model, generated);
+            var outcomes = TestReport.outcomes(model, outputPath);
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
                 var written = ctx.getBean(GenerateFunctionalAnalysesUseCase.class).writeTo(Path.of(output), outcomes);

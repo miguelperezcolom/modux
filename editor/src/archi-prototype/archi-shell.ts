@@ -14,7 +14,7 @@ import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import type { ModuxModel } from '../model.js';
 import './all-fields.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
-import { analysisPanel } from './requirements-panel.js';
+import { analysisPanel, hlaPanel } from './requirements-panel.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
@@ -973,7 +973,11 @@ export class ArchiShell extends LitElement {
     if (this.bound) return this.catalogById().has(this.selectedId) || !!this.stored(this.selectedId);
     return !!this.selectedNode() || !!this.selectedEdge();
   }
+  /** The HLA whose panel has asked for the views; one just created is selected before the model has it. */
+  private viewsReadFor?: string;
   protected updated() {
+    const hla = this.model?.hlas?.find((h) => h.id === this.selectedId)?.id;
+    if (hla !== this.viewsReadFor) { this.viewsReadFor = hla; if (hla) this.readViews(); }
     this.style.setProperty('--pal-w', this.paletteWidth + 'px');
     this.style.setProperty('--tree-w', this.treeMin ? '30px' : '264px');
     const appeared = this.hasProps && this.hasAttribute('noprops');
@@ -1386,7 +1390,7 @@ export class ArchiShell extends LitElement {
     const q = this.treeQuery.trim().toLowerCase();
     const here = new Set(this.view.members.map((x) => x.id));
     const entries = catalogEntries(this.model!).filter((e) => !q || e.label.toLowerCase().includes(q));
-    return html`${this.renderAnalyses(q)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
+    return html`${this.renderDocuments(q, 'analyses', 'archi.tree.analyses', this.model!.functionalAnalyses)}${this.renderDocuments(q, 'hlas', 'archi.tree.hlas', this.model!.hlas)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
       const items = entries.filter((e) => kindLayer(e.kind) === fk).sort((a, b) => a.label.localeCompare(b.label));
       if (!items.length) return nothing;
       const shown = items.filter((e) => here.has(e.id)).length;
@@ -1394,9 +1398,9 @@ export class ArchiShell extends LitElement {
     })}${this.renderOtherElements(q)}${this.renderTreeRelations(q)}`;
   }
   /** What is asked for goes before what is designed. */
-  private renderAnalyses(q: string) {
-    const found = (this.model!.functionalAnalyses ?? []).filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-    return found.length ? this.folder('analyses', t('archi.tree.analyses'), found.map((a) => html`
+  private renderDocuments(q: string, key: string, title: MessageKey, all: { id: string; name: string }[] = []) {
+    const found = all.filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
+    return found.length ? this.folder(key, t(title), found.map((a) => html`
       <div class="row child ${this.selectedId === a.id ? 'sel' : ''}" data-id=${a.id} title=${a.name} @click=${() => this.select(a.id)}>
         <span class="twisty"></span><span class="lbl">${a.name}</span></div>`), found.length) : nothing;
   }
@@ -1404,7 +1408,7 @@ export class ArchiShell extends LitElement {
   private renderOtherElements(q: string) {
     if (!this.store) return nothing;
     const drawn = this.catalogById();
-    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses'
+    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses' && x.type !== 'hlas'
       && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
     if (!others.length) return nothing;
     return this.folder('others', t('archi.tree.others'), others.map((x) => html`
@@ -1419,7 +1423,7 @@ export class ArchiShell extends LitElement {
     const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
     this.cmd({ kind: 'add-element', type, id, name });
     this.treeQuery = '';
-    this.tab = type === 'functionalAnalyses' || type === 'requirements' ? 'main' : 'all';
+    this.tab = ['functionalAnalyses', 'requirements', 'hlas'].includes(type) ? 'main' : 'all';
     this.select(id);
   };
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {
@@ -1674,7 +1678,8 @@ export class ArchiShell extends LitElement {
       <textarea placeholder=${t('archi.props.descriptionPlaceholder')} .value=${this.model?.descriptions?.[id] ?? ''} @change=${set}></textarea>`;
   }
   private cmd(command: unknown) { this.emit('modux-command', { command }); }
-  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id) }; }
+  private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id),
+    views: this.views, openView: (path) => this.emit('view-chosen', { path }) }; }
   /** A command that may bring a page to life: it joins the view, under what it was made from. */
   private cmdHere(c: ModuxCommand, near: string[]) {
     this.cmd(c);
@@ -1792,19 +1797,22 @@ export class ArchiShell extends LitElement {
     const { usedBy, uses } = whereUsed(this.store!, id);
     // the open one, as it is now: what was just drawn may not be on disk yet
     const shown = this.views?.filter((v) => (v.viewId === this.viewId ? this.view.members.some((x) => x.id === id) : v.memberIds.includes(id)));
+    const hlas = (this.model?.hlas ?? []).filter((h) => h.views.some((x) => shown?.some((v) => v.file === x.view)));
     const list = (title: MessageKey, items: unknown[]) => html`<h4>${t(title)} <span class="ro">${items.length}</span></h4>
       ${items.length ? items : html`<div class="ro">${t('archi.analysis.none')}</div>`}`;
     const use = (u: Use) => html`<button class="use" title=${u.id} @click=${() => this.select(u.id)}>
       <b>${u.name}</b>${u.piece ? ` › ${u.piece}` : ''} <span class="ro">${typeLabel(rootDef(u.type) ?? u.type)} · ${fieldLabel(u.field)}</span></button>`;
     return html`<div class="analysis">
       ${shown ? list('archi.analysis.views', shown.map((v) => html`<button class="use" title=${v.path} @click=${() => this.emit('view-chosen', { path: v.path })}><b>${v.name}</b></button>`)) : nothing}
+      ${hlas.length ? list('archi.analysis.hlas', hlas.map((h) => html`<button class="use" @click=${() => this.select(h.id)}><b>${h.name}</b></button>`)) : nothing}
       ${list('archi.analysis.usedBy', usedBy.map(use))}
       ${list('archi.analysis.uses', uses.map(use))}</div>`;
   }
   private openTab(tab: typeof this.tab) {
     this.tab = tab;
-    if (tab === 'analysis') void this.loadViews?.().then((views) => { this.views = views; }, () => { this.views = null; });
+    if (tab === 'analysis') this.readViews();
   }
+  private readViews() { void this.loadViews?.().then((views) => { this.views = views; }, () => { this.views = null; }); }
   private renderBoundProps() {
     if (this.tab === 'appearance') return this.renderBoundAppearance(this.selectedId);
     if (this.tab === 'all' && this.store) return this.renderAllFields();
@@ -1888,6 +1896,10 @@ export class ArchiShell extends LitElement {
     if (analysis) return html`<div class="form"><label>${t('archi.props.name')}</label><input .value=${analysis.name}
       @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'functionalAnalyses', id: analysis.id, path: ['name'], value: (e.target as HTMLInputElement).value })} />
       ${analysisPanel(this.propsHost(), analysis)}</div>`;
+    const hla = m.hlas?.find((h) => h.id === id);
+    if (hla) return html`<div class="form"><label>${t('archi.props.name')}</label><input .value=${hla.name}
+      @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'hlas', id: hla.id, path: ['name'], value: (e.target as HTMLInputElement).value })} />
+      ${hlaPanel(this.propsHost(), hla)}</div>`;
     // no panel of its own: everything it has
     if (id && this.stored(id)) return this.renderAllFields();
     return html`<div class="empty">${t('archi.props.selectModelElement')}</div>`;

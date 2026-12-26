@@ -39,15 +39,25 @@ public final class HlaDocumentRenderer {
      * The document's own words, in the project's language: English unless the project speaks
      * Spanish — the rule of the generated UI ({@code GenerateCodeUseCase.speaksSpanish}).
      */
-    private record Words(boolean es) {
+    /** {@code scoped}: it tells a part of the model, so what is not there may well exist. */
+    private record Words(boolean es, boolean scoped) {
         String t(String spanish, String english) {
             return es ? spanish : english;
         }
     }
 
     /** Numbers the top-level sections as they are written: a section the model has nothing for leaves no gap. */
-    private static final class Sections {
+    static final class Sections {
         private int last;
+
+        /** Writes a section, unless its heading is all there is. */
+        void unlessEmpty(StringBuilder md, java.util.function.Consumer<StringBuilder> section) {
+            var before = last;
+            var part = new StringBuilder();
+            section.accept(part);
+            if (part.toString().lines().filter(l -> !l.isBlank()).count() > 1) md.append(part);
+            else last = before;
+        }
 
         int next() {
             return ++last;
@@ -56,7 +66,7 @@ public final class HlaDocumentRenderer {
 
     public static String render(ModelSnapshot m) {
         var project = m.projects().isEmpty() ? null : m.projects().get(0);
-        var w = new Words(project != null && GenerateCodeUseCase.speaksSpanish(project));
+        var w = new Words(project != null && GenerateCodeUseCase.speaksSpanish(project), false);
         var md = new StringBuilder();
         var n = new Sections();
 
@@ -78,6 +88,25 @@ public final class HlaDocumentRenderer {
         openPoints(md, m, w, n);
 
         return md.toString();
+    }
+
+    /** What the model says of a part of it ({@link HlaScope}), after what the document already has. */
+    static void scoped(StringBuilder md, ModelSnapshot m, boolean es, Sections n) {
+        var project = m.projects().isEmpty() ? null : m.projects().get(0);
+        var w = new Words(es, true);
+        if (!m.decisions().isEmpty()) decisions(md, m, w, n);
+        if (!m.boundedContexts().isEmpty() || !m.externalSystems().isEmpty()) {
+            structuralView(md, m, project, w, n);
+            var responsibilities = n.next();
+            responsibilities(md, m, project, w, responsibilities);
+            contextDetails(md, m, project, w, responsibilities);
+        }
+        processes(md, m, w, n);
+        lifecycles(md, m, w, n);
+        n.unlessEmpty(md, part -> transversals(part, m, project, w, n));
+        n.unlessEmpty(md, part -> contracts(part, m, w, n));
+        if (!m.services().isEmpty()) deployment(md, m, project, w, n);
+        if (m.decisions().stream().anyMatch(d -> d.status() == DecisionStatus.PROPOSED)) openPoints(md, m, w, n);
     }
 
     private static void contextAndObjective(StringBuilder md, ProjectEntity project, Words w, Sections n) {
@@ -313,9 +342,12 @@ public final class HlaDocumentRenderer {
                     .map(uc -> uc.name() + w.t(" (clave `", " (key `") + nvl(uc.idempotencyKeyField()) + "`)")
                     .reduce((a, b) -> a + ", " + b).orElse("")).append(".\n");
         }
-        var traffic = traffic(m, project);
-        events(md, m, traffic, w);
-        outbox(md, m, project, traffic, w);
+        // what leaves a context can only be told with the whole model in front
+        if (!w.scoped()) {
+            var traffic = traffic(m, project);
+            events(md, m, traffic, w);
+            outbox(md, m, project, traffic, w);
+        }
         var piiFields = m.models().stream()
                 .flatMap(model -> model.fields() == null ? java.util.stream.Stream.<String>empty() : model.fields().stream()
                         .filter(f -> f.piiClassification() != null && f.piiClassification() != PiiClassification.NONE)
@@ -615,7 +647,8 @@ public final class HlaDocumentRenderer {
                 md.append("\n");
             }
             if (md.length() == before) {
-                md.append(w.t("_Sin agregados, casos de uso, modelos de lectura ni consultas propios._\n\n",
+                if (w.scoped()) md.append(w.t("_Estas vistas no enseñan lo que tiene dentro._\n\n", "_These views do not show what is inside._\n\n"));
+                else md.append(w.t("_Sin agregados, casos de uso, modelos de lectura ni consultas propios._\n\n",
                         "_No aggregates, use cases, read models or queries of its own._\n\n"));
             }
         }
@@ -698,7 +731,9 @@ public final class HlaDocumentRenderer {
         md.append("\n");
         var services = orderedServices(m, project);
         if (!services.isEmpty()) {
-            md.append(w.t("Cada entorno ejecuta todos los servicios:\n\n| Servicio | Puerto | Contextos |\n",
+            if (w.scoped()) md.append(w.t("Servicios de este diseño, en cada entorno:\n\n| Servicio | Puerto | Contextos |\n",
+                    "Services of this design, in every environment:\n\n| Service | Port | Contexts |\n")).append("|---|---|---|\n");
+            else md.append(w.t("Cada entorno ejecuta todos los servicios:\n\n| Servicio | Puerto | Contextos |\n",
                     "Every environment runs every service:\n\n| Service | Port | Contexts |\n")).append("|---|---|---|\n");
             for (var service : services) {
                 var contexts = contextIdsOf(m, service).stream().map(bcId -> {

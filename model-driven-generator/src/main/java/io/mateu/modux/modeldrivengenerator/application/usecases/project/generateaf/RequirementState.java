@@ -3,7 +3,7 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.project.generat
 import java.util.List;
 
 /** How a requirement stands, what needs attention first. It is worked out: nobody can write it. */
-enum RequirementState {
+public enum RequirementState {
     FAILS("Falla", "Fails"),
     UNRESOLVED("Sin resolver", "Unresolved"),
     PENDING("Pendiente", "Pending"),
