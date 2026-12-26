@@ -26,7 +26,7 @@ export const en = {
   'archi.layer.external': 'External',
   'archi.layer.ai': 'AI',
   'archi.layer.ui': 'UI',
-  'archi.layer.tech': 'Modules',
+  'archi.layer.tech': 'Deployment & infrastructure',
 
   // ArchiMate relationship types
   'archi.relation.composition': 'Composition',
@@ -178,6 +178,16 @@ export const en = {
   'archi.kind.subscription': 'Subscription',
   'archi.kind.notification': 'Notification',
   'archi.kind.process': 'Process',
+  'archi.diagram.title': 'System diagram',
+  'archi.diagram.help': 'Choose the types to add to this view. Existing boxes stay in place.',
+  'archi.diagram.filter': 'Filter by element name',
+  'archi.diagram.empty': 'No matching elements left to add.',
+  'archi.diagram.cancel': 'Cancel',
+  'archi.diagram.add': 'Add to view ({count})',
+  'archi.diagram.derived': 'Edit the service, event or subscription that declares this resource.',
+  'archi.diagram.database': 'Database',
+  'archi.diagram.topic': 'Topic',
+  'archi.diagram.broker': 'Broker',
 
   // Toolbar and tools
   'archi.toolbar.run': 'Run',
@@ -727,7 +737,7 @@ export const es: Record<keyof typeof en, string> = {
   'archi.layer.external': 'Externo',
   'archi.layer.ai': 'IA',
   'archi.layer.ui': 'UI',
-  'archi.layer.tech': 'Módulos',
+  'archi.layer.tech': 'Despliegue e infraestructura',
 
   'archi.relation.composition': 'compone',
   'archi.relation.aggregation': 'agrega',
@@ -875,6 +885,16 @@ export const es: Record<keyof typeof en, string> = {
   'archi.kind.subscription': 'Suscripción',
   'archi.kind.notification': 'Notificación',
   'archi.kind.process': 'Proceso',
+  'archi.diagram.title': 'Diagrama de sistema',
+  'archi.diagram.help': 'Elige los tipos que quieres añadir a esta vista. Los elementos existentes conservarán su posición.',
+  'archi.diagram.filter': 'Filtrar por nombre del elemento',
+  'archi.diagram.empty': 'No quedan elementos que coincidan.',
+  'archi.diagram.cancel': 'Cancelar',
+  'archi.diagram.add': 'Añadir a la vista ({count})',
+  'archi.diagram.derived': 'Edita el servicio, evento o suscripción que declara este recurso.',
+  'archi.diagram.database': 'Base de datos',
+  'archi.diagram.topic': 'Tópico',
+  'archi.diagram.broker': 'Broker',
 
   'archi.toolbar.run': 'Ejecutar',
   'archi.toolbar.runHint': 'Generar, desplegar y ejecutar el proyecto, en local o en uno de sus entornos',

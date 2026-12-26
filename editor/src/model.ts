@@ -127,6 +127,7 @@ export interface HlaRef {
 export interface DomainEventRef {
   id: string;
   name: string;
+  topicName?: string;
   /** The model it carries. */
   modelId?: string;
   /** Born as a machine-made stub (a CRUD lifecycle event). */
@@ -136,6 +137,7 @@ export interface DomainEventRef {
 export interface ApplicationEventRef {
   id: string;
   name: string;
+  topicName?: string;
   /** An integration event: the domain event it publishes outside, and the model it carries. */
   sourceDomainEventId?: string;
   payloadModelId?: string;
@@ -708,6 +710,7 @@ export interface SubscriptionActionRef {
 export interface SubscriptionRef {
   id: string;
   name: string;
+  topicName?: string;
   /** The context it belongs to. */
   boundedContextId?: string;
   eventName?: string;
@@ -1072,7 +1075,7 @@ export interface ModuxModel {
    * bounded context owns. They only nest under a context, so without this they would vanish from
    * the projection — and a view could never show them. `type` is the store bucket.
    */
-  unownedElements?: { id: string; name: string; type: string }[];
+  unownedElements?: (ApplicationEventRef & { type: string; modelId?: string })[];
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
