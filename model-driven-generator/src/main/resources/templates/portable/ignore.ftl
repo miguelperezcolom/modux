@@ -1,0 +1,9 @@
+target/
+node_modules/
+dist/
+bin/
+obj/
+.venv/
+__pycache__/
+.modux/proposals/
+.env

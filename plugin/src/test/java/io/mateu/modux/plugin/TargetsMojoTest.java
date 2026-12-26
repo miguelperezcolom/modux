@@ -37,7 +37,7 @@ class TargetsMojoTest {
         assertEquals("java-spring-boot", targets.get(0).get("profile").asText());
         assertEquals("SUPPORTED", targets.get(0).get("status").asText());
         assertEquals("two", targets.get(0).get("moduleIds").get(1).asText());
-        assertEquals("UNAVAILABLE", targets.get(1).get("status").asText());
+        assertEquals("EXPERIMENTAL", targets.get(1).get("status").asText());
         assertEquals("UNKNOWN", targets.get(2).get("status").asText());
         assertEquals(previous, System.getProperty("modux.model-file"));
         assertFalse(Files.exists(temp.resolve("out")));

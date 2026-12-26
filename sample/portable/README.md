@@ -1,0 +1,42 @@
+# One HTTP contract on six runtimes
+
+Install the generator and plugin from this checkout with JDK 21 and Maven. Use the same Maven repository for all commands. From the repository root run
+
+```sh
+mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true
+mvn -B -f plugin install -DskipTests -Dgpg.skip=true
+cd sample/portable
+mvn modux:targets
+mvn modux:generate
+```
+
+Open `generated/README.md` for the startup command. The service listens on loopback at port 18101 by default. Change the **service** targetProfile in the YAML to try another implementation. Switch back to reuse that runtime's own hook.
+
+```sh
+curl -H 'Content-Type: application/json' -d '{"label":"Coffee","count":2,"active":true}' http://127.0.0.1:18101/v1/format
+curl -H 'Content-Type: application/json' -d '{"name":"Ana"}' http://127.0.0.1:18101/v1/greet
+```
+
+The first call returns `{"title":"Item: Coffee!","total":2,"enabled":true}`. The second returns 501 until you implement Greet. Missing, null, blank or mistyped required values return 400. Integer inputs are signed 32-bit. Use canonical JSON integers for portability. JavaScript normalizes numeric spellings such as 1.0 to 1.
+
+See the [enterprise roadmap](ROADMAP.md) for the full capability inventory and proposed release criteria.
+
+## Ownership
+
+| Source | Owner | Regeneration |
+| --- | --- | --- |
+| Service entry point, build files, `.modux/portable.json` and `.modux/scaffolds` | Generator | Rewritten from the model |
+| `demo-custom/{runtime}/` (Axum uses `rust/`) | Developer | Created once, including hooks later completed with AI assistance |
+| `.modux/proposals/{profile}/Greet.txt` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
+
+Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. Review and remove outdated proposals before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
+
+## Repeat the live checks
+
+```sh
+python3 verify.py java-micronaut java-quarkus
+python3 verify.py python-fastapi typescript-fastify
+python3 verify.py rust-axum csharp-aspnetcore
+```
+
+With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, regenerates and checks the hook byte for byte. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.

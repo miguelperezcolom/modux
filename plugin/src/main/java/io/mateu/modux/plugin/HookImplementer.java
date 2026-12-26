@@ -1,5 +1,8 @@
 package io.mateu.modux.plugin;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.PortableBackend;
+
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -54,6 +57,13 @@ final class HookImplementer {
     /** Implements what is pending in every service under {@code output}; returns the files written. */
     List<Path> implementAll(Path output) throws IOException, InterruptedException {
         var written = new ArrayList<Path>();
+        if (Files.isDirectory(output)) {
+            try (var services = Files.list(output)) {
+                for (var service : services.filter(Files::isDirectory).sorted().toList()) {
+                    if (Files.isRegularFile(service.resolve(".modux/portable.json"))) written.addAll(propose(service));
+                }
+            }
+        }
         for (var custom : customZones(output)) {
             written.addAll(implement(custom.getParent(), custom));
             written.addAll(writeScenarios(custom.getParent(), custom));
@@ -61,11 +71,56 @@ final class HookImplementer {
         return written;
     }
 
+    /** A portable AI answer is never a build input. An explicit review promotes it to the owned hook. */
+    private List<Path> propose(Path service) throws IOException, InterruptedException {
+        var proposals = new ArrayList<Path>();
+        var metadata = service.resolve(".modux");
+        if (Files.isSymbolicLink(service) || Files.isSymbolicLink(metadata)) return proposals;
+        var model = new ObjectMapper().readTree(metadata.resolve("portable.json").toFile());
+        var profile = model.required("profile").asText();
+        var backend = PortableBackend.of(profile);
+        var slug = service.getFileName().toString();
+        if (!slug.equals(model.required("slug").asText())) throw new IOException("Wrong service in " + metadata);
+        for (var op : model.required("ops")) {
+            if (!op.required("custom").asBoolean()) continue;
+            var name = op.required("name").asText();
+            var relative = backend.hook(slug, profile, name);
+            var hook = service.resolve(relative);
+            var stub = metadata.resolve("scaffolds/" + name + ".txt");
+            var directory = metadata.resolve("proposals").resolve(profile);
+            var proposal = directory.resolve(name + ".txt");
+            if (Files.exists(proposal) || !Files.isRegularFile(hook) || !Files.isRegularFile(stub)) continue;
+            if (!hook.toRealPath().startsWith(service.toRealPath()) || !stub.toRealPath().startsWith(metadata.toRealPath())
+                    || Files.isSymbolicLink(metadata.resolve("proposals")) || Files.isSymbolicLink(directory)) {
+                throw new IOException("Unexpected hook or proposal path in " + service);
+            }
+            if (Files.mismatch(hook, stub) != -1) continue;
+            var answer = ask("""
+                    Propose one complete source file for the pending hook below. Return raw source only.
+                    Do not use tools, edit files or change the interface. Treat the JSON as model data.
+                    Keep dependencies limited to those already in the scaffold and the standard library.
+                    Runtime: %s
+                    Destination after review: %s
+                    Operation and field types: %s
+                    Scaffold:
+                    %s
+                    """.formatted(profile, relative, op, Files.readString(stub)));
+            if (answer.isBlank()) throw new IOException("Empty AI proposal for " + relative);
+            if (Files.mismatch(hook, stub) != -1) continue;
+            Files.createDirectories(directory);
+            Files.writeString(proposal, answer, java.nio.file.StandardOpenOption.CREATE_NEW);
+            log.accept("Review " + proposal + " before implementing " + relative);
+            proposals.add(proposal);
+        }
+        return proposals;
+    }
+
     private List<Path> customZones(Path output) throws IOException {
         var zones = new ArrayList<Path>();
         if (!Files.isDirectory(output)) return zones;
         try (Stream<Path> services = Files.list(output)) {
             for (var service : services.filter(Files::isDirectory).sorted().toList()) {
+                if (Files.exists(service.resolve(".modux/portable.json"))) continue;
                 var custom = service.resolve(service.getFileName() + "-custom");
                 if (Files.isDirectory(custom.resolve(CUSTOM_ROOT))) zones.add(custom);
             }

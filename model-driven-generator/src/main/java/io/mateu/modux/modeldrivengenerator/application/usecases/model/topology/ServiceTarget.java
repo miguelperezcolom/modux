@@ -9,7 +9,7 @@ import java.util.List;
  * independent of the runtime. Only an absent profile takes the legacy default.
  */
 public record ServiceTarget(String serviceId, List<String> moduleIds, String profile, boolean defaulted, Status status) {
-    public enum Status { SUPPORTED, UNAVAILABLE, UNKNOWN }
+    public enum Status { SUPPORTED, EXPERIMENTAL, UNKNOWN }
 
     public static final String DEFAULT = "java-spring-boot";
 
@@ -18,7 +18,7 @@ public record ServiceTarget(String serviceId, List<String> moduleIds, String pro
         var profile = defaulted ? DEFAULT : service.targetProfile();
         var status = switch (profile) {
             case DEFAULT -> Status.SUPPORTED;
-            case "java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum" -> Status.UNAVAILABLE;
+            case "java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum", "python-fastapi", "typescript-fastify" -> Status.EXPERIMENTAL;
             default -> Status.UNKNOWN;
         };
         return new ServiceTarget(service.id(), service.moduleIds(), profile, defaulted, status);
@@ -27,14 +27,13 @@ public record ServiceTarget(String serviceId, List<String> moduleIds, String pro
     /** The same diagnostic for model validation and direct generation. */
     public String problem() {
         return switch (status) {
-            case SUPPORTED -> "";
-            case UNAVAILABLE -> "No generator is installed for targetProfile '" + profile + "'. This build supports " + DEFAULT + ".";
-            case UNKNOWN -> "Unknown targetProfile '" + profile + "'. This build supports " + DEFAULT + ".";
+            case SUPPORTED, EXPERIMENTAL -> "";
+            case UNKNOWN -> "Unknown targetProfile '" + profile + "'. Use modux:targets to inspect deployment profiles.";
         };
     }
 
     public static void requireSupported(List<ServiceEntity> services) {
-        var problems = services.stream().map(ServiceTarget::of).filter(t -> t.status != Status.SUPPORTED)
+        var problems = services.stream().map(ServiceTarget::of).filter(t -> t.status == Status.UNKNOWN)
                 .map(t -> t.serviceId + ": " + t.problem()).toList();
         if (!problems.isEmpty()) throw new IllegalArgumentException(String.join("\n", problems));
     }

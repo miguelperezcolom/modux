@@ -74,9 +74,9 @@ mvn modux:targets -Dmodux.targets.report=target/modux-targets.json
 ```
 
 The report contains `projectId` and a `targets` array. Each entry gives `serviceId`, `moduleIds`,
-`profile`, `defaulted` and `status` (`SUPPORTED`, `UNAVAILABLE` or `UNKNOWN`).
+`profile`, `defaulted` and `status` (`SUPPORTED`, `EXPERIMENTAL` or `UNKNOWN`).
 Inspection succeeds even for unsupported profiles so you can inventory a planned migration.
-Run `mvn modux:validate` to enforce support and check model references.
+Run `mvn modux:validate` to check profile names and model references. Generation checks operation support.
 
 ## Goal: `generate`
 
@@ -107,7 +107,9 @@ mvn modux:generate    # check it again, then generate
 
 **Default phase:** none (run explicitly, after `generate`)
 
-Implements the pending hooks of the custom zone — use-case steps, aggregate operations — with
+For experimental profiles, see [review-only proposals](/manual/ai-completion/#portable-proposals).
+
+For Spring Boot, implements the pending hooks of the custom zone — use-case steps, aggregate operations — with
 your local AI command line, from the intent the model wrote on them. It needs no API key, writes
 only under `{service}-custom/src/main/java`, builds the service and retries with the errors (three
 attempts); a service that still does not build is left as it was.

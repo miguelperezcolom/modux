@@ -22,14 +22,31 @@ moduleIds: [orders-main, pricing-main]
 port: 8080
 ```
 
-This build generates **Java with Spring Boot**. The names `java-quarkus`, `java-micronaut`,
-`csharp-aspnetcore` and `rust-axum` are reserved for planning. Their generators are unavailable.
-A misspelled or blank value is unknown. Both unavailable and unknown targets cause a
-`service-target` validation error. Generation checks the entire selected deployment before
-writing any project files, including in source-only mode and with `-Dmodux.skipChecks=true`.
+Spring Boot is the default. Six experimental profiles generate standalone loopback HTTP services.
 
-Inspect the service and module assignments with [`mvn modux:targets`](/reference/maven-plugin/#goal-targets).
-The profile selects the service runtime. Keep domain names and packaging independent of that choice.
+| Profile | Build and run |
+| --- | --- |
+| `java-quarkus` | JDK 21, Maven, then `java -jar target/quarkus-app/quarkus-run.jar` |
+| `java-micronaut` | JDK 21, Maven, then `java -jar target/service.jar` with its lib directory |
+| `csharp-aspnetcore` | .NET 10 SDK, `dotnet run --project Service.csproj` |
+| `rust-axum` | Rust and Cargo, `cargo run` |
+| `python-fastapi` | Install requirements in a Python 3.12 environment, then `python main.py` |
+| `typescript-fastify` | Node 22+, `npm install && npm run build && npm start` |
+
+Inspect the deployment with [`mvn modux:targets`](/reference/maven-plugin/#goal-targets).
+For a runnable example see [sample/portable](https://github.com/miguelperezcolom/modux/tree/main/sample/portable).
+Choose a profile per service. Use separate modules for separate deployments.
+The experimental subset requires explicit public access and a single POST operation step,
+either a declarative field mapping or a custom hook. Strings require NotBlank and integers
+and booleans require NotNull. Output fields are plain scalars. Each service accepts a PORT override.
+A pending hook returns HTTP 501. Generation checks capability constraints before writing,
+even with `-Dmodux.skipChecks=true`. Leave protected operations on a supported backend.
+Never make a protected operation public just to change its runtime.
+
+For mixed projects use `-Dmodux.sourceOnly=true`. Portable builds omit shared Spring
+infrastructure, UI shells, automatic deployment and test reporting. Use a separate output
+directory when experimenting with an existing Spring system. Full regeneration cleans
+obsolete generated sources. Developer-owned hook files survive profile changes.
 
 ## Configuration
 
