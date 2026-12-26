@@ -118,7 +118,10 @@ Un enlace es una promesa. Un escenario que pasa es una prueba. No se mezclan:
 Un tipo en las filas y otro en las columnas: requisito × caso de uso, caso de uso × evento… Se resaltan las
 filas y columnas vacías. En la primera versión **solo se lee**; pulsar una marca lleva al elemento.
 
-Límite que hay que resolver antes: algunas relaciones se guardan por nombre y no por id (el evento que emite
+**Hecha en la quinta PR.** Lo que sigue se resolvió leyendo también los nombres, y siguiendo la operación a la que
+llama un caso de uso.
+
+Límite que había que resolver antes: algunas relaciones se guardan por nombre y no por id (el evento que emite
 una operación). Si la matriz no las entiende, enseñaría huecos que no existen.
 
 ## Lo difícil (resuelto en la cuarta PR: el SVG)

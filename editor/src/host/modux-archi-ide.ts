@@ -28,6 +28,7 @@ import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import '../archi-prototype/changes-panel.js';
 import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel.js';
 import '../archi-prototype/findings-panel.js';
+import '../archi-prototype/matrix-panel.js';
 import type { FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
@@ -77,6 +78,7 @@ export class ModuxArchiIde extends LitElement {
   /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
   @state() private changes: ChangesReport | null | undefined;
   /** What the check found, the same way. */
+  @state() private matrix = false;
   @state() private findings: FindingsReport | null | undefined;
 
   private store = new ModelStore();
@@ -338,6 +340,7 @@ export class ModuxArchiIde extends LitElement {
     await this.save();
     if (this.dirty) return;
     this.changes = null;
+    this.matrix = false;
     try {
       await bridge({ op: 'changes', ...runRequest(this.store), ...(release ? { release } : {}) });
       this.error = null;
@@ -355,6 +358,7 @@ export class ModuxArchiIde extends LitElement {
     await this.save();
     if (this.dirty) return;
     this.findings = null;
+    this.matrix = false;
     try {
       await bridge({ op: 'check' });
       this.error = null;
@@ -465,7 +469,11 @@ export class ModuxArchiIde extends LitElement {
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
         @check-requested=${() => this.askCheck()}
+        @matrix-requested=${() => { this.matrix = !this.matrix; this.findings = this.changes = undefined; }}
       ></archi-shell>
+      ${this.matrix ? html`<modux-matrix .store=${this.store} .version=${this.model}
+        @matrix-closed=${() => (this.matrix = false)}
+        @matrix-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-matrix>` : nothing}
       ${this.findings === undefined ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
         @findings-closed=${() => (this.findings = undefined)}
         @check-requested=${() => this.askCheck()}
