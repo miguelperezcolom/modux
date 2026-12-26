@@ -179,8 +179,10 @@ class FieldSourceLintTest {
 
     /** The command of a CRUD use case is made of the aggregate's fields, whatever its input model says. */
     @Test
-    void whatACreationMissesIsAddedToTheAggregate() {
-        repository.loadFrom("../sample/patterns/saga/model-driven-store.yaml");
+    void whatACreationMissesIsAddedToTheAggregate() throws Exception {
+        // a copy: loading a model writes its schema next to it
+        var model = Files.copy(Path.of("../sample/patterns/saga/model-driven-store.yaml"), tmp.resolve("saga.yaml"));
+        repository.loadFrom(model.toString());
         var gap = lint.lint().stream().filter(f -> "field-without-source".equals(f.ruleId()) && "uc-crearPedido".equals(f.elementId())).findFirst().orElseThrow();
         var aggregate = repository.findById("pedido", AggregateEntity.class).orElseThrow();
         assertThat(gap.fixes()).extracting(LintFinding.Fix::field).containsExactly("pedidoRef", "sku", "unidades");
