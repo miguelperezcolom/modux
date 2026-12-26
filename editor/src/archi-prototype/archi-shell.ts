@@ -1042,7 +1042,8 @@ export class ArchiShell extends LitElement {
     this.levelMenu = null;
     const kindOf = (x: string) => this.catalogById().get(x)?.kind ?? '';
     this.emit('view-wanted', { viewId: levelViewId(id), name: t('archi.level.viewName', { name: this.catalogById().get(id)?.label ?? id }),
-      members: levelBoxes(this.model!, id, (x) => defaultSize(kindOf(x))) });
+      members: levelBoxes(this.model!, id, (x) => defaultSize(kindOf(x)), kindOf(id) !== 'system' ? []
+        : heldBy(this.view.members, id).map((b) => b.id).filter((x) => kindOf(x) === 'deployment' && !pathOf(this.model!, x).slice(0, -1).length)) });
   }
   private get menuOpen() { return !!(this.levelMenu || this.connectMenu || this.menu || this.ctx || this.createMenu); }
   private async focusMenu() { await this.updateComplete; (this.renderRoot.querySelector('.menu .mi') as HTMLElement | null)?.focus(); }

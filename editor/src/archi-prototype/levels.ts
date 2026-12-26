@@ -76,11 +76,14 @@ export const outerViews = (m: ModuxModel, views: readonly ViewDocument[]) => vie
 
 const GAP = 24, TITLE = 40, EDGE = 20;
 
-/** What a level starts with: its box, what it already has inside, and at its sides what it has to do with. */
-export function levelBoxes(m: ModuxModel, id: string, sizeOf: (id: string) => { w: number; h: number }): PlacedBox[] {
+/**
+ * What a level starts with: its box, what it already has inside, and at its sides what it has to do with.
+ * `drawn`: what is drawn inside and the model cannot say yet, such as a service without contexts.
+ */
+export function levelBoxes(m: ModuxModel, id: string, sizeOf: (id: string) => { w: number; h: number }, drawn: readonly string[] = []): PlacedBox[] {
   type Block = { id: string; w: number; h: number; kids: (Block & { dx: number; dy: number })[] };
   const block = (x: string, seen: string[]): Block => {
-    const own = sizeOf(x), kids = (x === id || m.services?.some((s) => s.id === x) ? insideOf(m, x) : []).filter((k) => !seen.includes(k)).map((k) => block(k, [...seen, x]));
+    const own = sizeOf(x), kids = (x === id ? [...new Set([...insideOf(m, x), ...drawn])] : m.services?.some((s) => s.id === x) ? insideOf(m, x) : []).filter((k) => !seen.includes(k)).map((k) => block(k, [...seen, x]));
     const columns = Math.min(4, Math.ceil(Math.sqrt(kids.length)));
     let dy = TITLE, w = own.w;
     const placed: Block['kids'] = [];

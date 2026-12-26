@@ -96,6 +96,11 @@ describe('levels', () => {
     expect(ids).toEqual(expect.arrayContaining(['sys', 'svc', 'ctx']));
     expect(heldBy(made, 'sys').map((b) => b.id)).toEqual(expect.arrayContaining(['svc', 'ctx']));
   });
+  it('a service that has no contexts yet comes along when it is drawn inside', () => {
+    const bare = { ...model, services: [...model.services!, { id: 'new', name: 'New', moduleIds: [] }] } as unknown as ModuxModel;
+    const made = levelBoxes(bare, 'sys', () => ({ w: 150, h: 70 }), ['new']);
+    expect(heldBy(made, 'sys').map((b) => b.id)).toEqual(expect.arrayContaining(['svc', 'new']));
+  });
   it('the palette starts with what comes next', () => {
     expect(nextPieces(undefined, undefined, []).kinds).toContain('system');
     expect(nextPieces('component', undefined, ['system']).kinds).toContain('usecase');
