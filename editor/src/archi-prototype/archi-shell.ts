@@ -22,7 +22,7 @@ import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import { whereUsed, type Use } from '../store/where-used.js';
 import { autoLayout } from '../autolayout.js';
-import { diagramChoices, isInfrastructure } from './system-diagram.js';
+import { diagramChoices, isInfrastructure, savedKinds, viewpointPreference, viewpoints } from './system-diagram.js';
 import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -533,6 +533,8 @@ export class ArchiShell extends LitElement {
     #system-diagram label { display: flex; align-items: center; gap: 7px; padding: 8px; border-radius: 6px; cursor: pointer; }
     #system-diagram label:hover, #system-diagram label:has(:checked) { background: #eff6ff; }
     #system-diagram small { margin-left: auto; color: #475569; font-variant-numeric: tabular-nums; }
+    #system-diagram .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+    #system-diagram .presets button { font-size: 12px; background: #e8eef8; color: #1e4075; padding: 6px 9px; }
     #system-diagram footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
     #system-diagram button { font: inherit; padding: 8px 14px; border-radius: 6px; border: none; cursor: pointer; }
     #system-diagram [data-add-diagram] { background: #1d4ed8; color: white; }
@@ -1492,9 +1494,23 @@ export class ArchiShell extends LitElement {
   @state() private diagramQuery = '';
   @state() private diagramKinds = new Set<string>();
 
+  @state() private favorite = new Set<string>();
+  @state() private preferenceUnavailable = false;
+
+  private rememberSelection() {
+    try {
+      const selection = [...this.diagramKinds];
+      if (selection.length) localStorage.setItem(viewpointPreference, JSON.stringify(selection));
+      else localStorage.removeItem(viewpointPreference);
+      this.favorite = new Set(selection);
+    } catch { this.preferenceUnavailable = true; }
+  }
+
   private async openDiagram() {
     this.diagramQuery = '';
     this.diagramKinds = new Set();
+    try { this.favorite = savedKinds(localStorage.getItem(viewpointPreference)); }
+    catch { this.preferenceUnavailable = true; }
     this.diagramOpen = true;
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLDialogElement>('#system-diagram')?.showModal();
@@ -1535,6 +1551,14 @@ export class ArchiShell extends LitElement {
         @keydown=${(e: KeyboardEvent) => e.stopPropagation()} @close=${() => { this.diagramOpen = false; }}>
       <h2 id="diagram-title">${t('archi.diagram.title')}</h2>
       <p>${t('archi.diagram.help')}</p>
+      <div class="presets" ?inert=${this.arranging}>
+        ${(Object.keys(viewpoints) as (keyof typeof viewpoints)[]).map(key => html`
+          <button data-viewpoint=${key} @click=${() => { this.diagramKinds = new Set<string>(viewpoints[key]); }}>
+            ${t(`archi.diagram.${key}`)}
+          </button>`)}
+        ${this.favorite.size ? html`<button data-viewpoint="favorite" @click=${() => { this.diagramKinds = new Set(this.favorite); }}>${t('archi.diagram.favorite')}</button>` : nothing}
+        <button data-viewpoint="clear" @click=${() => { this.diagramKinds = new Set(); }}>${t('archi.diagram.clear')}</button>
+      </div>
       <input type="search" ?disabled=${this.arranging} autofocus placeholder=${t('archi.diagram.filter')} aria-label=${t('archi.diagram.filter')}
         .value=${this.diagramQuery} @input=${(e: Event) => { this.diagramQuery = (e.target as HTMLInputElement).value; }} />
       <div class="choices" ?inert=${this.arranging}>
@@ -1551,6 +1575,9 @@ export class ArchiShell extends LitElement {
           </label>`) : html`<p>${t('archi.diagram.empty')}</p>`}
       </div>
       <footer>
+        ${this.preferenceUnavailable ? nothing : html`<button data-remember style="margin-right:auto"
+          ?disabled=${!this.favorite.size && !this.diagramKinds.size} @click=${this.rememberSelection}>
+          ${t(this.diagramKinds.size ? 'archi.diagram.remember' : 'archi.diagram.forget')}</button>`}
         <button @click=${close}>${t('archi.diagram.cancel')}</button>
         <button data-add-diagram ?disabled=${!chosen.length || this.arranging} @click=${add}>${t('archi.diagram.add', { count: chosen.length })}</button>
       </footer>

@@ -44,7 +44,13 @@ it('adds only selected families to the current view and saves each member once',
 
   await node('pay').waitFor();
   await open();
-  await add('deployment', 'database', 'topic', 'subscription');
+  await dialog.locator('[data-viewpoint="operations"]').click();
+  expect(await dialog.locator('input:checked').count()).toBe(3);
+  await dialog.locator('[data-remember]').click();
+  await dialog.locator('[data-viewpoint="clear"]').click();
+  expect(await dialog.locator('input:checked').count()).toBe(0);
+  await dialog.locator('[data-viewpoint="favorite"]').click();
+  await add('subscription');
   const initial = ['pay', 'sales', 'updates', 'infra:database:salesdb', 'infra:topic:order.events'];
   await saved(initial);
   expect(await node('totals').count()).toBe(0);
@@ -56,7 +62,11 @@ it('adds only selected families to the current view and saves each member once',
   for (const kind of ['deployment', 'database', 'topic', 'subscription']) {
     expect(await dialog.locator(`input[value="${kind}"]`).count()).toBe(0);
   }
-  await add('projector', 'ui-app', 'aggregate');
+  await dialog.locator('[data-viewpoint="favorite"]').click();
+  expect(await dialog.locator('input:checked').count()).toBe(0);
+  await dialog.locator('[data-viewpoint="domain"]').click();
+  expect(await dialog.locator('input:checked').count()).toBe(2);
+  await add('ui-app');
   const expanded = [...initial, 'totals', 'shop', 'item', 'order'];
   await saved(expanded);
   await page.reload();
