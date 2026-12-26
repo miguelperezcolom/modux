@@ -39,11 +39,18 @@ environments:
     dnsProvider: NETLIFY                   # NETLIFY, CLOUDFLARE, HETZNER or GODADDY
 ```
 
-`local` always exists: it is the generated `docker-compose.yml` (Postgres, Kafka, the
-services, and the API gateway and shell when there is one). The deploy prints where to enter it:
+`local` always exists: it is the generated `docker-compose.yml` (Postgres, the
+services, Kafka when the system uses messages, and the API gateway and shell when there is one). The deploy prints where to enter it:
 `http://localhost:8088` when there is a shell (the API gateway is its front door); otherwise each
 service on its own port, at the path of each app it serves (`http://localhost:8091/library`), or
 at its root when it serves none. An environment with `deployTarget: DOCKER` deploys the same way.
+
+### Kafka, only when it is used
+
+Kafka is deployed, locally and in Kubernetes, when something needs it: a workflow, the capture of
+changes, an Avro event, or code of a service that sends or reads messages. Your own code in
+`{service}-custom` counts too: after adding the first `StreamBridge` or listener there, run
+`mvn modux:generate` again and the broker is added.
 
 ### Reaching Postgres and Kafka from your machine
 
@@ -53,7 +60,7 @@ a service started from the IDE, a SQL client — add the second generated file, 
 (and Mailpit's SMTP, 1025, when the system sends email):
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d postgres kafka
+docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d postgres kafka   # kafka, if the system has it
 ```
 
 The next `mvn modux:deploy` takes them off again. For a quick look at the database no port is needed:
@@ -129,8 +136,8 @@ Generation writes `deploy/k8s/<env>.yaml` and `deploy/targets.json`; the deploy:
    password and the key that signs the system's login (`auth`, read as `MODUX_AUTH_SECRET` by
    every service, shell and the gateway) — never written to a file. A Secret created by an older
    version gets the missing `auth` key added.
-4. Applies the manifest: Postgres (one database per service, on a volume) and a single-node
-   Kafka in the namespace; each runnable with its probes, waiting for the infrastructure before
+4. Applies the manifest: Postgres (one database per service, on a volume) and, if the system uses
+   messages, a single-node Kafka in the namespace; each runnable with its probes, waiting for the infrastructure before
    starting; an Ingress with TLS for the environment's hosts.
 5. Waits for every rollout, then points the DNS of each host at the ingress.
 

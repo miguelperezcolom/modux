@@ -1,3 +1,5 @@
+<#-- a broker only when something in the system sends or reads messages -->
+<#assign broker = usesBroker!true>
 <#if composeProject??>
 # The system's own Compose project, from the project id: without it Compose would name it after
 # this folder, and two systems generated into folders of the same name would share containers
@@ -6,8 +8,8 @@
 name: ${composeProject}
 
 </#if>
-# Postgres and Kafka are reached inside this network only, so they never clash with what the machine
-# already runs on their ports. To reach them from the host (a service run from the IDE, a SQL client):
+# Postgres<#if broker> and Kafka are<#else> is</#if> reached inside this network only, so nothing clashes with what the machine
+# already runs on the same ports. To reach <#if broker>them<#else>it</#if> from the host (a service run from the IDE, a SQL client):
 #   docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d
 services:
 <#list project.services as svc>
@@ -21,7 +23,7 @@ services:
       - "${grpcPorts[svc.name]?c}:${grpcPorts[svc.name]?c}"
 </#if>
 </#if>
-    # until postgres and kafka answer, a service fails to start: compose starts it again
+    # until postgres<#if broker> and kafka answer<#else> answers</#if>, a service fails to start: compose starts it again
     restart: on-failure
     environment:
       SPRING_PROFILES_ACTIVE: docker
@@ -36,9 +38,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${svc.name?lower_case?replace("[^a-z0-9]","_",'r')}
       SPRING_DATASOURCE_USERNAME: user_app
       SPRING_DATASOURCE_PASSWORD: user_password
+<#if broker>
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       # this machine's broker: the binder creates the topics (a production broker provisions them)
       MODUX_KAFKA_AUTO_CREATE_TOPICS: "true"
+</#if>
 <#if avro!false>
       # AVRO events: their schemas in the registry (Apicurio, Confluent-compatible API)
       MODUX_EVENTS_SCHEMA_REGISTRY_URL: http://schema-registry:8080/apis/ccompat/v7
@@ -89,8 +93,10 @@ services:
     depends_on:
       postgres-databases:
         condition: service_completed_successfully
+<#if broker>
       kafka:
         condition: service_started
+</#if>
 <#if avro!false>
       schema-registry:
         condition: service_started
@@ -349,11 +355,13 @@ services:
       - content_data:/data
 
 </#if>
+<#if broker>
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+</#if>
 
 <#if avro!false>
   # the schema registry of the AVRO events: Apicurio (Apache-2.0), Confluent-compatible API at
@@ -416,6 +424,7 @@ services:
         condition: service_started
 
 </#if>
+<#if broker>
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:
@@ -435,6 +444,7 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+</#if>
 
 volumes:
 <#if (contentStores![])?has_content>

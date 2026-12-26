@@ -7976,6 +7976,7 @@ public class GenerateCodeUseCase {
             log.warn("docker-compose.yml: the workflow engine reads Baton's agents with Baton's development client secret"
                     + " unless BATON_WORKFLOW_CLIENT_SECRET is set — set it for any environment but this machine");
         }
+        model.put("usesBroker", usesBroker(project));
         createFile(project.outputPath(), model, "docker-compose.ftl", "docker-compose.yml");
         createFile(project.outputPath(), model, "docker-compose-host-ports.ftl", "docker-compose.host-ports.yml");
         // what the compose file and up.sh need and nobody may know: random, once, in the git-ignored .env
@@ -8590,6 +8591,7 @@ public class GenerateCodeUseCase {
                             .map(env2 -> Map.<String, Object>of("env", env2, "key", env2.toLowerCase(java.util.Locale.ROOT).replace('_', '-')))
                             .toList();
             model.put("userPasswords", userPasswords);
+            model.put("usesBroker", usesBroker(project));
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
 
             Map<String, Object> t = new HashMap<>();
@@ -8621,6 +8623,49 @@ public class GenerateCodeUseCase {
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+    }
+
+    private static final java.util.regex.Pattern MESSAGING = java.util.regex.Pattern.compile(
+            "StreamBridge|org\\.springframework\\.(kafka|messaging)|org\\.apache\\.kafka");
+
+    /**
+     * Whether anything in the system needs a message broker: the workflow engine, the capture of
+     * changes, the schema registry, or the code of any service. The services' code is read as it was
+     * just written, hand-written code included, instead of guessed from the model: a broker too many
+     * costs memory, one missing loses messages.
+     */
+    private boolean usesBroker(ProjectEntity project) {
+        if (usesAvro(project)) return true;
+        if (currentManifest.keySet().stream().map(f -> f.replace('\\', '/'))
+                .anyMatch(f -> f.startsWith("procesos/") || f.startsWith("cdc/"))) return true;
+        for (var service : effectiveServices(project)) {
+            var dir = Path.of(project.outputPath(), serviceName(service));
+            if (!Files.isDirectory(dir)) continue;
+            try (var files = Files.walk(dir)) {
+                if (files.filter(f -> {
+                    var path = dir.relativize(f).toString().replace('\\', '/');
+                    return path.endsWith(".java") && path.contains("src/main/java/") && !path.contains("target/");
+                }).filter(f -> !aboutToBeDeleted(f)).anyMatch(GenerateCodeUseCase::sendsOrReadsMessages)) return true;
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        }
+        return false;
+    }
+
+    /** A file of the last run this one no longer writes: {@link #reportOrphanedGeneratedFiles} removes it at the end, unless edited. */
+    private boolean aboutToBeDeleted(Path file) {
+        var name = relPath(file.toFile());
+        return generationScope == null && previousManifest.containsKey(name) && !currentManifest.containsKey(name)
+                && previousManifest.get(name).equals(hashFile(file.toFile()));
+    }
+
+    private static boolean sendsOrReadsMessages(Path file) {
+        try {
+            return MESSAGING.matcher(Files.readString(file)).find();
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
     }
 
     private static String dnsOwner(ProjectEntity project) {
@@ -8748,6 +8793,7 @@ public class GenerateCodeUseCase {
         if (catalogApp) model.put("catalogApp", Map.of("dir", CATALOG_APP, "port", CATALOG_APP_PORT,
                 "artifactId", catalogArtifactId(project)));
         model.put("contentStores", contentStoresOf(project));
+        model.put("usesBroker", usesBroker(project));
         createFile(project.outputPath(), model, "up-sh.ftl", "up.sh");
         createFile(project.outputPath(), model, "down-sh.ftl", "down.sh");
         // run as ./up.sh, which is what their own output tells you
