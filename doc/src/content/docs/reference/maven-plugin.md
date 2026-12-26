@@ -120,6 +120,7 @@ attempts); a service that still does not build is left as it was.
 |---|---|---|---|
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `checkProposals` | `modux.ai.checkProposals` | `false` | Check portable proposal provenance without invoking the AI or build commands |
 | `aiCommand` | `modux.ai.command` | `claude -p --output-format text` | Reads the prompt on stdin, answers on stdout |
 | `buildCommand` | `modux.ai.build` | `mvn -q compile -DskipTests` | How a service is checked |
 | `timeoutMinutes` | `modux.ai.timeoutMinutes` | `15` | Per AI call |
