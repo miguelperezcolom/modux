@@ -71,6 +71,8 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 8b. **Ensayo de punta a punta, todo desde el editor** (lo pidió Miguel el 2026-12-26): de un documento
   o unas specs a un AF, una historia y un taller; de ahí al modelo con C4, hasta un sistema definido del
   todo y desplegado. Sin tocar YAML a mano. Se apunta cada sitio donde haya que salirse de la interfaz.
+  Primero una pasada sin grabar, se arregla lo que estorbe, y luego se graba y se publica como vídeo. Por eso
+  el documento de partida es inventado o anonimizado: nada de un cliente real.
 
 ## Fase 3. Explicar el sistema
 
