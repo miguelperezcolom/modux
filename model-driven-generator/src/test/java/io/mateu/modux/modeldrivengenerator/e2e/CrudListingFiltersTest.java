@@ -30,7 +30,7 @@ class CrudListingFiltersTest {
     @Test
     void theListingIsNarrowedByTheEnumFields(@TempDir Path tmp) throws Exception {
         var output = generate(tmp, Files.readString(MODEL));
-        assertThat(read(output, "ContactFilters.java")).contains("java.util.Set<com.example.contacts.contacts.domain.aggregates.contact.vo.Type> type;");
+        assertThat(read(output, "ContactFilters.java").replaceAll("\\s+", " ")).contains("java.util.Set<com.example.contacts.contacts.domain.aggregates.contact.vo.Type> type = java.util.Set.of();");
         assertThat(read(output, "ContactCrudOrchestrator.java")).contains("ContactFilters,").doesNotContain("NoFilters");
         assertThat(read(output, "ContactCrudAdapter.java")).contains("ContactFilters filters").doesNotContain("NoFilters");
         assertThat(read(output, "ContactDBQueryService.java")).contains("col_type IN (").contains("f.type.forEach(v -> params.add(v.name()))");
