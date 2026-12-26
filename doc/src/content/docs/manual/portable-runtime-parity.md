@@ -1,0 +1,259 @@
+---
+title: Portable Runtime Parity
+description: Choose an experimental HTTP runtime, reproduce the shared contract tests, and distinguish generated behavior from sample code.
+---
+
+Can a caller send the same request after you switch a service from Quarkus to FastAPI?
+For the two operations in the portable sample, the tests compare the response status,
+JSON values and generated OpenAPI contract. **Parity applies only to the behavior
+exercised by those tests.** Spring Boot remains the default for the wider Modux model.
+
+:::caution[Experimental profiles]
+This guide covers several changes under review. The branch for
+[PR #258](https://github.com/miguelperezcolom/modux/pull/258) includes the custom
+response checks from [#256](https://github.com/miguelperezcolom/modux/pull/256).
+The Unicode rules in [#255](https://github.com/miguelperezcolom/modux/pull/255)
+and the orders sample in [#257](https://github.com/miguelperezcolom/modux/pull/257)
+are separate changes. Use a checkout containing the relevant changes for each test.
+The evidence below comes from a combined local run.
+:::
+
+## Choose a service profile
+
+Set `targetProfile` on a [service](/manual/services/#generation-target). Its
+`moduleIds` share that choice. To put two modules on different runtimes, deploy
+them in separate services. An omitted profile selects `java-spring-boot`.
+
+| Profile | Generated HTTP application | Public POST | Scoped Modux Access | Order retry sample |
+| --- | --- | --- | --- | --- |
+| `java-quarkus` | Java with Quarkus | Yes | Unsupported | Untested |
+| `java-micronaut` | Java with Micronaut | Yes | Unsupported | Untested |
+| `csharp-aspnetcore` | C# with ASP.NET Core | Yes | Unsupported | Untested |
+| `rust-axum` | Rust with Axum | Yes | Unsupported | Untested |
+| `python-fastapi` | Python with FastAPI | Yes | Yes | Handwritten hook |
+| `typescript-fastify` | TypeScript with Fastify | Yes | Yes | Handwritten hook |
+
+Choose a portable profile for a standalone HTTP service with simple request and
+response models. Keep services that need generated aggregates, database migrations,
+outbox infrastructure, messaging, projections, workflows or UI shells on a backend
+that supports those capabilities. The examples below use YAML files and the Maven plugin.
+
+## Run the sample
+
+Use JDK 21 and Maven 3.9 or later. Install the generator and plugin from the same
+checkout into the same Maven repository. From the repository root, run
+
+```sh
+mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+cd sample/portable
+mvn modux:targets -Dmodux.targets.report=target/modux-targets.json
+mvn modux:validate
+mvn modux:generate
+```
+
+The [targets report](/reference/maven-plugin/#goal-targets) lists the selected
+profiles and modules. Generation checks whether each operation fits the profile.
+The default [sample model](https://github.com/miguelperezcolom/modux/blob/7a924da5a6e64950509079559044f473f48ff49a/sample/portable/model-driven-store.yaml)
+uses Quarkus. In `sample/portable/model-driven-store.yaml`, change only the
+`demo` service's `targetProfile` to try another row of the table. Regenerate
+and run the startup command from `generated/README.md` inside `generated/demo/`.
+Stop the previous server
+before reusing its port. The sample listens on loopback at port 18101 and accepts
+a `PORT` override.
+
+In a second terminal, call the public endpoints.
+
+```sh
+curl -i -H 'Content-Type: application/json' \
+  -d '{"label":"Coffee","count":2,"active":true}' http://127.0.0.1:18101/v1/format
+curl -i -H 'Content-Type: application/json' \
+  -d '{"name":"Ana"}' http://127.0.0.1:18101/v1/greet
+```
+
+The first call returns 200 with `{"title":"Item: Coffee!","total":2,"enabled":true}`.
+On a fresh generation the second returns 501 because the developer has yet to
+implement the greeting. Implement and test the hook before deploying that operation.
+
+## Operation contract
+
+A portable operation exposes a versioned REST POST on a literal path. Give it a
+unique PascalCase name and one step. Choose `ApplyModelMapping` to bind each
+output to a matching input type, optionally wrapping a single string placeholder
+in a template such as `Item: {label}!`. Choose `Custom` for handwritten logic.
+
+- Input and output models are flat JSON objects. Every declared field is required.
+  Extra fields, missing values, nulls and wrong input types return 400.
+- String inputs require `NotBlank`. With #255, the empty string and strings made
+  entirely of the 25 Unicode `White_Space` characters fail. For example,
+  `{"name":"\u00a0"}` fails. Spaces around a real name survive unchanged.
+  Zero-width space U+200B falls outside this property. A visible-text rule
+  needs separate business validation.
+- Integers and booleans require `NotNull`. Zero and false are valid. Use JSON
+  integers between −2,147,483,648 and 2,147,483,647. JavaScript normalizes a
+  spelling such as `1.0` to `1`, so avoid depending on the numeric spelling.
+- Output strings may be empty. A success body must include exactly the
+  declared fields and scalar types.
+
+Inspect `generated/demo/openapi.json` for the static OpenAPI 3.1 contract.
+It describes each operation, its required body and response statuses.
+The framework's own documentation endpoint may differ.
+
+### Custom responses
+
+With #256, all six profiles distinguish three outcomes after the request passes
+validation and any access check.
+
+| Hook outcome | HTTP result |
+| --- | --- |
+| Complete, correctly typed result | 200 with the declared JSON object |
+| Entire result is null or None | 501, implementation pending |
+| Invalid result or ordinary hook exception | 500 with `{"detail":"Invalid custom response"}` |
+
+A null property inside a result is invalid. The fixed error response excludes the
+hook's output and exception text. Server logs can still contain diagnostics.
+An abort that kills the process cannot produce this response.
+
+## Regeneration and ownership
+
+Generate the whole project. For a mix of Spring Boot and portable services use
+`mvn modux:generate -Dmodux.sourceOnly=true` in a separate output directory.
+Portable generation omits the shared Spring deployment stack.
+
+| Location under `generated/` | What happens when you regenerate |
+| --- | --- |
+| `demo/openapi.json`, entry point, build files and `demo/.modux/portable.json` | Modux regenerates these files from the plan. |
+| `demo/.modux/scaffolds/` | Modux refreshes the reference implementation skeletons. |
+| `demo/demo-custom/{profile}/` | Modux creates a missing hook once. You own subsequent edits. Axum uses the directory `rust`. |
+| `demo/.modux/proposals/{profile}/` | An explicit [AI completion request](/manual/ai-completion/#portable-proposals) can leave a proposal for human review. Generation preserves it. |
+
+Switching profiles selects a different implementation directory. Review each
+hook against the current scaffold when the model changes. The test runner
+changes the title prefix and implements the greeting in temporary copies,
+regenerates twice in separate JVMs and compares the generated manifest and
+tracked files byte for byte. It also checks that the hook, developer notes
+and review files remain unchanged.
+
+## Scoped permissions
+
+With #258, FastAPI and Fastify can verify a Modux Access grant locally.
+For an operation whose required string input `store` identifies its target,
+use these fields on the use case.
+
+```yaml
+exposedAsRest: true
+publicAccess: false
+allowedScopes: ["modux-access:sales:orders.cancel:store"]
+```
+
+The four parts identify the convention, permission context, permission name
+and input field. The request supplies a value such as `store:palma`. Use a
+final `*` in the **model** for a global-only permission. A caller cannot
+supply `*` as the field value. The planner rejects unsupported profiles,
+multiple rules, role combinations and public operations with scopes.
+An ordinary OAuth scope does not grant a Modux permission.
+
+For example, the access test uses a sales catalog with `orders.view` at
+position zero, a retired position at one and `orders.cancel` at two. This
+fragment of a signed token grants cancellation in Palma.
+
+```json
+{"perm":{"sales":{"v":2,"store:palma":"BA"}}}
+```
+
+The service looks up the permission name in its local catalog. The first
+byte of the decoded grant has bit two set. Keeping retired positions empty
+preserves the meaning of older tokens. The fragment above omits the rest of
+the JWT and cannot authenticate a request by itself.
+
+The generated service reads `MODUX_ISSUER`, `MODUX_AUDIENCE`, `MODUX_PUBLIC_KEY`
+and `MODUX_PERMISSIONS` at startup. The last two point to a gateway public key
+and the matching append-only permission catalog. The gateway holds the signing
+key. The guard verifies the RS256 signature, issuer, audience, expiry and subject.
+It combines global grants with the exact requested scope locally. It makes no permission API call or database
+query. A token carries its existing grants until expiry. Key or catalog changes
+require coordinated worker restarts. See the [runtime setup and claim format](https://github.com/miguelperezcolom/modux/blob/7a924da5a6e64950509079559044f473f48ff49a/sample/portable/ACCESS.md).
+
+For a well-formed body, a missing or invalid token gives 401. A valid token with
+a Palma-only grant passes the check for Palma and gets 403 for Madrid. Body
+validation can return 400 first. The protected OpenAPI operation declares
+bearer security and `x-modux-access`. The test uses a mapping and a pending
+hook. It never cancels a real order.
+
+**Check resource ownership in the application.** When acting on an existing
+order, constrain the lookup and update to the authorized store in the same
+transaction. The guard alone cannot establish that the submitted order ID
+belongs to that store.
+
+## Retrying an order across runtimes
+
+The separate [orders sample from #257](https://github.com/miguelperezcolom/modux/tree/b91cd354ca1abd56cd7b4ba8cd75798f235504ea/sample/portable/orders)
+starts one generated FastAPI server and one generated Fastify server against
+a shared PostgreSQL 17 database. This public, loopback-only experiment runs
+independently of the permission example.
+
+| Supplied by | Responsibility |
+| --- | --- |
+| Modux generator | HTTP entry points, request validation, OpenAPI documents, build files and initial hook stubs |
+| Sample author | `PlaceOrder.py`, `PlaceOrder.ts`, driver setup and the transaction in `schema.sql` |
+| Sample consumer | `consumer.sql` reads a durable event by ID and updates its inbox and totals in one transaction |
+
+Send `{"orderId":"one","quantity":1}` to `POST /v1/orders`. A successful
+response contains `{"orderId":"one","outcome":"accepted"}`. On retry, keep
+the same order ID and quantity even when sending the request to the other server.
+Changing the quantity for that ID returns HTTP 200 with outcome `conflict`
+and leaves the stored order untouched.
+
+The test forces an outbox write failure and checks that the transaction rolls
+back. It then overlaps eight requests for a single order and checks that only
+one order and one event commit for that key. After both servers restart, the
+test interrupts the consumer before commit, reconnects and redelivers the
+events in reverse order. Across the complete run, the expected state is
+**three orders, three events, three inbox receipts and six units**.
+
+Both hooks call the same SQL function. The sample demonstrates recovery with
+that shared implementation. Generated persistence, broker delivery, database
+failover and upgrades remain outside this test.
+
+## Reproduce the checks
+
+After installing the Maven artifacts, run these commands from the repository
+root. The full set uses Python 3.12 with virtual environments, Node 24 with
+npm, the .NET 10 SDK and stable Rust with Cargo. Ensure `python3` resolves
+to Python 3.12. The orders wrapper also uses OpenSSL and Docker to start
+a disposable PostgreSQL 17 container.
+
+```sh
+python3 sample/portable/verify.py
+python3 sample/portable/verify_outputs.py
+
+python3 -m venv .venv-access
+.venv-access/bin/python -m pip install 'PyJWT[crypto]==2.15.1'
+unset PORTABLE_PYTHON
+.venv-access/bin/python sample/portable/verify_access.py
+
+# Requires the orders sample from #257
+sample/portable/orders/verify.sh
+```
+
+| Local verification | Observed result and scope |
+| --- | --- |
+| Public HTTP and OpenAPI with #255 | 168 checks per runtime across two builds, 1,008 in total. The same two sample operations run on six backends. |
+| Custom output contract with #256 | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
+| Order recovery with #257 | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
+| Modux Access with #258 | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
+
+These counts describe the tested examples. They do not measure feature coverage
+of the full Spring Boot generator or certify a deployment for production.
+
+## Episode sources
+
+Each link opens the episode source and capture scripts for review. The scripts
+reproduce the English and Spanish editions using the [series tools](https://github.com/miguelperezcolom/modux/tree/7a924da5a6e64950509079559044f473f48ff49a/media/video-series).
+
+| Episode | What the recording demonstrates | Required change |
+| --- | --- | --- |
+| [22 · One HTTP contract on six runtimes](https://github.com/miguelperezcolom/modux/pull/261/files) | Blank inputs and regeneration | #255 |
+| [23 · Eight requests, one order](https://github.com/miguelperezcolom/modux/pull/259/files) | Concurrent requests and consumer recovery | #257 |
+| [24 · When a hook breaks its contract](https://github.com/miguelperezcolom/modux/pull/260/files) | Pending, invalid and valid hook responses | #256 |
+| [25 · Permission checks in Palma and Madrid](https://github.com/miguelperezcolom/modux/pull/262/files) | Scoped and global grants | #258 |

@@ -3,7 +3,7 @@ title: Services
 description: Configuring microservices in Modux
 ---
 
-A **Service** represents a deployable microservice within your project. Each service compiles to its own Spring Boot application with its own `pom.xml`, configuration, and infrastructure settings.
+A **Service** represents a deployable microservice within your project. By default each service compiles to a Spring Boot application with its own `pom.xml`, configuration and infrastructure settings. An experimental service profile can select a different HTTP runtime.
 
 ## Creating a service
 
@@ -34,13 +34,15 @@ Spring Boot is the default. Six experimental profiles generate standalone loopba
 | `typescript-fastify` | Node 22+, `npm install && npm run build && npm start` |
 
 Inspect the deployment with [`mvn modux:targets`](/reference/maven-plugin/#goal-targets).
-For a runnable example see [sample/portable](https://github.com/miguelperezcolom/modux/tree/main/sample/portable).
-Choose a profile per service. Use separate modules for separate deployments.
-The experimental subset requires explicit public access and a single POST operation step,
-either a declarative field mapping or a custom hook. Strings require NotBlank and integers
-and booleans require NotNull. Output fields are plain scalars. Each service accepts a PORT override.
-A pending hook returns HTTP 501. Generation checks capability constraints before writing,
-even with `-Dmodux.skipChecks=true`. Leave protected operations on a supported backend.
+See [Portable Runtime Parity](/manual/portable-runtime-parity/) for a runnable example,
+tested capabilities, dependencies and limits. A service selects one profile for all its
+modules. Use separate services if you need different runtimes.
+
+Each portable POST operation has one mapping or custom step. All six profiles accept
+explicitly public operations. FastAPI and Fastify also support a single
+[Modux Access permission](/manual/portable-runtime-parity/#scoped-permissions).
+Generation checks profile capabilities even with `-Dmodux.skipChecks=true`.
+Keep the operation on a compatible backend if its policy is unsupported.
 Never make a protected operation public just to change its runtime.
 
 For mixed projects use `-Dmodux.sourceOnly=true`. Portable builds omit shared Spring
@@ -49,6 +51,10 @@ directory when experimenting with an existing Spring system. Full regeneration c
 obsolete generated sources. Developer-owned hook files survive profile changes.
 
 ## Configuration
+
+The following settings describe Spring Boot generation. For experimental profiles,
+check the [portable contract](/manual/portable-runtime-parity/#operation-contract)
+before adding deployment, persistence or integration settings.
 
 ### Basic
 
@@ -101,7 +107,7 @@ once. Who may call is not checked there: the test lets everybody in.
 
 ## What gets generated
 
-For each service, Modux generates:
+For each Spring Boot service, Modux generates the following files.
 
 - `pom.xml` with all required dependencies
 - Main `Application.java` class
@@ -111,4 +117,4 @@ For each service, Modux generates:
 
 ## Next steps
 
-Create a [Bounded Context](/manual/modules/) and deploy its main module in your service. Each deployed module becomes a Maven submodule of the service's reactor.
+Create a [Bounded Context](/manual/modules/) and deploy its main module in your service. In Spring Boot services, each deployed module becomes a Maven submodule of the service's reactor.
