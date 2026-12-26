@@ -1,6 +1,6 @@
 # Bocetos: de la nota al elemento
 
-> **Estado: propuesta, pendiente de aprobar.** Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
+> **Estado: aprobada el 2026-12-26**, con las tres propuestas del final. Hecha la PR 1 de 3. Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
 > (Domain Storytelling) y la 8 (taller de EventStorming).
 
 ## Qué debe poder hacerse
@@ -28,7 +28,7 @@ workshops:                                    # EventStorming
     notes:                                    # en el orden en que pasa
       - {id: n1, kind: COMMAND, text: Prestar libro, elementId: uc-lend}      # ya convertida
       - {id: n2, kind: EVENT, text: Libro prestado}                           # todavía boceto
-      - {id: n3, kind: HOTSPOT, text: ¿Y si el socio ya tiene tres?}
+      - {id: n3, kind: HOTSPOT, text: "¿Y si el socio ya tiene tres?"}
 
 stories:                                      # Domain Storytelling
   - id: st-lend
@@ -53,7 +53,7 @@ stories:                                      # Domain Storytelling
 | Evento | Evento de dominio |
 | Comando | Caso de uso |
 | Política | Caso de uso marcado como política |
-| Actor | Rol, o sistema externo si se elige |
+| Actor | Rol. Si es un sistema, se cambia el tipo de la nota |
 | Agregado | Agregado |
 | Lectura | Read model |
 | Sistema externo | Sistema externo |
@@ -64,7 +64,8 @@ stories:                                      # Domain Storytelling
 **Convertir** hace tres cosas, en un solo paso que se puede deshacer:
 
 1. Si ya hay un elemento de ese tipo con ese nombre, **enlaza** con él. No crea otro.
-2. Si no, lo crea, y lo pone en el contexto del taller. Sin contexto, pregunta una vez para todas.
+2. Si no, lo crea, y lo pone en el contexto del taller. Sin contexto, nace suelto, como
+   al dibujarlo; al elegir el contexto más tarde, va todo a él.
 3. Avisa de lo que no ha podido convertir, y por qué.
 
 **No adivina relaciones.** Que un comando esté al lado de un evento no dice que lo publique. Se convierte lo
@@ -74,19 +75,21 @@ que está escrito: la frase de una historia dice quién y qué; una línea dibuj
 
 - **No genera código** ni sale en Event Modeling, en la matriz o en el glosario mientras sea boceto.
 - **No bloquea.** `modux:validate` solo aconseja: hotspots abiertos y notas sin convertir, por taller.
-- **No impide borrar.** Si se borra el elemento, la nota vuelve a ser boceto con el último nombre.
+- **No impide borrar.** Si se borra el elemento, la nota vuelve a ser boceto, con lo que se escribió en ella.
 - **No es obligatorio.** Quien ya sabe lo que quiere, dibuja el elemento y nunca ve esto.
 
 ## PR
 
-1. **Los tipos y Convertir**, con un tablero sencillo: escribir notas, pegar una lista (una nota por línea) y
-   convertirlas. Aquí se mide la prueba de arriba.
+1. **Hecha: los talleres y Convertir**, con su tablero: escribir notas, pegar una lista (una nota por línea) y
+   convertirlas. Las historias llegan con su lienzo, en la pieza 7.
+   **La prueba, medida en el navegador:** una nota, dos gestos, los mismos que dibujar; una lista de cinco, los
+   mismos dos. Convertir también la dibuja en la vista abierta: sin eso habría que arrastrarla, y costaría más.
 2. **Pieza 7, Storytelling:** el lienzo de la historia, reproducirla paso a paso e importar de Egon.
 3. **Pieza 8, EventStorming:** la línea de tiempo, los colores y los hotspots.
 
 Y después, **el ensayo**: de un documento al sistema desplegado, todo desde el editor.
 
-## Decisiones para Miguel
+## Decisiones (aprobadas)
 
 1. **¿La nota se queda en el tablero al convertirse?** Propuesta: sí, y se ve que ya es un elemento. Si
    desapareciera, el taller quedaría lleno de agujeros y se perdería el porqué.

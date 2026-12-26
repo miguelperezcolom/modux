@@ -25,6 +25,7 @@ import { PLATFORM_COMMANDS } from './commands/platform.js';
 import { READSIDE_COMMANDS } from './commands/readside.js';
 import { DESCRIBE_COMMANDS, RENAME_COMMANDS } from './commands/rename.js';
 import { RETYPE_COMMANDS } from './commands/retype.js';
+import { letGo, SKETCH_COMMANDS } from './commands/sketches.js';
 import { SURFACE_COMMANDS } from './commands/surface.js';
 import { UI_COMMANDS } from './commands/ui-wiring.js';
 import { WORKFLOW_COMMANDS } from './commands/workflows.js';
@@ -58,6 +59,7 @@ export const HANDLERS: Record<string, Handler> = {
   ...AGENT_COMMANDS,
   ...LOOSE_COMMANDS,
   ...GENERIC_COMMANDS,
+  ...SKETCH_COMMANDS,
 };
 
 export { CommandError };
@@ -83,6 +85,7 @@ export function apply(store: ModelStore, command: ModuxCommand | Command): Chang
   if (!handler) throw new CommandError(t('store.apply.unsupportedCommand', { kind: command.kind }));
   store.clearChanges();
   handler(store, command as Command);
+  letGo(store);
   return store.changes();
 }
 
@@ -99,6 +102,7 @@ export function applyAll(store: ModelStore, commands: (ModuxCommand | Command)[]
       if (!handler) throw new CommandError(t('store.apply.unsupportedCommand', { kind: command.kind }));
       handler(store, command as Command);
     }
+    letGo(store);
   } catch (error) {
     store.replaceAll(snapshot);
     store.clearChanges();

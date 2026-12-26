@@ -84,7 +84,9 @@ public record AllData(
         /** Functional analyses: requirements and use cases, gathered. */
         List<FunctionalAnalysisEntity> functionalAnalyses,
         /** High-level designs, told over views. */
-        List<HlaEntity> hlas
+        List<HlaEntity> hlas,
+        /** Workshops: notes that become elements. */
+        List<WorkshopEntity> workshops
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -168,5 +170,6 @@ public record AllData(
         requirements = requirements != null ? requirements : List.of();
         functionalAnalyses = functionalAnalyses != null ? functionalAnalyses : List.of();
         hlas = hlas != null ? hlas : List.of();
+        workshops = workshops != null ? workshops : List.of();
     }
 }

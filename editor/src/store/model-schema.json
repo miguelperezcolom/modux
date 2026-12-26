@@ -5457,6 +5457,32 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "SketchKind" : {
+      "type" : "string",
+      "enum" : [ "EVENT", "COMMAND", "POLICY", "ACTOR", "AGGREGATE", "READ_MODEL", "EXTERNAL_SYSTEM", "HOTSPOT" ]
+    },
+    "SketchNoteEntity" : {
+      "type" : "object",
+      "properties" : {
+        "elementId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'element' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/SketchKind"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "SolutionEntity" : {
       "type" : "object",
       "properties" : {
@@ -6754,6 +6780,40 @@
         }
       },
       "additionalProperties" : false
+    },
+    "WorkshopEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "notes" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SketchNoteEntity"
+          }
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
     }
   },
   "type" : "object",
@@ -7211,6 +7271,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/WorkflowEntity"
+      }
+    },
+    "workshops" : {
+      "description" : "EventStorming workshops: notes in the order things happen, sketches until elementId says which element each became. Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/WorkshopEntity"
       }
     }
   },

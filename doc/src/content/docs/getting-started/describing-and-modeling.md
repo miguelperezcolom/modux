@@ -35,7 +35,7 @@ This is why a collection of diagrams, however good, does not define a system. Ea
 | **Defines** | Contexts, services, models, aggregates, use cases, events, flows, workflows, pages, roles… | Code, database, screens and deployment come out of it |
 | **Describes, pointing to the model** | [Views](/manual/views-and-large-models/), [functional analyses, requirements and high-level designs](/manual/functional-analysis/), decisions | No code comes out of it. It explains what is there, and why |
 | **Describes, worked out from the model** | The glossary, the design document, the EventStorming view, [Event Modeling](/manual/event-modeling/) | Nobody writes it, so it cannot disagree |
-| **Helps to find out** | EventStorming, Domain Storytelling, a conversation at a whiteboard | It comes before the model. Its result goes into the model, and then it can be let go |
+| **Helps to find out** | [Workshops](/manual/workshops/), EventStorming, Domain Storytelling, a conversation at a whiteboard | It comes before the model. Its result goes into the model, and then it can be let go |
 
 Some consequences:
 

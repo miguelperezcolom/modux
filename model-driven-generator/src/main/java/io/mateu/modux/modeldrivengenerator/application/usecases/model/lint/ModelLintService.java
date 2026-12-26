@@ -82,6 +82,7 @@ public class ModelLintService {
         findings.addAll(ScenarioRules.check(repository.allElements()));
         findings.addAll(RequirementRules.check(repository.allElements()));
         findings.addAll(HlaRules.check(repository.allElements(), projectFolder));
+        findings.addAll(WorkshopRules.check(repository.allElements()));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));
         findings.addAll(SearchRules.check(repository.allElements()));
         findings.addAll(AggregationRules.check(repository.allElements()));
