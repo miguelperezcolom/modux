@@ -180,6 +180,11 @@ The app follows **Hexagonal Architecture** (the same pattern it generates), unde
   scenarios: ephemeral derivation + message-backing resolution). The Maven plugin
   (`plugin/`) calls these use cases directly; `ai-complete` lives in the plugin
   (`HookImplementer`).
+  `project/importfigma` (and `figma-maven-plugin`) read the Figma ⇄ Mateu design
+  contract from the `io.mateu:mateu-uidl` artifact (`META-INF/mateu/contract.json`,
+  version pinned by `mateu.version` in each pom) — never keep a copy in modux; bump
+  `mateu.version` to follow a newer contract. `FigmaPageTemplatesTest` fails when a
+  contract kind is missing from `UiComponentNodeEntity.KINDS`.
 - `application/out/` — ports: `repositories/`, `query/` (+ `dtos/`), `store/`
   (`ModelStore`), `shared/`.
 - `infra/in/` — inbound adapters (no Mateu UI and no MCP server any more):

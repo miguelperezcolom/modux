@@ -92,4 +92,18 @@ class WorkflowHomeLintTest {
 
         assertThat(findings).hasSize(1);
     }
+
+    @Test
+    void humanReviewWaitsForAPersonButUnwiredActionsStillNeedATarget() {
+        var review = WorkflowStepEntity.builder().id("review").name("Review").type("USER_TASK")
+                .roleId("custodian").formPageId("review-form").build();
+        var approve = WorkflowStepEntity.builder().id("approve").name("Approve").type("ACTION")
+                .targetUseCaseId("approve-loan").build();
+        var expire = WorkflowStepEntity.builder().id("expire").name("Expire").type("ACTION").build();
+        var model = snapshot(context(), workflow(WorkflowEntity.builder().triggerUseCaseId("uc-arrancar")
+                .steps(List.of(review, approve, expire))));
+
+        assertThat(new LintRules.WorkflowStepTarget().apply(model)).singleElement()
+                .satisfies(finding -> assertThat(finding.message()).contains("Expire"));
+    }
 }

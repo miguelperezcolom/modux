@@ -36,7 +36,15 @@ These are proposed priorities and exit tests. Time boxes describe the first expe
 
 ## Coverage inventory
 
-Each row identifies a workstream, the collections it owns and an acceptance test. Ownership here means responsibility for evidence. It does not imply runtime support. Run `python3 sample/portable/inventory.py` from the repository root to check the list against the editor schema. Review nested fields and enums separately when they change.
+Each workstream owns a set of collections and an acceptance test. Nested definitions inherit the workstreams and test plans of all collections that reach them. Ownership means responsibility for evidence. It does not imply that any runtime passed the test.
+
+### Review schema changes
+
+From the repository root run `python3 sample/portable/inventory.py`. CI compares the editor schema with [the reviewed inventory](inventory-baseline.json) and prints a diff on failure. The separate `EditorSchemaTest` checks that the editor schema matches the Java generator. The inventory covers collections, definitions, nested properties, types, required fields, constraints, references and enum members. It ignores descriptions, titles, examples, comments and ordering within enums or required lists. It follows local references to top-level definitions, including cycles, and rejects broken references and unreachable definitions.
+
+1. Review the diff with the affected workstreams. Add each new collection to exactly one row. Check the acceptance test for each new field or enum value, including any required runtime rejection. Update the test plan and add the relevant behavioral tests.
+2. Run `python3 sample/portable/inventory.py --write` to refresh the baseline deliberately. This command checks ownership and test-plan completeness before writing. It cannot verify the adequacy of the plan.
+3. Inspect `git diff -- sample/portable/inventory-baseline.json`, run `python3 -B sample/portable/test_inventory.py` and rerun the inventory without `--write`. Commit the reviewed baseline alongside the schema change and tests. CI never refreshes it.
 
 | Workstream | Model collections | Required test |
 | --- | --- | --- |
