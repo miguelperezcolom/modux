@@ -80,8 +80,15 @@ jobs:
       - name: Generador
         run: mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
 
+      - name: Compare generated Baton offers (its tests)
+        working-directory: generated-quality/baton-compat
+        run: npm ci --ignore-scripts --no-audit --no-fund && npm test
+
       - name: Plugin de Maven
         run: mvn -B -Dgpg.skip=true -f plugin/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
+
+      - name: Generated AI commands (confirmation, replay, two workers at once)
+        run: sh generated-quality/baton-commands/check.sh
 
       - name: Verify that generated scenarios catch a wrong answer
         run: bash scripts/check-generated-scenarios.sh

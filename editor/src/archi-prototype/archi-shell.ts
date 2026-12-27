@@ -17,6 +17,7 @@ import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './deployment-panel.js';
+import './agent-review-panel.js';
 import './all-fields.js';
 import './walkthrough-panel.js';
 import { walkthrough } from './walkthrough.js';
@@ -1909,6 +1910,7 @@ export class ArchiShell extends LitElement {
             this.cmd({ kind: 'set-use-case-contract', id, [key]: modelId });
             this.select(modelId);
           }}>${t('archi.useCase.create')}</button>`}</span>`;
+    const aiOperation = this.store?.get('useCases', id)?.aiOperationType;
     const steps = uc.steps ?? [];
     // the default step name is model content: it is persisted, so it is not translated
     return html`${pick('inputModelId', uc.inputModelId, 'in', t('archi.useCase.input'))}${pick('outputModelId', uc.outputModelId, 'out', t('archi.useCase.result'))}
@@ -1916,6 +1918,13 @@ export class ArchiShell extends LitElement {
       <label class="check"><input type="checkbox" data-expose="ui" .checked=${uc.exposedAsUi === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsUi: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.screenHint')}</label>
       <label>REST</label>
       <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
+      ${this.store ? html`<label for="ai-operation">${t('archi.agentReview.operation')}</label>
+        <select id="ai-operation" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id,
+          aiOperationType: (e.target as HTMLSelectElement).value || null })}>
+          <option value="" ?selected=${aiOperation !== 'QUERY' && aiOperation !== 'COMMAND'}>${t('archi.agentReview.unknown')}</option>
+          <option value="QUERY" ?selected=${aiOperation === 'QUERY'}>QUERY</option>
+          <option value="COMMAND" ?selected=${aiOperation === 'COMMAND'}>COMMAND</option>
+        </select>` : nothing}
       ${this.store ? accessEditor(this.store, id, command => this.cmd(command)) : nothing}
       <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
       ${steps.map((st, i) => html`<div class="rowx step">
@@ -2238,6 +2247,8 @@ export class ArchiShell extends LitElement {
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
         ${this.bound ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
         ${this.bound ? html`<modux-deployments .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
+        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review .store=${this.store}
+          .agents=${this.model.aiAgents} .openElement=${(id: string) => this.hostReview(id)}></modux-agent-review>` : nothing}
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
           <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))

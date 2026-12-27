@@ -1,6 +1,8 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.WireEvent;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonPolicy;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas;
 import com.google.googlejavaformat.java.Formatter;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValueSettingDto;
@@ -656,9 +658,37 @@ public class GenerateCodeUseCase {
         return data;
     }
 
+    private List<UseCaseEntity> batonCommands(BoundedContextEntity unit) {
+        if (unit.useCaseIds() == null) return List.of();
+        return unit.useCaseIds().stream()
+                .map(id -> repository.findById(id, UseCaseEntity.class).orElseThrow())
+                .filter(uc -> uc.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND)
+                .toList();
+    }
+
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
         if (service.outboxEncryptionEnabled() && !service.outboxEnabled()) {
             throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
+        }
+        for (var unit : deployedUnits(service)) {
+            for (var command : batonCommands(unit)) {
+                if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
+                        || crudTrioOf(unit, command) != null
+                        || (!blank(command.restHttpMethod()) && !List.of("POST", "PUT", "DELETE", "PATCH")
+                                .contains(command.restHttpMethod().toUpperCase(java.util.Locale.ROOT)))) {
+                    throw new IllegalArgumentException("AI command requires a private, uncached REST mutation: " + command.id());
+                }
+                var roles = effectiveAllowedRoles(command);
+                if ((!localPermissions() && idpFor(project).isEmpty()) || roles.isEmpty()
+                        || roles.stream().anyMatch(role -> blank(role) || role.equals("-") || role.equals("-@*"))) {
+                    throw new IllegalArgumentException("AI command requires a trusted identity provider and an explicit grant: " + command.id());
+                }
+                var migration = repository.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class)
+                        .map(DeploymentEntity::dbMigrationTool).orElse(DbMigrationTool.Flyway);
+                if (migration != DbMigrationTool.Flyway) {
+                    throw new IllegalArgumentException("AI command ledger requires Flyway: " + command.id());
+                }
+            }
         }
         var serviceName = serviceName(service);
         var serviceDir = project.outputPath() + "/" + serviceName;
@@ -793,6 +823,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("project", projectToMap(project));
         boundedContextModel.put("service", serviceToMap(service));
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
+        boundedContextModel.put("batonCommands", !batonCommands(boundedContext).isEmpty());
         boundedContextModel.put("mail", mailEnabled(project));
         boundedContextModel.put("contents", contentSupport.modelOf(boundedContext, needsScopeContext(boundedContext)));
         boundedContextModel.put("avro", usesAvro(project));
@@ -1070,6 +1101,18 @@ public class GenerateCodeUseCase {
                     .map(id -> repository.findById(id, ScheduledTriggerEntity.class).orElseThrow())
                     .filter(trigger -> inScope(trigger.id()))
                     .forEach(trigger -> generateScheduledTrigger(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, trigger));
+        }
+
+        if (!batonCommands(boundedContext).isEmpty()) {
+            var model = buildBaseModel(project, service, boundedContext);
+            String base = "src/main/java/" + boundedContextPackageDir;
+            createDir(boundedContextDir, base + "/application/out");
+            createDir(boundedContextDir, base + "/infra/in/rest");
+            createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
+            createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
+            String tests = "src/test/java/" + boundedContextPackageDir + "/infra/in/rest";
+            createDir(boundedContextDir, tests);
+            createFile(boundedContextDir, model, "baton-command-guard-test.ftl", tests + "/BatonCommandGuardTest.java");
         }
 
         // Use cases
@@ -2701,6 +2744,9 @@ public class GenerateCodeUseCase {
     private Map<String, Object> enrichUseCaseMap(UseCaseEntity useCase) {
         var map = new HashMap<String, Object>();
         map.putAll(fromJson(toJson(useCase)));
+        if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) {
+            map.put("guardedVersion", apiVersionOf(useCase).orElseThrow());
+        }
         map.put("allowedRoles", effectiveAllowedRoles(useCase));
         // A safe Java type name for the templates: display names may contain spaces.
         map.put("className", toTypeName(useCase.name()));
@@ -6370,6 +6416,16 @@ public class GenerateCodeUseCase {
             }
         }
 
+        if (deployedUnits(service).stream().anyMatch(unit -> !batonCommands(unit).isEmpty())) {
+            var ledger = new HashMap<String, Object>();
+            ledger.put("name", "modux_command_receipt");
+            ledger.put("columns", List.of(column("key_hash", "varchar(64)", true),
+                    column("approval_hash", "varchar(64) not null unique", false),
+                    column("intent_hash", "varchar(64) not null", false),
+                    column("claimed_at", "timestamp not null", false)));
+            tables.add(ledger);
+        }
+
         // Inbox table for idempotent subscriptions (see inbox.ftl)
         var needsInbox = deployedUnits(service).stream()
                 .flatMap(bc -> (bc.subscriptionIds() != null ? bc.subscriptionIds() : List.<String>of()).stream())
@@ -8180,7 +8236,7 @@ public class GenerateCodeUseCase {
 
     /**
      * Baton's catalogue entries for the system ({@code baton/catalogue/}, GitOps YAML): when the
-     * model has AI agents, they are governed in Baton — an {@code apimcp} entry per service with REST
+     * model has AI agents, they are governed in Baton — an {@code apimcp} entry per agent and service with admitted REST
      * use cases (the use cases as MCP tools, with their roles) and an {@code agent} entry per internal
      * agent. Point Baton's GitOps at the folder (see the README there).
      */
@@ -8192,109 +8248,126 @@ public class GenerateCodeUseCase {
                 .sorted(java.util.Comparator.comparing(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity::name))
                 .toList();
         if (agents.isEmpty()) return;
-        var allowed = new java.util.HashSet<String>();
-        agents.forEach(a -> { if (a.allowedUseCaseIds() != null) allowed.addAll(a.allowedUseCaseIds()); });
-        java.util.function.Function<String, ModelEntity> models = id -> repository.findById(id, ModelEntity.class).orElse(null);
-        var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
-        var apiOfUseCase = new java.util.HashMap<String, String>();
+        java.util.function.Function<String, ModelEntity> models = id -> repository.findById(id, ModelEntity.class)
+                .filter(m -> inProject(m.projectId(), project)).orElse(null);
+        var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer().copy()
+                .setSerializationInclusion(com.fasterxml.jackson.annotation.JsonInclude.Include.ALWAYS);
+        var decisions = new java.util.ArrayList<Map<String, Object>>();
+        var sources = new java.util.ArrayList<Map<String, Object>>();
+        var entries = new java.util.HashSet<String>();
         createDir(project.outputPath(), "baton/catalogue");
-        // with an identity provider, tools run on behalf of the person (their roles); without one, as the system user
+        createDir(project.outputPath(), "baton/governance");
         var batonIdp = idpFor(project).orElse(null);
         var batonClients = batonIdp == null ? List.<Map<String, Object>>of() : keycloakAppClients(effectiveServices(project));
-        for (var service : services) {
-            var tools = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue.Tool>();
-            for (var bc : deployedUnits(service)) {
-                for (var useCaseId : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
-                    var useCase = repository.findById(useCaseId, UseCaseEntity.class).orElse(null);
-                    if (useCase == null || !useCase.exposedAsRest()) continue;
-                    var version = useCase.apiVersion() == null || useCase.apiVersion().isBlank() ? "v1" : useCase.apiVersion();
-                    if (!version.startsWith("v")) version = "v" + version;
-                    var path = useCase.restPath() != null && !useCase.restPath().isBlank() ? useCase.restPath()
-                            : "/" + useCase.name().toLowerCase().replaceAll("[^a-z0-9]", "-");
-                    var roles = effectiveAllowedRoles(useCase).stream()
-                            .map(r -> repository.findById(r, RoleEntity.class).map(RoleEntity::name).orElse(r)).toList();
-                    tools.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue.Tool(
-                            useCase.name(),
-                            useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
-                            "/" + version + path,
-                            useCase.description() != null && !useCase.description().isBlank() ? useCase.description() : useCase.title(),
-                            useCase.inputModelId(), useCase.outputModelId(), roles,
-                            useCase.exposedAsMcp() || allowed.contains(useCaseId)));
-                    // an agent names the MCP server entry, not the API entry (Baton serves the API there)
-                    apiOfUseCase.put(useCaseId, io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton
-                            .BatonCatalogue.mcpId(serviceName(service)));
+        for (var agent : agents) {
+            var owner = BatonCatalogue.agentId(agent.name());
+            if (owner.isBlank() || !entries.add("agent-" + owner))
+                throw new IllegalArgumentException("Ambiguous Baton agent " + owner);
+            if (BatonPolicy.shape(agent.outputModelId(), models) != BatonPolicy.Classification.NONE)
+                throw new IllegalArgumentException("Restricted Baton output for " + owner + ": its output model is "
+                        + BatonPolicy.shape(agent.outputModelId(), models) + " (only explicit, unclassified fields can leave an agent)");
+            var requested = new java.util.TreeSet<String>();
+            if (agent.allowedUseCaseIds() != null) requested.addAll(agent.allowedUseCaseIds());
+            var unresolved = new java.util.TreeSet<>(requested);
+            var apiIds = new java.util.ArrayList<String>();
+            var names = new java.util.HashSet<String>();
+            for (var service : services) {
+                var tools = new java.util.ArrayList<BatonCatalogue.Tool>();
+                var offer = serviceName(service) + "-for-" + owner;
+                for (var bc : deployedUnits(service)) {
+                    for (var id : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
+                        if (!requested.contains(id)) continue;
+                        var uc = repository.findById(id, UseCaseEntity.class).orElse(null);
+                        if (uc == null) continue;
+                        if (!unresolved.remove(id)) throw new IllegalArgumentException("Ambiguous Baton deployment " + id);
+                        var roles = effectiveAllowedRoles(uc).stream()
+                                .map(r -> repository.findById(r, RoleEntity.class).map(RoleEntity::name).orElse(r))
+                                .sorted().toList();
+                        var input = BatonPolicy.shape(uc.inputModelId(), models);
+                        var output = BatonPolicy.shape(uc.outputModelId(), models);
+                        var reason = BatonPolicy.decision(uc, roles, batonIdp != null, input, output);
+                        var tool = new BatonCatalogue.Tool(uc.name(),
+                                uc.restHttpMethod() == null || uc.restHttpMethod().isBlank() ? "POST" : uc.restHttpMethod().toUpperCase(java.util.Locale.ROOT),
+                                restPathOf(uc), uc.description() != null && !uc.description().isBlank() ? uc.description() : uc.title(),
+                                uc.inputModelId(), uc.outputModelId(), roles,
+                                uc.aiOperationType() == null ? "UNKNOWN" : uc.aiOperationType().name(), apiVersionOf(uc).orElse("v1"));
+                        var row = new java.util.TreeMap<String, Object>();
+                        row.put("agentId", owner);
+                        row.put("useCaseId", id);
+                        row.put("operationId", tool.operationId());
+                        row.put("apiVersion", tool.version());
+                        row.put("intent", tool.intent());
+                        row.put("requiredRoles", roles);
+                        row.put("permissionId", uc.permissionId());
+                        row.put("requiredScopes", uc.allowedScopes());
+                        row.put("inputClassification", input);
+                        row.put("outputClassification", output);
+                        row.put("decision", reason);
+                        decisions.add(row);
+                        if (!"ALLOW".equals(reason)) continue;
+                        if (!names.add(tool.toolName())) throw new IllegalArgumentException("Duplicate Baton tool " + tool.toolName());
+                        row.put("apiId", BatonCatalogue.apiId(offer));
+                        row.put("toolName", tool.toolName());
+                        tools.add(tool);
+                    }
                 }
-            }
-            if (tools.isEmpty()) continue;
-            var slug = serviceName(service).replaceAll("[^a-z0-9-]", "-");
-            var port = service.port() != null ? service.port() : 8080;
-            var entry = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
-                    .api(serviceName(service), "http://" + slug + ":" + port, systemUserOf(project),
-                            tools, models);
-            var mcp = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
-                    .mcp(serviceName(service), "http://api-mcp:8113");
-            if (batonIdp != null) {
+                if (tools.isEmpty()) continue;
+                if (!entries.add(BatonCatalogue.apiId(offer))) throw new IllegalArgumentException("Duplicate Baton offer " + offer);
+                var slug = serviceName(service).replaceAll("[^a-z0-9-]", "-");
+                var port = service.port() != null ? service.port() : 8080;
+                var entry = BatonCatalogue.api(offer, "http://" + slug + ":" + port, tools, models);
+                var mcp = BatonCatalogue.mcp(offer, "http://api-mcp:8113");
                 var client = batonClients.stream().filter(c -> service.id().equals(c.get("serviceId")))
                         .map(c -> String.valueOf(c.get("clientId"))).findFirst().orElse(slug);
-                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
-                        .onBehalfOfThePerson(entry, String.valueOf(batonIdp.get("issuer")), client);
-                io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
-                        .onBehalfOfThePerson(mcp);
+                BatonCatalogue.onBehalfOfThePerson(entry, String.valueOf(batonIdp.get("issuer")), client);
+                BatonCatalogue.onBehalfOfThePerson(mcp);
+                apiIds.add(mcp.get("id").toString());
+                for (var item : List.of(entry, mcp))
+                    createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(item)),
+                            "workflow-definition-json.ftl", "baton/catalogue/" + item.get("id") + ".yaml");
             }
+            for (var id : unresolved)
+                decisions.add(Map.of("agentId", owner, "useCaseId", id, "decision", "UNRESOLVED"));
+            var ragIds = new java.util.ArrayList<String>();
+            for (var id : agent.ragIds() == null ? List.<String>of() : agent.ragIds()) {
+                var rag = repository.findById(id, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RagEntity.class)
+                        .filter(r -> inProject(r.projectId(), project)).orElse(null);
+                var classification = BatonPolicy.rag(rag, key -> repository.findById(key,
+                        io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReadModelEntity.class)
+                        .filter(r -> inProject(r.projectId(), project)).orElse(null), models);
+                sources.add(Map.of("agentId", owner, "ragId", id, "classification", classification));
+                if (classification == BatonPolicy.Classification.NONE) ragIds.add(BatonCatalogue.agentId(rag.name()));
+            }
+            var peers = agents.stream().filter(p -> agent.delegateAgentIds() != null && agent.delegateAgentIds().contains(p.id()))
+                    .map(p -> BatonCatalogue.agentId(p.name())).toList();
+            var entry = BatonCatalogue.agent(agent, apiIds, ragIds, peers, models);
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(entry)),
-                    "workflow-definition-json.ftl", "baton/catalogue/" + entry.get("id") + ".yaml");
-            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(mcp)),
-                    "workflow-definition-json.ftl", "baton/catalogue/" + mcp.get("id") + ".yaml");
+                    "workflow-definition-json.ftl", "baton/catalogue/agent-" + owner + ".yaml");
         }
-        for (var agent : agents) {
-            var apiIds = (agent.allowedUseCaseIds() == null ? List.<String>of() : agent.allowedUseCaseIds()).stream()
-                    .map(apiOfUseCase::get).filter(java.util.Objects::nonNull).distinct().sorted().toList();
-            var ragIds = (agent.ragIds() == null ? List.<String>of() : agent.ragIds()).stream()
-                    .map(id -> repository.findById(id, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RagEntity.class)
-                            .map(r -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue.agentId(r.name()))
-                            .orElse(null))
-                    .filter(java.util.Objects::nonNull).toList();
-            var peerIds = (agent.delegateAgentIds() == null ? List.<String>of() : agent.delegateAgentIds()).stream()
-                    .map(id -> repository.findById(id, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
-                            .map(p -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue.agentId(p.name()))
-                            .orElse(null))
-                    .filter(java.util.Objects::nonNull).toList();
-            var entry = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonCatalogue
-                    .agent(agent, apiIds, ragIds, peerIds, models);
-            createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(entry)),
-                    "workflow-definition-json.ftl", "baton/catalogue/agent-" + entry.get("id") + ".yaml");
-        }
+        var contract = new java.util.TreeMap<String, Object>();
+        contract.put("contractVersion", 1);
+        contract.put("operations", decisions);
+        contract.put("retrieval", sources);
+        createFile(project.outputPath(), Map.of("definition", new com.fasterxml.jackson.databind.ObjectMapper()
+                .writerWithDefaultPrettyPrinter().writeValueAsString(contract)),
+                "workflow-definition-json.ftl", "baton/governance/contract.json");
         createFile(project.outputPath(), Map.of("definition", """
                 # Baton catalogue (generated by modux)
 
                 The AI this system uses, governed in [Baton](https://github.com/miguelperezcolom/ai-baton):
                 one entry per file, Baton's GitOps format.
 
-                - `mcp-<service>.yaml`: the MCP server entry agents name to reach those tools: Baton's api-mcp
-                  serving the API (`http://api-mcp:8113/api-<service>/mcp`; change the host if yours differs).
-                - `api-<service>.yaml`: the service's REST use cases as MCP tools. Only those the model offers
-                  to AI (MCP use cases, or ones an agent may call) are exposed; the rest are listed, not offered.
-                  Who Baton calls them as:
-                  - **With an identity provider in the model: on behalf of the person.** The MCP entry has
-                    `callerToken: EXCHANGE` (audience `baton-api-mcp`): in a chat, the user's token exchanged;
-                    in an EventConductor workflow, a token for the person who started the process (the
-                    engine's task assertion, exchanged by Baton's workflow worker). api-mcp checks each
-                    tool's `requiredRoles` against that person's roles, then exchanges the token for the
-                    service (`TOKEN_EXCHANGE`, secret in `BATON_API_MCP_CLIENT_SECRET`); the service
-                    validates it (docker-compose.yml: only tokens for its client) and the use case checks
-                    the roles again. A local identity provider's generated realm has Baton's clients with
-                    token exchange (`baton-agent`, `baton-api-mcp`, `workflow-agent-executor`); with your
-                    own IdP, configure the same there. For workflows, the IdP must also trust the engine's
-                    JWKS as an issuer of subject tokens.
-                  - **Without one: as the system user** (`MODUX_SYSTEM_PASSWORD` in the control plane). A tool
-                    restricted to roles is then refused unless the system user has them.
+                Each agent has its own API and MCP entries per service. Tools run on behalf of the person
+                through TOKEN_EXCHANGE. Configure the Baton clients and BATON_API_MCP_CLIENT_SECRET.
+                Review governance/contract.json for withheld operations and knowledge sources.
+                Retire old service-wide entries and revoke obsolete grants before enabling this catalogue.
                 - `agent-<name>.yaml`: the model's agents. One with an output model has an `outputSchema` and is
                   published to EventConductor: a workflow step it does runs as an `AGENT` step.
 
                 Agents run on the `llm` they name (`default` unless the model says otherwise): define that entry
                 in Baton (a model is the platform's choice, and its key never lives in a repository).
 
-                Point Baton's GitOps at this folder (`BATON_GITOPS_ENABLED=true`, directory source).
+                Point Baton's GitOps at catalogue/ (`BATON_GITOPS_ENABLED=true`, directory source).
                 """), "workflow-definition-json.ftl", "baton/README.md");
     }
 
@@ -8603,15 +8676,20 @@ public class GenerateCodeUseCase {
                 // a step an agent does: the agent as Baton publishes it (only with an output model can
                 // a workflow use it — the lint says so)
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
-                        .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
+                        .filter(a -> !a.external() && a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton
                                 .BatonCatalogue.agentId(a.name()))
                         .orElse(null),
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
-                        .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
+                        .filter(a -> !a.external() && a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> fieldsOf(a.outputModelId()).stream().map(ModelFieldEntity::name).toList())
                         .orElse(List.of()),
-                this::elementFieldsOf);
+                this::elementFieldsOf,
+                (agentId, field) -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
+                        .map(a -> fieldsOf(a.outputModelId())).stream().flatMap(List::stream)
+                        .filter(f -> field.equals(f.name())).findFirst()
+                        .map(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonOutputSchema::choiceType)
+                        .orElse(null));
 
         createDir(project.outputPath(), "procesos/workflows");
         for (var workflow : workflows) {

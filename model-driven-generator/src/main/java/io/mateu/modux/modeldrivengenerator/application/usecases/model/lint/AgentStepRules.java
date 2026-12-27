@@ -3,6 +3,9 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkflowEntity;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonOutputSchema;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
+
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -19,6 +22,8 @@ public final class AgentStepRules {
 
     public static List<LintFinding> check(Collection<Object> elements) {
         var findings = new ArrayList<LintFinding>();
+        var models = new java.util.HashMap<String, ModelEntity>();
+        for (Object element : elements) if (element instanceof ModelEntity model) models.put(model.id(), model);
         var agents = elements.stream().filter(AiAgentEntity.class::isInstance).map(AiAgentEntity.class::cast).toList();
         for (var element : elements) {
             if (!(element instanceof WorkflowEntity workflow) || workflow.steps() == null) continue;
@@ -31,6 +36,13 @@ public final class AgentStepRules {
                                 ? "is done by '" + agent.name() + "', which declares no output model: a workflow needs"
                                         + " its structured answer (give the agent an outputModelId)"
                                 : null;
+                if (problem == null) {
+                    try {
+                        BatonOutputSchema.of(models.get(agent.outputModelId()), models::get);
+                    } catch (IllegalArgumentException ex) {
+                        problem = ex.getMessage();
+                    }
+                }
                 if (problem != null) {
                     findings.add(new LintFinding("agent-step", LintSeverity.ERROR, "WorkflowEntity", workflow.id(),
                             workflow.name(), "Step '" + step.id() + "' " + problem + "."));

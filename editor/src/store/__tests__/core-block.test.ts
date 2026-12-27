@@ -336,6 +336,20 @@ describe('what things do', () => {
     expect(saved().then ?? null).toBeNull();
   });
 
+  it('changes and clears AI operation intent without modifying the tool or its permissions', () => {
+    const original = { id: 'tool', exposedAsMcp: true, allowedRoles: ['Clerk'], permissionId: 'orders.view' };
+    const store = model({ useCases: [original] });
+    const set = (aiOperationType: unknown) =>
+      apply(store, { kind: 'set-use-case-contract', id: 'tool', aiOperationType } as never);
+    set('QUERY');
+    expect(store.get('useCases', 'tool')).toEqual({ ...original, aiOperationType: 'QUERY' });
+    set('COMMAND');
+    expect(() => set('UPDATE')).toThrow(CommandError);
+    expect(store.get('useCases', 'tool')).toEqual({ ...original, aiOperationType: 'COMMAND' });
+    set(null);
+    expect(store.get('useCases', 'tool')).toEqual(original);
+  });
+
   it('edits a use case contract and its steps: custom work goes before the publishing', () => {
     const store = model({
       models: [{ id: 'm-in', name: 'In' }],

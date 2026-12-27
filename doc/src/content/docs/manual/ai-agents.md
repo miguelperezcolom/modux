@@ -3,6 +3,8 @@ title: AI Agents, MCP Gateways & RAGs
 description: The whole AI layer — internal and external agents, their tools, MCP gateways, knowledge bases and reactive triggers
 ---
 
+[Review AI agent access](/manual/agent-review/) in the graphical editor before publishing an agent.
+
 An **AI agent** is a first-class element of the model, at the same level as the
 bounded contexts: an *automated consumer* of the system. Agents come in two kinds:
 
@@ -135,13 +137,8 @@ which tools an agent may call, with which roles, on which model and within which
 model has agents, generation writes Baton's catalogue entries (its GitOps format) into
 `baton/catalogue/`:
 
-- **`api-<service>.yaml`** (`kind: apimcp`) — the service's REST use cases as MCP tools, with an
-  inline OpenAPI document. A tool carries the roles the use case allows (`requiredRoles`); only the
-  use cases offered to AI are exposed (`exposedAsMcp`, or allowed to an agent), the rest are listed
-  with `exposed: false`. Who Baton calls the service as is below ("On behalf of the person").
-- **`mcp-<service>.yaml`** (`kind: mcp`) — the MCP server an agent names to reach those tools:
-  Baton's api-mcp serving the API (`http://api-mcp:8113/api-<service>/mcp`; adjust the host to your
-  Baton).
+- **`api-<service>-for-<agent>.yaml`** contains only admitted operations, their roles and an inline OpenAPI document.
+- **`mcp-<service>-for-<agent>.yaml`** points at the matching Baton api-mcp endpoint.
 - **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the MCP servers of
   the services whose use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
   `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
@@ -149,13 +146,48 @@ model has agents, generation writes Baton's catalogue entries (its GitOps format
   publishes it to EventConductor.
 
 ```yaml
+useCases:
+- id: find-room
+  name: FindRoom
+  exposedAsRest: true
+  aiOperationType: QUERY
+  apiVersion: v2
+  allowedRoles: [front-desk]
+  outputModelId: room-summary
 aiAgents:
-- id: ag-clasificador
-  name: Clasificador de peticiones
-  systemPrompt: Clasifica la petición; responde solo con el JSON.
-  outputModelId: model-clasificacion
-  allowedUseCaseIds: [uc-alta-reserva]
+- id: finder
+  name: Finder
+  allowedUseCaseIds: [find-room]
 ```
+
+### Reviewing the offer before publishing
+
+Generate the full Spring project and inspect `baton/governance/contract.json` alongside the OpenAPI
+spec in each API entry. Contract version 1 records the requested agent, operation, API version,
+intent, access requirements, input and output classifications and decision. The API id joins
+an allowed row to its specification. Point GitOps only at `baton/catalogue/`.
+
+An internal agent must list the use case explicitly. A standalone `exposedAsMcp` flag grants
+nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld.
+A QUERY may gather, transform and check preconditions. Review implementations separately for
+side effects and resource access. A COMMAND is guarded in the service and
+[never offered through Baton](/manual/baton-commands/), which cannot carry a person's approval outside the model's context.
+Delegation is a separate grant. Review the peer's tools as well.
+
+Use a minimal DTO for each public shape. PII, SENSITIVE and unresolved nested shapes exclude the
+operation. A restricted structured agent output stops generation. Only knowledge bases backed
+entirely by resolved, unclassified read models are linked. Treat missing field labels as NONE
+under the Modux model convention. Verify classifications, free text, actual retrieval indexes,
+tenant isolation, workflow inputs, memory and trace redaction before enabling an agent.
+Generation cannot inspect runtime values.
+
+**Migration**. Retire previous service-wide entries, deleted agents and obsolete offers in Baton.
+Check applied grants after reconciliation, including explicit empty lists. Review additions,
+role or scope changes and schema diffs before rollout. Version incompatible APIs and test callers
+before retiring the old version. Regenerating into the same folder deletes the files of offers that no
+longer exist, and Baton's GitOps then deletes those entries. When the last agent leaves the model the
+whole `baton/` folder goes, and Baton keeps what it had if its directory is missing: delete those
+entries in Baton, or leave the directory empty.
 
 ### A workflow step done by an agent
 
@@ -182,24 +214,21 @@ steps:
 `modux:validate` refuses (`agent-step`) a step whose agent does not exist, is external, or has no
 output model.
 
-### Checked against a running Baton
+### Deployment checks
 
-The generated catalogue and an agent-only workflow were run on Baton's own stack (control plane with
-GitOps on `baton/catalogue/`, EventConductor, the workflow worker, Ollama `qwen2.5:3b`): the agent is
-published to EventConductor, the definition imports, and a process completes with the agent's JSON
-in its variable. Two things learnt there are now generated:
-
-- the agent's prompt ends by spelling out the answer's properties (a small model otherwise writes
-  `Categoria` for `categoria`, and the schema rejects it);
-- agents name the `mcp-<service>` entry, not the API entry.
+An earlier agent-only workflow ran with Baton's control plane, EventConductor, the workflow
+worker and Ollama. That exercise informed prompt formatting and the use of MCP identifiers.
+Repeat it with the current catalogue before rollout. Check the effective tool list for each
+agent, remove one grant and verify the removal. Confirm that delegated calls retain the
+initiator's access restrictions, and that no command appears among an agent's tools.
 
 ### On behalf of the person
 
 A tool keeps the roles of its use case (`requiredRoles`), and they are checked against **the person
 the agent works for**, never a service identity with roles of its own:
 
-- **With an identity provider in the model**, `mcp-<service>` asks for a token for api-mcp
-  (`callerToken: EXCHANGE`, `tokenAudience: baton-api-mcp`) and `api-<service>` is called with
+- **With an identity provider in the model**, `mcp-<service>-for-<agent>` asks for a token for api-mcp
+  (`callerToken: EXCHANGE`, `tokenAudience: baton-api-mcp`) and `api-<service>-for-<agent>` is called with
   `TOKEN_EXCHANGE` (api-mcp's client `baton-api-mcp`, audience = the service's client).
   - In a chat, that person is the user.
   - In an EventConductor workflow, it is **whoever started the process**: Baton's workflow worker
@@ -219,6 +248,4 @@ the agent works for**, never a service identity with roles of its own:
     the same there.
   - No token for the person (task assertions off in the engine, IdP not trusting the engine): the
     step fails; it never falls back to a service identity.
-- **Without an identity provider**, there is no person to act for: Baton calls the service as its
-  system user (`MODUX_SYSTEM_PASSWORD`), and a tool restricted to roles is refused unless that user
-  holds them.
+- **Without an identity provider**, the agent gets no generated REST tools.

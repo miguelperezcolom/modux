@@ -74,7 +74,6 @@ class BatonCatalogueGenerationTest {
               steps:
               - {id: clasificar, name: Clasificar, description: Clasifica esta petición especial, agentId: ag}
               - {id: atender, name: Atender, targetUseCaseId: uc-peticion, dependsOnStepIds: [clasificar]}
-              - {id: charlar, name: Charlar, agentId: ag-libre, dependsOnStepIds: [atender]}
             """;
 
     @Test
@@ -88,28 +87,11 @@ class BatonCatalogueGenerationTest {
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
 
         var yaml = new YAMLMapper();
-        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
-        assertThat(api).containsEntry("kind", "apimcp").containsEntry("baseUrl", "http://reservas:8082")
-                .containsEntry("credentialEnv", "MODUX_SYSTEM_PASSWORD");
-        assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "BASIC");
-        var tools = (List<Map<String, Object>>) api.get("tools");
-        assertThat(tools).extracting(t -> t.get("toolName")).containsExactlyInAnyOrder("alta_reserva", "anular_reserva", "atender_peticion");
-        var alta = tools.stream().filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
-        assertThat(alta).containsEntry("operation", "POST /v1/altareserva").containsEntry("requiredRoles", List.of("RECEPCION"))
-                .doesNotContainKey("exposed");   // an agent may call it
-        assertThat(tools.stream().filter(t -> t.get("toolName").equals("anular_reserva")).findFirst().orElseThrow())
-                .containsEntry("exposed", false);   // nobody offered it to AI
-        Map<String, Object> spec = yaml.readValue((String) api.get("spec"), Map.class);
-        assertThat((Map<String, Object>) spec.get("paths")).containsKey("/v1/altareserva");
-
-        // an agent reaches the API's tools through an MCP server entry: api-mcp serving it
-        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
-        assertThat(mcp).containsEntry("kind", "mcp").containsEntry("url", "http://api-mcp:8113/api-reservas/mcp")
-                .containsEntry("transport", "STREAMABLE_HTTP");
-
+        assertThat(Files.readString(output.resolve("baton/governance/contract.json"))).contains("MISSING_INTENT");
+        assertThat(output.resolve("baton/catalogue/api-reservas.yaml")).doesNotExist();
         Map<String, Object> agent = yaml.readValue(output.resolve("baton/catalogue/agent-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default")
-                .containsEntry("mcp", List.of("mcp-reservas"))
+                .containsEntry("mcp", List.of())
                 .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.\n\n"
                         + "Answer only with a JSON object with exactly these properties, named exactly as written: "
                         + "\"categoria\" (text), \"urgente\" (true or false), \"peticion\" (text).");
@@ -137,7 +119,12 @@ class BatonCatalogueGenerationTest {
         assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${json:parse(clasificar).peticion}");
         assertThat(atender.get("http").get("body").get("reservaId").asText()).isEqualTo("${reservaId}");
 
-        // an agent with no structured answer cannot do a step: the lint says why
+        // A missing contract cannot silently turn into an ACTION step.
+        Files.writeString(model, MODEL.formatted(output).replace("agentId: ag}", "agentId: ag-libre}"));
+        repository.loadFrom(model.toString());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false)))
+                .hasStackTraceContaining("clasificar");
         assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Charla"));
         assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Clasificador"));
     }
@@ -152,7 +139,7 @@ class BatonCatalogueGenerationTest {
     void withAnIdentityProviderToolsRunOnBehalfOfThePerson(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");
         var model = tmp.resolve("model-driven-store.yaml");
-        Files.writeString(model, MODEL.formatted(output) + """
+        Files.writeString(model, MODEL.formatted(output).replace("name: AltaReserva,", "name: AltaReserva, aiOperationType: QUERY,") + """
                 identityProviders:
                 - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
                 uiAdapters:
@@ -163,7 +150,7 @@ class BatonCatalogueGenerationTest {
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
 
         var yaml = new YAMLMapper();
-        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
+        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas-for-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "TOKEN_EXCHANGE")
                 .containsEntry("tokenUrl", "https://sso.acme.test/realms/hotel/protocol/openid-connect/token")
                 .containsEntry("clientId", "baton-api-mcp").containsEntry("audience", "reservas");
@@ -172,7 +159,7 @@ class BatonCatalogueGenerationTest {
         var alta = ((List<Map<String, Object>>) api.get("tools")).stream()
                 .filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
         assertThat(alta).containsEntry("requiredRoles", List.of("RECEPCION"));
-        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
+        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas-for-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat(mcp).containsEntry("callerToken", "EXCHANGE").containsEntry("tokenAudience", "baton-api-mcp");
         assertThat(Files.readString(output.resolve("baton/README.md"))).contains("on behalf of the person");
     }
@@ -225,13 +212,40 @@ class BatonCatalogueGenerationTest {
                 && ((List<?>) u.get("realmRoles")).contains("workflow-agent-executor"));
     }
 
+    @Test
+    void generatedChoiceUsesATypedAnswerAndOneDefault(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        var source = MODEL.formatted(output).replace(", dependsOnStepIds: [clasificar]", "") + """
+                  - {id: revisar, name: Revisar, targetUseCaseId: uc-alta}
+                workflowGateways:
+                - id: decision
+                  type: SPLIT
+                  semantics: EXCLUSIVE
+                  sourceIds: [clasificar]
+                  targetIds: [atender, revisar]
+                  branchConditions:
+                  - {targetId: atender, expression: "json:parse(clasificar).urgente == true"}
+                """;
+        Files.writeString(model, source);
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+        var definition = new ObjectMapper().readTree(output.resolve("procesos/workflows/Peticiones.workflow.json").toFile());
+        var byId = new java.util.HashMap<String, com.fasterxml.jackson.databind.JsonNode>();
+        definition.get("steps").forEach(step -> byId.put(step.get("id").asText(), step));
+        assertThat(byId.get("decision").path("type").asText()).isEqualTo("CHOICE");
+        assertThat(byId.get("atender").at("/preconditions/0/expression").asText()).isEqualTo("json:parse(clasificar).urgente == true");
+        assertThat(byId.get("revisar").path("preconditionStepId").asText()).isEqualTo("decision");
+        assertThat(byId.get("clasificar").path("maxSuccessfulExecutions").asInt()).isOne();
+    }
+
     /** A workflow with nothing but an agent: the context that publishes its trigger event hosts it. */
     @Test
     void anAgentOnlyWorkflowLivesWithItsTriggerEvent(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");
         var model = tmp.resolve("model-driven-store.yaml");
         Files.writeString(model, MODEL.formatted(output).lines()
-                .filter(l -> !l.contains("id: atender") && !l.contains("id: charlar"))
+                .filter(l -> !l.contains("id: atender"))
                 .collect(java.util.stream.Collectors.joining("\n")));
         repository.loadFrom(model.toString());
 
