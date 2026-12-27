@@ -15,7 +15,7 @@ API, with no build step, external fonts or runtime packages. It requires the Hub
 3. **Overview** shows per-integration metrics. The traffic chart groups available
    attempts into five-minute bins over the last hour. The snapshot can be truncated,
    so the chart may contain fewer observations than the volume counter. Pending
-   counts unresolved messages, including failures. A dash indicates a missing or
+   counts unresolved messages on managed routes. Monitoring-only routes count only explicit pending reports and track failures separately as incidents. A dash indicates a missing or
    invalid metric. Totals also show a dash when a contributing value is missing.
 4. Choose a health status or open **Topology** to follow a source to a target.
    Select an integration ID for its owner, runbook reference, latency objective,
@@ -46,7 +46,7 @@ API, with no build step, external fonts or runtime packages. It requires the Hub
 The console refreshes every 15 seconds while visible and idle. Close detail dialogs
 and select **Refresh** for an immediate snapshot. Filters and pagination cover the
 records returned by the API. Audit history can also be limited. If a request loses
-its response, retrying in the same confirmation dialog reuses the request key.
+its response, retrying in the same confirmation dialog reuses the request key for proposals. Approval decisions are deduplicated by reviewer, action and decision.
 After closing that dialog, inspect **Approvals** before submitting another request.
 
 ## Browser verification
