@@ -1021,6 +1021,7 @@ export interface ServiceRef {
   /** Infrastructure it leans on (drawn at the distribution level). */
   database?: string;
   outboxEnabled?: boolean;
+  outboxEncryptionEnabled?: boolean;
   /** The URLs this service answers at (one or more). */
   urlIds?: string[];
 }
@@ -1033,6 +1034,7 @@ export interface ModelFieldRef {
   contentTypeId?: string;
   required?: boolean;
   collection?: boolean;
+  piiClassification?: string;
   /** The rules about its value, besides being required. */
   validations?: { type: string; params?: string }[];
   /** What it refers to, when it is not a basic type. */

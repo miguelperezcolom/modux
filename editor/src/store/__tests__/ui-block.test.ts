@@ -575,7 +575,7 @@ describe('the block as a whole', () => {
       'set-wizard-step-page',
       'add-model', 'remove-model', 'add-model-field', 'remove-model-field', 'move-model-field',
       'set-model-field', 'set-model-field-type', 'set-model-field-required',
-      'set-model-field-collection', 'add-model-mapping', 'remove-model-mapping',
+      'set-model-field-classification', 'set-model-field-collection', 'add-model-mapping', 'remove-model-mapping',
       'add-model-mapping-rule', 'remove-model-mapping-rule',
       'add-transformation', 'remove-transformation', 'add-transformation-input',
       'remove-transformation-input', 'set-transformation-output', 'set-transformation-custom-code',
@@ -602,4 +602,12 @@ describe('the block as a whole', () => {
       .toThrow(CommandError);
     expect(store.get('pages', 'pg-1')?.modelId).toBeUndefined();
   });
+});
+
+it('classifies a field without replacing its erasure policy or its siblings', () => {
+  const store = model({ models: [{ id: 'm', fields: [{ id: 'a', anonymizationStrategy: 'ERASE' }, { id: 'b' }] }] });
+  apply(store, { kind: 'set-model-field-classification', modelId: 'm', fieldId: 'a', type: 'SENSITIVE' });
+  expect(store.get('models', 'm')?.fields).toEqual([
+    { id: 'a', anonymizationStrategy: 'ERASE', piiClassification: 'SENSITIVE' }, { id: 'b' },
+  ]);
 });

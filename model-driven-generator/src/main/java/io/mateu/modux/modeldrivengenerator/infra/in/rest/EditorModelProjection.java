@@ -861,7 +861,8 @@ public class EditorModelProjection {
                         .map(x -> new ModelRefDto(x.id(), x.name(),
                                 (x.fields() == null ? List.<ModelFieldEntity>of() : x.fields()).stream()
                                         .map(f -> new ModelFieldDto(f.id(), f.name(),
-                                                f.type() == null ? null : f.type().name()))
+                                                f.type() == null ? null : f.type().name(),
+                                                f.piiClassification() == null ? null : f.piiClassification().name()))
                                         .toList()))
                         .toList(),
                 scoped(SagaEntity.class).stream()

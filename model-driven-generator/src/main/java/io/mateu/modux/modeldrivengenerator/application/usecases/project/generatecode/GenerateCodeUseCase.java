@@ -667,6 +667,9 @@ public class GenerateCodeUseCase {
     }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
+        if (service.outboxEncryptionEnabled() && !service.outboxEnabled()) {
+            throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
+        }
         for (var unit : deployedUnits(service)) {
             for (var command : batonCommands(unit)) {
                 if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
@@ -1634,6 +1637,10 @@ public class GenerateCodeUseCase {
         if (service.outboxEnabled()) {
             // Transactional outbox: every send is stored with the state change, the relay delivers it
             createDir(appDir, "src/main/java/" + packageDir + "/infra/out/outbox");
+            if (service.outboxEncryptionEnabled()) {
+                createFile(appDir, appModel, "outbox-protection.ftl",
+                        "src/main/java/" + packageDir + "/infra/out/outbox/OutboxProtection.java");
+            }
             createFile(appDir, appModel, "outbox.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/Outbox.java");
             createFile(appDir, appModel, "outbox-relay.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxRelay.java");
             createFile(appDir, appModel, "outbox-monitor.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxMonitor.java");
@@ -9129,6 +9136,7 @@ public class GenerateCodeUseCase {
             r.put("kind", "service");
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
+            r.put("outboxEncrypted", sv.outboxEncryptionEnabled());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
             r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
@@ -9269,6 +9277,9 @@ public class GenerateCodeUseCase {
             if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
             t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
                     .map(c -> projectSlug + "-content-" + c.get("name")).toList());
+            // the outbox keys are never made up here: losing them would lose what is pending
+            t.put("keyringSecrets", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("outboxEncrypted")))
+                    .map(r -> r.get("name") + "-outbox-keyring").toList());
             if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
@@ -9442,6 +9453,7 @@ public class GenerateCodeUseCase {
                 .map(sv -> Map.of(
                         "name", serviceName(sv),
                         "port", sv.port() != null ? sv.port() : 8080,
+                        "outboxEncrypted", sv.outboxEncryptionEnabled(),
                         "db", sv.name().toLowerCase().replace(" ", "_")))
                 .toList());
         var projectServiceIds = services.stream().map(ServiceEntity::id)

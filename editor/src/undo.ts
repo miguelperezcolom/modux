@@ -680,6 +680,10 @@ export function inverseOf(host: UndoHost, c: ModuxCommand): ModuxCommand[] | nul
           ? [{ kind: 'set-model-field-required', modelId: c.modelId, fieldId: c.fieldId, required: f.required }]
           : null;
       }
+      case 'set-model-field-classification': {
+        const f = host.model.models?.find((m) => m.id === c.modelId)?.fields?.find((x) => x.id === c.fieldId);
+        return f ? [{ ...c, type: f.piiClassification ?? 'NONE' }] : null;
+      }
       case 'set-model-field-collection': {
         const f = fieldOwners(host).flatMap((o) => o.fields ?? []).find((x) => x.id === c.fieldId);
         return f

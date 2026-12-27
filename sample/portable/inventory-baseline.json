@@ -1356,6 +1356,7 @@
   "definition/ServiceEntity/name": {"type":"string"},
   "definition/ServiceEntity/openApiDocumentationEnabled": {"type":"boolean"},
   "definition/ServiceEntity/outboxEnabled": {"type":"boolean"},
+  "definition/ServiceEntity/outboxEncryptionEnabled": {"type":"boolean"},
   "definition/ServiceEntity/outboxTableName": {"type":"string"},
   "definition/ServiceEntity/owner": {"type":"string"},
   "definition/ServiceEntity/port": {"type":"integer"},

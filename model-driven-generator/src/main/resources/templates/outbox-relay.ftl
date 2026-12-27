@@ -23,26 +23,45 @@ public class OutboxRelay {
 
     private static final Logger log = LoggerFactory.getLogger(OutboxRelay.class);
 
+<#if service.outboxEncryptionEnabled>
+    private final OutboxProtection protection;
+</#if>
     private final JdbcTemplate jdbc;
     private final StreamBridge broker;
     private final int batchSize;
 
     public OutboxRelay(JdbcTemplate jdbc, StreamBridge broker,
-                       @Value("${r"${modux.outbox.batch-size:100}"}") int batchSize) {
+                       @Value("${r"${modux.outbox.batch-size:100}"}") int batchSize<#if service.outboxEncryptionEnabled>, OutboxProtection protection</#if>) {
+<#if service.outboxEncryptionEnabled>
+        this.protection = protection;
+</#if>
         this.jdbc = jdbc;
         this.broker = broker;
         this.batchSize = batchSize;
     }
 
-    record Pending(long id, String destination, String payload, String sentBy) {}
+    record Pending(long id, String destination, String payload, String sentBy) {
+        @Override public String toString() { return "Pending[id=" + id + "]"; }
+    }
 
     @Scheduled(fixedDelayString = "${r"${modux.outbox.relay-delay-ms:500}"}")
     @Transactional
     public void relay() {
         var batch = jdbc.query("select id, destination, payload, sent_by from " + Outbox.TABLE
                         + " order by id limit " + batchSize + " for update skip locked",
+<#if service.outboxEncryptionEnabled>
+                (rs, i) -> protection.open(rs.getLong("id"), rs.getString("destination"), rs.getString("payload"),
+                        rs.getString("sent_by")));
+<#else>
                 (rs, i) -> new Pending(rs.getLong("id"), rs.getString("destination"), rs.getString("payload"),
                         rs.getString("sent_by")));
+</#if>
+<#if !service.outboxEncryptionEnabled>
+        // before sending any: a failure halfway would send the earlier ones again on every pass
+        if (batch.stream().anyMatch(event -> event.payload() != null && event.payload().startsWith("modux:v1:"))) {
+            throw new IllegalStateException("Encrypted outbox requires outboxEncryptionEnabled");
+        }
+</#if>
         for (var event : batch) {
             var message = MessageBuilder.withPayload(event.payload())
                     .setHeader("contentType", MimeTypeUtils.APPLICATION_JSON_VALUE)

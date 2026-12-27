@@ -4512,6 +4512,9 @@
         "outboxEnabled" : {
           "type" : "boolean"
         },
+        "outboxEncryptionEnabled" : {
+          "type" : "boolean"
+        },
         "outboxTableName" : {
           "type" : "string"
         },

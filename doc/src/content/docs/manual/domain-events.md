@@ -10,6 +10,8 @@ A domain event can be consumed in two ways:
 - **Inside the same bounded context** — by **Projections** (which write to ReadModels) and **Sagas** (which coordinate long-running processes). No Subscription is needed for in-context consumers.
 - **From another bounded context or external system** — only after the event is promoted to an **integration event** (see below). Cross-context consumers receive it through a [Subscription](/manual/subscriptions/), which then dispatches it to a use case, projection or saga via its configured action.
 
+Before publishing, [review classified fields and routing keys](/manual/data-protection/).
+
 ## Creating a domain event
 
 Add `modux/domainEvents/{id}.yaml` with its payload model (`modelId`) and list the id in its bounded context's `domainEventIds`. Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).

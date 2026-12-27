@@ -25,7 +25,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         require(slug.matches("[a-z][a-z0-9-]*"), owner, "use a portable service name");
         int port = service.port() == null ? 8080 : service.port();
         require(port > 0 && port <= 65535, owner, "invalid port");
-        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !text(service.contextPath())
+        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !service.outboxEncryptionEnabled() && !text(service.contextPath())
                 && !service.circuitBreakerEnabled() && !text(service.database()) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
         var ops = new ArrayList<Map<String, Object>>();
         var names = new HashSet<String>();

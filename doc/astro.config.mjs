@@ -55,6 +55,7 @@ export default defineConfig({
 						{ label: 'Business Date & Date Ranges', slug: 'manual/business-date' },
 						{ label: 'Money & Currencies', slug: 'manual/money' },
 						{ label: 'Domain Events', slug: 'manual/domain-events' },
+						{ label: 'Data Protection by Design', slug: 'manual/data-protection' },
 						{ label: 'Sagas', slug: 'manual/sagas' },
 						{ label: 'Workflows', slug: 'manual/workflows' },
 						{ label: 'Workflow agent answers', slug: 'manual/workflow-agent-outputs' },

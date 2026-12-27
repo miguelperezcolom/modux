@@ -86,6 +86,11 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
           <select title=${t('archi.props.addRule')} @change=${(e: Event) => { const type = value(e); (e.target as HTMLSelectElement).value = ''; if (type) run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type }); }}>
             <option value="">${t('archi.props.addRule')}</option>${RULES.filter((r) => !f.validations?.some((v) => v.type === r)).map((r) => html`<option value=${r}>${ruleName(r)}</option>`)}</select>
         </div>
+        <label style="grid-column:1/-1">${t('archi.props.classification')}
+          <select data-classification=${f.name} @change=${(e: Event) => run({ kind: 'set-model-field-classification', modelId, fieldId: f.id, type: value(e) })}>
+            ${['NONE', 'PII', 'SENSITIVE'].map((level) => html`<option value=${level} ?selected=${level === (f.piiClassification ?? 'NONE')}>${level}</option>`)}
+          </select>
+        </label>
         ${(f.validations ?? []).map((v) => html`<div class="rowx" style="grid-column:1/-1;grid-template-columns:1fr 1fr auto"><div class="ro">${ruleName(v.type)}</div>
           ${v.type in RULE_DETAIL ? html`<input data-rule=${v.type} placeholder=${RULE_DETAIL[v.type]} .value=${v.params ?? ''} @keydown=${keys} @change=${(e: Event) => run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type: v.type, params: value(e) })} />` : html`<span></span>`}
           <button title=${t('archi.props.removeRule')} @click=${() => run({ kind: 'remove-model-field-validation', modelId, fieldId: f.id, type: v.type })}>✕</button></div>`)}</div>`;
