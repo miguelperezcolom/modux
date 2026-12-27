@@ -163,6 +163,17 @@
             <scope>test</scope>
         </dependency>
 </#if>
+<#if batonCommands!false>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+</#if>
         <!-- Test -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

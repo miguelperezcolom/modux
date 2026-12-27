@@ -4,7 +4,7 @@ package ${project.packageName}.${module.slug}.application.usecases.${usecase.nam
      transaction: a PublishDomainEvent step, a save (the repository publishes the aggregate's state) or
      custom steps (they inject publishers themselves); a correlative number (SEQUENCE) is taken inside
      the transaction that saves it; and two saves are both done or neither -->
-<#assign usecaseTransactional = (usecase.transactionBoundary?? && usecase.transactionBoundary?has_content)
+<#assign usecaseTransactional = usecase.guardedVersion?? || (usecase.transactionBoundary?? && usecase.transactionBoundary?has_content)
     || ((service.outboxEnabled!false) && (usecase.steps![])?filter(s -> s.type == "PublishDomainEvent" || s.type == "SaveAggregate" || s.type == "Custom")?has_content)
     || (usecase.usesSequences!false)
     || (usecase.steps![])?filter(s -> s.type == "SaveAggregate")?size gt 1>
@@ -75,6 +75,9 @@ import org.springframework.security.access.prepost.PreAuthorize;
 </#if>
 public class ${usecase.className}UseCase {
 
+<#if usecase.guardedVersion??>
+    final ${project.packageName}.${module.slug}.application.out.BatonCommands batonCommands;
+</#if>
 <#-- Repository fields -->
 <#assign addedFields = []>
 <#if usecase.steps?has_content>
@@ -161,6 +164,9 @@ public class ${usecase.className}UseCase {
 </#if>
 <#assign customSteps = (usecase.steps![])?filter(s -> s.type == "Custom")>
     public <#if outputModel??>${usecase.className}Result<#else>void</#if> handle(<#if validatedInput>@jakarta.validation.Valid </#if>${usecase.className}Command command) {
+<#if usecase.guardedVersion??>
+        batonCommands.require("${jstr(usecase.id)}", "${jstr(usecase.guardedVersion)}", command);
+</#if>
 <#if outputModel??>
         ${usecase.className}Result result = null;
 </#if>
