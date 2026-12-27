@@ -1303,20 +1303,47 @@ public class GenerateCodeUseCase {
             if (!Files.isDirectory(folder) && folder.getParent() != null && Files.isDirectory(store) && store.toAbsolutePath().getParent() != null)
                 folder = store.toAbsolutePath().getParent().resolve(from.trim());   // next to modux/, not inside it
             if (!Files.isDirectory(folder)) throw new IllegalArgumentException("Service " + service.name() + ": there is no folder '" + from + "' with the pacts of its consumers");
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            var matched = new java.util.LinkedHashMap<String, String>();
             try (var files = Files.list(folder)) {
                 for (var file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
-                    var pact = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file.toFile());
-                    if (!service.name().equals(pact.at("/provider/name").asText())) continue;
-                    for (var call : pact.path("interactions")) {
+                    var definition = Files.readString(file);
+                    var pact = json.readTree(definition);
+                    if (!service.name().equals(pact.at("/provider/name").textValue())) continue;
+                    var source = "Service " + service.name() + ", pact " + file.getFileName();
+                    if (onlyMessages(pact)) {
+                        log.warn("{}: it holds messages, which the HTTP verification does not cover; left out", source);
+                        continue;
+                    }
+                    var consumer = pact.at("/consumer/name");
+                    if (!consumer.isTextual() || consumer.textValue().isBlank())
+                        throw new IllegalArgumentException(source + ": expected a consumer name");
+                    var interactions = pact.path("interactions");
+                    if (!interactions.isArray() || interactions.isEmpty())
+                        throw new IllegalArgumentException(source + ": expected at least one HTTP interaction");
+                    for (int i = 0; i < interactions.size(); i++) {
+                        var call = interactions.get(i);
+                        var method = call.at("/request/method");
+                        var path = call.at("/request/path");
+                        var status = call.at("/response/status");
+                        if (!method.isTextual() || method.textValue().isBlank() || !path.isTextual() || path.textValue().isBlank()
+                                || !status.isIntegralNumber() || !status.canConvertToInt() || status.intValue() < 100 || status.intValue() > 599)
+                            throw new IllegalArgumentException(source + ", interaction " + (i + 1)
+                                    + ": expected HTTP request method, path and response status (100–599)");
                         for (var state : call.path("providerStates")) states.add(state.path("name").asText());
                         if (call.hasNonNull("providerState")) states.add(call.get("providerState").asText());
                     }
-                    createDir(appDir, "src/test/resources/pacts");
-                    createFile(appDir, new HashMap<>(Map.of("definition", Files.readString(file))), "workflow-definition-json.ftl", "src/test/resources/pacts/" + file.getFileName());
+                    matched.put(file.getFileName().toString(), definition);
                 }
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
+            if (matched.isEmpty()) throw new IllegalArgumentException("Service " + service.name()
+                    + ": no consumer pacts in '" + from + "' name this provider");
+            // Copy only after every matching pact has passed the structural checks.
+            createDir(appDir, "src/test/resources/pacts");
+            matched.forEach((name, definition) -> createFile(appDir, new HashMap<>(Map.of("definition", definition)),
+                    "workflow-definition-json.ftl", "src/test/resources/pacts/" + name));
         }
         var methods = new HashSet<String>();
         model.put("states", states.stream().filter(s -> !s.isBlank()).map(s -> {
@@ -1328,6 +1355,14 @@ public class GenerateCodeUseCase {
         createDir(appDir, dir);
         createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
         createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
+    /** A pact of messages and no HTTP call: "messages" up to version 3, interactions of a message type in version 4. */
+    private static boolean onlyMessages(com.fasterxml.jackson.databind.JsonNode pact) {
+        var interactions = pact.path("interactions");
+        if (interactions.isEmpty()) return pact.path("messages").isArray() && !pact.path("messages").isEmpty();
+        for (var call : interactions) if (!call.path("type").asText().endsWith("/Messages")) return false;
         return true;
     }
 
