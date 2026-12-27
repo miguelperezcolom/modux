@@ -392,6 +392,7 @@ export class ModuxCanvas extends LitElement {
 
   private _zoomBehavior?: ZoomBehavior<SVGSVGElement, unknown>;
   private _fitted = false;
+  private pendingFit?: ResizeObserver;
 
   static styles = css`
     /* Lines keep their width on screen whatever the zoom (like Archi): the viewport scales the
@@ -478,6 +479,7 @@ export class ModuxCanvas extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.pendingFit?.observe(this);
     this.tabIndex = 0;
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener('keyup', this._onKeyUp);
@@ -495,6 +497,7 @@ export class ModuxCanvas extends LitElement {
     this.removeEventListener('blur', this._onBlur);
     window.removeEventListener('keydown', this._onWindowSpace, true);
     window.removeEventListener('keyup', this._onWindowSpaceUp, true);
+    this.pendingFit?.disconnect();
     super.disconnectedCallback();
   }
 
@@ -774,7 +777,22 @@ export class ModuxCanvas extends LitElement {
     const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
     if (!this.scene.nodes.length || !svgEl || !this._zoomBehavior) return;
     const rect = this.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+    const left = this.fitInsets.left ?? 0;
+    const right = this.fitInsets.right ?? 0;
+    const top = this.fitInsets.top ?? 0;
+    const bottom = this.fitInsets.bottom ?? 0;
+    let availW = rect.width - left - right;
+    let availH = rect.height - top - bottom;
+    // Tabs can open hidden or still be resizing. Keep the last useful transform until visible.
+    if (availW < 80 || availH < 80) {
+      if (!this.pendingFit) {
+        this.pendingFit = new ResizeObserver(() => this.fit(padding));
+        this.pendingFit.observe(this);
+      }
+      return;
+    }
+    this.pendingFit?.disconnect();
+    this.pendingFit = undefined;
     const selectedNodeIds = new Set(
       this.selectedIds.filter((id) => this.scene.nodes.some((n) => n.id === id)),
     );
@@ -792,12 +810,6 @@ export class ModuxCanvas extends LitElement {
         )
       : this.scene.nodes;
     if (!nodes.length) return;
-    const left = this.fitInsets.left ?? 0;
-    const right = this.fitInsets.right ?? 0;
-    const top = this.fitInsets.top ?? 0;
-    const bottom = this.fitInsets.bottom ?? 0;
-    let availW = Math.max(1, rect.width - left - right);
-    let availH = Math.max(1, rect.height - top - bottom);
     let minX = Math.min(...nodes.map((n) => n.x - n.w / 2)) - padding;
     let maxX = Math.max(...nodes.map((n) => n.x + n.w / 2)) + padding;
     let minY = Math.min(...nodes.map((n) => n.y - n.h / 2)) - padding;
@@ -820,8 +832,9 @@ export class ModuxCanvas extends LitElement {
       // Fit either above or to the left of the minimap, whichever preserves more scale.
       const beside = Math.min(availW, map.left - rect.left - left - 6);
       const above = Math.min(availH, map.top - rect.top - top - 6);
-      if (beside / (maxX - minX) > above / (maxY - minY)) availW = Math.max(1, beside);
-      else availH = Math.max(1, above);
+      // On tiny canvases the map can consume both margins. Prefer a legible fit there.
+      if (beside >= 80 && (above < 80 || beside / (maxX - minX) > above / (maxY - minY))) availW = beside;
+      else if (above >= 80) availH = above;
     }
     // Archi never opens a view enlarged: 100% is the ceiling in its notation.
     const maxK = this.archimate ? 1 : 1.25;

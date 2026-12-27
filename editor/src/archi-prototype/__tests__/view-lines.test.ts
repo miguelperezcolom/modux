@@ -374,3 +374,21 @@ it('deleting a resolution keeps the requirement and its other resolver', () => {
   apply(store, commands![0]);
   expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['list']);
 });
+
+it('deletes a shared realization once, retaining other resolvers and distinct relations', () => {
+  const store = shop();
+  store.put('requirements', { id: 'r', name: 'Paid once', resolvedByIds: ['pay', 'list'] });
+  const ends = { sourceId: 'pay', targetId: 'r' };
+  const shown = new Map([['pay', null], ['r', null]]);
+  for (const id of ['proof', 'other']) store.put('archimateRelations', { ...ends, id, type: 'realization' });
+  store.put('archimateRelations', { ...ends, id: 'note', type: 'association' });
+  const remove = (id: string) => lineRemoval(project(store), 'ar:' + id)!.forEach(c => apply(store, c));
+  remove('note');
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['pay', 'list']);
+  remove('other');
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['pay', 'list']);
+  expect(viewEdges(project(store), shown).map(e => e.id)).toEqual(['ar:proof']);
+  remove('proof');
+  expect(viewEdges(project(store), shown)).toEqual([]);
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['list']);
+});

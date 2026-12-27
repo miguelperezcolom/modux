@@ -52,7 +52,8 @@ check both the catalog and layout.
 
 Put a requirement and a use case that resolves it on the same view. The editor draws a dashed
 realization arrow toward the requirement from each element in `resolvedByIds`. If you already drew
-the same realization, the editor keeps that line and its label. An analysis with no saved positions
+the same realization, the editor keeps that line and its label. Deleting the last explicit realization
+for this pair also removes the matching resolver from the requirement. An analysis with no saved positions
 opens with related boxes grouped together. Existing positions are preserved.
 
 In a free-form view, a straight connection that crosses a third box can take a detour automatically.

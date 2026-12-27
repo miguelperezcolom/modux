@@ -40,6 +40,21 @@ it('reopens a crowded view with visible trace links, detours and labels, reservi
     await page.getByTitle('Show minimap', { exact: true }).click();
     await canvas.locator('.minimap').waitFor();
     expect(await overlaps()).toBe(false);
+    // A fit requested while a tab is still too narrow should wait for useful space.
+    const scale = () => canvas.locator('svg.main g.viewport').evaluate(el => new DOMMatrix(getComputedStyle(el).transform).a);
+    await page.evaluate(() => new Promise(resolve => requestAnimationFrame(resolve)));
+    const fitted = await scale();
+    await canvas.evaluate(el => (el as import('../src/modux-canvas.js').ModuxCanvas).zoomBy(1.5));
+    const zoomed = await scale();
+    expect(zoomed).not.toEqual(fitted);
+    await canvas.evaluate(el => {
+      el.style.width = '52px';
+      (el as import('../src/modux-canvas.js').ModuxCanvas).fit();
+    });
+    expect(await scale()).toEqual(zoomed);
+    await canvas.evaluate(el => el.style.removeProperty('width'));
+    await expect.poll(scale).toBeCloseTo(fitted, 3);
+    expect(await overlaps()).toBe(false);
     expect(editor.errors).toEqual([]);
   } finally { await b.stop(); }
 });
