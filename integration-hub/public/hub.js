@@ -32,6 +32,7 @@ const statuses = {
   actions: ['requested', 'approved', 'running', 'completed', 'failed', 'rejected'],
 };
 const pageSize = 12;
+let binding, expiry;
 let token = '',
   state,
   session = 0,
@@ -460,6 +461,8 @@ function notify(text, error = false) {
 
 function disconnect() {
   session++;
+  binding = undefined;
+  clearTimeout(expiry);
   token = '';
   state = undefined;
   confirmation = undefined;
@@ -487,18 +490,20 @@ function disconnect() {
   $('console').hidden = true;
   $('welcome').hidden = false;
   $('token').value = '';
-  $('login').querySelector('button').disabled = false;
-  $('token').focus();
+  if (!$('connect').hidden) {
+    $('connect').disabled = false;
+    $('token').focus();
+  } else $('sso').focus();
 }
 
 async function api(path, change) {
   const response = await fetch(path, {
     method: change ? 'POST' : 'GET',
     cache: 'no-store',
-    credentials: 'omit',
+    credentials: binding ? 'same-origin' : 'omit',
     redirect: 'error',
     headers: {
-      Authorization: 'Bearer ' + token,
+      ...(binding ? { 'X-Hub-Session': binding } : { Authorization: 'Bearer ' + token }),
       ...(change ? { 'Content-Type': 'application/json', 'Idempotency-Key': change.key } : {}),
     },
     body: change ? JSON.stringify(change.body) : undefined,
@@ -592,11 +597,11 @@ async function submit() {
 
 $('login').addEventListener('submit', (event) => {
   event.preventDefault();
-  if (loading || !$('token').value.trim()) return;
+  if ($('token').disabled || loading || !$('token').value.trim()) return;
   token = $('token').value.trim();
   $('token').value = '';
   $('loginError').textContent = '';
-  $('login').querySelector('button').disabled = true;
+  $('connect').disabled = true;
   refresh(true);
 });
 $('dialog').addEventListener('cancel', (event) => {
@@ -640,7 +645,7 @@ document.addEventListener('click', (event) => {
     case 'refresh':
       return refresh();
     case 'logout':
-      return disconnect();
+      return logout();
     case 'close':
       confirmation = undefined;
       return $('dialog').close();
@@ -677,3 +682,61 @@ setInterval(() => {
     refresh();
 }, 15000);
 window.addEventListener('pagehide', disconnect);
+
+async function logout() {
+  const active = binding;
+  disconnect();
+  if (!active) return;
+  $('sso').disabled = true;
+  try {
+    const response = await fetch('/auth/logout', {
+      method: 'POST',
+      headers: { 'X-Hub-Session': active },
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+    });
+    if (!response.ok) throw new Error();
+  } catch {
+    $('loginError').textContent =
+      'Could not confirm sign-out. Clear site cookies before leaving this device.';
+  } finally {
+    $('sso').disabled = false;
+  }
+}
+
+$('sso').addEventListener('click', () => location.assign('/auth/start'));
+async function initialize() {
+  const current = session;
+  try {
+    const response = await fetch('/api/session', { redirect: 'error', signal: AbortSignal.timeout(10000) });
+    if (!response.ok) throw new Error();
+    const info = await response.json();
+    if (session !== current) return;
+    if (info.sso === false) {
+      for (const element of [
+        $('token'),
+        $('tokenHint'),
+        $('connect'),
+        document.querySelector('label[for="token"]'),
+      ])
+        element.hidden = false;
+      $('token').disabled = $('connect').disabled = false;
+      return;
+    }
+    $('sso').hidden = $('ssoHint').hidden = false;
+    if (location.hash === '#sign-in-failed') {
+      history.replaceState(null, '', '/');
+      $('loginError').textContent = 'Sign-in failed. Check your workspace access or try again.';
+    } else if (info.binding) {
+      binding = info.binding;
+      expiry = setTimeout(() => {
+        disconnect();
+        $('loginError').textContent = 'Session expired. Sign in again.';
+      }, info.ttlSeconds * 1000);
+      await refresh(true);
+    }
+  } catch {
+    $('loginError').textContent = 'Cannot reach the Hub. Reload to try again.';
+  }
+}
+initialize();

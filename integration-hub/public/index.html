@@ -36,10 +36,16 @@
       </div>
       <form id="login">
         <h2>Connect to your workspace</h2>
-        <label for="token">Access token</label>
-        <input type="password" id="token" autocomplete="off" required spellcheck="false" />
-        <small>Your token stays in memory until you disconnect or reload this page.</small>
-        <button class="primary">Connect</button>
+        <label hidden for="token">Access token</label>
+        <input hidden disabled type="password" id="token" autocomplete="off" required spellcheck="false" />
+        <small hidden id="tokenHint"
+          >Your token stays in memory until you disconnect or reload this page.</small
+        >
+        <button id="connect" hidden disabled class="primary">Connect</button>
+        <button id="sso" hidden type="button" class="primary">Sign in with SSO</button>
+        <small id="ssoHint" hidden
+          >Disconnect ends this Hub session. Your organization's sign-in may remain active.</small
+        >
         <p role="alert" id="loginError"></p>
       </form>
     </main>

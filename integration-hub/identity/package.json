@@ -1,0 +1,12 @@
+{
+  "name": "@modux/hub-identity",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.23.4"
+  },
+  "dependencies": {
+    "jose": "6.3.1",
+    "openid-client": "6.9.1"
+  }
+}
