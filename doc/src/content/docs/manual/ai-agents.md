@@ -3,6 +3,8 @@ title: AI Agents, MCP Gateways & RAGs
 description: The whole AI layer — internal and external agents, their tools, MCP gateways, knowledge bases and reactive triggers
 ---
 
+[Review AI agent access](/manual/agent-review/) in the graphical editor before publishing an agent.
+
 An **AI agent** is a first-class element of the model, at the same level as the
 bounded contexts: an *automated consumer* of the system. Agents come in two kinds:
 

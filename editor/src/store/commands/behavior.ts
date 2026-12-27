@@ -327,6 +327,13 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
       patch[key] = modelId;
     }
     for (const key of ['exposedAsRest', 'exposedAsUi'] as const) if (key in command) patch[key] = command[key] === true;
+    if ('aiOperationType' in command) {
+      const kind = command.aiOperationType;
+      if (kind !== null && kind !== 'QUERY' && kind !== 'COMMAND') {
+        throw new CommandError(t('store.error.valueNotValid', { field: 'aiOperationType' }));
+      }
+      patch.aiOperationType = kind;
+    }
     store.patch('useCases', useCase.id, patch);
   },
 
