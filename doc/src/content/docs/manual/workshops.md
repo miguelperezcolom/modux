@@ -54,3 +54,9 @@ workshops:
 ```
 
 `modux:validate` says, only as advice, which questions are open and how many notes are not in the model yet.
+
+## From a command to its implementation
+
+After conversion, a command or policy linked to a use case shows whether the use case lacks a bounded context, steps or scenarios. Choose **Review use case** to open **All fields** for that use case. Add the behavior and examples there. Reopen the workshop to see the updated hints.
+
+These hints check membership and list presence only. Review custom steps and run the generated tests before accepting the change.

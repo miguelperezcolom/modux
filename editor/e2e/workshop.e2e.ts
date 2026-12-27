@@ -55,3 +55,19 @@ it('notes are written, converted and drawn in one gesture, and undone in one', a
   await expect.poll(() => board.getByRole('button', { name: 'Convert all (4)' }).count()).toBe(1);
   expect(editor.errors).toEqual([]);
 });
+
+it('shows missing implementation details and opens the linked use case', async () => {
+  const { page } = await browsing.open({ width: 1600, height: 1000 });
+  await page.evaluate(() => localStorage.setItem('archi-harness-catalog', JSON.stringify({
+    'workshops/order.yaml': 'id: order\nname: Checkout\nnotes: [{id: step, kind: COMMAND, text: Charge, elementId: charge}]\n',
+    'useCases/charge.yaml': 'id: charge\nname: Charge\n',
+  })));
+  await page.reload();
+  await page.locator('archi-shell .row.child', { hasText: 'Checkout' }).click();
+  const review = page.locator('[data-review-command]');
+  await review.waitFor({ timeout: 5000 });
+  expect(await page.locator('modux-workshop .note').textContent()).toContain('No bounded context · No steps · No scenarios');
+  await review.click();
+  await page.locator('archi-shell .props .tabs .on', { hasText: 'All fields' }).waitFor({ timeout: 5000 });
+  expect(await page.locator('modux-workshop').count()).toBe(0);
+});
