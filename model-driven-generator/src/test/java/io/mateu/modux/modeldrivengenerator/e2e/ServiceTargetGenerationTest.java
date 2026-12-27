@@ -82,6 +82,38 @@ class ServiceTargetGenerationTest {
     }
 
     @Test
+    void portableAccessIsExplicitAndRejectsUnsupportedProfilesBeforeWriting(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var scoped = original.replaceFirst("publicAccess: true",
+                "publicAccess: false\n  allowedScopes: [\"modux-access:sales:orders.view:label\"]");
+        var model = temp.resolve("spec.yaml");
+        var out = temp.resolve("out");
+        var command = new GenerateCodeCommand("showcase", out.toString(), null, false);
+        var python = scoped.replace("java-quarkus", "python-fastapi");
+        for (var invalid : List.of(scoped, scoped.replace("java-quarkus", "java-spring-boot"),
+                python.replace("view:label", "view:count"), python.replace("view:label", "view:unknown"),
+                python.replace("publicAccess: false", "publicAccess: true"),
+                python.replace("modux-access:sales:orders.view:label", "unmapped"))) {
+            store.loadFrom(Files.writeString(model, invalid).toString());
+            assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Portable service");
+            assertThat(out).doesNotExist();
+        }
+        store.loadFrom(Files.writeString(model, python).toString());
+        assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("no-authorization-declared"));
+        generator.handle(command);
+        var root = out.resolve("demo");
+        assertThat(root.resolve("modux_access.py")).isRegularFile();
+        var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(root.resolve("openapi.json").toFile());
+        assertThat(api.at("/paths/~1v1~1format/post/security/0/gateway").isArray()).isTrue();
+        assertThat(api.at("/paths/~1v1~1greet/post/security").toString()).isEqualTo("[]");
+        store.loadFrom(Files.writeString(model, original.replace("java-quarkus", "python-fastapi")).toString());
+        generator.handle(command);
+        assertThat(root.resolve("modux_access.py")).doesNotExist();
+        assertThat(Files.readString(root.resolve("requirements.txt"))).doesNotContain("PyJWT");
+    }
+
+    @Test
     void portableProfilesNeverDropPoliciesOrExpressions(@TempDir Path temp) throws Exception {
         var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
         var out = temp.resolve("out");

@@ -37,7 +37,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     && !present(unit.domainServiceIds()) && !present(unit.decisionIds()) && !present(unit.projectionIds())
                     && !present(unit.readModelIds()) && !present(unit.accessPolicies()) && !present(unit.domainPolicies())
                     && !present(unit.invariants()) && !present(unit.bffs()) && !present(unit.acls()) && !text(unit.identityProviderId()),
-                    owner, "module " + unit.name() + " requires capabilities outside the public HTTP subset");
+                    owner, "module " + unit.name() + " requires capabilities outside the portable HTTP subset");
             // elements that point at the module instead of being listed by it: refused too, never dropped in silence
             var outside = new ArrayList<String>();
             store.findAllOfType(QueryServiceEntity.class).stream().filter(q -> unit.id().equals(q.boundedContextId())).forEach(q -> outside.add("query service " + q.name()));
@@ -47,7 +47,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             store.findAllOfType(ContentTypeEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("content type " + c.name()));
             store.findAllOfType(CodeTableEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("code table " + c.name()));
             store.findAllOfType(ApiEntity.class).stream().filter(a -> implementedBy(a, unit.id())).forEach(a -> outside.add("API " + a.name()));
-            require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the public HTTP subset: " + String.join(", ", outside));
+            require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the portable HTTP subset: " + String.join(", ", outside));
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
                 var route = GenerateCodeUseCase.restPathOf(uc);
@@ -57,7 +57,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                         && (uc.restPath() == null || uc.restPath().startsWith("/"))
                         && route.matches("/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+") && routes.add(route.toLowerCase(Locale.ROOT)),
                         id, "choose a unique literal REST path");
-                ops.add(operation(store, uc, route));
+                ops.add(operation(store, uc, route, service.targetProfile()));
             }
         }
         require(!ops.isEmpty(), owner, "at least one REST operation is required");
@@ -70,11 +70,39 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                 || api.operationImplementations() != null && api.operationImplementations().stream().anyMatch(i -> contextId.equals(i.boundedContextId()));
     }
 
-    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route) {
+    static void rejectPortableAccess(ModelStore store, List<BoundedContextEntity> units) {
+        for (var unit : units) {
+            if (unit.useCaseIds() == null) continue;
+            for (var id : unit.useCaseIds()) {
+                store.findById(id, UseCaseEntity.class).ifPresent(uc -> {
+                    if (present(uc.allowedScopes()) && uc.allowedScopes().stream().anyMatch(s -> s.startsWith("modux-access:")))
+                        throw new IllegalArgumentException("Portable service " + id + ": target cannot enforce modux-access");
+                });
+            }
+        }
+    }
+
+    private static Map<String, String> access(UseCaseEntity uc, String profile, List<ModelFieldEntity> inputs) {
+        if (uc.publicAccess()) {
+            require(!present(uc.allowedScopes()), uc.id(), "public operations cannot declare scopes");
+            return Map.of();
+        }
+        require(Set.of("python-fastapi", "typescript-fastify").contains(profile)
+                && present(uc.allowedScopes()) && uc.allowedScopes().size() == 1, uc.id(),
+                "declare publicAccess: true or one supported modux-access permission");
+        var parts = uc.allowedScopes().getFirst().split(":", -1);
+        require(parts.length == 4 && parts[0].equals("modux-access") && parts[1].matches("[a-z][a-z0-9_-]*")
+                && parts[2].matches("[a-z][a-zA-Z0-9_.-]*") && (parts[3].equals("*") ||
+                inputs.stream().anyMatch(f -> f.name().equals(parts[3]) && f.type().name().equals("string"))),
+                uc.id(), "expected modux-access:context:permission:scopeField or * as the final component");
+        return Map.of("context", parts[1], "permission", parts[2], "scopeField", parts[3]);
+    }
+
+    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile) {
         var id = uc.id();
-        require(uc.exposedAsRest() && uc.publicAccess() && !present(uc.allowedRoles()) && !present(uc.allowedScopes())
+        require(uc.exposedAsRest() && !present(uc.allowedRoles())
                 && !uc.policy() && (!text(uc.restHttpMethod()) || "POST".equalsIgnoreCase(uc.restHttpMethod())),
-                id, "only explicitly public REST POST operations are supported (publicAccess: true)");
+                id, "only REST POST operations without role rules are supported");
         require(!uc.exposedAsGrpc() && !uc.exposedAsAsync() && !uc.exposedAsMcp() && !uc.exposedAsUi() && !uc.exposedAsSoap()
                 && !uc.cacheable() && !uc.idempotencyEnabled() && !uc.rateLimitEnabled() && !uc.notFoundWhenEmpty()
                 && !text(uc.transactionBoundary()) && !text(uc.rowActionForAggregateId()) && uc.timeoutMs() == null,
@@ -87,10 +115,13 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                 id, "only a declarative mapping or a standalone Custom step is supported");
         var in = fields(store, uc.inputModelId(), true);
         var out = fields(store, uc.outputModelId(), false);
-        return Map.of("name", uc.name(), "route", route, "custom", custom,
+        var operation = new java.util.HashMap<>(Map.<String, Object>of("name", uc.name(), "route", route, "custom", custom,
                 "inputs", describe(in), "outputs", describe(out),
                 "intent", step.intent() == null ? "" : step.intent(),
-                "bindings", custom ? List.of() : bindings(store, uc, step, in, out));
+                "bindings", custom ? List.of() : bindings(store, uc, step, in, out)));
+        var policy = access(uc, profile, in);
+        if (!policy.isEmpty()) operation.put("access", policy);
+        return Map.copyOf(operation);
     }
 
     private static List<Map<String, Object>> describe(List<ModelFieldEntity> fields) {
