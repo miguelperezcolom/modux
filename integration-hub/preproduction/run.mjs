@@ -19,6 +19,23 @@ const docker = (...args) =>
   execFileSync('docker', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
 const tls = { cert: readFileSync(dir + '/cert.pem'), key: readFileSync(dir + '/key.pem') };
 const cleanup = [];
+let stopping;
+function stop() {
+  return (stopping ??= (async () => {
+    for (const fn of cleanup.reverse()) {
+      try {
+        await fn();
+      } catch {
+        process.exitCode = 1;
+      }
+    }
+  })());
+}
+for (const signal of ['SIGINT', 'SIGTERM'])
+  process.once(signal, async () => {
+    await stop();
+    process.exit(1);
+  });
 async function listen(app) {
   app.listen(0, '127.0.0.1');
   await once(app, 'listening');
@@ -42,7 +59,7 @@ async function edge(port) {
             'x-forwarded-proto': 'https',
             'x-forwarded-host': req.headers.host,
             'x-forwarded-port': req.headers.host.split(':')[1],
-            connection: 'close',
+            connection: 'keep-alive',
           },
         },
         (reply) => {
@@ -56,6 +73,7 @@ async function edge(port) {
             res.end();
             return;
           }
+          reply.on('error', () => res.destroy());
           res.writeHead(reply.statusCode, reply.headers);
           reply.pipe(res);
         },
@@ -229,18 +247,25 @@ async function run() {
       await operator.locator('.metrics').waitFor();
       await replica();
     },
-    async promote() {
+    async promote(sawInterruption) {
       writeFileSync(sync + '/promote', '');
       await until(() => existsSync(sync + '/ready'));
+      // Wait until the stream has observed the outage before switching the route.
+      await until(sawInterruption);
       writer = Number(process.env.STANDBY_PORT);
       for (const socket of sockets) socket.destroy();
       await until(async () =>
         (
           await Promise.all(
             apps.map(async (app) => {
-              const response = await fetchLocal('http://127.0.0.1:' + app.port + '/readyz');
-              await response.text();
-              return response.ok;
+              try {
+                const response = await fetchLocal('http://127.0.0.1:' + app.port + '/readyz');
+                await response.text();
+                return response.ok;
+              } catch (error) {
+                if (error.name === 'TimeoutError' || error.cause?.code === 'ECONNRESET') return false;
+                throw error;
+              }
             }),
           )
         ).every(Boolean),
@@ -272,7 +297,7 @@ try {
 } catch (error) {
   console.error(
     error.name,
-    error.code || '',
+    error.code || error.cause?.code || '',
     error.stack
       .split('\n')
       .filter((l) => l.includes('at ') && l.includes('.mjs:'))
@@ -280,5 +305,5 @@ try {
   );
   process.exitCode = 1;
 } finally {
-  for (const fn of cleanup.reverse()) await fn();
+  await stop();
 }

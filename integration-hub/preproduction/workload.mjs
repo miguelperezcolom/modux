@@ -106,7 +106,11 @@ export async function exercise({ operator, approver, machine, replace, promote, 
           await post(2, e);
           break;
         } catch (error) {
-          if (error.message !== 'unavailable' || Date.now() > end) throw error;
+          const transient =
+            error.message === 'unavailable' ||
+            error.name === 'TimeoutError' ||
+            ['ECONNRESET', 'UND_ERR_SOCKET'].includes(error.cause?.code);
+          if (!transient || Date.now() > end) throw error;
           interrupted++;
           await wait(100);
         }
@@ -121,7 +125,10 @@ export async function exercise({ operator, approver, machine, replace, promote, 
   try {
     await wait(250);
     const start = performance.now();
-    await promote();
+    await promote(() => {
+      if (failure) throw failure;
+      return interrupted > 0;
+    });
     await activeRecovery();
     assert.ok(performance.now() - start < 30000, 'Local recovery exceeded 30 seconds');
     console.log(

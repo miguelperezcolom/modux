@@ -59,7 +59,7 @@ if [ "${1:-}" = --workload ]; then
   # Only this shell controls the two database containers it created.
   STANDBY_PORT=$standby_port node ../preproduction/run.mjs "$syncdir" &
   client=$!
-  trap 'kill "$client" 2>/dev/null || true; rm -rf "$syncdir"; cleanup' EXIT
+  trap 'kill "$client" 2>/dev/null || true; wait "$client" 2>/dev/null || true; rm -rf "$syncdir"; cleanup' EXIT
   while [ ! -f "$syncdir/promote" ]; do
     kill -0 "$client" 2>/dev/null || { wait "$client"; exit 1; }
     sleep 0.1
@@ -67,7 +67,7 @@ if [ "${1:-}" = --workload ]; then
   docker kill "$primary" >/dev/null
   docker exec -u postgres "$standby" pg_ctl promote -w -t 30
   touch "$syncdir/ready"
-  wait "$client"
+  wait "$client" || exit 1
   trap cleanup EXIT
   rm -rf "$syncdir"
   exit 0
