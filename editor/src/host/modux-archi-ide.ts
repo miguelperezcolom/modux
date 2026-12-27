@@ -9,6 +9,9 @@
  * deleting from the view keeps it in the catalog.
  */
 
+import { DesignReview } from './design-review.js';
+import { applyReview, type Review } from '../store/design-review.js';
+import './design-review.js';
 import { parse, stringify } from 'yaml';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
@@ -196,6 +199,18 @@ export class ModuxArchiIde extends LitElement {
       command.kind === 'rename-element' ? `rename:${command.type}/${command.id}` : undefined);
     this.chain = this.chain.then(() => this.run(command, step));
   }
+
+  private readonly commitReview = (plan: Review) => {
+    const task = this.chain.then(async () => {
+      if (!this.fs) throw Error('Catalog unavailable');
+      this.history.record(this.history.step(this.viewState()), this.store, () => applyReview(this.store, plan));
+      await flush(this.fs, ROOT, this.store);
+      this.refresh();
+      this.markDirty();
+    });
+    this.chain = task.catch(() => undefined);
+    return task;
+  };
 
   private get shell(): ArchiShell | null {
     return this.renderRoot.querySelector('archi-shell') as ArchiShell | null;
@@ -473,7 +488,9 @@ export class ModuxArchiIde extends LitElement {
     }
     return html`
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
+      <modux-design-review .store=${this.store} .commit=${this.commitReview}></modux-design-review>
       <archi-shell
+        @design-requested=${() => this.renderRoot.querySelector<DesignReview>('modux-design-review')?.open()}
         .model=${this.model}
         .store=${this.store}
         .view=${{ members: this.members }}

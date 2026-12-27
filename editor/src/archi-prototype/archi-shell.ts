@@ -2213,6 +2213,7 @@ export class ArchiShell extends LitElement {
     return html`
       ${this.diagramPicker()}
       <div class="toolbar">
+        ${this.runnable && this.store ? html`<button @click=${() => this.emit('design-requested', null)}>Design review</button>` : nothing}
         <span class="brand">modux <small>${t('archi.toolbar.brandView')}</small></span>
         ${hint ? html`<span class="hint">${t('archi.hint.escCancels', { hint })}</span>` : nothing}
         ${this.selectedIds.length >= 2 ? html`<span class="aligngrp">
