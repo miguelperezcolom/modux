@@ -15,7 +15,7 @@ steps:
 - {id: reserve, name: Reserve, type: ACTION, completionEventName: Reserved, compensationUseCaseId: release}
 - {id: approve, name: Approve, type: USER_TASK, dependsOnStepIds: [reserve]}
 `,
-    'domainEvents/reserved.yaml': 'id: reserved\nname: Reserved\nschemaVersion: "1.1"\n',
+    'domainEvents/reserved.yaml': 'id: reserved\nname: Reserved\nschemaVersion: 1\n',
   })));
   await page.reload();
   await page.locator('archi-shell .tree .row[data-id="checkout"]').click();
@@ -27,6 +27,7 @@ steps:
     buffer: Buffer.from(JSON.stringify({ synthetic: true, workflowId: 'checkout', events })),
   });
   await expect.poll(() => panel.innerText()).toContain('No projection handler');
+  expect(await panel.innerText()).toContain('Reserved · 1');
   const reserve = { stepId: 'reserve', status: 'COMPLETED', eventName: 'Reserved' };
   await importTrace([reserve, reserve, { stepId: 'approve', status: 'REJECTED' },
     { stepId: 'reserve', status: 'COMPENSATED' }]);

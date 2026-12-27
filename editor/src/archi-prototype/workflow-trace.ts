@@ -31,6 +31,7 @@ export function compareTrace(flow: WorkflowRef, text: string) {
     const warn = (issue: Issue) => issues.push({ row: index + 1, issue, step: step?.id });
     if (!step) { warn('unknown'); continue; }
     const previous = states.get(step.id);
+    const expected = step.completionEventName?.trim() ? step.completionEventName : undefined;
     // Invalid observations never unlock downstream work.
     if (previous === item.status) warn('duplicate');
     else if (item.status === 'COMPENSATED') {
@@ -38,7 +39,7 @@ export function compareTrace(flow: WorkflowRef, text: string) {
       else states.set(step.id, item.status);
     } else if (previous && previous !== 'WAITING') warn('transition');
     else if (step.dependsOnStepIds?.some(id => states.get(id) !== 'COMPLETED')) warn('order');
-    else if (item.status === 'COMPLETED' && item.eventName !== step.completionEventName) warn('mismatch');
+    else if (item.status === 'COMPLETED' && item.eventName !== expected) warn('mismatch');
     else states.set(step.id, item.status);
   }
   return { issues, states };
@@ -56,7 +57,10 @@ export function eventCoverage(flow: WorkflowRef, store: ModelStore) {
     const matches = events.filter(({ event }) => event.name === name);
     if (matches.length !== 1) return { name, issue: matches.length ? 'ambiguous' : 'external' } as const;
     const { bucket, event } = matches[0];
-    const version = identifier(event.schemaVersion) ? event.schemaVersion : undefined;
+    // Unquoted YAML versions arrive as numbers. Do not stringify arbitrary objects.
+    const raw = event.schemaVersion;
+    const version = identifier(raw) || (typeof raw === 'number' && Number.isFinite(raw))
+      ? String(raw) : undefined;
     return { name, version, unhandled: bucket === 'domainEvents' && !handled.has(event.id) };
   });
 }

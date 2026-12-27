@@ -81,3 +81,20 @@ it('distinguishes ambiguous names, external events and unhandled domain events',
     { name: 'Confirmed', issue: 'ambiguous' },
   ]);
 });
+
+it('accepts completed actions without an event when the modeled name is blank', () => {
+  for (const completionEventName of ['', '  ']) {
+    const step = { ...flow.steps[1], completionEventName };
+    const result = compareTrace({ ...flow, steps: [step] }, JSON.stringify(trace([checked])));
+    expect(result).toEqual({ issues: [], states: new Map([['check', 'COMPLETED']]) });
+  }
+});
+
+it('reports numeric YAML versions and preserves string versions literally', () => {
+  const store = ModelStore.from({ domainEvents: [
+    { id: 'hold', name: 'Held', schemaVersion: 1 },
+    { id: 'sent', name: 'Sent', schemaVersion: '1.0' },
+    { id: 'done', name: 'Confirmed', schemaVersion: {} },
+  ] });
+  expect(eventCoverage(flow, store).map(item => item.version)).toEqual([undefined, '1', '1.0', undefined]);
+});
