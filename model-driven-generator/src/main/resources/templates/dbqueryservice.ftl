@@ -6,7 +6,9 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#assign visibleFields = safeFields?filter(f -> f.searchable || f.visible)>
 <#assign enumPackage = project.packageName + "." + module.name?lower_case?replace("[^a-z0-9]","",'r') + ".domain.aggregates." + aggregate.name?lower_case + ".vo.">
 <#assign rowEnums = visibleFields?filter(f -> (f.isEnum!false) && f.type != "Entity")>
-<#assign firstStringField = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))?first!"">
+<#-- what names a row: its first text of its own, and only failing that the id of something else -->
+<#assign ownTexts = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))>
+<#assign firstStringField = ownTexts?filter(f -> !(rowLookups!{})[f.name]??)?first!(ownTexts?first!"")>
 <#-- the listing search matches any text column (a status, a name…), not just the first one -->
 <#assign searchFields = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))>
 <#function selectColumns fields>

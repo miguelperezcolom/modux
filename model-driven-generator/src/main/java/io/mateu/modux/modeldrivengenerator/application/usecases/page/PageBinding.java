@@ -38,4 +38,13 @@ public final class PageBinding {
         }
         return type;
     }
+
+    /** A page that shows the fields of its model, with nothing drawn: a row of a listing can open it. */
+    public static boolean modelForm(PageEntity page, ModelStore store) {
+        if (page.modelId() == null || page.modelId().isBlank()) return false;
+        var type = resolve(page, store);
+        var fields = store.findById(page.modelId(), ModelEntity.class).map(ModelEntity::fields).orElse(null);
+        return (type == PageType.FORM || type == PageType.PAGE)
+                && fields != null && fields.stream().anyMatch(f -> f.basicType());
+    }
 }

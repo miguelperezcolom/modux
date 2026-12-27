@@ -26,8 +26,22 @@ modelId: order-view
 
 Check reports `page-binding` for an unknown type or a CRUD template without an existing aggregate.
 Set `type: PAGE` or `type: FORM` for a model-backed form. To generate editable aggregate records,
-keep `type: CRUD` and supply `aggregateId`. A view model describes fields and does not provide
-persistence or a query to load a projection.
+keep `type: CRUD` and supply `aggregateId`.
+
+A view model only describes fields, so the page needs a query to show a record. Name the page in the
+`detailPageId` of a listing: selecting a row opens it at `/order-page/{id}`, and the listing's query
+fills in the fields that have the same name. The query goes to its read model and does not load the
+aggregate, and its roles apply to the page too. No menu has to name the page. Without such a listing
+the form opens empty.
+
+```yaml
+# modux/pages/orders-page.yaml
+id: orders-page
+name: Orders
+type: PAGE
+content:
+- {id: orders-list, kind: listing, queryServiceId: order-queries, queryOperationId: find-orders, detailPageId: order-page}
+```
 
 ## Creating a page
 

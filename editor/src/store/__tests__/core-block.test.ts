@@ -336,6 +336,21 @@ describe('what things do', () => {
     expect(saved().then ?? null).toBeNull();
   });
 
+  it('keeps second approval bound to an authenticated role until explicitly cleared', () => {
+    const store = model({ roles: [{ id: 'manager', name: 'Manager' }, { id: 'guest', anonymous: true }],
+      useCases: [{ id: 'refund', aiOperationType: 'COMMAND' }] });
+    const set = (approvalRoleId: string | null) => apply(store, { kind: 'set-use-case-contract', id: 'refund', approvalRoleId });
+    for (const id of ['guest', 'unknown']) expect(() => set(id)).toThrow(CommandError);
+    set('manager');
+    expect(store.get('useCases', 'refund')?.approvalRoleId).toBe('manager');
+    expect(() => apply(store, { kind: 'remove-actor', id: 'manager' })).toThrow(CommandError);
+    const query = () => apply(store, { kind: 'set-use-case-contract', id: 'refund', aiOperationType: 'QUERY' });
+    expect(query).toThrow(CommandError);
+    set(null);
+    query();
+    expect(() => set('manager')).toThrow(CommandError);
+  });
+
   it('changes and clears AI operation intent without modifying the tool or its permissions', () => {
     const original = { id: 'tool', exposedAsMcp: true, allowedRoles: ['Clerk'], permissionId: 'orders.view' };
     const store = model({ useCases: [original] });

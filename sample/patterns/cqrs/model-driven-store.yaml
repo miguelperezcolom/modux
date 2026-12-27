@@ -269,4 +269,9 @@ pages:
   name: "PedidosPage"
   type: "PAGE"
   content:
-  - {id: "n-pedidos", kind: "listing", title: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos"}
+  - {id: "n-pedidos", kind: "listing", title: "Pedidos", queryServiceId: "qs-pedidos", queryOperationId: "qop-listarPedidos", detailPageId: "pg-pedido"}
+# La ficha que abre una fila: solo nombra su modelo, y la rellena la consulta del listado (nunca el agregado)
+- id: "pg-pedido"
+  name: "PedidoPage"
+  title: "Pedido"
+  modelId: "model-pedidos-view"

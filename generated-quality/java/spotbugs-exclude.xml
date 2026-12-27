@@ -27,4 +27,9 @@
     <Class name="~.*\.infra\.in\.ui\.[A-Za-z]*Home"/>
     <Bug pattern="URF_UNREAD_FIELD"/>
   </Match>
+  <!-- A composed page: Mateu reads its fields (the record it shows) to fill the form. -->
+  <Match>
+    <Class name="~.*\.infra\.in\.ui\.pages\..*Page"/>
+    <Bug pattern="URF_UNREAD_FIELD"/>
+  </Match>
 </FindBugsFilter>

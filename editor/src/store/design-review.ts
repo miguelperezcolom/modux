@@ -66,7 +66,7 @@ export function assignments(store: ModelStore, analysis: Item): Assignment[] {
 
 // Preview executes the same schema-checked commands against a private copy. Pending roles,
 // contexts and services are immediately available to later rows in this batch.
-class Draft {
+export class Draft {
   readonly copy: ModelStore;
   readonly review: Review;
   constructor(source: ModelStore) {

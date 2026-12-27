@@ -297,6 +297,14 @@ export function viewConnections(m: ModuxModel, src: ConnectEnd, tgt: ConnectEnd,
   // --- who is told, who signs in ----------------------------------------------------------------
   if ((p = pair('event', 'notification'))) offer('notification-event', 'archi.connect.triggers', p[0], p[1], { kind: 'set-notification-event', id: p[1].id, targetId: p[0].id });
   if ((p = pair('notification', 'actor'))) offer('notification-actor', 'archi.connect.notifies', p[0], p[1], { kind: 'add-notification-recipient', id: p[0].id, roleId: p[1].id });
+  if ((p = pair('actor', 'useCase'))) {
+    const [actor, command] = p;
+    const uc = [...contexts.flatMap(c => c.useCases ?? []), ...(m.looseUseCases ?? [])].find(u => u.id === command.id);
+    if (uc?.aiOperationType === 'COMMAND' && !uc.approvalRoleId && m.actors?.some(a => a.id === actor.id && !a.anonymous)) {
+      offer('second-approval', 'archi.connect.approves', actor, command,
+        { kind: 'set-use-case-contract', id: command.id, approvalRoleId: actor.id });
+    }
+  }
   for (const kind of ['useCase', 'query']) if ((p = pair('actor', kind))) offer('actor-use', 'archi.connect.uses', p[0], p[1], { kind: 'add-actor-use', sourceId: p[0].id, targetId: p[1].id });
   if ((p = pair('idp', 'app'))) offer('app-idp', 'archi.connect.signsIn', p[0], p[1], { kind: 'set-identity-provider', id: p[1].id, targetId: p[0].id } as ModuxCommand);
 

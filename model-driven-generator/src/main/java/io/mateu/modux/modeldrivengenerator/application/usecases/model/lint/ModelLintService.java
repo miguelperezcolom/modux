@@ -81,7 +81,9 @@ public class ModelLintService {
         findings.addAll(WhenNotFoundRules.check(repository.allElements()));
         findings.addAll(ComputedRules.check(repository.allElements()));
         findings.addAll(NumberingRules.check(repository.allElements()));
+        findings.addAll(LostUpdateRules.check(repository.allElements()));
         findings.addAll(JobRules.check(repository.allElements()));
+        findings.addAll(EmptyUseCaseRules.check(repository.allElements()));
         findings.addAll(HumanDeadlineRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         for (var page : repository.findAllOfType(PageEntity.class)) {

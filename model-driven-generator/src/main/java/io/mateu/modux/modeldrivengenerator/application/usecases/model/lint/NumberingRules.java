@@ -4,7 +4,6 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
-import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -23,7 +22,7 @@ public final class NumberingRules {
     public static List<LintFinding> check(Collection<Object> elements) {
         var models = elements.stream().filter(ModelEntity.class::isInstance).map(ModelEntity.class::cast)
                 .collect(Collectors.toMap(ModelEntity::id, Function.identity(), (a, b) -> a));
-        var scopes = elements.stream().filter(ProjectEntity.class::isInstance).map(e -> ((ProjectEntity) e).scope()).filter(java.util.Objects::nonNull).toList();
+        var scopes = ProjectScopes.of(elements);
         var findings = new ArrayList<LintFinding>();
         var kept = new java.util.HashSet<String>();
         for (var element : elements) {

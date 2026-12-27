@@ -153,6 +153,9 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   }
 
   // --- people and other systems -----------------------------------------------------------------
+  // Clearing an approval requirement is explicit in the inspector, never implicit in erasing a line.
+  for (const uc of [...m.boundedContexts.flatMap(c => c.useCases ?? []), ...(m.looseUseCases ?? [])])
+    line('second-approval', uc.approvalRoleId, uc.id, 'assignment', { label: t('archi.edge.approves') });
   for (const u of m.actorUses ?? [])
     line('actor-use', u.targetId, u.actorId, 'serving', { remove: { kind: 'remove-actor-use', sourceId: u.actorId, targetId: u.targetId } });
   for (const d of m.actorExternalDependencies ?? [])

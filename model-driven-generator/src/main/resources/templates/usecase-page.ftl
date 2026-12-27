@@ -93,7 +93,7 @@ ${eyesOnly(pageRoles)}
 public class ${ucClass}Page {
 
 <#if inputModel?? && inputModel.fields?has_content>
-<#list inputModel.fields as field>
+<#list inputModel.fields?filter(f -> !(usecase.systemInputs!{})[f.name]??) as field>
 <#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '")\n    ', '')>
 <#assign req = ''>
 <#assign kind = inputRequirement(field, textInput(field) && !(enumOptions?? && enumOptions[field.name]??))>
@@ -148,7 +148,7 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 
 <#if inputModel?? && inputModel.fields?has_content>
-<#list inputModel.fields as field>
+<#list inputModel.fields?filter(f -> !(usecase.systemInputs!{})[f.name]??) as field>
 <#if enumOptions?? && enumOptions[field.name]??>
     public enum ${field.name?cap_first}Option { <#list enumOptions[field.name] as constant>${constant}<#sep>, </#sep></#list> }
 
@@ -189,7 +189,7 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
     public Object ${usecase.className?uncap_first}() {
 <#if inputModel?? && inputModel.fields?has_content>
-<#assign required = inputModel.fields?filter(f -> (f.basicType!false) && inputRequirement(f, textInput(f))?has_content)>
+<#assign required = inputModel.fields?filter(f -> !(usecase.systemInputs!{})[f.name]?? && (f.basicType!false) && inputRequirement(f, textInput(f))?has_content)>
 <#if required?has_content>
         // Report each missing scalar once, before the use case sees the command.
         var missing = new java.util.ArrayList<String>();
@@ -202,7 +202,7 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
         }
 </#if>
 </#if>
-<#assign args><#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.basicType?? && field.basicType>${field.name}<#elseif enumOptions?? && enumOptions[field.name]??>${field.name} != null ? ${field.name}.name() : null<#elseif isGrid(field)>objectMapper.writeValueAsString(${field.name})<#elseif parts[field.name]??>whole(<#list parts[field.name] as part>"${part.name}", ${part.field}<#sep>, </#sep></#list>)<#else>${field.name}<#if !(field.holds!false)>Id</#if></#if><#sep>, </#sep></#list><#else>id</#if></#assign>
+<#assign args><#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if (usecase.systemInputs!{})[field.name]??>null<#elseif field.basicType?? && field.basicType>${field.name}<#elseif enumOptions?? && enumOptions[field.name]??>${field.name} != null ? ${field.name}.name() : null<#elseif isGrid(field)>objectMapper.writeValueAsString(${field.name})<#elseif parts[field.name]??>whole(<#list parts[field.name] as part>"${part.name}", ${part.field}<#sep>, </#sep></#list>)<#else>${field.name}<#if !(field.holds!false)>Id</#if></#if><#sep>, </#sep></#list><#else>id</#if></#assign>
 <#if outputModel??>
         ${ucClass}Result result = useCase.handle(new ${ucClass}Command(${args}));
 <#list outputGrids as f>

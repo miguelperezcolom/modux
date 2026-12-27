@@ -1,0 +1,54 @@
+---
+# An invoice born with nothing paid, that a payment settles or not. Pinned by InvoiceBornTest.
+projects:
+- {id: "billing", name: "Billing", outputPath: "out", packageName: "com.example.billing", dbMigrationTool: Flyway, serviceIds: ["svc-billing"]}
+services:
+- {id: "svc-billing", name: "Billing", port: 8099, moduleIds: ["mod-billing"]}
+modules:
+- {id: "mod-billing", name: "Billing", boundedContextId: "bc-billing", main: true}
+boundedContexts:
+- {id: "bc-billing", name: "Billing", subdomainType: "GENERIC", aggregateIds: ["invoice"], useCaseIds: ["uc-issue"]}
+enums:
+- {id: "status", name: "Status", values: [{id: "OPEN", name: "Open"}, {id: "SETTLED", name: "Settled"}]}
+aggregates:
+- id: "invoice"
+  name: "Invoice"
+  modelId: "model-invoice"
+  operations:
+  - id: "op-issue"
+    name: "issue"
+    type: "CREATE"
+    steps:
+    - {id: "i1", name: "Nothing paid", type: "SetField", fieldName: "paid", value: "0"}
+    - {id: "i2", name: "Not sent", type: "SetField", fieldName: "sent", value: "false"}
+  - id: "op-pay"
+    name: "pay"
+    type: "CUSTOM"
+    inputModelId: "model-payment"
+    steps:
+    - {id: "p1", name: "Add it", type: "SetField", fieldName: "paid", value: "paid + input.amount"}
+  lifecycle:
+    stateField: "status"
+    initialState: "OPEN"
+    states: ["OPEN", "SETTLED"]
+    transitions:
+    - {id: "t1", operationId: "op-pay", fromState: "OPEN", toState: "SETTLED", guard: "paid >= total"}
+    - {id: "t2", operationId: "op-pay", fromState: "OPEN", toState: "OPEN"}
+models:
+- id: "model-invoice"
+  name: "Invoice"
+  fields:
+  - {id: "f-total", name: "total", basicType: true, type: "money"}
+  - {id: "f-paid", name: "paid", basicType: true, type: "money"}
+  - {id: "f-sent", name: "sent", basicType: true, type: "bool"}
+  - {id: "f-status", name: "status", enumId: "status"}
+- {id: "model-payment", name: "Payment", fields: [{id: "f-amount", name: "amount", basicType: true, type: "money"}]}
+- {id: "model-issue", name: "IssueData", fields: [{id: "f-issue", name: "total", basicType: true, type: "money"}]}
+useCases:
+- id: "uc-issue"
+  name: "IssueInvoice"
+  exposedAsRest: true
+  inputModelId: "model-issue"
+  steps:
+  - {id: "s1", name: "Issue", type: "CallAggregateOperation", aggregateId: "invoice", operationId: "op-issue"}
+  - {id: "s2", name: "Save", type: "SaveAggregate", aggregateId: "invoice"}

@@ -70,12 +70,27 @@ and authorized-client storage across replicas. Local Modux Access installations
 use the external approval path: their commands are left out of the catalogue, with
 `NO_TRUSTED_CONFIRMATION_CHANNEL` in `baton/governance/contract.json`.
 
-:::caution[Do not retry a proposal automatically]
-Every submission creates a review of its own. If the 202 is lost and the request is sent again,
-two reviews of the same intent are pending. Approving one does not close the other: it is refused
-only if the first change altered the `version` that `authorizeAndLock` returns, so return one that
-moves with every change. An undecided review expires after five minutes.
-:::
+### Retry a proposal
+
+A proposal can be sent again when its answer is lost. The caller is authorized again, the expiry does
+not move and only one review can be pending for the same request, even if two copies arrive together.
+
+| Submission | Response |
+| --- | --- |
+| Same request while its review is pending | 202 with the same `reviewPath` |
+| Without a key, once that review was decided or expired | 202 with a new review |
+| Same `Idempotency-Key`, once that review was decided or expired | 410. The decision stands: read the current state, and use a new key for a new request |
+| Same `Idempotency-Key` with another command, resource version or approver role | 409 |
+| Malformed or repeated `Idempotency-Key` | 400 |
+
+The same request means the same person, operation, API version, command, target, resource version,
+effect and approver role. `Idempotency-Key` is optional and follows the format described below. Its
+hash belongs to one person, tenant and operation. A trusted client sends it: never declare it as a
+tool parameter of an agent. An agent that proposes the same change twice before a decision gets one
+review, so ask for the total in a single command.
+
+Return a `version` from `authorizeAndLock` that moves with every change. Otherwise a proposal sent
+again after an approval, without a key, looks like a new request for the same change.
 
 ## Require a different approver
 

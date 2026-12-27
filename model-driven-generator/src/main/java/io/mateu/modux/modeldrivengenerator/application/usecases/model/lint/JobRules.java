@@ -23,7 +23,7 @@ public final class JobRules {
     public static List<LintFinding> check(Collection<Object> elements) {
         var findings = new ArrayList<LintFinding>();
         var projects = elements.stream().filter(ProjectEntity.class::isInstance).map(ProjectEntity.class::cast).toList();
-        var scoped = projects.stream().anyMatch(p -> p.scope() != null || "SHARED_SCHEMA".equals(p.tenancyStrategy()));
+        var scoped = !ProjectScopes.of(elements).isEmpty();
         var values = projects.stream().map(ProjectEntity::scope).filter(java.util.Objects::nonNull).map(ScopeEntity::values).filter(java.util.Objects::nonNull).findFirst().orElse(null);
         for (var project : projects) {
             if (project.scope() != null && project.scope().values() != null) kept(project, project.scope().values(), elements, findings);

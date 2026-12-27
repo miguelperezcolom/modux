@@ -47,7 +47,7 @@ String
 final ${aggregate.name}CrudAdapter adapter;
 <#-- with permissions of our own, the screen offers what the use case behind would let this person do -->
 <#assign asked = localPermissions?then([["canCreate", aggregate.crudRoles.create], ["canEdit", aggregate.crudRoles.update], ["canDelete", aggregate.crudRoles.delete]], [])
-        ?filter(o -> o[1]?has_content && !(o[0] == "canEdit" && (aggregate.behavioural!false)) && !(o[0] == "canDelete" && aggregate.deletion??))>
+        ?filter(o -> o[1]?has_content && !(o[0] == "canEdit" && (aggregate.behavioural!false)) && !(o[0] == "canDelete" && (aggregate.deletion?? || !(aggregate.deletable!true))) && !(o[0] == "canCreate" && !(aggregate.creatable!true)))>
 <#assign grantable = asked?filter(o -> !o[1]?seq_contains("-"))>
 <#if grantable?has_content>
 final io.mateu.modux.permissions.PermissionCheck permissions;
@@ -75,7 +75,7 @@ public io.mateu.uidl.data.Message ${action.fieldName}(java.util.List<${aggregate
 }
 </#list>
 
-<#if aggregate.deletion??>
+<#if aggregate.deletion?? && (aggregate.deletable!true)>
 <#assign deletes = (aggregate.deletion.title!"")?has_content?then(aggregate.deletion.title, uiEs?then("Eliminar", "Delete"))>
 /** Deleting from the model (deletion): it says what it does and asks before doing it. */
 @ListToolbarButton<#if !aggregate.deletePreview??>(confirm = "${jstr((aggregate.deletion.confirm!"")?has_content?then(aggregate.deletion.confirm, deletes + "?"))}")</#if>
@@ -147,6 +147,21 @@ return <#list o[1] as key>permissions.grants(who, "${jstr(key)}")<#sep> || </#se
 }
 
 </#list>
+<#if !(aggregate.creatable!true)>
+/** ${javaComment(aggregate.name)} is born in its use cases, not typed here. */
+@Override
+public boolean canCreate() {
+return false;
+}
+
+</#if>
+<#if !(aggregate.deletable!true)>
+@Override
+public boolean canDelete() {
+return false;
+}
+
+</#if>
 <#if aggregate.behavioural!false>
 /** ${javaComment(aggregate.name)} changes through its operations, not by editing its fields. */
 @Override

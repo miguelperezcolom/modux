@@ -1984,7 +1984,11 @@ export class ArchiShell extends LitElement {
             this.cmd({ kind: 'set-use-case-contract', id, [key]: modelId });
             this.select(modelId);
           }}>${t('archi.useCase.create')}</button>`}</span>`;
-    const aiOperation = this.store?.get('useCases', id)?.aiOperationType;
+    const contract = this.store?.get('useCases', id);
+    const aiOperation = contract?.aiOperationType;
+    const approver = typeof contract?.approvalRoleId === 'string' ? contract.approvalRoleId : '';
+    const reviewers = (this.store?.all('roles') ?? []).filter(role => !role.anonymous &&
+      (!role.projectId || !contract?.projectId || role.projectId === contract.projectId));
     const steps = uc.steps ?? [];
     // the default step name is model content: it is persisted, so it is not translated
     return html`${pick('inputModelId', uc.inputModelId, 'in', t('archi.useCase.input'))}${pick('outputModelId', uc.outputModelId, 'out', t('archi.useCase.result'))}
@@ -1993,12 +1997,22 @@ export class ArchiShell extends LitElement {
       <label>REST</label>
       <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
       ${this.store ? html`<label for="ai-operation">${t('archi.agentReview.operation')}</label>
-        <select id="ai-operation" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id,
+        <select id="ai-operation" ?disabled=${!!approver} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id,
           aiOperationType: (e.target as HTMLSelectElement).value || null })}>
           <option value="" ?selected=${aiOperation !== 'QUERY' && aiOperation !== 'COMMAND'}>${t('archi.agentReview.unknown')}</option>
           <option value="QUERY" ?selected=${aiOperation === 'QUERY'}>QUERY</option>
           <option value="COMMAND" ?selected=${aiOperation === 'COMMAND'}>COMMAND</option>
         </select>` : nothing}
+      ${this.store && (aiOperation === 'COMMAND' || approver) ? html`
+        <label for="ai-approver">${t('archi.agentReview.approver')}</label>
+        <select id="ai-approver" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id,
+          approvalRoleId: (e.target as HTMLSelectElement).value || null })}>
+          <option value="" ?selected=${!approver}>${t('archi.agentReview.noApprover')}</option>
+          ${approver && !reviewers.some(r => r.id === approver) ? html`<option selected disabled value=${approver}>${t('archi.agentReview.unknown')} · ${approver}</option>` : nothing}
+          ${reviewers.map(role => html`<option value=${role.id} ?selected=${approver === role.id}>${String(role.name || role.id)}</option>`)}
+        </select>
+        ${approver ? html`<div class="hintx" style="grid-column:1/-1">${t('archi.agentReview.separation')}</div>` : nothing}
+      ` : nothing}
       ${this.store ? accessEditor(this.store, id, command => this.cmd(command)) : nothing}
       <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
       ${steps.map((st, i) => html`<div class="rowx step">

@@ -329,6 +329,8 @@ function useCase(uc: Element): UseCaseRef {
     id: uc.id,
     name: name(uc),
     policy: uc.policy === true,
+    ...(uc.aiOperationType ? { aiOperationType: str(uc.aiOperationType) } : {}),
+    ...(uc.approvalRoleId ? { approvalRoleId: str(uc.approvalRoleId) } : {}),
     stepIds: steps.map((s) => s.id),
     steps: steps.map((s) => ({
       id: s.id,
