@@ -34,6 +34,21 @@ it as it came. On screen, the form asks for its parts one by one (`Destino: call
 When the model is that of an **aggregate**, the field is a reference to it instead: `cliente` is
 `clienteId`, an id, in the command, the contract, the events and the workflows.
 
+### Required fields on the default form
+
+For a use case exposed as UI, the default Mateu form and the command share the same
+required-field rules for scalar inputs. `NotNull` requires a value. On text, `NotEmpty`
+and `NotBlank` reject whitespace-only input. On numbers, booleans and dates both
+become `NotNull`. A missing value differs from zero or false. Other rules such as
+`Positive` still apply.
+
+For default forms with scalar inputs and outputs and at least one required input,
+the generated use case test invokes the form action with an empty form. It checks
+the missing labels in the project's display language, verifies that the use case
+was never called and exercises Jakarta Validation on the actual page fields.
+This test runs with `mvn test` and needs no browser. Test keyboard navigation,
+responsive layouts and specialized page templates separately.
+
 ### Page template (the UI first)
 
 A use case exposed as UI is drawn, by default, as a form: its input, a button, its result. A query

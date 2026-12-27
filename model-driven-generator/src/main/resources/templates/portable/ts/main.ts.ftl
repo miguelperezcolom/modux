@@ -27,7 +27,7 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { 200: ${op.name}Response; 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { 200: ${op.name}Response;<#if op.custom> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
     schema: {
@@ -45,9 +45,29 @@ app.post<{ Body: ${op.name}Request; Reply: { 200: ${op.name}Response; 501: { det
   },
   async (request, reply) => {
 <#if op.custom>
-    const result = await handle${op.name}(request.body);
-    if (result === null) return reply.code(501).send({ detail: "Implementation pending" });
-    return reply.code(200).send(result);
+    const invalid = () => reply.code(500).send({ detail: "Invalid custom response" });
+    let response: ${op.name}Response;
+    try {
+      const result = await handle${op.name}(request.body);
+      if (result === null) return reply.code(501).send({ detail: "Implementation pending" });
+      if (typeof result !== "object" || Array.isArray(result)
+          || Object.keys(result).length !== ${op.outputs?size?c}
+<#list op.outputs as field>
+          || !Object.prototype.propertyIsEnumerable.call(result, "${field.name}")
+</#list>
+      ) return invalid();
+      // Snapshot declared fields once. A hook's custom serializer must never define the wire response.
+      response = {
+<#list op.outputs as field>
+        ${field.name}: result.${field.name},
+</#list>
+      };
+      if (<#list op.outputs as field><#if field.type == "integer">!Number.isInteger(response.${field.name}) || response.${field.name} < -2147483648 || response.${field.name} > 2147483647<#else>typeof response.${field.name} !== "${types[field.type]}"</#if><#sep>
+          || </#sep></#list>) return invalid();
+    } catch {
+      return invalid();
+    }
+    return reply.code(200).send(response);
 <#else>
     return reply.code(200).send({
 <#list op.bindings as binding>

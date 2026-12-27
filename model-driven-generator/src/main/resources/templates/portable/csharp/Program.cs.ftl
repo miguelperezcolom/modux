@@ -19,8 +19,22 @@ app.MapPost("${operation.route}", IResult (${operation.name}Request request) =>
 </#if>
 </#list>
 <#if operation.custom>
-    var response = ${operation.name}Hook.Handle(request);
+    static IResult InvalidResponse() => Results.Json(new { detail = "Invalid custom response" }, statusCode: 500);
+    ${operation.name}Response? response;
+    try
+    {
+        response = ${operation.name}Hook.Handle(request);
+    }
+    catch (Exception)
+    {
+        return InvalidResponse();
+    }
     if (response is null) return Results.StatusCode(501);
+<#list operation.outputs as field>
+<#if field.type == "string">
+    if (response.@${field.name} is null) return InvalidResponse();
+</#if>
+</#list>
 <#else>
     var response = new ${operation.name}Response(
 <#list operation.bindings as binding>
@@ -36,5 +50,5 @@ app.Run($"http://127.0.0.1:{port}");
 
 <#list ops as operation>
 public record ${operation.name}Request(<@recordFields fields=operation.inputs/>);
-public record ${operation.name}Response(<@recordFields fields=operation.outputs/>);
+public sealed record ${operation.name}Response(<@recordFields fields=operation.outputs/>);
 </#list>

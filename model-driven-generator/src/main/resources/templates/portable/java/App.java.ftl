@@ -4,6 +4,7 @@
 <#macro recordFields fields><#list fields as field>${types[field.type]} ${field.name}<#sep>, </#sep></#list></#macro>
 package app;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
@@ -45,6 +46,11 @@ public class App {
     }
 </#if>
 
+    private static <#if quarkus>Response<#else>HttpResponse<?></#if> invalidCustomResponse() {
+        var error = java.util.Map.of("detail", "Invalid custom response");
+        return <#if quarkus>Response.status(500).entity(error).build()<#else>HttpResponse.serverError(error)</#if>;
+    }
+
     // Check wire types before binding. In particular, "1" and 1 are different inputs.
     private static JsonNode parse(byte[] body) {
         if (body == null) return null;
@@ -57,6 +63,8 @@ public class App {
 <#list ops as operation>
 
     public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {}
+    // A required string may be empty. Micronaut's default excludes empty values.
+    @JsonInclude(JsonInclude.Include.ALWAYS)
     public record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {}
 
 <#if quarkus>
@@ -84,8 +92,18 @@ public class App {
         }
         var request = new ${operation.name}Request(<#list operation.inputs as field>json.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
 <#if operation.custom>
-        var response = ${operation.name}Hook.handle(request);
+        ${operation.name}Response response;
+        try {
+            response = ${operation.name}Hook.handle(request);
+        } catch (RuntimeException failure) {
+            return invalidCustomResponse();
+        }
         if (response == null) return <#if quarkus>Response.status(501).build()<#else>HttpResponse.status(HttpStatus.NOT_IMPLEMENTED)</#if>;
+<#list operation.outputs as field>
+<#if field.type == "string">
+        if (response.${field.name}() == null) return invalidCustomResponse();
+</#if>
+</#list>
 <#else>
         var response = new ${operation.name}Response(<#list operation.outputs as field><#list operation.bindings as binding><#if binding.target == field.name><#if binding.template>"${jstr(binding.prefix)}" + request.${binding.source}() + "${jstr(binding.suffix)}"<#else>request.${binding.source}()</#if></#if></#list><#sep>, </#sep></#list>);
 </#if>

@@ -73,7 +73,10 @@ export function project(store: ModelStore): ModuxModel {
     // them here for the canvas to draw top-level with a «sin asociar» badge until composed.
     looseUseCases: store.all('useCases').filter((u) => !owner.of.get(u.id)).map(useCase),
     unownedElements: CONTEXT_SCOPED_TYPES.filter((type) => NESTED_ONLY.has(type)).flatMap((type) =>
-      store.all(type).filter((e) => !owner.of.get(e.id)).map((e) => ({ id: e.id, name: name(e), type }))),
+      store.all(type).filter((e) => !owner.of.get(e.id)).map((e) => ({
+        type,
+        ...(type === 'integrationEvents' ? integrationEvent(e) : type === 'domainEvents' ? domainEvent(e) : named(e)),
+      }))),
     looseElements: store.all('looseElements').map((e) => ({
       id: e.id,
       name: str(e.name) ?? '',
@@ -98,6 +101,8 @@ export function project(store: ModelStore): ModuxModel {
       id: s.id,
       name: name(s),
       moduleIds: asList(s.moduleIds),
+      database: str(s.database),
+      outboxEnabled: s.outboxEnabled === true,
       port: typeof s.port === 'number' ? s.port : undefined,
       urlIds: asList(s.urlIds),
       gatewayIds: asList(s.gatewayIds),
@@ -292,8 +297,7 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
     useCases: store.all('useCases').filter(owns).map(useCase),
     domainEvents: store.all('domainEvents').filter(owns).map(domainEvent),
     applicationEvents: store.all('applicationEvents').filter(owns).map(named) as ApplicationEventRef[],
-    integrationEvents: store.all('integrationEvents').filter(owns)
-      .map((e) => ({ ...named(e), sourceDomainEventId: str(e.sourceDomainEventId), payloadModelId: str(e.payloadModelId) })) as ApplicationEventRef[],
+    integrationEvents: store.all('integrationEvents').filter(owns).map(integrationEvent),
     domainServices: store.all('domainServices').filter(owns).map((d): DomainServiceRef => ({ ...named(d), operations: operations(d) })),
     readModels: store.all('readModels').filter(owns).map((rm) => ({
       id: rm.id,
@@ -367,7 +371,15 @@ const facts = (list: unknown): ScenarioFactRef[] | undefined => (Array.isArray(l
   };
 }) : undefined);
 
-const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event), modelId: str(event.modelId) });
+const domainEvent = (event: Element): DomainEventRef => ({
+  id: event.id, name: name(event), modelId: str(event.modelId),
+  topicName: event.publishAsIntegrationEvent === true ? str(event.topicName) : undefined,
+});
+
+const integrationEvent = (e: Element): ApplicationEventRef => ({
+  id: e.id, name: name(e), sourceDomainEventId: str(e.sourceDomainEventId),
+  payloadModelId: str(e.payloadModelId), topicName: str(e.topicName),
+});
 
 const aggregate = (agg: Element, owner: OwnerIndex): AggregateRef => ({
   id: agg.id,

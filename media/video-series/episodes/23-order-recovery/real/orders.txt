@@ -1,0 +1,4 @@
+PASS both endpoints roll back on outbox failure and retry across runtimes
+PASS overlapping writers, identical retries and conflicting quantities
+PASS both servers restarted, one order and one durable event per key
+PASS consumer disconnect, restart and duplicate replay

@@ -59,7 +59,10 @@ class ServiceTargetGenerationTest {
             assertThat(api.path("openapi").asText()).isEqualTo("3.1.0");
             var format = api.at("/paths/~1v1~1format/post");
             assertThat(format.path("operationId").asText()).isEqualTo("FormatItem");
+            assertThat(format.path("responses").has("500")).isFalse();
             assertThat(format.path("responses").has("501")).isFalse();
+            assertThat(api.at("/paths/~1v1~1greet/post/responses/500/description").asText())
+                    .isEqualTo("Invalid custom response");
             assertThat(api.at("/paths/~1v1~1greet/post/responses/501").has("description")).isTrue();
             if (!hooks.containsKey(hook)) {
                 assertThat(Files.mismatch(root.resolve(".modux/scaffolds/Greet.txt"), hook)).isEqualTo(-1);
@@ -86,7 +89,11 @@ class ServiceTargetGenerationTest {
         for (var invalid : List.of(original.replace("publicAccess: true", "publicAccess: false"),
                 original.replace("  publicAccess: true", "  publicAccess: true\n  allowedRoles: [operator]"),
                 original.replace("type: NotBlank", "type: Email"), original.replace("transform: TEMPLATE", "transform: UPPER"),
-                original.replace("type: Custom", "type: SaveAggregate"))) {
+                original.replace("type: Custom", "type: SaveAggregate"),
+                // they point at the module and the module does not list them
+                original + "queryServices:\n- {id: q, name: Lookup, boundedContextId: notifications}\n",
+                original + "integrationEvents:\n- {id: e, name: Notified, boundedContextId: notifications, topicName: notified}\n",
+                original + "apis:\n- {id: a, name: Extra, operations: [{id: o, name: Extra, httpMethod: POST, path: /v1/extra, targetBoundedContextId: notifications, targetUseCaseId: greet}]}\n")) {
             var model = Files.writeString(temp.resolve("spec.yaml"), invalid);
             store.loadFrom(model.toString());
             assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
