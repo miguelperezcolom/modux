@@ -1554,6 +1554,9 @@ public class GenerateCodeUseCase {
             createDir(appDir, "src/main/java/" + packageDir + "/infra/out/outbox");
             createFile(appDir, appModel, "outbox.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/Outbox.java");
             createFile(appDir, appModel, "outbox-relay.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxRelay.java");
+            createFile(appDir, appModel, "outbox-monitor.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxMonitor.java");
+            createDir(appDir, "src/test/java/" + packageDir + "/infra/out/outbox");
+            createFile(appDir, appModel, "outbox-recovery-test.ftl", "src/test/java/" + packageDir + "/infra/out/outbox/OutboxRecoveryTest.java");
         }
         createDir(appDir, "src/main/java/" + packageDir + "/infra/in/rest");
         createFile(appDir, appModel, "business-rule-handler.ftl",
