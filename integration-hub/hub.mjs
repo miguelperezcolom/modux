@@ -1,5 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 
 export class Problem extends Error {
   constructor(status, text) {
@@ -52,12 +52,17 @@ function validate(e) {
   );
 }
 
+// Once the full observation expires, keep the same retry contract for its canonical JSON.
+export const fingerprint = (data) => createHash('sha256').update(data).digest('hex');
+
 export function openHub(path) {
   const db = new DatabaseSync(path);
   db.exec(`
  PRAGMA busy_timeout=3000;
  PRAGMA journal_mode=WAL;
  CREATE TABLE IF NOT EXISTS events(tenant TEXT,id TEXT,attempt INTEGER,integrationId TEXT,occurredAt TEXT,data TEXT,PRIMARY KEY(tenant,id,attempt));
+ CREATE TABLE IF NOT EXISTS event_fingerprints(tenant TEXT,id TEXT,attempt INTEGER,digest TEXT NOT NULL,PRIMARY KEY(tenant,id,attempt)) WITHOUT ROWID;
+ CREATE TABLE IF NOT EXISTS retention_runs(tenant TEXT,id TEXT,at TEXT,cutoff TEXT,attempts INTEGER,PRIMARY KEY(tenant,id));
  CREATE INDEX IF NOT EXISTS recent ON events(tenant,occurredAt);
  CREATE INDEX IF NOT EXISTS by_gateway ON events(tenant,integrationId,occurredAt);
  CREATE TABLE IF NOT EXISTS latest(tenant TEXT,id TEXT,integrationId TEXT,status TEXT,errorCode TEXT,data TEXT,PRIMARY KEY(tenant,id));
@@ -67,6 +72,7 @@ export function openHub(path) {
  CREATE UNIQUE INDEX IF NOT EXISTS open_issue ON incidents(tenant,integrationId,errorCode) WHERE status!='resolved';
  CREATE TABLE IF NOT EXISTS controls(tenant TEXT,id TEXT,paused INTEGER,PRIMARY KEY(tenant,id));
  CREATE TABLE IF NOT EXISTS actions(tenant TEXT,id TEXT,integrationId TEXT,type TEXT,resourceId TEXT,attempt INTEGER,status TEXT,actor TEXT,approver TEXT,createdAt TEXT,requestKey TEXT,lease TEXT DEFAULT '',expires INTEGER DEFAULT 0,receipt TEXT DEFAULT '',PRIMARY KEY(tenant,id),UNIQUE(tenant,actor,requestKey));
+ CREATE INDEX IF NOT EXISTS active_retries ON actions(tenant,resourceId) WHERE type='retry' AND status IN ('requested','approved','running');
  CREATE TABLE IF NOT EXISTS recovery(tenant TEXT,integrationId TEXT,operation TEXT,watermark TEXT,PRIMARY KEY(tenant,integrationId,operation));
  CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY,tenant TEXT,actionId TEXT,status TEXT,actor TEXT,at TEXT);
  `);
@@ -125,6 +131,14 @@ export function openHub(path) {
     const existing = one('SELECT data FROM events WHERE tenant=? AND id=? AND attempt=?', t, e.id, e.attempt);
     if (existing) {
       conflict(existing.data === data, 'Different event for this attempt');
+      return { duplicate: true };
+    }
+    const expired = one(
+      'SELECT digest FROM event_fingerprints WHERE tenant=? AND id=? AND attempt=?',
+      t, e.id, e.attempt,
+    );
+    if (expired) {
+      conflict(expired.digest === fingerprint(data), 'Different event for this attempt');
       return { duplicate: true };
     }
     const previous = one('SELECT data FROM latest WHERE tenant=? AND id=?', t, e.id);
