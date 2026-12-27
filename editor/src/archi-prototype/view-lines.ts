@@ -214,6 +214,9 @@ export function modelLines(m: ModuxModel): ModelLine[] {
       line('wf-agent', s.agentId, s.id, 'serving', { label: s.name, remove: clearStep('agentId') });
       line('wf-form', s.formPageId, s.id, 'serving', { label: s.name, remove: clearStep('formPageId') });
       line('wf-role', s.id, s.roleId, 'serving', { label: s.name, remove: clearStep('roleId') });
+      line('wf-timeout', s.id, s.timeoutStepId, 'triggering', {
+        label: t('archi.review.expires', { deadline: s.deadline ?? '—' }), remove: clearStep('timeoutStepId'),
+      });
       line('wf-next', s.id, s.handoffWorkflowId, 'triggering', { label: s.name });
       for (const before of s.dependsOnStepIds ?? [])
         line('wf-order', before, s.id, 'triggering', { remove: { kind: 'remove-workflow-dependency', workflowId: w.id, id: s.id, dependsOnStepId: before } as ModuxCommand });
