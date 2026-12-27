@@ -69,7 +69,7 @@ function read(name: string, p: Prop): Field {
   return { ...base, kind: isReference(name) ? 'ref' : 'text', ...(p.examples ? { examples: p.examples } : {}) };
 }
 
-const isReference = (name: string) => /[a-z0-9]Ids?$/.test(name);
+const isReference = (name: string) => name !== 'integrationId' && /[a-z0-9]Ids?$/.test(name);
 
 /** What identifies an element goes first; the rest, in alphabetical order. */
 const FIRST = ['id', 'name', 'title', 'label', 'type', 'description'];

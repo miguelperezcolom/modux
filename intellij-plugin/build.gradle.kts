@@ -172,6 +172,8 @@ val buildEditor by tasks.registering(Exec::class) {
         editorDir.resolve("package-lock.json"),
         editorDir.resolve("tsconfig.json"),
         editorDir.resolve("vite.config.ts"),
+        rootProject.file("../integration-hub/policy-contract.mjs"),
+        rootProject.file("../integration-hub/policy-contract.d.mts"),
     )
     outputs.dir(editorDir.resolve("dist"))
 }

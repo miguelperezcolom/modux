@@ -2657,6 +2657,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "integrationPolicy" : {
+          "$ref" : "#/$defs/IntegrationPolicyEntity"
+        },
         "name" : {
           "type" : "string"
         },
@@ -3001,6 +3004,35 @@
     "IntegrationEventSerializationFormat" : {
       "type" : "string",
       "enum" : [ "JSON", "AVRO", "PROTOBUF" ]
+    },
+    "IntegrationPolicyEntity" : {
+      "type" : "object",
+      "properties" : {
+        "integrationId" : {
+          "type" : "string",
+          "description" : "Stable Integration Hub identifier shared with the telemetry agent.",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "owner" : {
+          "type" : "string"
+        },
+        "runbook" : {
+          "type" : "string"
+        },
+        "sloMs" : {
+          "type" : "integer"
+        },
+        "source" : {
+          "type" : "string"
+        },
+        "target" : {
+          "type" : "string"
+        },
+        "version" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
     },
     "InteractionEntity" : {
       "type" : "object",

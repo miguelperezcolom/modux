@@ -92,6 +92,10 @@ public class ModelJsonSchemaGenerator {
             return "Unique id of this element in the model; other elements reference it via *Id fields. "
                     + "No spaces (kebab-case recommended).";
         }
+        if (field.getDeclaringType().getErasedType().equals(IntegrationPolicyEntity.class)
+                && "integrationId".equals(name)) {
+            return "Stable Integration Hub identifier shared with the telemetry agent.";
+        }
         if (LEGACY_FIELDS.containsKey(name)) {
             return LEGACY_FIELDS.get(name);
         }
