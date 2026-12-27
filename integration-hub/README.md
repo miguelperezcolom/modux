@@ -28,7 +28,7 @@ Supply a private JSON file via HUB_CONFIG. Put the normalized policy array expor
 }
 ```
 
-Run `HUB_CONFIG=/private/config.json HUB_DB=/private/hub.sqlite node server.mjs`. The process binds to IPv4 loopback on HUB_PORT (8193 by default). Keep the DB, WAL and configuration in a private directory on encrypted storage outside the checkout. Use an authenticated TLS reverse proxy for remote access with request limits. Restart to rotate credentials. Never reuse tenant IDs or integration IDs for different customers or systems. One database per environment. No multi-node coordination, automatic retention, hosted identity provider, or disaster recovery is supplied. Plan backup, capacity and a bounded pilot lifetime before sending telemetry. The state endpoint is a bounded operational snapshot, not a bulk exporter.
+Run `HUB_CONFIG=/private/config.json HUB_DB=/private/hub.sqlite node server.mjs`. The process binds to IPv4 loopback on HUB_PORT (8193 by default). Keep the DB, WAL and configuration in a private directory on encrypted storage outside the checkout. Use an authenticated TLS reverse proxy for remote access with request limits. Restart to rotate credentials. Never reuse tenant IDs or integration IDs for different customers or systems. One database per environment. Schedule [retention, snapshots and recovery drills](retention.md) with an external scheduler. All are opt-in. Plan disk capacity and test restoration before sending telemetry. The state endpoint is a bounded operational snapshot, not a bulk exporter.
 
 ## HTTP v1
 
