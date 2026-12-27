@@ -11,6 +11,8 @@ import { customElement, state, property } from 'lit/decorators.js';
 import '../modux-canvas.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
+import './diagram-review.js';
+import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './all-fields.js';
@@ -2208,6 +2210,7 @@ export class ArchiShell extends LitElement {
         <div class="body">${this.renderTree()}</div>
       </div>`}
 
+      ${this.runnable && this.store ? html`<modux-diagram-review></modux-diagram-review>` : nothing}
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
@@ -2231,6 +2234,8 @@ export class ArchiShell extends LitElement {
           @connect-committed=${this.onCommitted}
           @connect-rejected=${this.onRejected}
           @connect-on-empty=${this.onConnectEmpty}></modux-canvas>
+        ${this.runnable && this.store ? html`<button data-review style="position:absolute;left:12px;top:12px;z-index:6;border:1px solid #cbd5e1;background:white;color:#1d4ed8;padding:6px 10px;border-radius:6px;cursor:pointer"
+          @click=${() => this.renderRoot.querySelector<DiagramReview>('modux-diagram-review')?.show(this.displayScene, this.store!)}>${t('archi.review.title')}</button>` : nothing}
         <div class="zoombar">
           <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
           <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
