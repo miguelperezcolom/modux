@@ -25,10 +25,12 @@ CHECKSTYLE=org.apache.maven.plugins:maven-checkstyle-plugin:3.6.0
 PMD=${PMD:-pmd}
 ARCHUNIT=com.tngtech.archunit:archunit:1.4.1
 SLF4J=org.slf4j:slf4j-api:2.0.17
+# in full: for the short name, Maven asks Central about every plugin group of the project, and Central answers 429
+DEPENDENCY=org.apache.maven.plugins:maven-dependency-plugin:3.9.0
 mkdir -p "$REPORTS" "$TOOLS"
 for a in $ARCHUNIT $SLF4J; do
   jar="$TOOLS/$(echo "$a" | cut -d: -f2)-$(echo "$a" | cut -d: -f3).jar"
-  [ -f "$jar" ] || mvn -B -q dependency:copy -Dartifact="$a" -DoutputDirectory="$TOOLS"
+  [ -f "$jar" ] || mvn -B -q "$DEPENDENCY:copy" -Dartifact="$a" -DoutputDirectory="$TOOLS"
 done
 CP="$TOOLS/archunit-1.4.1.jar:$TOOLS/slf4j-api-2.0.17.jar"
 
@@ -46,7 +48,7 @@ for pom in $(find "$OUT" -path '*/out/*/pom.xml' -mindepth 4 -maxdepth 4 | sort)
         -Dspotbugs.excludeFilterFile="$HERE/java/spotbugs-exclude.xml" -Dspotbugs.failOnError=false \
       "$CHECKSTYLE:checkstyle" -Dcheckstyle.config.location="$HERE/java/checkstyle.xml" \
         -Dcheckstyle.includeTestSourceDirectory=false -Dcheckstyle.excludeGeneratedSources=true \
-      dependency:build-classpath -Dmdep.outputFile=target/modux-classpath.txt \
+      "$DEPENDENCY:build-classpath" -Dmdep.outputFile=target/modux-classpath.txt \
       > "$log" 2>&1; then
     echo "   the build or the analysis failed: $log" >&2; grep -E "ERROR" "$log" | head -15 >&2; failed=1; continue
   fi

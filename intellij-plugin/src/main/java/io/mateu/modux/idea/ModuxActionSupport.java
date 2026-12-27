@@ -1,5 +1,6 @@
 package io.mateu.modux.idea;
 
+import com.intellij.DynamicBundle;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.actionSystem.CommonDataKeys;
 import com.intellij.openapi.project.Project;
@@ -30,6 +31,10 @@ final class ModuxActionSupport {
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-+)|(-+$)", "");
         return slug.isEmpty() ? "view" : slug;
+    }
+
+    static String tr(String english, String spanish) {
+        return "es".equals(DynamicBundle.getLocale().getLanguage()) ? spanish : english;
     }
 
     static Project projectOf(AnActionEvent event) {

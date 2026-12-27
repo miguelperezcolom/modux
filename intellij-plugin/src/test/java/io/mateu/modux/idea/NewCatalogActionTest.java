@@ -11,10 +11,23 @@ public class NewCatalogActionTest extends TestCase {
     public void testTheSeededProjectIsGeneratable() {
         var yaml = NewCatalogAction.projectYaml("mi-biblioteca", "Mi Biblioteca");
 
-        assertTrue(yaml.contains("id: mi-biblioteca\n"));
+        assertTrue(yaml.contains("id: \"mi-biblioteca\"\n"));
         assertTrue(yaml.contains("name: \"Mi Biblioteca\"\n"));
         // a valid Java package, which the generator requires
         assertTrue(yaml.contains("packageName: com.example.mibiblioteca\n"));
         assertTrue(yaml.contains("outputPath: generated\n"));
+    }
+
+    public void testNamesAreQuotedAndPackagesAreJavaIdentifiers() {
+        assertTrue(NewCatalogAction.projectYaml("2026", "2026").contains("com.example.app2026"));
+        assertTrue(NewCatalogAction.projectYaml("class", "Class").contains("com.example.appclass"));
+        assertTrue(NewCatalogAction.projectYaml("team", "Team \"A\"").contains("Team \\\"A\\\""));
+    }
+
+    public void testStarterPomPinsTheMatchingPlugin() {
+        var pom = NewCatalogAction.starterPom("greetings", "0.7.0");
+        assertTrue(pom.contains("<artifactId>greetings</artifactId>"));
+        assertTrue(pom.contains("<artifactId>modux-maven-plugin</artifactId>"));
+        assertTrue(pom.contains("<version>0.7.0</version>"));
     }
 }

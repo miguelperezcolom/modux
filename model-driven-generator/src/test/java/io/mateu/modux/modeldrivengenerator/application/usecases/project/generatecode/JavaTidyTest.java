@@ -96,4 +96,10 @@ class JavaTidyTest {
                 class A { List<String> a = b(entry("Optional", java.util.Map.of())); }
                 """));
     }
+
+    @Test
+    void aTextOfAnyLengthIsRead() {
+        var source = "import a.Used;\nimport a.List;\n\nclass A {\n    Used a = \"List \\\" " + "x".repeat(200_000) + "\";\n}\n";
+        assertEquals(source.replace("import a.List;\n", ""), JavaTidy.withoutUnusedImports(source));
+    }
 }

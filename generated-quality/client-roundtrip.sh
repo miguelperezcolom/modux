@@ -13,7 +13,7 @@ OUT=${1:-$HERE/../target/generated-samples}
 VERSION=${OPENAPI_GENERATOR_VERSION:-7.28.0}
 JAR=${OPENAPI_GENERATOR_JAR:-$OUT/tools/openapi-generator-cli-$VERSION.jar}
 if [ ! -f "$JAR" ]; then
-  mvn -B -q dependency:copy -Dartifact="org.openapitools:openapi-generator-cli:$VERSION" -DoutputDirectory="$OUT/tools"
+  mvn -B -q org.apache.maven.plugins:maven-dependency-plugin:3.9.0:copy -Dartifact="org.openapitools:openapi-generator-cli:$VERSION" -DoutputDirectory="$OUT/tools"
 fi
 
 specs=$(find "$OUT" -path '*/out/docs/openapi/*.openapi.yaml' | sort)
