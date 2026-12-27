@@ -1,9 +1,11 @@
 import { pathToFileURL } from 'node:url';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { policiesFromModel } from './policy-contract.mjs';
 export { validatePolicy, policiesFromModel } from './policy-contract.mjs';
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Node 22.23+ resolves symlinks for main. Retain a fallback for older 23.x runtimes.
+if (import.meta.main ?? (process.argv[1] && existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href)) {
   try {
     if (process.argv.length !== 3) throw new Error('Usage: node integration-hub/policy.mjs <gateway.json|model.json|->');
     let model;

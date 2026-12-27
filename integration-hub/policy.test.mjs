@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
@@ -43,4 +46,16 @@ test('fails the whole export without leaking model text on malformed, duplicate 
     assert.equal(result.stdout, '');
     assert.doesNotMatch(result.stderr, /private-marker/);
   }
+});
+
+test('invoking the CLI via a symbolic link still exports policies', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'modux-policy-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const link = join(dir, 'export.mjs');
+  symlinkSync(fileURLToPath(new URL('./policy.mjs', import.meta.url)), link);
+  const result = spawnSync(process.execPath, [link, '-'], {
+    input: JSON.stringify(gateway(input.id)), encoding: 'utf8',
+  });
+  assert.equal(result.status, 0);
+  assert.deepEqual(JSON.parse(result.stdout), [validatePolicy(input)]);
 });
