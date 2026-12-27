@@ -4,6 +4,8 @@ import com.intellij.openapi.actionSystem.AnAction;
 import com.intellij.openapi.actionSystem.AnActionEvent;
 import com.intellij.openapi.command.WriteCommandAction;
 import com.intellij.openapi.ui.Messages;
+import com.intellij.openapi.vfs.VFileProperty;
+import com.intellij.openapi.vfs.VirtualFile;
 import com.google.gson.Gson;
 import com.intellij.ide.plugins.PluginManagerCore;
 import com.intellij.openapi.extensions.PluginId;
@@ -35,32 +37,42 @@ public final class NewCatalogAction extends AnAction {
             return;
         }
         try {
-            var slug = ModuxActionSupport.slug(dir.getName());
-            WriteCommandAction.writeCommandAction(project).withName("Init Modux Catalog").<IOException>run(() -> {
-                var root = dir.createChildDirectory(this, ModuxProject.CATALOG_DIR);
-                var file = root.createChildDirectory(this, "projects").createChildData(this, slug + ".yaml");
-                file.setBinaryContent(projectYaml(slug, dir.getName()).getBytes(StandardCharsets.UTF_8));
-            });
             var open = tr("Open first view", "Abrir primera vista");
             var later = tr("Later", "Más tarde");
             var hasPom = dir.findChild("pom.xml") != null;
             var options = hasPom ? new String[]{open, later}
                     : new String[]{open, tr("Add pom.xml and open", "Añadir pom.xml y abrir"), later};
             int choice = Messages.showDialog(project, hasPom
-                            ? tr("Model created. Open a blank view?", "Modelo creado. ¿Abrir una vista en blanco?")
-                            : tr("Model created. Add a Maven project now to enable Check and Run, or open just the view.",
-                                 "Modelo creado. Puedes añadir el proyecto Maven para comprobar y ejecutar o abrir solo la vista."),
+                            ? tr("Open a blank view after creation?", "¿Abrir una vista en blanco al crear el modelo?")
+                            : tr("Add a Maven project to enable Check and Run, or open just the view.",
+                                 "Puedes añadir el proyecto Maven para comprobar y ejecutar o abrir solo la vista."),
                     "Modux", options, 0, Messages.getQuestionIcon());
-            if (!hasPom && choice == 1) {
-                var descriptor = PluginManagerCore.getPlugin(PluginId.getId("io.mateu.modux"));
-                if (descriptor == null) throw new IOException("Missing Modux plugin descriptor");
-                var pom = starterPom(slug, generatorVersion(descriptor.getVersion()));
-                WriteCommandAction.writeCommandAction(project).withName("Add Modux Maven project").<IOException>run(() -> {
-                    if (dir.findChild("pom.xml") == null)
-                        dir.createChildData(this, "pom.xml").setBinaryContent(pom.getBytes(StandardCharsets.UTF_8));
-                });
-            }
-            if (choice == 0 || !hasPom && choice == 1) NewViewAction.create(project, dir, slug);
+            if (choice < 0) return;
+            boolean addPom = !hasPom && choice == 1;
+            var optionsDialog = new StarterDialog(project, dir.getName(), addPom,
+                    canAddFormatter(dir.findChild(".mvn")));
+            if (!optionsDialog.showAndGet()) return;
+            var name = optionsDialog.projectName();
+            var slug = ModuxActionSupport.slug(name);
+            var yaml = projectYaml(slug, name, optionsDialog.packageName());
+            var descriptor = PluginManagerCore.getPlugin(PluginId.getId("io.mateu.modux"));
+            if (addPom && descriptor == null) throw new IOException("Missing Modux plugin descriptor");
+            var pom = addPom ? starterPom(slug, generatorVersion(descriptor.getVersion()), optionsDialog.groupId()) : null;
+            WriteCommandAction.writeCommandAction(project).withName("Init Modux Catalog").<IOException>run(() -> {
+                var root = dir.createChildDirectory(this, ModuxProject.CATALOG_DIR);
+                var file = root.createChildDirectory(this, "projects").createChildData(this, slug + ".yaml");
+                file.setBinaryContent(yaml.getBytes(StandardCharsets.UTF_8));
+                if (pom != null && dir.findChild("pom.xml") == null) {
+                    dir.createChildData(this, "pom.xml").setBinaryContent(pom.getBytes(StandardCharsets.UTF_8));
+                    if (optionsDialog.formatJava()) {
+                        var mvn = dir.findChild(".mvn");
+                        if (mvn == null) mvn = dir.createChildDirectory(this, ".mvn");
+                        if (canAddFormatter(mvn))
+                            mvn.createChildData(this, "jvm.config").setBinaryContent(formatterOptions().getBytes(StandardCharsets.UTF_8));
+                    }
+                }
+            });
+            if (choice == 0 || addPom) NewViewAction.create(project, dir, slug);
         } catch (IOException e) {
             Messages.showErrorDialog(project, tr("Could not create the model. ", "No se pudo crear el modelo. ")
                     + e.getMessage(), "Modux");
@@ -73,12 +85,16 @@ public final class NewCatalogAction extends AnAction {
     }
 
     static String starterPom(String slug, String version) {
-        if (!slug.matches("[a-z0-9-]+") || !version.matches("[a-zA-Z0-9._-]+"))
+        return starterPom(slug, version, "com.example");
+    }
+
+    static String starterPom(String slug, String version, String group) {
+        if (!StarterDialog.validGroup(group) || !slug.matches("[a-z0-9-]+") || !version.matches("[a-zA-Z0-9._-]+"))
             throw new IllegalArgumentException("Invalid Maven coordinates");
         return """
                 <project xmlns="http://maven.apache.org/POM/4.0.0">
                   <modelVersion>4.0.0</modelVersion>
-                  <groupId>com.example</groupId>
+                  <groupId>%s</groupId>
                   <artifactId>%s</artifactId>
                   <version>1.0-SNAPSHOT</version>
                   <packaging>pom</packaging>
@@ -92,14 +108,33 @@ public final class NewCatalogAction extends AnAction {
                     </plugins>
                   </build>
                 </project>
-                """.formatted(slug, version);
+                """.formatted(group, slug, version);
     }
 
     /** The seeded project element: identity and where generation goes, all of it editable. */
     static String projectYaml(String slug, String name) {
+        return projectYaml(slug, name, defaultPackage(slug));
+    }
+
+    static boolean canAddFormatter(VirtualFile directory) {
+        return directory == null || directory.isDirectory() && !directory.is(VFileProperty.SYMLINK)
+                && directory.findChild("jvm.config") == null;
+    }
+
+    static String formatterOptions() {
+        return java.util.stream.Stream.of("api", "code", "file", "main", "parser", "tree", "util")
+                .map(module -> "--add-exports=jdk.compiler/com.sun.tools.javac." + module + "=ALL-UNNAMED")
+                .collect(java.util.stream.Collectors.joining("\n", "", "\n"));
+    }
+
+    static String defaultPackage(String slug) {
         var part = slug.replace("-", "");
         if (!SourceVersion.isIdentifier(part) || SourceVersion.isKeyword(part)) part = "app" + part;
-        var pkg = "com.example." + part;
+        return "com.example." + part;
+    }
+
+    static String projectYaml(String slug, String name, String pkg) {
+        if (!StarterDialog.validPackage(pkg)) throw new IllegalArgumentException("Invalid package");
         return "id: " + new Gson().toJson(slug) + "\n"
                 + "name: " + new Gson().toJson(name) + "\n"
                 + "packageName: " + pkg + "\n"

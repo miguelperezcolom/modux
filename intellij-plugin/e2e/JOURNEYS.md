@@ -6,7 +6,7 @@ for each run. Keep the local test port isolated.
 
 1. Launch the sandbox with the JCEF development port configured on loopback.
 2. In an empty directory named greetings or contacts, choose New → Modux Model,
-   then Add pom.xml and open. Wait for the palette.
+   then Add pom.xml and open. Review the defaults, select Create model and wait for the palette.
 3. From editor/ with dependencies installed, run the matching scenario.
    Supply the absolute host path to the same mounted project.
 

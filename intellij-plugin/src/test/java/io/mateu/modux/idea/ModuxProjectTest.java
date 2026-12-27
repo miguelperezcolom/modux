@@ -9,6 +9,15 @@ import com.intellij.testFramework.fixtures.BasePlatformTestCase;
  */
 public class ModuxProjectTest extends BasePlatformTestCase {
 
+    public void testExistingJvmConfigIsPreserved() throws Exception {
+        assertTrue(NewCatalogAction.canAddFormatter(null));
+        var mvn = myFixture.getTempDirFixture().findOrCreateDir(".mvn");
+        assertTrue(NewCatalogAction.canAddFormatter(mvn));
+        var config = myFixture.getTempDirFixture().createFile(".mvn/jvm.config", "-Xmx1g");
+        assertFalse(NewCatalogAction.canAddFormatter(mvn));
+        assertFalse(NewCatalogAction.canAddFormatter(config));
+    }
+
     public void testAModuxDirIsACatalog() throws Exception {
         var catalog = myFixture.getTempDirFixture().findOrCreateDir(".modux");
 
