@@ -1,13 +1,21 @@
 ---
-title: Confirm commands exposed to Baton
+title: Confirm AI commands
 description: Bind a human approval to a verified caller and a specific mutation, with durable replay protection in Spring Boot.
 ---
 
 An assistant proposes cancelling two seats from ticket 7. A person reviews the actual booking and approves that exact change. A network retry must leave the customer with six seats, even if a different replica receives the retry.
 
+:::caution[Baton does not offer commands to agents yet]
+Baton's `api-mcp` turns every parameter of an OpenAPI document, headers included, into an argument
+the model fills in. It cannot attach an approval receipt without the model seeing it, so Modux leaves
+every COMMAND out of `baton/catalogue/` and records `NO_TRUSTED_CONFIRMATION_CHANNEL` in
+`baton/governance/contract.json`. The generated service is guarded all the same: a trusted client of
+yours (a review screen, a backend) calls it with the approval, outside any model's context.
+:::
+
 ## Model the mutation
 
-Declare `aiOperationType: COMMAND` on an authenticated Spring Boot REST use case. Assign a role backed by an identity provider or an explicit Modux Access permission. Generate Flyway migrations. Give the agent access only to the use cases it needs. Review the [Baton catalogue](/manual/ai-agents/) and its input and output classification checks.
+Declare `aiOperationType: COMMAND` on an authenticated Spring Boot REST use case. Assign a role backed by an identity provider or an explicit Modux Access permission. Generate Flyway migrations. List it in `allowedUseCaseIds` of the agents that may propose it: the [governance report](/manual/ai-agents/) records the request and why it is withheld.
 
 ```yaml
 id: cancel
@@ -36,7 +44,7 @@ Use stable nonempty target values, including an explicit server-owned scope for 
 
 ## Submit and retry
 
-A trusted client attaches `Idempotency-Key` and `X-Modux-Confirmation` after approval. Each header appears exactly once and contains 16 to 200 characters matching `^[A-Za-z0-9._~-]{16,200}$`. Use independent random values, such as UUIDs. The catalogue advertises these headers. Check that the actual client transmits them over authenticated TLS without exposing the receipt to the agent.
+A trusted client attaches `Idempotency-Key` and `X-Modux-Confirmation` after approval. Each header appears exactly once and contains 16 to 200 characters matching `^[A-Za-z0-9._~-]{16,200}$`. Use independent random values, such as UUIDs. Send them over authenticated TLS. Never declare these headers as tool parameters of an agent, nor pass the receipt through a prompt, a tool result or a log.
 
 | Outcome | HTTP response |
 | --- | --- |

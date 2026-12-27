@@ -76,6 +76,9 @@ public final class BatonPolicy {
                 }
             }
         }
+        // Baton turns every parameter of the document, headers included, into an argument the model fills in:
+        // it has no way to attach a person's approval without the model seeing it.
+        if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) return "NO_TRUSTED_CONFIRMATION_CHANNEL";
         return "ALLOW";
     }
 }

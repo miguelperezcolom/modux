@@ -168,7 +168,8 @@ an allowed row to its specification. Point GitOps only at `baton/catalogue/`.
 An internal agent must list the use case explicitly. A standalone `exposedAsMcp` flag grants
 nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld.
 A QUERY may gather, transform and check preconditions. Review implementations separately for
-side effects and resource access. COMMAND needs the [generated command guard and trusted confirmation](/manual/baton-commands/).
+side effects and resource access. A COMMAND is guarded in the service and
+[never offered through Baton](/manual/baton-commands/), which cannot carry a person's approval outside the model's context.
 Delegation is a separate grant. Review the peer's tools as well.
 
 Use a minimal DTO for each public shape. PII, SENSITIVE and unresolved nested shapes exclude the
@@ -217,8 +218,7 @@ An earlier agent-only workflow ran with Baton's control plane, EventConductor, t
 worker and Ollama. That exercise informed prompt formatting and the use of MCP identifiers.
 Repeat it with the current catalogue before rollout. Check the effective tool list for each
 agent, remove one grant and verify the removal. Confirm that delegated calls retain the
-initiator's access restrictions. Supply approval headers through a trusted integration outside
-the model context. Keep command tools disabled if the runtime cannot inject them safely.
+initiator's access restrictions, and that no command appears among an agent's tools.
 
 ### On behalf of the person
 

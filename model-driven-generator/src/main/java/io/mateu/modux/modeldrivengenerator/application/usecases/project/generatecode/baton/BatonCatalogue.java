@@ -173,11 +173,6 @@ public final class BatonCatalogue {
             op.put("operationId", t.operationId());
             op.put("x-modux-intent", t.intent());
             op.put("x-modux-api-version", t.version());
-            if ("COMMAND".equals(t.intent())) {
-                op.put("parameters", List.of("Idempotency-Key", "X-Modux-Confirmation").stream()
-                        .map(name -> ordered("in", "header", "name", name, "required", true,
-                                "schema", Map.of("type", "string", "pattern", "^[A-Za-z0-9._~-]{16,200}$"))).toList());
-            }
             op.put("summary", t.description() != null && !t.description().isBlank() ? t.description() : humanize(t.useCase()));
             var in = t.inputModelId() == null ? null : models.apply(t.inputModelId());
             if (in != null) {
@@ -196,10 +191,7 @@ public final class BatonCatalogue {
                 EventCatalog.schema(out, models, schemas);
                 ok.put("content", Map.of("application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/" + out.name()))));
             }
-            var responses = new TreeMap<String, Object>();
-            responses.put("200", ok);
-            if ("COMMAND".equals(t.intent())) responses.put("204", Map.of("description", "Already processed"));
-            op.put("responses", responses);
+            op.put("responses", Map.of("200", ok));
             @SuppressWarnings("unchecked")
             var methods = (Map<String, Object>) paths.computeIfAbsent(t.path(), k -> new LinkedHashMap<String, Object>());
             if (methods.put(t.method().toLowerCase(Locale.ROOT), op) != null)

@@ -21,30 +21,25 @@ class BatonCommandGenerationTest {
     @Autowired CommonFileRepository repository;
 
     @Test
-    void commandCatalogueRequiresExchangeAndBothOpaqueHeaders(@TempDir Path temp) throws Exception {
+    void commandIsWithheldFromTheCatalogueBecauseTheModelWouldSeeTheApproval(@TempDir Path temp) throws Exception {
         Path fixture = Path.of("../generated-quality/baton-commands/model.yaml");
         Path model = Files.copy(fixture, temp.resolve("tickets.yaml"));
         Path out = temp.resolve("out");
         try {
             repository.loadFrom(model.toString());
             generate.handle(new GenerateCodeCommand("tickets", out.toString(), null, false));
-            var yaml = new com.fasterxml.jackson.dataformat.yaml.YAMLMapper();
             var catalogue = out.resolve("baton/catalogue");
-            var api = yaml.readTree(catalogue.resolve("api-sales-for-assistant.yaml").toFile());
-            assertThat(api.at("/auth/type").asText()).isEqualTo("TOKEN_EXCHANGE");
-            var mcp = yaml.readTree(catalogue.resolve("mcp-sales-for-assistant.yaml").toFile());
-            assertThat(mcp.at("/callerToken").asText()).isEqualTo("EXCHANGE");
-            var operation = yaml.readTree(api.required("spec").asText()).required("paths").required("/v1/tickets/cancel").required("post");
-            assertThat(operation.required("x-modux-intent").asText()).isEqualTo("COMMAND");
-            assertThat(operation.required("responses").has("204")).isTrue();
-            var headers = new java.util.HashSet<String>();
-            for (var parameter : operation.required("parameters")) {
-                assertThat(parameter.required("in").asText()).isEqualTo("header");
-                assertThat(parameter.required("required").asBoolean()).isTrue();
-                assertThat(parameter.at("/schema/pattern").asText()).isEqualTo("^[A-Za-z0-9._~-]{16,200}$");
-                headers.add(parameter.required("name").asText());
+            try (var files = Files.list(catalogue)) {
+                assertThat(files.map(f -> f.getFileName().toString())).containsExactly("agent-assistant.yaml");
             }
-            assertThat(headers).containsExactlyInAnyOrder("Idempotency-Key", "X-Modux-Confirmation");
+            assertThat(Files.readString(catalogue.resolve("agent-assistant.yaml"))).doesNotContain("X-Modux-Confirmation", "Idempotency-Key", "cancel");
+            var contract = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("baton/governance/contract.json").toFile());
+            var row = contract.required("operations").get(0);
+            assertThat(row.required("intent").asText()).isEqualTo("COMMAND");
+            assertThat(row.required("decision").asText()).isEqualTo("NO_TRUSTED_CONFIRMATION_CHANNEL");
+            assertThat(row.has("apiId")).isFalse();
+            // the service itself is guarded all the same
+            assertThat(file(out, "CancelTicketsUseCase.java")).contains("batonCommands.require(\"cancel\", \"v1\", command)");
         } finally {
             repository.loadFrom(Path.of("../sample/patterns/cqrs/model-driven-store.yaml").toAbsolutePath().toString());
         }
