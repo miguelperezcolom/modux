@@ -658,13 +658,32 @@ public class GenerateCodeUseCase {
         return data;
     }
 
+    private List<UseCaseEntity> batonCommands(BoundedContextEntity unit) {
+        if (unit.useCaseIds() == null) return List.of();
+        return unit.useCaseIds().stream()
+                .map(id -> repository.findById(id, UseCaseEntity.class).orElseThrow())
+                .filter(uc -> uc.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND)
+                .toList();
+    }
+
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
         for (var unit : deployedUnits(service)) {
-            if (unit.useCaseIds() == null) continue;
-            for (var id : unit.useCaseIds()) {
-                var useCase = repository.findById(id, UseCaseEntity.class).orElseThrow();
-                if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) {
-                    throw new IllegalArgumentException("AI command requires a service-side confirmation guard: " + id);
+            for (var command : batonCommands(unit)) {
+                if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
+                        || crudTrioOf(unit, command) != null
+                        || (!blank(command.restHttpMethod()) && !List.of("POST", "PUT", "DELETE", "PATCH")
+                                .contains(command.restHttpMethod().toUpperCase(java.util.Locale.ROOT)))) {
+                    throw new IllegalArgumentException("AI command requires a private, uncached REST mutation: " + command.id());
+                }
+                var roles = effectiveAllowedRoles(command);
+                if ((!localPermissions() && idpFor(project).isEmpty()) || roles.isEmpty()
+                        || roles.stream().anyMatch(role -> blank(role) || role.equals("-") || role.equals("-@*"))) {
+                    throw new IllegalArgumentException("AI command requires a trusted identity provider and an explicit grant: " + command.id());
+                }
+                var migration = repository.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class)
+                        .map(DeploymentEntity::dbMigrationTool).orElse(DbMigrationTool.Flyway);
+                if (migration != DbMigrationTool.Flyway) {
+                    throw new IllegalArgumentException("AI command ledger requires Flyway: " + command.id());
                 }
             }
         }
@@ -801,6 +820,7 @@ public class GenerateCodeUseCase {
         boundedContextModel.put("project", projectToMap(project));
         boundedContextModel.put("service", serviceToMap(service));
         boundedContextModel.put("module", boundedContextToMap(boundedContext));
+        boundedContextModel.put("batonCommands", !batonCommands(boundedContext).isEmpty());
         boundedContextModel.put("mail", mailEnabled(project));
         boundedContextModel.put("contents", contentSupport.modelOf(boundedContext, needsScopeContext(boundedContext)));
         boundedContextModel.put("avro", usesAvro(project));
@@ -1078,6 +1098,18 @@ public class GenerateCodeUseCase {
                     .map(id -> repository.findById(id, ScheduledTriggerEntity.class).orElseThrow())
                     .filter(trigger -> inScope(trigger.id()))
                     .forEach(trigger -> generateScheduledTrigger(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, trigger));
+        }
+
+        if (!batonCommands(boundedContext).isEmpty()) {
+            var model = buildBaseModel(project, service, boundedContext);
+            String base = "src/main/java/" + boundedContextPackageDir;
+            createDir(boundedContextDir, base + "/application/out");
+            createDir(boundedContextDir, base + "/infra/in/rest");
+            createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
+            createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
+            String tests = "src/test/java/" + boundedContextPackageDir + "/infra/in/rest";
+            createDir(boundedContextDir, tests);
+            createFile(boundedContextDir, model, "baton-command-guard-test.ftl", tests + "/BatonCommandGuardTest.java");
         }
 
         // Use cases
@@ -2705,6 +2737,9 @@ public class GenerateCodeUseCase {
     private Map<String, Object> enrichUseCaseMap(UseCaseEntity useCase) {
         var map = new HashMap<String, Object>();
         map.putAll(fromJson(toJson(useCase)));
+        if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) {
+            map.put("guardedVersion", apiVersionOf(useCase).orElseThrow());
+        }
         map.put("allowedRoles", effectiveAllowedRoles(useCase));
         // A safe Java type name for the templates: display names may contain spaces.
         map.put("className", toTypeName(useCase.name()));
@@ -6372,6 +6407,16 @@ public class GenerateCodeUseCase {
                 bdTable.put("columns", bdColumns);
                 tables.add(bdTable);
             }
+        }
+
+        if (deployedUnits(service).stream().anyMatch(unit -> !batonCommands(unit).isEmpty())) {
+            var ledger = new HashMap<String, Object>();
+            ledger.put("name", "modux_command_receipt");
+            ledger.put("columns", List.of(column("key_hash", "varchar(64)", true),
+                    column("approval_hash", "varchar(64) not null unique", false),
+                    column("intent_hash", "varchar(64) not null", false),
+                    column("claimed_at", "timestamp not null", false)));
+            tables.add(ledger);
         }
 
         // Inbox table for idempotent subscriptions (see inbox.ftl)

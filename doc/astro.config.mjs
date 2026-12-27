@@ -79,6 +79,7 @@ export default defineConfig({
 						{ label: 'E2E Tests (Playwright)', slug: 'manual/e2e-tests' },
 						{ label: 'AI-Assisted Completion', slug: 'manual/ai-completion' },
 						{ label: 'Tests and Scenarios', slug: 'manual/tests' },
+						{ label: 'Confirm AI commands', slug: 'manual/baton-commands' },
 						{ label: 'AI Agents & RAGs', slug: 'manual/ai-agents' },
 						{ label: 'Review AI Agent Access', slug: 'manual/agent-review' },
 						{ label: 'Starter Recipes', slug: 'manual/recipes' },

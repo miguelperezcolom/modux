@@ -1,0 +1,37 @@
+projects:
+- id: tickets
+  name: Ticketing
+  outputPath: generated
+  packageName: com.example.tickets
+  serviceIds: [sales]
+  defaultLocale: en
+services:
+- {id: sales, name: Sales, moduleIds: [mod-orders], port: 8181}
+modules:
+- {id: mod-orders, name: Orders, boundedContextId: orders, main: true}
+boundedContexts:
+- {id: orders, name: Orders, useCaseIds: [cancel]}
+identityProviders:
+- {id: people, name: Workforce, issuer: 'https://issuer.example/realms/staff'}
+uiAdapters:
+- {id: ui, name: Frontdesk, identityProviderId: people, serviceId: sales, appType: APP}
+roles:
+- {id: staff, name: STAFF}
+models:
+- id: command
+  name: Cancellation
+  fields:
+  - {id: orderId, name: orderId, type: string, basicType: true}
+  - {id: quantity, name: quantity, type: integer, basicType: true}
+useCases:
+- id: cancel
+  name: CancelTickets
+  exposedAsRest: true
+  restPath: /tickets/cancel
+  inputModelId: command
+  allowedRoles: [STAFF]
+  aiOperationType: COMMAND
+  steps:
+  - {id: cancelStep, name: cancel, type: Custom}
+aiAgents:
+- {id: agent, name: Assistant, allowedUseCaseIds: [cancel]}

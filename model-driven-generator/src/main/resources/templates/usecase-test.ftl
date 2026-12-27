@@ -37,6 +37,10 @@ import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 @ExtendWith(MockitoExtension.class)
 class ${usecase.className}UseCaseTest {
 
+<#if usecase.guardedVersion??>
+    @Mock
+    ${project.packageName}.${module.slug}.application.out.BatonCommands batonCommands;
+</#if>
 <#assign declaredMocks = []>
 <#if usecase.steps?has_content>
 <#list usecase.steps as step>
