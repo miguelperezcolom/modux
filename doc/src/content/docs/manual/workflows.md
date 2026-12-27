@@ -46,6 +46,53 @@ by dependency depth and uses declaration order within each group. Independent ta
 can run in parallel. The walkthrough does not execute actions, choose branches,
 calculate timeouts or replace model validation.
 
+## Compare a synthetic trace
+
+Select a **workflow** and open **Main → Compare synthetic trace** below the
+walkthrough. Use **Import synthetic trace** to choose a local JSON fixture.
+This is a manual review of one synthetic run. Do not import production logs,
+identifiers of real people, tokens or payloads. Extra fields are rejected.
+The editor compares the file in memory without sending it to the runtime or
+changing the catalog. **Clear** or collapse the panel to discard the report.
+
+For example, model a workflow with ID `checkout`. Give its `hold` step the
+completion event `Held` and a compensation use case. Make `approve` depend on
+`hold`. Save this fixture as `rejection.json`.
+
+```json
+{
+  "synthetic": true,
+  "workflowId": "checkout",
+  "events": [
+    { "stepId": "hold", "status": "COMPLETED", "eventName": "Held" },
+    { "stepId": "approve", "status": "WAITING" },
+    { "stepId": "approve", "status": "REJECTED" },
+    { "stepId": "hold", "status": "COMPENSATED" }
+  ]
+}
+```
+
+Try importing just the first two observations. Approval should remain
+`WAITING`. Then repeat the first observation. Row 2 should report a duplicate.
+Change `Held` to `Requested` and the dependent approval will be blocked.
+
+- Use the exact workflow and step IDs from the model. The file limit is
+  256 KiB and 2,000 observations. Identifiers are limited to 256 characters.
+- Array order is observation order. Independent steps may finish in either
+  order. Dependencies must have completed successfully. Only a `COMPLETED`
+  observation can supply `eventName`, which must match the step's
+  `completionEventName` exactly. Omit it for a step without a completion event.
+- A waiting step may complete or reject. A completed step may compensate if
+  the model declares its compensation use case. The report keeps the last
+  accepted status per step. Unobserved steps might belong to another branch.
+  Zero sequence issues does not certify completion, gateway choices, timing,
+  compensation order or runtime effects.
+- **Local event coverage** checks trigger, emitted, step completion and
+  workflow completion names against domain, application and integration
+  events. It reports ambiguous or missing matches, missing schema versions
+  and domain events without a projection handler. Review these as hints.
+  External contracts and consumers can live outside this catalog.
+
 ## Steps
 
 | Field | Description |
