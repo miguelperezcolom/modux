@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Integration Hub · Modux</title>
+    <link rel="icon" href="/hub.svg" />
+    <link rel="stylesheet" href="/hub.css" />
+    <script type="module" src="/hub.js"></script>
+  </head>
+  <body>
+    <main id="welcome">
+      <div class="intro">
+        <div class="brand"><img alt="" src="/hub.svg" />Modux</div>
+        <svg class="network" viewBox="0 0 500 190" fill="none" aria-hidden="true">
+          <g stroke="currentColor" stroke-width="2">
+            <path
+              d="M16 40h74c55 0 34 55 94 55h135c60 0 35-65 95-65h60M16 95h170m-170 55h74c55 0 34-55 94-55m134 0h156m-155 0c60 0 35 65 95 65h60"
+            />
+            <path stroke-dasharray="4 6" d="M16 12h92c55 0 54 68 108 68m90 30c60 0 35 74 95 74h89" />
+          </g>
+          <g fill="#55dfbf">
+            <circle cx="80" cy="40" r="6" />
+            <circle cx="24" cy="95" r="6" />
+            <circle cx="80" cy="150" r="6" />
+            <circle cx="410" cy="30" r="6" />
+            <circle cx="470" cy="95" r="6" />
+            <circle cx="410" cy="160" r="6" />
+          </g>
+          <rect x="213" y="58" width="74" height="74" rx="20" fill="#15394b" stroke="#55dfbf" />
+          <path d="m229 82 21 13 21-13m-21 13v24" stroke="white" stroke-width="3" />
+          <circle cx="250" cy="95" r="7" fill="#55dfbf" />
+        </svg>
+        <h1>Integration Hub</h1>
+        <p>Follow messages across services, investigate incidents and review operational changes.</p>
+      </div>
+      <form id="login">
+        <h2>Connect to your workspace</h2>
+        <label for="token">Access token</label>
+        <input type="password" id="token" autocomplete="off" required spellcheck="false" />
+        <small>Your token stays in memory until you disconnect or reload this page.</small>
+        <button class="primary">Connect</button>
+        <p role="alert" id="loginError"></p>
+      </form>
+    </main>
+    <div id="console" hidden>
+      <aside>
+        <div class="brand">
+          <img alt="" src="/hub.svg" />
+          <div>Modux<small>Integration Hub</small></div>
+        </div>
+        <nav aria-label="Workspace"></nav>
+        <footer>
+          <div id="identity"></div>
+          <button data-do="logout">Disconnect</button>
+        </footer>
+      </aside>
+      <main class="workspace">
+        <header>
+          <div>
+            <small id="tenant"></small>
+            <h1 tabindex="-1" id="title"></h1>
+          </div>
+          <div class="controls"><small id="updated"></small><button data-do="refresh">Refresh</button></div>
+        </header>
+        <div id="feedback" role="status"></div>
+        <div id="filters"></div>
+        <div id="content"></div>
+      </main>
+    </div>
+    <dialog id="dialog" aria-labelledby="detailTitle">
+      <button class="close" aria-label="Close" data-do="close">×</button>
+      <div id="detail"></div>
+      <p role="alert" id="dialogError"></p>
+    </dialog>
+  </body>
+</html>
