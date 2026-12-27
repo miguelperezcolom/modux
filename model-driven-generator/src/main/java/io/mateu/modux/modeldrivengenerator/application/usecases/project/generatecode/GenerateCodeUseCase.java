@@ -657,6 +657,15 @@ public class GenerateCodeUseCase {
     }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
+        for (var unit : deployedUnits(service)) {
+            if (unit.useCaseIds() == null) continue;
+            for (var id : unit.useCaseIds()) {
+                var useCase = repository.findById(id, UseCaseEntity.class).orElseThrow();
+                if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) {
+                    throw new IllegalArgumentException("AI command requires a service-side confirmation guard: " + id);
+                }
+            }
+        }
         var serviceName = serviceName(service);
         var serviceDir = project.outputPath() + "/" + serviceName;
 
