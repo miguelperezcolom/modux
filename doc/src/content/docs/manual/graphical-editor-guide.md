@@ -240,3 +240,38 @@ themselves. Delete a diagram sheet and you lose only the layout, never the model
 **Next:** the [Graphical Editor reference](/manual/graphical-editor/) for the exhaustive
 per-view details, or [Views & Large Models](/manual/views-and-large-models/) to go
 deeper on curated views.
+
+## From requirements to services and contracts
+
+In the IntelliJ editor, open **Design review** on the toolbar. Work in a single-project
+catalog. Choose an existing functional analysis with uncontracted cases or start a new one.
+Enter the objective and one requirement per line. The final category is optional.
+
+```text
+ORD01 | Sell | Issue a ticket when payment succeeds
+ORD02 | Expire | Release a hold once its deadline passes
+ORD03 | Renew | Extend a valid hold within two seconds | Performance
+```
+
+Preview and apply the analysis. Each case is linked to its requirement. The review reads
+the current criteria through these links and preserves manually written descriptions.
+
+For each case, enter the owning service, port, context and role. Reusing the same name
+reuses the object, including one created earlier in this preview. A service can host several
+contexts. Give Sell the Seller role and the user interface. Give Expire and Renew a separate
+Scheduler role and choose internal execution or REST only. The default is internal. Nothing
+schedules a task automatically. Configure the timer or workflow separately.
+
+Enter fields such as `quantity:integer reference:string`. Use a space between fields.
+The additional scope field, for example `propertyId`, travels alongside tenantId in the
+input, result and optional event. These fields describe data, they do not enforce property
+access. Configure access policies separately. Declaring an idempotency key likewise records
+intent. Verify deduplication in the target service before relying on retries.
+
+The preview runs the editor's command validation on a copy of the catalog. Review role
+changes and paths before applying. REST routes store a relative path and display the
+generated v1 URL. A context with a screen gets a model-backed form. The event suffix
+creates a versioned contract per context. Configure producers and projections separately.
+Use **All fields** to change existing contracts or complex access policies. Apply records
+a single undo step through the editor's regular save mechanism. Add the new catalog
+elements to the views where you want them shown.
