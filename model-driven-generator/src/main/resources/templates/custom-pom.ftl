@@ -9,7 +9,7 @@
     </parent>
     <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-custom</artifactId>
     <name>${xmlText(service.name)} Custom</name>
-    <description>Developer-owned implementations of generated hooks. Modux never overwrites files in this module.</description>
+    <description>Developer-owned implementations of generated hooks. Everything in it is yours but this pom.xml, which is generated: add dependencies in dependencies.xml, next to it.</description>
     <dependencies>
 <#list service.modules as module>
         <dependency>
@@ -27,6 +27,10 @@
             <artifactId>lombok</artifactId>
             <optional>true</optional>
         </dependency>
+<#if ownDependencies?has_content>
+        <!-- yours: dependencies.xml, next to this file -->
+        ${ownDependencies}
+</#if>
         <!-- the tests of the scenarios, yours too -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -71,7 +71,7 @@ echo "==> <#if uiEs>esperando a postgres<#else>waiting for postgres</#if>"
 until docker exec $PRE-postgres pg_isready -U user_app > /dev/null 2>&1; do sleep 1; done
 <#if localIdp>
 
-echo "==> keycloak: <#if uiEs>el realm ${idp.realm} (roles, un usuario por rol y los clientes) se importa al arrancar<#else>the ${idp.realm} realm (roles, one user per role and the clients) is imported on startup</#if>"
+echo "==> keycloak: <#if localPermissions><#if uiEs>el realm ${idp.realm} se importa al arrancar<#else>the ${idp.realm} realm is imported on startup</#if><#elseif uiEs>el realm ${idp.realm} (roles, un usuario por rol y los clientes) se importa al arrancar<#else>the ${idp.realm} realm (roles, one user per role and the clients) is imported on startup</#if>"
 until curl -sf "${idp.issuer}/.well-known/openid-configuration" > /dev/null 2>&1; do sleep 2; done
 </#if>
 
@@ -104,12 +104,14 @@ fi
 java -jar "${catalogApp.dir}/target/${catalogApp.artifactId}-0.0.1-SNAPSHOT.jar" > ".up-${catalogApp.dir}.log" 2>&1 &
 
 </#if>
-<#if shells?has_content>
+<#if frontDoor>
 echo "==> api gateway (:8088)"
 if [ ! -f gateway/target/${r"${PRE}"}-api-gateway-1.0.0.jar ]; then
   (cd gateway && mvn -q -DskipTests package > /dev/null)
 fi
-java -jar gateway/target/${r"${PRE}"}-api-gateway-1.0.0.jar > .up-gateway.log 2>&1 &
+<#if localPermissions>
+# local: it signs the internal tokens with a key of its own, new on each start
+SPRING_PROFILES_ACTIVE=local </#if>java -jar gateway/target/${r"${PRE}"}-api-gateway-1.0.0.jar > .up-gateway.log 2>&1 &
 
 </#if>
 
@@ -133,7 +135,7 @@ wait_started "${sh.slug}"
 <#if catalogApp??>
 wait_started "${catalogApp.dir}"
 </#if>
-<#if shells?has_content>
+<#if frontDoor>
 wait_started gateway
 </#if>
 
@@ -149,10 +151,14 @@ cat <<EOF
 <#if catalogApp??>
   <#if uiEs>catálogo IDP<#else>IDP catalogue</#if> → http://localhost:${catalogApp.port?c}/${catalogApp.dir}<#if shells?has_content> (<#if uiEs>y en el menú de la shell<#else>and in the shell's menu</#if>)</#if>
 </#if>
-<#if shells?has_content>
+<#if localPermissions>
+  api gateway → http://localhost:8088 (<#if uiEs>se entra por aquí: los servicios solo aceptan sus tokens<#else>come in through here: the services accept only its tokens</#if>)
+<#elseif shells?has_content>
   api gateway → http://localhost:8088 (<#if uiEs>la shell y los menús remotos se usan desde aquí<#else>use the shell and its remote menus from here</#if>)
 </#if>
-<#if localIdp>
+<#if localIdp && localPermissions>
+  keycloak → ${idp.url} (admin/admin); admin@example.com (<#if uiEs>contraseña en<#else>password in</#if> .env: MODUX_USER_ADMIN_PASSWORD)
+<#elseif localIdp>
 <#if uiEs>
   keycloak → ${idp.url} (admin/admin); un usuario por rol (contraseñas en .env: MODUX_USER_<ROL>_PASSWORD)
   Nota: los menús remotos de la shell se resuelven a través del api gateway o del ingress —

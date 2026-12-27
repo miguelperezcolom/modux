@@ -20,10 +20,13 @@ import java.util.List;
  * @param globalAggregateIds aggregates (and read models) that are not scoped: shared by every scope
  * @param values where the list of scopes is kept, for what runs once for each of them: an aggregate and its
  *     field with the scope ({@code Branch}, {@code code}). Without it, {@code modux.scope.values} in the configuration
+ * @param grantType with locally managed permissions, the kind of scope they are granted in: with
+ *     {@code store}, the row whose field says {@code palma} asks for a grant in {@code store:palma}
  */
 @lombok.Builder(toBuilder = true)
 public record ScopeEntity(String field, String label, String claim, String header,
-                          List<String> allScopesRoles, List<String> globalAggregateIds, ScopeValues values) {
+                          List<String> allScopesRoles, List<String> globalAggregateIds, ScopeValues values,
+                          String grantType) {
 
     /** The rows that say which scopes there are. */
     public record ScopeValues(String aggregateId, String field) {}

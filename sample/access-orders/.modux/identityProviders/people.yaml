@@ -1,0 +1,5 @@
+id: people
+name: Keycloak
+projectId: shop
+issuer: http://localhost:18643/realms/access
+userManagement: MANAGED

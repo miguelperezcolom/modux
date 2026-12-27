@@ -293,6 +293,28 @@ published — needs both: set `editable: true`. Its form keeps **Edit**, and wit
 `lifecycle.editableStates` the edit is accepted only in those states (a request in review is
 locked). Read-only fields keep their stored value on every edit.
 
+### Deleting, in the words of the domain
+
+*Delete* is rarely what somebody means. Say how the button is called, what it asks before
+deleting, and which use case tells what is about to change:
+
+```yaml
+deletion:
+  title: Withdraw
+  confirm: Withdraw this assignment?
+  previewUseCaseId: uc-withdrawal-preview
+```
+
+The listing gets a **Withdraw** button. With a preview, pressing it runs that use case for each
+chosen row and shows its answer in the confirmation, before anything is deleted: what is lost, what
+stays and why. The use case takes one field of type `string` (the id of the row), has an output,
+and is in the same bounded context; `mvn modux:validate` says so otherwise. It decides nothing:
+deleting asks for the aggregate's delete permission, whatever the preview said.
+
+When the row must stay for its history, do not delete it: give the aggregate a
+[lifecycle](#state-machine-lifecycle) with a `DISABLED` state, and offer the operation as a row
+action whose use case has `confirm: "Disable this account?"`.
+
 ## What gets generated
 
 For each aggregate, Modux generates:

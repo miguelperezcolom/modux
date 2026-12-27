@@ -16,7 +16,7 @@ services:
   ${svc.name?lower_case?replace("[^a-z0-9]","-",'r')}:
     build:
       context: ./${svc.name?lower_case?replace("[^a-z0-9]","-",'r')}
-<#if !(composeShells![])?has_content>
+<#if !(composeShells![])?has_content && !localPermissions>
     ports:
       - "${(svc.port!8080)?c}:${(svc.port!8080)?c}"
 <#if (grpcPorts[svc.name])??>
@@ -69,6 +69,9 @@ services:
 <#list project.services?filter(o -> o.name != svc.name) as o>
       ${o.name?upper_case?replace("[^A-Z0-9]","_",'r')}_URL: http://${o.name?lower_case?replace("[^a-z0-9]","-",'r')}:${(o.port!8080)?c}
 </#list>
+<#if localPermissions && !authorization.externalGateway>
+      MODUX_PERMISSIONS_JWKS: http://gateway:8088/.well-known/permissions/jwks.json
+</#if>
 <#if localIdp??>
       # the browser meets keycloak at localhost:8080 (the tokens' issuer); the service, inside the network
       MODUX_IDP_BACKCHANNEL: http://keycloak:8080/realms/${localIdp.realm}
@@ -113,8 +116,12 @@ services:
 </#if>
 
 </#list>
-<#if (composeShells![])?has_content>
+<#if (composeShells![])?has_content || (localPermissions && !authorization.externalGateway)>
+<#if localPermissions>
+  # the front door, http://localhost:8088: it checks who comes in and signs what they may do for each service
+<#else>
   # the front door: shell and remote apps, entered at http://localhost:8088
+</#if>
   gateway:
     build:
       context: ./gateway
@@ -128,6 +135,15 @@ services:
 <#list composeShells as sh>
       SHELL_URL: http://${sh}:8100
 </#list>
+<#if localPermissions>
+      # on this machine it signs with a key of its own; anywhere else, MODUX_PERMISSIONS_SIGNING_KEY=file:/… and no local profile
+      SPRING_PROFILES_ACTIVE: ${r"${MODUX_GATEWAY_PROFILES:-local}"}
+      MODUX_PERMISSION_READER_SECRET: ${r"${MODUX_PERMISSION_READER_SECRET:?MODUX_PERMISSION_READER_SECRET is not set (run mvn modux:generate, which writes it into .env)}"}
+      MODUX_ACCESS_URL: <#if accessHost??>http://${accessHost}<#else>${r"${MODUX_ACCESS_URL:-"}${authorization.accessUrl?replace("localhost", "host.docker.internal")?replace("127.0.0.1", "host.docker.internal")}}</#if>
+      MODUX_IDP_BACKCHANNEL: <#if localIdp??>http://keycloak:8080/realms/${localIdp.realm}<#else>${r"${MODUX_IDP_BACKCHANNEL:-"}${authorization.providerIssuer?replace("//localhost", "//host.docker.internal")?replace("//127.0.0.1", "//host.docker.internal")}}</#if>
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+</#if>
 <#if catalogApp??>
       ${catalogApp.name?upper_case?replace("-","_")}_URL: http://${catalogApp.name}:${catalogApp.port?c}
 </#if>
@@ -295,6 +311,11 @@ services:
       # one issuer whoever asks: the browser at localhost, the services at keycloak:8080
       KC_HOSTNAME: http://localhost:8080
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+<#if localPermissions>
+<#list ["MODUX_USER_ADMIN_PASSWORD", "MODUX_PERMISSION_READER_SECRET", "MODUX_CATALOG_PUBLISHER_SECRET", "MODUX_PROVISIONER_SECRET"] as v>
+      ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+</#list>
+</#if>
       # the realm's users' passwords<#if batonClients!false> and its confidential clients' secrets</#if>, read by the realm import: from .env
 <#list rolePasswordEnvs![] as v>
       ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}

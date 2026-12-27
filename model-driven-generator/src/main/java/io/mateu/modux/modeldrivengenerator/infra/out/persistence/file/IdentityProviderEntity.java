@@ -24,8 +24,16 @@ public record IdentityProviderEntity(
         String description
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /** Whether the system creates and disables users in it; MANAGED unless said (READ_ONLY when an external system publishes it). */
+        UserManagement userManagement
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-userManagement callers). */
+    public IdentityProviderEntity(String id, String name, String type, String issuer, String publishedByExternalSystemId, String
+            description, String projectId) {
+        this(id, name, type, issuer, publishedByExternalSystemId, description, projectId, null);
+    }
 
     public static final Set<String> TYPES = Set.of("CORPORATE", "B2C", "SOCIAL", "PARTNER");
 }

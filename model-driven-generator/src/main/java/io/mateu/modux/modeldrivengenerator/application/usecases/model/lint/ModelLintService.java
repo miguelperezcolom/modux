@@ -74,6 +74,7 @@ public class ModelLintService {
             // a store without a path (database): no released schemas to compare with
         }
         findings.addAll(EventFormatRules.check(repository.allElements(), modelDir));
+        findings.addAll(AuthorizationRules.check(repository.allElements(), modelDir));
         findings.addAll(WhenNotFoundRules.check(repository.allElements()));
         findings.addAll(ComputedRules.check(repository.allElements()));
         findings.addAll(NumberingRules.check(repository.allElements()));
@@ -93,6 +94,7 @@ public class ModelLintService {
         findings.addAll(SearchRules.check(repository.allElements()));
         findings.addAll(AggregationRules.check(repository.allElements()));
         findings.addAll(ArrivalRules.check(repository.allElements()));
+        findings.addAll(DeletionRules.check(repository.allElements()));
 
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);

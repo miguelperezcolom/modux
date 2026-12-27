@@ -93,6 +93,7 @@ class ServiceTargetGenerationTest {
         for (var invalid : List.of(scoped, scoped.replace("java-quarkus", "java-spring-boot"),
                 python.replace("view:label", "view:count"), python.replace("view:label", "view:unknown"),
                 python.replace("publicAccess: false", "publicAccess: true"),
+                python.replace("publicAccess: false", "publicAccess: false\n  permissionId: perm-orders-view"),
                 python.replace("modux-access:sales:orders.view:label", "unmapped"))) {
             store.loadFrom(Files.writeString(model, invalid).toString());
             assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)

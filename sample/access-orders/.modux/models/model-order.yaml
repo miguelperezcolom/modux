@@ -1,0 +1,12 @@
+id: model-order
+name: Order
+fields:
+  - {id: order-store, name: store, basicType: true, type: string, label: Store, readOnly: true}
+  - id: order-customer
+    name: customer
+    basicType: true
+    type: string
+    label: Customer
+    validations:
+      - {id: order-customer-notempty, type: NotEmpty}
+  - {id: order-status, name: status, enumId: enum-order-status, label: Status, readOnly: true}

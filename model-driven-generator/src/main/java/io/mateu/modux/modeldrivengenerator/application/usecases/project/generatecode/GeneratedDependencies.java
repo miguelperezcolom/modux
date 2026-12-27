@@ -24,6 +24,12 @@ public final class GeneratedDependencies {
     /** Spring Cloud release train matching {@link #SPRING_BOOT_VERSION} (the gateway, the stream binders). */
     public static final String SPRING_CLOUD_VERSION = "2025.1.6";
 
+    /**
+     * The checks and the token exchange of locally managed permissions ({@code io.mateu.modux:modux-permissions}).
+     * Its one owner is the modux-access repository, which also deploys the Access service.
+     */
+    public static final String MODUX_PERMISSIONS_VERSION = "0.1.0";
+
     /** The Mateu renderer a UI is drawn with when it chooses no design system. */
     public static final String DEFAULT_RENDERER = "mateu-vaadin";
 
@@ -59,6 +65,7 @@ public final class GeneratedDependencies {
                 "eventConductorVersion", EVENTCONDUCTOR_VERSION,
                 "springBootVersion", SPRING_BOOT_VERSION,
                 "springCloudVersion", SPRING_CLOUD_VERSION,
+                "moduxPermissionsVersion", MODUX_PERMISSIONS_VERSION,
                 "defaultRenderer", DEFAULT_RENDERER);
     }
 }

@@ -53,7 +53,7 @@ spec:
 </#if>
 <#assign profiles = []>
 <#if !(service.database?? && service.database?has_content)><#assign profiles = profiles + ["local"]></#if>
-<#if (profiles?size > 0) || (authSecret!false) || keyring>
+<#if (profiles?size > 0) || (authSecret!false) || authorization?? || keyring>
           env:
 <#if (profiles?size > 0)>
             # local: no database declared, the app runs self-contained (in-memory H2).
@@ -73,6 +73,11 @@ spec:
 </#if>
 <#if keyring>
             - {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}
+</#if>
+<#if authorization??>
+            # the keys of the gateway, whose tokens are the only ones this service takes
+            - name: MODUX_PERMISSIONS_JWKS
+              value: ${authorization.externalGateway?then(authorization.jwksUrl, "http://gateway:8088/.well-known/permissions/jwks.json")?json_string?replace("^(.*)$", '"$1"', "r")}
 </#if>
 </#if>
           ports:

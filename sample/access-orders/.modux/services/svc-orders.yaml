@@ -1,0 +1,4 @@
+id: svc-orders
+name: orders
+port: 18652
+moduleIds: [bc-orders-main]

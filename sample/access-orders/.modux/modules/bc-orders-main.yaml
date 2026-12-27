@@ -1,0 +1,4 @@
+id: bc-orders-main
+name: Orders
+boundedContextId: bc-orders
+main: true

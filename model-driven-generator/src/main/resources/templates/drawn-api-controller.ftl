@@ -28,7 +28,11 @@ public class ${api.className}Controller {
 
     @${op.method?lower_case?cap_first}Mapping("${jstr(op.path)}")
 <#if op.roles?has_content>
+<#if localPermissions>
+    ${guard(op.roles, project.packageName)}
+<#else>
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(op.roles?map(r -> "'" + r + "'")?join(", "))})")
+</#if>
 </#if>
 <#if op.kind == "useCase">
 <#if op.trio == "create">

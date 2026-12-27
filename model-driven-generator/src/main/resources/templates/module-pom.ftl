@@ -45,6 +45,14 @@
             <version>2.29.52</version>
         </dependency>
 </#if>
+<#if localPermissions>
+        <!-- what the caller may do: @RequiresPermission and the scopes of its permissions -->
+        <dependency>
+            <groupId>io.mateu.modux</groupId>
+            <artifactId>modux-permissions</artifactId>
+            <version>${moduxPermissionsVersion}</version>
+        </dependency>
+</#if>
         <!-- use cases restricted to a role carry @PreAuthorize -->
         <dependency>
             <groupId>org.springframework.security</groupId>

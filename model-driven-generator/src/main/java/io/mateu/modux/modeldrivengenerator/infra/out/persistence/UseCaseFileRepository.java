@@ -107,6 +107,8 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .notFoundWhenEmpty(existing.notFoundWhenEmpty())
                     .scenarios(existing.scenarios())
                     .publicAccess(existing.publicAccess())
+                    .permissionId(existing.permissionId())
+                    .confirm(existing.confirm())
                     .build();
         }
         repository.save(saved);

@@ -93,6 +93,9 @@ spring:
     flyway:
         enabled: true
         baseline-on-migrate: true
+        # migrations of your own are numbered from V1000: the next change of the model is a lower
+        # number that a database already past them still has to run
+        out-of-order: true
         locations: classpath:db/migration,classpath:db/migration-pg
 
 </#if>

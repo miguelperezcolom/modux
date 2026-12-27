@@ -1,0 +1,7 @@
+id: uc-crearOrder
+name: PlaceOrder
+title: Place an order
+inputModelId: model-order
+permissionId: perm-orders-place
+steps:
+  - {id: step-save, name: saveOrder, type: SaveAggregate, aggregateId: order}

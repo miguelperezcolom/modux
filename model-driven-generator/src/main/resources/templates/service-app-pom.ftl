@@ -45,6 +45,14 @@
             <groupId>jakarta.validation</groupId>
             <artifactId>jakarta.validation-api</artifactId>
         </dependency>
+<#if localPermissions>
+        <!-- what the caller may do: @RequiresPermission and the scopes of its permissions -->
+        <dependency>
+            <groupId>io.mateu.modux</groupId>
+            <artifactId>modux-permissions</artifactId>
+            <version>${moduxPermissionsVersion}</version>
+        </dependency>
+</#if>
 <#if idp??>
         <dependency>
             <groupId>org.springframework.boot</groupId>

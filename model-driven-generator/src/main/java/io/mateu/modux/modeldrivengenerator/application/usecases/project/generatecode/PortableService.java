@@ -83,6 +83,9 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
     }
 
     private static Map<String, String> access(UseCaseEntity uc, String profile, List<ModelFieldEntity> inputs) {
+        // the permission of a catalog is asked for by the Java services only: never dropped in silence
+        require(uc.permissionId() == null || uc.permissionId().isBlank(), uc.id(),
+                "permissionId is for the services with locally managed permissions; use a modux-access rule in allowedScopes");
         if (uc.publicAccess()) {
             require(!present(uc.allowedScopes()), uc.id(), "public operations cannot declare scopes");
             return Map.of();

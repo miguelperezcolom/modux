@@ -16,7 +16,7 @@ import ${project.packageName}.${module.slug}.application.query.readmodel.${class
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 <#assign scopedRows = scopeField??>
-<#macro scopeFilter><#if scopedRows>.filter(row -> scopes.canSee(row.${scopeField}()))</#if></#macro>
+<#macro scopeFilter><#if scopedRows>.filter(row -> scopes<#if localPermissions>.reading(<#list readKeys as key>"${jstr(key)}"<#sep>, </#sep></#list>)</#if>.canSee(row.${scopeField}()))</#if></#macro>
 <#macro scopeDependency><#if scopedRows>
     /** Only the rows of the scope the caller works in (its ${scopeField}). */
     final ${project.packageName}.${module.slug}.application.out.ScopeContext scopes;

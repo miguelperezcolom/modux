@@ -8,6 +8,12 @@ regenerated code does differently and what you may need to do.
 
 ## Next version
 
+- **The menu goes where the app says.** `appVariant` of an app (`MENU_ON_LEFT`, `MENU_ON_TOP`, `TABS`,
+  `HAMBURGUER_MENU`) was accepted and ignored; now it is used. If a model of yours has one, its menu moves.
+  With `MENU_ON_LEFT`, Mateu 3.3.3 does not show the greeting with *Log out*: use `HAMBURGUER_MENU` if people sign in.
+- **A project can manage its own permissions** (`authorization.mode: LOCAL_PERMISSIONS`, see
+  [Permissions of Your Own](/manual/own-permissions/)). It is an option: a project that does not ask for it
+  keeps the roles of its identity provider.
 - **Kafka is deployed only when the system uses messages** (a workflow, the capture of changes, an Avro
   event, or code that sends or reads messages, yours included). If yours does not, the broker an earlier
   version started is left running, with nothing connected: locally, remove it with

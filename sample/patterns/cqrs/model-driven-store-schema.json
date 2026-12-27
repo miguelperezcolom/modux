@@ -87,6 +87,9 @@
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
         },
+        "deletion" : {
+          "$ref" : "#/$defs/DeletionEntity"
+        },
         "description" : {
           "type" : "string"
         },
@@ -129,6 +132,9 @@
         },
         "optimisticLockingEnabled" : {
           "type" : "boolean"
+        },
+        "permissions" : {
+          "$ref" : "#/$defs/CrudPermissionsEntity"
         },
         "persistenceType" : {
           "$ref" : "#/$defs/AggregatePersistenceType"
@@ -535,6 +541,50 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "AuthorizationEntity" : {
+      "type" : "object",
+      "properties" : {
+        "accessServiceId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'accessService' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "accessServiceUrl" : {
+          "type" : "string"
+        },
+        "administrationUrl" : {
+          "type" : "string"
+        },
+        "externalAudience" : {
+          "type" : "string"
+        },
+        "externalGatewayJwksUrl" : {
+          "type" : "string"
+        },
+        "identityProviderId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'identityProvider' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "importedCatalogs" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        },
+        "mode" : {
+          "$ref" : "#/$defs/AuthorizationMode"
+        },
+        "tokenIssuer" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "AuthorizationMode" : {
+      "type" : "string",
+      "enum" : [ "PROVIDER_ROLES", "LOCAL_PERMISSIONS" ]
+    },
     "BackupEntity" : {
       "type" : "object",
       "properties" : {
@@ -742,6 +792,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "permissionCatalog" : {
+          "$ref" : "#/$defs/PermissionCatalogEntity"
         },
         "projectId" : {
           "type" : "string",
@@ -1301,6 +1354,32 @@
       },
       "additionalProperties" : false
     },
+    "CrudPermissionsEntity" : {
+      "type" : "object",
+      "properties" : {
+        "createPermissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'createPermission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "deletePermissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'deletePermission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "updatePermissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'updatePermission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "viewPermissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'viewPermission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "additionalProperties" : false
+    },
     "CurrencyEntity" : {
       "type" : "object",
       "properties" : {
@@ -1389,6 +1468,23 @@
     "DecisionStatus" : {
       "type" : "string",
       "enum" : [ "PROPOSED", "ACCEPTED", "DEPRECATED", "SUPERSEDED" ]
+    },
+    "DeletionEntity" : {
+      "type" : "object",
+      "properties" : {
+        "confirm" : {
+          "type" : "string"
+        },
+        "previewUseCaseId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'previewUseCase' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "title" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
     },
     "DeploymentEntity" : {
       "type" : "object",
@@ -2815,6 +2911,9 @@
         },
         "type" : {
           "type" : "string"
+        },
+        "userManagement" : {
+          "$ref" : "#/$defs/UserManagement"
         }
       },
       "required" : [ "id" ],
@@ -4199,6 +4298,39 @@
       },
       "additionalProperties" : false
     },
+    "PermissionCatalogEntity" : {
+      "type" : "object",
+      "properties" : {
+        "context" : {
+          "type" : "string"
+        },
+        "permissions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/PermissionEntity"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "PermissionEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "PiiClassification" : {
       "type" : "string",
       "enum" : [ "NONE", "PII", "SENSITIVE" ]
@@ -4309,6 +4441,9 @@
     "ProjectEntity" : {
       "type" : "object",
       "properties" : {
+        "authorization" : {
+          "$ref" : "#/$defs/AuthorizationEntity"
+        },
         "cacheProvider" : {
           "$ref" : "#/$defs/CacheProvider"
         },
@@ -4831,6 +4966,11 @@
             "$ref" : "#/$defs/QueryOperationEntity"
           }
         },
+        "permissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'permission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "projectId" : {
           "type" : "string",
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
@@ -5341,6 +5481,9 @@
             "type" : "string",
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
+        },
+        "grantType" : {
+          "type" : "string"
         },
         "header" : {
           "type" : "string"
@@ -6276,6 +6419,9 @@
         "cacheable" : {
           "type" : "boolean"
         },
+        "confirm" : {
+          "type" : "string"
+        },
         "decisionIds" : {
           "description" : "References to existing 'decision' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -6348,6 +6494,11 @@
         },
         "pageTemplate" : {
           "type" : "string"
+        },
+        "permissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'permission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
         "policy" : {
           "type" : "boolean"
@@ -6564,6 +6715,10 @@
     "UseCaseStepType" : {
       "type" : "string",
       "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "CallExternalUseCase", "PublishDomainEvent", "PublishApplicationEvent", "CallUseCase", "CallQueryService", "ApplyModelMapping", "CheckPrecondition", "SetField", "RemoveItem", "CallDomainService", "If", "ForEach" ]
+    },
+    "UserManagement" : {
+      "type" : "string",
+      "enum" : [ "MANAGED", "READ_ONLY" ]
     },
     "ValueObjectEntity" : {
       "type" : "object",

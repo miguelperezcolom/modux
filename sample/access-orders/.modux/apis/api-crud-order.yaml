@@ -1,0 +1,19 @@
+id: api-crud-order
+name: OrderAPI
+operations:
+  - id: api-crud-order-list
+    name: ListOrders
+    httpMethod: GET
+    path: /v1/orders
+    targetBoundedContextId: bc-orders
+    responseModelId: model-order
+    targetQueryServiceId: qs-crud-order
+    targetQueryOperationId: qs-crud-order-list
+  - id: api-crud-order-place
+    name: PlaceOrder
+    httpMethod: POST
+    path: /v1/orders
+    targetBoundedContextId: bc-orders
+    requestModelId: model-order
+    targetUseCaseId: uc-crearOrder
+implementedByBoundedContextIds: [bc-orders]

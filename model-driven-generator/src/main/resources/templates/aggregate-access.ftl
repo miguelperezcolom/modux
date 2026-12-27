@@ -8,7 +8,9 @@ import ${pkg}.application.out.ScopeContext;
 import java.util.Collection;
 import java.util.Objects;
 import java.util.Set;
+<#if !localPermissions>
 import lombok.RequiredArgsConstructor;
+</#if>
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Component;
 
@@ -25,11 +27,20 @@ import org.springframework.stereotype.Component;
 </#if>
  */
 @Component("${jstr(aggregate.name?uncap_first)}Access")
+<#if !localPermissions>
 @RequiredArgsConstructor
+</#if>
 public class ${aggregate.name}Access {
 
     final ScopeContext scopes;
     final CurrentUser currentUser;
+<#if localPermissions>
+
+    public ${aggregate.name}Access(ScopeContext scopes, CurrentUser currentUser) {
+        this.scopes = scopes.reading(<#list aggregate.readKeys as key>"${jstr(key)}"<#sep>, </#sep></#list>);
+        this.currentUser = currentUser;
+    }
+</#if>
 
     /** Whether the caller may see (and so act on) this row. */
     public boolean visible(${aggregate.name}Entity e) {
