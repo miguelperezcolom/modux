@@ -19,7 +19,12 @@ import org.springframework.web.client.RestTemplate;
 
 import javax.tools.ToolProvider;
 import java.net.InetSocketAddress;
+import java.net.URI;
 import java.net.URL;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.nio.file.attribute.PosixFilePermissions;
 import java.net.URLClassLoader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -121,6 +126,9 @@ class GatewayHubTelemetryTest {
             assertThat(warnings.getFirst()).contains("disabled for gateway shipping");
             assertThat(warnings.getLast()).contains("dropped for gateway shipping");
             assertThat(String.join(" ", warnings)).doesNotContain("private", "synthetic", "example.invalid", "Exception");
+            if (Files.getFileStore(temp).supportsFileAttributeView("posix")) {
+                exerciseDurability(adapter, temp, logs);
+            }
         }
     }
 
@@ -237,11 +245,6 @@ class GatewayHubTelemetryTest {
             sender.shutdown();
             assertThat(sender.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
             assertThat(reports).isEmpty();
-            if (Boolean.getBoolean("modux.gatewaySmoke")) {
-                ReflectionTestUtils.invokeMethod(adapter, "stopHub");
-                calls.set(2); // The next two calls return 503 and 204 respectively.
-                sendToRealHub(adapter, env, prefix);
-            }
         } finally {
             release.countDown();
             ReflectionTestUtils.invokeMethod(adapter, "stopHub");
@@ -250,21 +253,159 @@ class GatewayHubTelemetryTest {
         }
     }
 
-    // Invoked only by integration-hub/gateway-smoke.mjs against its disposable loopback server.
-    private void sendToRealHub(Object adapter, MockEnvironment env, String prefix) throws Exception {
-        int port = Integer.parseInt(System.getenv("MODUX_GATEWAY_SMOKE_PORT"));
-        env.setProperty(prefix + "hub.endpoint", "http://127.0.0.1:" + port + "/api/events");
-        env.setProperty(prefix + "hub.agent-token", System.getenv("MODUX_GATEWAY_SMOKE_AGENT"));
+    private static final String PREFIX = "modux.gateway.shipping.";
+    private static final String AGENT = "synthetic_agent_0123456789abcdef01234567";
+
+    private static void configure(Object adapter, Path spool, String base, String tenant) {
+        var env = new MockEnvironment().withProperty(PREFIX + "bearer-token", "private-upstream")
+                .withProperty(PREFIX + "hub.integration-id", "orders.shipping")
+                .withProperty(PREFIX + "hub.enabled", "true")
+                .withProperty(PREFIX + "hub.agent-token", AGENT)
+                .withProperty(PREFIX + "hub.endpoint", base + "/api/events")
+                .withProperty(PREFIX + "hub.spool-directory", spool.toString())
+                .withProperty(PREFIX + "hub.spool-capacity", "2")
+                .withProperty(PREFIX + "hub.spool-tenant", tenant);
+        ReflectionTestUtils.setField(adapter, "environment", env);
+        ReflectionTestUtils.setField(adapter, "baseUrl", base);
         ReflectionTestUtils.invokeMethod(adapter, "configureHub");
-        var hub = ReflectionTestUtils.getField(adapter, "hub");
-        var sender = (ThreadPoolExecutor) ReflectionTestUtils.getField(hub, "sender");
-        assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-failed"))
-                .isInstanceOf(HttpServerErrorException.ServiceUnavailable.class);
-        var sent = new CountDownLatch(1);
-        sender.execute(sent::countDown);
-        assertThat(sent.await(5, TimeUnit.SECONDS)).isTrue();
-        ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-success");
-        sender.shutdown();
-        assertThat(sender.awaitTermination(5, TimeUnit.SECONDS)).isTrue();
+    }
+
+    /** The parent stops this process while its first telemetry receipt is still in flight. */
+    public static class Producer {
+        public static void main(String[] args) throws Exception {
+            Object adapter = Class.forName("com.example.shop.orders.infra.out.gateway.ShippingGatewayImpl")
+                    .getConstructor(RestTemplate.class).newInstance(new RestTemplate());
+            configure(adapter, Path.of(args[0]), args[1], "sample");
+            assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
+            assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-failed"))
+                    .isInstanceOf(HttpServerErrorException.ServiceUnavailable.class);
+            ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-success");
+            ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-overflow");
+            new CountDownLatch(1).await(30, TimeUnit.SECONDS);
+        }
+    }
+
+    private static long depth(Path spool) throws Exception {
+        try (var files = Files.list(spool)) {
+            return files.filter(file -> file.toString().endsWith(".event")).count();
+        }
+    }
+
+    // The smoke script supplies a disposable real Hub. Maven alone uses a local receipt double.
+    private static boolean accepted(String body, boolean duplicate, HttpClient client) throws Exception {
+        if (!Boolean.getBoolean("modux.gatewaySmoke")) return true;
+        int port = Integer.parseInt(System.getenv("MODUX_GATEWAY_SMOKE_PORT"));
+        var request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/events"))
+                .header("Content-Type", "application/json")
+                .header("Authorization", "Bearer " + System.getenv("MODUX_GATEWAY_SMOKE_AGENT"))
+                .POST(HttpRequest.BodyPublishers.ofString(body)).build();
+        var result = client.send(request, HttpResponse.BodyHandlers.ofString());
+        return result.statusCode() == 200 && result.body().equals("{\"duplicate\":" + duplicate + "}");
+    }
+
+    private static void exerciseDurability(Object adapter, Path temp, CapturedOutput logs) throws Exception {
+        var spool = Files.createDirectory(temp.resolve("spool"),
+                PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        var base = "http://127.0.0.1:" + server.getAddress().getPort();
+        var reports = new LinkedBlockingQueue<String>();
+        var business = new AtomicInteger();
+        var restarted = new CountDownLatch(1);
+        var calls = new AtomicInteger();
+        var executor = Executors.newVirtualThreadPerTaskExecutor();
+        var client = HttpClient.newHttpClient();
+        server.setExecutor(executor);
+        server.createContext("/private-orders", request -> {
+            try (request) {
+                request.getRequestBody().readAllBytes();
+                request.sendResponseHeaders(business.incrementAndGet() == 1 ? 503 : 204, -1);
+            }
+        });
+        server.createContext("/api/events", request -> {
+            try (request) {
+                var body = new String(request.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
+                if (!("Bearer " + AGENT).equals(request.getRequestHeaders().getFirst("Authorization"))) {
+                    reports.add("Bad agent binding");
+                    return;
+                }
+                int call = calls.incrementAndGet();
+                if (call != 2 && !accepted(body, call == 3, client)) {
+                    reports.add("Unexpected receipt");
+                    return;
+                }
+                reports.add(body);
+                if (call == 1) {
+                    restarted.await(10, TimeUnit.SECONDS);
+                    return;
+                }
+                // A proxy's acceptance pending commit must not dequeue the record.
+                request.sendResponseHeaders(call == 2 ? 202 : 200, -1);
+            } catch (Exception failure) {
+                reports.add("Relay failed");
+            }
+        });
+        server.start();
+        try {
+            var java = Path.of(System.getProperty("java.home"), "bin", "java");
+            var child = new ProcessBuilder(java.toString(), "-cp", temp + System.getProperty("path.separator")
+                    + System.getProperty("surefire.test.class.path", System.getProperty("java.class.path")),
+                    Producer.class.getName(), spool.toString(), base).redirectErrorStream(true)
+                    .redirectOutput(temp.resolve("sender.log").toFile()).start();
+            String first;
+            try {
+                first = reports.poll(15, TimeUnit.SECONDS);
+                assertThat(first).isNotNull().contains("UPSTREAM_5XX").doesNotContain("private", AGENT);
+                for (int i = 0; i < 100 && !Files.readString(temp.resolve("sender.log")).contains("dropped"); i++) {
+                    Thread.sleep(10);
+                }
+                assertThat(Files.readString(temp.resolve("sender.log"))).contains("dropped").doesNotContain("private", AGENT);
+                assertThat(depth(spool)).isEqualTo(2);
+                try (var files = Files.list(spool)) {
+                    for (var file : files.toList()) {
+                        assertThat(Files.readString(file)).doesNotContain("private", "Bearer ", AGENT);
+                    }
+                }
+                configure(adapter, spool, base, "sample");
+                assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNull();
+            } finally {
+                child.destroyForcibly();
+                assertThat(child.waitFor(5, TimeUnit.SECONDS)).isTrue();
+            }
+            restarted.countDown();
+            configure(adapter, spool, base, "other-tenant");
+            assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNull();
+            configure(adapter, spool, base, "sample");
+            assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
+            assertThat(reports.poll(5, TimeUnit.SECONDS)).isEqualTo(first);
+            assertThat(reports.poll(5, TimeUnit.SECONDS)).isEqualTo(first);
+            assertThat(reports.poll(5, TimeUnit.SECONDS)).contains("delivered").doesNotContain("private", AGENT);
+            for (int i = 0; i < 100 && depth(spool) != 0; i++) Thread.sleep(10);
+            assertThat(depth(spool)).isZero();
+            assertThat(business.get()).isEqualTo(3);
+            assertThat(reports).isEmpty();
+
+            ReflectionTestUtils.invokeMethod(adapter, "stopHub");
+            Files.setPosixFilePermissions(spool, PosixFilePermissions.fromString("rwxr-x---"));
+            configure(adapter, spool, base, "sample");
+            assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNull();
+            Files.setPosixFilePermissions(spool, PosixFilePermissions.fromString("rwx------"));
+            var corrupt = Files.writeString(spool.resolve("0000000000000000003.event"),
+                    UUID.randomUUID() + "\t" + UUID.randomUUID() + "\t" + UUID.randomUUID()
+                            + "\tsubmitOrder\t0\t2026-01-01T00:00:00Z\t\tinvalid-checksum");
+            var staging = Files.writeString(spool.resolve("staging.tmp"), "uncommitted");
+            configure(adapter, spool, base, "sample");
+            assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
+            for (int i = 0; i < 100 && !logs.getAll().contains("pending 1, dropped 0"); i++) Thread.sleep(10);
+            assertThat(logs.getAll()).contains("pending 1, dropped 0").doesNotContain("invalid-checksum");
+            assertThat(corrupt).exists();
+            assertThat(staging).doesNotExist();
+            assertThat(reports).isEmpty();
+        } finally {
+            restarted.countDown();
+            ReflectionTestUtils.invokeMethod(adapter, "stopHub");
+            server.stop(0);
+            executor.shutdownNow();
+            client.shutdownNow();
+        }
     }
 }
