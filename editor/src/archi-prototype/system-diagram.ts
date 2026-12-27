@@ -29,3 +29,22 @@ export function diagramChoices(entries: CatalogEntry[], existing: Set<string>, q
 export function isInfrastructure(kind: string) {
   return ['database', 'broker', 'topic'].includes(kind);
 }
+
+/** Starting selections only. A viewpoint never removes a box or edits the underlying model. */
+export const viewpoints = {
+  journey: ['person', 'ui-shell', 'ui-app', 'ui', 'page', 'usecase', 'process', 'workflow', 'workflow-step'],
+  domain: ['component', 'aggregate', 'entity', 'value-object', 'service', 'usecase', 'event', 'policy', 'saga', 'projector', 'read-model'],
+  integration: ['external-system', 'api', 'api-operation', 'gateway', 'proxy-api', 'usecase', 'event', 'integration-event', 'subscription', 'topic', 'projector'],
+  operations: ['deployment', 'module', 'database', 'broker', 'topic', 'url', 'dns-domain', 'content-store', 'identity-provider'],
+} as const;
+
+export const viewpointPreference = 'modux.diagram.kinds.v1';
+
+export function savedKinds(text: string | null): Set<string> {
+  try {
+    const value: unknown = JSON.parse(text ?? '[]');
+    return new Set(Array.isArray(value) ? diagramKinds.filter(kind => value.includes(kind)) : []);
+  } catch {
+    return new Set();
+  }
+}

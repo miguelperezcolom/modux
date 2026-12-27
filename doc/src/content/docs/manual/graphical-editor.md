@@ -27,6 +27,13 @@ current view. **Add to view** arranges the new boxes together below the existing
 Previously placed elements keep their positions. The selection applies once. Use the catalog
 to add a single element later, or remove a box from the view to narrow the diagram.
 
+Start with **User journey**, **Domain**, **Integration** or **Operations** to select a set
+of types, then adjust the checkboxes. A preset replaces the selection. The name filter
+still limits which elements get added. **Remember types** saves one personal preset
+in local browser storage for this editor origin. It stores only type names, including
+preset types currently filtered out. Use **My selection** to reuse it across views or
+**Clear** and **Forget types** to remove it. Only the resulting diagram is shared in Git.
+
 For an order flow, choose the UI app, use case, API and API operation, aggregate, process,
 event, topic, subscription, projection and read model. Include services, modules and bounded
 contexts to show deployment and ownership. Only relationships present in the model appear,
