@@ -89,8 +89,11 @@ public record UseCaseEntity(
         /** With locally managed permissions, the one it asks for: on its screen, its buttons and its API alike. */
         String permissionId,
         /** As a row action (rowActionForAggregateId), what is asked before running it; none = it runs at once. */
-        String confirm
+        String confirm,
+        /** Explicit AI contract for the generated REST tool. Omitted on legacy use cases. */
+        AiOperationType aiOperationType
 ) implements Identifiable {
+    public enum AiOperationType { QUERY, COMMAND }
 
     /** Backward-compatible constructor (pre-permissionId callers). */
     public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc, boolean exposedAsMcp, boolean
@@ -111,7 +114,7 @@ public record UseCaseEntity(
                 asyncConsumerGroup, cacheable, cacheTtlSeconds, timeoutMs, transactionBoundary, idempotencyEnabled,
                 idempotencyKeyField, rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
                 decisionIds, policy, title, rowActionForAggregateId, projectId, description, pageTemplate,
-                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null, null);
+                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null, null, null);
     }
 
     /** Backward-compatible constructor (pre-publicAccess callers and stores). */

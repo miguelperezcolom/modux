@@ -50,6 +50,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the portable HTTP subset: " + String.join(", ", outside));
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
+                require(uc.aiOperationType() == null, id, "AI tools require the Spring Boot target");
                 var route = GenerateCodeUseCase.restPathOf(uc);
                 require(uc.name().matches("[A-Z][a-zA-Z0-9]*") && names.add(uc.name().toLowerCase(Locale.ROOT)), id,
                         "choose a unique PascalCase name");

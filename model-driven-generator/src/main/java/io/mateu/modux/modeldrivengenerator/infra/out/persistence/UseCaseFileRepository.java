@@ -109,6 +109,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .publicAccess(existing.publicAccess())
                     .permissionId(existing.permissionId())
                     .confirm(existing.confirm())
+                    .aiOperationType(existing.aiOperationType())
                     .build();
         }
         repository.save(saved);

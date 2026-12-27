@@ -296,6 +296,10 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "AiOperationType" : {
+      "type" : "string",
+      "enum" : [ "QUERY", "COMMAND" ]
+    },
     "AnonymizationStrategy" : {
       "type" : "string",
       "enum" : [ "NONE", "MASK", "HASH", "ERASE", "CRYPTO_SHRED" ]
@@ -5298,6 +5302,9 @@
     "UseCaseEntity" : {
       "type" : "object",
       "properties" : {
+        "aiOperationType" : {
+          "$ref" : "#/$defs/AiOperationType"
+        },
         "allowedRoles" : {
           "type" : "array",
           "items" : {

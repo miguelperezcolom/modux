@@ -87,28 +87,11 @@ class BatonCatalogueGenerationTest {
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
 
         var yaml = new YAMLMapper();
-        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
-        assertThat(api).containsEntry("kind", "apimcp").containsEntry("baseUrl", "http://reservas:8082")
-                .containsEntry("credentialEnv", "MODUX_SYSTEM_PASSWORD");
-        assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "BASIC");
-        var tools = (List<Map<String, Object>>) api.get("tools");
-        assertThat(tools).extracting(t -> t.get("toolName")).containsExactlyInAnyOrder("alta_reserva", "anular_reserva", "atender_peticion");
-        var alta = tools.stream().filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
-        assertThat(alta).containsEntry("operation", "POST /v1/altareserva").containsEntry("requiredRoles", List.of("RECEPCION"))
-                .doesNotContainKey("exposed");   // an agent may call it
-        assertThat(tools.stream().filter(t -> t.get("toolName").equals("anular_reserva")).findFirst().orElseThrow())
-                .containsEntry("exposed", false);   // nobody offered it to AI
-        Map<String, Object> spec = yaml.readValue((String) api.get("spec"), Map.class);
-        assertThat((Map<String, Object>) spec.get("paths")).containsKey("/v1/altareserva");
-
-        // an agent reaches the API's tools through an MCP server entry: api-mcp serving it
-        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
-        assertThat(mcp).containsEntry("kind", "mcp").containsEntry("url", "http://api-mcp:8113/api-reservas/mcp")
-                .containsEntry("transport", "STREAMABLE_HTTP");
-
+        assertThat(Files.readString(output.resolve("baton/governance/contract.json"))).contains("MISSING_INTENT");
+        assertThat(output.resolve("baton/catalogue/api-reservas.yaml")).doesNotExist();
         Map<String, Object> agent = yaml.readValue(output.resolve("baton/catalogue/agent-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default")
-                .containsEntry("mcp", List.of("mcp-reservas"))
+                .containsEntry("mcp", List.of())
                 .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.\n\n"
                         + "Answer only with a JSON object with exactly these properties, named exactly as written: "
                         + "\"categoria\" (text), \"urgente\" (true or false), \"peticion\" (text).");
@@ -156,7 +139,7 @@ class BatonCatalogueGenerationTest {
     void withAnIdentityProviderToolsRunOnBehalfOfThePerson(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");
         var model = tmp.resolve("model-driven-store.yaml");
-        Files.writeString(model, MODEL.formatted(output) + """
+        Files.writeString(model, MODEL.formatted(output).replace("name: AltaReserva,", "name: AltaReserva, aiOperationType: QUERY,") + """
                 identityProviders:
                 - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
                 uiAdapters:
@@ -167,7 +150,7 @@ class BatonCatalogueGenerationTest {
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
 
         var yaml = new YAMLMapper();
-        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas.yaml").toFile(), Map.class);
+        Map<String, Object> api = yaml.readValue(output.resolve("baton/catalogue/api-reservas-for-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat((Map<String, Object>) api.get("auth")).containsEntry("type", "TOKEN_EXCHANGE")
                 .containsEntry("tokenUrl", "https://sso.acme.test/realms/hotel/protocol/openid-connect/token")
                 .containsEntry("clientId", "baton-api-mcp").containsEntry("audience", "reservas");
@@ -176,7 +159,7 @@ class BatonCatalogueGenerationTest {
         var alta = ((List<Map<String, Object>>) api.get("tools")).stream()
                 .filter(t -> t.get("toolName").equals("alta_reserva")).findFirst().orElseThrow();
         assertThat(alta).containsEntry("requiredRoles", List.of("RECEPCION"));
-        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas.yaml").toFile(), Map.class);
+        Map<String, Object> mcp = yaml.readValue(output.resolve("baton/catalogue/mcp-reservas-for-clasificador-de-peticiones.yaml").toFile(), Map.class);
         assertThat(mcp).containsEntry("callerToken", "EXCHANGE").containsEntry("tokenAudience", "baton-api-mcp");
         assertThat(Files.readString(output.resolve("baton/README.md"))).contains("on behalf of the person");
     }
