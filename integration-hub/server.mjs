@@ -1,12 +1,13 @@
 import { createServer } from 'node:http';
 import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { openHub, Problem, check, identifier, fields } from './hub.mjs';
 
-export function identities(tenants, env, normalize) {
+export function identities(tenants, env, normalize, issuer) {
   const users = new Map(),
     seen = new Set();
+  if (issuer) users.subjects = new Map();
   for (const { id: tenant, integrations: input, principals } of tenants) {
     check(identifier(tenant) && !seen.has(tenant));
     seen.add(tenant);
@@ -14,7 +15,17 @@ export function identities(tenants, env, normalize) {
     const ids = new Set(integrations.map((i) => i.id));
     check(ids.size === integrations.length && ids.size > 0);
     const managed = principals.filter((p) => p.role === 'worker').map((p) => p.integrationId);
-    for (const { actor, role, integrationId, tokenEnv } of principals) {
+    for (const principal of principals) {
+      const { actor, role, integrationId, tokenEnv, subject } = principal;
+      if (issuer && ['viewer', 'operator', 'approver'].includes(role)) {
+        fields(principal, ['subject', 'role']);
+        check(typeof subject === 'string' && /^[!-~]{1,255}$/.test(subject) && !users.subjects.has(subject));
+        // A role change or a new display name must not let a requester approve their own proposal.
+        const actor = 'oidc.' + createHash('sha256').update(JSON.stringify([issuer, subject])).digest('hex');
+        users.subjects.set(subject, { tenant, actor, role, integrations, managed });
+        continue;
+      }
+      check(subject === undefined && !(issuer && String(actor).startsWith('oidc.')));
       check(identifier(actor) && ['viewer', 'operator', 'approver', 'agent', 'worker'].includes(role));
       if (['agent', 'worker'].includes(role)) check(ids.has(integrationId));
       check(typeof tokenEnv === 'string' && /^HUB_TOKEN_[A-Z0-9_]+$/.test(tokenEnv));
@@ -27,7 +38,7 @@ export function identities(tenants, env, normalize) {
       users.set(token, { tenant, actor, role, integrationId, integrations, managed });
     }
   }
-  check(users.size);
+  check(issuer ? users.subjects.size : users.size);
   return users;
 }
 async function body(req) {
@@ -49,6 +60,7 @@ async function body(req) {
 export function server(hub, users) {
   return createServer({ requestTimeout: 15000 }, async (req, res) => {
     res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Referrer-Policy', 'no-referrer');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader(
       'Content-Security-Policy',
@@ -60,6 +72,9 @@ export function server(hub, users) {
     };
     try {
       const path = req.url;
+      if (req.method === 'GET' && path === '/api/session')
+        return send(users.oidc ? await users.oidc.session(req) : { sso: false });
+      if (users.oidc && path.startsWith('/auth/')) return await users.oidc.handle(req, res);
       if (req.method === 'GET' && !path.startsWith('/api/')) {
         const name = path === '/' ? 'index.html' : path.slice(1);
         check(/^(index\.html|[a-zA-Z0-9_-]+\.(js|css|svg))$/.test(name), 404, 'Not found');
@@ -76,7 +91,9 @@ export function server(hub, users) {
         });
         return res.end(content);
       }
-      const p = users.get(/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization)?.[1]);
+      const p = users.oidc && req.headers.authorization === undefined
+        ? await users.oidc.authenticate(req)
+        : users.get(/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization)?.[1]);
       check(p, 401, 'Missing or invalid credential');
       if (req.method === 'GET' && path === '/api/state') return send(hub.state(p));
       check(req.method === 'POST', 404, 'Not found');
@@ -171,7 +188,11 @@ if (
     // Policies can be exported from the editor, or supplied directly as deployment metadata.
     const policy = new URL('./policy.mjs', import.meta.url);
     const normalize = existsSync(policy) ? (await import(policy)).validatePolicy : manual;
-    users = identities(config.tenants, process.env, normalize);
+    if (Object.hasOwn(config, 'oidc')) {
+      const { createIdentity } = await import('./identity/oidc.mjs');
+      users = identities(config.tenants, process.env, normalize, config.oidc?.issuer);
+      users.oidc = createIdentity(config.oidc, process.env, users.subjects);
+    } else users = identities(config.tenants, process.env, normalize);
   }
   server(hub, users).listen(port, '127.0.0.1', () =>
     console.log('Modux Integration Hub http://127.0.0.1:' + port),
