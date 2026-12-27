@@ -196,5 +196,70 @@ test('inspect, request and approve a retry in the temporary sandbox', { timeout:
     ['acknowledge', 'retry', undefined, 'pause', undefined, 'pause', undefined, 'resume', undefined],
   );
   assert.match(requests[2][0], /\/approve$/);
+  // A deliberately incomplete snapshot tests display fallbacks outside the core's normal contract.
+  await page.route('**/api/state', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    const marker = '<b data-non-numeric>not a metric</b>';
+    Object.assign(snapshot.integrations[0], { p95Ms: null, pending: marker, errorRate: null });
+    delete snapshot.integrations[1].p95Ms;
+    const original = snapshot.messages[0];
+    const sample = { ...original, integrationId: 'booking-pms', status: 'failed' };
+    snapshot.messages = [
+      { ...sample, id: 'a', operation: 'first', correlationId: 'corr-1', errorCode: 'TIMEOUT' },
+      { ...sample, id: 'b', operation: 'suffix', correlationId: 'corr-10', errorCode: 'TIMEOUT_EXTRA' },
+      {
+        ...sample,
+        id: 'c',
+        operation: 'TIMEOUT',
+        correlationId: '',
+        traceId: 'corr-1',
+        errorCode: '',
+        status: 'delivered',
+        attempt: marker,
+        durationMs: null,
+      },
+      {
+        ...sample,
+        id: 'd',
+        operation: 'other',
+        integrationId: 'crm',
+        correlationId: 'corr-1',
+        errorCode: 'TIMEOUT',
+      },
+    ];
+    const incident = { ...snapshot.incidents[0], integrationId: 'booking-pms' };
+    snapshot.incidents = [
+      { ...incident, id: 'caseA', errorCode: 'TIMEOUT' },
+      { ...incident, id: 'caseB', errorCode: '' },
+    ];
+    await route.fulfill({ json: snapshot });
+  });
+  await connect('viewer');
+  assert.equal(await page.locator('.metrics b').nth(1).innerText(), '—');
+  assert.equal(await page.locator('[data-non-numeric]').count(), 0);
+  await nav('Messages');
+  assert.equal(await page.locator('[data-non-numeric]').count(), 0);
+  assert.equal(await page.locator('td[data-label="Attempt"]').nth(2).innerText(), '—');
+  await click('TIMEOUT');
+  assert.equal(await page.locator('dialog [data-do="related"]').count(), 0);
+  await click('Close');
+  await click('first');
+  await click('Same correlation');
+  const operations = () => page.locator('tbody [data-do="message"]').allTextContents();
+  assert.deepEqual(await operations(), ['first', 'other']);
+  await page.getByLabel('Integration').selectOption('crm');
+  assert.deepEqual(await operations(), ['other']);
+  await click('Correlation ID: corr-1 ×');
+  assert.equal(await page.getByLabel('Integration').inputValue(), 'crm');
+  await nav('Incidents');
+  await click('Unknown');
+  assert.equal(await page.locator('dialog [data-do="affected"]').count(), 0);
+  await click('Close');
+  await click('TIMEOUT');
+  await click('Matching attempts');
+  assert.deepEqual(await operations(), ['first']);
+  await click('Reset');
+  assert.equal((await operations()).length, 4);
   assert.deepEqual(errors, []);
 });

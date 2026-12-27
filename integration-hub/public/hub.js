@@ -4,8 +4,11 @@ const esc = (value) =>
     /[&<>"']/g,
     (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
   );
-const number = (n) => n.toLocaleString('en-US');
-const percent = (n) => (n * 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%';
+const number = (n) => (Number.isFinite(n) ? n.toLocaleString('en-US') : '—');
+const percent = (n) =>
+  Number.isFinite(n) && n >= 0 && n <= 1
+    ? (n * 100).toLocaleString('en-US', { maximumFractionDigits: 2 }) + '%'
+    : '—';
 const time = (date) => esc(date.slice(0, 19).replace('T', ' ') + ' UTC');
 const badge = (status) => `<span class="badge ${esc(status)}">${esc(status)}</span>`;
 const button = (action, label, id = '', style = '') =>
@@ -39,7 +42,8 @@ let section = 'dashboard',
   page = 0,
   query = '',
   status = '',
-  route = '';
+  route = '',
+  exact;
 const byId = (collection, id) => state[collection].find((item) => item.id === id);
 const count = (collection, value) => state[collection].filter((item) => item.status === value).length;
 const latest = (id) => state.messages.filter((m) => m.id === id).sort((a, b) => b.attempt - a.attempt)[0];
@@ -53,6 +57,7 @@ function navigate(next, filter = {}) {
   query = filter.query || '';
   status = filter.status || '';
   route = filter.route || '';
+  exact = filter.exact;
   page = 0;
   $('dialog').close();
   $('title').textContent = sections[next][0];
@@ -62,7 +67,8 @@ function navigate(next, filter = {}) {
     section === 'dashboard'
       ? ''
       : `
-    <input type="search" aria-label="Search" id="search" placeholder="${
+    ${exact ? button('clear-exact', (exact.field === 'correlationId' ? 'Correlation ID: ' : 'Error code: ') + exact.value + ' ×') : ''}
+    <input type="search"  aria-label="Search" id="search" placeholder="${
       section === 'messages'
         ? 'Operation, message, correlation or trace ID'
         : 'Search ' + sections[section][0].toLowerCase()
@@ -171,7 +177,11 @@ function table(title, columns, rows, more = '') {
 
 function dashboard() {
   const integrations = state.integrations;
-  const sum = (key) => integrations.reduce((a, i) => a + i[key], 0);
+  // A partial total would understate traffic or the unresolved backlog.
+  const sum = (key) =>
+    integrations.every((i) => Number.isFinite(i[key]))
+      ? integrations.reduce((a, i) => a + i[key], 0)
+      : undefined;
   const metric = (key, title, n, description, style = '') =>
     `<button class="panel ${style}" data-do="metric" data-id="${key}">${title}<b>${number(n)}</b><small>${description}</small></button>`;
   const priority = ['critical', 'degraded', 'paused', 'healthy', 'idle'];
@@ -210,6 +220,7 @@ function renderContent() {
     (item) =>
       (!status || item.status === status) &&
       (!route || item.integrationId === route) &&
+      (!exact || item[exact.field] === exact.value) &&
       (!query ||
         Object.values(item).some((value) =>
           String(value).toLowerCase().includes(query.trim().toLowerCase()),
@@ -247,7 +258,7 @@ function renderContent() {
         link('message', m.operation, m.id + ':' + m.attempt) + `<small>${esc(m.id)}</small>`,
         link('integration', m.integrationId, m.integrationId),
         badge(m.status) + `<small>${esc(m.errorCode)}</small>`,
-        m.attempt,
+        number(m.attempt),
         number(m.durationMs) + ' ms',
         time(m.occurredAt),
       ]),
@@ -338,7 +349,7 @@ function message(key) {
         ['Message ID', m.id],
         ['Integration', m.integrationId],
         ['Observed', time(m.occurredAt)],
-        ['Attempt', m.attempt],
+        ['Attempt', number(m.attempt)],
         ['Duration', number(m.durationMs) + ' ms'],
         ['Error', m.errorCode],
         ['Correlation ID', m.correlationId],
@@ -347,10 +358,10 @@ function message(key) {
       `<h3>Available attempts</h3>${attempts
         .map(
           (item) =>
-            `<div>${link('message', '#' + item.attempt + ' · ' + item.status + ' · ' + time(item.occurredAt), m.id + ':' + item.attempt)}</div>`,
+            `<div>${link('message', '#' + number(item.attempt) + ' · ' + item.status + ' · ' + time(item.occurredAt), m.id + ':' + item.attempt)}</div>`,
         )
         .join('')}
-    <div class="buttons">${button('related', 'Same correlation', m.correlationId)}
+    <div class="buttons">${m.correlationId ? button('related', 'Same correlation', m.correlationId) : ''}
       ${button('integration', 'Integration', m.integrationId)}
       ${retryable ? controls('retry', m.id, i) : ''}</div>`,
   );
@@ -371,7 +382,7 @@ function incident(id) {
         ['Owner', policy?.owner],
         ['Runbook', policy?.runbook],
       ]) +
-      `<div class="buttons">${button('affected', 'Matching attempts', id)}
+      `<div class="buttons">${i.errorCode && i.integrationId ? button('affected', 'Matching attempts', id) : ''}
     ${i.status === 'open' && state.role === 'operator' ? button('acknowledge', 'Acknowledge', id, 'primary') : ''}</div>`,
   );
 }
@@ -457,6 +468,7 @@ function disconnect() {
   query = '';
   status = '';
   route = '';
+  exact = undefined;
   $('dialog').close();
   for (const id of [
     'content',
@@ -614,10 +626,17 @@ document.addEventListener('click', (event) => {
       return navigate('incidents', { route: id });
     case 'affected': {
       const item = byId('incidents', id);
-      return navigate('messages', { route: item.integrationId, query: item.errorCode });
+      if (!item.errorCode || !item.integrationId) return;
+      return navigate('messages', {
+        route: item.integrationId,
+        exact: { field: 'errorCode', value: item.errorCode },
+      });
     }
     case 'related':
-      return navigate('messages', { query: id });
+      if (!id) return;
+      return navigate('messages', { exact: { field: 'correlationId', value: id } });
+    case 'clear-exact':
+      return navigate(section, { status, query, route });
     case 'refresh':
       return refresh();
     case 'logout':

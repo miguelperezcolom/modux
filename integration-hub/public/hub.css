@@ -270,6 +270,11 @@ header {
   gap: 10px;
   margin-bottom: 18px;
 }
+#filters [data-do='clear-exact'] {
+  color: var(--accent);
+  background: #e0f6ee;
+  overflow-wrap: anywhere;
+}
 #filters input {
   flex: 2 1 270px;
 }

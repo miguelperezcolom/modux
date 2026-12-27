@@ -15,20 +15,23 @@ API, with no build step, external fonts or runtime packages. It requires the Hub
 3. **Overview** shows per-integration metrics. The traffic chart groups available
    attempts into five-minute bins over the last hour. The snapshot can be truncated,
    so the chart may contain fewer observations than the volume counter. Pending
-   counts unresolved messages, including failures.
+   counts unresolved messages, including failures. A dash indicates a missing or
+   invalid metric. Totals also show a dash when a contributing value is missing.
 4. Choose a health status or open **Topology** to follow a source to a target.
    Select an integration ID for its owner, runbook reference, latency objective,
    messages and incidents. Runbook references are plain text.
 5. In **Messages**, filter by status and integration or paste a message, trace or
    correlation ID into Search. Open an operation to compare the available attempts.
-   **Same correlation** narrows the search to that identifier. Timestamps are UTC.
+   **Same correlation** matches that exact correlation ID. The filter appears
+   only if the message has a correlation ID. Remove the filter with **×**. Timestamps are UTC.
    The console displays telemetry metadata. It has no payload editor.
 
 ## Exercise the two-person flow
 
 1. Reconnect as the demo operator. In **Incidents**, open the timeout and
    **Acknowledge** it. Confirmation assigns the incident to your account immediately.
-   **Matching attempts** filters the snapshot by integration and error code.
+   **Matching attempts** filters the snapshot by integration and exact error code.
+   This action requires both fields. Search and status filters further narrow results.
 2. Open a dead booking attempt and choose **Request retry**. Confirm and check
    the requested action under **Approvals**. Only the latest visible failed or dead
    attempt on an active managed integration offers a retry. The server verifies
