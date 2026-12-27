@@ -88,3 +88,19 @@ it('retains the write queue when the IDE cannot save a design', async () => {
   await fs.commit();
   expect(fs.pending()).toBe(0);
 });
+
+it('discards a partial review batch on failure and keeps the previous pending edit', async () => {
+  const { ideFileSystem } = await import('../../host/ide-fs.js');
+  const fs = ideFileSystem(async () => false);
+  await fs.write('item.yaml', 'earlier');
+  await expect(fs.stage(async target => {
+    await target.delete('item.yaml');
+    await target.write('new.yaml', 'partial');
+    throw Error('Cannot serialize');
+  })).rejects.toThrow('Cannot serialize');
+  expect(fs.pending()).toBe(1);
+  expect(await fs.read('item.yaml')).toBe('earlier');
+  expect(await fs.exists('new.yaml')).toBe(false);
+  await fs.stage(async target => { await target.write('new.yaml', 'complete'); });
+  expect(await fs.read('new.yaml')).toBe('complete');
+});

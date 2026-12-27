@@ -203,8 +203,13 @@ export class ModuxArchiIde extends LitElement {
   private readonly commitReview = (plan: Review) => {
     const task = this.chain.then(async () => {
       if (!this.fs) throw Error('Catalog unavailable');
-      this.history.record(this.history.step(this.viewState()), this.store, () => applyReview(this.store, plan));
-      await flush(this.fs, ROOT, this.store);
+      const draft = ModelStore.from(structuredClone(this.store.toData()));
+      applyReview(draft, plan);
+      await this.fs.stage(async target => {
+        await flush(target, ROOT, draft);
+        this.history.record(this.history.step(this.viewState()), this.store, () => applyReview(this.store, plan));
+      });
+      this.store.clearChanges();
       this.refresh();
       this.markDirty();
     });

@@ -18,6 +18,8 @@ export interface Bridge {
 export interface IdeFileSystem extends FileSystem {
   /** Send everything queued so far as a single undoable edit. */
   commit(): Promise<void>;
+  /** Buffer one edit until all its files serialize and the live edit succeeds. */
+  stage(edit: (target: FileSystem) => Promise<void>): Promise<void>;
   /** How many file operations are waiting. */
   pending(): number;
 }
@@ -151,6 +153,24 @@ export function ideFileSystem(bridge: Bridge): IdeFileSystem {
 
     pending() {
       return writes.size + deletes.size;
+    },
+
+    async stage(edit) {
+      const changes = new Map<string, string | null>();
+      await edit({
+        ...this,
+        write: async (path, content) => { changes.set(path, content); },
+        delete: async path => { changes.set(path, null); },
+      });
+      for (const [path, content] of changes) {
+        if (content === null) {
+          writes.delete(path);
+          deletes.add(path);
+        } else {
+          writes.set(path, content);
+          deletes.delete(path);
+        }
+      }
     },
 
     async commit() {
