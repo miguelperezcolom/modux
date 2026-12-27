@@ -489,12 +489,12 @@ export class ModuxArchiIde extends LitElement {
       return html`<div class="banner">${this.error ?? t('hosts.loadingModel')}</div>`;
     }
     return html`
-      ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
         <div class="banner" role="status">Catalog changed on disk.
           ${this.fs?.pending() ? 'Saving local edits can replace changes to the same files.' : this.reloadFailure}
           <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
         </div>` : nothing}
+      ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell
         .model=${this.model}
         .store=${this.store}
