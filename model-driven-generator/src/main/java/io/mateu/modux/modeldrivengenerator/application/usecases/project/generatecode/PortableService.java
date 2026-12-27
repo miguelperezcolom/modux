@@ -143,7 +143,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(field.basicType() && !field.isEnum() && !Boolean.TRUE.equals(field.collection())
                     && !text(field.valueObjectId()) && !text(field.entityId()) && !text(field.modelId()) && !text(field.enumId())
                     && !text(field.systemValue()) && !text(field.referenceAggregateId()) && !text(field.requiredWhen())
-                    && !text(field.visibleWhen()) && !Boolean.TRUE.equals(field.readOnly())
+                    && !text(field.visibleWhen()) && !text(field.computed()) && field.numbering() == null && !Boolean.TRUE.equals(field.readOnly())
                     && Set.of("string", "integer", "bool").contains(String.valueOf(field.type())), id, "unsupported field " + name);
             var expected = "string".equals(field.type().name()) ? "NotBlank" : "NotNull";
             require(input ? present(field.validations()) && field.validations().stream().allMatch(v -> expected.equals(String.valueOf(v.type())))
