@@ -27,6 +27,7 @@ import java.math.BigDecimal;
 <#-- the model's validations, enforced wherever the command comes in: REST (@Valid) and every other
      entry through the use case (@Validated) answer a missing or malformed field before it runs -->
 <#function validations field text>
+<#if (usecase.systemInputs!{})[field.name]??><#return ""></#if>
 <#local kind = inputRequirement(field, text)>
 <#local out = kind?has_content?then(["@jakarta.validation.constraints." + kind], [])>
 <#if field.basicType?? && field.basicType><#local out = out + (field.constraints![])></#if>

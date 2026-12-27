@@ -125,7 +125,8 @@ Each key becomes a unique index in the migration (`ux_warehouse_entity_region_co
 stops two concurrent creates), a finder in the repository port (`findByRegionAndCode(region, code)`)
 and a check in the generated create and edit: repeating a key that another aggregate holds answers
 409 («Warehouse already exists with region north, code W1»). Those with no value in one of its fields
-do not count: two contacts without an e-mail are not a repeated one. A key whose fields are not all
+do not count: two contacts without an e-mail are not a repeated one. A use case that repeats one answers
+409 too («It already exists»). A key whose fields are not all
 plain values of the model is skipped with a warning. A single text field marked `identifier: true`
 is still a natural key of its own (`findBy{Field}`, and use cases load the aggregate by it).
 
@@ -159,7 +160,9 @@ With `optimisticLockingEnabled: true` the aggregate carries a version:
   skips that check (an API caller that does not send it), and a race the database detects is a
   409 too.
 
-Operations load and save the aggregate with its version as well. An event-sourced aggregate does
+Operations load and save the aggregate with its version as well. Set it wherever an operation adds to what it
+read (`paid + input.amount`): without it, of two payments at the same time one is lost, and `modux:validate`
+warns (`lost-update`). An event-sourced aggregate does
 not get one (its event stream orders the changes), nor does a model that already has a field
 called `version`.
 
@@ -253,8 +256,8 @@ transitions:
 
 Guards read the aggregate after the operation ran, so an operation can decide its own outcome
 (*pay* → `PAID` or `PARTIALLY_PAID`). As in invariants, a comparison with an empty side holds. To
-require a value, write `paid is not empty and paid >= total`. A guard outside that language is
-reported when generating and ignored.
+require a value, write `paid is not empty and paid >= total`. A guard outside that language, such
+as one with a sum, stops the generation and is named in the error.
 
 #### States and moves as configuration data
 
@@ -292,6 +295,19 @@ A document that is written freely and then moves on — a draft that is requeste
 published — needs both: set `editable: true`. Its form keeps **Edit**, and with
 `lifecycle.editableStates` the edit is accepted only in those states (a request in review is
 locked). Read-only fields keep their stored value on every edit.
+
+### Born and kept only by its use cases
+
+An invoice is issued by a use case, with its rules and its number, and is never deleted. Say so and
+its screen only lists it, and the generated create and delete refuse any other caller (403):
+
+```yaml
+id: invoice
+creatable: false   # no New: only a use case creates it
+deletable: false   # no Delete
+```
+
+Both are `true` when missing. The use cases that create it with a `CREATE` operation are not affected.
 
 ### Deleting, in the words of the domain
 

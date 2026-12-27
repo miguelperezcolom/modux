@@ -2049,17 +2049,20 @@ public class GenerateCodeUseCase {
                         + "/" + aggregate.name() + "Test.java");
 
         createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName + "/create");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "create-usecase-test.ftl",
+        // its rules refuse empty fields and no values are known that keep them: nothing true to test
+        var ruled = aggregateModel(project, service, boundedContext, aggregate);
+        var testable = ruled.containsKey("samples") || ((List<?>) ruled.get("modeledChecks")).isEmpty();
+        if (testable && !Boolean.FALSE.equals(aggregate.creatable())) createFile(boundedContextDir, project, service, boundedContext, aggregate, "create-usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName
                         + "/create/Create" + aggregate.name() + "UseCaseTest.java");
 
         createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName + "/update");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "update-usecase-test.ftl",
+        if (testable) createFile(boundedContextDir, project, service, boundedContext, aggregate, "update-usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName
                         + "/update/Update" + aggregate.name() + "UseCaseTest.java");
 
         createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName + "/delete");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "delete-usecase-test.ftl",
+        if (!Boolean.FALSE.equals(aggregate.deletable())) createFile(boundedContextDir, project, service, boundedContext, aggregate, "delete-usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + aggregatePackageName
                         + "/delete/Delete" + aggregate.name() + "UseCaseTest.java");
 
@@ -3080,7 +3083,7 @@ public class GenerateCodeUseCase {
                         && !loadedAggregates.contains(at)
                         && ("SaveAggregate".equals(stepType) || isCreate(stepMap.get("operation")))) {
                     var aggregate = repository.findById(step.aggregateId(), AggregateEntity.class).orElse(null);
-                    var creation = aggregateCreation(aggregate, values);
+                    var creation = aggregateCreation(aggregate, "CallAggregateOperation".equals(stepType) ? step.operationId() : null, values);
                     if (creation != null) {
                         stepMap.put("create", creation);
                         creation.put("var", uncapitalize(at));
@@ -3280,9 +3283,29 @@ public class GenerateCodeUseCase {
         }
         map.put("steps", enrichedSteps);
         map.put("needsStreamBridge", needsStreamBridge);
-        map.put("usesCurrentUser", usesCurrentUser);
+        var systemInputs = systemInputsOf(useCase);
+        map.put("systemInputs", systemInputs);
+        map.put("usesCurrentUser", usesCurrentUser || systemInputs.containsValue("currentUser.username()"));
         map.put("usesSequences", usesSequences);
         return map;
+    }
+
+    /** What the system gives a use case's input, by field: who runs it and when are never the caller's to say. */
+    private Map<String, String> systemInputsOf(UseCaseEntity useCase) {
+        var out = new java.util.LinkedHashMap<String, String>();
+        for (var f : fieldsOf(useCase.inputModelId())) {
+            if (f.systemValue() == null) continue;
+            var context = repository.findAllOfType(BoundedContextEntity.class).stream()
+                    .filter(b -> b.useCaseIds() != null && b.useCaseIds().contains(useCase.id())).findFirst();
+            switch (f.systemValue()) {
+                case "CURRENT_USER" -> out.put(f.name(), "currentUser.username()");
+                case "NOW" -> out.put(f.name(), "java.time.LocalDateTime.now()");
+                case "TODAY", "BUSINESS_DATE" -> context.ifPresent(b -> out.put(f.name(), businessDateCall(b, "today")));
+                case "BUSINESS_NOW" -> context.ifPresent(b -> out.put(f.name(), businessDateCall(b, "now")));
+                default -> { } // a change's kind, a number: given by whoever starts it
+            }
+        }
+        return out;
     }
 
     /**
@@ -3432,7 +3455,11 @@ public class GenerateCodeUseCase {
                         .anyMatch(c -> !c.custom() && c.expression() != null && TODAY_WORD.matcher(c.expression()).find())
                 || (a.operations() == null ? List.<OperationEntity>of() : a.operations()).stream()
                         .anyMatch(o -> (o.preconditions() != null && TODAY_WORD.matcher(o.preconditions()).find()) || saysToday(o.steps())));
-        return inRules || triggersOf(boundedContext).anyMatch(ScheduledTriggerEntity::afterBusinessDate) || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
+        var inUseCases = (boundedContext.useCaseIds() == null ? List.<String>of() : boundedContext.useCaseIds()).stream()
+                .flatMap(id -> repository.findById(id, UseCaseEntity.class).stream())
+                .flatMap(uc -> fieldsOf(uc.inputModelId()).stream())
+                .anyMatch(f -> f.systemValue() != null && BUSINESS_DATE_VALUES.contains(f.systemValue()));
+        return inRules || inUseCases || triggersOf(boundedContext).anyMatch(ScheduledTriggerEntity::afterBusinessDate) || aggregates.stream().anyMatch(a -> numbersOf(a).stream().anyMatch(Numbering.Numbered::dated)) || aggregates.stream()
                 .flatMap(a -> a.operations() == null ? java.util.stream.Stream.empty() : a.operations().stream())
                 .map(OperationEntity::inputModelId).filter(java.util.Objects::nonNull)
                 .flatMap(id -> repository.findById(id, ModelEntity.class).stream())
@@ -3732,8 +3759,9 @@ public class GenerateCodeUseCase {
                         java = translated.get();
                         reasons.add(t.description() != null && !t.description().isBlank() ? t.description() : guard);
                     } else {
-                        log.warn("{}: the guard '{}' of {} → {} ({}) is not in the comparison language of invariants; not generated",
-                                aggregate.name(), guard, t.fromState(), t.toState(), operationName);
+                        // without it the transition would always hold: a part payment would settle the invoice
+                        throw new IllegalStateException(aggregate.name() + ": the guard '" + guard + "' of " + t.fromState() + " → " + t.toState()
+                                + " (" + operationName + ") is not in the comparison language of invariants");
                     }
                 }
                 targets.add(Map.of("to", t.toState(), "guardJava", java, "guard", guard.replace("\n", " ")));
@@ -4350,9 +4378,19 @@ public class GenerateCodeUseCase {
      * How a new aggregate is built from what the pipeline has at hand: its factory's arguments, in
      * the order of its model's fields. Null when a field is not at hand (the lifecycle's state field
      * may be: the factory sets it) or is not a plain value (value objects, lists): a hook builds it.
+     * What its CREATE operation sets to a plain number, true or false is how it is born (nothing paid
+     * yet), whatever is at hand; a value it cannot write here is for the hook, never left out.
      */
-    private Map<String, Object> aggregateCreation(AggregateEntity aggregate, List<PipelineValue> values) {
+    private Map<String, Object> aggregateCreation(AggregateEntity aggregate, String operationId, List<PipelineValue> values) {
         if (aggregate == null) return null;
+        var born = new HashMap<String, String>();
+        for (var step : operationId == null ? List.<OperationStepEntity>of() : operationOf(aggregate.id(), operationId).map(OperationEntity::steps).orElse(List.of())) {
+            if (step.type() != UseCaseStepType.SetField) continue;
+            var field = fieldsOf(aggregate.modelId()).stream().filter(f -> f.name().equals(step.fieldName())).findFirst().orElse(null);
+            var literal = field == null ? null : literalOf(field, step.value());
+            if (literal == null) return null;
+            born.put(field.name(), literal);
+        }
         var stateField = aggregate.lifecycle() != null ? aggregate.lifecycle().stateField() : null;
         var args = new java.util.ArrayList<String>();
         for (var f : fieldsOf(aggregate.modelId())) {
@@ -4360,6 +4398,7 @@ public class GenerateCodeUseCase {
             var enumerated = !f.basicType() && !blank(f.enumId()) && f.type() != FieldDataType.array && !Boolean.TRUE.equals(f.collection());
             var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
+            if (born.containsKey(f.name())) expr = born.get(f.name());
             if (f.workedOut() || f.numbered() || expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
@@ -4369,6 +4408,18 @@ public class GenerateCodeUseCase {
         creation.put("var", uncapitalize(aggregate.name()));
         creation.put("args", args);
         return creation;
+    }
+
+    /** A number, true or false as the field keeps it; null when it is anything else. */
+    private static String literalOf(ModelFieldEntity field, String value) {
+        var text = value == null ? "" : value.trim();
+        if (!field.basicType() || field.type() == null) return null;
+        return switch (field.type()) {
+            case bool -> text.matches("true|false") ? text : null;
+            case integer -> text.matches("-?\\d{1,9}") ? String.valueOf(Integer.parseInt(text)) : null;
+            case number, money -> text.matches("-?\\d+(\\.\\d+)?") ? "new java.math.BigDecimal(\"" + text + "\")" : null;
+            default -> null;
+        };
     }
 
     /** What came as text, as the enumeration the aggregate keeps it in; what is not one of its values is refused. */

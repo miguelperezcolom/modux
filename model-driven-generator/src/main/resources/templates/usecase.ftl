@@ -163,9 +163,13 @@ public class ${usecase.className}UseCase {
     @Transactional
 </#if>
 <#assign customSteps = (usecase.steps![])?filter(s -> s.type == "Custom")>
-    public <#if outputModel??>${usecase.className}Result<#else>void</#if> handle(<#if validatedInput>@jakarta.validation.Valid </#if>${usecase.className}Command command) {
+    public <#if outputModel??>${usecase.className}Result<#else>void</#if> handle(<#if validatedInput>@jakarta.validation.Valid </#if>${usecase.className}Command <#if usecase.systemInputs?has_content>given<#else>command</#if>) {
 <#if usecase.guardedVersion??>
-        batonCommands.require("${jstr(usecase.id)}", "${jstr(usecase.guardedVersion)}", command);
+        batonCommands.require("${jstr(usecase.id)}", "${jstr(usecase.guardedVersion)}", <#if usecase.systemInputs?has_content>given<#else>command</#if>);
+</#if>
+<#if usecase.systemInputs?has_content>
+        // who runs it and when: the system's to say, whatever the caller sent
+        var command = new ${usecase.className}Command(<#list inputModel.fields as field><#if usecase.systemInputs[field.name]??>${usecase.systemInputs[field.name]}<#else>given.<#if field.basicType!false>${field.name}<#elseif (field.type!"") == "array" || (field.holds!false) || (field.enumId?has_content)>${field.name}<#else>${field.name}Id</#if>()</#if><#sep>, </#sep></#list>);
 </#if>
 <#if outputModel??>
         ${usecase.className}Result result = null;

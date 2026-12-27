@@ -52,9 +52,17 @@ public class BusinessRuleExceptionHandler {
                 "It was changed by someone else while you were editing it: reload it");
     }
 
-    /** A unique key repeated by two concurrent saves: the database's index says no. */
-    @ExceptionHandler(org.springframework.dao.DuplicateKeyException.class)
-    public ProblemDetail duplicate(org.springframework.dao.DuplicateKeyException e) {
-        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "It already exists");
+    /** What the database refuses: a repeated unique key is a conflict; for the rest, its SQL stays in the log. */
+    @ExceptionHandler(org.springframework.dao.DataIntegrityViolationException.class)
+    public ProblemDetail refused(org.springframework.dao.DataIntegrityViolationException e) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            // JPA reports a repeated key without saying so: only the SQL state tells it
+            if (cause instanceof org.springframework.dao.DuplicateKeyException
+                    || cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
+                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "It already exists");
+            }
+        }
+        org.slf4j.LoggerFactory.getLogger(BusinessRuleExceptionHandler.class).error("The database refused the change", e);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "It could not be saved");
     }
 }

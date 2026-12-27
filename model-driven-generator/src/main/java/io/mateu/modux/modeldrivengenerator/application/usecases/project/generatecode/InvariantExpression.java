@@ -261,6 +261,12 @@ public final class InvariantExpression {
             var b = value(right, type);
             if (List.of("==", "=", "!=", "<>").contains(op)) {
                 var eq = "java.util.Objects.equals(" + a + ", " + b + ")";
+                // 100 and 100.00 are the same amount, and not equal to BigDecimal.equals
+                if ("decimal".equals(type)) {
+                    var both = a + ".compareTo(" + b + ") == 0";
+                    eq = left.literal() ? "(" + b + " != null && " + both + ")" : right.literal() ? "(" + a + " != null && " + both + ")"
+                            : "(" + a + " == null ? " + b + " == null : " + b + " != null && " + both + ")";
+                }
                 return bool(op.equals("==") || op.equals("=") ? eq : "!" + eq);
             }
             if (type.equals("bool") || type.startsWith("enum:")) throw new IllegalArgumentException("no order");

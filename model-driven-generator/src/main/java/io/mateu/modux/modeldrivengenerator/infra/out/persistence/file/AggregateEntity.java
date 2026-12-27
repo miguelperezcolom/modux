@@ -54,7 +54,11 @@ public record AggregateEntity(
         /** With locally managed permissions, what each thing done with its rows asks for. */
         CrudPermissionsEntity permissions,
         /** What the screen says and asks before it deletes a row; none = Mateu's own Delete. */
-        DeletionEntity deletion
+        DeletionEntity deletion,
+        /** False: it is born only in the use cases that create it, never typed on its screen; null = true. */
+        Boolean creatable,
+        /** False: nobody deletes it, neither on its screen nor through its delete use case; null = true. */
+        Boolean deletable
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-permissions callers). */
@@ -66,7 +70,7 @@ public record AggregateEntity(
             description, Boolean editable, List<List<String>> uniqueKeys) {
         this(id, name, modelId, persistenceType, idType, tableName, tableSchema, optimisticLockingEnabled,
                 eventSourcingEnabled, snapshotFrequency, operations, invariants, valueObjectIds, lifecycle, audited,
-                decisionIds, title, projectId, dataAccess, description, editable, uniqueKeys, null, null);
+                decisionIds, title, projectId, dataAccess, description, editable, uniqueKeys, null, null, null, null);
     }
 
     /** Backward-compatible constructor (pre-uniqueKeys callers). */
