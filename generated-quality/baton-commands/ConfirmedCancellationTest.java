@@ -231,4 +231,81 @@ class ConfirmedCancellationTest {
             SecurityContextHolder.clearContext();
         }
     }
+
+    private static org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder proposal(String body, String... keys) {
+        var request = post(URL + "/proposals").contentType(MediaType.APPLICATION_JSON).content(body);
+        for (String key : keys) request.header("Idempotency-Key", key);
+        return request;
+    }
+
+    private static String reviewOf(org.springframework.test.web.servlet.MockMvc mvc, String... keys) throws Exception {
+        return new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(proposal(BODY, keys))
+                .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString()).get("reviewPath").asText();
+    }
+
+    @Test
+    void aRepeatedProposalKeepsOneReviewAndNeverReopensADecision() throws Exception {
+        boolean independent = "independent".equals(System.getProperty("review.mode"));
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsReviewController.class))
+                    .setControllerAdvice(new BusinessRuleExceptionHandler()).build();
+            var db = context.getBean(JdbcTemplate.class);
+            for (String[] keys : new String[][]{{}, {KEY}}) {
+                signIn("alice", "STAFF");
+                // two copies at once, and another after a lost answer
+                var start = new java.util.concurrent.CountDownLatch(1);
+                try (var both = java.util.concurrent.Executors.newFixedThreadPool(2)) {
+                    var copy = (java.util.concurrent.Callable<String>) () -> {
+                        signIn("alice", "STAFF");
+                        start.await();
+                        try { return reviewOf(mvc, keys); } finally { SecurityContextHolder.clearContext(); }
+                    };
+                    var first = both.submit(copy);
+                    var second = both.submit(copy);
+                    start.countDown();
+                    assertThat(first.get()).isEqualTo(second.get());
+                }
+                var expires = db.queryForObject("select expires_at from modux_command_review where decision='pending'", java.sql.Timestamp.class);
+                var path = reviewOf(mvc, keys);
+                assertThat(db.queryForObject("select expires_at from modux_command_review where decision='pending'", java.sql.Timestamp.class))
+                        .isEqualTo(expires);
+
+                if (keys.length == 1) {
+                    mvc.perform(proposal("{\"orderId\":\"ticket-7\",\"quantity\":3}", keys)).andExpect(status().isForbidden());
+                    db.update("update bookings set version=version+1");
+                    mvc.perform(proposal(BODY, keys)).andExpect(status().isConflict());
+                    db.update("update bookings set version=version-1");
+                    mvc.perform(proposal(BODY, "short")).andExpect(status().isBadRequest());
+                    mvc.perform(proposal(BODY, KEY, KEY)).andExpect(status().isBadRequest());
+                }
+                signIn("alice", "VIEWER");
+                org.assertj.core.api.Assertions.assertThatThrownBy(() -> mvc.perform(proposal(BODY, keys)))
+                        .hasRootCauseInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+
+                var session = new MockHttpSession();
+                signIn(independent ? "claire" : "alice", "STAFF", "MANAGER");
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path).session(session)
+                        .requestAttr(CsrfToken.class.getName(), new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "test"))).andExpect(status().isOk());
+                mvc.perform(post(path).session(session).param("decision", "reject")).andExpect(status().isOk());
+                signIn("alice", "STAFF");
+                if (keys.length == 1) mvc.perform(proposal(BODY, keys)).andExpect(status().isGone());
+                else assertThat(reviewOf(mvc)).isNotEqualTo(path);
+                db.update("update modux_command_review set expires_at=current_timestamp where decision='pending'");
+                context.getBean(BatonReview.class).expire();
+            }
+            // an expired one is not extended: without a key it is a new request, with one the key is spent
+            var unused = UUID.randomUUID().toString();
+            var expired = reviewOf(mvc, unused);
+            db.update("update modux_command_review set expires_at=current_timestamp where decision='pending'");
+            mvc.perform(proposal(BODY, unused)).andExpect(status().isGone());
+            assertThat(reviewOf(mvc)).isNotEqualTo(expired);
+            // a key belongs to one person
+            if (!independent) {
+                var mine = reviewOf(mvc, "shared-key-0123456789");
+                signIn("bob", "STAFF");
+                assertThat(reviewOf(mvc, "shared-key-0123456789")).isNotEqualTo(mine);
+            }
+            assertThat(db.queryForObject("select seats from bookings", Integer.class)).isEqualTo(8);
+        } finally { SecurityContextHolder.clearContext(); }
+    }
 }
