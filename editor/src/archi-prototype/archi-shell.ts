@@ -1910,6 +1910,7 @@ export class ArchiShell extends LitElement {
             this.cmd({ kind: 'set-use-case-contract', id, [key]: modelId });
             this.select(modelId);
           }}>${t('archi.useCase.create')}</button>`}</span>`;
+    const aiOperation = this.store?.get('useCases', id)?.aiOperationType;
     const steps = uc.steps ?? [];
     // the default step name is model content: it is persisted, so it is not translated
     return html`${pick('inputModelId', uc.inputModelId, 'in', t('archi.useCase.input'))}${pick('outputModelId', uc.outputModelId, 'out', t('archi.useCase.result'))}
@@ -1917,6 +1918,13 @@ export class ArchiShell extends LitElement {
       <label class="check"><input type="checkbox" data-expose="ui" .checked=${uc.exposedAsUi === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsUi: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.screenHint')}</label>
       <label>REST</label>
       <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
+      ${this.store ? html`<label for="ai-operation">${t('archi.agentReview.operation')}</label>
+        <select id="ai-operation" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id,
+          aiOperationType: (e.target as HTMLSelectElement).value || null })}>
+          <option value="" ?selected=${aiOperation !== 'QUERY' && aiOperation !== 'COMMAND'}>${t('archi.agentReview.unknown')}</option>
+          <option value="QUERY" ?selected=${aiOperation === 'QUERY'}>QUERY</option>
+          <option value="COMMAND" ?selected=${aiOperation === 'COMMAND'}>COMMAND</option>
+        </select>` : nothing}
       ${this.store ? accessEditor(this.store, id, command => this.cmd(command)) : nothing}
       <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
       ${steps.map((st, i) => html`<div class="rowx step">

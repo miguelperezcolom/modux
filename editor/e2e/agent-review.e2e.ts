@@ -6,7 +6,8 @@ beforeAll(async () => { browsing = await Browsing.start(); });
 afterAll(async () => { await browsing?.stop(); });
 
 it('reviews declared tools, nested data, delegated agents and RAG sources before opening a use case', async () => {
-  const { page, errors } = await browsing.open({ width: 1440, height: 900 });
+  const editor = await browsing.open({ width: 1440, height: 900 });
+  const { page, errors } = editor;
   await page.evaluate(() => {
     localStorage.setItem('archi-harness-catalog', JSON.stringify({
       'aiAgents/orders.yaml': 'id: orders\nname: Order assistant\nallowedUseCaseIds: [look]\ndelegateAgentIds: [support]\nsystemPrompt: private-marker\n',
@@ -41,6 +42,23 @@ it('reviews declared tools, nested data, delegated agents and RAG sources before
   await dialog.waitFor({ state: 'hidden' });
   await page.locator('modux-all-fields').waitFor();
   expect(await page.locator('modux-all-fields').evaluate(el => (el as HTMLElement & { elementId: string }).elementId)).toBe('change');
+  await page.locator('archi-shell .props').getByRole('button', { name: 'Main', exact: true }).click();
+  const operation = page.getByLabel('AI operation type');
+  expect(await operation.inputValue()).toBe('');
+  await operation.selectOption('COMMAND');
+  const persisted = async () => (await editor.system()).useCases.find(uc => uc.id === 'change');
+  expect(await persisted()).toMatchObject({ aiOperationType: 'COMMAND', publicAccess: true });
+  await page.reload();
+  await page.locator('archi-shell .tree .row[data-id="change"]').click();
+  expect(await operation.inputValue()).toBe('COMMAND');
+  await operation.selectOption('QUERY');
+  expect((await persisted())?.aiOperationType).toBe('QUERY');
+  await page.getByRole('button', { name: 'AI agent review' }).click();
+  await dialog.getByLabel('AI agent', { exact: true }).selectOption('support');
+  expect(await delegate.textContent()).toContain('QUERY');
+  await dialog.getByRole('button', { name: 'Close' }).click();
+  await operation.selectOption('');
+  expect(await persisted()).not.toHaveProperty('aiOperationType');
   expect(errors).toEqual([]);
   await page.close();
 });

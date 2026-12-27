@@ -14,6 +14,10 @@ Before publishing an agent, review what it can ask for and what may come back. F
 5. Follow the workflow and step names to see where the agent runs. Each reachable delegate has its own section, including its own tools. A shared delegate appears once, even in a cycle. Delegation does not establish an authorization grant.
 6. Select a linked name to close the review and open **All fields** for that element. Use the existing [agent connections](/manual/ai-agents/) to change the model, then reopen the review. The panel reads the in-memory model, including unsaved edits.
 
+## Set the operation type
+
+Select a use case and open **Main → AI operation type**. Choose **QUERY** for a read-only operation or **COMMAND** for an action with side effects. Choose **Unknown** to remove the declaration. Save and reopen the review to confirm the value. Changing this field leaves the agent's tool selection, exposure flags and access rules unchanged. Use a generator that supports `aiOperationType` before saving a classified operation.
+
 ## Read the data paths
 
 The input, result and structured answer sections show field paths marked `PII` or `SENSITIVE`. For example, `buyers[].contact.phone` identifies a nested field in a collection. The review follows model references, mixins, entities and value objects with a declared model. It flags unresolved and recursive paths as **Unknown** and bounds each traversal to keep the editor responsive.
