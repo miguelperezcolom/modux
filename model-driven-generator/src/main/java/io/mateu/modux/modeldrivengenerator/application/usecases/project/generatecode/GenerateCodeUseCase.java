@@ -5527,15 +5527,37 @@ public class GenerateCodeUseCase {
         map.putAll(fromJson(toJson(saga)));
 
         var enrichedSteps = new java.util.ArrayList<>();
+        var compensators = new java.util.HashSet<String>();
         if (saga.steps() != null) {
+            var byId = new HashMap<String, SagaStepEntity>();
+            for (var step : saga.steps()) {
+                if (byId.put(step.id(), step) != null) {
+                    throw new IllegalArgumentException("Duplicate step " + step.id() + " in saga " + saga.id());
+                }
+            }
+            for (var step : saga.steps()) {
+                var target = step.compensatingStepId();
+                if (target == null || target.isBlank()) continue;
+                var undo = byId.get(target);
+                if (undo == null || (undo.compensatingStepId() != null && !undo.compensatingStepId().isBlank())) {
+                    throw new IllegalArgumentException("Invalid compensation " + target + " for step " + step.id()
+                            + " in saga " + saga.id() + ". Expected a dedicated compensation step.");
+                }
+                // shared by two steps it would run once per step: a payment refunded twice
+                if (!compensators.add(target)) {
+                    throw new IllegalArgumentException("Compensation " + target + " of step " + step.id() + " in saga " + saga.id()
+                            + " already undoes another step. Give each step its own.");
+                }
+            }
             for (var step : saga.steps()) {
                 var stepMap = enrichStep(step.id(), step.name(),
                         step.type() != null ? step.type().name() : "Custom",
                         step.aggregateId(), step.operationId(),
                         step.gatewayId(), step.gatewayOperationId(),
                         step.domainEventId(), step.useCaseId(), step.modelMappingId());
-                if (step.compensatingStepId() != null) {
-                    stepMap.put("compensatingStepId", step.compensatingStepId());
+                stepMap.put("compensator", compensators.contains(step.id()));
+                if (step.compensatingStepId() != null && !step.compensatingStepId().isBlank()) {
+                    stepMap.put("undoName", byId.get(step.compensatingStepId()).name());
                 }
                 if (step.maxSuccessfulExecutions() != null) {
                     stepMap.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
@@ -5544,6 +5566,7 @@ public class GenerateCodeUseCase {
             }
         }
         map.put("steps", enrichedSteps);
+        map.put("hasCompensation", !compensators.isEmpty());
         return map;
     }
 
