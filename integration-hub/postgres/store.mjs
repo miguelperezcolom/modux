@@ -1,3 +1,4 @@
+import { submissions } from './ingest.mjs';
 import { randomUUID } from 'node:crypto';
 import { retentionPlan } from '../retention.mjs';
 import { readFileSync } from 'node:fs';
@@ -67,7 +68,8 @@ export async function openPostgres({
   };
   const pool = new Pool(settings);
   const probe = new Pool({ ...settings, max: 1, query_timeout: Math.min(2000, queryTimeout) });
-  const close = () => Promise.all([probe.end(), pool.end()]);
+  let closed;
+  const close = () => (closed ??= Promise.all([probe.end(), pool.end()]));
   for (const connections of [pool, probe])
     connections.on('error', () => console.error('Hub database connection lost'));
   async function transaction(fn, connections = pool) {
@@ -156,14 +158,17 @@ export async function openPostgres({
       throw new Problem(503, 'Hub unavailable');
     }
   }
+  async function drive(client, flow) {
+    let step = flow.next();
+    while (!step.done) step = flow.next(await execute(client, step.value));
+    return step.value;
+  }
   const hub = operations((method, args) =>
-    scoped(args[0].tenant, method === 'state', async (client, now) => {
-      const flow = transactions(now)[method](...args);
-      let step = flow.next();
-      while (!step.done) step = flow.next(await execute(client, step.value));
-      return step.value;
-    }),
+    scoped(args[0].tenant, method === 'state', (client, now) =>
+      drive(client, transactions(now)[method](...args)),
+    ),
   );
+  const { ingest, stop } = submissions(scoped, drive);
   function compact(policy) {
     const { tenant, apply, limit } = retentionPlan(policy);
     return scoped(tenant, !apply, async (client, now) => {
@@ -206,5 +211,14 @@ export async function openPostgres({
       return summary;
     });
   }
-  return { ...hub, ready, compact, close };
+  return {
+    ...hub,
+    ingest,
+    ready,
+    compact,
+    close: async () => {
+      await stop();
+      await close();
+    },
+  };
 }

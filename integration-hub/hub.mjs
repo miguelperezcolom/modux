@@ -51,6 +51,21 @@ function validate(e, nowMs) {
   );
 }
 
+export function prepareEvent(p, input, nowMs) {
+  allowed(p, 'agent');
+  validate(input, nowMs);
+  const t = p.tenant,
+    g = p.integrationId;
+  check(input.integrationId === g, 403, 'Wrong integration');
+  const e = Object.fromEntries(
+    Object.keys(input)
+      .sort()
+      .map((k) => [k, input[k]]),
+  );
+  const data = JSON.stringify(e);
+  return { t, g, e, data, at: new Date(e.occurredAt).toISOString() };
+}
+
 // Once the full observation expires, keep the same retry contract for its canonical JSON.
 export const fingerprint = (data) => createHash('sha256').update(data).digest('hex');
 
@@ -145,17 +160,7 @@ export function transactions(nowMs) {
     return visible(a);
   }
   function* ingest(p, input) {
-    allowed(p, 'agent');
-    validate(input, nowMs);
-    const t = p.tenant,
-      g = p.integrationId;
-    check(input.integrationId === g, 403, 'Wrong integration');
-    const e = Object.fromEntries(
-      Object.keys(input)
-        .sort()
-        .map((k) => [k, input[k]]),
-    );
-    const data = JSON.stringify(e);
+    const { t, g, e, data, at } = prepareEvent(p, input, nowMs);
     const existing = yield one(
       'SELECT data FROM events WHERE tenant=? AND id=? AND attempt=?',
       t,
@@ -194,34 +199,18 @@ export function transactions(nowMs) {
       e.id,
       e.attempt,
       g,
-      new Date(e.occurredAt).toISOString(),
+      at,
       data,
     );
     // Keep an active fault separate from the immutable observation. For managed
     // messages a pending attempt does not provide evidence of a successful delivery.
     const observation = !p.managed.includes(g);
-    const at = new Date(e.occurredAt).toISOString();
+
     let fault =
       e.status === 'pending'
         ? (yield one('SELECT errorCode FROM latest WHERE tenant=? AND id=?', t, e.id))?.errorCode || ''
         : e.errorCode;
-    if (observation && e.status === 'delivered') {
-      yield run(
-        'INSERT INTO recovery VALUES(?,?,?,?) ON CONFLICT(tenant,integrationId,operation) DO UPDATE SET watermark=excluded.watermark WHERE recovery.watermark < excluded.watermark',
-        t,
-        g,
-        e.operation,
-        at,
-      );
-      yield run(
-        `UPDATE latest SET errorCode='' WHERE tenant=? AND integrationId=? AND errorCode!=''
-        AND (data ->> 'operation')=? AND (SELECT occurredAt FROM events e WHERE e.tenant=latest.tenant AND e.id=latest.id ORDER BY attempt DESC LIMIT 1)<=?`,
-        t,
-        g,
-        e.operation,
-        at,
-      );
-    }
+    if (observation && e.status === 'delivered') yield* recover(t, g, e.operation, at);
     if (observation && fault) {
       const recovery = yield one(
         'SELECT watermark FROM recovery WHERE tenant=? AND integrationId=? AND operation=?',
@@ -249,13 +238,33 @@ export function transactions(nowMs) {
         fault,
         new Date(nowMs).toISOString(),
       );
+    yield* resolveIncidents(t, g);
+    return { duplicate: false };
+  }
+  function* recover(t, g, operation, at) {
+    yield run(
+      'INSERT INTO recovery VALUES(?,?,?,?) ON CONFLICT(tenant,integrationId,operation) DO UPDATE SET watermark=excluded.watermark WHERE recovery.watermark < excluded.watermark',
+      t,
+      g,
+      operation,
+      at,
+    );
+    yield run(
+      `UPDATE latest SET errorCode='' WHERE tenant=? AND integrationId=? AND errorCode!=''
+        AND (data ->> 'operation')=? AND (SELECT occurredAt FROM events e WHERE e.tenant=latest.tenant AND e.id=latest.id ORDER BY attempt DESC LIMIT 1)<=?`,
+      t,
+      g,
+      operation,
+      at,
+    );
+  }
+  function* resolveIncidents(t, g) {
     yield run(
       `UPDATE incidents SET status='resolved' WHERE tenant=? AND integrationId=? AND status!='resolved'
        AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.tenant=incidents.tenant AND l.integrationId=incidents.integrationId AND l.errorCode!='' AND l.errorCode=incidents.errorCode)`,
       t,
       g,
     );
-    return { duplicate: false };
   }
   function* current(t, a) {
     if (a.type === 'retry') {
@@ -490,5 +499,5 @@ export function transactions(nowMs) {
     );
     return { tenant: t, role, actor, now, integrations, messages, incidents, actions, audit };
   }
-  return { state, ingest, request, decide, claim, finish };
+  return { state, ingest, request, decide, claim, finish, recover, resolveIncidents };
 }
