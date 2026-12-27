@@ -29,6 +29,8 @@ class ViewDocumentCheckerTest {
         writeView("views/gone.modux-view.yaml", "viewId: view-borrada\nkind: aggregates\n");
         writeView("views/nameless.modux-view.yaml", "kind: context-map\n");
         writeView("views/broken.modux-view.yaml", "viewId: [oops\n");
+        // The plugin's own documents say what they show: nothing in the catalog to miss.
+        writeView("views/own.modux-view.yaml", "viewId: view-propia\nmemberIds: [agg-reserva]\n");
         // Pruned trees must not be walked: a dangling document under node_modules is ignored.
         writeView("node_modules/pkg/stale.modux-view.yaml", "viewId: view-borrada\n");
         // A plain yaml is not a view document.

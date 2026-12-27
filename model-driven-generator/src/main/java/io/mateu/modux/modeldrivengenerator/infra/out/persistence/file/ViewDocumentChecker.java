@@ -35,8 +35,11 @@ public final class ViewDocumentChecker {
 
     private ViewDocumentChecker() {}
 
-    /** Just the field this check reads; every other field of the document is ignored. */
-    public record ViewDoc(String viewId) {}
+    /**
+     * What this check reads; every other field of the document is ignored. A document with
+     * {@code memberIds} is the whole view (what the plugin writes): it needs none in the catalog.
+     */
+    public record ViewDoc(String viewId, List<String> memberIds) {}
 
     /**
      * Every view document under {@code repoRoot} whose {@code viewId} is not among the catalog's
@@ -60,16 +63,17 @@ public final class ViewDocumentChecker {
             public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) {
                 if (!file.getFileName().toString().endsWith(SUFFIX)) return FileVisitResult.CONTINUE;
                 var where = repoRoot.relativize(file).toString();
-                String viewId;
+                ViewDoc view;
                 try {
-                    viewId = reader.readValue(file.toFile(), ViewDoc.class).viewId();
+                    view = reader.readValue(file.toFile(), ViewDoc.class);
                 } catch (IOException e) {
                     violations.add(new Violation("ViewDocument", where, "(file)", "illegible: " + e.getMessage()));
                     return FileVisitResult.CONTINUE;
                 }
+                var viewId = view.viewId();
                 if (viewId == null || viewId.isBlank()) {
                     violations.add(new Violation("ViewDocument", where, "viewId", "(sin viewId)"));
-                } else if (!catalogViewIds.contains(viewId)) {
+                } else if (view.memberIds() == null && !catalogViewIds.contains(viewId)) {
                     violations.add(new Violation("ViewDocument", where, "viewId", viewId));
                 }
                 return FileVisitResult.CONTINUE;
