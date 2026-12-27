@@ -14,6 +14,8 @@ import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import { viewImage } from '../view-image.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './all-fields.js';
+import './walkthrough-panel.js';
+import { walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
 import type { ViewDocument } from '../host/ide-fs.js';
@@ -2001,6 +2003,8 @@ export class ArchiShell extends LitElement {
       <label>${catalogKindLabel(entry.kind)}</label><div class="ro">${entry.label}</div>
       <label></label><div class="hintx">${t('archi.diagram.derived')}</div></div>`;
     if (entry) {
+      const flow = entry.kind === 'process' ? m.processes?.find(x => x.id === id)
+        : entry.kind === 'workflow' ? m.workflows?.find(x => x.id === id) : undefined;
       const setContext = (e: Event) => this.emit('modux-command', { command: {
         kind: 'set-element-context', type: entry.contextType, id: entry.id,
         boundedContextId: (e.target as HTMLSelectElement).value || undefined } });
@@ -2024,6 +2028,8 @@ export class ArchiShell extends LitElement {
         ${entry.kind === 'deployment' ? html`<label>${t('archi.props.port')}</label>
           <input type="number" min="1" max="65535" placeholder="8080" .value=${String(m.services?.find((x) => x.id === entry.id)?.port ?? '')}
             @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
+        ${flow && this.store ? html`<modux-walkthrough .story=${walkthrough(flow, this.store)}
+          .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
         ${specificProps(this.propsHost(), entry.kind, entry.id)}
         ${entry.kind === 'person' ? html`<label>${t('archi.actor.login')}</label>
           <label class="check"><input type="checkbox" data-anonymous .checked=${this.model?.actors?.find((a) => a.id === entry.id)?.anonymous === true} @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'roles', id: entry.id, path: ['anonymous'], value: (e.target as HTMLInputElement).checked ? true : undefined })} /> ${t('archi.actor.anonymous')}</label>` : nothing}
