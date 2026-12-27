@@ -107,6 +107,67 @@ class TranslationGenerationTest {
     }
 
     @Test
+    void binary_redeliveries_use_content_after_rollback_and_across_retries(@TempDir Path out) throws Exception {
+        var classes = compile(out);
+        var inbox = new Inbox(classes, file(out, "V1__baseline.sql"));
+        var message = classes.loadClass("org.springframework.messaging.Message");
+        var type = inbox.inbox.getClass();
+        var key = type.getMethod("dedupKey", message);
+        var delivery = classes.loadClass("fixture.Delivery").getConstructor(Object.class, Map.class);
+        // The binder materializes a fresh byte array on every retry. These two bytes are
+        // invalid UTF-8 individually and must remain distinct rather than becoming U+FFFD.
+        var first = new byte[]{(byte) 0x80};
+        var other = new byte[]{(byte) 0x81};
+        var initial = delivery.newInstance(first, Map.of());
+        var retry = delivery.newInstance(first.clone(), Map.of());
+        var second = delivery.newInstance(other, Map.of());
+        var id = (String) key.invoke(null, initial);
+        var retryId = (String) key.invoke(null, retry);
+        assertThat(retryId).isEqualTo(id);
+        assertThat(key.invoke(null, second)).isNotEqualTo(id);
+
+        inbox.fails = true;
+        assertThatThrownBy(() -> inbox.once(id, "failed")).isInstanceOf(IllegalStateException.class);
+        assertThat(inbox.effects()).isZero();
+        inbox.fails = false;
+        inbox.atOnce(12, i -> inbox.once(i % 2 == 0 ? id : retryId, "retried"));
+        assertThat(inbox.effects()).isOne();
+
+        var coordinates = Map.of("kafka_receivedTopic", "orders", "kafka_receivedPartition", 1, "kafka_offset", 42L);
+        var record = delivery.newInstance(first.clone(), coordinates);
+        assertThat(key.invoke(null, record)).isEqualTo(type.getMethod("hashOf", String.class).invoke(null, "orders:1:42"));
+        assertThat(key.invoke(null, record)).isNotEqualTo(id);
+    }
+
+    @Test
+    void event_header_bytes_follow_the_event_across_offsets_and_match_text_ids(@TempDir Path out) throws Exception {
+        var classes = compile(out);
+        var inbox = new Inbox(classes, file(out, "V1__baseline.sql"));
+        assertThat(file(out, "EntradasDelAlmacenSubscription.java")).contains("Inbox.dedupKey(message, said)");
+        var message = classes.loadClass("org.springframework.messaging.Message");
+        var type = inbox.inbox.getClass();
+        var key = type.getMethod("dedupKey", message, Object.class);
+        var delivery = classes.loadClass("fixture.Delivery").getConstructor(Object.class, Map.class);
+        var first = delivery.newInstance("order", Map.of(
+                "kafka_receivedTopic", "orders", "kafka_receivedPartitionId", 1, "kafka_offset", 42L));
+        var again = delivery.newInstance("order", Map.of(
+                "kafka_receivedTopic", "orders", "kafka_receivedPartitionId", 1, "kafka_offset", 43L));
+        var bytes = "receipt-42".getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var header = (String) key.invoke(null, first, bytes);
+        var repeated = (String) key.invoke(null, again, bytes.clone());
+        var text = (String) key.invoke(null, again, "receipt-42");
+        assertThat(header).isEqualTo(repeated).isEqualTo(text)
+                .isEqualTo(type.getMethod("hashOf", String.class).invoke(null, "id:receipt-42"));
+        assertThat(key.invoke(null, first, null)).isNotEqualTo(key.invoke(null, again, null));
+        inbox.once(header, "initial");
+        inbox.once(repeated, "duplicate");
+        inbox.once(text, "also duplicate");
+        inbox.once((String) key.invoke(null, again, "receipt-43"), "different event");
+        assertThat(inbox.done).containsExactly("initial", "different event");
+        assertThat(inbox.effects()).isEqualTo(2);
+    }
+
+    @Test
     void what_comes_early_waits_for_what_is_missing(@TempDir Path out) throws Exception {
         var inbox = new Inbox(compile(out), file(out, "V1__baseline.sql"));
         inbox.inOrder(1L, 20, "k", 3);
@@ -320,12 +381,13 @@ class TranslationGenerationTest {
         // the two things of the generated project's own dependencies they name
         args.add(stub(out, "io.mateu.uidl", "public class UserFacingException extends RuntimeException { public UserFacingException(String m) { super(m); } }"));
         args.add(stub(out, "org.springframework.messaging", "public interface Message<T> { T getPayload(); java.util.Map<String, Object> getHeaders(); }"));
+        args.add(stub(out, "fixture", "public record Delivery(Object getPayload, java.util.Map<String, Object> getHeaders) implements org.springframework.messaging.Message<Object> {}"));
         assertThat(ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new))).isZero();
         return new URLClassLoader(new URL[]{classes.toUri().toURL()}, getClass().getClassLoader());
     }
 
     private static String stub(Path out, String pack, String code) throws Exception {
-        var name = code.replaceAll("^public (class|interface) (\\w+).*", "$2");
+        var name = code.replaceAll("^public (class|interface|record) (\\w+).*", "$2");
         return Files.writeString(Files.createDirectories(out.resolve("stubs/" + pack)).resolve(name + ".java"), "package " + pack + "; " + code).toString();
     }
 
