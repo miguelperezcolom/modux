@@ -120,6 +120,9 @@ To go back, remove `authorization` and generate again. Keep `permissions.lock`.
 
 ## What it does not do yet
 
+- **Services in other languages** (a portable `targetProfile`) do not read the permission catalog. Two of
+  them, `python-fastapi` and `typescript-fastify`, understand the same tokens with a rule written in
+  `allowedScopes`; generation refuses a `permissionId` there. Keep them in a project of their own.
 - **gRPC, SOAP, MCP and workflows** do not go through the gateway that checks permissions.
   Validation refuses them in this mode.
 - **A service calling another** has no identity of its own to do it with: it gets a 401. Work the
