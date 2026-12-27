@@ -153,7 +153,8 @@ record. See [Change Management](/manual/change-management/).
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
 | `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
 | `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
-| `fail` | `modux.changes.fail` | `true` | `false`: only tell |
+| `fail` | `modux.changes.fail` | `true` | Report only when false. Releases always enforce the configured checks. |
+| `strict` | `modux.changes.strict` | `false` | Require migration, deployment, rollback and verification evidence on each approved breaking or data-default change. See [Change Management](/manual/change-management/). |
 
 ## Goal: `deploy`
 
