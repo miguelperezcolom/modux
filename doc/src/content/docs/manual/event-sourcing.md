@@ -94,3 +94,68 @@ holds a duplicate. Look for them before upgrading:
 SELECT aggregate_id, sequence_number, count(*) FROM account_event
 GROUP BY aggregate_id, sequence_number HAVING count(*) > 1;
 ```
+
+## Protect event history
+
+Spring Boot generators include a protection component for each event-sourced aggregate.
+Use it for event payloads, the saved-state fallback written **inside the event log**, and
+the actor who made the change. The live JPA table used for filtering, access checks and
+CRUD remains a separate copy. Secure its database, replicas, backups and exports
+independently. Review the [other copies of personal data](/manual/data-protection/)
+before enabling replay or state publication.
+
+### Configure a deployment
+
+New deployments can enable protection from the first write. Supply these Spring properties
+from deployment configuration, including when running under the local profile.
+
+```yaml
+modux:
+  event-store:
+    mode: encrypted
+    keyring: /run/secrets/event-store.json
+```
+
+Mount a read-only JSON keyring with the same format as the [outbox keyring](/manual/data-protection/).
+Use independent keys for each service, environment and purpose. The file contains an
+`active` alias and a `keys` object mapping aliases to standard Base64 encodings of
+32 random bytes. Keep the keys outside version control. The default `plain` mode preserves
+existing installations. Invalid modes, a keyring in plain mode, and missing or malformed
+keys in encrypted mode prevent startup. Pin both settings in deployment policy so a new
+stream cannot start in plain mode after a configuration omission.
+
+The appender stores an AES-256-GCM envelope in `payload` and leaves `recorded_by` null.
+It authenticates service ID, module slug, aggregate type, aggregate ID, sequence, event
+type, timestamp, format version and key alias. Keep these stable. Identifiers, event names,
+times and approximate sizes remain observable. Generated timestamps use microsecond
+precision. Verify this precision survives a database round trip before rollout.
+
+The appender validates the stream before replay or another write. It decrypts into
+separate objects so JPA cannot flush cleartext back into a tracked row. The generated
+history screen authenticates visible rows and hides protected state and actor. Custom
+code using the raw Spring Data repository sees the stored representation. Use the
+appender for reads and writes. Row authentication cannot detect removal of a complete
+stream or its final suffix. Keep an independent reconciliation record.
+
+### Migrate and rotate
+
+1. Stop all writers and readers. Back up the log and test restoration. Keep all old
+   deployments offline during conversion.
+2. In an isolated migration job, load each plain event entity, call the generated
+   `AccountEventProtection.protect(row)` for the corresponding aggregate with encrypted
+   settings, and store the returned copy in a staging table. Preserve the row ID,
+   timestamp, aggregate ID, sequence and type. Never add a plaintext fallback to replay.
+3. Verify counts, call `open` on each staged row, compare payload and actor in memory
+   and replay representative streams. Switch tables atomically. Activate encrypted
+   settings on every replica before resuming writes. Apply retention rules to old tables,
+   snapshots of the database and migration backups.
+4. To rotate, first restart every instance with both old and new keys available.
+   Then change the active alias and restart again. History can outlive a deployment by
+   years. Keep the original key for each retained event and restorable backup, or
+   re-encrypt offline by opening with the old configuration and protecting with the new
+   one. Test recovery before retiring any key. Key retirement affects all rows using it.
+5. On authentication failure, stop that stream and restore the correct keys or recover
+   from a trusted copy. Never skip a row or log its decrypted contents.
+
+Generated replay tests cover rotation across appender instances, saved states, actor
+redaction, changed metadata, missing keys and refusal to append to damaged history.

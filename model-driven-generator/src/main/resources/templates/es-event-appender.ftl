@@ -22,24 +22,13 @@ public class ${aggregate.name}EventAppender {
 
     private final ${aggregate.name}EventStore store;
     private final ObjectMapper objectMapper;
+    private final ${aggregate.name}EventProtection protection;
     private final ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.out.CurrentUser currentUser;
 
     /** Append a domain event for the given aggregate id, assigning the next sequence number. */
     @SneakyThrows
     public void append(String aggregateId, Object event) {
-        var history = history(aggregateId);
-        var nextSequence = history.isEmpty()
-                ? 1L
-                : history.get(history.size() - 1).getSequenceNumber() + 1;
-        var entity = new ${aggregate.name}EventEntity(
-                null,
-                aggregateId,
-                nextSequence,
-                event.getClass().getSimpleName(),
-                objectMapper.writeValueAsString(event),
-                LocalDateTime.now(),
-                currentUser.username());
-        store.save(entity);
+        append(aggregateId, event.getClass().getSimpleName(), event);
     }
 
     /** Append a record of the given type (e.g. the state the aggregate was saved in). */
@@ -49,14 +38,14 @@ public class ${aggregate.name}EventAppender {
         var nextSequence = history.isEmpty()
                 ? 1L
                 : history.get(history.size() - 1).getSequenceNumber() + 1;
-        store.save(new ${aggregate.name}EventEntity(
+        store.save(protection.protect(new ${aggregate.name}EventEntity(
                 null,
                 aggregateId,
                 nextSequence,
                 eventType,
                 objectMapper.writeValueAsString(payload),
-                LocalDateTime.now(),
-                currentUser.username()));
+                LocalDateTime.now().truncatedTo(java.time.temporal.ChronoUnit.MICROS),
+                currentUser.username())));
     }
 
     /** The ordered event stream for an aggregate id. */
@@ -69,8 +58,11 @@ public class ${aggregate.name}EventAppender {
                 throw new IllegalStateException("Invalid ${jstr(aggregate.name)} event sequence: expected "
                         + expected + ", found " + sequence);
             }
+            if (!java.util.Objects.equals(row.getAggregateId(), aggregateId)) {
+                throw new IllegalStateException("Event returned for a different aggregate");
+            }
             expected++;
         }
-        return rows;
+        return rows.stream().map(protection::open).toList();
     }
 }

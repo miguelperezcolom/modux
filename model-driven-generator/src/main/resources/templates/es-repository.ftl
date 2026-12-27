@@ -68,6 +68,7 @@ public class ${aggregate.name}EventSourcedRepository implements ${aggregate.name
     }
 
     @Override
+    @org.springframework.transaction.annotation.Transactional(rollbackFor = Exception.class)
     public ${aggregate.name}Id save(${aggregate.name} domain) {
 <#if guarded>
         var entity = toEntity(domain);

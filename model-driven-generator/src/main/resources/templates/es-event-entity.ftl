@@ -40,14 +40,14 @@ public class ${aggregate.name}EventEntity {
     @Column(name = "event_type")
     String eventType;
 
-    /** The event (or the saved state), as JSON: no length limit (a document's blocks are long). */
+    /** The event or saved state, as JSON or as an authenticated envelope. */
     @Column(name = "payload", columnDefinition = "text")
     String payload;
 
     @Column(name = "occurred_at")
     LocalDateTime occurredAt;
 
-    /** Who did it: the signed-in user (or the calling service) when it was recorded. */
+    /** The actor. Protected rows carry this inside the encrypted payload and leave this column null. */
     @Column(name = "recorded_by")
     String recordedBy;
 }

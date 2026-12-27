@@ -4,7 +4,7 @@ package ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name
 <#if eventSourced>
 <#assign persistence = project.packageName + "." + module.slug + ".infra.out.persistence.">
 import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case}.vo.${aggregate.name}Id;
-<#list ["EntityRepository", "EventAppender", "EventCodec", "EventEntity", "EventSourcedRepository", "EventSourcing", "EventStore"] as suffix>
+<#list ["EntityRepository", "EventAppender", "EventCodec", "EventEntity", "EventProtection", "EventSourcedRepository", "EventSourcing", "EventStore"] as suffix>
 import ${persistence}${aggregate.name}${suffix};
 </#list>
 <#if aggregate.guarded!false>
