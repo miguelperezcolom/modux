@@ -72,7 +72,8 @@ Each service directory includes a generated `openapi.json` (OpenAPI 3.1). This s
 the public POST operations, closed JSON bodies, required properties, input string constraints, signed
 32-bit integers and response status codes. Only custom operations advertise 500 and 501. Treat
 `unreleased` as a development label. The file is independent of the framework's own documentation
-endpoints. Error representations and Unicode whitespace behavior can still vary by framework.
+endpoints. All six profiles share the [Unicode rules for required strings](UNICODE.md).
+Error representations can vary by framework.
 
 The generator test compares the file byte for byte across profile switches. The live runner checks
 the sample's request acceptance, actual status and successful response bodies against this subset
