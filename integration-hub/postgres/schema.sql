@@ -1,7 +1,15 @@
+CREATE TABLE IF NOT EXISTS hub_schema(singleton BOOLEAN PRIMARY KEY CHECK(singleton), version INTEGER NOT NULL);
+INSERT INTO hub_schema VALUES(true, 1) ON CONFLICT DO NOTHING;
+DO $$
+BEGIN
+  IF (SELECT version FROM hub_schema WHERE singleton) <> 1 THEN
+    RAISE EXCEPTION 'Unsupported Hub schema version';
+  END IF;
+END $$;
 CREATE TABLE IF NOT EXISTS events(rowid BIGSERIAL,tenant TEXT,id TEXT,attempt INTEGER,integrationId TEXT,occurredAt TEXT COLLATE "C",data JSON,PRIMARY KEY(tenant,id,attempt));
 CREATE TABLE IF NOT EXISTS event_fingerprints(tenant TEXT,id TEXT,attempt INTEGER,digest TEXT NOT NULL,PRIMARY KEY(tenant,id,attempt));
 CREATE TABLE IF NOT EXISTS retention_runs(tenant TEXT,id TEXT,at TEXT,cutoff TEXT,attempts INTEGER,PRIMARY KEY(tenant,id));
- CREATE INDEX IF NOT EXISTS event_history ON events(tenant,id,occurredAt);
+CREATE INDEX IF NOT EXISTS event_history ON events(tenant,id,occurredAt);
 CREATE INDEX IF NOT EXISTS recent ON events(tenant,occurredAt);
 CREATE INDEX IF NOT EXISTS by_gateway ON events(tenant,integrationId,occurredAt);
 CREATE TABLE IF NOT EXISTS latest(tenant TEXT,id TEXT,integrationId TEXT,status TEXT,errorCode TEXT,data JSON,PRIMARY KEY(tenant,id));

@@ -44,9 +44,13 @@ async function execute(client, { kind, sql, params }) {
   return kind === 'get' ? rows[0] : rows;
 }
 
-export async function openPostgres({ migrate = false, max = 8 } = {}) {
+export async function openPostgres({ migrate = false, max = 8, queryTimeout = 12000, port } = {}) {
   // Standard PG* settings. Do not silently downgrade an unavailable shared store to SQLite.
-  const pool = new Pool({
+  const settings = {
+    port,
+    query_timeout: queryTimeout,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 5000,
     max,
     connectionTimeoutMillis: 3000,
     statement_timeout: 10000,
@@ -54,38 +58,51 @@ export async function openPostgres({ migrate = false, max = 8 } = {}) {
     lock_timeout: 5000,
     types: parsers,
     application_name: 'modux-integration-hub',
-  });
-  pool.on('error', () => console.error('Hub database connection lost'));
+  };
+  const pool = new Pool(settings);
+  const probe = new Pool({ ...settings, max: 1, query_timeout: Math.min(2000, queryTimeout) });
+  const close = () => Promise.all([probe.end(), pool.end()]);
+  for (const connections of [pool, probe])
+    connections.on('error', () => console.error('Hub database connection lost'));
   async function transaction(fn) {
     const client = await pool.connect();
     let discard = false;
+    const lost = () => {
+      discard = true;
+    };
+    client.on('error', lost);
     try {
       await client.query('BEGIN');
       const result = await fn(client);
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      try {
-        await client.query('ROLLBACK');
-      } catch {
-        discard = true;
+      // A transport failure can make even ROLLBACK hang. Destroying the
+      // connection aborts an open transaction. Only reuse known-good sessions.
+      if (!(error instanceof Problem)) discard = true;
+      if (!discard) {
+        try {
+          await client.query('ROLLBACK');
+        } catch {
+          discard = true;
+        }
       }
       throw error;
     } finally {
+      client.removeListener('error', lost);
       client.release(discard);
     }
   }
   async function ready() {
-    const { rows } = await pool.query(`
+    const { rows } = await probe.query(`
       SELECT current_setting('transaction_read_only') AS read_only,
         has_table_privilege('events', 'SELECT') AS readable
-      WHERE NOT EXISTS (
+      WHERE (SELECT version FROM hub_schema WHERE singleton)=1 AND NOT EXISTS (
         SELECT 1 FROM unnest(ARRAY['actions','event_fingerprints','events','incidents',
           'controls','recovery','latest','audit','retention_runs']) AS required(name)
         WHERE to_regclass(name) IS NULL
       )`);
-    if (rows[0]?.read_only !== 'off' || !rows[0].readable)
-      throw new Error('Writer required');
+    if (rows[0]?.read_only !== 'off' || !rows[0].readable) throw new Error('Writer required');
   }
   try {
     if (migrate)
@@ -95,7 +112,7 @@ export async function openPostgres({ migrate = false, max = 8 } = {}) {
       });
     await ready();
   } catch (error) {
-    await pool.end();
+    await close();
     throw error;
   }
   async function scoped(tenant, read, fn) {
@@ -169,5 +186,5 @@ export async function openPostgres({ migrate = false, max = 8 } = {}) {
       return summary;
     });
   }
-  return { ...hub, ready, compact, close: () => pool.end() };
+  return { ...hub, ready, compact, close };
 }

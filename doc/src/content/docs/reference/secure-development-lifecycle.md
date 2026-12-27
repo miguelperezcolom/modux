@@ -35,6 +35,7 @@ mapped to OWASP ASVS and the API Security Top 10, is [Security of generated appl
 | Supply chain | A compromised dependency or action | Dependabot updates and alerts, dependency review on pull requests, CodeQL, actions pinned by SHA, OpenSSF Scorecard | — |
 | Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | Since 0.7.0, the first release built this way; 0.6.8 and earlier predate it |
 | Integration Hub | Cross-tenant observations, unintended replay, metadata exposure and unbounded growth | Scoped principals, strict event fields, two-person approval, expiring leases, audited decisions, bounded HTTP bodies and generated sender queues. See the [Hub threat model](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/README.md#threat-model). | Operators must provide identity provisioning, TLS, encrypted storage, rate limits, retention and target idempotency. |
+| Hub replicas | Divergent writers, stale leases and cross-tenant access | Shared PostgreSQL transactions, tenant locks, stable action IDs, database lease clock and [replica threat model](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/postgres/README.md#stride-review) | Operators provision writer fencing, verified TLS, database roles and recovery drills. |
 
 ## Implementation
 
