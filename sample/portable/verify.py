@@ -121,6 +121,17 @@ def exercise(profile, service, implemented):
             server.wait()
 
 
+def generated_files(output):
+    """Snapshot tracked files, excluding runtime build products and package caches."""
+    manifest = output / ".modux/generated-manifest.json"
+    files = json.loads(manifest.read_bytes())
+    if "demo/.modux/portable.json" not in files or "demo/openapi.json" not in files:
+        raise AssertionError("Incomplete portable manifest")
+    return {name: (output / name).read_bytes() for name in files} | {
+        ".modux/generated-manifest.json": manifest.read_bytes()
+    }
+
+
 def verify(profile, root):
     filename, pending, code = PROFILES[profile]
     shutil.copy(HERE / "pom.xml", root)
@@ -131,18 +142,39 @@ def verify(profile, root):
     env = os.environ.copy()
     for package in ("api", "code", "file", "main", "parser", "tree", "util"):
         env["MAVEN_OPTS"] = env.get("MAVEN_OPTS", "") + f" --add-exports=jdk.compiler/com.sun.tools.javac.{package}=ALL-UNNAMED"
-    for implemented in (False, True):
+    def generate():
         subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, env=env, check=True)
-        if implemented and hook.read_bytes() != edited:
-            raise AssertionError(f"Lost custom implementation: {profile}")
-        exercise(profile, service, implemented)
-        if not implemented:
-            if pending not in hook.read_text():
-                raise AssertionError(f"Unexpected scaffold: {hook}")
-            hook.write_text(hook.read_text().replace(pending, code))
-            edited = hook.read_bytes()
-            model.write_text(model.read_text().replace("Item: {label}", "New: {label}"))
-    print(f"PASS {profile}: 26 HTTP and OpenAPI checks and custom source preservation", flush=True)
+
+    generate()
+    exercise(profile, service, False)
+    if pending not in hook.read_text():
+        raise AssertionError(f"Unexpected scaffold: {hook}")
+    proposal = service / ".modux/proposals" / profile
+    proposal.mkdir(parents=True, exist_ok=True)
+    owned = {
+        hook: hook.read_text().replace(pending, code).encode(),
+        hook.parent / "review.md": b"Manual implementation notes\n",
+        proposal / "Greet.txt": b"Pending reviewer decision\n",
+        proposal / "Greet.json": json.dumps({"profile": profile, "fixture": True}).encode(),
+    }
+    for path, content in owned.items():
+        path.write_bytes(content)
+    model.write_text(model.read_text().replace("Item: {label}", "New: {label}"))
+
+    # Two distinct JVMs expose accidental ordering differences in immutable maps.
+    previous = None
+    for _ in range(2):
+        generate()
+        current = generated_files(service.parent)
+        for path, content in owned.items():
+            if path.relative_to(service.parent).as_posix() in current or path.read_bytes() != content:
+                raise AssertionError(f"Ownership lost for {profile}: {path}")
+        if previous is not None and current != previous:
+            changed = sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k))
+            raise AssertionError(f"Unstable regeneration for {profile}: {changed}")
+        previous = current
+    exercise(profile, service, True)
+    print(f"PASS {profile}: 26 HTTP and OpenAPI checks, stable regeneration and owned files", flush=True)
 
 
 if __name__ == "__main__":

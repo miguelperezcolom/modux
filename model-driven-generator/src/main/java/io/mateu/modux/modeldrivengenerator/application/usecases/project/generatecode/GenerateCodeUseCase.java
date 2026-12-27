@@ -634,6 +634,7 @@ public class GenerateCodeUseCase {
             }
         }
         var manifest = new com.fasterxml.jackson.databind.ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
                 .writerWithDefaultPrettyPrinter().writeValueAsString(data);
         createFile(base, Map.of("manifest", manifest), "portable/manifest.ftl", ".modux/portable.json");
         createFile(base, Map.of("document", PortableOpenApi.render(plan)), "portable/openapi.ftl", "openapi.json");
