@@ -5,14 +5,6 @@ description: Bind a human approval to a verified caller and a specific mutation,
 
 An assistant proposes cancelling two seats from ticket 7. A person reviews the actual booking and approves that exact change. A network retry must leave the customer with six seats, even if a different replica receives the retry.
 
-:::caution[Baton does not offer commands to agents yet]
-Baton's `api-mcp` turns every parameter of an OpenAPI document, headers included, into an argument
-the model fills in. It cannot attach an approval receipt without the model seeing it, so Modux leaves
-every COMMAND out of `baton/catalogue/` and records `NO_TRUSTED_CONFIRMATION_CHANNEL` in
-`baton/governance/contract.json`. The generated service is guarded all the same: a trusted client of
-yours (a review screen, a backend) calls it with the approval, outside any model's context.
-:::
-
 ## Model the mutation
 
 Declare `aiOperationType: COMMAND` on an authenticated Spring Boot REST use case. Assign a role backed by an identity provider or an explicit Modux Access permission. Generate Flyway migrations. List it in `allowedUseCaseIds` of the agents that may propose it: the [governance report](/manual/ai-agents/) records the request and why it is withheld.
@@ -31,7 +23,53 @@ steps:
 
 The generated use case enforces this policy on every call, including direct REST requests and aliases. It requires a mutation request, a validated JWT and a writable transaction. Calls without this request context fail closed. Keep background workers and UI-only actions separate unless they can supply the same verified context. Public, cached, read-only HTTP and derived CRUD operations cannot opt in.
 
-## Implement a trusted human approval path
+## Review in the browser
+
+Baton's `api-mcp` turns every parameter of an OpenAPI document, headers included, into an argument
+the model fills in. An approval cannot travel that way, so an agent only ever *proposes*.
+
+On Spring services with an OIDC identity provider, an admitted COMMAND tool makes a
+proposal. Baton receives only the command body schema. Publish the regenerated manifest
+and retire the old execution tool before enabling it. Check the effective tool list for
+each agent. The API accepts a POST to the command path plus `/proposals` (and the verb,
+`/proposals/delete`, when the command is not a POST) and returns HTTP 202 with
+`status: PENDING_HUMAN_REVIEW` and a relative `reviewPath`. Treat that response as pending: Baton
+reports any 2xx as a successful call, so a flow must look at `status`. Never trigger a
+downstream "completed" transition from a proposal. A trusted host resolves the path
+against the service's configured public origin.
+
+1. Open the link and sign in to the service with the same identity that requested the change.
+2. Check the requested effect, tenant, scope, resource, version and expiry.
+3. Choose **Reject** to discard the proposal or **Approve and apply** to run the operation.
+   The browser submits only the decision and a CSRF token. A bearer token by itself cannot approve.
+4. Ask for a new proposal after a resource change or timeout. Use an authorized query to
+   verify the result if the response was lost.
+
+Implement `ConfirmationAuthority.authorizeAndLock` as described below. Interactive
+self-confirmation requires an explicit override of `selfReview` on that authority.
+Return a complete description derived from the typed command and the locked resource,
+including quantities, prices and consequences where relevant. Return null for operations
+that require another reviewer. The default refuses every request. Never display an
+agent-generated summary as the trusted account of what will happen.
+
+The service binds the initiating issuer and subject, command, target version and description
+to the proposal. Opening the link and posting the decision both recheck that binding.
+The decision and mutation commit together. The original command endpoint still requires
+independent credentials. The review flow uses a single-use server-side decision inside
+the current request. No approval credential travels through the model.
+
+Apply the Flyway migration for `modux_command_review`. Pending typed JSON is stored in
+the service database for up to five minutes, with a scheduled cleanup every minute
+while the service runs. Decisions clear the payload immediately. Restrict database
+access, backups and logging, encrypt storage and set retention for the remaining
+decision metadata. Use only minimized inputs suitable for this storage policy.
+The service needs an OIDC access token with its own audience and a stable subject
+shared with token exchange. Serve over HTTPS. Use session affinity or shared session
+and authorized-client storage across replicas. Local Modux Access installations
+use the external approval path: their commands are left out of the catalogue, with
+`NO_TRUSTED_CONFIRMATION_CHANNEL` in `baton/governance/contract.json`.
+
+## Implement a trusted external approval path
 
 The generated service refuses commands until **exactly one** Spring bean implements the module's `application.out.BatonCommands.ConfirmationAuthority`. Implement it in the custom module. Keep this authority and approval issuance outside the model's tools. Never grant the agent an operation that can create approvals.
 

@@ -15,6 +15,12 @@ public interface BatonCommands {
 
         /** Return the immutable approved intent from the human confirmation store, or null if absent or revoked. */
         Approval approved(String receipt);
+
+        /** Explicit opt-in for interactive self-confirmation. Return the complete human-readable
+         * effect, or null when the operation requires an independent reviewer. */
+        default String selfReview(JwtAuthenticationToken actor, String operation, Object command, Target target) {
+            return null;
+        }
     }
 
     record Target(String tenant, String scope, String resource, String version) {

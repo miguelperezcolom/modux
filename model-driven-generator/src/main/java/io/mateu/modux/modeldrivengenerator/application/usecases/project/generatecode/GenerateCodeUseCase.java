@@ -1107,6 +1107,9 @@ public class GenerateCodeUseCase {
             createDir(boundedContextDir, base + "/infra/in/rest");
             createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
             createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
+            if (!localPermissions()) {
+                createFile(boundedContextDir, model, "baton-review.ftl", base + "/infra/in/rest/BatonReview.java");
+            }
             String tests = "src/test/java/" + boundedContextPackageDir + "/infra/in/rest";
             createDir(boundedContextDir, tests);
             createFile(boundedContextDir, model, "baton-command-guard-test.ftl", tests + "/BatonCommandGuardTest.java");
@@ -2095,6 +2098,12 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, model, "usecase-rest-controller.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
                             + ucClass + "Controller.java");
+            if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
+                model.put("reviewPath", restPathOf(useCase));
+                model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
+                createFile(boundedContextDir, model, "baton-review-controller.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + ucClass + "ReviewController.java");
+            }
         }
 
         // exposedAsUi: a Mateu page whose fields are the command and whose primary action
@@ -6417,6 +6426,16 @@ public class GenerateCodeUseCase {
                     column("intent_hash", "varchar(64) not null", false),
                     column("claimed_at", "timestamp not null", false)));
             tables.add(ledger);
+            if (!localPermissions()) {
+                var reviews = new HashMap<String, Object>();
+                reviews.put("name", "modux_command_review");
+                reviews.put("columns", List.of(column("review_id", "varchar(36)", true),
+                        column("intent_hash", "varchar(64) not null", false),
+                        column("payload", "text", false),
+                        column("expires_at", "timestamp with time zone not null", false),
+                        column("decision", "varchar(16) not null", false)));
+                tables.add(reviews);
+            }
         }
 
         // Inbox table for idempotent subscriptions (see inbox.ftl)
@@ -7388,6 +7407,11 @@ public class GenerateCodeUseCase {
             createFile(appDir, Map.of("definition", permissionsJson), "workflow-definition-json.ftl", "src/main/resources/permissions.json");
             return;
         }
+        if (deployedUnits(service).stream().anyMatch(unit -> !batonCommands(unit).isEmpty())) {
+            model.put("browserReview", true);
+            createFile(appDir, model, "baton-review-security.ftl",
+                    "src/main/java/" + packageDir + "/infra/in/security/BatonReviewSecurity.java");
+        }
         createFile(appDir, model, "role-security.ftl",
                 "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
         // one login for the whole system: the form's (roles, no IdP) or the IdP's — either way the
@@ -8278,7 +8302,7 @@ public class GenerateCodeUseCase {
                                 .sorted().toList();
                         var input = BatonPolicy.shape(uc.inputModelId(), models);
                         var output = BatonPolicy.shape(uc.outputModelId(), models);
-                        var reason = BatonPolicy.decision(uc, roles, batonIdp != null, input, output);
+                        var reason = BatonPolicy.decision(uc, roles, batonIdp != null, !localPermissions(), input, output);
                         var tool = new BatonCatalogue.Tool(uc.name(),
                                 uc.restHttpMethod() == null || uc.restHttpMethod().isBlank() ? "POST" : uc.restHttpMethod().toUpperCase(java.util.Locale.ROOT),
                                 restPathOf(uc), uc.description() != null && !uc.description().isBlank() ? uc.description() : uc.title(),
@@ -8301,6 +8325,7 @@ public class GenerateCodeUseCase {
                         if (!names.add(tool.toolName())) throw new IllegalArgumentException("Duplicate Baton tool " + tool.toolName());
                         row.put("apiId", BatonCatalogue.apiId(offer));
                         row.put("toolName", tool.toolName());
+                        if ("COMMAND".equals(tool.intent())) row.put("execution", "PROPOSAL_ONLY");
                         tools.add(tool);
                     }
                 }

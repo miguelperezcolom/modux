@@ -7,6 +7,11 @@ import com.example.tickets.orders.application.out.BatonCommands.*;
 import com.example.tickets.orders.application.usecases.canceltickets.*;
 import com.example.tickets.orders.infra.in.rest.BatonCommandGuard;
 import com.example.tickets.orders.infra.in.rest.CancelTicketsController;
+import com.example.tickets.orders.infra.in.rest.BatonReview;
+import com.example.tickets.orders.infra.in.rest.CancelTicketsReviewController;
+import org.springframework.mock.web.MockHttpSession;
+import org.springframework.security.web.csrf.CsrfToken;
+import org.springframework.security.web.csrf.DefaultCsrfToken;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -42,8 +47,13 @@ class ConfirmedCancellationTest {
     @Configuration
     @EnableTransactionManagement
     @EnableMethodSecurity
-    @Import({CancelTicketsController.class, CancelTicketsUseCase.class, Forbidden.class, BatonCommandGuard.class})
+    @Import({CancelTicketsController.class, CancelTicketsUseCase.class, Forbidden.class, BatonCommandGuard.class, BatonReview.class, CancelTicketsReviewController.class,
+            com.example.tickets.orders.application.usecases.droptickets.DropTicketsUseCase.class, com.example.tickets.orders.infra.in.rest.DropTicketsReviewController.class,
+            com.example.tickets.orders.application.usecases.voidticket.VoidTicketUseCase.class, com.example.tickets.orders.infra.in.rest.VoidTicketReviewController.class})
     static class Config {
+        @Bean jakarta.validation.Validator validator() {
+            return jakarta.validation.Validation.buildDefaultValidatorFactory().getValidator();
+        }
         @Bean JdbcTemplate jdbc() {
             var jdbc = new JdbcTemplate(new DriverManagerDataSource("jdbc:h2:mem:" + UUID.randomUUID()
                     + ";MODE=PostgreSQL;DB_CLOSE_DELAY=-1"));
@@ -60,18 +70,89 @@ class ConfirmedCancellationTest {
             return command -> jdbc.update("update bookings set seats = seats - ?, version = version + 1 where id = ?",
                     command.quantity(), command.orderId());
         }
+        @Bean com.example.tickets.orders.application.usecases.droptickets.DropTicketsSteps dropSteps() { return command -> {}; }
+        @Bean com.example.tickets.orders.application.usecases.voidticket.VoidTicketSteps voidSteps() { return command -> {}; }
         @Bean ConfirmationAuthority approvals(JdbcTemplate jdbc) {
             var intent = BatonCommands.intent(actor("STAFF"), "cancel", "v1", new CancelTicketsCommand("ticket-7", 2),
                     new Target("tenant", "venue", "ticket-7", "1"), KEY);
             var approved = new Approval(intent, "human", Instant.now().plusSeconds(60));
             return new ConfirmationAuthority() {
                 public Target authorizeAndLock(JwtAuthenticationToken actor, String operation, Object body) {
-                    var id = ((CancelTicketsCommand) body).orderId();
+                    if (!(body instanceof CancelTicketsCommand cancel)) return new Target("tenant", "venue", "ticket-7", "1");
+                    var id = cancel.orderId();
                     var version = jdbc.queryForObject("select version from bookings where id = ? for update", Integer.class, id);
                     return new Target("tenant", "venue", id, version.toString());
                 }
+                public String selfReview(JwtAuthenticationToken actor,String op,Object body,Target target) {
+                    if (!(body instanceof CancelTicketsCommand c)) return "Another change of ticket-7";
+                    return c.quantity()==2 ? "Cancel two seats <Palma>" : null;
+                }
                 public Approval approved(String receipt) { return RECEIPT.equals(receipt) ? approved : null; }
             };
+        }
+    }
+
+    @Test
+    void everyCommandHasItsOwnReviewRoute() throws Exception {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            // the three together: two routes alike would stop the service from starting
+            var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsReviewController.class),
+                    context.getBean(com.example.tickets.orders.infra.in.rest.DropTicketsReviewController.class),
+                    context.getBean(com.example.tickets.orders.infra.in.rest.VoidTicketReviewController.class)).build();
+            SecurityContextHolder.getContext().setAuthentication(actor("STAFF"));
+            var reviews = new java.util.HashSet<String>();
+            for (String path : List.of("/v1/tickets/cancel/proposals", "/v1/tickets/cancel/proposals/delete", "/v1/tickets/{id}/void/proposals")) {
+                var answer = new com.fasterxml.jackson.databind.ObjectMapper().readTree(mvc.perform(post(path, "7").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                        .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString());
+                assertThat(answer.get("status").asText()).isEqualTo("PENDING_HUMAN_REVIEW");
+                var review = answer.get("reviewPath").asText();
+                assertThat(review).doesNotContain("{");
+                reviews.add(review.substring(0, review.lastIndexOf('/')));
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(review).session(new MockHttpSession())
+                        .requestAttr(CsrfToken.class.getName(), new DefaultCsrfToken("X-CSRF-TOKEN", "_csrf", "test"))).andExpect(status().isOk());
+            }
+            assertThat(reviews).hasSize(3);
+            assertThat(context.getBean(JdbcTemplate.class).queryForObject("select seats from bookings", Integer.class)).isEqualTo(8);
+        } finally {
+            SecurityContextHolder.clearContext();
+        }
+    }
+
+    @Test
+    void reviewIsBoundToTheViewedVersionAndDecisionIsFinal() throws Exception {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsReviewController.class)).build();
+            var db = context.getBean(JdbcTemplate.class);
+            var session = new MockHttpSession();
+            SecurityContextHolder.getContext().setAuthentication(actor("STAFF"));
+            var csrf = new DefaultCsrfToken("X-CSRF-TOKEN","_csrf","test");
+            for (String action : List.of("reject","approve","stale","expire")) {
+                var response = mvc.perform(post(URL + "/proposals").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                        .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+                var path = new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("reviewPath").asText();
+                var decision = post(path).session(session).param("decision",action.equals("reject")?"reject":"approve");
+                mvc.perform(decision).andExpect(status().isForbidden());
+                mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                        .session(session).requestAttr(CsrfToken.class.getName(),csrf)).andExpect(status().isOk())
+                        .andExpect(content().string(org.hamcrest.Matchers.containsString("Cancel two seats &lt;Palma&gt;")));
+                if (action.equals("stale")) {
+                    db.update("update bookings set version=version+1");
+                    mvc.perform(decision).andExpect(status().isForbidden());
+                } else if (action.equals("expire")) {
+                    db.update("update modux_command_review set expires_at=current_timestamp");
+                    context.getBean(BatonReview.class).expire();
+                    mvc.perform(decision).andExpect(status().isGone());
+                } else {
+                    mvc.perform(decision).andExpect(status().isOk());
+                    mvc.perform(decision).andExpect(status().isGone());
+                    assertThat(db.queryForObject("select seats from bookings",Integer.class))
+                            .isEqualTo(action.equals("reject")?8:6);
+                }
+            }
+            assertThat(db.queryForObject("select count(*) from modux_command_review where payload is not null",Integer.class)).isZero();
+            assertThat(db.queryForObject("select count(*) from modux_command_receipt",Integer.class)).isOne();
+        } finally {
+            SecurityContextHolder.clearContext();
         }
     }
 
