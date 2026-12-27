@@ -17,6 +17,7 @@ import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './deployment-panel.js';
+import './agent-review-panel.js';
 import './all-fields.js';
 import './walkthrough-panel.js';
 import { walkthrough } from './walkthrough.js';
@@ -2238,6 +2239,8 @@ export class ArchiShell extends LitElement {
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
         ${this.bound ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
         ${this.bound ? html`<modux-deployments .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
+        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review .store=${this.store}
+          .agents=${this.model.aiAgents} .openElement=${(id: string) => this.hostReview(id)}></modux-agent-review>` : nothing}
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
           <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
