@@ -29,6 +29,7 @@ class WorkflowGenerationTest {
 
     @Autowired CommonFileRepository repository;
     @Autowired GenerateCodeUseCase generateCode;
+    @Autowired io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService lint;
 
     /**
      * A model whose orchestration lives in a WORKFLOW — the shape a model has after the fusion.
@@ -132,6 +133,28 @@ class WorkflowGenerationTest {
                 .isEqualTo("reservas/reservas/src/main/resources/workflows/Checkin.workflow.json");
     }
 
+    @Test
+    void theMountedHumanTaskHasAWorkingTimeoutRoute(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = model(tmp, output.toString());
+        var workflow = model.resolve("workflows/wf-checkin.yaml");
+        Files.writeString(workflow, Files.readString(workflow)
+                .replace("    roleId: act-recep", "    roleId: act-recep\n    deadline: PT4H\n    timeoutStepId: expire")
+                + "  - id: expire\n    name: Expire\n    targetUseCaseId: uc-cobrar\n");
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("booking", output.toString(), null, false));
+
+        var definition = new ObjectMapper().readTree(output.resolve("procesos/workflows/Checkin.workflow.json").toFile());
+        var task = definition.at("/steps/1");
+        assertThat(task.path("type").asText()).isEqualTo("USER_TASK");
+        assertThat(task.at("/assignment/candidateGroups/0").asText()).isEqualTo("Recepcion");
+        assertThat(task.path("timeout").asText()).isEqualTo("PT4H");
+        assertThat(task.path("onTimeoutStepId").asText()).isEqualTo("expire");
+        assertThat(task.has("escalation")).isFalse();
+        assertThat(definition.at("/steps/2/preconditionStepIds/0").asText()).isEqualTo("s-revisar");
+        assertThat(definition.at("/steps/3/preconditions/0/expression").asText()).isEqualTo("false");
+    }
+
     /**
      * The workflows RUN: on EventConductor's orchestrator, as is, with the generated definitions and
      * configuration mounted; it reaches the use cases over REST as the system identity.
@@ -154,7 +177,7 @@ class WorkflowGenerationTest {
         var compose = Files.readString(output.resolve("docker-compose.yml"));
         assertThat(compose).contains("image: ${EC_ORCHESTRATOR_IMAGE:-miguelperezcolom/orchestrator-standalone-app:2.55.0}",
                 "WORKFLOW_DEFINITIONS_DIRS: /workflows", "./procesos/config:/config:ro",
-                "MODUX_SYSTEM_PASSWORD: ${MODUX_SYSTEM_PASSWORD:-sistema-local}", "CREATE DATABASE procesos",
+                "MODUX_SYSTEM_PASSWORD: ${MODUX_SYSTEM_PASSWORD:?MODUX_SYSTEM_PASSWORD is not set", "CREATE DATABASE procesos",
                 "modux.definitions: \"");   // a changed definition recreates the engine on deploy
         // the use case a step runs answers over REST, and the system identity may sign in
         try (Stream<Path> walk = Files.walk(output)) {
@@ -227,10 +250,32 @@ class WorkflowGenerationTest {
             try (Stream<Path> walk = Files.walk(output.resolve("gateway"))) {
                 assertThat(walk.anyMatch(p -> p.getFileName().toString().equals("IdentityBridge.java"))).isTrue();
             }
+            // judged on the path as the gateway routes it, however the request spells it
+            try (Stream<Path> walk = Files.walk(output.resolve("gateway"))) {
+                var bridge = Files.readString(walk.filter(p -> p.getFileName().toString().equals("IdentityBridge.java")).findFirst().orElseThrow());
+                assertThat(bridge).contains("return !isFormsPath(request.getRequestURI());", "URLDecoder.decode", "segment.equals(\"..\")")
+                        .doesNotContain("getRequestURI().startsWith(\"/_forms\")");
+            }
         }
     }
 
     /** The whole point: a human step reaches the engine AS a human step. */
+    /** In a system with roles, a person's task that names no role is pointed out: it would be anyone's. */
+    @Test
+    void aPersonTaskWithoutARoleIsPointedOut(@TempDir Path tmp) throws Exception {
+        var model = model(tmp, tmp.resolve("out").toString());
+        var wf = model.resolve("workflows/wf-checkin.yaml");
+        Files.writeString(wf, Files.readString(wf).replace("    roleId: act-recep\n", "    type: USER_TASK\n"));
+        repository.loadFrom(model.toString());
+        assertThat(lint.lint()).anySatisfy(f -> {
+            assertThat(f.ruleId()).isEqualTo("workflow-task-role");
+            assertThat(f.elementId()).isEqualTo("wf-checkin");
+        });
+        Files.writeString(wf, Files.readString(wf).replace("    type: USER_TASK\n", "    type: USER_TASK\n    roleId: act-recep\n"));
+        repository.loadFrom(model.toString());
+        assertThat(lint.lint()).noneSatisfy(f -> assertThat(f.ruleId()).isEqualTo("workflow-task-role"));
+    }
+
     @Test
     void theHumanStepIsAUserTaskAndNotAnAction(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");

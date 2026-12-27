@@ -34,6 +34,7 @@ import org.springframework.web.filter.GenericFilterBean;
 public final class ModuxAuthCookie extends GenericFilterBean {
 
     static final String NAME = "MODUX_AUTH";
+    static final String IDENTITY_HEADER = "X-Modux-Identity";
     static final String DEV_SECRET = "modux-dev-secret-change-me";
     static final Duration LIFETIME = Duration.ofHours(8);
 
@@ -44,7 +45,38 @@ public final class ModuxAuthCookie extends GenericFilterBean {
     }
 
     static ModuxAuthCookie from(Environment env) {
-        return new ModuxAuthCookie(env.getProperty("MODUX_AUTH_SECRET", DEV_SECRET));
+        return new ModuxAuthCookie(secretOf(env));
+    }
+
+    /**
+     * The key that signs the login: {@code MODUX_AUTH_SECRET}, the same in every service of the
+     * system, at least 32 characters (e.g. {@code openssl rand -hex 32}). Without it the service
+     * does not start — except under the {@code local} profile on a developer's machine, where a
+     * well-known development key is used (never in Kubernetes).
+     */
+    static String secretOf(Environment env) {
+        var configured = env.getProperty("MODUX_AUTH_SECRET");
+        if (configured != null && !configured.isBlank() && !DEV_SECRET.equals(configured)) {
+            if (configured.length() < 32) {
+                throw new IllegalStateException("MODUX_AUTH_SECRET is too short: use at least 32 random characters"
+                        + " (e.g. openssl rand -hex 32), the same in every service of the system.");
+            }
+            return configured;
+        }
+        if (developmentMode(env)) {
+            org.slf4j.LoggerFactory.getLogger(ModuxAuthCookie.class).warn(
+                    "MODUX_AUTH_SECRET is not set: signing the login with the development key (local profile only).");
+            return DEV_SECRET;
+        }
+        throw new IllegalStateException("MODUX_AUTH_SECRET is not set (or is the development key): set it to at least"
+                + " 32 random characters (e.g. openssl rand -hex 32), the same in every service of the system."
+                + " Only the 'local' profile runs without it.");
+    }
+
+    /** A developer's machine: the {@code local} profile, and not inside Kubernetes. */
+    static boolean developmentMode(Environment env) {
+        return env.acceptsProfiles(org.springframework.core.env.Profiles.of("local"))
+                && System.getenv("KUBERNETES_SERVICE_HOST") == null;
     }
 
     /** Signs the user in for every service: the cookie, then where the form login goes next. */
@@ -71,12 +103,18 @@ public final class ModuxAuthCookie extends GenericFilterBean {
     @Override
     public void doFilter(jakarta.servlet.ServletRequest req, jakarta.servlet.ServletResponse res, FilterChain chain)
             throws ServletException, IOException {
-        var request = (HttpServletRequest) req;
-        var response = (HttpServletResponse) res;
+        if (!(req instanceof HttpServletRequest request) || !(res instanceof HttpServletResponse response)) {
+            chain.doFilter(req, res);
+            return;
+        }
         var current = SecurityContextHolder.getContext().getAuthentication();
         if (current == null || !current.isAuthenticated() || "anonymousUser".equals(current.getPrincipal())) {
             var value = request.getCookies() == null ? null : Arrays.stream(request.getCookies())
                     .filter(c -> NAME.equals(c.getName())).map(Cookie::getValue).findFirst().orElse(null);
+            // a sibling service's call carries the caller's identity, signed alike (IdentityPropagation)
+            if (value == null) {
+                value = request.getHeader(IDENTITY_HEADER);
+            }
             var authentication = value == null ? null : verify(value);
             if (authentication != null) {
                 var context = SecurityContextHolder.createEmptyContext();
@@ -90,10 +128,14 @@ public final class ModuxAuthCookie extends GenericFilterBean {
     /** The user the cookie names, if it is ours (signature) and alive (expiry); null otherwise. */
     Authentication verify(String value) {
         var dot = value.lastIndexOf('.');
-        if (dot < 0) return null;
+        if (dot < 0) {
+            return null;
+        }
         var payload = value.substring(0, dot);
         if (!MessageDigest.isEqual(sign(payload).getBytes(StandardCharsets.UTF_8),
-                value.substring(dot + 1).getBytes(StandardCharsets.UTF_8))) return null;
+                value.substring(dot + 1).getBytes(StandardCharsets.UTF_8))) {
+            return null;
+        }
         String[] parts;
         try {
             parts = StandardCharsets.UTF_8.decode(java.nio.ByteBuffer.wrap(Base64.getUrlDecoder().decode(payload))).toString().split("\\|", -1);
@@ -101,7 +143,9 @@ public final class ModuxAuthCookie extends GenericFilterBean {
             return null;
         }
         try {
-            if (parts.length != 3 || Long.parseLong(parts[2]) < System.currentTimeMillis()) return null;
+            if (parts.length != 3 || Long.parseLong(parts[2]) < System.currentTimeMillis()) {
+                return null;
+            }
         } catch (NumberFormatException e) {
             return null;
         }
@@ -184,7 +228,7 @@ public final class ModuxAuthCookie extends GenericFilterBean {
     /** Leaving the system leaves the identity provider too, and comes back to the start. */
     static String idpLogoutUrl(Environment env, String clientId, String defaultPublicUrl) {
         var publicUrl = env.getProperty("MODUX_PUBLIC_URL", defaultPublicUrl);
-        return "${idp.issuer}/protocol/openid-connect/logout?client_id=" + clientId
+        return "${jstr(idp.issuer)}/protocol/openid-connect/logout?client_id=" + clientId
                 + "&post_logout_redirect_uri=" + java.net.URLEncoder.encode(publicUrl + "/", StandardCharsets.UTF_8);
     }
 </#if>

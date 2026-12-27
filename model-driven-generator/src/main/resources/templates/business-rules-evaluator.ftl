@@ -8,7 +8,7 @@ import java.util.Comparator;
 import java.util.List;
 
 /**
- * Runs every enabled {@link ${aggregate.name?cap_first}Rule} against a ${aggregate.name} fact,
+ * Runs every enabled {@link ${javaComment(aggregate.name?cap_first)}Rule} against a ${javaComment(aggregate.name)} fact,
  * highest priority first. Inject this where the rules must fire (e.g. from a use-case Custom step
  * or an aggregate operation).
  */

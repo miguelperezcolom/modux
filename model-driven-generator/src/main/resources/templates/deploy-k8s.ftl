@@ -34,9 +34,21 @@ spec:
     metadata:
       labels: {app: postgres}
     spec:
+      automountServiceAccountToken: false
+      # the image's postgres user (uid 70 in the alpine image); the data volume belongs to its group
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: postgres
           image: postgres:16-alpine
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
           env:
             - {name: POSTGRES_USER, value: user_app}
             - name: POSTGRES_PASSWORD
@@ -52,9 +64,13 @@ spec:
           volumeMounts:
             - {name: data, mountPath: /var/lib/postgresql/data}
             - {name: init, mountPath: /docker-entrypoint-initdb.d}
+            - {name: run, mountPath: /var/run/postgresql}
+            - {name: tmp, mountPath: /tmp}
       volumes:
         - name: init
           configMap: {name: postgres-init}
+        - {name: run, emptyDir: {}}
+        - {name: tmp, emptyDir: {}}
   volumeClaimTemplates:
     - metadata: {name: data}
       spec:
@@ -69,6 +85,7 @@ metadata:
 spec:
   selector: {app: postgres}
   ports: [{port: 5432}]
+<#if usesBroker!true>
 ---
 # single-node Kafka (KRaft): enough for one environment; its log lives in the pod
 apiVersion: apps/v1
@@ -86,9 +103,21 @@ spec:
       labels: {app: kafka}
     spec:
       enableServiceLinks: false
+      automountServiceAccountToken: false
+      # the image's appuser; it writes its generated configuration under /opt/kafka, so the root
+      # filesystem stays writable here
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: {type: RuntimeDefault}
       containers:
         - name: kafka
           image: apache/kafka:3.8.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: [ALL]}
           env:
             - {name: KAFKA_NODE_ID, value: "1"}
             - {name: KAFKA_PROCESS_ROLES, value: "broker,controller"}
@@ -115,6 +144,7 @@ metadata:
 spec:
   selector: {app: kafka}
   ports: [{port: 9092}]
+</#if>
 </#if>
 <#if (avro!false) && !(schemaRegistryUrl??)>
 ---
@@ -236,33 +266,64 @@ spec:
     matchLabels: {app: ${r.name}}
   template:
     metadata:
-      labels: {app: ${r.name}}
+      labels: {app: ${r.name}, modux.io/kind: ${r.kind}}
     spec:
       enableServiceLinks: false
+      # the apps never talk to the Kubernetes API
+      automountServiceAccountToken: false
+      # the images' non-root user (USER 10001 in the generated Dockerfiles)
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
 <#if r.kind == "service" && databases?has_content>
       # start once the database and the broker answer, instead of crashing until they do
       initContainers:
         - name: wait-for-infra
           image: busybox:1.36
-          command: ["sh", "-c", "until nc -z postgres 5432 && nc -z kafka 9092; do sleep 2; done"]
+          command: ["sh", "-c", "until nc -z postgres 5432<#if usesBroker!true> && nc -z kafka 9092</#if>; do sleep 2; done"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
 </#if>
       containers:
         - name: ${r.name}
           image: ${r.image}:__TAG__
           imagePullPolicy: IfNotPresent
+          # read-only image: only /tmp (Tomcat's work files) is writable
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: [ALL]}
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
           env:
             - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70"}
-<#if r.kind == "service" || r.kind == "shell">
-            # signs the system's single login when there is no identity provider (ModuxAuthCookie)
+<#if r.kind == "service" || r.kind == "shell" || r.kind == "gateway" || r.kind == "catalog">
+            # signs the system's single login (ModuxAuthCookie); required: `mvn modux:deploy` creates it
             - name: MODUX_AUTH_SECRET
-              valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: auth, optional: true}}
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: auth}}
+</#if>
+<#if r.kind == "service" || r.kind == "shell">
+<#list userPasswords![] as u>
+            # the scaffold user's password (roles, no identity provider): made up by `mvn modux:deploy`
+            - name: ${u.env}
+              valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: ${u.key}}}
+</#list>
 </#if>
 <#if r.kind == "service">
             - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/${r.db}"}
             - {name: SPRING_DATASOURCE_USERNAME, value: user_app}
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
+<#if usesBroker!true>
             - {name: SPRING_KAFKA_BOOTSTRAP_SERVERS, value: "kafka:9092"}
+            # the namespace's own single-node broker: the binder creates the topics
+            - {name: MODUX_KAFKA_AUTO_CREATE_TOPICS, value: "true"}
+</#if>
 <#if avro!false>
             - {name: MODUX_EVENTS_SCHEMA_REGISTRY_URL, value: "${schemaRegistryUrl!"http://schema-registry:8080/apis/ccompat/v7"}"}
 <#if schemaRegistryUrl??>
@@ -300,6 +361,10 @@ spec:
               valueFrom: {secretKeyRef: {name: ${projectSlug}-external, key: ${j?lower_case?replace("_","-")}, optional: true}}
 </#list>
 <#elseif r.kind == "gateway">
+<#if r.hosts?has_content>
+            # behind the ingress controller: the client is the X-Forwarded-For entry it wrote
+            - {name: MODUX_TRUSTED_PROXY_HOPS, value: "1"}
+</#if>
 <#list runnables?filter(x -> x.kind == "service") as s>
             - {name: ${s.name?upper_case?replace("-","_")}_URL, value: "http://${s.name}:${s.port?c}"}
 </#list>
@@ -333,6 +398,8 @@ spec:
           resources:
             requests: {cpu: 100m, memory: 448Mi}
             limits: {memory: 1Gi}
+      volumes:
+        - {name: tmp, emptyDir: {}}
 ---
 apiVersion: v1
 kind: Service
@@ -378,5 +445,76 @@ spec:
                 name: ${r.name}
                 port: {number: ${r.port?c}}
 </#list>
+</#if>
+</#list>
+---
+# Network: nothing reaches a pod of this namespace unless a rule below lets it.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-ingress
+  namespace: ${namespace}
+spec:
+  podSelector: {}
+  policyTypes: [Ingress]
+<#if databases?has_content>
+---
+# the database and the broker: only the services reach them, and they reach nothing but DNS
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+  namespace: ${namespace}
+spec:
+  podSelector: {matchLabels: {app: postgres}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {modux.io/kind: service}}}]
+      ports: [{port: 5432}]
+  egress:
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+<#if usesBroker!true>
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: kafka
+  namespace: ${namespace}
+spec:
+  podSelector: {matchLabels: {app: kafka}}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from: [{podSelector: {matchLabels: {modux.io/kind: service}}}]
+      ports: [{port: 9092}]
+  egress:
+    - ports: [{port: 53, protocol: UDP}, {port: 53, protocol: TCP}]
+</#if>
+</#if>
+<#list runnables as r>
+---
+# ${r.name} (${r.kind}): <#if r.kind == "service">the gateway, the shell and its sibling services<#elseif r.kind == "gateway">the shell<#else>the gateway</#if><#if r.hosts?has_content>, and the ingress controller (any namespace) for its public hosts</#if>
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ${r.name}
+  namespace: ${namespace}
+spec:
+  podSelector: {matchLabels: {app: ${r.name}}}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+<#if r.kind == "service">
+        - podSelector: {matchLabels: {modux.io/kind: gateway}}
+        - podSelector: {matchLabels: {modux.io/kind: shell}}
+        - podSelector: {matchLabels: {modux.io/kind: service}}
+<#elseif r.kind == "gateway">
+        - podSelector: {matchLabels: {modux.io/kind: shell}}
+<#else>
+        - podSelector: {matchLabels: {modux.io/kind: gateway}}
+</#if>
+      ports: [{port: ${r.port?c}}]
+<#if r.hosts?has_content>
+    - from: [{namespaceSelector: {}}]
+      ports: [{port: ${r.port?c}}]
 </#if>
 </#list>

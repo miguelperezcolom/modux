@@ -1,0 +1,291 @@
+{
+  "number": 24,
+  "slug": "hook-contracts",
+  "languages": [
+    "en",
+    "es"
+  ],
+  "series": "modux in N minutes",
+  "title": {
+    "en": "When a hook breaks its contract",
+    "es": "Cuando un hook incumple su contrato"
+  },
+  "thumbnail": {
+    "scene": "open",
+    "at": 3.4
+  },
+  "scenes": [
+    {
+      "id": "open",
+      "kind": "title",
+      "title": "When a hook<br>breaks its contract",
+      "subtitle": "Experimental · Portable services",
+      "narration": {
+        "en": "What happens when a custom hook returns the wrong data? Let's try it with the experimental portable services of modux.",
+        "es": "¿Qué ocurre si nuestro código devuelve datos incorrectos? Vamos a probarlo con los servicios portables experimentales de modux."
+      }
+    },
+    {
+      "id": "model",
+      "kind": "code",
+      "file": "model-driven-store.yaml",
+      "code": "@file:real/model-driven-store.yaml",
+      "lang": "yaml",
+      "label": "The operation · Greet",
+      "caption": "Input: Person &nbsp; → &nbsp; Output: Greeting",
+      "size": 25,
+      "box": {
+        "x": 140,
+        "y": 245,
+        "w": 1640,
+        "h": 550
+      },
+      "emph": [
+        [
+          5,
+          6
+        ],
+        [
+          8
+        ]
+      ],
+      "from": 54,
+      "to": 61,
+      "narration": {
+        "en": "Our example takes a person's name and returns a greeting. The last line tells the generator that we will write the logic ourselves. The instruction describes what we want.",
+        "es": "El ejemplo recibe el nombre de una persona y devuelve un saludo. La última línea le indica al generador que nosotros escribiremos la lógica. Ahí describimos lo que queremos."
+      },
+      "numbers": false,
+      "wrap": true
+    },
+    {
+      "id": "pending",
+      "kind": "code",
+      "file": "demo-custom/python-fastapi/Greet.py",
+      "code": "@file:real/pending/Greet.py",
+      "lang": "text",
+      "label": "01 · The generated hook",
+      "caption": "A pending implementation",
+      "size": 30,
+      "box": {
+        "x": 140,
+        "y": 336,
+        "w": 1640,
+        "h": 310
+      },
+      "emph": [
+        [
+          3,
+          3
+        ]
+      ],
+      "from": 9,
+      "to": 11,
+      "narration": {
+        "en": "Here is the Python file we get after generation. It defines a function with a request and a response type. For now, the function returns nothing.",
+        "es": "Este es el fichero de Python que obtenemos al generar el servicio. Define una función con un tipo de entrada y otro de respuesta. Por ahora, la función no devuelve nada."
+      },
+      "numbers": false
+    },
+    {
+      "id": "waiting",
+      "kind": "terminal",
+      "cwd": "generated/demo",
+      "command": "./greet.sh",
+      "lines": "@lines:real/waiting.txt",
+      "label": "01 · Before implementation",
+      "title": "POST /v1/greet · Ana",
+      "caption": "501 · Implementation pending",
+      "size": 36,
+      "perLine": 0.5,
+      "box": {
+        "x": 200,
+        "y": 300,
+        "w": 1520,
+        "h": 390
+      },
+      "narration": {
+        "en": "Let's send the name Ana to the running service. We get a five oh one. The route exists, but nobody has implemented the greeting yet.",
+        "es": "Enviamos el nombre de Ana al servicio en marcha. Recibimos un quinientos uno. La ruta existe, pero todavía falta implementar el saludo."
+      }
+    },
+    {
+      "id": "mistake",
+      "kind": "code",
+      "file": "demo-custom/python-fastapi/Greet.py",
+      "code": "@file:real/broken/Greet.py",
+      "lang": "text",
+      "label": "02 · A first attempt",
+      "caption": "One extra field changes the result",
+      "size": 33,
+      "box": {
+        "x": 140,
+        "y": 310,
+        "w": 1640,
+        "h": 420
+      },
+      "emph": [
+        [
+          4,
+          4
+        ]
+      ],
+      "from": 9,
+      "to": 13,
+      "narration": {
+        "en": "Our first attempt builds the greeting correctly. It also returns a field called debug. That extra field could expose internal information. Will it reach the client?",
+        "es": "El primer intento construye bien el saludo. También devuelve un campo de depuración. Ese dato adicional podría revelar información interna. ¿Llegará al cliente?"
+      },
+      "numbers": false
+    },
+    {
+      "id": "rejected",
+      "kind": "terminal",
+      "cwd": "generated/demo",
+      "command": "./greet.sh",
+      "lines": "@lines:real/rejected.txt",
+      "label": "02 · Same request",
+      "title": "POST /v1/greet · Ana",
+      "caption": "500 · Invalid custom response",
+      "size": 36,
+      "perLine": 0.5,
+      "box": {
+        "x": 200,
+        "y": 300,
+        "w": 1520,
+        "h": 390
+      },
+      "narration": {
+        "en": "We repeat the same request. This time the service returns five hundred. The client sees a short error message. Neither the greeting nor the debugging value leaves the service.",
+        "es": "Repetimos la misma petición. Esta vez el servicio devuelve un quinientos. El cliente recibe un mensaje de error breve. No se envían ni el saludo ni el dato de depuración."
+      }
+    },
+    {
+      "id": "boundary",
+      "kind": "code",
+      "file": "main.py · generated",
+      "code": "@file:real/main.py",
+      "lang": "text",
+      "label": "The response check",
+      "caption": "Only declared fields can cross this boundary",
+      "size": 23,
+      "box": {
+        "x": 140,
+        "y": 152,
+        "w": 1640,
+        "h": 732
+      },
+      "emph": [
+        [
+          2,
+          2
+        ],
+        [
+          4,
+          4
+        ],
+        [
+          14,
+          14
+        ],
+        [
+          16,
+          16
+        ]
+      ],
+      "from": 48,
+      "to": 64,
+      "narration": {
+        "en": "Here's where the generated route checks the result. It rejects extra fields and checks the value types. A missing message or a null message would fail the same check.",
+        "es": "Aquí es donde la ruta generada comprueba la respuesta. Rechaza los campos adicionales y comprueba los tipos. Si faltase el mensaje o su valor fuese nulo, también fallaría."
+      },
+      "numbers": false
+    },
+    {
+      "id": "repair",
+      "kind": "code",
+      "file": "demo-custom/python-fastapi/Greet.py",
+      "code": "@file:real/fixed/Greet.py",
+      "lang": "text",
+      "label": "03 · The fix",
+      "caption": "Keep the promised field",
+      "size": 33,
+      "box": {
+        "x": 140,
+        "y": 330,
+        "w": 1640,
+        "h": 380
+      },
+      "emph": [
+        [
+          3,
+          3
+        ]
+      ],
+      "from": 9,
+      "to": 12,
+      "narration": {
+        "en": "We remove the extra field in our own file. The result now contains just the message. The generated validation stays exactly as it was.",
+        "es": "Quitamos el campo que sobra en nuestro propio fichero. La respuesta ya solo contiene el mensaje. La validación generada sigue intacta."
+      },
+      "numbers": false
+    },
+    {
+      "id": "accepted",
+      "kind": "terminal",
+      "cwd": "generated/demo",
+      "command": "./greet.sh",
+      "lines": "@lines:real/accepted.txt",
+      "label": "03 · Same request",
+      "title": "POST /v1/greet · Ana",
+      "caption": "200 · A valid greeting",
+      "size": 36,
+      "perLine": 0.5,
+      "box": {
+        "x": 200,
+        "y": 300,
+        "w": 1520,
+        "h": 390
+      },
+      "narration": {
+        "en": "One more call with Ana. We get the greeting and a successful status. The contract checks the shape of the result. Our tests still need to check the words.",
+        "es": "Volvemos a llamar con el nombre de Ana. Recibimos el saludo y un código de éxito. El contrato comprueba la estructura. Nuestras pruebas aún deben comprobar el texto."
+      }
+    },
+    {
+      "id": "checks",
+      "kind": "terminal",
+      "cwd": "sample/portable",
+      "command": "python3 verify_outputs.py | grep '^PASS'",
+      "lines": "@lines:real/checks.txt",
+      "label": "Regression tests · six runtimes",
+      "title": "verify_outputs.py",
+      "caption": "Disposable projects · real HTTP requests",
+      "box": {
+        "x": 130,
+        "y": 200,
+        "w": 1660,
+        "h": 610
+      },
+      "size": 27,
+      "perLine": 0.7,
+      "narration": {
+        "en": "The portable sample runs a separate test on six runtimes. It installs deliberately faulty hooks in temporary projects. Each service must still answer a valid request after a failure.",
+        "es": "El ejemplo ejecuta otra prueba en seis entornos. Instala código con errores intencionados en proyectos temporales. Cada servicio debe seguir respondiendo correctamente después de un fallo."
+      }
+    },
+    {
+      "id": "close",
+      "kind": "close",
+      "title": "One request.<br>Three outcomes.",
+      "lines": [
+        "501 · Pending     500 · Invalid     200 · Valid",
+        "sample/portable/verify_outputs.py"
+      ],
+      "narration": {
+        "en": "Try the experiment in the sample. Change one field and watch which response you get.",
+        "es": "Prueba el ejemplo. Cambia un campo y observa qué respuesta recibes."
+      }
+    }
+  ]
+}

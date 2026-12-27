@@ -25,7 +25,7 @@ import java.util.function.Predicate;
  * <p>With an order, the messages of the same key are done by their number: the old ones are ignored, and
  * (consecutive) what comes early is kept until what is missing arrives.
  */
-@Service("${module.slug}Inbox")
+@Service("${jstr(module.slug)}Inbox")
 public class Inbox {
 
     private static final Logger log = LoggerFactory.getLogger(Inbox.class);
@@ -175,12 +175,26 @@ public class Inbox {
         if (topic != null && partition != null && offset != null) {
             return hashOf(topic + ":" + partition + ":" + offset);
         }
-        return hashOf(message.getPayload() == null ? "" : message.getPayload().toString());
+        // A binder may allocate a fresh byte[] on every delivery, including for Avro.
+        var payload = message.getPayload();
+        return payload instanceof byte[] bytes ? digest("payload:", bytes) : hashOf(payload == null ? "" : payload.toString());
+    }
+
+    /** A configured event id can arrive as raw header bytes or as text in the payload. */
+    public static String dedupKey(Message<?> message, Object eventId) {
+        if (eventId == null) return dedupKey(message);
+        return eventId instanceof byte[] bytes ? digest("id:", bytes) : hashOf("id:" + eventId);
     }
 
     public static String hashOf(String text) {
+        return digest("", text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static String digest(String prefix, byte[] bytes) {
         try {
-            return java.util.HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
+            var digest = MessageDigest.getInstance("SHA-256");
+            if (!prefix.isEmpty()) digest.update(prefix.getBytes(StandardCharsets.UTF_8));
+            return java.util.HexFormat.of().formatHex(digest.digest(bytes));
         } catch (java.security.NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

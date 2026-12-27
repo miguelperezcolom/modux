@@ -1,6 +1,6 @@
 package ${project.packageName}.${module.slug}.application.sagas;
 
-/** Custom steps of the ${saga.name} saga — a hook implemented in the developer-owned custom module. */
+/** Custom steps of the ${javaComment(saga.name)} saga — a hook implemented in the developer-owned custom module. */
 public interface ${saga.name?cap_first}Steps {
 <#list saga.steps as step>
 <#assign method = step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')>

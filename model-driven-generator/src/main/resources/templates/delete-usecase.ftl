@@ -6,9 +6,9 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-// An explicit bean name: a use case the model names Delete${aggregate.name} is another class with
+// An explicit bean name: a use case the model names Delete${javaComment(aggregate.name)} is another class with
 // the same simple name, and Spring's default name would clash.
-@Service("${aggregate.name?uncap_first}CrudDeleteUseCase")
+@Service("${jstr(aggregate.name?uncap_first)}CrudDeleteUseCase")
 @RequiredArgsConstructor
 public class Delete${aggregate.name}UseCase {
 
@@ -16,7 +16,7 @@ public class Delete${aggregate.name}UseCase {
 
     @Transactional
 <#if aggregate.crudRoles?? && aggregate.crudRoles.delete?has_content>
-    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${aggregate.crudRoles.delete?map(r -> "'" + r + "'")?join(", ")})")
+    @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${jstr(aggregate.crudRoles.delete?map(r -> "'" + r + "'")?join(", "))})")
     @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
 </#if>
     public void handle(Delete${aggregate.name}Command command) {

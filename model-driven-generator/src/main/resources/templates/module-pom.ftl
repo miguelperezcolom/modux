@@ -3,12 +3,12 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>${project.packageName}</groupId>
-        <artifactId>${service.name?replace(" ","-")?lower_case}-parent</artifactId>
-        <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+        <groupId>${xmlText(project.packageName)}</groupId>
+        <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-parent</artifactId>
+        <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
     </parent>
-    <artifactId>${module.name?lower_case?replace("[^a-z0-9]","",'r')}</artifactId>
-    <name>${module.name}</name>
+    <artifactId>${xmlText(module.name?lower_case?replace("[^a-z0-9]","",'r'))}</artifactId>
+    <name>${xmlText(module.name)}</name>
     <properties>
         <java.version>21</java.version>
         <playwright.version>1.49.0</playwright.version>
@@ -66,22 +66,22 @@
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-annotation-processor-mvc</artifactId>
-            <version>${mateuVersion}</version>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
             <artifactId>mateu-mvc</artifactId>
-            <version>${mateuVersion}</version>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu</groupId>
-            <artifactId>${renderer!defaultRenderer}</artifactId>
-            <version>${mateuVersion}</version>
+            <artifactId>${xmlText(renderer!defaultRenderer)}</artifactId>
+            <version>${xmlText(mateuVersion)}</version>
         </dependency>
         <dependency>
             <groupId>io.mateu.workflow</groupId>
             <artifactId>shared</artifactId>
-            <version>${eventConductorVersion}</version>
+            <version>${xmlText(eventConductorVersion)}</version>
         </dependency>
         <!-- the model's validations on the use-case commands: @Valid at the REST border, @Validated use cases -->
         <dependency>
@@ -139,11 +139,11 @@
         </dependency>
 </#if>
 <#list siblingModules![] as sibling>
-        <!-- a designed page of this module wires a use case / query of ${sibling} -->
+        <!-- a designed page of this module wires a use case / query of ${xmlText(sibling)} -->
         <dependency>
-            <groupId>${project.packageName}</groupId>
-            <artifactId>${sibling}</artifactId>
-            <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+            <groupId>${xmlText(project.packageName)}</groupId>
+            <artifactId>${xmlText(sibling)}</artifactId>
+            <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
         </dependency>
 </#list>
 <#if gatewayContracts!false>
@@ -182,7 +182,7 @@
                         <path>
                             <groupId>io.mateu</groupId>
                             <artifactId>mateu-annotation-processor-mvc</artifactId>
-                            <version>${mateuVersion}</version>
+                            <version>${xmlText(mateuVersion)}</version>
                         </path>
                     </annotationProcessorPaths>
                 </configuration>

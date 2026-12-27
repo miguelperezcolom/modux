@@ -1,3 +1,5 @@
+<#-- a broker only when something in the system sends or reads messages -->
+<#assign broker = usesBroker!true>
 <#if composeProject??>
 # The system's own Compose project, from the project id: without it Compose would name it after
 # this folder, and two systems generated into folders of the same name would share containers
@@ -6,8 +8,8 @@
 name: ${composeProject}
 
 </#if>
-# Postgres and Kafka are reached inside this network only, so they never clash with what the machine
-# already runs on their ports. To reach them from the host (a service run from the IDE, a SQL client):
+# Postgres<#if broker> and Kafka are<#else> is</#if> reached inside this network only, so nothing clashes with what the machine
+# already runs on the same ports. To reach <#if broker>them<#else>it</#if> from the host (a service run from the IDE, a SQL client):
 #   docker compose -f docker-compose.yml -f docker-compose.host-ports.yml up -d
 services:
 <#list project.services as svc>
@@ -21,14 +23,26 @@ services:
       - "${grpcPorts[svc.name]?c}:${grpcPorts[svc.name]?c}"
 </#if>
 </#if>
-    # until postgres and kafka answer, a service fails to start: compose starts it again
+    # until postgres<#if broker> and kafka answer<#else> answers</#if>, a service fails to start: compose starts it again
     restart: on-failure
     environment:
       SPRING_PROFILES_ACTIVE: docker
+      # signs the system's single login (ModuxAuthCookie), the same in every service: from .env
+      MODUX_AUTH_SECRET: ${r"${"}MODUX_AUTH_SECRET:?MODUX_AUTH_SECRET is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+<#if scaffoldUsers!false>
+      # the scaffold users' passwords (one user per role): from .env
+<#list rolePasswordEnvs as v>
+      ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+</#list>
+</#if>
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${svc.name?lower_case?replace("[^a-z0-9]","_",'r')}
       SPRING_DATASOURCE_USERNAME: user_app
       SPRING_DATASOURCE_PASSWORD: user_password
+<#if broker>
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      # this machine's broker: the binder creates the topics (a production broker provisions them)
+      MODUX_KAFKA_AUTO_CREATE_TOPICS: "true"
+</#if>
 <#if avro!false>
       # AVRO events: their schemas in the registry (Apicurio, Confluent-compatible API)
       MODUX_EVENTS_SCHEMA_REGISTRY_URL: http://schema-registry:8080/apis/ccompat/v7
@@ -43,7 +57,7 @@ services:
 </#if>
 <#if procesos??>
       # the workflow engine calls the use cases as user «${project.systemUser!"sistema"}» (role SYSTEM) with this password
-      MODUX_SYSTEM_PASSWORD: ${r"${"}MODUX_SYSTEM_PASSWORD:-sistema-local${r"}"}
+      MODUX_SYSTEM_PASSWORD: ${r"${"}MODUX_SYSTEM_PASSWORD:?MODUX_SYSTEM_PASSWORD is not set (run mvn modux:generate, which writes it into .env)${r"}"}
 </#if>
 <#list contentStores![] as c>
       ${c.env}_ENDPOINT: http://content-store:8333
@@ -79,8 +93,10 @@ services:
     depends_on:
       postgres-databases:
         condition: service_completed_successfully
+<#if broker>
       kafka:
         condition: service_started
+</#if>
 <#if avro!false>
       schema-registry:
         condition: service_started
@@ -95,6 +111,7 @@ services:
     ports:
       - "8088:8088"
     environment:
+      MODUX_AUTH_SECRET: ${r"${"}MODUX_AUTH_SECRET:?MODUX_AUTH_SECRET is not set (run mvn modux:generate, which writes it into .env)${r"}"}
 <#list project.services as svc>
       ${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_URL: http://${svc.name?lower_case?replace("[^a-z0-9]","-",'r')}:${(svc.port!8080)?c}
 </#list>
@@ -114,6 +131,12 @@ services:
       context: ./${sh}
     environment:
       MATEU_SELF_BASE_URL: http://gateway:8088
+      MODUX_AUTH_SECRET: ${r"${"}MODUX_AUTH_SECRET:?MODUX_AUTH_SECRET is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+<#if scaffoldUsers!false>
+<#list rolePasswordEnvs as v>
+      ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+</#list>
+</#if>
 <#if localIdp??>
       MODUX_IDP_BACKCHANNEL: http://keycloak:8080/realms/${localIdp.realm}
 </#if>
@@ -126,6 +149,15 @@ services:
   ${catalogApp.name}:
     build:
       context: ./${catalogApp.name}
+<#if catalogApp.secured!false>
+    environment:
+      # the system's single login: the catalogue reads the same signed cookie
+      MODUX_AUTH_SECRET: ${r"${"}MODUX_AUTH_SECRET:?MODUX_AUTH_SECRET is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+<#if !(composeShells![])?has_content && (project.services![])?has_content>
+      # no shell: sign in on a service (the login cookie is this host's, whatever the port), then come back
+      MODUX_LOGIN_URL: http://localhost:${(project.services[0].port!8080)?c}/login
+</#if>
+</#if>
 <#if !(composeShells![])?has_content>
     ports:
       - "${catalogApp.port?c}:${catalogApp.port?c}"
@@ -154,8 +186,8 @@ services:
       WORKFLOW_DEFINITIONS_DIRS: /workflows
       SPRING_CONFIG_ADDITIONAL_LOCATION: optional:file:/config/
       SECURITY_USER: admin
-      SECURITY_PASSWORD: ${r"${"}EC_ADMIN_PASSWORD:-admin${r"}"}
-      MODUX_SYSTEM_PASSWORD: ${r"${"}MODUX_SYSTEM_PASSWORD:-sistema-local${r"}"}
+      SECURITY_PASSWORD: ${r"${"}EC_ADMIN_PASSWORD:?EC_ADMIN_PASSWORD is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+      MODUX_SYSTEM_PASSWORD: ${r"${"}MODUX_SYSTEM_PASSWORD:?MODUX_SYSTEM_PASSWORD is not set (run mvn modux:generate, which writes it into .env)${r"}"}
 <#list procesos.connections as c>
       ${c.envName}: ${c.url}
 </#list>
@@ -164,13 +196,18 @@ services:
       WORKFLOW_AGENTS_CATALOGUE_URL: ${r"${"}BATON_WORKFLOW_AGENTS_URL:-http://baton-control-plane:8110/internal/workflow-agents${r"}"}
       WORKFLOW_AGENTS_TOKEN_URI: ${r"${"}BATON_TOKEN_URI:-${workflowAgents.tokenUri}${r"}"}
       WORKFLOW_AGENTS_CLIENT_ID: ${r"${"}BATON_WORKFLOW_CLIENT_ID:-workflow-agent-executor${r"}"}
+<#if batonClients!false>
+      WORKFLOW_AGENTS_CLIENT_SECRET: ${r"${"}BATON_WORKFLOW_CLIENT_SECRET:?BATON_WORKFLOW_CLIENT_SECRET is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+<#else>
+      # Baton's development secret by default — set BATON_WORKFLOW_CLIENT_SECRET anywhere but this machine
       WORKFLOW_AGENTS_CLIENT_SECRET: ${r"${"}BATON_WORKFLOW_CLIENT_SECRET:-dev-workflow-agent-executor-secret${r"}"}
+</#if>
 </#if>
     volumes:
       - ./procesos/workflows:/workflows:ro
       - ./procesos/config:/config:ro
     ports:
-      - "8105:8105"
+      - "127.0.0.1:8105:8105"
     depends_on:
       postgres-databases:
         condition: service_completed_successfully
@@ -204,6 +241,7 @@ services:
   # The people's tasks: EventConductor's forms app, with the forms of the human steps generated
   # into ./procesos/forms. Only behind the gateway (/_forms, the shell's «Tareas»), which tells it
   # who is signed in; that is why its own login is off and the forwarded identity is trusted.
+  # Never publish its port: reached only through the gateway, which signs who is signed in.
   formularios:
     image: ${r"${"}EC_FORMS_IMAGE:-${procesos.formsImage}${r"}"}
     restart: on-failure
@@ -240,13 +278,22 @@ services:
     image: quay.io/keycloak/keycloak:26.4
     command: start-dev --import-realm
     ports:
-      - "8080:8080"
+      - "127.0.0.1:8080:8080"
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin
       # one issuer whoever asks: the browser at localhost, the services at keycloak:8080
       KC_HOSTNAME: http://localhost:8080
       KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      # the realm's users' passwords<#if batonClients!false> and its confidential clients' secrets</#if>, read by the realm import: from .env
+<#list rolePasswordEnvs![] as v>
+      ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+</#list>
+<#if batonClients!false>
+<#list ["BATON_AGENT_CLIENT_SECRET", "BATON_API_MCP_CLIENT_SECRET", "BATON_WORKFLOW_CLIENT_SECRET"] as v>
+      ${v}: ${r"${"}${v}:?${v} is not set (run mvn modux:generate, which writes it into .env)${r"}"}
+</#list>
+</#if>
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
 
@@ -287,7 +334,7 @@ services:
   mailpit:
     image: axllent/mailpit:v1.21
     ports:
-      - "8025:8025"
+      - "127.0.0.1:8025:8025"
 
 </#if>
 <#if (contentStores![])?has_content>
@@ -308,11 +355,13 @@ services:
       - content_data:/data
 
 </#if>
+<#if broker>
   zookeeper:
     image: confluentinc/cp-zookeeper:7.6.1
     environment:
       ZOOKEEPER_CLIENT_PORT: 2181
       ZOOKEEPER_TICK_TIME: 2000
+</#if>
 
 <#if avro!false>
   # the schema registry of the AVRO events: Apicurio (Apache-2.0), Confluent-compatible API at
@@ -321,7 +370,7 @@ services:
   schema-registry:
     image: apicurio/apicurio-registry:3.0.6
     ports:
-      - "8085:8080"
+      - "127.0.0.1:8085:8080"
     environment:
       APICURIO_CCOMPAT_LEGACY_ID_MODE_ENABLED: "true"
       APICURIO_STORAGE_KIND: kafkasql
@@ -375,6 +424,7 @@ services:
         condition: service_started
 
 </#if>
+<#if broker>
   kafka:
     image: confluentinc/cp-kafka:7.6.1
     depends_on:
@@ -394,6 +444,7 @@ services:
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+</#if>
 
 volumes:
 <#if (contentStores![])?has_content>

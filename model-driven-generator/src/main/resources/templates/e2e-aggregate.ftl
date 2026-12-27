@@ -19,7 +19,7 @@ import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertTha
 class ${aggregate.name}E2ETest extends BaseE2ETest {
 
     // Mateu derives the route from the @Menu field name.
-    private static final String LIST_URL = "${e2eListUrl}";
+    private static final String LIST_URL = "${jstr(e2eListUrl)}";
 
     @Test
     void should_show_${aggregate.name?lower_case}_list() {
@@ -41,9 +41,9 @@ class ${aggregate.name}E2ETest extends BaseE2ETest {
         navigateTo(LIST_URL + "/new");
 <#list formFields as f>
 <#if isText(f)>
-        page.getByLabel("${labelOf(f)}").first().fill(marker);
+        page.getByLabel("${jstr(labelOf(f))}").first().fill(marker);
 <#elseif isChoice(f)>
-        chooseFirstOption("${labelOf(f)}");
+        chooseFirstOption("${jstr(labelOf(f))}");
 </#if>
 </#list>
         saveButton().click();

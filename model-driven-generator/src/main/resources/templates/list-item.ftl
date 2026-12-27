@@ -32,9 +32,48 @@ public record ListItem(Map<String, Object> values) {
         }
     }
 
-    /** One element received on its own; none when there is not. */
-    public static List<ListItem> one(String json) {
-        return json == null || json.isBlank() ? List.of() : of("[" + json + "]");
+    /**
+     * One element received on its own (none when there is not): exactly one JSON object, keeping only
+     * the element's fields ({@code "name:type"}) and refusing a value of another type.
+     */
+    public static List<ListItem> one(String json, String... fields) {
+        if (json == null || json.isBlank()) {
+            return List.of();
+        }
+        Map<String, Object> values;
+        try {
+            var node = JSON.readTree(json);
+            if (node == null || !node.isObject()) {
+                throw new IllegalArgumentException("One element is expected: a JSON object");
+            }
+            values = JSON.convertValue(node, new TypeReference<Map<String, Object>>() { });
+        } catch (JsonProcessingException e) {
+            throw new IllegalArgumentException("Not an element: " + e.getOriginalMessage(), e);
+        }
+        if (fields.length == 0) {
+            return List.of(new ListItem(values));
+        }
+        var kept = new java.util.LinkedHashMap<String, Object>();
+        for (var field : fields) {
+            var colon = field.indexOf(':');
+            var name = field.substring(0, colon);
+            var type = field.substring(colon + 1);
+            if (!values.containsKey(name)) {
+                continue;
+            }
+            var value = values.get(name);
+            var fits = value == null || switch (type) {
+                case "integer", "number", "money" -> value instanceof Number;
+                case "bool" -> value instanceof Boolean;
+                case "object", "array", "json" -> true;
+                default -> value instanceof String;
+            };
+            if (!fits) {
+                throw new IllegalArgumentException(name + " is not a " + type);
+            }
+            kept.put(name, value);
+        }
+        return List.of(new ListItem(kept));
     }
 
     /** The JSON text of a list, to keep it. */

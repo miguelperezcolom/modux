@@ -19,7 +19,7 @@ import { project } from '../store/project.js';
 import { ModelStore } from '../store/store.js';
 import { flush, loadTree } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, listViews, readView, writeView, type IdeFileSystem,
+  hostBridge, ideFileSystem, listViews, readView, viewFile, writeView, writeViewImage, type Bridge, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
@@ -27,6 +27,12 @@ import '../archi-prototype/archi-shell.js';
 import type { ArchiShell } from '../archi-prototype/archi-shell.js';
 import '../archi-prototype/changes-panel.js';
 import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel.js';
+import '../archi-prototype/findings-panel.js';
+import '../archi-prototype/matrix-panel.js';
+import '../archi-prototype/timeline-panel.js';
+import '../archi-prototype/workshop-panel.js';
+import type { Conversion } from '../store/sketches.js';
+import type { Declaration, FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
 import { LanguageController, t } from '../i18n/index.js';
 
 /** One member of a free-form view: an element id and where it sits on the canvas. */
@@ -46,6 +52,12 @@ interface ViewDoc {
   memberIds?: string[];
   geometry?: ViewLayout;
 }
+
+/** What the canvas draws each of these as; a use case is that or a policy. */
+const DRAWN_AS: Record<string, string> = {
+  domainEvents: 'event', integrationEvents: 'integration-event', applicationEvents: 'event', roles: 'person',
+  aggregates: 'aggregate', readModels: 'read-model', externalSystems: 'external-system',
+};
 
 /** Paths from here are relative to the model root: the host is already rooted there. */
 const ROOT = '';
@@ -74,6 +86,12 @@ export class ModuxArchiIde extends LitElement {
   @state() private error: string | null = null;
   /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
   @state() private changes: ChangesReport | null | undefined;
+  @state() private matrix = false;
+  @state() private timeline = false;
+  /** The workshop whose board is open. */
+  @state() private workshop?: string;
+  /** What the check found, the same way. */
+  @state() private findings: FindingsReport | null | undefined;
 
   private store = new ModelStore();
   private fs: IdeFileSystem | null = null;
@@ -118,6 +136,7 @@ export class ModuxArchiIde extends LitElement {
       // (the plugin calls this after any OTHER editor on the same catalog flushes).
       w.__moduxReload = () => void this.reloadFromDisk();
       (window as { __moduxChanges?: unknown }).__moduxChanges = (report: ChangesReport | null) => { this.changes = report ?? undefined; };
+      (window as { __moduxFindings?: unknown }).__moduxFindings = (report: FindingsReport | null) => { this.findings = report ?? undefined; };
       // Tell the host when a text field is focused so it lets native copy/paste through there
       // instead of routing the clipboard keys to the canvas.
       document.addEventListener('focusin', this.onFocusChange, true);
@@ -263,11 +282,16 @@ export class ModuxArchiIde extends LitElement {
    * as one batch. Fired by the debounce, by Ctrl+S, and by the close safety net. Files only — git
    * is left to the user.
    */
-  private async save(): Promise<void> {
+  private async save(asked = false): Promise<void> {
     window.clearTimeout(this.autosaveTimer);
     const bridge = hostBridge();
-    if (!this.fs || !bridge || !this.dirty) return;
+    if (!this.fs || !bridge || !this.dirty && !asked) return;
     await this.chain; // let any queued command land in the buffer first
+    if (this.dirty) await this.saveFiles(this.fs, bridge);
+    if (!this.dirty) await this.saveImage(bridge);
+  }
+
+  private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
@@ -289,11 +313,32 @@ export class ModuxArchiIde extends LitElement {
         },
       };
       await writeView(bridge, stringify(this.doc));
-      await this.fs.commit();
+      await fs.commit();
       this.dirty = false;
       void bridge({ op: 'setModified', modified: false });
     } catch (e) {
       this.error = t('hosts.ide.saveFailed', { message: message(e) });
+    }
+  }
+
+  /**
+   * The image of a view some HLA tells, for its document. Views nobody tells have none: it would be one more
+   * file in every commit. Saving with nothing to save writes it too: that is how a view drawn before gets it.
+   */
+  private async saveImage(bridge: Bridge): Promise<void> {
+    try {
+      const told = this.store.all('hlas').flatMap((h) => (h.views as { view?: string }[] | undefined) ?? []);
+      if (!told.length) return;
+      const file = await viewFile(bridge);
+      if (!told.some((v) => v.view === file)) return;
+      await this.updateComplete; // the shell gets the model it has to draw
+      await this.shell?.updateComplete;
+      const names = new Map(this.store.types().flatMap((type) => this.store.all(type)).map((e) => [e.id, e.name]));
+      const image = await this.shell?.image(Object.fromEntries(
+        this.members.filter((m) => names.has(m.id)).map((m) => [m.id, String(names.get(m.id) ?? '')])));
+      if (image) await writeViewImage(bridge, image);
+    } catch (e) {
+      this.error = t('hosts.ide.imageFailed', { message: message(e) });
     }
   }
 
@@ -307,6 +352,7 @@ export class ModuxArchiIde extends LitElement {
     await this.save();
     if (this.dirty) return;
     this.changes = null;
+    this.matrix = this.timeline = false; this.workshop = undefined;
     try {
       await bridge({ op: 'changes', ...runRequest(this.store), ...(release ? { release } : {}) });
       this.error = null;
@@ -314,6 +360,43 @@ export class ModuxArchiIde extends LitElement {
       this.changes = undefined;
       this.error = message(e);
     }
+  }
+
+  /** What is wrong in the model: `modux:validate`'s work, in the Run window. It answers in `__moduxFindings`. */
+  private async askCheck(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    this.findings = null;
+    this.matrix = false;
+    try {
+      await bridge({ op: 'check' });
+      this.error = null;
+    } catch (e) {
+      this.findings = undefined;
+      this.error = message(e);
+    }
+  }
+
+  private readonly canFix = (f: FieldFix) => {
+    const model = this.store.get('models', f.modelId);
+    return !!model && !((model.fields as { name?: string }[] | undefined) ?? []).some((x) => x.name === f.field);
+  };
+
+  /** One more edit: it can be undone, and it is saved as any other. */
+  private fixFinding(f: FieldFix): void {
+    this.onCommand(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'add-model-field', modelId: f.modelId, fieldId: `f-${f.field}-${Date.now().toString(36)}`, name: f.field, type: f.type } } }));
+  }
+
+  private declareInStep({ useCaseId, stepId, field, id }: Declaration): void {
+    const step = (this.store.get('useCases', useCaseId)?.steps as Record<string, unknown>[] | undefined)?.find((x) => x.id === stepId);
+    const said = (step?.[field] as string[] | undefined) ?? [];
+    if (!step || said.includes(id)) return;
+    this.onCommand(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'set-element-field', type: 'useCases', id: useCaseId, path: ['steps', stepId, field], value: [...said, id] } } }));
   }
 
   /** The record goes next to the model, in the same commit as the change. */
@@ -360,7 +443,7 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** Stable reference so the IDE host can call save() and disconnect can clear exactly it. */
-  private readonly boundSave = () => this.save();
+  private readonly boundSave = () => this.save(true);
 
   /** Last text-focus state reported to the host, to avoid chattering the bridge on every focus move. */
   private textFocused = false;
@@ -405,7 +488,31 @@ export class ModuxArchiIde extends LitElement {
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
+        @check-requested=${() => { this.timeline = false; this.workshop = undefined; void this.askCheck(); }}
+        @matrix-requested=${() => { this.matrix = !this.matrix; this.timeline = false; this.workshop = undefined; this.findings = this.changes = undefined; }}
+        @timeline-requested=${() => { this.timeline = !this.timeline; this.matrix = false; this.workshop = undefined; this.findings = this.changes = undefined; }}
+        @workshop-chosen=${(e: CustomEvent<string>) => { this.workshop = e.detail; this.matrix = this.timeline = false; this.findings = this.changes = undefined; }}
       ></archi-shell>
+      ${this.matrix ? html`<modux-matrix .store=${this.store} .version=${this.model}
+        @matrix-closed=${() => (this.matrix = false)}
+        @matrix-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-matrix>` : nothing}
+      ${this.timeline ? html`<modux-timeline .store=${this.store} .version=${this.model} .report=${this.findings}
+        @timeline-closed=${() => { this.timeline = false; this.findings = undefined; }}
+        @timeline-check=${() => this.askCheck()}
+        @timeline-findings=${() => (this.timeline = false)}
+        @timeline-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-timeline>` : nothing}
+      ${this.workshop && this.store.has('workshops', this.workshop) ? html`<modux-workshop .store=${this.store} .version=${this.model} .workshopId=${this.workshop}
+        @modux-command=${this.onCommand}
+        @workshop-closed=${() => (this.workshop = undefined)}
+        @sketches-drawn=${(e: CustomEvent<Conversion[]>) => this.shell?.hostDraw(e.detail.map((c) => ({ id: c.elementId, kind: DRAWN_AS[c.type] ?? (c.policy ? 'policy' : 'usecase') })))}
+        @sketch-review=${(e: CustomEvent<string>) => this.shell?.hostReview(e.detail)}
+        @sketch-element-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-workshop>` : nothing}
+      ${this.findings === undefined || this.timeline ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
+        @findings-closed=${() => (this.findings = undefined)}
+        @check-requested=${() => this.askCheck()}
+        @finding-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}
+        @finding-declared=${(e: CustomEvent<Declaration>) => this.declareInStep(e.detail)}
+        @finding-fixed=${(e: CustomEvent<FieldFix>) => this.fixFinding(e.detail)}></modux-findings>`}
       ${this.changes === undefined ? nothing : html`<modux-changes .report=${this.changes}
         @changes-closed=${() => (this.changes = undefined)}
         @changes-accepted=${(e: CustomEvent<Acceptance>) => this.acceptChanges(e.detail)}

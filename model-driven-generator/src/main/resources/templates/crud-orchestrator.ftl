@@ -1,3 +1,5 @@
+<#assign filterFields = aggregate.fields?filter(f -> f.name != "id" && (f.isEnum!false) && f.type != "Entity" && !(f.children!false))>
+<#assign filtersType = filterFields?has_content?then(aggregate.name + "Filters", "NoFilters")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.in.ui.pages.${aggregate.name?lower_case};
 
 <#list aggregate.rowActionUseCases![] as action>
@@ -11,7 +13,7 @@ import io.mateu.uidl.annotations.Label;
 import io.mateu.uidl.annotations.ListToolbarButton;
 </#if>
 import io.mateu.uidl.annotations.Title;
-import io.mateu.uidl.data.NoFilters;
+<#if filterFields?has_content>import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.query.dto.${aggregate.name}Filters;<#else>import io.mateu.uidl.data.NoFilters;</#if>
 import io.mateu.uidl.data.ListingData;
 import io.mateu.uidl.data.SearchRequest;
 import io.mateu.uidl.interfaces.HttpRequest;
@@ -23,12 +25,16 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 @Scope("prototype")
-@Title("${aggregate.title!(aggregate.name + 's')}")
+@Title("${jstr(aggregate.title!(aggregate.name + 's'))}")
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (aggregate.queryRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list aggregate.queryRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${aggregate.name}CrudOrchestrator extends Crud<
 ${aggregate.name}ViewModel,
 ${aggregate.name}ViewModel,
 ${aggregate.name}ViewModel,
-NoFilters,
+${filtersType},
 ${aggregate.name}Row,
 String
 > {
@@ -39,15 +45,18 @@ final ${action.className}UseCase ${action.fieldName}UseCase;
 </#list>
 <#list aggregate.rowActionUseCases![] as action>
 
-/** Row action from the model (rowActionForAggregateId): runs ${action.className} on each selected row. */
+/** Row action from the model (rowActionForAggregateId): runs ${javaComment(action.className)} on each selected row. */
 @ListToolbarButton
-@Label("${action.title}")
+@Label("${jstr(action.title)}")
+<#if (action.roles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list action.roles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public io.mateu.uidl.data.Message ${action.fieldName}(java.util.List<${aggregate.name}Row> selection,
         HttpRequest httpRequest) {
     for (var row : selection) {
         ${action.fieldName}UseCase.handle(new ${action.className}Command(Long.valueOf(row.id())));
     }
-    return new io.mateu.uidl.data.Message("${action.title}: " + selection.size());
+    return new io.mateu.uidl.data.Message("${jstr(action.title)}: " + selection.size());
 }
 </#list>
 
@@ -67,7 +76,7 @@ return adapter.getView(id, httpRequest);
 }
 
 <#if aggregate.behavioural!false>
-/** ${aggregate.name} changes through its operations, not by editing its fields. */
+/** ${javaComment(aggregate.name)} changes through its operations, not by editing its fields. */
 @Override
 public boolean canEdit() {
 return false;

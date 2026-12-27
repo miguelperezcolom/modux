@@ -13,7 +13,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * The lists of values of ${module.name}'s code tables: GET /lov/{table} answers its active codes in
+ * The lists of values of ${javaComment(module.name)}'s code tables: GET /lov/{table} answers its active codes in
  * their sequence<#if codeTables?filter(t -> t.scoped)?has_content> (a scoped table needs ?scopeId=…)</#if>.<#if translations>
  * A translatable table answers each description in the caller's language: {@code ?locale=fr}, else
  * the {@code Accept-Language} header, else the code's own description. A translation for the
@@ -43,7 +43,7 @@ public class ${lovClassName} {
         var languages = languages(locale != null && !locale.isBlank() ? locale : acceptLanguage);</#if>
         return switch (table.toLowerCase(java.util.Locale.ROOT)) {
 <#list codeTables as t>
-            case "${t.slug}" -> <#if t.scoped>scopeId == null || scopeId.isBlank()
+            case "${jstr(t.slug)}" -> <#if t.scoped>scopeId == null || scopeId.isBlank()
                     ? ResponseEntity.badRequest().build()
                     : ResponseEntity.ok(${t.name?uncap_first}Rows.findLov(scopeId).stream()
                             .map(e -> new LovItem(e.getCode(), <@describe t/>)).toList());<#else>ResponseEntity.ok(${t.name?uncap_first}Rows.findLov().stream()

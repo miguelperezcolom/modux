@@ -351,6 +351,13 @@ public final class EditorBridge implements Disposable {
         return JsonNull.INSTANCE;
     }
 
+    /** What is wrong in the model: Maven tells, and the answer goes to the editor when it ends. */
+    private com.google.gson.JsonElement check() {
+        ModuxRunner.check(project, catalogRoot, report -> browser.getCefBrowser().executeJavaScript(
+                "window.__moduxFindings && window.__moduxFindings(" + (report == null ? "null" : report) + ");", browser.getCefBrowser().getURL(), 0));
+        return JsonNull.INSTANCE;
+    }
+
     /** The webview reports whether a text field is focused, so the clipboard keys stay native there. */
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
@@ -386,6 +393,8 @@ public final class EditorBridge implements Disposable {
                 case "flush" -> flush(request);
                 case "readView" -> GSON.toJsonTree(readView());
                 case "writeView" -> writeView(request);
+                case "viewFile" -> GSON.toJsonTree(viewFile());
+                case "writeViewImage" -> writeViewImage(request);
                 case "createView" -> createView(request);
                 case "listViews" -> listViews();
                 case "openView" -> openView(request);
@@ -394,6 +403,7 @@ public final class EditorBridge implements Disposable {
                 case "setTextFocus" -> setTextFocus(request);
                 case "run" -> run(request);
                 case "changes" -> changes(request);
+                case "check" -> check();
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();
@@ -459,6 +469,27 @@ public final class EditorBridge implements Disposable {
         return GSON.toJsonTree(true);
     }
 
+    /** The file of this view, from the folder that holds the model: how an HLA names it. */
+    private String viewFile() {
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        var relative = root == null ? null : VfsUtil.getRelativePath(viewFile, root);
+        return relative != null ? relative : viewFile.getName();
+    }
+
+    /** The image of this view, next to it. Not an undo step: it follows the view, nobody edits it. */
+    private com.google.gson.JsonElement writeViewImage(JsonObject request) throws IOException {
+        var content = request.get("content").getAsString();
+        var name = viewFile.getName().replaceFirst("\\.yaml$", "") + ".svg";
+        com.intellij.openapi.application.WriteAction.<IOException>runAndWait(() -> {
+            var folder = viewFile.getParent();
+            var image = folder.findChild(name);
+            if (image == null) image = folder.createChildData(this, name);
+            else if (content.equals(VfsUtil.loadText(image))) return;
+            image.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
+        });
+        return GSON.toJsonTree(true);
+    }
+
     /**
      * The "create view from selection" gesture in the editor (§12): its catalog entity is already
      * written, so this writes and opens the DOCUMENT — the same artifact New → Modux View creates,
@@ -511,7 +542,7 @@ public final class EditorBridge implements Disposable {
                         || !(name.startsWith(".") || java.util.Set.of("node_modules", "target", "build", "generated").contains(name));
                 if (name.endsWith(".modux-view.yaml") && found.size() < 500) {
                     try {
-                        found.add(java.util.Map.of("path", file.getPath(), "content", VfsUtil.loadText(file)));
+                        found.add(java.util.Map.of("path", file.getPath(), "file", java.util.Objects.requireNonNull(VfsUtil.getRelativePath(file, root)), "content", VfsUtil.loadText(file)));
                     } catch (IOException e) {
                         LOG.warn("modux: could not read the view " + file.getPath(), e);
                     }

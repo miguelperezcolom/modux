@@ -1,3 +1,4 @@
+<#include "input-requirements.ftl">
 package ${project.packageName}.${module.slug}.application.usecases.${usecase.name?lower_case?replace("[^a-z0-9]","",'r')};
 
 import org.junit.jupiter.api.Test;
@@ -125,7 +126,7 @@ class ${usecase.className}UseCaseTest {
 <#assign firstRead = reads[0]>
     @Test
     void rejects_an_unknown_${firstRead.aggregate.name?lower_case}() {
-        // the repository mock knows no ${firstRead.aggregate.name}: the use case must say so, not fail
+        // the repository mock knows no ${javaComment(firstRead.aggregate.name)}: the use case must say so, not fail
         var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field><#if field.name == (firstRead.idField!firstRead.keyField)><#if field.basicType?? && field.basicType && field.type == "integer">1<#elseif field.basicType?? && field.basicType && (field.type == "string" || field.type == "")>"1"<#elseif !(field.basicType?? && field.basicType)>"1"<#else>1L</#if><#else>null</#if><#sep>, </#sep></#list><#else>1L</#if>);
         org.junit.jupiter.api.Assertions.assertThrows(
                 ${project.packageName}.application.BusinessRuleException.class, () -> useCase.handle(command));
@@ -133,7 +134,9 @@ class ${usecase.className}UseCaseTest {
 <#else>
     @Test
     void should_execute_successfully() {
-        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field>null<#sep>, </#sep></#list><#else>null</#if>);
+<#-- a mandatory text has one ("1", which is an id too); the rest may be left out -->
+<#function given f><#return (((f.basicType!false) && (f.type!"") == "string" && !(f.enumId?has_content) && (f.validations![])?filter(v -> ["NotNull", "NotEmpty", "NotBlank"]?seq_contains(v.type))?has_content))?then('"1"', "null")></#function>
+        var command = new ${usecase.className}Command(<#if inputModel?? && inputModel.fields?has_content><#list inputModel.fields as field>${given(field)}<#sep>, </#sep></#list><#else>null</#if>);
 <#assign customs = (usecase.steps![])?filter(s -> s.type == "Custom")>
 <#assign resultStub><#if outputModel??>new ${usecase.className}Result(<#list (outputModel.fields![]) as f>null<#sep>, </#sep></#list>)</#if></#assign>
 <#if (outputModel?? || usecase.outcome??) && customs?has_content>
@@ -146,6 +149,36 @@ class ${usecase.className}UseCaseTest {
 </#if>
 </#if>
         assertDoesNotThrow(() -> useCase.handle(command));
+    }
+</#if>
+<#-- Check the actual Mateu action and Jakarta metadata for the default scalar form. -->
+<#assign inputs = (inputModel.fields)![]>
+<#assign outputs = (outputModel.fields)![]>
+<#assign required = inputs?filter(f -> (f.basicType!false) && inputRequirement(f, textInput(f))?has_content)>
+<#if (usecase.exposedAsUi!false) && ["", "FORM"]?seq_contains((usecase.pageTemplate!"")?trim?upper_case)
+        && required?has_content && !(inputs + outputs)?filter(f -> !(f.basicType!false) || f.modelId?has_content)?has_content>
+<#assign page = project.packageName + "." + module.slug + ".infra.in.ui.pages." + usecase.name?lower_case?replace("[^a-z0-9]","",'r') + "." + usecase.className + "Page">
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
+
+    @Test
+    void the_form_reports_missing_inputs_before_calling_the_use_case() {
+        var operation = org.mockito.Mockito.mock(${usecase.className}UseCase.class);
+        var page = new ${page}(operation);
+        var error = org.junit.jupiter.api.Assertions.assertThrows(IllegalArgumentException.class,
+                page::${usecase.className?uncap_first});
+        org.junit.jupiter.api.Assertions.assertEquals("<#if uiEs>Faltan datos obligatorios<#else>Missing required fields</#if>: <#list required as field>${jstr((field.label?? && field.label?has_content)?then(field.label, field.name))}<#sep>, </#sep></#list>", error.getMessage());
+        org.mockito.Mockito.verifyNoInteractions(operation);
+        try (var factory = jakarta.validation.Validation.buildDefaultValidatorFactory()) {
+            var validator = factory.getValidator();
+<#list required as field>
+            org.junit.jupiter.api.Assertions.assertFalse(validator.validateProperty(page, "${jstr(field.name)}").isEmpty(), "${jstr(field.name)}");
+<#if inputRequirement(field, textInput(field)) == "NotBlank">
+            org.junit.jupiter.api.Assertions.assertTrue(validator.validateValue(${page}.class, "${jstr(field.name)}", " ").stream()
+                    .anyMatch(v -> v.getConstraintDescriptor().getAnnotation() instanceof jakarta.validation.constraints.NotBlank),
+                    "${jstr(field.name)}");
+</#if>
+</#list>
+        }
     }
 </#if>
 <#-- the model's own validations: a command that lacks a required field does not pass -->

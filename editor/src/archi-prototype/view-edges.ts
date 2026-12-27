@@ -41,8 +41,14 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
   for (const e of catalogEntries(m)) if (e.ownerId && e.kind !== 'aggregate' && both(e.id, e.ownerId) && !nestedIn(e.id, e.ownerId))
     edges.push({ id: `nest-ctx:${e.id}`, sourceId: e.ownerId, targetId: e.id, kind: 'composition', markerStart: 'diamond' });
   // Hand-drawn ArchiMate relations, in their notation.
-  for (const r of m.archimateRelations ?? []) if (both(r.sourceId, r.targetId))
-    edges.push({ id: `ar:${r.id}`, sourceId: r.sourceId, targetId: r.targetId, kind: r.type, label: r.label, ...(REL_NOTATION[r.type] ?? {}) } as SceneEdge);
+  const told = (m.archimateRelations ?? []).filter((r) => both(r.sourceId, r.targetId));
+  // who uses a part uses the whole: with both on the canvas, one inside the other, the part says it
+  const saidInside = (r: (typeof told)[number]) => r.type === 'association' && !!r.label && told.some((o) => o !== r && o.type === r.type && o.label === r.label
+    && o.sourceId === r.sourceId && o.targetId !== r.targetId && nestedIn(o.targetId, r.targetId) && shown.get(o.targetId)!.w < shown.get(r.targetId)!.w);
+  for (const r of told) if (!saidInside(r))
+    edges.push({ id: `ar:${r.id}`, sourceId: r.sourceId, targetId: r.targetId, kind: r.type, label: r.label, ...(REL_NOTATION[r.type] ?? {}),
+      // one that says something is read one way: «uses»
+      ...(r.type === 'association' && r.label ? { markerEnd: 'open-arrow' } : {}) } as SceneEdge);
   // A UI app serves the actors that open it.
   for (const u of m.actorAppUses ?? []) if (both(u.appId, u.actorId))
     edges.push({ id: `actor-app:${u.actorId}->${u.appId}`, sourceId: u.appId, targetId: u.actorId, kind: 'serving', markerEnd: 'open-arrow' });

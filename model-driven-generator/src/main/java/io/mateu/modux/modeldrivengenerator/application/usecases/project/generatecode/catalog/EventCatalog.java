@@ -24,10 +24,25 @@ public final class EventCatalog {
      */
     public record Api(String service, String useCase, String title, String method, String path, String version,
                       String inputModelId, String outputModelId, List<String> roles,
+                      @com.fasterxml.jackson.annotation.JsonIgnore boolean signedIn,
                       @com.fasterxml.jackson.annotation.JsonIgnore Served served) {
+        /** Without the sign-in requirement: an operation with roles needs a signed-in caller, one without is public. */
         public Api(String service, String useCase, String title, String method, String path, String version,
                    String inputModelId, String outputModelId, List<String> roles) {
-            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles, null);
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles,
+                    roles != null && !roles.isEmpty(), null);
+        }
+
+        public Api(String service, String useCase, String title, String method, String path, String version,
+                   String inputModelId, String outputModelId, List<String> roles, Served served) {
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles,
+                    roles != null && !roles.isEmpty(), served);
+        }
+
+        /** Whether a signed-in caller is needed, as the generated security says (no answering API behind it). */
+        public Api(String service, String useCase, String title, String method, String path, String version,
+                   String inputModelId, String outputModelId, List<String> roles, boolean signedIn) {
+            this(service, useCase, title, method, path, version, inputModelId, outputModelId, roles, signedIn, null);
         }
     }
 
@@ -87,8 +102,15 @@ public final class EventCatalog {
     }
 
     /** The AsyncAPI 2.6 document of one service: what it sends ({@code subscribe}) and receives ({@code publish}). */
-    @SuppressWarnings("unchecked")
     public static Map<String, Object> asyncApi(Inventory inventory, String service, Function<String, ModelEntity> models) {
+        return asyncApi(inventory, service, models, Map.of());
+    }
+
+    public record WireEvent(String topic, String name) {}
+
+    @SuppressWarnings("unchecked")
+    public static Map<String, Object> asyncApi(Inventory inventory, String service, Function<String, ModelEntity> models,
+                                                Map<WireEvent, Map<String, Object>> avro) {
         var contract = inventory.contracts().services().get(service);
         var doc = new LinkedHashMap<String, Object>();
         doc.put("asyncapi", "2.6.0");
@@ -112,7 +134,8 @@ public final class EventCatalog {
             channel.put("subscribe", ordered("operationId", lowerFirst(p.event()), "description", description,
                     "tags", List.of(Map.of("name", service)),
                     "message", Map.of("$ref", "#/components/messages/" + p.event())));
-            if (!messages.containsKey(p.event())) messages.put(p.event(), message(p.event(), p.modelId(), p.description(), models, schemas));
+            if (!messages.containsKey(p.event())) messages.put(p.event(), message(p.event(), p.modelId(), p.description(), models, schemas,
+                    avro.get(new WireEvent(p.topic(), p.event())), p.topic()));
         }
         for (var c : inventory.consumed()) {
             if (!service.equals(c.consumer())) continue;
@@ -123,7 +146,8 @@ public final class EventCatalog {
                     "tags", List.of(Map.of("name", service)),
                     "message", Map.of("$ref", "#/components/messages/" + name)));
             // only a message it keeps registers its schemas: a discarded one would leave them unused
-            if (!messages.containsKey(name)) messages.put(name, message(name, c.modelId(), null, models, schemas));
+            if (!messages.containsKey(name)) messages.put(name, message(name, c.modelId(), null, models, schemas,
+                    avro.get(new WireEvent(c.topic(), name)), c.topic()));
         }
         doc.put("channels", channels);
         doc.put("components", ordered("messages", messages, "schemas", schemas));
@@ -212,17 +236,23 @@ public final class EventCatalog {
             if (served != null && served.kind().equals("Single")) responses.put("404", error("There is none."));
             responses.put("400", error("The request is malformed, or breaks the model's validations or a business rule."));
             var roles = api.roles() == null ? List.<String>of() : api.roles();
-            if (!roles.isEmpty()) {
+            // a signed-in caller is needed when the use case lists roles, and in a system with a login
+            // unless the model declares it public (publicAccess)
+            var signedIn = api.signedIn() || !roles.isEmpty();
+            if (signedIn) {
                 secured = true;
                 responses.put("401", error("Authentication is required, or failed."));
+            }
+            if (!roles.isEmpty()) {
                 responses.put("403", error("The caller is not allowed to run it."));
             }
             responses.put("500", error("An unexpected error."));
             operation.put("responses", responses);
             // public: [{}], the OpenAPI way to say «no credentials needed» (an empty list would be
             // dropped by the YAML writer, which leaves empty values out, and the contract would be open by omission)
-            operation.put("security", roles.isEmpty() ? List.of(Map.of()) : List.of(Map.of(scheme, List.of())));
+            operation.put("security", signedIn ? List.of(Map.of(scheme, List.of())) : List.of(Map.of()));
             if (!roles.isEmpty()) operation.put("x-roles", roles);
+            if (!signedIn) operation.put("x-public", true);
             @SuppressWarnings("unchecked")
             var path = (Map<String, Object>) paths.computeIfAbsent(api.path(), k -> new LinkedHashMap<String, Object>());
             path.put(api.method().toLowerCase(), operation);
@@ -482,10 +512,19 @@ public final class EventCatalog {
     }
 
     private static Map<String, Object> message(String name, String modelId, String description,
-                                               Function<String, ModelEntity> models, Map<String, Object> schemas) {
+                                               Function<String, ModelEntity> models, Map<String, Object> schemas,
+                                               Map<String, Object> avro, String topic) {
         var message = new LinkedHashMap<String, Object>();
         message.put("name", name);
         if (description != null && !description.isBlank()) message.put("summary", description);
+        if (avro != null) {
+            message.put("contentType", "application/vnd.apache.avro+binary");
+            message.put("schemaFormat", "application/vnd.apache.avro;version=1.9.0");
+            message.put("x-schema-registry-subject", topic + "-value");
+            // The model YAML writer drops empty map values. Avro defaults must retain explicit nulls.
+            message.put("payload", new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(avro));
+            return message;
+        }
         message.put("contentType", "application/json");
         var model = modelId == null ? null : models.apply(modelId);
         if (model != null) {

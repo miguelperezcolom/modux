@@ -8,19 +8,19 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.cloud.stream.function.StreamOperations;
 import org.springframework.stereotype.Component;
 
-/** Publishes ${className} to its topic (Kafka, via Spring Cloud Stream's dynamic destinations). */
+/** Publishes ${javaComment(className)} to its topic (Kafka, via Spring Cloud Stream's dynamic destinations). */
 @Component
 @RequiredArgsConstructor
 public class ${className}KafkaPublisher implements ${className}Publisher {
 
-    static final String TOPIC = "${integrationEvent.topicName!""}";
+    static final String TOPIC = "${jstr(integrationEvent.topicName!"")}";
 
     final StreamOperations streamBridge;
     final ObjectMapper objectMapper;
 <#if avro!false>
     final ${project.packageName}.${module.slug}.infra.avro.EventPayloads eventPayloads;
 
-    /** Its Avro schema (also in avro/${className}.avsc), registered under the topic on first use. */
+    /** Its Avro schema (also in avro/${javaComment(className)}.avsc), registered under the topic on first use. */
     static final String SCHEMA = ${avroSchema};
 
     @Override
@@ -36,7 +36,7 @@ public class ${className}KafkaPublisher implements ${className}Publisher {
         try {
             streamBridge.send(TOPIC, objectMapper.writeValueAsString(<#if lists?has_content>said(event)<#else>event</#if>));
         } catch (com.fasterxml.jackson.core.JsonProcessingException e) {
-            throw new IllegalStateException("Cannot serialize ${className}", e);
+            throw new IllegalStateException("Cannot serialize ${jstr(className)}", e);
         }
     }
 </#if>

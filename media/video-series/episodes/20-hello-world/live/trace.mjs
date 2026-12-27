@@ -1,0 +1,13 @@
+// What resolves each requirement.
+import { openEditor, save, put, row } from './editor.mjs';
+export default async function ({ film, hand, page }) {
+  await openEditor(film, page, 'mapping', 'Level 3: inside');
+  for (const r of ['A person writes', 'Without a name']) {
+    await hand.click(row(page, r, 'Requirement'), { move: 0.5 });
+    await film.play(0.3);
+    await put(film, hand, '+ something that resolves it…', 'Greet');
+    await film.play(0.5);
+  }
+  await film.play(0.6);
+  await save(film, page, 'trace');
+}

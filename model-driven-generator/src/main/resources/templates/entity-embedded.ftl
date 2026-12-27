@@ -28,7 +28,7 @@ import jakarta.persistence.Embeddable;
 </#if>
 <#if jpaEntity>
 @Entity
-@Table(name = "${entity.name?lower_case?replace("[^a-z0-9]","_",'r')}")
+@Table(name = "${jstr(entity.name?lower_case?replace("[^a-z0-9]","_",'r'))}")
 public class ${entity.name?cap_first} {
 
     @Id
@@ -65,9 +65,9 @@ public class ${entity.name?cap_first} {
 <#else>
 <#if childCollection!false>
 /**
- * One row of ${aggregate.name}'s collection, as the domain sees it. It is stored in its own table
- * (a child of ${aggregate.name}'s, see the persistence adapter) and queried with
- * ${entity.name?cap_first}QueryService.
+ * One row of ${javaComment(aggregate.name)}'s collection, as the domain sees it. It is stored in its own table
+ * (a child of ${javaComment(aggregate.name)}'s, see the persistence adapter) and queried with
+ * ${javaComment(entity.name?cap_first)}QueryService.
  */
 <#else>
 @Embeddable

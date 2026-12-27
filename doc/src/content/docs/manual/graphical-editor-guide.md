@@ -81,6 +81,39 @@ endpoint you fold away **re-anchors to the nearest visible ancestor** rather tha
 vanishing. Flow colour reads live **coherence** — green OK, amber a missing relation,
 orange a reversed one.
 
+## Compare deployed versions in IntelliJ
+
+In **Catalog**, open **Deployment matrix**. Each row represents a model service,
+including services outside the current diagram. Columns combine model deployment
+environments with the labels in `.modux/changes/deployments.json`. Labels are
+case-sensitive. The editor reads this file whenever you open the dialog. Your
+delivery process supplies the snapshot. Check the observation time and source
+before acting on a version difference.
+
+```json
+{
+  "environments": ["DEV", "PROD"],
+  "deployments": [
+    {
+      "serviceId": "sales",
+      "environment": "PROD",
+      "desired": "1.3",
+      "versions": ["1.2", "1.3"],
+      "observedAt": "2026-12-01T10:00:00Z",
+      "source": "delivery"
+    }
+  ]
+}
+```
+
+The example shows **MIXED** in PROD and **UNKNOWN** in DEV. Omit `versions`
+when there is no observation. An empty array confirms **STOPPED**. Supply an
+ISO timestamp with a UTC offset whenever you include `versions`. A single
+version shows **RUNNING** without a desired version, **MATCH** for an exact
+match or **DRIFT** otherwise. List each version once and supply at most one
+record per service and environment. The editor rejects unknown targets and
+duplicate records. Closing the dialog leaves the diagram and snapshot unchanged.
+
 ## Add and wire elements
 
 This is the heart of the editor. A few gestures cover most editing:
@@ -92,6 +125,10 @@ This is the heart of the editor. A few gestures cover most editing:
   the target; on the map you then **pick the relation type**. Many nodes offer extra,
   colour-coded handles for typed links (an app's *home*, a CRUD page's *detail*/*new*…).
 - **Rename** — press **`F2`** (or double-click the label on views where that edits text).
+- **Draw it from the outside in** (C4 style) — in a view, drop a **System** and trace a line from an
+  actor to it: it says *uses*. If nobody signs in, tick **Does not sign in** in the actor's properties. The same line goes to
+  a **Service**, to another system or to an external one. It is told, and generates nothing. One view
+  per level: the system and who uses it, the services it is made of, and what is inside each.
 - **Retype a relation** — **double-click its label** to change the relation type.
 - **Delete** — select and press **`Del`**. It removes the relation, or the empty
   element, with the usual integrity guards; deleting never silently loses wiring.

@@ -22,7 +22,7 @@ rules:
   contact-properties: off
   # The servers are the URLs the model declares for the service; a service without URLs has none.
   oas3-api-servers: warn
-  # A use case without roles is public because the model says so: it gets an explicit `security: [{}]`
+  # A use case callable without signing in is public because the model says so: it gets an explicit `security: [{}]`
   # (modux-operation-security below), which these two rules accept, and modux-public-operation warns.
   # HTTP Basic is the local development login of a model without an identity provider. Declare one and
   # the service takes bearer tokens (a JWT) instead.
@@ -62,15 +62,16 @@ rules:
 
   modux-public-operation:
     description: >-
-      An operation without roles is public by the model's decision. The warning keeps that decision
-      visible in every report: give the use case roles if it should not be.
-    message: "{{path}} is public: the model gives its use case no roles."
+      An operation callable without signing in is public by the model's decision (a model with no
+      login, or a use case declared publicAccess). The warning keeps that decision visible in every
+      report.
+    message: "{{path}} is public: callable without signing in, by the model's decision."
     severity: warn
     formats: [oas3]
     given: "$.paths[*][get,put,post,delete,patch]"
     then:
-      field: x-roles
-      function: truthy
+      field: x-public
+      function: falsy
 
   modux-secured-operation-errors:
     description: An operation that requires a role answers 401 without credentials and 403 without the role.

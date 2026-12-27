@@ -6,10 +6,10 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
 /**
- * Business rule "${rule.name}"<#if rule.description?? && rule.description?has_content> — ${rule.description}</#if>.
+ * Business rule "${javaComment(rule.name)}"<#if rule.description?? && rule.description?has_content> — ${javaComment(rule.description)}</#if>.
  *
  * <p>The structural wiring (registration, priority, ordering) is generated and locked. The condition
- * and action logic — the part that can't be derived from the model — lives in {@link ${ruleClass}Logic},
+ * and action logic — the part that can't be derived from the model — lives in {@link ${javaComment(ruleClass)}Logic},
  * implemented in the developer-owned custom module.
  */
 @Component

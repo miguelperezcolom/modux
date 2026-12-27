@@ -1,6 +1,11 @@
 package io.mateu.modux.plugin;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ServiceEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity;
 
 import javax.xml.parsers.DocumentBuilderFactory;
@@ -32,26 +37,27 @@ final class TestReport {
         String percent() { return covered + missed == 0 ? "—" : Math.round(100.0 * covered / (covered + missed)) + " %"; }
     }
 
-    record Scenario(String name, State state, Path test) {}
+    /** {@code key}: its owner and itself, by id. */
+    record Scenario(String key, String name, State state, Path test) {}
 
     record Owner(String name, boolean useCase, List<Scenario> scenarios, Coverage lines) {}
 
     record Service(String name, Tests tests, Coverage lines, Coverage branches) {}
 
     private static final Coverage NONE = new Coverage(0, 0);
-    private static final Pattern MARK = Pattern.compile("modux-scenario:(\\S+)");
+    private static final Pattern MARK = Pattern.compile("(?m)^\\h*(?://|\\*)\\h*modux-scenario:(\\S+)");
 
     final List<Service> services = new ArrayList<>();
     final List<Owner> owners = new ArrayList<>();
 
     static TestReport of(ModuxModel model, Path output) throws Exception {
         var report = new TestReport();
-        var tests = new LinkedHashMap<String, Path>();
-        var states = new LinkedHashMap<String, State>();
+        var tests = new LinkedHashMap<String, Map<String, List<Scenario>>>();
         var classes = new LinkedHashMap<String, Coverage>();
         for (var dir : services(output)) {
+            var suites = new LinkedHashMap<String, State>();
             var totals = new Tests(0, 0, 0, 0);
-            for (var xml : files(dir, "/surefire-reports/TEST-", ".xml")) totals = totals.plus(read(xml, states));
+            for (var xml : files(dir, "/surefire-reports/TEST-", ".xml")) totals = totals.plus(read(xml, suites));
             var lines = NONE;
             var branches = NONE;
             for (var csv : files(dir, "/jacoco-aggregate/jacoco", ".csv")) {
@@ -65,31 +71,134 @@ final class TestReport {
             report.services.add(new Service(dir.getFileName().toString(), totals, lines, branches));
             for (var test : files(dir, "/src/test/java/", ".java")) {
                 var mark = MARK.matcher(Files.readString(test));
-                while (mark.find()) tests.putIfAbsent(mark.group(1), test);
+                while (mark.find()) {
+                    tests.computeIfAbsent(mark.group(1), k -> new LinkedHashMap<>())
+                            .computeIfAbsent(dir.getFileName().toString(), k -> new ArrayList<>())
+                            .add(new Scenario(mark.group(1), null, suites.getOrDefault(className(test), State.NOT_RUN), test));
+                }
             }
         }
         for (var element : model.listOf("useCases")) {
             var useCase = (UseCaseEntity) element;
             var scenarios = new ArrayList<Scenario>();
+            var runsIn = servicesOf(model, useCase);
             for (var s : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
-                scenarios.add(scenario(useCase.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, states));
+                scenarios.add(report.scenario(useCase.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, runsIn));
             }
             report.owners.add(new Owner(useCase.name(), true, scenarios, classes.getOrDefault(typeName(useCase.name()) + "UseCase", NONE)));
         }
         for (var element : model.listOf("boundedContexts")) {
             var context = (BoundedContextEntity) element;
             if (context.bddScenarios() == null || context.bddScenarios().isEmpty()) continue;
+            var runsIn = foldersOf(model, ModuleTopology.mainModuleOf(all(model, "modules", ModuleEntity.class), context.id()));
             report.owners.add(new Owner(context.name(), false, context.bddScenarios().stream()
-                    .map(s -> scenario(context.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, states)).toList(), NONE));
+                    .map(s -> report.scenario(context.id() + "/" + s.id(), s.name() == null ? s.id() : s.name(), tests, runsIn)).toList(), NONE));
         }
         return report;
     }
 
-    private static Scenario scenario(String key, String name, Map<String, Path> tests, Map<String, State> states) {
-        var test = tests.get(key);
-        if (test == null) return new Scenario(name, State.NOT_GENERATED, null);
-        var state = states.getOrDefault(className(test), State.NOT_RUN);
-        return new Scenario(name, state, test);
+    /**
+     * What a scenario answers in the services that run its owner: a test with the same mark in any other
+     * service says nothing about it. When there are several, the worst of them.
+     */
+    private Scenario scenario(String key, String name, Map<String, Map<String, List<Scenario>>> tests, java.util.Set<String> runsIn) {
+        var generated = services.stream().map(Service::name).toList();
+        // the model does not say where it runs: with one service there is no doubt, with more nobody vouches for it
+        var where = runsIn.isEmpty() && generated.size() == 1 ? generated : generated.stream().filter(runsIn::contains).toList();
+        var marked = tests.getOrDefault(key, Map.of());
+        var none = new Scenario(key, name, State.NOT_GENERATED, null);
+        return where.stream().flatMap(service -> marked.getOrDefault(service, List.of(none)).stream())
+                .min(java.util.Comparator.comparing(s -> WORST_FIRST.indexOf(s.state())))
+                .map(s -> new Scenario(key, name, s.state(), s.test())).orElse(none);
+    }
+
+    private static final List<State> WORST_FIRST = List.of(State.FAILS, State.NOT_GENERATED, State.PENDING, State.NOT_RUN, State.PASSES);
+
+    /** The folders of the services that run a use case, as the generator lays them out; none when the model does not say. */
+    private static java.util.Set<String> servicesOf(ModuxModel model, UseCaseEntity useCase) {
+        var modules = all(model, "modules", ModuleEntity.class);
+        var folders = new java.util.LinkedHashSet<String>();
+        for (var context : all(model, "boundedContexts", BoundedContextEntity.class)) {
+            if (context.useCaseIds() == null || !context.useCaseIds().contains(useCase.id())) continue;
+            folders.addAll(foldersOf(model, ModuleTopology.moduleOfElement(modules, context.id(), useCase.id())));
+        }
+        return folders;
+    }
+
+    private static java.util.Set<String> foldersOf(ModuxModel model, ModuleEntity module) {
+        if (module == null) return java.util.Set.of();
+        var folders = new java.util.LinkedHashSet<String>();
+        for (var service : all(model, "services", ServiceEntity.class)) {
+            if (service.name() != null && service.moduleIds() != null && service.moduleIds().contains(module.id())) {
+                folders.add(GenerateCodeUseCase.serviceName(service));
+            }
+        }
+        return folders;
+    }
+
+    private static <T> List<T> all(ModuxModel model, String component, Class<T> type) {
+        return model.listOf(component).stream().map(type::cast).toList();
+    }
+
+    List<String> strictIssues(Path output) throws IOException {
+        var issues = new ArrayList<String>();
+        var current = currentServices(output);
+        for (var service : services) {
+            var tests = service.tests();
+            if (tests.run() == 0) issues.add(service.name() + " has no tests");
+            else if (!current.contains(output.resolve(service.name()))) issues.add(service.name() + " has stale results");
+            if (tests.passed() != tests.run()) issues.add(service.name() + " has " + tests.failed()
+                    + " failed, " + tests.pending() + " pending, " + tests.skipped() + " skipped");
+        }
+        for (var owner : owners) for (var scenario : owner.scenarios()) {
+            if (scenario.state() != State.PASSES) issues.add(scenario.key() + " " + label(scenario.state()));
+        }
+        return issues;
+    }
+
+    private static java.util.Set<Path> currentServices(Path output) throws IOException {
+        var current = new java.util.HashSet<Path>();
+        for (var service : services(output)) {
+            var answers = files(service, "/surefire-reports/TEST-", ".xml");
+            if (answers.isEmpty()) continue;
+            var changed = java.nio.file.attribute.FileTime.fromMillis(0);
+            for (var source : files(service, "/src/", "")) if (modified(source).compareTo(changed) > 0) changed = modified(source);
+            var upToDate = true;
+            for (var answer : answers) upToDate &= modified(answer).compareTo(changed) >= 0;
+            if (upToDate) current.add(service);
+        }
+        return current;
+    }
+
+    /**
+     * What each scenario answered in the last run, by {@code useCaseId/scenarioId}. An answer older than any
+     * source of its service is about other code: it does not count.
+     */
+    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, Path output) throws Exception {
+        var current = currentServices(output);
+        var outcomes = new LinkedHashMap<String, ScenarioOutcome>();
+        for (var owner : of(model, output).owners) {
+            for (var s : owner.scenarios()) {
+                if (s.test() == null || current.stream().noneMatch(s.test()::startsWith)) continue;
+                if (s.state() == State.PASSES) outcomes.put(s.key(), ScenarioOutcome.PASSES);
+                if (s.state() == State.FAILS) outcomes.put(s.key(), ScenarioOutcome.FAILS);
+            }
+        }
+        return outcomes;
+    }
+
+    /** The same, for the generated system a goal was told of: {@code outputPath}, or where the project generates. */
+    static Map<String, ScenarioOutcome> outcomes(ModuxModel model, String outputPath) throws Exception {
+        return outcomes(model, outputOf(model, outputPath));
+    }
+
+    static Path outputOf(ModuxModel model, String outputPath) {
+        return Path.of(outputPath != null && !outputPath.isBlank()
+                ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize();
+    }
+
+    private static java.nio.file.attribute.FileTime modified(Path file) throws IOException {
+        return Files.getLastModifiedTime(file);
     }
 
     /** The class a source file declares: its package, from the file itself, and its name. */

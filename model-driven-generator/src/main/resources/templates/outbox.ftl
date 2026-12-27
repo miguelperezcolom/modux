@@ -17,7 +17,7 @@ import java.time.Instant;
 
 /**
  * Transactional outbox. Every event the generated code sends goes through StreamOperations;
- * this replaces it so the event is written to the {@code ${table}} table in the SAME transaction
+ * this replaces it so the event is written to the {@code ${javaComment(table)}} table in the SAME transaction
  * as the state change instead of reaching the broker directly. If the transaction rolls back the
  * event is gone with it; if it commits, {@link OutboxRelay} delivers it, even after a restart.
  * Delivery is at-least-once: consumers dedupe through their inbox.
@@ -27,7 +27,7 @@ import java.time.Instant;
 @Profile("!local")
 public class Outbox implements StreamOperations {
 
-    static final String TABLE = "${table}";
+    static final String TABLE = "${jstr(table)}";
 
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
@@ -41,9 +41,9 @@ public class Outbox implements StreamOperations {
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public boolean send(String destination, Object data) {
-        jdbc.update("insert into " + TABLE + " (id, destination, payload, created_at)"
-                        + " values (nextval('" + TABLE + "_sequence'), ?, ?, ?)",
-                destination, serialize(data), Timestamp.from(Instant.now()));
+        jdbc.update("insert into " + TABLE + " (id, destination, payload, created_at, sent_by)"
+                        + " values (nextval('" + TABLE + "_sequence'), ?, ?, ?, ?)",
+                destination, serialize(data), Timestamp.from(Instant.now()), sentBy());
         return true;
     }
 
@@ -60,6 +60,22 @@ public class Outbox implements StreamOperations {
     @Override
     public boolean send(String destination, String binderName, Object data, MimeType outputContentType) {
         return send(destination, data);
+    }
+
+    /**
+     * Who the event is sent on behalf of, «name|ROLE_a,ROLE_b» (null when nobody is signed in): the
+     * relay sends it as that caller, so its signature names them, not the relay's thread.
+     */
+    static String sentBy() {
+        var auth = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
+        if (auth == null || !auth.isAuthenticated()
+                || auth instanceof org.springframework.security.authentication.AnonymousAuthenticationToken) {
+            return null;
+        }
+        var value = auth.getName() + "|" + auth.getAuthorities().stream()
+                .map(org.springframework.security.core.GrantedAuthority::getAuthority)
+                .filter(r -> r.startsWith("ROLE_")).collect(java.util.stream.Collectors.joining(","));
+        return value.length() > 1000 ? null : value;
     }
 
     private String serialize(Object data) {

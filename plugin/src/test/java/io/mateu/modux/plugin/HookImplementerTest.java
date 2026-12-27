@@ -30,6 +30,37 @@ class HookImplementerTest {
     }
 
     @Test
+    void portableAnswersAreReviewOnlyAndNeverOverwriteOwnedCode() throws Exception {
+        var service = dir.resolve("out/svc");
+        var meta = Files.createDirectories(service.resolve(".modux"));
+        Files.writeString(meta.resolve("portable.json"), """
+                {"profile":"python-fastapi","slug":"svc","ops":[
+                  {"name":"Greet","custom":true,"intent":"Say hello"},
+                  {"name":"Other","custom":true,"intent":"Say goodbye"}]}
+                """);
+        var stubs = Files.createDirectories(meta.resolve("scaffolds"));
+        var custom = Files.createDirectories(service.resolve("svc-custom/python-fastapi"));
+        for (var name : List.of("Greet", "Other")) {
+            Files.writeString(stubs.resolve(name + ".txt"), "return None");
+            Files.writeString(custom.resolve(name + ".py"), "return None");
+        }
+        Files.writeString(custom.resolve("Other.py"), "reviewed implementation");
+        var proposal = meta.resolve("proposals/python-fastapi/Greet.txt");
+        var ai = implementer("proposed source", "exit 1");
+        assertEquals(List.of(proposal), ai.implementAll(dir.resolve("out")));
+        assertEquals("proposed source", Files.readString(proposal).strip());
+        assertEquals("return None", Files.readString(custom.resolve("Greet.py")));
+        assertEquals("reviewed implementation", Files.readString(custom.resolve("Other.py")));
+        assertFalse(Files.exists(proposal.resolveSibling("Other.txt")));
+        Files.writeString(proposal, "review notes");
+        assertTrue(ai.implementAll(dir.resolve("out")).isEmpty());
+        assertEquals("review notes", Files.readString(proposal));
+        Files.delete(proposal);
+        Files.writeString(custom.resolve("Greet.py"), "reviewed implementation");
+        assertTrue(ai.implementAll(dir.resolve("out")).isEmpty());
+    }
+
+    @Test
     void writes_the_implementation_of_a_pending_hook() throws Exception {
         var hook = hook("H.java", PENDING_HOOK);
         implementer("===FILE: x/H.java\nclass H { void a() { } }\n===END", "exit 0").implementAll(dir.resolve("out"));

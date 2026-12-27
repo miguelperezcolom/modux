@@ -12,7 +12,9 @@ import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?
 <#if aggregate.invariants?has_content>
 import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case}.${aggregate.name}Invariants;
 </#if>
-import java.util.Optional;
+<#assign born = (aggregate.lifecycle.editableStates)?? && aggregate.lifecycle.editableStates?has_content && !(aggregate.lifecycle.flow??)>
+<#if born && samples??><#list safeFields as f><#if (f.isEnum!false) && f.type == "ValueObject">import ${project.packageName}.${module.slug}.domain.aggregates.${aggregate.name?lower_case}.vo.${f.name?cap_first};
+</#if></#list></#if>import java.util.Optional;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -41,9 +43,14 @@ class Update${aggregate.name}UseCaseTest {
 <#else>
     @Test
     void should_update_and_persist() {
+<#if born>
+        // as it is born: in the first of its states
+        var existing = ${aggregate.name}.of(<#if samples??><#list samples.values as v>${v}<#sep>, </#sep></#list><#else><#list safeFields as field>null<#sep>, </#sep></#list></#if>);
+<#else>
         var existing = new ${aggregate.name}();
+</#if>
         when(repository.findById(any(${aggregate.name}Id.class))).thenReturn(Optional.of(existing));
-        var command = new Update${aggregate.name}Command("1"<#list safeFields as field>, null</#list><#if aggregate.versioned!false>, null</#if>);
+        var command = new Update${aggregate.name}Command("1"<#if samples??><#list samples.commandValues as v>, ${v}</#list><#else><#list safeFields as field>, null</#list></#if><#if aggregate.versioned!false>, null</#if>);
         useCase.handle(command);
         verify(repository).save(existing);
     }

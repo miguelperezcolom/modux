@@ -3,19 +3,19 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>${project.packageName}</groupId>
-        <artifactId>${service.name?replace(" ","-")?lower_case}-parent</artifactId>
-        <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+        <groupId>${xmlText(project.packageName)}</groupId>
+        <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-parent</artifactId>
+        <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
     </parent>
-    <artifactId>${service.name?replace(" ","-")?lower_case}-custom</artifactId>
-    <name>${service.name} Custom</name>
+    <artifactId>${xmlText(service.name?replace(" ","-")?lower_case)}-custom</artifactId>
+    <name>${xmlText(service.name)} Custom</name>
     <description>Developer-owned implementations of generated hooks. Modux never overwrites files in this module.</description>
     <dependencies>
 <#list service.modules as module>
         <dependency>
-            <groupId>${project.packageName}</groupId>
-            <artifactId>${module.name?lower_case?replace("[^a-z0-9]","",'r')}</artifactId>
-            <version>${project.version!'0.0.1-SNAPSHOT'}</version>
+            <groupId>${xmlText(project.packageName)}</groupId>
+            <artifactId>${xmlText(module.name?lower_case?replace("[^a-z0-9]","",'r'))}</artifactId>
+            <version>${xmlText(project.version!'0.0.1-SNAPSHOT')}</version>
         </dependency>
 </#list>
         <dependency>

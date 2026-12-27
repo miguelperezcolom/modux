@@ -44,6 +44,21 @@ class EventCatalogTest {
     }
 
     @Test
+    void matchConsumerSchemasByTopicAndEventTogether() {
+        var wire = new EventCatalog.WireEvent("crs.reserva-anulada", "ReservaAnulada");
+        var schema = Map.<String, Object>of("type", "record", "name", "ReservaAnulada", "fields", List.of());
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var inventory = new EventCatalog.Inventory("demo", List.of(), List.of(),
+                List.of(new EventCatalog.Consumed("reader", "subscription", "Cancel", wire.topic(), wire.name(), null)));
+        for (var key : List.of(wire, new EventCatalog.WireEvent("other", wire.name()),
+                new EventCatalog.WireEvent(wire.topic(), "Other"))) {
+            var api = EventCatalog.asyncApi(inventory, "reader", id -> null, Map.of(key, schema));
+            var message = mapper.valueToTree(api).at("/components/messages/ReservaAnulada");
+            assertThat(message.has("schemaFormat")).isEqualTo(key.equals(wire));
+        }
+    }
+
+    @Test
     void theCatalogueSaysWhoPublishesAndWhoConsumesEachTopic() {
         var md = EventCatalog.markdown(INVENTORY);
 
@@ -107,6 +122,25 @@ class EventCatalogTest {
         // without an input model the record has its one id field
         assertThat((Map<String, Object>) ((Map<String, Object>) schemas.get("PingCommand").get("properties")).get("id"))
                 .containsEntry("format", "int64");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void inASystemWithALoginAnOperationWithoutRolesStillNeedsASignedInCallerUnlessItIsPublic() {
+        var doc = EventCatalog.openApi(new EventCatalog.Inventory("crs-pms-crm",
+                List.of(new EventCatalog.Api("frontoffice", "Consultar", null, "POST", "/v1/consultar", "v1", null, null, List.of(), true),
+                        new EventCatalog.Api("frontoffice", "Precio", null, "POST", "/v1/precio", "v1", null, null, List.of(), false)),
+                List.of(), List.of(), new EventCatalog.Contracts(Map.of(), Map.of(), EventCatalog.Contracts.BASIC, true)),
+                "frontoffice", EventCatalogTest::model);
+
+        var paths = (Map<String, Map<String, Map<String, Object>>>) doc.get("paths");
+        var signedIn = paths.get("/v1/consultar").get("post");
+        assertThat(signedIn.get("security")).isEqualTo(List.of(Map.of("basicAuth", List.of())));
+        assertThat((Map<String, Object>) signedIn.get("responses")).containsKey("401").doesNotContainKey("403");
+        assertThat(signedIn).doesNotContainKeys("x-public", "x-roles");
+        var open = paths.get("/v1/precio").get("post");
+        assertThat(open.get("security")).isEqualTo(List.of(Map.of()));
+        assertThat(open).containsEntry("x-public", true);
     }
 
     @Test

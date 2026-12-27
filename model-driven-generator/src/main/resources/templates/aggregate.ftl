@@ -1,5 +1,8 @@
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 <#assign safeFields = aggregate.fields?filter(f -> f.name != "id")>
+<#-- an optional text of a unique key, emptied, is none: two empty ones are not the same one -->
+<#assign keyTexts = []><#list (aggregate.uniqueKeyFinders![]) as key><#list key.fields as f><#if f.javaType == "String"><#assign keyTexts = keyTexts + [f.name]></#if></#list></#list>
+<#function given f><#if f.type == "Wrapper" && keyTexts?seq_contains(f.name)><#return f.name + " == null || " + f.name + ".isBlank() ? null : " + f.name></#if><#return f.name + (f.type == "Entity")?then("Id", "")></#function>
 <#-- the lifecycle's state field and how a state is written / read in Java -->
 <#assign lcField = "">
 <#if aggregate.lifecycle??><#list safeFields as f><#if f.name == aggregate.lifecycle.stateField><#assign lcField = f></#if></#list></#if>
@@ -104,7 +107,7 @@ public static ${aggregate.name} of(
 ) {
 ${aggregate.name} p = new ${aggregate.name}();
 <#list safeFields as field>
-    p.${field.name}<#if field.type == "Entity">Id</#if> = ${field.name}<#if field.type == "Entity">Id</#if>;
+    p.${field.name}<#if field.type == "Entity">Id</#if> = ${given(field)};
 </#list>
 <#if lcField?is_hash>
 // born in its lifecycle's initial state
@@ -143,17 +146,17 @@ public void update(
 </#list>
 ) {
 <#if lcField?is_hash && aggregate.lifecycle.editableStates?has_content>
-// only editable while <#list aggregate.lifecycle.editableStates as st>${st}<#sep> or </#sep></#list>: after that, only its operations change it
-if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${st}"<#sep>, </#sep></#list>).contains(${stateText("this")})) {
+// only editable while <#list aggregate.lifecycle.editableStates as st>${javaComment(st)}<#sep> or </#sep></#list>: after that, only its operations change it
+if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${jstr(st)}"<#sep>, </#sep></#list>).contains(String.valueOf(${stateText("this")}))) {
     throw ${project.packageName}.application.BusinessRuleException.conflict(
-            "${aggregate.name} <#if uiEs>no se puede modificar en estado<#else>cannot be changed in state</#if> " + ${stateText("this")});
+            "${jstr(aggregate.name)} <#if uiEs>no se puede modificar en estado<#else>cannot be changed in state</#if> " + ${stateText("this")});
 }
 </#if>
 <#if flowMoves>
 var flowFrom = ${stateText("this")};
 </#if>
 <#list safeFields as field>
-    this.${field.name}<#if field.type == "Entity">Id</#if> = ${field.name}<#if field.type == "Entity">Id</#if>;
+    this.${field.name}<#if field.type == "Entity">Id</#if> = ${given(field)};
 </#list>
 <#if flowMoves>
 checkFlow(flowFrom);
@@ -167,7 +170,7 @@ checkInvariants();
     <#assign operationNameCap = operation.name?cap_first>
 
     <#if operation.type == "CUSTOM" && (operation.pureTransition!false)>
-        /** «${operation.name}»: a lifecycle transition, nothing else. */
+        /** «${javaComment(operation.name)}»: a lifecycle transition, nothing else. */
         public void ${operationName}() {
         check${operationNameCap}Preconditions();
 <@flowStart/>
@@ -215,24 +218,24 @@ checkInvariants();
     private void check${operationNameCap}Preconditions() {
     <#list ((modeledPreconditions!{})[operation.name])![] as precondition>
     <#if precondition.java??>
-        // precondition: ${precondition.text}
-        if (!(${precondition.java})) throw ${project.packageName}.application.BusinessRuleException.conflict("${precondition.message}");
+        // precondition: ${javaComment(precondition.text)}
+        if (!(${precondition.java})) throw ${project.packageName}.application.BusinessRuleException.conflict("${jstr(precondition.message)}");
     <#else>
-        // TODO precondition: ${precondition.text}
+        // TODO precondition: ${javaComment(precondition.text)}
     </#if>
     </#list>
     }
 
 </#list>
 <#list (aggregate.dateRanges![]) as range>
-/** «${range.label}» as one value: from ${range.name}From to ${range.name}To, both included. */
+/** «${javaComment(range.label)}» as one value: from ${javaComment(range.name)}From to ${javaComment(range.name)}To, both included. */
 public DateRange get${range.Name}() {
     return DateRange.of(${range.name}From, ${range.name}To);
 }
 
 </#list>
 <#list (aggregate.moneyFields![]) as amount>
-/** «${amount.label}» as one value: the amount in <#if amount.currency?has_content>its currency (${amount.currency})<#else>the default currency</#if>. */
+/** «${javaComment(amount.label)}» as one value: the amount in <#if amount.currency?has_content>its currency (${javaComment(amount.currency)})<#else>the default currency</#if>. */
 public ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Money get${amount.Name}Money() {
     return ${amount.name} == null ? null : ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Money.of(${amount.name}, <#if amount.currency?has_content>${amount.currency}<#else>null</#if>);
 }
@@ -247,7 +250,7 @@ private void normalizeMoney() {
     } else {
         this.${currency} = this.${currency}.trim().toUpperCase(java.util.Locale.ROOT);
         if (!${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.domain.shared.Currencies.isKnown(this.${currency})) {
-            throw ${project.packageName}.application.BusinessRuleException.invalid("${currency}: <#if uiEs>moneda desconocida<#else>unknown currency</#if> " + this.${currency});
+            throw ${project.packageName}.application.BusinessRuleException.invalid("${jstr(currency)}: <#if uiEs>moneda desconocida<#else>unknown currency</#if> " + this.${currency});
         }
     }
 </#list>
@@ -258,7 +261,7 @@ private void normalizeMoney() {
 
 </#if>
 <#list (aggregate.counters![]) as counter>
-/** Whether this row counts in «${counter.projectionName}»<#if counter.when?has_content>: ${counter.when}</#if>. */
+/** Whether this row counts in «${javaComment(counter.projectionName)}»<#if counter.when?has_content>: ${javaComment(counter.when)}</#if>. */
 public boolean ${counter.countsMethod}() {
     return <#if counter.whenJava?has_content>${counter.whenJava}<#else>true</#if>;
 }
@@ -315,11 +318,11 @@ private void checkInvariants() {
     }
 </#if>
 <#list modeledChecks![] as check>
-    // invariant: ${check.expression?replace("\n", " ")}
-    if (!(${check.java})) throw ${project.packageName}.application.BusinessRuleException.invalid("${check.message}");
+    // invariant: ${javaComment(check.expression?replace("\n", " "))}
+    if (!(${check.java})) throw ${project.packageName}.application.BusinessRuleException.invalid("${jstr(check.message)}");
 </#list>
 <#if aggregate.invariants?has_content>
-    // The rest of the business invariants are enforced via the ${aggregate.name}Invariants hook (custom module).
+    // The rest of the business invariants are enforced via the ${javaComment(aggregate.name)}Invariants hook (custom module).
 </#if>
 }
 
@@ -465,26 +468,26 @@ ${aggregate.name}.this.id = id;
 }
 <#macro transitionGuard operation>
 <#if lcField?is_hash && (operation.transitions![])?has_content>
-        // lifecycle: «${operation.name}» only from <#list operation.transitions as t>${t.from}<#sep>, </#sep></#list>
+        // lifecycle: «${javaComment(operation.name)}» only from <#list operation.transitions as t>${javaComment(t.from)}<#sep>, </#sep></#list>
         var stateBefore = ${stateText("this")};
-        if (!java.util.Set.of(<#list operation.transitions as t>"${t.from}"<#sep>, </#sep></#list>).contains(stateBefore)) {
+        if (!java.util.Set.of(<#list operation.transitions as t>"${jstr(t.from)}"<#sep>, </#sep></#list>).contains(stateBefore)) {
             throw ${project.packageName}.application.BusinessRuleException.conflict(
-                    "<#if uiEs>No se puede ${operation.name?uncap_first} en estado<#else>Cannot ${operation.name?uncap_first} in state</#if> " + stateBefore);
+                    "<#if uiEs>No se puede ${jstr(operation.name?uncap_first)} en estado<#else>Cannot ${jstr(operation.name?uncap_first)} in state</#if> " + stateBefore);
         }
 </#if>
 </#macro>
 <#macro transitionMove operation>
 <#if lcField?is_hash && (operation.transitions![])?has_content>
-        // lifecycle: where «${operation.name}» leaves it<#if (operation.transitions?filter(t -> t.targets?size gt 1 || !t.open))?has_content> (the first transition whose guard holds)</#if>
+        // lifecycle: where «${javaComment(operation.name)}» leaves it<#if (operation.transitions?filter(t -> t.targets?size gt 1 || !t.open))?has_content> (the first transition whose guard holds)</#if>
         switch (stateBefore) {
 <#list operation.transitions as t>
 <#if t.targets?size == 1 && t.open>
-            case "${t.from}" -> this.${lcField.name} = ${stateLiteral(t.to)};
+            case "${jstr(t.from)}" -> this.${lcField.name} = ${stateLiteral(t.to)};
 <#else>
-            case "${t.from}" -> {
+            case "${jstr(t.from)}" -> {
 <#list t.targets as tg>
 <#if tg.guardJava?has_content>
-                <#if tg?index gt 0>} else </#if>if (${tg.guardJava}) { // guard: ${tg.guard}
+                <#if tg?index gt 0>} else </#if>if (${tg.guardJava}) { // guard: ${javaComment(tg.guard)}
                     this.${lcField.name} = ${stateLiteral(tg.to)};
 <#else>
                 <#if tg?index gt 0>} else {<#else>{</#if>

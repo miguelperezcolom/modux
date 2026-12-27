@@ -1,3 +1,4 @@
+<#include "input-requirements.ftl">
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 <#macro lookup field><#if lookups?? && lookups[field.name]??><#assign sup = lookups[field.name].suppliers>@io.mateu.uidl.annotations.Lookup(search = ${sup}IdOptionsSupplier.class, label = ${sup}IdLabelSupplier.class)</#if></#macro>
 <#assign ucSlug = usecase.name?lower_case?replace("[^a-z0-9]","",'r')>
@@ -33,24 +34,15 @@ import io.mateu.uidl.annotations.Button;
 import io.mateu.uidl.annotations.InlineEditing;
 </#if>
 import io.mateu.uidl.annotations.Label;
-import io.mateu.uidl.annotations.Notice;
-<#assign hayReq = false>
-<#if inputModel?? && inputModel.fields?has_content>
-<#list inputModel.fields as field>
-<#if field.validations?? && field.validations?has_content><#assign hayReq = true></#if>
-</#list>
-</#if>
-<#if hayReq>
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
+<#if outputModel??>import io.mateu.uidl.annotations.Notice;
 </#if>
 import io.mateu.uidl.annotations.Stereotype;
 import io.mateu.uidl.annotations.Style;
 import io.mateu.uidl.annotations.Title;
 import io.mateu.uidl.data.ButtonStyle;
 import io.mateu.uidl.data.FieldStereotype;
-import io.mateu.uidl.data.Message;
-import io.mateu.uidl.data.State;
+<#if !outputModel??>import io.mateu.uidl.data.Message;
+</#if>import io.mateu.uidl.data.State;
 <#if writesJson>
 import lombok.SneakyThrows;
 </#if>
@@ -86,28 +78,27 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * UI page of the ${usecase.name} use case (exposedAsUi): the fields are its command, the
+ * UI page of the ${javaComment(usecase.name)} use case (exposedAsUi): the fields are its command, the
  * primary action executes it. View model only — the behaviour lives in the use case.
  */
 @Service
 @Scope("prototype")
 @RequiredArgsConstructor
-@Title("${usecase.title!usecase.className}")
+@Title("${jstr(usecase.title!usecase.className)}")
 @Style(StyleConstants.CONTAINER)
+<#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
+<#if (pageRoles![])?has_content>
+@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 public class ${ucClass}Page {
 
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
-<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + field.label + '")\n    ', '')>
-<#-- required indicator: the model's validations become jakarta annotations Mateu reads
-     (NotNull/NotEmpty → FormFieldDto.required → the vaadin required marker) -->
+<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '")\n    ', '')>
 <#assign req = ''>
-<#if field.validations?? && field.validations?has_content>
-<#list field.validations as v>
-<#if v.type == "NotNull"><#assign req = req + '    @NotNull\n'></#if>
-<#if v.type == "NotEmpty" || v.type == "NotBlank"><#assign req = req + '    @NotEmpty\n'></#if>
-</#list>
-</#if>
+<#assign kind = inputRequirement(field, textInput(field) && !(enumOptions?? && enumOptions[field.name]??))>
+<#if isGrid(field) && kind == "NotBlank"><#assign kind = "NotEmpty"></#if>
+<#if kind?has_content><#assign req = '    @jakarta.validation.constraints.' + kind + '\n'></#if>
 <#-- validations beyond required (X-13): length, range, pattern… Mateu validates the form with them -->
 <#list field.constraints![] as constraint><#assign req = req + '    ' + constraint + '\n'></#list>
 <#if field.basicType?? && field.basicType>
@@ -164,11 +155,13 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 </#list>
 </#if>
+<#if outputModel??>
     @Notice(theme = "success", fullWidth = true)
     String resultado = "";
+</#if>
 <#list outputRendered as field>
 
-    /** ${field.name}: shown rendered (${field.stereotype}), not as text in the notice. */
+    /** ${javaComment(field.name)}: shown rendered (${javaComment(field.stereotype)}), not as text in the notice. */
     @io.mateu.uidl.annotations.ReadOnly
     @Label("${((field.label?? && field.label?has_content)?then(field.label, field.name?cap_first))?j_string}")
     @Stereotype(FieldStereotype.${(field.stereotype == "richText")?then("html", field.stereotype)})
@@ -188,34 +181,21 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
 
     @Button(buttonStyle = ButtonStyle.primary)
+<#if (pageRoles![])?has_content>
+    @io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+</#if>
 <#if writesJson>
     @SneakyThrows
 </#if>
     public Object ${usecase.className?uncap_first}() {
 <#if inputModel?? && inputModel.fields?has_content>
-<#assign hayValidaciones = false>
-<#list inputModel.fields as field>
-<#if field.basicType?? && field.basicType && field.validations?? && field.validations?has_content>
-<#assign hayValidaciones = true>
-</#if>
-</#list>
-<#if hayValidaciones>
-        // Model-declared validations (NotNull / NotBlank / NotEmpty) — fail legibly before
-        // touching the use case.
+<#assign required = inputModel.fields?filter(f -> (f.basicType!false) && inputRequirement(f, textInput(f))?has_content)>
+<#if required?has_content>
+        // Report each missing scalar once, before the use case sees the command.
         var missing = new java.util.ArrayList<String>();
-<#list inputModel.fields as field>
-<#if field.basicType?? && field.basicType && field.validations?? && field.validations?has_content>
-<#list field.validations as v>
-<#assign lbl = ((field.label?? && field.label?has_content)?then(field.label, field.name))?j_string>
-<#if v.type == "NotNull">
-        if (${field.name} == null) missing.add("${lbl}");
-<#elseif v.type == "NotBlank" || v.type == "NotEmpty">
-<#if !(field.type?? && (field.type == "integer" || field.type == "number" || field.type == "money" || field.type == "bool" || field.type == "date" || field.type == "time" || field.type == "dateTime"))>
-        if (${field.name} == null || ${field.name}.isBlank()) missing.add("${lbl}");
-</#if>
-</#if>
-</#list>
-</#if>
+<#list required as field>
+<#assign lbl = (field.label?? && field.label?has_content)?then(field.label, field.name)>
+        if (this.${field.name} == null<#if inputRequirement(field, textInput(field)) == "NotBlank"> || this.${field.name}.isBlank()</#if>) missing.add("${jstr(lbl)}");
 </#list>
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException("<#if uiEs>Faltan datos obligatorios<#else>Missing required fields</#if>: " + String.join(", ", missing));
@@ -234,12 +214,12 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#list>
 <#assign renderedNames = outputRendered?map(f -> f.name)>
 <#assign scalarOut = (outputModel.fields![])?filter(f -> !isGrid(f) && !renderedNames?seq_contains(f.name))>
-        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${usecase.title!usecase.className}"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${(f.label?? && f.label?has_content)?then(f.label, f.name?cap_first)}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
+        resultado = <#if (outputGrids?has_content || outputRendered?has_content) && !scalarOut?has_content && !outputGrids?has_content>"${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"<#elseif outputGrids?has_content && !scalarOut?has_content><#list outputGrids as f>"${((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))?j_string}: " + ${f.name}Resultado.size()<#sep> + " · " + </#sep></#list><#else><#list scalarOut as f>"${jstr((f.label?? && f.label?has_content)?then(f.label, f.name?cap_first))}: " + <#if (f.type!"") == "money">java.util.Optional.ofNullable(result.${f.name}()).map(v -> v.setScale(2, java.math.RoundingMode.HALF_UP).toPlainString()).orElse("")<#else>result.${f.name}<#if !(f.basicType?? && f.basicType) && (f.type!"") != "array" && !(f.enumId?has_content) && !(f.holds!false)>Id</#if>()</#if><#sep> + " · " + </#sep></#list><#if !(outputModel.fields?? && outputModel.fields?has_content)>String.valueOf(result)</#if></#if>;
 <#else>
         useCase.handle(new ${ucClass}Command(${args}));
-        resultado = "${usecase.name} <#if uiEs>ejecutado<#else>done</#if>";
 </#if>
-        return List.of(new Message("${usecase.title!usecase.className}: <#if uiEs>hecho<#else>done</#if>"), new State(this));
+<#-- one answer, not two: what it returned is shown on the page; only when it returns nothing does a message say it is done -->
+        return List.of(<#if !outputModel??>new Message("${jstr(usecase.title!usecase.className)}: <#if uiEs>hecho<#else>done</#if>"), </#if>new State(this));
     }
 <#if parts?has_content>
 

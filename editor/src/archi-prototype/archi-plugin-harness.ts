@@ -51,9 +51,11 @@ let view = localStorage.getItem(VK)
         return (req.writes as unknown[]).length + (req.deletes as unknown[]).length;
       }
       case 'readView': return view;
-      case 'listViews': return [{ path: '/harness/views/this.modux-view.yaml', content: view }];
+      case 'listViews': return [{ path: '/harness/views/this.modux-view.yaml', file: 'views/this.modux-view.yaml', content: view }];
       case 'openView': console.info(`harness: open ${String(req.path)}`); return null;
       case 'writeView': view = req.content as string; localStorage.setItem(VK, view); return true;
+      case 'viewFile': return 'views/this.modux-view.yaml';
+      case 'writeViewImage': localStorage.setItem('archi-harness-image', req.content as string); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'changes': {
         // as the IDE does: the answer comes later; what `changes/` accepts is accepted
@@ -62,6 +64,20 @@ let view = localStorage.getItem(VK)
           { level: 'BREAKING', key: 'event Paid: payload: field amount removed', affects: ['Billing (Team B)'], acceptedIn: accepted.find((p) => c[p].includes('field amount removed'))?.slice(8) ?? null },
           { level: 'SAFE', key: 'api Shop: operation added', affects: [], acceptedIn: null }];
         setTimeout(() => (window as unknown as { __moduxChanges(r: unknown): void }).__moduxChanges({ baseline: req.release ?? '1.0', items }), 50);
+        return null;
+      }
+      case 'check': {
+        // as modux:validate: a field of the event that the command does not bring, while the model lacks it
+        const has = /name: total\b/.test(Object.entries(c).find(([p]) => p.endsWith('models/m-command.yaml'))?.[1] ?? '');
+        const findings = has ? [] : [{ ruleId: 'field-without-source', severity: 'WARNING', elementType: 'UseCaseEntity', elementId: 'uc-pay', elementName: 'Pay',
+          message: 'Nothing gives a value to total of the event Paid: it is left empty.',
+          fixes: [{ field: 'total', type: 'number', modelId: 'm-command', modelName: 'PayCommand' }, { field: 'total', type: 'number', modelId: 'm-derived', modelName: 'Derived' }] }];
+        // and what the code of a custom step does, while the step does not say it
+        const pay = Object.entries(c).find(([p]) => p.endsWith('useCases/uc-code.yaml'))?.[1];
+        if (pay && !/publishesEventIds/.test(pay)) findings.push({ ruleId: 'custom-code-differs', severity: 'WARNING', elementType: 'UseCaseEntity', elementId: 'uc-code', elementName: 'FindLate',
+          message: 'Its code (DefaultFindLateSteps) publishes LoanLate, and the model does not say so.', fixes: [],
+          declares: [{ useCaseId: 'uc-code', stepId: 's', field: 'publishesEventIds', id: 'late', name: 'LoanLate' }] } as never);
+        setTimeout(() => (window as unknown as { __moduxFindings(r: unknown): void }).__moduxFindings({ findings }), 50);
         return null;
       }
       case 'setModified': return null;

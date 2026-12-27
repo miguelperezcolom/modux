@@ -176,6 +176,10 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "Outbox.java").contains("implements StreamOperations"), "every send goes through the outbox");
         assertTrue(read(out, "OutboxRelay.java").contains("skip locked"));
         assertTrue(read(out, "V1__baseline.sql").contains("CREATE TABLE IF NOT EXISTS modux_outbox"));
+        // the event is relayed as the caller it was stored for: its bus signature names them, not the relay
+        assertTrue(read(out, "V1__baseline.sql").contains("sent_by"), "who it was sent on behalf of is stored");
+        assertTrue(read(out, "Outbox.java").contains("sentBy()"));
+        assertTrue(read(out, "OutboxRelay.java").contains("sendAs(event.sentBy(), event.destination(), message)"));
         assertTrue(read(out, "AvisarUseCase.java").contains("@Transactional"), "state and event commit together");
 
         var without = generate(STORE.toString());
@@ -289,7 +293,8 @@ class CrudPagesByConsumerTest {
         assertFalse(prod.contains("otro.dominio") || prod.contains("lab.local"), "nor another domain, nor another environment's");
         assertTrue(prod.contains("cert-manager.io/cluster-issuer: letsencrypt"));
         assertTrue(prod.contains("image: docker.io/acme/editorial-editorial:__TAG__"), prod);
-        assertTrue(prod.contains("jdbc:postgresql://postgres:5432/editorial") && prod.contains("name: kafka"));
+        assertTrue(prod.contains("jdbc:postgresql://postgres:5432/editorial"));
+        assertFalse(prod.contains("kafka"), "nothing in this system sends or reads messages");
         assertTrue(prod.contains("secretKeyRef: {name: editorial-db, key: password}"), "no password in the file");
         assertTrue(read(out, "dev.yaml").contains("host: editorial-dev.lab.local"), "a URL that names its environment");
         var targets = read(out, "targets.json");
@@ -315,8 +320,9 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "docker-compose.yml").contains("- \"8091:8091\""));
         assertFalse(read(out, "docker-compose.yml").contains("5432:5432"));
         assertFalse(read(out, "docker-compose.yml").contains("29092:29092"));
-        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"5432:5432\""));
-        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"29092:29092\""));
+        // on this machine only
+        assertTrue(read(out, "docker-compose.host-ports.yml").contains("- \"127.0.0.1:5432:5432\""));
+        assertFalse(read(out, "docker-compose.host-ports.yml").contains("29092"), "this system has no broker");
         assertFalse(read(out, "docker-compose.host-ports.yml").contains("mailpit"), "this system sends no email");
         var targets = read(out, "targets.json");
         assertTrue(targets.contains("\"composeProject\" : \"editorial\""), targets);

@@ -2,13 +2,13 @@
 <#macro copyKeys>
                 # where the copies go. Its keys: kubectl create secret generic ${projectSlug}-backup --from-literal=access-key=… --from-literal=secret-key=…
                 - {name: RCLONE_CONFIG, value: /dev/null}
-                - {name: TO, value: "copies:${backup.bucket}/${backup.folder}"}
+                - {name: TO, value: ${yamlString("copies:" + backup.bucket + "/" + backup.folder)}}
                 - {name: RCLONE_CONFIG_COPIES_TYPE, value: s3}
                 - {name: RCLONE_CONFIG_COPIES_PROVIDER, value: <#if backup.endpoint??>Other<#else>AWS</#if>}
 <#if backup.endpoint??>
-                - {name: RCLONE_CONFIG_COPIES_ENDPOINT, value: "${backup.endpoint}"}
+                - {name: RCLONE_CONFIG_COPIES_ENDPOINT, value: ${yamlString(backup.endpoint)}}
 </#if>
-                - {name: RCLONE_CONFIG_COPIES_REGION, value: "${backup.region}"}
+                - {name: RCLONE_CONFIG_COPIES_REGION, value: ${yamlString(backup.region)}}
                 - {name: RCLONE_CONFIG_COPIES_NO_CHECK_BUCKET, value: "true"}
                 - name: RCLONE_CONFIG_COPIES_ACCESS_KEY_ID
                   valueFrom: {secretKeyRef: {name: ${projectSlug}-backup, key: access-key}}
@@ -17,7 +17,7 @@
 </#macro>
 <#macro files>
                 # the files this environment keeps itself: name=bucket
-                - {name: STORES, value: "<#list backup.stores as s>${s.name}=${s.bucket}<#sep> </#sep></#list>"}
+                - {name: STORES, value: ${yamlString(backup.stores?map(s -> s.name + "=" + s.bucket)?join(" "))}}
 <#if backup.stores?has_content>
                 - {name: RCLONE_CONFIG_FILES_TYPE, value: s3}
                 - {name: RCLONE_CONFIG_FILES_PROVIDER, value: SeaweedFS}
@@ -29,7 +29,7 @@
 </#if>
 </#macro>
 <#macro database>
-                - {name: DATABASES, value: "${databases?join(" ")}"}
+                - {name: DATABASES, value: ${yamlString(databases?join(" "))}}
                 - {name: PGHOST, value: postgres}
                 - {name: PGUSER, value: user_app}
                 - name: PGPASSWORD
@@ -51,7 +51,7 @@ metadata:
   name: ${name}
   namespace: ${namespace}
 spec:
-  schedule: "${schedule}"
+  schedule: ${yamlString(schedule)}
   timeZone: Etc/UTC
   suspend: ${suspended?c}
   concurrencyPolicy: Forbid

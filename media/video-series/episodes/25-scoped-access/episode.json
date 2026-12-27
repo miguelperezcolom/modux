@@ -1,0 +1,47 @@
+{
+  "number": 25, "slug": "scoped-access", "languages": ["en","es"], "series": "modux in N minutes",
+  "title": {"en":"One token, two stores","es":"Un token, dos tiendas"},
+  "thumbnail":{"scene":"open","at":3.5},
+  "scenes":[
+    {
+      "id":"open","kind":"title","title":"One token,<br>two stores","subtitle":"Modux Access · Python and TypeScript",
+      "narration":{"en":"Ana works in Palma. She can cancel orders there. Should the very same token let her cancel an order in Madrid?","es":"Ana trabaja en Palma. Allí puede cancelar pedidos. ¿Debería permitirle ese mismo token cancelar un pedido en Madrid?"}
+    },
+    {
+      "id":"question","kind":"statement","kicker":"Experimental service profiles","lines":["One permission","<span class='accent'>Two independent servers</span>"],"lead":"FastAPI · Fastify",
+      "narration":{"en":"We can test this question without touching an order. We put the cancellation permission on a harmless formatting operation. Then we generate two services from the same model.","es":"Podemos comprobarlo sin tocar ningún pedido. Ponemos el permiso de cancelación en una operación que solo da formato a unos datos. Después generamos dos servicios con el mismo modelo."}
+    },
+    {
+      "id":"rule","kind":"code","file":"model-driven-store.yaml","label":"The model used by the test","code":"@file:real/model.yaml","lang":"yaml","from":44,"to":52,"size":34,"numbers":false,"emph":[[5,6]],"caption":"Use the store field to select a scope.",
+      "narration":{"en":"Here is the rule. The operation is private. In the sales context, it requires the permission to cancel orders. The last word names the input field that identifies the store.","es":"Esta es la regla. La operación es privada. En el contexto de ventas exige el permiso para cancelar pedidos. La última palabra indica qué campo de la entrada identifica la tienda."}
+    },
+    {
+      "id":"contract","kind":"code","file":"openapi.json","label":"Generated contract","code":"@file:real/openapi.json","lang":"yaml","from":8,"to":18,"size":32,"numbers":false,"emph":[[4,6],[8,10]],"caption":"The operation declares a bearer token and a scoped permission.",
+      "narration":{"en":"The generated contract tells a client which operation needs a token. It also names the permission and its scope field. Both servers check the signature and the claims locally.","es":"El contrato generado indica qué operación necesita un token. También recoge el permiso y el campo que delimita su alcance. Ambos servicios comprueban la firma y los datos del token en local."}
+    },
+    {
+      "id":"catalog","kind":"code","file":"verify_access.py","label":"A shared permission catalog","code":"@file:../../../../sample/portable/verify_access.py","lang":"text","from":19,"to":21,"size":30,"numbers":false,"emph":[[3]],"box":{"x":120,"y":292,"w":1680,"h":400},"caption":"View · retired · cancel",
+      "narration":{"en":"The permission catalog gives each action a fixed position. Viewing is first. The empty slot stays retired. Cancellation comes third. Each server loads that catalog once, at startup.","es":"El catálogo asigna una posición fija a cada acción. Consultar ocupa la primera. El hueco retirado no se reutiliza. Cancelar ocupa la tercera. Cada servicio carga el catálogo una sola vez, al arrancar."}
+    },
+    {
+      "id":"grants","kind":"code","file":"verify_access.py","label":"Signed examples","code":"@file:../../../../sample/portable/verify_access.py","lang":"text","from":52,"to":54,"size":34,"numbers":false,"emph":[[1,2]],"box":{"x":120,"y":275,"w":1680,"h":430},"caption":"An asterisk means every store.",
+      "narration":{"en":"The first token carries cancellation rights in Palma. The second allows viewing everywhere, plus cancellation in Madrid. Only the third grants cancellation across all stores.","es":"El primer token permite cancelar en Palma. El segundo permite consultar en todas las tiendas y cancelar en Madrid. Solo el tercero permite cancelar en todas las tiendas."}
+    },
+    {
+      "id":"expected","kind":"code","file":"verify_access.py","label":"Change only the store","code":"@file:../../../../sample/portable/verify_access.py","lang":"text","from":55,"to":62,"size":35,"numbers":false,"emph":[[2,3]],"caption":"Same token · different scope",
+      "narration":{"en":"Read the highlighted pair. We keep the token and change only the store. Palma should succeed. Madrid should refuse the request. With no token at all, the server asks us to authenticate.","es":"Fíjate en las dos líneas destacadas. Mantenemos el token y solo cambiamos la tienda. Palma debería aceptar la petición y Madrid debería rechazarla. Si no enviamos ningún token, el servicio nos pide que nos identifiquemos."}
+    },
+    {
+      "id":"run","kind":"terminal","label":"Live test results · selected requests","cwd":"25-scoped-access","command":"./capture.sh","lines":"@lines:real/decisions.txt","size":27,"perLine":0.55,"caption":"18 checks on each server",
+      "narration":{"en":"Now we send real requests with the same signed test tokens. Look at the first three results for each server. Both ask for authentication, accept Palma, and refuse Madrid. All eighteen cases pass on each service.","es":"Ahora enviamos peticiones reales con los mismos tokens de prueba firmados. Mira los tres primeros resultados de cada servicio. Ambos piden identificación, aceptan Palma y rechazan Madrid. Los dieciocho casos pasan en los dos servicios."}
+    },
+    {
+      "id":"ownership","kind":"statement","kicker":"Before changing an existing order","lines":["Does this order belong","to <span class='accent'>this store</span>?"],"lead":"Check the store in the same transaction.",
+      "narration":{"en":"A token tells us where Ana may work. It cannot tell us where an order belongs. When changing a real order, the application must check the store on that order in the same transaction.","es":"El token indica dónde puede trabajar Ana. No indica a qué tienda pertenece un pedido. Al modificar un pedido real, la aplicación debe comprobar su tienda dentro de la misma transacción."}
+    },
+    {
+      "id":"close","kind":"close","title":"Try both profiles","lines":["sample/portable/ACCESS.md","modux.mateu.io"],
+      "narration":{"en":"The example uses a temporary signing key. You can run it locally, then compare the results with your own permission catalog.","es":"El ejemplo utiliza una clave de firma temporal. Puedes ejecutarlo en local y comparar los resultados con tu propio catálogo de permisos."}
+    }
+  ]
+}

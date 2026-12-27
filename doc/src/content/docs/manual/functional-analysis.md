@@ -1,0 +1,153 @@
+---
+title: Functional analysis and requirements
+description: Write what is asked for next to what is designed, and see what resolves each requirement
+---
+
+A **functional analysis** says what is asked for, before and apart from how it is built: an objective, the
+functional and non-functional requirements, and the use cases. Each requirement says **what of the design
+resolves it**. None of it generates code, and all of it is optional.
+
+## In the model
+
+```yaml
+functionalAnalyses:
+  - id: af-payments
+    name: Order payments
+    objective: Charge on the web without anybody's help.
+    outOfScope: Refunds.
+    source: https://acme.test/af-payments-v3
+    requirementIds: [req-once, req-fast]
+    useCaseIds: [uc-pay]
+
+requirements:
+  - id: req-once
+    code: RF-07
+    name: An order is paid only once
+    resolvedByIds: [uc-pay]
+  - id: req-fast
+    code: RNF-02
+    name: Paying is quick
+    kind: NON_FUNCTIONAL
+    category: performance
+    criterion: 95 % of the payments answer in under 500 ms.
+    resolvedByIds: [svc-payments, adr-async-receipt]
+    evidence: https://acme.test/load-test-march
+```
+
+- **The use cases are those of the model**, not copies. While no bounded context lists one, it is still to
+  be designed and generates nothing.
+- **`resolvedByIds` takes any element**: a use case, a rule, a service, a gateway, a decision. An ArchiMate
+  *realization* drawn from an element to the requirement counts too.
+- **`criterion`** says how it is known to be met, with its figures.
+- **`evidence`** links to a proof made outside, such as a load test. modux does not check it.
+
+## In the editor
+
+Create it with **+ New element of any type → Functional analysis**. Its properties hold the objective, the
+requirements and the use cases; write the name of a new one, or choose one that is already in the model.
+Choose a requirement to say its code, its kind and what resolves it.
+
+Requirements are drawn as in ArchiMate. One that was only a drawing becomes one of these with **Make it a
+requirement**, and stays in its views. Those imported from Archi with `modux:import-archimate` already are.
+
+In a scenario of a use case, **Proves** says which requirements it proves.
+
+**Where it is used**, in any element, shows the requirements it resolves.
+
+## Proving a requirement
+
+A [scenario](/manual/tests/) says which requirements it proves:
+
+```yaml
+useCases:
+  - id: uc-pay
+    name: Pay order
+    scenarios:
+      - id: twice
+        name: It is not paid twice
+        text: Paying an order that is already paid is refused.
+        requirementIds: [req-once]
+```
+
+Its use case then counts as resolving the requirement, with no need to repeat it in `resolvedByIds`.
+
+The state of a requirement is worked out. Nobody can write it:
+
+| State | What it means |
+|---|---|
+| **Fails** | The test of one of its scenarios fails |
+| **Unresolved** | Nothing resolves it |
+| **Pending** | One of its scenarios is not written, or has not run since the code last changed |
+| **Designed** | Something resolves it, and no scenario proves it |
+| **With evidence** | No scenario proves it, and somebody linked a proof made outside |
+| **Proven** | The tests of all its scenarios pass |
+
+modux does not notice that the words of a scenario changed after its test was written: review that test
+with the change.
+
+## From a document
+
+Ask an AI agent with the `modux-model` skill to read the document and write these files, and review them in
+the pull request. Requirements are recognised by their `code` when the document changes.
+
+## The document
+
+```bash
+mvn modux:test-report   # runs the tests; leave it out while there is no code
+mvn modux:af
+```
+
+It writes one document per analysis in `docs/af/`, in the language of the project, with a **traceability
+matrix**: each requirement, its state, what resolves it and the scenarios that prove it, with what needs
+attention first. `modux:af` does not run the tests: it reads what the last run answered. It needs no design and generates
+no code, so it works from the first day.
+
+## What is checked
+
+`mvn modux:validate`, and **Check** in the editor, warn about a requirement nothing resolves, a
+non-functional one without a `criterion`, and two with the same `code`. If there are designs of the analysis, they also warn about
+a requirement none of them explains.
+
+## The design that answers it (HLA)
+
+A **high-level design** tells how one or more analyses are answered, over the views you have already drawn:
+
+```yaml
+hlas:
+  - id: hla-payments
+    name: Payment with an external gateway
+    summary: Paying is synchronous; the receipt goes out later.
+    analysisIds: [af-payments]
+    views:
+      - {view: views/payment.modux-view.yaml, comment: The happy path.}
+    decisionIds: [adr-async-receipt]
+```
+
+- **`view`** is the file of the view, from the folder of the project. If you rename or move it, change it here too.
+- **`comment`** says what to see in that view.
+
+In the editor, create it with **+ New element of any type → Hla**. **Where it is used** shows which designs an
+element appears in.
+
+`mvn modux:hla` writes one document per design in `docs/hla/`, besides the one of the whole system:
+
+1. The summary, and each view with its comment, its image and what it shows.
+2. How each requirement is resolved **in this design**, and its state. What the views do not show goes first.
+3. The decisions, and what the model says of the elements in those views: structure, responsibilities,
+   lifecycles and contracts.
+
+The image is the view as you drew it. The editor writes it next to the view (`payment.modux-view.svg`) when you save a
+view some design tells; commit it with the view. For a view drawn before the design, open it and press **Ctrl+S**.
+The document says so when a view has no image, or when what it shows has been added, removed or renamed since. It
+does not notice other changes, such as a new relation: save the view again after those.
+
+`modux:validate` warns about a view that is not there.
+
+## The matrix
+
+**Matrix**, in the editor's toolbar, puts one type against another: requirements × use cases, use cases × domain
+events, or any two you choose. A mark is a relation, whichever of the two says it; choosing one goes to the element that
+says it. The rows and columns with nothing are highlighted: a requirement no use case resolves, an event nobody emits.
+
+A use case counts as related to the event emitted by an operation it calls. The matrix is only to be read: change the
+relations in the elements or on the canvas.

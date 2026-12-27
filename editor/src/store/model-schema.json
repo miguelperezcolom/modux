@@ -2442,6 +2442,54 @@
       "required" : [ "id" ],
       "additionalProperties" : false
     },
+    "FunctionalAnalysisEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "objective" : {
+          "type" : "string"
+        },
+        "outOfScope" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "requirementIds" : {
+          "description" : "References to existing 'requirement' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "source" : {
+          "type" : "string"
+        },
+        "useCaseIds" : {
+          "description" : "References to existing 'useCase' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
     "GatewayAuthType" : {
       "type" : "string",
       "enum" : [ "None", "Basic", "ApiKey", "BearerToken", "OAuth2ClientCredentials" ]
@@ -2673,6 +2721,63 @@
           "type" : "string",
           "description" : "Reference to an existing 'useCase' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "HlaEntity" : {
+      "type" : "object",
+      "properties" : {
+        "analysisIds" : {
+          "description" : "References to existing 'analysis' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "decisionIds" : {
+          "description" : "References to existing 'decision' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "summary" : {
+          "type" : "string"
+        },
+        "views" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/HlaViewEntity"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "HlaViewEntity" : {
+      "type" : "object",
+      "properties" : {
+        "comment" : {
+          "type" : "string"
+        },
+        "view" : {
+          "type" : "string"
         }
       },
       "additionalProperties" : false
@@ -4883,6 +4988,56 @@
       },
       "additionalProperties" : false
     },
+    "RequirementEntity" : {
+      "type" : "object",
+      "properties" : {
+        "category" : {
+          "type" : "string"
+        },
+        "code" : {
+          "type" : "string"
+        },
+        "criterion" : {
+          "type" : "string"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "evidence" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/RequirementKind"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "resolvedByIds" : {
+          "description" : "References to existing 'resolvedBy' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "RequirementKind" : {
+      "type" : "string",
+      "enum" : [ "FUNCTIONAL", "NON_FUNCTIONAL" ]
+    },
     "RoleEntity" : {
       "type" : "object",
       "properties" : {
@@ -4909,6 +5064,9 @@
             "type" : "string",
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
+        },
+        "anonymous" : {
+          "type" : "boolean"
         },
         "description" : {
           "type" : "string"
@@ -5067,6 +5225,30 @@
     "SagaStepType" : {
       "type" : "string",
       "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "PublishDomainEvent", "CallUseCase", "ApplyModelMapping" ]
+    },
+    "ScenarioFactEntity" : {
+      "type" : "object",
+      "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "eventId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'event' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "invariantId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'invariant' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "values" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        }
+      },
+      "additionalProperties" : false
     },
     "ScheduledTriggerEntity" : {
       "type" : "object",
@@ -5337,6 +5519,9 @@
         "startupProbe" : {
           "type" : "string"
         },
+        "targetProfile" : {
+          "type" : "string"
+        },
         "urlIds" : {
           "description" : "References to existing 'url' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -5350,6 +5535,32 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "SketchKind" : {
+      "type" : "string",
+      "enum" : [ "EVENT", "COMMAND", "POLICY", "ACTOR", "AGGREGATE", "READ_MODEL", "EXTERNAL_SYSTEM", "HOTSPOT" ]
+    },
+    "SketchNoteEntity" : {
+      "type" : "object",
+      "properties" : {
+        "elementId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'element' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "kind" : {
+          "$ref" : "#/$defs/SketchKind"
+        },
+        "text" : {
+          "type" : "string"
+        }
+      },
       "additionalProperties" : false
     },
     "SolutionEntity" : {
@@ -5543,6 +5754,34 @@
           "type" : "integer"
         }
       },
+      "additionalProperties" : false
+    },
+    "SystemEntity" : {
+      "type" : "object",
+      "properties" : {
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "parentSystemId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'parentSystem' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
       "additionalProperties" : false
     },
     "TenancyStrategy" : {
@@ -6115,6 +6354,9 @@
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "publicAccess" : {
+          "type" : "boolean"
+        },
         "rateLimitEnabled" : {
           "type" : "boolean"
         },
@@ -6164,6 +6406,12 @@
     "UseCaseScenarioEntity" : {
       "type" : "object",
       "properties" : {
+        "given" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ScenarioFactEntity"
+          }
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
@@ -6172,8 +6420,28 @@
         "name" : {
           "type" : "string"
         },
+        "requirementIds" : {
+          "description" : "References to existing 'requirement' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "result" : {
+          "$ref" : "#/$defs/Map(String,String)"
+        },
         "text" : {
           "type" : "string"
+        },
+        "then" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ScenarioFactEntity"
+          }
+        },
+        "when" : {
+          "$ref" : "#/$defs/Map(String,String)"
         }
       },
       "additionalProperties" : false
@@ -6193,6 +6461,14 @@
         },
         "as" : {
           "type" : "string"
+        },
+        "changesAggregateIds" : {
+          "description" : "References to existing 'changesAggregate' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         },
         "customCodeId" : {
           "type" : "string",
@@ -6245,6 +6521,14 @@
           "description" : "Reference to an existing 'operation' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "publishesEventIds" : {
+          "description" : "References to existing 'publishesEvent' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
         "queryOperationId" : {
           "type" : "string",
           "description" : "Reference to an existing 'queryOperation' id (referential integrity is checked by the linter).",
@@ -6254,6 +6538,14 @@
           "type" : "string",
           "description" : "Reference to an existing 'queryService' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "readsIds" : {
+          "description" : "References to existing 'reads' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         },
         "type" : {
           "$ref" : "#/$defs/UseCaseStepType"
@@ -6607,6 +6899,40 @@
         }
       },
       "additionalProperties" : false
+    },
+    "WorkshopEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "notes" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SketchNoteEntity"
+          }
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
     }
   },
   "type" : "object",
@@ -6812,11 +7138,25 @@
         "$ref" : "#/$defs/FlowEntity"
       }
     },
+    "functionalAnalyses" : {
+      "description" : "Functional analyses: an objective, its requirements and its use cases. modux:af writes their documents, with what resolves each requirement.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/FunctionalAnalysisEntity"
+      }
+    },
     "gateways" : {
       "description" : "Outbound ports to external services, with circuit breakers and rate limits.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/GatewayEntity"
+      }
+    },
+    "hlas" : {
+      "description" : "High-level designs: how the analyses in analysisIds are answered, told over views (view: the file of each one, from the project folder) with the decisions behind it. Documentation only: mvn modux:hla writes docs/hla/.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/HlaEntity"
       }
     },
     "identityProviders" : {
@@ -6939,6 +7279,13 @@
         "$ref" : "#/$defs/ReadModelEntity"
       }
     },
+    "requirements" : {
+      "description" : "What the system has to do (FUNCTIONAL) or how well (NON_FUNCTIONAL), and what resolves it (resolvedByIds). Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/RequirementEntity"
+      }
+    },
     "roles" : {
       "description" : "RBAC role definitions.",
       "type" : "array",
@@ -6978,6 +7325,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/SubscriptionEntity"
+      }
+    },
+    "systems" : {
+      "description" : "Our systems seen from outside, and their parts (parentSystemId): the outer levels of C4. Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/SystemEntity"
       }
     },
     "transformations" : {
@@ -7043,6 +7397,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/WorkflowEntity"
+      }
+    },
+    "workshops" : {
+      "description" : "EventStorming workshops: notes in the order things happen, sketches until elementId says which element each became. Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/WorkshopEntity"
       }
     }
   },

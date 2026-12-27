@@ -1,6 +1,6 @@
 <#assign base = project.packageName + "." + module.slug>
 <#assign entity = aggregate.name + "Entity">
-<#macro read f from><#if f.enumeration??>TakeoverRegister.oneOf("${f.name}", Payloads.text(Payloads.get(${from}, "${f.name}")), java.util.List.of(<#list f.enumeration as v>"${v}"<#sep>, </#sep></#list>))<#elseif f.childClass??>${f.childClass}.fromJson(Payloads.text(Payloads.get(${from}, "${f.name}")))<#else>Payloads.${f.as}(Payloads.get(${from}, "${f.name}"))</#if></#macro>
+<#macro read f from><#if f.enumeration??>TakeoverRegister.oneOf("${f.name}", Payloads.text(Payloads.get(${from}, "${f.name}")), java.util.List.of(<#list f.enumeration as v>"${jstr(v)}"<#sep>, </#sep></#list>))<#elseif f.childClass??>${f.childClass}.fromJson(Payloads.text(Payloads.get(${from}, "${f.name}")))<#else>Payloads.${f.as}(Payloads.get(${from}, "${f.name}"))</#if></#macro>
 package ${base}.infra.out.persistence;
 
 import ${base}.application.mappers.Payloads;
@@ -30,7 +30,7 @@ import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 /**
- * ${aggregate.name}, while it is still kept in ${kept.system}: a copy of what it has<#if kept.table??> in ${kept.table}</#if>, known by ${kept.key?map(k -> k.name)?join(" and ")}.
+ * ${aggregate.name}, while it is still kept in ${javaComment(kept.system)}: a copy of what it has<#if kept.table??> in ${javaComment(kept.table)}</#if>, known by ${kept.key?map(k -> k.name)?join(" and ")}.
  *
  * <p>It is written as it comes. No rule of ${aggregate.name} is checked, because it was already so, and no event is
  * told, because it did not happen here. Fields nobody there fills keep what they had.
@@ -130,7 +130,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
         var its${k.name?cap_first} = Payloads.${k.as}(Payloads.get(said, "${k.name}"));
 </#list>
         if (<#list kept.key as k>its${k.name?cap_first} == null<#sep> || </#sep></#list>) {
-            throw new IllegalArgumentException("It came without ${kept.key?map(k -> k.name)?join(" and ")}, so nobody knows which ${aggregate.name} it is<#if kept.table??>. If it was deleted there, only its primary key was told: ALTER TABLE ${kept.table} REPLICA IDENTITY FULL</#if>");
+            throw new IllegalArgumentException("It came without ${kept.key?map(k -> k.name)?join(" and ")}, so nobody knows which ${aggregate.name} it is<#if kept.table??>. If it was deleted there, only its primary key was told: ALTER TABLE ${jstr(kept.table)} REPLICA IDENTITY FULL</#if>");
         }
         return rows.${kept.finder}(<#list kept.key as k>its${k.name?cap_first}<#sep>, </#sep></#list>);
     }
@@ -277,13 +277,13 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
 
     /** Row by row, only the ones that are to be copied. */
     private void read(Consumer<Map<String, Object>> each) {
-        if (jdbcUrl == null || jdbcUrl.isBlank()) throw new IllegalStateException("${kept.jdbcProperty} is not set: where ${kept.table} is");
+        if (jdbcUrl == null || jdbcUrl.isBlank()) throw new IllegalStateException("${kept.jdbcProperty} is not set: where ${jstr(kept.table)} is");
         try (var connection = DriverManager.getConnection(jdbcUrl, jdbcUser, jdbcPassword)) {
             connection.setReadOnly(true);
             connection.setAutoCommit(false);
             try (var statement = connection.createStatement()) {
                 statement.setFetchSize(500);
-                try (var result = statement.executeQuery("SELECT * FROM ${kept.table}")) {
+                try (var result = statement.executeQuery("SELECT * FROM ${jstr(kept.table)}")) {
                     var meta = result.getMetaData();
                     while (result.next()) {
                         var row = new HashMap<String, Object>();
@@ -302,7 +302,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
                 }
             }
         } catch (SQLException e) {
-            throw new IllegalStateException("${kept.table} of " + SYSTEM + " cannot be read: " + e.getMessage(), e);
+            throw new IllegalStateException("${jstr(kept.table)} of " + SYSTEM + " cannot be read: " + e.getMessage(), e);
         }
     }
 <#else>
@@ -315,7 +315,7 @@ public class ${aggregate.name}Copy implements Takeover.Copy {
 
     @Override
     public Takeover.Again again() {
-        throw new UnsupportedOperationException("${aggregate.name} comes in messages from ${kept.system}: they have to be sent again");
+        throw new UnsupportedOperationException("${aggregate.name} comes in messages from ${jstr(kept.system)}: they have to be sent again");
     }
 </#if>
 }

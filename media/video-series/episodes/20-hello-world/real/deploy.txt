@@ -1,0 +1,8 @@
+[INFO] Modux: building greetings
+[INFO] Modux: building idp-catalog
+[INFO] Modux: starting the system in Docker
+[INFO] Modux: deployed 'local' (20261226-171132)
+[INFO] Modux:   http://localhost:8080
+[INFO] Modux:   http://localhost:8099/idp-catalog
+[INFO] BUILD SUCCESS
+[INFO] Total time:  16.906 s

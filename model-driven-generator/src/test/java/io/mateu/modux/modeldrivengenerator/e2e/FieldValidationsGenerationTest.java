@@ -44,8 +44,9 @@ class FieldValidationsGenerationTest {
 
         var domain = flat(read(output, "Offer.java"));
         assertThat(domain).contains(
-                "if (!(this.code == null || this.code.length() <= 10))",
-                "if (!(this.code == null || this.code.matches(\"[A-Z0-9-]+\")))",
+                "this.code != null && !this.code.isEmpty()",
+                "if (!(this.code == null || this.code.isBlank() || this.code.length() <= 10))",
+                "if (!(this.code == null || this.code.isBlank() || this.code.matches(\"[A-Z0-9-]+\")))",
                 "this.price.compareTo(new java.math.BigDecimal(\"0.01\")) >= 0",
                 "this.stock == null || this.stock <= 9999",
                 "BusinessRuleException.invalid(\"code: at most 10 characters\")",
@@ -54,8 +55,16 @@ class FieldValidationsGenerationTest {
         assertThat(flat(read(output, "V1__baseline.sql"))).contains("col_code varchar(10)");
         assertThat(flat(read(output, "OfferEntity.java"))).contains("@Column(name = \"col_code\", length = 10)");
 
+        // each of its rules has a test with a value it refuses, and one with what it accepts
+        var test = flat(read(output, "OfferTest.java", "/src/test/"));
+        assertThat(test).contains("void refuses_code_must_not_be_empty()", "void accepts_what_keeps_its_rules()", "void refuses_code_at_most_10_characters()", "\"XXXXXXXXXXX\"",
+                "void refuses_code_does_not_have_the_expected_format()", "void refuses_stock_at_most_9999()", "void refuses_contact_is_not_an_e_mail_address()",
+                "void refuses_the_offer_ends_after_it_starts()").doesNotContain("TODO");
+        assertThat(flat(read(output, "CreateOfferUseCaseTest.java", "/src/test/"))).doesNotContain("new CreateOfferCommand(null");
+
         var page = flat(read(output, "QuotePage.java"));
-        assertThat(page).contains("@jakarta.validation.constraints.Positive", "@jakarta.validation.constraints.Size(min = 2, max = 20)");
+        assertThat(page).contains("@jakarta.validation.constraints.Positive", "@jakarta.validation.constraints.Size(max = 20)",
+                "@jakarta.validation.constraints.Pattern(regexp = \"(?s)(?:.{2,})?\", message = \"at least 2 characters\")");
     }
 
     private static String flat(String code) {
@@ -63,9 +72,13 @@ class FieldValidationsGenerationTest {
     }
 
     private static String read(Path output, String fileName) throws Exception {
+        return read(output, fileName, "/src/main/");
+    }
+
+    private static String read(Path output, String fileName, String in) throws Exception {
         try (Stream<Path> walk = Files.walk(output)) {
             var file = walk.filter(p -> p.getFileName().toString().equals(fileName))
-                    .filter(p -> p.toString().contains("/src/main/"))
+                    .filter(p -> p.toString().contains(in))
                     .findFirst().orElseThrow(() -> new AssertionError(fileName + " was not generated"));
             return Files.readString(file);
         }

@@ -40,7 +40,7 @@ class TakeoverGenerationTest {
                 "before==null?null:before.getNotas()",
                 // that it is not the same is told, not what it says
                 "compare(\"telefono\",theirs.getTelefono(),ours.getTelefono(),true",
-                "Payloads.holds(\"codCli!='PRUEBA'\",row)");
+                "Payloads.holds(\"codCli!=\\'PRUEBA\\'\",row)");
         // born where the lifecycle says when nobody says otherwise, and in no state it does not have
         assertThat(file(out, "PedidoCopy.java")).contains("TakeoverRegister.oneOf(\"estado\"", "java.util.List.of(\"ABIERTO\",\"SERVIDO\")");
     }

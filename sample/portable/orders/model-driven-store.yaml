@@ -1,0 +1,34 @@
+# The runner generates this service independently for Python and TypeScript.
+projects:
+- id: checkout
+  name: Checkout
+  outputPath: generated
+  packageName: com.example.checkout
+  serviceIds: [orders]
+services:
+- {id: orders, name: Orders, port: 18102, targetProfile: python-fastapi, moduleIds: [ordering]}
+modules:
+- {id: ordering, name: Ordering, boundedContextId: sales, main: true}
+boundedContexts:
+- {id: sales, name: Sales, useCaseIds: [place]}
+models:
+- id: command
+  name: OrderCommand
+  fields:
+  - {id: order-id, name: orderId, basicType: true, type: string, validations: [{id: required-id, type: NotBlank}]}
+  - {id: quantity, name: quantity, basicType: true, type: integer, validations: [{id: required-quantity, type: NotNull}]}
+- id: receipt
+  name: Receipt
+  fields:
+  - {id: receipt-id, name: orderId, basicType: true, type: string}
+  - {id: outcome, name: outcome, basicType: true, type: string}
+useCases:
+- id: place
+  name: PlaceOrder
+  exposedAsRest: true
+  publicAccess: true
+  restPath: /orders
+  inputModelId: command
+  outputModelId: receipt
+  steps:
+  - {id: persist, name: Persist, type: Custom, intent: "Record the order and its outbox event atomically, accepting an identical retry."}

@@ -86,7 +86,8 @@ export const GENERIC_COMMANDS: Record<string, Handler> = {
 
   'remove-element': (store, { type, id }) => {
     if (!store.has(type, id)) return;
-    const users = referencesTo(store, id);
+    // a note of a workshop holds nothing back: it goes on as a sketch
+    const users = referencesTo(store, id).filter((u) => u.type !== 'workshops');
     if (users.length)
       throw new CommandError(t('store.error.elementInUse', { users: users.slice(0, 5).map((u) => u.name).join(', ') + (users.length > 5 ? '…' : '') }));
     store.remove(type, id);

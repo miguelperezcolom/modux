@@ -1,0 +1,214 @@
+{
+ "number": 21,
+ "slug": "contacts",
+ "languages": [
+  "en"
+ ],
+ "series": "modux in N minutes",
+ "title": {
+  "en": "A contact book: data, and the rules it keeps"
+ },
+ "thumbnail": {
+  "scene": "use",
+  "at": 12
+ },
+ "scenes": [
+  {
+   "id": "open",
+   "kind": "title",
+   "min": 3.6,
+   "title": "A contact book",
+   "subtitle": "Data, and the rules it keeps."
+  },
+  {
+   "id": "asked",
+   "kind": "statement",
+   "lines": [
+    "A neighbourhood keeps its phone numbers",
+    "in a <span class=\"accent\">notebook</span>."
+   ],
+   "lead": "They want them somewhere everybody on the board can search.",
+   "narration": {
+    "en": "A neighbourhood association keeps its phone numbers in a notebook. They want them in a place where everybody on the board can search."
+   }
+  },
+  {
+   "id": "analysis",
+   "kind": "live",
+   "script": "live/analysis.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "They ask for five things. We write them down as they said them."
+   }
+  },
+  {
+   "id": "outside",
+   "kind": "live",
+   "script": "live/outside.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "From the outside in. The system, the neighbours who use it, and the one service it is made of."
+   }
+  },
+  {
+   "id": "inside",
+   "kind": "live",
+   "script": "live/inside.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "Inside, a context, with the contact that it keeps. And the three types of contact there are."
+   }
+  },
+  {
+   "id": "fields",
+   "kind": "live",
+   "script": "live/fields.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "A contact has a name, which is mandatory. A phone. An e-mail, well written, and never repeated. And a type."
+   }
+  },
+  {
+   "id": "rule",
+   "kind": "live",
+   "script": "live/rule.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "One rule needs two fields: a phone, or an e-mail. We write it almost as we say it, and what to answer when it is broken."
+   }
+  },
+  {
+   "id": "screen",
+   "kind": "live",
+   "script": "live/screen.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "And a screen. This app lists contacts, and edits them."
+   }
+  },
+  {
+   "id": "trace",
+   "kind": "live",
+   "script": "live/trace.mjs",
+   "scale": 1.35,
+   "narration": {
+    "en": "Last, what resolves each requirement. Here, it is always the contact."
+   }
+  },
+  {
+   "id": "validate",
+   "kind": "terminal",
+   "cwd": "~/contacts",
+   "title": "terminal — contacts",
+   "command": "mvn modux:validate",
+   "lines": "@lines:real/validate.txt",
+   "box": {
+    "x": 160,
+    "y": 260,
+    "w": 1600,
+    "h": 460
+   },
+   "size": 24,
+   "narration": {
+    "en": "No errors. One warning: anybody can use it. Users and permissions come in the next episode."
+   }
+  },
+  {
+   "id": "generate",
+   "kind": "terminal",
+   "cwd": "~/contacts",
+   "title": "terminal — contacts",
+   "command": "mvn modux:generate",
+   "lines": "@lines:real/generate.txt",
+   "box": {
+    "x": 160,
+    "y": 260,
+    "w": 1600,
+    "h": 460
+   },
+   "size": 24,
+   "narration": {
+    "en": "We generate it."
+   }
+  },
+  {
+   "id": "tests",
+   "kind": "code",
+   "lang": "java",
+   "file": "ContactTest.java",
+   "code": "@file:real/ContactTest.java",
+   "size": 19,
+   "wrap": true,
+   "narration": {
+    "en": "And look at the tests. A badly written e-mail. A contact with no phone and no e-mail. Each one breaks a single rule, and checks the answer."
+   }
+  },
+  {
+   "id": "run-tests",
+   "kind": "terminal",
+   "cwd": "~/contacts/system/contacts",
+   "title": "terminal — contacts",
+   "command": "mvn test",
+   "lines": "@lines:real/tests.txt",
+   "box": {
+    "x": 160,
+    "y": 260,
+    "w": 1600,
+    "h": 460
+   },
+   "size": 22,
+   "narration": {
+    "en": "They all pass."
+   }
+  },
+  {
+   "id": "deploy",
+   "kind": "terminal",
+   "cwd": "~/contacts",
+   "title": "terminal — contacts",
+   "command": "mvn modux:deploy",
+   "lines": "@lines:real/deploy.txt",
+   "box": {
+    "x": 160,
+    "y": 260,
+    "w": 1600,
+    "h": 460
+   },
+   "size": 24,
+   "narration": {
+    "en": "Then we build it, and start it."
+   }
+  },
+  {
+   "id": "use",
+   "kind": "live",
+   "script": "live/use.mjs",
+   "scale": 1.5,
+   "narration": {
+    "en": "Let us try it. A plumber, with just a phone: saved. Now Ana, with nothing else: it says what is missing. A badly written e-mail: refused. We put it right, and she is saved too."
+   }
+  },
+  {
+   "id": "search",
+   "kind": "live",
+   "script": "live/search.mjs",
+   "scale": 1.5,
+   "narration": {
+    "en": "And we look for them: by a part of the name, or by type."
+   }
+  },
+  {
+   "id": "close",
+   "kind": "close",
+   "title": "Five requirements. A running system. No code by hand.",
+   "min": 6,
+   "lines": [
+    "Next: lending tools, with users and permissions.",
+    "modux.mateu.io"
+   ],
+   "narration": {
+    "en": "Five requirements, a running system that keeps its rules, and no code written by hand. Next: lending tools, with users and permissions."
+   }
+  }
+ ]
+}

@@ -1,8 +1,11 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
@@ -17,10 +20,13 @@ import java.util.List;
  */
 @Service
 @RequiredArgsConstructor
+@Slf4j
 public class ModelLintService {
 
     private final ModelStore repository;
     private final CheckModelUseCase checkModelUseCase;
+    /** Asked late: the generator uses this lint for its catalogue. */
+    private final ObjectProvider<GenerateCodeUseCase> generator;
 
     public List<LintFinding> lint() {
         var findings = new ArrayList<LintFinding>();
@@ -59,8 +65,10 @@ public class ModelLintService {
 
         // 1d. how events travel: known formats, JSON for what workflows hear, Avro compatibility
         java.nio.file.Path modelDir = null;
+        java.nio.file.Path projectFolder = null;
         try {
             var store = repository.storePath();
+            projectFolder = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ViewDocument.projectFolder(store);
             modelDir = store == null ? null : (java.nio.file.Files.isDirectory(store) ? store : store.getParent());
         } catch (RuntimeException ignored) {
             // a store without a path (database): no released schemas to compare with
@@ -70,12 +78,17 @@ public class ModelLintService {
         findings.addAll(ComputedRules.check(repository.allElements()));
         findings.addAll(NumberingRules.check(repository.allElements()));
         findings.addAll(JobRules.check(repository.allElements()));
+        findings.addAll(HumanDeadlineRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));
         findings.addAll(BackupRules.check(repository.allElements()));
         findings.addAll(DnsRules.check(repository.allElements()));
         findings.addAll(ScenarioRules.check(repository.allElements()));
+        findings.addAll(RequirementRules.check(repository.allElements()));
+        findings.addAll(HlaRules.check(repository.allElements(), projectFolder));
+        findings.addAll(WorkshopRules.check(repository.allElements()));
+        findings.addAll(WayInRules.check(repository.allElements()));
         findings.addAll(NotGeneratedRules.check(repository.allElements()));
         findings.addAll(SearchRules.check(repository.allElements()));
         findings.addAll(AggregationRules.check(repository.allElements()));
@@ -85,6 +98,16 @@ public class ModelLintService {
         var snapshot = ModelSnapshot.from(repository);
         for (var rule : LintRules.all()) {
             findings.addAll(rule.apply(snapshot));
+        }
+        var analysed = RequirementRules.analysed(repository.allElements());
+        findings.removeIf(f -> "orphan-use-case".equals(f.ruleId()) && analysed.contains(f.elementId()));
+
+        // 3. fields nothing gives a value to, resolved as the generator does. Last: it derives the
+        // flows and the sugar into the store and takes them out again
+        try {
+            findings.addAll(FieldSourceRules.check(generator.getObject().fieldGaps()));
+        } catch (RuntimeException e) {
+            log.debug("The origin of the fields is not checked: the model cannot be resolved ({})", e.toString());
         }
 
         findings.sort(Comparator

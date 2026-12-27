@@ -78,7 +78,17 @@ public record AllData(
         /** Feature switches: settings per level (global, group, unit, user) read by rules and screens (X-06). */
         List<FeatureSwitchEntity> featureSwitches,
         /** Several changes or events joined into one. */
-        List<EventAggregationEntity> eventAggregations
+        List<EventAggregationEntity> eventAggregations,
+        /** What is asked for, apart from how it is built. */
+        List<RequirementEntity> requirements,
+        /** Functional analyses: requirements and use cases, gathered. */
+        List<FunctionalAnalysisEntity> functionalAnalyses,
+        /** High-level designs, told over views. */
+        List<HlaEntity> hlas,
+        /** Workshops: notes that become elements. */
+        List<WorkshopEntity> workshops,
+        /** Our systems, seen from outside. */
+        List<SystemEntity> systems
         ) {
 
     /** An empty model — the starting point when the store file does not exist yet. */
@@ -159,5 +169,10 @@ public record AllData(
         domains = domains != null ? domains : List.of();
         featureSwitches = featureSwitches != null ? featureSwitches : List.of();
         eventAggregations = eventAggregations != null ? eventAggregations : List.of();
+        requirements = requirements != null ? requirements : List.of();
+        functionalAnalyses = functionalAnalyses != null ? functionalAnalyses : List.of();
+        hlas = hlas != null ? hlas : List.of();
+        workshops = workshops != null ? workshops : List.of();
+        systems = systems != null ? systems : List.of();
     }
 }

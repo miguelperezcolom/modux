@@ -27,7 +27,7 @@ for example in $(find "$OUT" -mindepth 2 -maxdepth 2 -type d -name out | sort); 
   rel=${example#"$OUT"/}
   echo "==> $name"
   if wants secrets && ! docker run --rm -v "$example:/src:ro" -v "$HERE:/cfg:ro" -v "$REPORTS:/reports" "$GITLEAKS" \
-      dir /src --config /cfg/gitleaks.toml --no-banner --redact --exit-code 1 \
+      dir /src --config /cfg/gitleaks-ci.toml --no-banner --redact --exit-code 1 \
       -f sarif -r "/reports/$name.gitleaks.sarif" > "$REPORTS/$name.gitleaks.log" 2>&1; then
     echo "   gitleaks: secrets found ($REPORTS/$name.gitleaks.sarif)" >&2; failed=1
   fi

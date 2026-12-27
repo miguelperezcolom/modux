@@ -13,6 +13,7 @@ import { apply, applyAll, CommandError, supports } from '../apply.js';
 import { crudApiId, crudUseCaseIds, lifecycleEvents, listingQueryId } from '../scaffold.js';
 import { ModelStore, type Element } from '../store.js';
 import { project } from '../project.js';
+import { toYaml } from '../tree.js';
 import { inverseOf } from '../../undo.js';
 
 beforeAll(() => setLanguage('es'));
@@ -320,6 +321,21 @@ describe('what things do', () => {
     expect(now()![0].text).toBeUndefined();
   });
 
+  it('a scenario names elements with example values, what is emptied is not written, and it can be undone', () => {
+    const store = model({ useCases: [{ id: 'uc', name: 'Pay', steps: [], scenarios: [{ id: 's', name: 'Paid', when: { total: 10 } }] }] });
+    const saved = () => (store.get('useCases', 'uc')!.scenarios as Element[])[0];
+    const shown = () => project(store).looseUseCases!.find((u) => u.id === 'uc')!.scenarios![0];
+    expect(shown().when).toEqual({ total: '10' });
+    const command = { kind: 'set-use-case-scenario', useCaseId: 'uc', id: 's', when: {}, then: [{ eventId: 'paid', values: { total: '10' } }] };
+    const back = inverseOf({ model: project(store) } as never, command as never)!;
+    apply(store, command as never);
+    expect(saved().when ?? null).toBeNull();
+    expect(shown()).toMatchObject({ name: 'Paid', then: [{ eventId: 'paid', values: { total: '10' } }] });
+    back.forEach((c) => apply(store, c));
+    expect(shown().when).toEqual({ total: '10' });
+    expect(saved().then ?? null).toBeNull();
+  });
+
   it('edits a use case contract and its steps: custom work goes before the publishing', () => {
     const store = model({
       models: [{ id: 'm-in', name: 'In' }],
@@ -341,7 +357,26 @@ describe('what things do', () => {
     expect(() => apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: 'no-existe' } as never)).toThrow(CommandError);
     apply(store, { kind: 'set-use-case-contract', id: 'uc', inputModelId: null } as never);
     expect(store.get('useCases', 'uc')!.inputModelId).toBeUndefined();
-    expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true });
+    apply(store, { kind: 'set-use-case-contract', id: 'uc', exposedAsUi: true } as never);
+    expect(project(store).looseUseCases?.find((u) => u.id === 'uc')).toMatchObject({ exposedAsRest: true, exposedAsUi: true });
+  });
+
+  it('un campo que no se repite es una clave única, y la sigue si cambia de nombre o se va', () => {
+    const store = model({
+      models: [{ id: 'm', name: 'Contacto', fields: [{ id: 'f1', name: 'correo', type: 'string' }, { id: 'f2', name: 'nif', type: 'string' }] }],
+      aggregates: [{ id: 'a', name: 'Contacto', modelId: 'm', uniqueKeys: [['nif', 'correo']] }],
+    });
+    const keys = () => store.get('aggregates', 'a')!.uniqueKeys;
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'correo', unique: true } as never);
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'correo', unique: true } as never);
+    expect(keys()).toEqual([['nif', 'correo'], ['correo']]);
+    apply(store, { kind: 'set-model-field', modelId: 'm', fieldId: 'f1', name: 'email' } as never);
+    expect(keys()).toEqual([['nif', 'email'], ['email']]);
+    apply(store, { kind: 'set-aggregate-unique-field', id: 'a', field: 'email', unique: false } as never);
+    expect(keys()).toEqual([['nif', 'email']]);
+    apply(store, { kind: 'remove-model-field', modelId: 'm', fieldId: 'f2' } as never);
+    expect(keys() ?? []).toEqual([]);
+    expect(() => apply(store, { kind: 'set-aggregate-unique-field', id: 'x', field: 'email', unique: true } as never)).toThrow(CommandError);
   });
 
   it('describes an element, top-level or nested, and clears it', () => {
@@ -746,5 +781,16 @@ describe('subdomain (the badge gesture)', () => {
     expect(() => apply(store, { kind: 'set-subdomain-type', id: 'bc-res', subdomainType: 'MAIN' } as never))
       .toThrow(CommandError);
     expect(store.get('boundedContexts', 'bc-res')?.subdomainType).toBe('CORE');
+  });
+});
+
+describe('an actor who does not sign in', () => {
+  it('says so in its file, and in the projection the panel reads', () => {
+    const store = ModelStore.from({ roles: [{ id: 'r', name: 'Neighbour' }] });
+
+    apply(store, { kind: 'set-element-field', type: 'roles', id: 'r', path: ['anonymous'], value: true } as never);
+
+    expect(toYaml(store.get('roles', 'r'))).toContain('anonymous: true');
+    expect(project(store).actors).toEqual([{ id: 'r', name: 'Neighbour', anonymous: true }]);
   });
 });

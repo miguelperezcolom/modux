@@ -288,6 +288,15 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     init: () => ({ conditions: [] }),
   }),
 
+  /** One field no two of them share: a unique key of its own; the keys of several fields stay. */
+  'set-aggregate-unique-field': (store, command) => {
+    const agg = store.get('aggregates', String(command.id));
+    if (!agg) throw new CommandError(t('store.unknown.aggregate', { id: String(command.id) }));
+    const field = String(command.field);
+    const others = (Array.isArray(agg.uniqueKeys) ? (agg.uniqueKeys as string[][]) : []).filter((k) => k.length !== 1 || k[0] !== field);
+    store.patch('aggregates', agg.id, { uniqueKeys: command.unique === true ? [...others, [field]] : others });
+  },
+
   'remove-invariant': removeNested({ owners: INVARIANT_OWNERS, list: 'invariants' }),
 
   'set-invariant-condition': setNested({
@@ -401,7 +410,7 @@ export const CORE_COMMANDS: Record<string, Handler> = {
 
   'add-archimate-relation': add({
     type: 'archimateRelations',
-    init: (c) => ({ sourceId: c.sourceId, targetId: c.targetId, type: c.type, nature: c.nature ?? null }),
+    init: (c) => ({ sourceId: c.sourceId, targetId: c.targetId, type: c.type, nature: c.nature ?? null, ...(c.label ? { label: c.label } : {}) }),
   }),
 
   'remove-archimate-relation': remove({ type: 'archimateRelations' }),
@@ -413,6 +422,14 @@ export const CORE_COMMANDS: Record<string, Handler> = {
     init: (c) => ({ concept: c.concept }),
   }),
   'remove-archimate-element': remove({ type: 'archimateElements' }),
+
+  'make-requirement': (store, { id }) => {
+    const drawn = store.get('archimateElements', String(id));
+    if (!drawn) return;
+    const { concept: _, ...rest } = drawn;
+    store.remove('archimateElements', drawn.id);
+    store.put('requirements', rest as Element);
+  },
   'set-archimate-relation-type': setField({ type: 'archimateRelations', field: 'type' }),
   'set-archimate-relation-nature': setField({ type: 'archimateRelations', field: 'nature' }),
 

@@ -9,8 +9,8 @@ import org.springframework.stereotype.Component;
 import lombok.RequiredArgsConstructor;
 
 /**
- * Scheduled trigger «${trigger.name}»: runs ${useCase.className} <#if afterBusinessDate>once the business date has moved on and is stored<#else>on its cron (overridable with
- * ${trigger.name?upper_case?replace("[^A-Z0-9]","_",'r')}_CRON)</#if>. A scheduled run carries no input.
+ * Scheduled trigger «${javaComment(trigger.name)}»: runs ${javaComment(useCase.className)} <#if afterBusinessDate>once the business date has moved on and is stored<#else>on its cron (overridable with
+ * ${javaComment(trigger.name?upper_case?replace("[^A-Z0-9]","_",'r'))}_CRON)</#if>. A scheduled run carries no input.
 <#if perScope>
  * It works in one scope at a time, and what fails in one does not stop the rest.
 </#if>
@@ -50,7 +50,7 @@ public class ${triggerClass} {
 </#if>
     }
 <#else>
-    @Scheduled(cron = "${r"${"}${trigger.name?upper_case?replace("[^A-Z0-9]","_",'r')}_CRON:${trigger.cronExpression!'0 0 0 * * *'}${"}"}"<#if trigger.timezone?? && trigger.timezone?has_content>, zone = "${trigger.timezone}"</#if>)
+    @Scheduled(cron = "${r"${"}${jstr(trigger.name?upper_case?replace("[^A-Z0-9]","_",'r'))}_CRON:${jstr(trigger.cronExpression!'0 0 0 * * *')}${jstr("}")}"<#if trigger.timezone?? && trigger.timezone?has_content>, zone = "${jstr(trigger.timezone)}"</#if>)
     public void execute() {
 <#if perScope>
         scopes.all().forEach(this::in);
@@ -66,21 +66,21 @@ public class ${triggerClass} {
         try {
             asSystem(scope, () -> ${run});
         } catch (RuntimeException e) {
-            LOG.error("${trigger.name} failed in {}", scope, e);
+            LOG.error("${jstr(trigger.name)} failed in {}", scope, e);
         }
     }
 </#if>
 
     /**
-     * Nobody is signed in here: the work acts as the system — user «${project.systemUser!"sistema"}», role
+     * Nobody is signed in here: the work acts as the system — user «${javaComment(project.systemUser!"sistema")}», role
      * SYSTEM (or SISTEMA: both name it). A use case lets it in by listing that role among its roles
-     * (explicit permissions), and its history records «${project.systemUser!"sistema"}».
+     * (explicit permissions), and its history records «${javaComment(project.systemUser!"sistema")}».
      */
     static void asSystem(<#if perScope>String scope, </#if>Runnable work) {
         var before = org.springframework.security.core.context.SecurityContextHolder.getContext();
         var context = org.springframework.security.core.context.SecurityContextHolder.createEmptyContext();
         var system = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
-                "${project.systemUser!"sistema"}", null, java.util.List.of(
+                "${jstr(project.systemUser!"sistema")}", null, java.util.List.of(
                         new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SYSTEM"),
                         new org.springframework.security.core.authority.SimpleGrantedAuthority("ROLE_SISTEMA")));
 <#if perScope>

@@ -5,10 +5,13 @@
  */
 import { html, nothing, type TemplateResult } from 'lit';
 import type { ModuxCommand } from '../commands.js';
-import type { ModuxModel, UiMenuEntryRef, UseCaseRef } from '../model.js';
+import type { AggregateRef, ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
+import { workflowStepPanel } from './workflow-step-panel.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
+import type { ViewDocument } from '../host/ide-fs.js';
+import { requirementPanel, requirementTitle } from './requirements-panel.js';
 import { FIRES, LISTS, allUseCases, fireFrom, flatContent, formModelOf, intoContent, screenFor, setNode, stopFiring } from './page-content.js';
 
 export interface PropsHost {
@@ -16,6 +19,11 @@ export interface PropsHost {
   run(command: ModuxCommand): void;
   /** Show another element's properties. */
   select(id: string): void;
+  /** What a kind of element is called. */
+  kindLabel?(kind: string): string;
+  /** The views of the project; nothing when there is nobody to ask. */
+  views?: ViewDocument[] | null;
+  openView?(path: string): void;
 }
 
 const value = (e: Event) => (e.target as HTMLInputElement | HTMLSelectElement).value;
@@ -43,7 +51,7 @@ const RULE_DETAIL: Record<string, string> = { Size: '2..20', Min: '0', Max: '100
 const ruleName = (type: string) => t(`archi.rule.${type}` as 'archi.rule.Size');
 
 /** The fields of a model: what an aggregate's state, a command, a result or a page is made of. */
-export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: string): TemplateResult | typeof nothing {
+export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: string, owner?: AggregateRef): TemplateResult | typeof nothing {
   const model = (m.models ?? []).find((x) => x.id === modelId);
   if (!model) return nothing;
   const others = { model: named((m.models ?? []).filter((x) => x.id !== modelId)), enum: named(m.enums), 'value-object': named(m.valueObjects), entity: named(m.entities) };
@@ -70,6 +78,8 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
         <div class="flags">
           <label><input type="checkbox" .checked=${f.required === true} @change=${(e: Event) => run({ kind: 'set-model-field-required', modelId, fieldId: f.id, required: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.required')}</label>
           <label><input type="checkbox" .checked=${f.collection === true} @change=${(e: Event) => run({ kind: 'set-model-field-collection', modelId, fieldId: f.id, collection: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.collection')}</label>
+          ${owner && !f.ref && !f.collection && f.type !== 'file' ? html`<label title=${t('archi.props.uniqueHint')}><input type="checkbox" data-unique=${f.name} .checked=${owner.uniqueKeys?.some((k) => k.length === 1 && k[0] === f.name) === true}
+            @change=${(e: Event) => run({ kind: 'set-aggregate-unique-field', id: owner.id, field: f.name, unique: (e.target as HTMLInputElement).checked })} /> ${t('archi.props.unique')}</label>` : nothing}
           ${f.ref ? html`<button @click=${() => select(f.ref!.id)}>→</button>` : nothing}
           ${!f.ref && f.type === 'file' ? html`<select @change=${(e: Event) => run({ kind: 'set-model-field-content-type', modelId, fieldId: f.id, contentTypeId: value(e) || null })}>
             <option value="" ?selected=${!f.contentTypeId}>${t('archi.props.anyContent')}</option>${options(named(m.contentTypes), f.contentTypeId)}</select>` : nothing}
@@ -170,10 +180,71 @@ export function resultMapping(host: PropsHost, uc: UseCaseRef): TemplateResult |
     })}`;
 }
 
-/** What a use case must do in concrete cases, in plain words. Each one becomes a test, red until written. */
-export function scenariosPanel({ run }: PropsHost, uc: UseCaseRef): TemplateResult {
+/** What a scenario can name, and the model with the fields of each: what has happened, how things are, what refuses it. */
+interface Nameable { id: string; name: string; modelId?: string }
+const nameable = (m: ModuxModel): { events: Nameable[]; aggregates: Nameable[]; rules: Nameable[] } => ({
+  events: named(m.boundedContexts.flatMap((c): Nameable[] => [
+    ...(c.domainEvents ?? []),
+    ...[...(c.applicationEvents ?? []), ...(c.integrationEvents ?? [])].map((e) => ({ id: e.id, name: e.name, modelId: e.payloadModelId })),
+  ])),
+  aggregates: named(m.aggregates),
+  rules: named([...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])].flatMap((x) => (x.invariants ?? []).map((i) => ({ id: i.id, name: i.name })))),
+});
+
+/** Example values, one per line; the fields there are to fill in show while it is empty. */
+const examples = (m: ModuxModel, label: string, modelId: string | undefined, current: Record<string, string> | undefined, set: (v: Record<string, string>) => void) => {
+  const fields = (m.models ?? []).find((x) => x.id === modelId)?.fields ?? [];
+  const parse = (text: string) => Object.fromEntries(text.split('\n').filter((l) => l.indexOf('=') > 0)
+    .map((l) => [l.slice(0, l.indexOf('=')).trim(), l.slice(l.indexOf('=') + 1).trim()]));
+  return html`<textarea aria-label=${label} title=${t('archi.all.mapHint')} placeholder=${fields.map((f) => `${f.name}=`).join('\n') || t('archi.all.mapHint')}
+    .value=${Object.entries(current ?? {}).map(([k, v]) => `${k}=${v}`).join('\n')} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
+    @change=${(e: Event) => set(parse(value(e)))}></textarea>`;
+};
+
+/** What a use case must do in concrete cases, in plain words or naming what it talks about. Each one becomes a test, red until written. */
+export function scenariosPanel({ model: m, run }: PropsHost, uc: UseCaseRef): TemplateResult {
   const list = uc.scenarios ?? [];
-  const set = (id: string, patch: { name?: string; text?: string }) => run({ kind: 'set-use-case-scenario', useCaseId: uc.id, id, ...patch });
+  const set = (id: string, patch: Omit<ScenarioRef, 'id'>) => run({ kind: 'set-use-case-scenario', useCaseId: uc.id, id, ...patch });
+  const { events, aggregates, rules } = nameable(m);
+  const facts = (s: ScenarioRef, part: 'given' | 'then') => {
+    const now = s[part] ?? [], label = t(`archi.scenario.${part}`);
+    const save = (next: ScenarioFactRef[]) => set(s.id, { [part]: next });
+    const add = (e: Event) => {
+      const v = value(e), cut = v.indexOf(':');
+      (e.target as HTMLSelectElement).value = '';
+      if (cut > 0) save([...now, { [`${v.slice(0, cut)}Id`]: v.slice(cut + 1) }]);
+    };
+    return html`<label>${label}</label><select aria-label=${label} @change=${add}><option value="">${t('archi.scenario.add')}</option>
+        ${group(t('archi.scenario.events'), events, undefined, 'event:')}${group(t('archi.scenario.aggregates'), aggregates, undefined, 'aggregate:')}
+        ${part === 'then' ? group(t('archi.scenario.rules'), rules, undefined, 'invariant:') : nothing}</select>
+      ${now.map((f, i) => {
+        const id = f.eventId ?? f.aggregateId ?? f.invariantId;
+        const it = (f.eventId ? events : f.aggregateId ? aggregates : rules).find((x) => x.id === id);
+        const name = it?.name ?? id ?? '';
+        return html`<div class="rowx fact"><div class="ro">${f.invariantId ? t('archi.scenario.refused', { rule: name }) : f.eventId ? t('archi.scenario.happened', { event: name }) : name}</div>
+          <button title=${t('archi.scenario.remove', { name })} @click=${() => save(now.filter((_, k) => k !== i))}>✕</button>
+          ${f.invariantId ? nothing : examples(m, `${label} ${name}`, it?.modelId, f.values, (v) => {
+            const { values: _, ...rest } = f;
+            save(now.map((x, k) => (k === i ? { ...rest, ...(Object.keys(v).length ? { values: v } : {}) } : x)));
+          })}</div>`;
+      })}`;
+  };
+  const requirements = m.requirements ?? [];
+  const proves = (s: ScenarioRef) => {
+    const now = s.requirementIds ?? [];
+    if (!requirements.length && !now.length) return nothing;
+    const save = (requirementIds: string[]) => set(s.id, { requirementIds });
+    const free = requirements.filter((r) => !now.includes(r.id));
+    return html`<label>${t('archi.scenario.proves')}</label><select aria-label=${t('archi.scenario.proves')} title=${t('archi.scenario.provesHint')} @change=${(e: Event) => {
+        const id = value(e);
+        (e.target as HTMLSelectElement).value = '';
+        if (id) save([...now, id]);
+      }}><option value="">${t('archi.scenario.addRequirement')}</option>${free.map((r) => html`<option value=${r.id}>${requirementTitle(r)}</option>`)}</select>
+      ${now.map((id) => {
+        const r = requirements.find((x) => x.id === id), name = r ? requirementTitle(r) : id;
+        return html`<div class="rowx fact"><div class="ro">${name}</div><button title=${t('archi.scenario.remove', { name })} @click=${() => save(now.filter((x) => x !== id))}>✕</button></div>`;
+      })}`;
+  };
   // the default name is model content: it is persisted, so it is not translated
   return html`<div class="sec"><span>${t('archi.props.scenarios')}</span>
       <button @click=${() => set(`sc-${Date.now()}`, { name: t('archi.default.scenarioN', { n: list.length + 1 }) })}>${t('archi.props.addScenario')}</button></div>
@@ -181,7 +252,12 @@ export function scenariosPanel({ run }: PropsHost, uc: UseCaseRef): TemplateResu
       <input .value=${s.name ?? ''} placeholder=${t('archi.props.scenarioName')} @keydown=${keys} @change=${(e: Event) => set(s.id, { name: value(e) })} />
       <button title=${t('archi.props.removeScenario')} @click=${() => run({ kind: 'remove-use-case-scenario', useCaseId: uc.id, id: s.id })}>✕</button>
       <textarea placeholder=${t('archi.props.scenarioText')} .value=${s.text ?? ''} @keydown=${(e: KeyboardEvent) => e.stopPropagation()}
-        @change=${(e: Event) => set(s.id, { text: (e.target as HTMLTextAreaElement).value })}></textarea></div>`)}
+        @change=${(e: Event) => set(s.id, { text: (e.target as HTMLTextAreaElement).value })}></textarea></div>
+      ${facts(s, 'given')}
+      ${uc.inputModelId ? html`<label>${t('archi.scenario.when')}</label>${examples(m, t('archi.scenario.when'), uc.inputModelId, s.when, (when) => set(s.id, { when }))}` : nothing}
+      ${facts(s, 'then')}
+      ${uc.outputModelId ? html`<label>${t('archi.scenario.result')}</label>${examples(m, t('archi.scenario.result'), uc.outputModelId, s.result, (result) => set(s.id, { result }))}` : nothing}
+      ${proves(s)}`)}
     ${list.length ? nothing : html`<div class="hintx">${t('archi.props.noScenarios')}</div>`}`;
 }
 
@@ -260,7 +336,7 @@ function domainPanel({ model: m, run }: PropsHost, id: string): TemplateResult {
 
 const DESIGN_SYSTEMS = ['VAADIN', 'ORACLE_REDWOOD', 'SALESFORCE_SLDS', 'SAP_UI5', 'SAP_FIORI', 'GITHUB_PRIMER'].map((id) => ({ id, name: id }));
 /** A rule an aggregate, an entity or a value object keeps: what must hold, and what is said when it does not. */
-function invariantPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
+export function invariantPanel({ model: m, run }: PropsHost, id: string): TemplateResult | typeof nothing {
   const rule = [...(m.aggregates ?? []), ...(m.entities ?? []), ...(m.valueObjects ?? [])].flatMap((x) => x.invariants ?? []).find((x) => x.id === id);
   if (!rule) return nothing;
   const set = (patch: { expression?: string; errorMessage?: string }) => run({ kind: 'set-invariant-condition', id, expression: rule.expression ?? '', errorMessage: rule.errorMessage ?? '', ...patch });
@@ -317,6 +393,7 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
   if (kind === 'page' && m.pages?.some((p) => p.id === id)) return pagePanel(host, id);
   if (kind === 'dns-domain' && m.domains?.some((d) => d.id === id)) return domainPanel(host, id);
   if (kind === 'invariant') return invariantPanel(host, id);
+  if (kind === 'workflow-step') return workflowStepPanel(host, id);
   if (kind === 'workflow-split' || kind === 'workflow-join') return gatewayPanel(host, id);
   if (kind === 'operation-step') return operationStepPanel(host, id);
   if (kind === 'model-mapping') return mappingPanel(host, id);
@@ -340,5 +417,8 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
       <div class="rowx" style="grid-template-columns:1fr"><input placeholder=${t('archi.props.newValue')} @keydown=${keys} @change=${add} /></div>`;
   }
   if (m.models?.some((x) => x.id === id)) return fieldsPanel(host, id);
+  const requirement = m.requirements?.find((x) => x.id === id);
+  if (requirement) return requirementPanel(host, requirement);
+  if (kind === 'am:Requirement') return html`<label></label><button style="justify-self:start" title=${t('archi.req.makeHint')} @click=${() => run({ kind: 'make-requirement', id })}>${t('archi.req.make')}</button>`;
   return nothing;
 }

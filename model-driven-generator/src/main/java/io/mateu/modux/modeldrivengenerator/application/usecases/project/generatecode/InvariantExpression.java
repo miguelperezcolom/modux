@@ -97,7 +97,7 @@ public final class InvariantExpression {
 
     private record Term(String code, String type, boolean literal, String raw) {}
 
-    private static List<String> tokens(String s) {
+    static List<String> tokens(String s) {
         var out = new ArrayList<String>();
         int i = 0;
         while (i < s.length()) {
@@ -282,7 +282,7 @@ public final class InvariantExpression {
             return switch (type) {
                 case "string" -> {
                     if (!t.type().equals("text")) throw new IllegalArgumentException("text expected");
-                    yield "\"" + t.raw().replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
+                    yield TemplateEscapes.javaStringLiteral(t.raw());
                 }
                 case "integer" -> {
                     if (!t.type().equals("number") || t.raw().contains(".")) throw new IllegalArgumentException("integer expected");

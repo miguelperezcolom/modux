@@ -1,0 +1,94 @@
+<#assign types = {"string":"string", "integer":"number", "bool":"boolean"}>
+import Fastify from "fastify";
+<#if protectedApi>
+import { permit } from "./modux_access.js";
+</#if>
+<#list ops as op>
+<#if op.custom>
+import { handle as handle${op.name} } from "./${slug?json_string}-custom/${profile?json_string}/${op.name}.js";
+</#if>
+</#list>
+
+const app = Fastify({ ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } });
+const types = {
+  // Ajv uses Unicode mode. ECMAScript whitespace omits NEXT LINE and includes the byte order mark.
+  string: { type: "string", pattern: /\P{White_Space}/u.source },
+  integer: { type: "integer", minimum: -2147483648, maximum: 2147483647 },
+  bool: { type: "boolean" },
+} as const;
+<#list ops as op>
+
+export interface ${op.name}Request {
+<#list op.inputs as field>
+  ${field.name}: ${types[field.type]};
+</#list>
+}
+
+export interface ${op.name}Response {
+<#list op.outputs as field>
+  ${field.name}: ${types[field.type]};
+</#list>
+}
+
+app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.custom> 500: { detail: string };</#if> 501: { detail: string } } }>(
+  "${op.route?json_string}",
+  {
+<#if op.access?has_content>
+    preHandler: async (request, reply) => {
+      const status = await permit(request.headers.authorization, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">null<#else>request.body.${op.access.scopeField}</#if>);
+      if (status) {
+        if (status === 401) reply.header("WWW-Authenticate", "Bearer");
+        return reply.status(status).send({ detail: status === 401 ? "Authentication required" : "Permission denied" });
+      }
+    },
+</#if>
+    schema: {
+      body: {
+        type: "object",
+        additionalProperties: false,
+        required: [<#list op.inputs as field>"${field.name}"<#sep>, </#sep></#list>],
+        properties: {
+<#list op.inputs as field>
+          ${field.name}: types.${field.type},
+</#list>
+        },
+      },
+    },
+  },
+  async (request, reply) => {
+<#if op.custom>
+    const invalid = () => reply.code(500).send({ detail: "Invalid custom response" });
+    let response: ${op.name}Response;
+    try {
+      const result = await handle${op.name}(request.body);
+      if (result === null) return reply.code(501).send({ detail: "Implementation pending" });
+      if (typeof result !== "object" || Array.isArray(result)
+          || Object.keys(result).length !== ${op.outputs?size?c}
+<#list op.outputs as field>
+          || !Object.prototype.propertyIsEnumerable.call(result, "${field.name}")
+</#list>
+      ) return invalid();
+      // Snapshot declared fields once. A hook's custom serializer must never define the wire response.
+      response = {
+<#list op.outputs as field>
+        ${field.name}: result.${field.name},
+</#list>
+      };
+      if (<#list op.outputs as field><#if field.type == "integer">!Number.isInteger(response.${field.name}) || response.${field.name} < -2147483648 || response.${field.name} > 2147483647<#else>typeof response.${field.name} !== "${types[field.type]}"</#if><#sep>
+          || </#sep></#list>) return invalid();
+    } catch {
+      return invalid();
+    }
+    return reply.code(200).send(response);
+<#else>
+    return reply.code(200).send({
+<#list op.bindings as binding>
+      ${binding.target}: <#if binding.template>"${binding.prefix?json_string}" + request.body.${binding.source} + "${binding.suffix?json_string}"<#else>request.body.${binding.source}</#if>,
+</#list>
+    });
+</#if>
+  },
+);
+</#list>
+
+await app.listen({ host: "127.0.0.1", port: Number(process.env.PORT ?? "${port?json_string}") });

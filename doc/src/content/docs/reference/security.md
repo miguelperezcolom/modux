@@ -64,14 +64,13 @@ Published advisories are listed at
 
 ## Verify what you download
 
-Releases are built only by the release workflow, from a `vX.Y.Z` tag. That workflow is set up to sign and
-attest what it publishes, but **no published release carries these yet**. The latest release (0.6.8)
-predates them, and Modux is not yet published on Maven Central. From the next release:
+Releases are built only by the release workflow, from a `vX.Y.Z` tag, which signs and attests what it
+publishes. 0.7.0 is the first release that carries these; 0.6.8 and earlier predate them.
 
-- **Maven Central** artifacts will carry the project's GPG signature.
-- **Build provenance**: the jars and the IntelliJ plugin zip attached to the GitHub release will have SLSA
+- **Maven Central** artifacts carry the project's GPG signature.
+- **Build provenance**: the jars and the IntelliJ plugin zip attached to the GitHub release have SLSA
   build-provenance attestations. Check one with `gh attestation verify <file> --repo miguelperezcolom/modux`.
-- **SBOM**: a CycloneDX SBOM of the generator and the Maven plugin will be attached to each GitHub release.
+- **SBOM**: a CycloneDX SBOM of the generator and the Maven plugin is attached to each GitHub release.
 
 The **JetBrains Marketplace** signs the plugin it distributes today. An author signature from the project is planned.
 

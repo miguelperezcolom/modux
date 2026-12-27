@@ -7,6 +7,7 @@ inputModelId: model-devolver-libro
 outputModelId: model-libro-devuelto
 steps:
   - id: step-devolver
+    changesAggregateIds: [aggregate-1794138423702, aggregate-1794141968222]
     name: devolver
     type: Custom
     intent: >-

@@ -10,14 +10,14 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * A field's validations beyond «required» (X-13) — length, range, pattern, sign, digits, dates in
+ * A field's validations (X-13) — length, range, pattern, sign, digits, dates in
  * the past or the future — as the two things the generator emits from them: the jakarta annotations
  * Mateu reads to validate the form, and the checks the domain runs on every change (answering 400).
  *
  * <p>{@code params} is short and forgiving: {@code Size} takes {@code max=20}, {@code min=2,max=20},
  * {@code 2..20} or a bare maximum; {@code Min}/{@code Max}/{@code DecimalMin}/{@code DecimalMax} a
  * number; {@code Pattern} the regular expression; {@code Digits} {@code integer=5,fraction=2} or
- * {@code 5,2}. The required ones (NotNull, NotEmpty, NotBlank) are not here: they mark the form.
+ * {@code 5,2}.
  */
 public final class FieldConstraints {
 
@@ -27,6 +27,7 @@ public final class FieldConstraints {
     /** The jakarta annotations of the field's validations, fully qualified. */
     public static List<String> annotations(ModelFieldEntity field) {
         var out = new ArrayList<String>();
+        var required = required(field);
         for (var v : validationsOf(field)) {
             var p = v.params() == null ? "" : v.params().trim();
             var type = String.valueOf(v.type());
@@ -34,12 +35,17 @@ public final class FieldConstraints {
             switch (type) {
                 case "Size" -> {
                     var r = size(p);
-                    if (r != null) out.add(a + "(" + join(r.min() != null ? "min = " + r.min() : null,
+                    // an optional text may be left empty, and a form sends it as ""
+                    if (r != null && !required && r.min() != null && r.min() > 0) {
+                        out.add("@jakarta.validation.constraints.Pattern(regexp = \"(?s)(?:.{" + r.min() + ",})?\", message = \"at least " + r.min() + " characters\")");
+                        r = new Range(null, r.max());
+                    }
+                    if (r != null && (r.min() != null || r.max() != null)) out.add(a + "(" + join(r.min() != null ? "min = " + r.min() : null,
                             r.max() != null ? "max = " + r.max() : null) + ")");
                 }
                 case "Min", "Max" -> number(p).filter(n -> n.matches("-?\\d+")).ifPresent(n -> out.add(a + "(" + n + ")"));
                 case "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> out.add(a + "(\"" + n + "\")"));
-                case "Pattern" -> { if (!p.isEmpty() && compiles(p)) out.add(a + "(regexp = \"" + javaString(p) + "\")"); }
+                case "Pattern" -> { if (!p.isEmpty() && compiles(p)) out.add(a + "(regexp = \"" + javaString(required ? p : "(?:" + p + ")?") + "\")"); }
                 case "Digits" -> {
                     var d = digits(p);
                     if (d != null) out.add(a + "(integer = " + d[0] + ", fraction = " + d[1] + ")");
@@ -65,17 +71,46 @@ public final class FieldConstraints {
 
     /**
      * The domain's checks: each a Java condition over {@code this.<field>} that holds when the value is
-     * valid (an empty value always is: whether it is required is another validation), and its message.
+     * valid, and its message. Only a required check rejects null.
      * {@code primitive} is the field's resolved type (string, integer, decimal, date, datetime, time…).
      */
     public static List<Map<String, Object>> checks(ModelFieldEntity field, String primitive) {
-        var out = new ArrayList<Map<String, Object>>();
+        return rules(field, primitive).stream().map(r -> {
+            var check = new LinkedHashMap<String, Object>();
+            check.put("java", r.java());
+            check.put("expression", r.message());
+            check.put("message", r.message());
+            return (Map<String, Object>) check;
+        }).toList();
+    }
+
+    /**
+     * One check of a field: its Java, what it says when it does not hold, whether it holds for a value,
+     * and a value it refuses (null is a counterexample only if the rule rejects it): what the generated tests are made of.
+     */
+    record Rule(String java, String message, java.util.function.Predicate<Object> holds, Object refused) {}
+
+    static List<Rule> rules(ModelFieldEntity field, String primitive) {
+        var out = new ArrayList<Rule>();
         var x = "this." + field.name();
         var label = field.label() != null && !field.label().isBlank() ? field.label() : field.name();
         var text = "string".equals(primitive) || "email".equals(primitive) || "url".equals(primitive);
         var integer = "integer".equals(primitive);
         var decimal = "decimal".equals(primitive);
         var temporal = List.of("date", "datetime", "time").contains(primitive);
+        if (required(field) && !Boolean.TRUE.equals(field.collection())) {
+            var kinds = validationsOf(field).stream().map(v -> v.type().name()).toList();
+            var present = x + " != null";
+            if (text && !field.isEnum() && kinds.contains("NotBlank")) {
+                out.add(new Rule(present + " && !" + x + ".isBlank()", label + " must not be blank",
+                        value -> value instanceof String s && !s.isBlank(), " "));
+            } else if (text && !field.isEnum() && kinds.contains("NotEmpty")) {
+                out.add(new Rule(present + " && !" + x + ".isEmpty()", label + " must not be empty",
+                        value -> value instanceof String s && !s.isEmpty(), ""));
+            } else {
+                out.add(new Rule(present, label + " is required", java.util.Objects::nonNull, null));
+            }
+        }
         for (var v : validationsOf(field)) {
             var p = v.params() == null ? "" : v.params().trim();
             var type = String.valueOf(v.type());
@@ -83,22 +118,25 @@ public final class FieldConstraints {
                 case "Size" -> {
                     var r = size(p);
                     if (r == null || !text) break;
-                    if (r.max() != null) add(out, x + ".length() <= " + r.max(), x, label + ": at most " + r.max() + " characters");
-                    if (r.min() != null) add(out, x + ".length() >= " + r.min(), x, label + ": at least " + r.min() + " characters");
+                    if (r.max() != null) addText(out, x + ".length() <= " + r.max(), x, label + ": at most " + r.max() + " characters", v0 -> ((String) v0).length() <= r.max(), r.max() < 200 ? "x".repeat(r.max() + 1) : null);
+                    if (r.min() != null) addText(out, x + ".length() >= " + r.min(), x, label + ": at least " + r.min() + " characters", v0 -> ((String) v0).length() >= r.min(), r.min() > 1 && r.min() < 200 ? "x".repeat(r.min() - 1) : null);
                 }
                 case "Min", "Max", "DecimalMin", "DecimalMax" -> number(p).ifPresent(n -> {
                     var op = type.endsWith("Min") ? ">=" : "<=";
                     var words = type.endsWith("Min") ? "at least " : "at most ";
-                    if (integer && n.matches("-?\\d+")) add(out, x + " " + op + " " + n, x, label + ": " + words + n);
-                    else if (decimal) add(out, x + ".compareTo(" + InvariantExpression.decimal(n) + ") " + op + " 0", x, label + ": " + words + n);
+                    var bound = new java.math.BigDecimal(n);
+                    java.util.function.Predicate<Object> within = v0 -> op.equals(">=") ? decimalOf(v0).compareTo(bound) >= 0 : decimalOf(v0).compareTo(bound) <= 0;
+                    var beyond = op.equals(">=") ? bound.subtract(java.math.BigDecimal.ONE) : bound.add(java.math.BigDecimal.ONE);
+                    if (integer && n.matches("-?\\d+")) add(out, x + " " + op + " " + n, x, label + ": " + words + n, within, integerOf(beyond));
+                    else if (decimal) add(out, x + ".compareTo(" + InvariantExpression.decimal(n) + ") " + op + " 0", x, label + ": " + words + n, within, beyond);
                 });
                 case "Pattern" -> {
                     if (!p.isEmpty() && text && compiles(p)) {
-                        add(out, x + ".matches(\"" + javaString(p) + "\")", x, label + ": does not have the expected format");
+                        addText(out, x + ".matches(\"" + javaString(p) + "\")", x, label + ": does not have the expected format", v0 -> ((String) v0).matches(p), "?".matches(p) ? null : "?");
                     }
                 }
                 case "Email" -> {
-                    if (text) add(out, x + ".matches(\"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\")", x, label + ": is not an e-mail address");
+                    if (text) addText(out, x + ".matches(\"^[^@\\\\s]+@[^@\\\\s]+\\\\.[^@\\\\s]+$\")", x, label + ": is not an e-mail address", v0 -> ((String) v0).matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$"), "someone@");
                 }
                 case "Positive", "PositiveOrZero", "Negative", "NegativeOrZero" -> {
                     var op = switch (type) {
@@ -113,8 +151,15 @@ public final class FieldConstraints {
                         case "Negative" -> "must be negative";
                         default -> "cannot be positive";
                     };
-                    if (integer) add(out, x + " " + op, x, label + ": " + words);
-                    else if (decimal) add(out, x + ".signum() " + op, x, label + ": " + words);
+                    java.util.function.Predicate<Object> sign = v0 -> switch (type) {
+                        case "Positive" -> decimalOf(v0).signum() > 0;
+                        case "PositiveOrZero" -> decimalOf(v0).signum() >= 0;
+                        case "Negative" -> decimalOf(v0).signum() < 0;
+                        default -> decimalOf(v0).signum() <= 0;
+                    };
+                    var refused = java.math.BigDecimal.valueOf(type.startsWith("Positive") ? -1 : 1);
+                    if (integer) add(out, x + " " + op, x, label + ": " + words, sign, integerOf(refused));
+                    else if (decimal) add(out, x + ".signum() " + op, x, label + ": " + words, sign, refused);
                 }
                 case "Future", "Past", "FutureOrPresent", "PastOrPresent" -> {
                     if (!temporal) break;
@@ -135,14 +180,20 @@ public final class FieldConstraints {
                         case "FutureOrPresent" -> "cannot be in the past";
                         default -> "cannot be in the future";
                     };
-                    add(out, cond, x, label + ": " + words);
+                    // far away, so that what is past or future today still is when the test runs
+                    var past = AggregateSamples.temporal(primitive, false);
+                    var future = AggregateSamples.temporal(primitive, true);
+                    var ahead = type.startsWith("Future");
+                    add(out, cond, x, label + ": " + words, v0 -> v0.toString().compareTo("2100") > 0 == ahead && !primitive.equals("time"),
+                            primitive.equals("time") ? null : ahead ? past : future);
                 }
                 case "Digits" -> {
                     var d = digits(p);
                     if (d == null || !(integer || decimal)) break;
                     var bd = integer ? "java.math.BigDecimal.valueOf(" + x + ")" : x;
                     add(out, "(" + bd + ".precision() - " + bd + ".scale()) <= " + d[0] + " && Math.max(" + bd + ".scale(), 0) <= " + d[1],
-                            x, label + ": at most " + d[0] + " integer and " + d[1] + " decimal digits");
+                            x, label + ": at most " + d[0] + " integer and " + d[1] + " decimal digits",
+                            v0 -> decimalOf(v0).precision() - decimalOf(v0).scale() <= d[0] && Math.max(decimalOf(v0).scale(), 0) <= d[1], null);
                 }
                 default -> { }
             }
@@ -150,12 +201,26 @@ public final class FieldConstraints {
         return out;
     }
 
-    private static void add(List<Map<String, Object>> out, String condition, String x, String message) {
-        var check = new LinkedHashMap<String, Object>();
-        check.put("java", x + " == null || " + (condition.contains("&&") ? "(" + condition + ")" : condition));
-        check.put("expression", message);
-        check.put("message", message.replace("\\", "\\\\").replace("\"", "\\\""));
-        out.add(check);
+    /** A form sends an emptied text as "", not as nothing: it is empty all the same. */
+    private static void addText(List<Rule> out, String condition, String x, String message, java.util.function.Predicate<Object> holds, Object refused) {
+        add(out, x + ".isBlank() || " + condition, x, message, v -> v.toString().isBlank() || holds.test(v), refused);
+    }
+
+    private static void add(List<Rule> out, String condition, String x, String message, java.util.function.Predicate<Object> holds, Object refused) {
+        out.add(new Rule(x + " == null || " + (condition.contains("&&") ? "(" + condition + ")" : condition), message, v -> v == null || holds.test(v), refused));
+    }
+
+    private static java.math.BigDecimal decimalOf(Object value) {
+        return value instanceof java.math.BigDecimal d ? d : new java.math.BigDecimal(String.valueOf(value));
+    }
+
+    /** A whole number that fits in an Integer, or none. */
+    private static Integer integerOf(java.math.BigDecimal value) {
+        try {
+            return value.intValueExact();
+        } catch (ArithmeticException e) {
+            return null;
+        }
     }
 
     /**
@@ -257,7 +322,7 @@ public final class FieldConstraints {
     }
 
     private static String javaString(String s) {
-        return s.replace("\\", "\\\\").replace("\"", "\\\"");
+        return TemplateEscapes.javaString(s);
     }
 
     private static String join(String... parts) {

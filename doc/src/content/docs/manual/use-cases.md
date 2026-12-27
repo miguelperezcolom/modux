@@ -34,6 +34,21 @@ it as it came. On screen, the form asks for its parts one by one (`Destino: call
 When the model is that of an **aggregate**, the field is a reference to it instead: `cliente` is
 `clienteId`, an id, in the command, the contract, the events and the workflows.
 
+### Required fields on the default form
+
+For a use case exposed as UI, the default Mateu form and the command share the same
+required-field rules for scalar inputs. `NotNull` requires a value. On text, `NotEmpty`
+and `NotBlank` reject whitespace-only input. On numbers, booleans and dates both
+become `NotNull`. A missing value differs from zero or false. Other rules such as
+`Positive` still apply.
+
+For default forms with scalar inputs and outputs and at least one required input,
+the generated use case test invokes the form action with an empty form. It checks
+the missing labels in the project's display language, verifies that the use case
+was never called and exercises Jakarta Validation on the actual page fields.
+This test runs with `mvn test` and needs no browser. Test keyboard navigation,
+responsive layouts and specialized page templates separately.
+
 ### Page template (the UI first)
 
 A use case exposed as UI is drawn, by default, as a form: its input, a button, its result. A query
@@ -70,7 +85,12 @@ A use case can be exposed through one or more inbound adapters simultaneously:
 | **Exposed as gRPC** | Generates a gRPC service stub |
 | **Exposed as MCP** | Exposes as an MCP tool for LLM agents |
 | **Exposed as async** | Consumed from a message broker topic |
-| **Exposed as UI** | Available for invocation from UI pages (toolbar buttons, wizard actions) |
+| **Exposed as UI** | Generates a screen for it: a form with its input, a button and the result |
+
+In the editor, **Screen** and **REST** are in the use case's main panel; the rest are under **All fields**.
+A use case that a context owns and nobody can get to — none of these flags, and no page, event, schedule,
+workflow or other use case that calls it — is generated all the same, so the check says it
+(`use-case-without-way-in`).
 
 #### REST options
 
@@ -173,6 +193,36 @@ Steps describe the orchestration logic of the use case. They are executed in ord
 | **CallQueryService** | Read from a query service operation |
 | **ApplyModelMapping** | Transform data between two models via a mapping definition |
 
+### What a custom step does
+
+The code of a `Custom` step is yours, and modux does not write it. But the model can say what it does:
+
+```yaml
+steps:
+  - id: step-find
+    name: find
+    type: Custom
+    intent: Marks the loans that are late and announces each one.
+    publishesEventIds: [loan-late]
+    changesAggregateIds: [loan]
+    readsIds: [member]          # aggregates, read models or query services it only looks at
+```
+
+It is optional, it generates no behaviour, and it is worth it: Event Modeling, the matrix, the scenarios and
+«where it is used» then know about that code. The generated hook says it too, for whoever writes it.
+
+Once the system is generated, `modux:validate` compares it with the code of the `{service}-custom` module and
+warns with `custom-code-differs`:
+
+- the code publishes an event or changes an aggregate **and the model does not say so** (if it only reads it, it is advice);
+- the model says it publishes or changes something **and the code is not seen to do it**. Code nobody has written yet does not count.
+
+**Check**, in the editor, shows the same, with a button to declare each thing.
+
+It looks at the generated repositories, publishers and queries the code is given, and at the classes of the
+custom module it leans on. SQL of your own or a message sent by hand is not seen, so no warning does not
+prove that it does nothing else.
+
 ### From the graphical editor
 
 Steps are also born on the context map (detail level). Drag **«Paso de caso de uso»**
@@ -188,8 +238,8 @@ those edges removes the step behind it.
 
 A call to a use case is placed **before** the first custom step (or the first publication):
 it brings what the decision needs. When the called use case runs in **another service**, the
-call goes over REST with nothing else to declare: the callee answers at `/v1/{use-case}`, the
-caller gets a client (`application/out/remote/{UseCase}Client`, at `{SERVICE}_URL`), and the
+call goes over REST with nothing else to declare: the callee answers at `/v1/{use-case}` (to
+signed-in callers: the caller's identity travels with the call), the caller gets a client (`application/out/remote/{UseCase}Client`, at `{SERVICE}_URL`), and the
 custom steps after the call receive its answer as a parameter:
 
 ```java
@@ -289,3 +339,24 @@ For each use case Modux generates:
 - REST controller, gRPC stub, MCP tool registration, or async consumer — depending on exposure flags
 - Security annotations (`@PreAuthorize`) based on allowed roles and scopes
 - Caching annotations (`@Cacheable`) if cacheable is enabled
+
+## Who may call it over REST
+
+A use case's REST endpoint (`/v1/{use-case}`, also when it exists because a workflow, an ACL or
+another service calls it) answers **signed-in callers only**: the system's login cookie, the
+identity provider's JWT, or HTTP Basic (scaffold users, the workflow engine's system identity).
+Anonymous calls get `401`. On top of that, `allowedRoles` decides which of them may run it.
+
+Mark a use case `publicAccess: true` only when it really is public — a price lookup a public
+web page calls, say. Its endpoints (its own and the operations of drawn APIs that run it: that
+method and path, nothing else) then answer without signing in. It lifts the sign-in only: a use
+case that also names roles still runs only for them, so an anonymous caller gets `403`.
+
+```yaml
+name: ConsultarPrecio
+publicAccess: true
+```
+
+A model with no roles and no identity provider declares no authorization at all: its services
+stay open, as before.
+

@@ -54,19 +54,80 @@ export interface UseCaseRef {
     /** Custom step: what it has to do (the spec of its hook). */
     intent?: string;
   }[];
-  /** What it must do in concrete cases, in plain words: each one is a test. */
-  scenarios?: { id: string; name?: string; text?: string }[];
+  /** What it must do in concrete cases: each one is a test. */
+  scenarios?: ScenarioRef[];
   /** The request/command model this use case receives. */
   inputModelId?: string;
   /** The result model it returns. */
   outputModelId?: string;
   /** Answers over REST (POST /v1/{name}). */
   exposedAsRest?: boolean;
+  exposedAsUi?: boolean;
+}
+
+/** What a scenario takes for granted or expects: one event, one aggregate or (only after) one rule that refuses it. */
+export interface ScenarioFactRef {
+  eventId?: string;
+  aggregateId?: string;
+  invariantId?: string;
+  /** Example values, by the name of the field. */
+  values?: Record<string, string>;
+}
+
+/** A use case in one concrete case: in plain words, naming the elements it talks about, or both. */
+export interface ScenarioRef {
+  id: string;
+  name?: string;
+  text?: string;
+  given?: ScenarioFactRef[];
+  /** What the use case is asked with. */
+  when?: Record<string, string>;
+  then?: ScenarioFactRef[];
+  /** What it answers. */
+  result?: Record<string, string>;
+  /** The requirements it proves. */
+  requirementIds?: string[];
+}
+
+export interface RequirementRef {
+  id: string;
+  name: string;
+  /** What the business calls it (RF-07). */
+  code?: string;
+  kind: 'FUNCTIONAL' | 'NON_FUNCTIONAL';
+  category?: string;
+  /** How it is known to be met, with its figures. */
+  criterion?: string;
+  /** The elements that resolve it. */
+  resolvedByIds: string[];
+  /** Where the proof is, when it is not a test of the system. */
+  evidence?: string;
+}
+
+export interface FunctionalAnalysisRef {
+  id: string;
+  name: string;
+  objective?: string;
+  outOfScope?: string;
+  source?: string;
+  requirementIds: string[];
+  useCaseIds: string[];
+}
+
+export interface HlaRef {
+  id: string;
+  name: string;
+  summary?: string;
+  analysisIds: string[];
+  /** `view`: its file, from the folder of the project. */
+  views: { view: string; comment?: string }[];
+  decisionIds: string[];
 }
 
 export interface DomainEventRef {
   id: string;
   name: string;
+  topicName?: string;
   /** The model it carries. */
   modelId?: string;
   /** Born as a machine-made stub (a CRUD lifecycle event). */
@@ -76,6 +137,7 @@ export interface DomainEventRef {
 export interface ApplicationEventRef {
   id: string;
   name: string;
+  topicName?: string;
   /** An integration event: the domain event it publishes outside, and the model it carries. */
   sourceDomainEventId?: string;
   payloadModelId?: string;
@@ -240,6 +302,8 @@ export interface BoundedContextRef {
 export interface ActorRef {
   id: string;
   name: string;
+  /** Nobody asks them who they are: no login. */
+  anonymous?: boolean;
 }
 
 export interface AiAgentRef {
@@ -571,6 +635,8 @@ export interface AggregateRef {
   boundedContextId: string;
   /** The Model that holds its fields. */
   modelId?: string;
+  /** Values no two of them share: each key, the names of its fields. */
+  uniqueKeys?: string[][];
   /** The rules the aggregate protects — its very reason to exist. */
   invariants?: InvariantRef[];
   /** Its attributes: name, required, and a type reference. */
@@ -646,6 +712,7 @@ export interface SubscriptionActionRef {
 export interface SubscriptionRef {
   id: string;
   name: string;
+  topicName?: string;
   /** The context it belongs to. */
   boundedContextId?: string;
   eventName?: string;
@@ -700,6 +767,8 @@ export interface WorkflowStepRef {
   handoffWorkflowId?: string;
   /** HUMAN step: the role whose worklist gets the task (a step with role is human). */
   roleId?: string;
+  timeoutStepId?: string;
+  escalationRoleId?: string;
   /** The AI agent that does the step. */
   agentId?: string;
   /** HUMAN step: ISO-8601 duration bound (e.g. PT48H). */
@@ -1010,7 +1079,7 @@ export interface ModuxModel {
    * bounded context owns. They only nest under a context, so without this they would vanish from
    * the projection — and a view could never show them. `type` is the store bucket.
    */
-  unownedElements?: { id: string; name: string; type: string }[];
+  unownedElements?: (ApplicationEventRef & { type: string; modelId?: string })[];
   /** Actor → app links (Role.uiAdapterIds). */
   actorAppUses?: ActorAppUseRef[];
   /** Data models with their fields — the mappings view edits them in place. */
@@ -1101,6 +1170,16 @@ export interface ModuxModel {
     pageIds?: string[];
     actorIds?: string[];
   }[];
+  /** What the system has to do, or how well: drawn as ArchiMate requirements, generating no code. */
+  requirements?: RequirementRef[];
+  /** Functional analyses: what is asked for, apart from how it is built. */
+  functionalAnalyses?: FunctionalAnalysisRef[];
+  /** Architecture decisions, by name: what an HLA can cite. */
+  decisions?: { id: string; name: string }[];
+  /** High-level designs: how the analyses are answered, told over views. */
+  hlas?: HlaRef[];
+  /** Workshops: notes that become elements. */
+  workshops?: { id: string; name: string }[];
   /**
    * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
    * process…): documentation only, drawn as `am:<concept>`, generating no code.

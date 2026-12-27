@@ -1,4 +1,4 @@
-import type { ContextMapRelationType, SubdomainType } from './model.js';
+import type { ContextMapRelationType, ScenarioFactRef, SubdomainType } from './model.js';
 
 /**
  * Mutations the editor asks the host to apply to the model. The editor never
@@ -20,6 +20,8 @@ export type ModuxCommand =
       targetId: string;
       type: string;
       name?: string;
+      /** What the line says, when it says something: «uses». */
+      label?: string;
       /** Escape hatch: force intent (sketch) or fact (real). Absent ⇒ the endpoints decide. */
       nature?: 'intent' | 'fact';
     }
@@ -128,6 +130,8 @@ export type ModuxCommand =
       targetId: string;
     }
   | { kind: 'set-model-field-required'; modelId: string; fieldId: string; required: boolean }
+  /** No two aggregates hold the same value in this field (uniqueKeys of one field). */
+  | { kind: 'set-aggregate-unique-field'; id: string; field: string; unique: boolean }
   | { kind: 'set-model-field-collection'; modelId: string; fieldId: string; collection: boolean }
   | {
       /** An entity WITHIN an aggregate (its parent) — richer than a plain model field. */
@@ -773,8 +777,14 @@ export type ModuxCommand =
       id: string;
       cronExpression: string;
     }
+  | { kind: 'set-use-case-access'; id: string; context: string; permission: string; scopeField: string; revision: string }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
-  | { kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string }
+  | {
+      /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */
+      kind: 'set-use-case-scenario'; useCaseId: string; id: string; name?: string; text?: string;
+      given?: ScenarioFactRef[]; when?: Record<string, string>; then?: ScenarioFactRef[]; result?: Record<string, string>;
+      requirementIds?: string[];
+    }
   | { kind: 'remove-use-case-scenario'; useCaseId: string; id: string }
   | { kind: 'move-use-case-step'; useCaseId: string; stepId: string; delta: number }
   | {
@@ -784,6 +794,7 @@ export type ModuxCommand =
       inputModelId?: string | null;
       outputModelId?: string | null;
       exposedAsRest?: boolean;
+      exposedAsUi?: boolean;
     }
   | { kind: 'set-operation-intent'; id: string; intent?: string }
   | { kind: 'set-service-port'; id: string; port?: number | string | null }
@@ -929,6 +940,12 @@ export type ModuxCommand =
       id: string;
       name?: string;
     }
+  /** An ArchiMate element drawn as a requirement becomes one: same id, so the views and relations that have it keep it. */
+  | { kind: 'make-requirement'; id: string }
+  | { kind: 'add-sketches'; id: string; notes: { id: string; kind: string; text: string }[] }
+  /** Each note becomes an element, or points at the one there was. `settles`: what a hotspot ends in. */
+  | { kind: 'convert-sketches'; id: string; noteIds: string[]; settles?: 'requirements' | 'decisions' }
+  | { kind: 'set-sketches-context'; id: string; boundedContextId?: string }
   | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
   | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
   | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }

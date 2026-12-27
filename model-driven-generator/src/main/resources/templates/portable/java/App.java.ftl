@@ -1,0 +1,113 @@
+<#assign quarkus = profile == "java-quarkus">
+<#assign types = {"string":"String", "integer":"int", "bool":"boolean"}>
+<#assign getters = {"string":"textValue", "integer":"intValue", "bool":"booleanValue"}>
+<#macro recordFields fields><#list fields as field>${types[field.type]} ${field.name}<#sep>, </#sep></#list></#macro>
+package app;
+
+import com.fasterxml.jackson.annotation.JsonInclude;
+import com.fasterxml.jackson.databind.DeserializationFeature;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectReader;
+import com.fasterxml.jackson.databind.json.JsonMapper;
+import java.io.IOException;
+<#if quarkus>
+import jakarta.ws.rs.Consumes;
+import jakarta.ws.rs.POST;
+import jakarta.ws.rs.Path;
+import jakarta.ws.rs.Produces;
+import jakarta.ws.rs.core.MediaType;
+import jakarta.ws.rs.core.Response;
+
+@Path("/")
+@Consumes(MediaType.APPLICATION_JSON)
+@Produces(MediaType.APPLICATION_JSON)
+<#else>
+import io.micronaut.http.HttpResponse;
+import io.micronaut.http.HttpStatus;
+import io.micronaut.http.annotation.Body;
+import io.micronaut.http.annotation.Controller;
+import io.micronaut.http.annotation.Post;
+import io.micronaut.runtime.Micronaut;
+
+@Controller
+</#if>
+public class App {
+    // String.isBlank() omits non-breaking spaces and NEXT LINE. Match Unicode White_Space.
+    private static final java.util.regex.Pattern NON_BLANK = java.util.regex.Pattern.compile("\\P{IsWhite_Space}");
+
+    private static final ObjectReader JSON = JsonMapper.builder()
+            .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
+            .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+            .build().reader();
+<#if !quarkus>
+
+    public static void main(String[] args) {
+        Micronaut.run(App.class, args);
+    }
+</#if>
+
+    private static <#if quarkus>Response<#else>HttpResponse<?></#if> invalidCustomResponse() {
+        var error = java.util.Map.of("detail", "Invalid custom response");
+        return <#if quarkus>Response.status(500).entity(error).build()<#else>HttpResponse.serverError(error)</#if>;
+    }
+
+    // Check wire types before binding. In particular, "1" and 1 are different inputs.
+    private static JsonNode parse(byte[] body) {
+        if (body == null) return null;
+        try {
+            return JSON.readTree(body);
+        } catch (IOException invalidJson) {
+            return null;
+        }
+    }
+<#list ops as operation>
+
+    public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {}
+    // A required string may be empty. Micronaut's default excludes empty values.
+    @JsonInclude(JsonInclude.Include.ALWAYS)
+    public record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {}
+
+<#if quarkus>
+    @POST
+    @Path("${jstr(operation.route)}")
+    public Response post${operation.name}(byte[] body) {
+<#else>
+    @Post("${jstr(operation.route)}")
+    public HttpResponse<?> post${operation.name}(@Body byte[] body) {
+</#if>
+        var json = parse(body);
+        if (json == null || !json.isObject() || json.size() != ${operation.inputs?size?c}
+<#list operation.inputs as field>
+<#assign value = 'json.path("' + jstr(field.name) + '")'>
+<#if field.type == "string">
+                || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()
+<#elseif field.type == "integer">
+                || !${value}.isIntegralNumber() || !${value}.canConvertToInt()
+<#else>
+                || !${value}.isBoolean()
+</#if>
+</#list>
+        ) {
+            return <#if quarkus>Response.status(400).build()<#else>HttpResponse.badRequest()</#if>;
+        }
+        var request = new ${operation.name}Request(<#list operation.inputs as field>json.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
+<#if operation.custom>
+        ${operation.name}Response response;
+        try {
+            response = ${operation.name}Hook.handle(request);
+        } catch (RuntimeException failure) {
+            return invalidCustomResponse();
+        }
+        if (response == null) return <#if quarkus>Response.status(501).build()<#else>HttpResponse.status(HttpStatus.NOT_IMPLEMENTED)</#if>;
+<#list operation.outputs as field>
+<#if field.type == "string">
+        if (response.${field.name}() == null) return invalidCustomResponse();
+</#if>
+</#list>
+<#else>
+        var response = new ${operation.name}Response(<#list operation.outputs as field><#list operation.bindings as binding><#if binding.target == field.name><#if binding.template>"${jstr(binding.prefix)}" + request.${binding.source}() + "${jstr(binding.suffix)}"<#else>request.${binding.source}()</#if></#if></#list><#sep>, </#sep></#list>);
+</#if>
+        return <#if quarkus>Response.ok(response).build()<#else>HttpResponse.ok(response)</#if>;
+    }
+</#list>
+}

@@ -9,6 +9,7 @@
  */
 
 import { nested, type Element, type ModelStore } from '../store.js';
+import { setUseCaseAccess } from '../use-case-access.js';
 import { OPERATION_OWNERS } from './operation-steps.js';
 import { CommandError, type Handler } from '../spec.js';
 import { t, type MessageKey } from '../../i18n/index.js';
@@ -249,6 +250,9 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     const patch: Record<string, unknown> = {};
     if ('name' in command) patch.name = String(command.name ?? '').trim() || null;
     if ('text' in command) patch.text = String(command.text ?? '').trim() || null;
+    // what is left empty is not written
+    for (const part of ['given', 'when', 'then', 'result', 'requirementIds'] as const)
+      if (part in command) patch[part] = Object.keys((command[part] as object | undefined) ?? {}).length ? command[part] : null;
     store.patch('useCases', useCase.id, {
       scenarios: scenarios.some((s) => s.id === id) ? scenarios.map((s) => (s.id === id ? { ...s, ...patch } : s)) : [...scenarios, { id, ...patch }],
     });
@@ -310,6 +314,8 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     if (moved && after >= 0) store.patch('useCases', useCase.id, { steps: [...rest.slice(0, after + 1), moved, ...rest.slice(after + 1)] });
   },
 
+  'set-use-case-access': setUseCaseAccess,
+
   /** The use case's contract: what it takes, what it returns, whether it answers over REST. */
   'set-use-case-contract': (store, command) => {
     const useCase = mustGet(store, 'useCases', command.id, 'store.kind.useCase');
@@ -320,7 +326,7 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
       if (modelId && !store.has('models', modelId)) throw new CommandError(t('store.unknown.model', { id: modelId }));
       patch[key] = modelId;
     }
-    if ('exposedAsRest' in command) patch.exposedAsRest = command.exposedAsRest === true;
+    for (const key of ['exposedAsRest', 'exposedAsUi'] as const) if (key in command) patch[key] = command[key] === true;
     store.patch('useCases', useCase.id, patch);
   },
 

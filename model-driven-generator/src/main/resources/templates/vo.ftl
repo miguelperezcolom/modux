@@ -28,7 +28,7 @@ public record ${field.name?cap_first}(
 <#if field.mandatory>
     public ${field.name?cap_first} {
         if (value == null<#if field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url"> || value.isBlank()</#if>) {
-            throw new IllegalArgumentException("${field.name} is required");
+            throw new IllegalArgumentException("${jstr(field.name)} is required");
         }
     }
 </#if>

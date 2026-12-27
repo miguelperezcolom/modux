@@ -5,6 +5,31 @@ description: The natural order for modeling an information system in Modux — a
 
 There is a natural order for defining an information system, and Modux is built around it. It is not just a sequence — it is a **ladder of commitment**: each step adds semantics only when the system actually needs them. The linter knows this path and turns "what's next?" into findings; the `modux-model` skill teaches it to AI agents; the starter recipes jump you straight to step 3.
 
+## Before you start: do you need a workshop?
+
+**To model, no.** You do not need EventStorming or Domain Storytelling to use Modux. If you know what the system has to do, start at step 1 and draw it.
+
+**To find out what to model, they help**: when somebody else knows the business, or when several people know it and do not agree. They are ways of asking, not a layer of the design: they help to [describe, not to define](/getting-started/describing-and-modeling/).
+
+| Your situation | Start with |
+|---|---|
+| You know what you want to build | Step 1, directly |
+| One person knows how the work is done, and it is not you | Domain Storytelling: they tell a real case, you draw it sentence by sentence |
+| Several people each know a part, or disagree | EventStorming: everybody puts what happens on a timeline |
+
+Modux has no canvas for either yet, so hold them wherever you like and bring the result to the model:
+
+| In the workshop | In Modux |
+|---|---|
+| Event | a **domain event** |
+| Command | an **operation** or a **use case** |
+| Policy ("whenever this happens…") | a reaction to an event: a [subscription](/manual/subscriptions/) or a flow |
+| Group of notes that belong together | a **bounded context** |
+| Hotspot, a doubt nobody could answer | a **decision** with status `PROPOSED`: `mvn modux:validate` keeps it in sight |
+| Sentence of a story | a step of a **use case**, with its actor |
+
+Then let the workshop go. The model is what you keep up to date, and the editor's [EventStorming view](/manual/graphical-editor/#views) is drawn from it.
+
 ## 1. Topology — project, bounded contexts, services
 
 Create the **project**, carve the domain into **bounded contexts**, and deploy every context's **main module** in a **service**. Where a module goes is a deployment decision, not a domain decision — one service deploying many contexts' modules is a perfectly good start (you can split later; the context boundary is what matters).

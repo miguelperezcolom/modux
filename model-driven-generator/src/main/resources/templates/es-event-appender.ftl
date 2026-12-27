@@ -9,13 +9,12 @@ import java.time.LocalDateTime;
 import java.util.List;
 
 /**
- * Append-only access to the ${aggregate.name} event store. Generated plumbing (sequencing,
+ * Append-only access to the ${javaComment(aggregate.name)} event store. Generated plumbing (sequencing,
  * serialization, ordered load); call {@link #append} from the aggregate's operations to record
  * domain events, and {@link #history} to read the stream back.
  *
- * <p>This is the write side of event sourcing. Rebuilding ${aggregate.name} state by folding its
- * events (replacing the current-state JPA persistence) is the next step — see
- * {@code docs/design/event-sourcing.md}.
+ * <p>The repository folds the full stream. Check the sequence before decoding or appending
+ * so that a damaged history cannot silently become the starting point for the next change.
  */
 @Component
 @RequiredArgsConstructor
@@ -28,7 +27,7 @@ public class ${aggregate.name}EventAppender {
     /** Append a domain event for the given aggregate id, assigning the next sequence number. */
     @SneakyThrows
     public void append(String aggregateId, Object event) {
-        var history = store.findByAggregateIdOrderBySequenceNumberAsc(aggregateId);
+        var history = history(aggregateId);
         var nextSequence = history.isEmpty()
                 ? 1L
                 : history.get(history.size() - 1).getSequenceNumber() + 1;
@@ -46,7 +45,7 @@ public class ${aggregate.name}EventAppender {
     /** Append a record of the given type (e.g. the state the aggregate was saved in). */
     @SneakyThrows
     public void append(String aggregateId, String eventType, Object payload) {
-        var history = store.findByAggregateIdOrderBySequenceNumberAsc(aggregateId);
+        var history = history(aggregateId);
         var nextSequence = history.isEmpty()
                 ? 1L
                 : history.get(history.size() - 1).getSequenceNumber() + 1;
@@ -62,6 +61,16 @@ public class ${aggregate.name}EventAppender {
 
     /** The ordered event stream for an aggregate id. */
     public List<${aggregate.name}EventEntity> history(String aggregateId) {
-        return store.findByAggregateIdOrderBySequenceNumberAsc(aggregateId);
+        var rows = store.findByAggregateIdOrderBySequenceNumberAsc(aggregateId);
+        long expected = 1;
+        for (var row : rows) {
+            var sequence = row.getSequenceNumber();
+            if (sequence == null || sequence != expected) {
+                throw new IllegalStateException("Invalid ${jstr(aggregate.name)} event sequence: expected "
+                        + expected + ", found " + sequence);
+            }
+            expected++;
+        }
+        return rows;
     }
 }

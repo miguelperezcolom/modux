@@ -49,6 +49,38 @@ A bounded context is born with a **main module** (`{contextId}-main`), and a ser
 that module. If you add a context by hand, add its main module too, and add the module's id to
 a service's `moduleIds` — otherwise the context exists but nothing deploys it.
 
+A service's optional `targetProfile` applies to every module it deploys. The default is `java-spring-boot`.
+Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI and Fastify profiles cover public scalar HTTP
+operations only. Never change access policy to satisfy a target. Review portable AI proposals
+before manually adopting code into a custom hook. Inspect the deployment with `mvn modux:targets`.
+Keep an explicit target when editing a service, even when it is unavailable in this build.
+
+### Notes of a workshop
+
+`workshops/{id}.yaml` holds notes in the order things happen: `notes: [{id, kind, text, elementId?}]`, `kind` one of
+`EVENT | COMMAND | POLICY | ACTOR | AGGREGATE | READ_MODEL | EXTERNAL_SYSTEM | HOTSPOT`. They generate nothing. When you turn
+one into an element, write the element and its id in `elementId`; use the one that is already there if there is one.
+What the source does not settle is a `HOTSPOT`: never decide it yourself.
+
+### Writing down a functional analysis
+
+From a document of the business (an «AF»), write one `functionalAnalyses/{id}.yaml` (`objective`,
+`outOfScope`, `source`, `requirementIds`, `useCaseIds`) and a `requirements/{id}.yaml` per requirement:
+`code` as the document has it, `name` in a line, `kind` (`FUNCTIONAL` | `NON_FUNCTIONAL`), `description` in its
+own words, `criterion` with its figures. When reading a newer version, match by `code` and keep the ids.
+
+- Never invent a requirement, a figure or a criterion the document does not give: leave it out and say so.
+- Its use cases are `useCases` with `name` and `description`, in no bounded context until they are designed.
+- `resolvedByIds` is for what is designed: any elements. Fill it when designing, not when reading.
+- A scenario of a use case proves requirements with `requirementIds`. Name only those its test really checks;
+  the state (`Proven`, `Fails`…) is worked out by `modux:af` from the last `modux:test-report`.
+- `systems/{id}.yaml` is one of our systems seen from outside, or a part of one (`parentSystemId`); an `archimateRelations` line of type
+  `association` with `label: uses` says who uses it. Drawn and documented, never generated.
+- `hlas/{id}.yaml` tells the design over views (`summary`, `analysisIds`, `views: [{view, comment}]`, `decisionIds`):
+  `view` is the file of a view that exists (`views/x.modux-view.yaml`), not its `viewId`. `mvn modux:hla` writes `docs/hla/`,
+  with the image of each view the editor saved (`x.modux-view.svg`): never write or edit that file by hand.
+- `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
+
 ### Describing what modux does not build
 
 Any system can be described, not only the parts modux generates. What has no modux concept —
@@ -199,6 +231,31 @@ The schema guards shape. These are the ones that break a model while still valid
     and neither the result nor the command has (a confirmation link, a token) are handed over by the
     last custom step in a generated `{UseCase}Outcome`. Never reuse the event's model as the output
     when it carries a secret.
+13. **Every border needs a signed-in caller.** In a model with roles or an identity provider, a use
+    case's REST, SOAP, gRPC and MCP borders answer only authenticated callers. `publicAccess: true`
+    opens that use case to anonymous callers: set it only for what is meant to be public, never as a
+    way round a 401. A model with neither roles nor an IdP declares no authorization, and the linter
+    warns (`no-authorization-declared`).
+14. **A role is granted a use case one of two ways, and both are enforced.** Either the use case
+    lists the role in `allowedRoles`, or the role lists the use case in `allowedUseCaseIds`. The
+    roles that may run it are the union of both. A use case granted only through roles also lets in
+    the system identity (workflows, subscriptions, scheduled triggers). One that lists its own
+    `allowedRoles` must add `SYSTEM` if the system runs it. Use role names (`PROMOTORA`) in
+    `allowedRoles` and role ids (`role-promotora`) in references such as a notification's
+    `recipientRoleIds`.
+    A person who does not sign in is an actor too (`roles`), with `anonymous: true`: no login is
+    generated for them, and a use case drawn only to them is public.
+15. **Values the generated code hands to Spring or to SQL are checked.** A scheduled trigger's
+    `cronExpression` is a Spring cron expression (six fields, or a macro like `@daily`), its
+    `timezone` a zone id (`Europe/Madrid`), and an external system's table name a plain identifier.
+    Anything else is an `unsafe-name` error and the model is not generated.
+16. **Settings are environment variables, not the model.** The generated systems read secrets and
+    deployment choices from the environment: `MODUX_AUTH_SECRET` (login and message signatures),
+    `MODUX_USER_<ROLE>_PASSWORD`, `MODUX_TRUSTED_ORIGINS` (browser pages of other origins that may
+    call the API), `MODUX_TRUSTED_PROXY_HOPS` (proxies in front of the gateway),
+    `MODUX_BUS_MAX_AGE` (how long a message signature holds, `P7D`), `MODUX_KAFKA_AUTO_CREATE_TOPICS`,
+    `KAFKA_SECURITY_PROTOCOL` / `KAFKA_SASL_*`, `MODUX_LOGIN_URL` (the IDP catalogue's login
+    page). Never put them, or a password, in the model.
 
 ## Query use cases are Mateu page templates
 
@@ -297,6 +354,13 @@ use case's response, an aggregate it created or loaded (and, once saved, its `{a
 every input is at hand the step is real code; when one is missing it becomes a hook. So name fields
 alike across the models a pipeline chains (`codigoBloqueo` in the response and in the aggregate).
 
+A field with no origin is generated empty (`null`): `modux:validate` warns with `field-without-source`,
+says which element and field, and suggests the one at hand with a similar name. Give it a source; do
+not leave the warning.
+
+- **A `Custom` step declares what its code does**: `publishesEventIds`, `changesAggregateIds`, and `readsIds`
+  (aggregates, read models, query services it only looks at). `modux:validate` compares it with the custom
+  zone (`custom-code-differs`): when it warns, make the model or the code true, whichever is wrong.
 - **A new aggregate is born, not hand-built.** A `SaveAggregate` of an aggregate nothing loaded, or a
   `CallAggregateOperation` of a `type: CREATE` operation (the aggregate's factory), builds it with
   `X.of(...)` from what is at hand — no hook, as long as every field of its model is there (the
@@ -336,8 +400,14 @@ created by the first generation, then the user's). `content` keeps saying what i
 drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
 
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
-with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
-it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+with its values. Text scenarios start as pending custom tests. For purely declarative mapping use cases,
+prefer just scalar `when` and `result` with every required input and the actual expected answer. These
+examples regenerate as executable JUnit tests unless a custom test already owns the marker. Never
+remove a developer test automatically. Run `mvn modux:test-report -Dmodux.test.strict=true` after
+generation to require passing scenarios and fresh, complete service test runs. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+Prefer naming the elements: `given` and `then` are lists of `{eventId | aggregateId | invariantId, values}`
+(one id each; `invariantId` only in `then`: the rule that refuses it), `when` and `result` are values of
+the input and output models. `values`, `when` and `result` are maps of field name to text.
 
 `mvn modux:changes` fails while a change that breaks a consumer or data since the last release has no
 record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<name>`; its `why` and
@@ -365,6 +435,9 @@ workflows and who depends on whom. Nothing in it is written by hand, so what it 
 good as the model: give services an `owner` and a `description`, aggregates and operations a
 `description`, invariant conditions an `errorMessage`, and personal-data fields their
 `piiClassification` (`PII` or `SENSITIVE`) — the catalogue shows them, and shows the gaps empty.
+
+The same descriptions are the definitions of `docs/glossary.md`, per bounded context. Write what the word
+means in that context, not what the element does technically.
 
 ## Conventions that keep diffs small
 

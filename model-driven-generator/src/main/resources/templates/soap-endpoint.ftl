@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The SOAP border of ${module.name} (WSDL at /ws/${module.slug}.wsdl, schema in
- * src/main/resources/soap/${module.slug}.xsd): each operation runs the same use case as its REST
+ * The SOAP border of ${javaComment(module.name)} (WSDL at /ws/${javaComment(module.slug)}.wsdl, schema in
+ * src/main/resources/soap/${javaComment(module.slug)}.xsd): each operation runs the same use case as its REST
  * endpoint. The request element crosses to the command, and the result to the response element,
  * through their JSON form — the mapping follows the models without hand-written code. Like the
  * use cases' REST endpoints, a service-to-service border: tighten it when the deployment needs it.
@@ -27,7 +27,7 @@ import java.util.Map;
 @RequiredArgsConstructor
 public class ${module.slug?cap_first}SoapEndpoint {
 
-    static final String NAMESPACE = "${soap.namespace}";
+    static final String NAMESPACE = "${jstr(soap.namespace)}";
 
     final ObjectMapper mapper;
 <#list operations as op>
@@ -35,7 +35,7 @@ public class ${module.slug?cap_first}SoapEndpoint {
 </#list>
 <#list operations as op>
 
-    @PayloadRoot(namespace = NAMESPACE, localPart = "${op.request}")
+    @PayloadRoot(namespace = NAMESPACE, localPart = "${jstr(op.request)}")
     @ResponsePayload
     public Element ${op.className?uncap_first}(@RequestPayload Element request) throws Exception {
         ${project.packageName}.${module.slug}.application.usecases.${op.slug}.${op.className}Command command = mapper
@@ -43,10 +43,10 @@ public class ${module.slug?cap_first}SoapEndpoint {
                 .with(DeserializationFeature.ACCEPT_SINGLE_VALUE_AS_ARRAY)
                 .readValue(mapper.<com.fasterxml.jackson.databind.JsonNode>valueToTree(read(request)));
 <#if op.hasOutput>
-        return write("${op.response}", mapper.convertValue(${op.className?uncap_first}.handle(command), Map.class));
+        return write("${jstr(op.response)}", mapper.convertValue(${op.className?uncap_first}.handle(command), Map.class));
 <#else>
         ${op.className?uncap_first}.handle(command);
-        return write("${op.response}", Map.of());
+        return write("${jstr(op.response)}", Map.of());
 </#if>
     }
 </#list>

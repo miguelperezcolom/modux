@@ -76,9 +76,38 @@ class BackupDeployTest {
 
         var script = tmp.resolve("out/deploy/backup-prod.sh");
         assertThat(script).isExecutable();
-        assertThat(Files.readString(script)).contains("CONTEXT=\"mine\"").doesNotContain("${services", "<#");
+        assertThat(Files.readString(script)).contains("CONTEXT='mine'").doesNotContain("${services", "<#");
         assertThat(new ProcessBuilder("sh", "-n", script.toString()).inheritIO().start().waitFor()).isZero();
         assertThat(Files.readString(tmp.resolve("out/deploy/targets.json"))).contains("\"backupSecret\"");
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void what_the_model_says_stays_text_in_the_yaml(@TempDir Path tmp) throws Exception {
+        var model = tmp.resolve("store.yaml");
+        Files.copy(MODEL, model);
+        repository.loadFrom(model.toAbsolutePath().toString());
+        repository.save(deployment("""
+                {"environment":"PROD","deployTarget":"KUBERNETES","kubernetesContext":"mine",
+                 "backup":{"bucket":"b\\"}, {name: X, value: \\"y","folder":"f"}}"""));
+
+        generateCode.handle(new GenerateCodeCommand("hola", tmp.resolve("out").toString(), null, false));
+
+        var copies = 0;
+        for (var doc : new Yaml().loadAll(Files.readString(tmp.resolve("out/deploy/k8s/prod.yaml")))) {
+            var element = (Map<String, Object>) doc;
+            if (!"CronJob".equals(element.get("kind"))) continue;
+            var pod = (Map<String, Object>) at(element, "spec", "jobTemplate", "spec", "template", "spec");
+            for (var key : List.of("containers", "initContainers")) for (var c : (List<Map<String, Object>>) pod.getOrDefault(key, List.of()))
+                for (var e : (List<Map<String, Object>>) c.getOrDefault("env", List.of())) {
+                    assertThat(e.get("name")).isNotEqualTo("X");
+                    if ("TO".equals(e.get("name"))) {
+                        assertThat((String) e.get("value")).isEqualTo("copies:b\"}, {name: X, value: \"y/f");
+                        copies++;
+                    }
+                }
+        }
+        assertThat(copies).isPositive();
     }
 
     private static Object at(Object from, String... path) {

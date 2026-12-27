@@ -18,6 +18,7 @@ export default defineConfig({
 					items: [
 						{ label: 'Introduction', slug: 'getting-started/introduction' },
 						{ label: 'Vision', slug: 'getting-started/vision' },
+						{ label: 'Describing vs. Modeling', slug: 'getting-started/describing-and-modeling' },
 						{ label: 'Spec-Driven Development', slug: 'getting-started/spec-driven-development' },
 						{ label: 'The Authoring Path', slug: 'getting-started/authoring-path' },
 						{ label: 'Enterprise Information Systems', slug: 'getting-started/enterprise-systems' },
@@ -35,7 +36,11 @@ export default defineConfig({
 						{ label: 'Graphical Editor Guide', slug: 'manual/graphical-editor-guide' },
 						{ label: 'Graphical Editor Reference', slug: 'manual/graphical-editor' },
 						{ label: 'Projects', slug: 'manual/projects' },
+						{ label: 'Event Modeling', slug: 'manual/event-modeling' },
+						{ label: 'Workshops', slug: 'manual/workshops' },
+						{ label: 'Functional Analysis & Requirements', slug: 'manual/functional-analysis' },
 						{ label: 'Services', slug: 'manual/services' },
+						{ label: 'Portable Runtime Parity', slug: 'manual/portable-runtime-parity' },
 						{ label: 'Bounded Contexts & Modules', slug: 'manual/modules' },
 						{ label: 'Flows', slug: 'manual/flows' },
 						{ label: 'Aggregates', slug: 'manual/aggregates' },
@@ -88,6 +93,7 @@ export default defineConfig({
 						{ label: 'Examples Catalog', slug: 'reference/examples' },
 						{ label: 'Case Study: a CRS, End to End', slug: 'reference/case-study-booking' },
 						{ label: 'Maven Plugin', slug: 'reference/maven-plugin' },
+						{ label: 'Upgrade Notes', slug: 'reference/upgrading' },
 					],
 				},
 				{

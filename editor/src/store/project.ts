@@ -13,7 +13,7 @@
  * furniture — plus the UI block, which lives in `project-ui.ts` because it
  * answers a different question and is the half that keeps moving, and the
  * orchestration block (`project-orchestration.ts`). What is left unprojected is
- * `processes`, which have a view of their own, `decisions` and `deployments`.
+ * `processes`, which have a view of their own, and `deployments`.
  * `projectedTypes()` reports what is covered, so a host can tell the difference
  * between "empty" and "not ported" — and say so rather than draw a blank.
  */
@@ -33,6 +33,7 @@ import type {
   OperationRef,
   OperationStepRef,
   ReadModelRef,
+  ScenarioFactRef,
   UseCaseRef,
   ValueObjectRef,
 } from '../model.js';
@@ -46,7 +47,7 @@ export function projectedTypes(): string[] {
   return [
     'projects', 'services', 'modules', 'boundedContexts', 'aggregates', 'entities',
     'valueObjects', 'useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
-    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'roles', 'externalSystems', 'systems', 'cdcs',
+    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'hlas', 'workshops', 'decisions', 'roles', 'externalSystems', 'systems', 'cdcs',
     'notes', 'areas', 'urls', 'views', 'apis', 'proxyApis', 'queryServices', 'projections',
     'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables', 'featureSwitches',
     ...UI_PROJECTED_TYPES,
@@ -72,7 +73,10 @@ export function project(store: ModelStore): ModuxModel {
     // them here for the canvas to draw top-level with a «sin asociar» badge until composed.
     looseUseCases: store.all('useCases').filter((u) => !owner.of.get(u.id)).map(useCase),
     unownedElements: CONTEXT_SCOPED_TYPES.filter((type) => NESTED_ONLY.has(type)).flatMap((type) =>
-      store.all(type).filter((e) => !owner.of.get(e.id)).map((e) => ({ id: e.id, name: name(e), type }))),
+      store.all(type).filter((e) => !owner.of.get(e.id)).map((e) => ({
+        type,
+        ...(type === 'integrationEvents' ? integrationEvent(e) : type === 'domainEvents' ? domainEvent(e) : named(e)),
+      }))),
     looseElements: store.all('looseElements').map((e) => ({
       id: e.id,
       name: str(e.name) ?? '',
@@ -97,6 +101,8 @@ export function project(store: ModelStore): ModuxModel {
       id: s.id,
       name: name(s),
       moduleIds: asList(s.moduleIds),
+      database: str(s.database),
+      outboxEnabled: s.outboxEnabled === true,
       port: typeof s.port === 'number' ? s.port : undefined,
       urlIds: asList(s.urlIds),
       gatewayIds: asList(s.gatewayIds),
@@ -108,7 +114,7 @@ export function project(store: ModelStore): ModuxModel {
       main: m.main === true,
     })),
     // an actor is a `roles` element in the store — `RoleEntity` on the Java side
-    actors: store.all('roles').map(named),
+    actors: store.all('roles').map((r) => ({ ...named(r), ...(r.anonymous === true ? { anonymous: true } : {}) })),
     models: store.all('models').map((m) => ({
       id: m.id,
       name: name(m),
@@ -166,6 +172,20 @@ export function project(store: ModelStore): ModuxModel {
       boundedContextId: str(c.boundedContextId),
       fields: (Array.isArray(c.fields) ? (c.fields as Element[]) : []).map((f) => ({ id: f.id, name: name(f), type: str(f.type) })),
     })),
+    requirements: store.all('requirements').map((r) => ({
+      id: r.id, name: name(r), code: str(r.code), kind: r.kind === 'NON_FUNCTIONAL' ? 'NON_FUNCTIONAL' as const : 'FUNCTIONAL' as const,
+      category: str(r.category), criterion: str(r.criterion), resolvedByIds: asList(r.resolvedByIds), evidence: str(r.evidence),
+    })),
+    functionalAnalyses: store.all('functionalAnalyses').map((a) => ({
+      id: a.id, name: name(a), objective: str(a.objective), outOfScope: str(a.outOfScope), source: str(a.source),
+      requirementIds: asList(a.requirementIds), useCaseIds: asList(a.useCaseIds),
+    })),
+    decisions: store.all('decisions').map((d) => ({ id: d.id, name: name(d) })),
+    workshops: store.all('workshops').map((w) => ({ id: w.id, name: name(w) })),
+    hlas: store.all('hlas').map((h) => ({
+      id: h.id, name: name(h), summary: str(h.summary), analysisIds: asList(h.analysisIds), decisionIds: asList(h.decisionIds),
+      views: (Array.isArray(h.views) ? (h.views as Record<string, unknown>[]) : []).map((v) => ({ view: String(v.view ?? ''), ...(str(v.comment) ? { comment: str(v.comment) } : {}) })),
+    })),
     archimateElements: store.all('archimateElements').map((e) => ({
       id: e.id,
       name: name(e),
@@ -177,7 +197,7 @@ export function project(store: ModelStore): ModuxModel {
       sourceId: str(r.sourceId) ?? '',
       targetId: str(r.targetId) ?? '',
       type: str(r.type) ?? '',
-      label: str(r.name),
+      label: str(r.label) ?? str(r.name),
       nature: r.nature === 'intent' || r.nature === 'fact' ? r.nature : undefined,
     })),
     flows: store.all('flows').map((f) => flow(f, owner)).filter(isDrawable),
@@ -277,8 +297,7 @@ function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): Boun
     useCases: store.all('useCases').filter(owns).map(useCase),
     domainEvents: store.all('domainEvents').filter(owns).map(domainEvent),
     applicationEvents: store.all('applicationEvents').filter(owns).map(named) as ApplicationEventRef[],
-    integrationEvents: store.all('integrationEvents').filter(owns)
-      .map((e) => ({ ...named(e), sourceDomainEventId: str(e.sourceDomainEventId), payloadModelId: str(e.payloadModelId) })) as ApplicationEventRef[],
+    integrationEvents: store.all('integrationEvents').filter(owns).map(integrationEvent),
     domainServices: store.all('domainServices').filter(owns).map((d): DomainServiceRef => ({ ...named(d), operations: operations(d) })),
     readModels: store.all('readModels').filter(owns).map((rm) => ({
       id: rm.id,
@@ -329,20 +348,45 @@ function useCase(uc: Element): UseCaseRef {
       gatewayOperationId: str(s.gatewayOperationId),
       intent: str(s.intent),
     })),
-    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({ id: s.id, name: str(s.name), text: str(s.text) })),
+    scenarios: (Array.isArray(uc.scenarios) ? (uc.scenarios as Element[]) : []).map((s) => ({
+      id: s.id, name: str(s.name), text: str(s.text), given: facts(s.given), when: values(s.when), then: facts(s.then), result: values(s.result),
+      ...(asList(s.requirementIds).length ? { requirementIds: asList(s.requirementIds) } : {}),
+    })),
     inputModelId: str(uc.inputModelId),
     outputModelId: str(uc.outputModelId),
-    exposedAsRest: uc.exposedAsRest === true,
+    exposedAsRest: uc.exposedAsRest === true, exposedAsUi: uc.exposedAsUi === true,
   };
 }
 
-const domainEvent = (event: Element): DomainEventRef => ({ id: event.id, name: name(event), modelId: str(event.modelId) });
+/** Example values: by hand they may be numbers or booleans, here they are always text. */
+const values = (v: unknown): Record<string, string> | undefined =>
+  (v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x ?? '')])) : undefined);
+const facts = (list: unknown): ScenarioFactRef[] | undefined => (Array.isArray(list) ? (list as Element[]).map((f) => {
+  const examples = values(f.values);
+  return {
+    ...(str(f.eventId) ? { eventId: str(f.eventId) } : {}),
+    ...(str(f.aggregateId) ? { aggregateId: str(f.aggregateId) } : {}),
+    ...(str(f.invariantId) ? { invariantId: str(f.invariantId) } : {}),
+    ...(examples ? { values: examples } : {}),
+  };
+}) : undefined);
+
+const domainEvent = (event: Element): DomainEventRef => ({
+  id: event.id, name: name(event), modelId: str(event.modelId),
+  topicName: event.publishAsIntegrationEvent === true ? str(event.topicName) : undefined,
+});
+
+const integrationEvent = (e: Element): ApplicationEventRef => ({
+  id: e.id, name: name(e), sourceDomainEventId: str(e.sourceDomainEventId),
+  payloadModelId: str(e.payloadModelId), topicName: str(e.topicName),
+});
 
 const aggregate = (agg: Element, owner: OwnerIndex): AggregateRef => ({
   id: agg.id,
   name: name(agg),
   boundedContextId: owner.of.get(agg.id) ?? '',
   modelId: str(agg.modelId),
+  ...(Array.isArray(agg.uniqueKeys) && agg.uniqueKeys.length ? { uniqueKeys: agg.uniqueKeys as string[][] } : {}),
   invariants: invariants(agg),
   operations: operations(agg),
 });

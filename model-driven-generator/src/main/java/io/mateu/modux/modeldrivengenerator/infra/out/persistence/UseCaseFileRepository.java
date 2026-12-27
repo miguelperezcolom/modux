@@ -106,6 +106,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .exposedAsSoap(existing.exposedAsSoap())
                     .notFoundWhenEmpty(existing.notFoundWhenEmpty())
                     .scenarios(existing.scenarios())
+                    .publicAccess(existing.publicAccess())
                     .build();
         }
         repository.save(saved);
@@ -132,7 +133,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
         return steps.stream()
                 .map(s -> {
                     // carry over per-step fields the domain does not model yet
-                    // (query-service consumption, natural-language intent)
+                    // (query-service consumption, natural-language intent, what its code does)
                     var previous = existing == null || existing.steps() == null ? null : existing.steps().stream()
                             .filter(e -> e.id() != null && e.id().equals(s.id()))
                             .findFirst().orElse(null);
@@ -142,7 +143,15 @@ public class UseCaseFileRepository implements UseCaseRepository {
                             s.domainEventId(), s.useCaseId(), s.modelMappingId(),
                             previous != null ? previous.queryServiceId() : null,
                             previous != null ? previous.queryOperationId() : null,
-                            previous != null ? previous.intent() : null);
+                            previous != null ? previous.intent() : null,
+                            previous != null ? previous.applicationEventId() : null,
+                            previous != null ? previous.externalUseCaseId() : null,
+                            previous != null ? previous.customCodeId() : null,
+                            previous != null ? previous.domainServiceId() : null,
+                            previous != null ? previous.as() : null,
+                            previous != null ? previous.publishesEventIds() : null,
+                            previous != null ? previous.readsIds() : null,
+                            previous != null ? previous.changesAggregateIds() : null);
                 })
                 .toList();
     }

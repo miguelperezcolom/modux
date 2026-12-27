@@ -42,6 +42,19 @@ class UseCaseInputValidationsGenerationTest {
                 "@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Integer edad");
         assertThat(command).contains(", String nota");
 
+        // The form uses the command's scalar constraints, including NotEmpty on an integer.
+        var page = flat(read(output, "SaludarPage.java"));
+        assertThat(page).contains(
+                "@jakarta.validation.constraints.NotBlank @jakarta.validation.constraints.Size(min = 2, max = 20) String nombre",
+                "@jakarta.validation.constraints.NotNull @jakarta.validation.constraints.Positive Integer edad",
+                "if (this.edad == null)", "missing.add(\"edad\")",
+                "this.nombre.isBlank()").doesNotContain("missing.add(\"nota\")");
+        var formTest = flat(read(output, "SaludarUseCaseTest.java"));
+        assertThat(formTest).contains("the_form_reports_missing_inputs_before_calling_the_use_case",
+                "Missing required fields: nombre, edad", "verifyNoInteractions(operation)",
+                "validateProperty(page, \"edad\")", "page::saludar");
+        assertThat(read(output, "DespedirUseCaseTest.java")).doesNotContain("the_form_reports_missing_inputs");
+
         // REST validates the body; the use case validates whatever else calls it
         assertThat(flat(read(output, "SaludarController.java"))).contains("@jakarta.validation.Valid @RequestBody SaludarCommand command");
         var useCase = flat(read(output, "SaludarUseCase.java"));
@@ -60,6 +73,19 @@ class UseCaseInputValidationsGenerationTest {
         }
     }
 
+    @Test
+    void theFormReportsEachLabelOnceInTheProjectLocale(@TempDir Path temp) throws Exception {
+        var model = Files.readString(MODEL)
+                .replace("  outputPath:", "  defaultLocale: es-ES\n  outputPath:")
+                .replace("name: \"nombre\", basicType:", "name: \"nombre\", label: 'Nombre \"completo\"', basicType:")
+                .replace("{id: \"v-nombre\", type: NotEmpty}", "{id: required, type: NotNull}, {id: text, type: NotBlank}");
+        repository.loadFrom(Files.writeString(temp.resolve("model.yaml"), model).toString());
+        var output = temp.resolve("out");
+        generateCode.handle(new GenerateCodeCommand("hola", output.toString(), null, true));
+        assertThat(flat(read(output, "SaludarPage.java"))).containsOnlyOnce("missing.add(\"Nombre \\\"completo\\\"\")");
+        assertThat(flat(read(output, "SaludarUseCaseTest.java"))).contains("Faltan datos obligatorios: Nombre \\\"completo\\\", edad");
+    }
+
     private static String flat(String java) {
         return java.replaceAll("\\s+", " ").replace("( ", "(");
     }
@@ -67,7 +93,7 @@ class UseCaseInputValidationsGenerationTest {
     private static String read(Path output, String fileName) throws Exception {
         try (Stream<Path> walk = Files.walk(output)) {
             return Files.readString(walk.filter(p -> p.getFileName().toString().equals(fileName))
-                    .filter(p -> p.toString().contains("/src/main/")).findFirst()
+                    .findFirst()
                     .orElseThrow(() -> new AssertionError(fileName + " was not generated")));
         }
     }

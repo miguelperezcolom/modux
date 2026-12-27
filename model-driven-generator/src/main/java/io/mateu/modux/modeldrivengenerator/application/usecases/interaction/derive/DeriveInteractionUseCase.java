@@ -100,7 +100,8 @@ public class DeriveInteractionUseCase {
                         (step.type() == UseCaseStepType.PublishDomainEvent && step.domainEventId() != null
                                 && InteractionCatalog.sameEventName(catalog.domainEventName(step.domainEventId()), eventName))
                         || (step.type() == UseCaseStepType.PublishApplicationEvent && step.applicationEventId() != null
-                                && InteractionCatalog.sameEventName(catalog.applicationEventName(step.applicationEventId()), eventName))))
+                                && InteractionCatalog.sameEventName(catalog.applicationEventName(step.applicationEventId()), eventName))
+                        || catalog.publishedByCode(step).stream().anyMatch(name -> InteractionCatalog.sameEventName(name, eventName))))
                 .map(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseEntity::id)
                 .findFirst()
                 .orElse(null);
@@ -174,8 +175,11 @@ public class DeriveInteractionUseCase {
                             if (eventName == null) continue;
                             fanOut(useCaseId, eventName, depth);
                         }
+                        case Custom -> {
+                            for (var eventName : catalog.publishedByCode(step)) fanOut(useCaseId, eventName, depth);
+                        }
                         default -> {
-                            // Read/Transform/Custom/Gateway steps: no interaction message
+                            // Read/Transform/Gateway steps: no interaction message
                         }
                     }
                 }

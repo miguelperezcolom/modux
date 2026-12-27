@@ -106,6 +106,17 @@ moment the service stops, and two copies at once wait for each other.
 | **Idempotency enabled** | Keeps the inbox |
 | **Idempotency key field** | The field (or header) that identifies the *event*: the same event, however many times it is published. Without it a message is known by its place in the topic, which only covers redeliveries |
 
+A configured key is read from the payload first, then from the corresponding header.
+Binary headers use their exact bytes. For example, an event ID sent as the UTF-8 bytes
+of `receipt-42` is the same key as the text `receipt-42`, even at another Kafka offset.
+If the key is missing, the subscription falls back to the delivery identity.
+
+When broker coordinates are unavailable, the fallback uses payload content. A redelivered
+binary payload matches even when the binder allocates a fresh array. Two separate events
+with identical payload bytes also match in this fallback, so supply a unique event key
+when both must take effect. Regenerate the subscription and inbox together. Previously
+stored identities based on Java array instances cannot be matched reliably after upgrade.
+
 :::caution
 The key is the id of the event, not of what it is about. With the id of the order, its second event
 would count as repeated and would never be done. The lint warns when the field looks like one of those.

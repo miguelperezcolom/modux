@@ -40,8 +40,8 @@ Fields define the data held by the aggregate. Each field has:
 A field's `validations` say what a valid value is. `NotNull` / `NotEmpty` / `NotBlank` make it
 required on screen; the rest are checked by the form (Mateu reads them as jakarta annotations)
 **and** by the generated domain on every create, edit and operation, answering 400 with a message
-(«code: at most 10 characters»). An empty value always passes them: whether it is required is the
-required validation's business.
+(«code: at most 10 characters»). An empty value always passes them, also a text field that was filled
+in and then cleared: whether it is required is the required validation's business.
 
 | `type` | `params` | Applies to |
 |---|---|---|
@@ -109,8 +109,9 @@ written.
 
 ### Unique keys
 
-A natural key made of several fields — a code unique within a region, a number unique per
-year — goes in `uniqueKeys`, one list of field names per key:
+A field no two of them share (an e-mail, a tax number) is ticked **Not repeated** in the editor, next
+to the field. In the model it goes in `uniqueKeys`, one list of field names per key, and so does a
+natural key made of several fields — a code unique within a region, a number unique per year:
 
 ```yaml
 id: agg-warehouse
@@ -123,9 +124,16 @@ uniqueKeys:
 Each key becomes a unique index in the migration (`ux_warehouse_entity_region_code`, which also
 stops two concurrent creates), a finder in the repository port (`findByRegionAndCode(region, code)`)
 and a check in the generated create and edit: repeating a key that another aggregate holds answers
-409 («Warehouse already exists with region north, code W1»). A key whose fields are not all
+409 («Warehouse already exists with region north, code W1»). Those with no value in one of its fields
+do not count: two contacts without an e-mail are not a repeated one. A key whose fields are not all
 plain values of the model is skipped with a warning. A single text field marked `identifier: true`
 is still a natural key of its own (`findBy{Field}`, and use cases load the aggregate by it).
+
+### What its listing can be narrowed to
+
+The CRUD listing searches in the text fields, and offers a filter for each field that takes its
+values from an enumeration: click the search box, choose the field, and tick one value or several.
+There is nothing to declare.
 
 ### Persistence
 

@@ -16,7 +16,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController("${module.slug}TakeoverController")
 @RequestMapping("/takeover/${module.slug}")
 <#if takeoverRoles?has_content>
-@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${takeoverRoles?map(r -> "'" + r + "'")?join(", ")})")
+@org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${takeoverRoles?map(r -> "'" + jstr(r?replace("'", "''")) + "'")?join(", ")})")
 </#if>
 @RequiredArgsConstructor
 public class TakeoverController {

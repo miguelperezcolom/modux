@@ -21,8 +21,18 @@ public record RoleEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
-        String description
+        String description,
+        /** Nobody asks them who they are: no login is generated for them, and what only they use is public. */
+        boolean anonymous
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-anonymous callers). */
+    public RoleEntity(String id, String name, List<String> allowedUseCaseIds,
+            List<String> allowedQueryServiceIds, List<String> externalSystemIds,
+            List<String> aiAgentIds, List<String> uiAdapterIds, String projectId, String description) {
+        this(id, name, allowedUseCaseIds, allowedQueryServiceIds, externalSystemIds,
+                aiAgentIds, uiAdapterIds, projectId, description, false);
+    }
 
     /** Backward-compatible constructor (pre-description callers). */
     public RoleEntity(String id, String name, List<String> allowedUseCaseIds,
