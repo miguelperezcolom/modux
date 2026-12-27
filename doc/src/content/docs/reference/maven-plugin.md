@@ -199,6 +199,8 @@ It requires no prior generation, cluster access or deployment credentials.
 | `outputPath` | `modux.outputPath` | Project output path, falling back to `generated` |
 | `snapshot` | `modux.deployments.snapshot` | `changes/deployments.json` inside the model directory or beside a single model file |
 | `check` | `modux.deployments.check` | `false` |
+| `environment` | `modux.deployments.environment` | All environments |
+| `maxAge` | `modux.deployments.maxAge` | No age limit |
 
 For example, the following observation captures a rolling update of Sales in production.
 
@@ -241,8 +243,24 @@ A missing default file leaves observations unknown. A missing explicit snapshot 
 For CI, run `mvn modux:deployments -Dmodux.deployments.snapshot=delivery.json -Dmodux.deployments.check=true`.
 After writing both reports, the check requires at least one desired version, a match
 for every declared target and no mixed rollout anywhere. Other cells without targets
-are informational. The report describes the snapshot at the indicated times. Have the
-delivery pipeline refresh it before each check, as the goal does not enforce freshness.
+are informational. Refresh the snapshot in the delivery pipeline before each check.
+
+To check only production and require recent observations, run
+
+```sh
+mvn modux:deployments -Dmodux.deployments.check=true \
+  -Dmodux.deployments.environment=PROD -Dmodux.deployments.maxAge=PT15M
+```
+
+Both options require `check=true` and can be used independently. The environment
+name must match exactly and contain at least one desired version. Both reports
+still cover all environments. A mixed rollout in DEV will not block a PROD check.
+
+The age limit is a positive ISO-8601 duration. For each desired version in scope,
+the check compares the observation instant to the build machine's clock. An age
+equal to the limit passes. Older or future observations fail even when the version
+matches. The report keeps the observed status and the build log explains the
+failure. Services without a desired version are outside the age policy.
 
 ## Goal: `deploy`
 

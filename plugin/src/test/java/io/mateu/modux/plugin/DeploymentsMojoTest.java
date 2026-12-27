@@ -8,6 +8,9 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.*;
@@ -132,5 +135,46 @@ class DeploymentsMojoTest {
             assertThrows(MojoExecutionException.class, goal::execute, invalid);
         }
         assertFalse(Files.exists(docs));
+    }
+
+    @Test
+    void checksOnlySelectedEnvironmentAndPreservesTheFullMatrix() throws Exception {
+        Files.writeString(snapshot, """
+                {"environments":[],"deployments":[
+                  {"serviceId":"sales","environment":"DEV","versions":["1","2"],"observedAt":"2026-01-01T10:00:00Z"},
+                  {"serviceId":"sales","environment":"QA","desired":"2","versions":["2"],"observedAt":"2026-12-01T11:00:00+01:00"}
+                ]}
+                """);
+        goal.check = true;
+        goal.environment = "QA";
+        goal.maxAge = "PT15M";
+        goal.clock = Clock.fixed(Instant.parse("2026-12-01T10:15:00Z"), ZoneOffset.UTC);
+        goal.execute();
+        var report = Files.readString(docs.resolve("deployments.json"));
+        assertTrue(report.contains("MIXED"));
+        goal.clock = Clock.fixed(Instant.parse("2026-12-01T10:15:00.001Z"), ZoneOffset.UTC);
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("sales/QA stale"));
+        assertEquals(report, Files.readString(docs.resolve("deployments.json")));
+        goal.clock = Clock.fixed(Instant.parse("2026-12-01T09:59:59Z"), ZoneOffset.UTC);
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("future"));
+        goal.maxAge = null;
+        goal.execute();
+        goal.environment = null;
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("sales/DEV MIXED"));
+    }
+
+    @Test
+    void rejectsInactiveInvalidAndEmptyChecks() throws Exception {
+        goal.environment = "DEV";
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("check=true"));
+        goal.check = true;
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("No desired versions"));
+        goal.environment = "PRODD";
+        assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("Unknown deployment environment"));
+        goal.environment = null;
+        for (String value : List.of("PT0S", "-PT1H", "15 minutes", "")) {
+            goal.maxAge = value;
+            assertTrue(assertThrows(MojoExecutionException.class, goal::execute).getMessage().contains("maxAge"));
+        }
     }
 }
