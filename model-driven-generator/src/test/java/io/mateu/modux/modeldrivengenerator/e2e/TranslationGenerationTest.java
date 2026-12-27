@@ -253,9 +253,16 @@ class TranslationGenerationTest {
         assertThat(inbox.effects()).isEqualTo(2);
     }
 
-    @Test
-    void one_that_keeps_failing_is_put_aside_when_its_time_is_over(@TempDir Path out) throws Exception {
-        var inbox = new Inbox(compile(out), file(out, "V1__baseline.sql"));
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void one_that_keeps_failing_is_put_aside_when_its_time_is_over(boolean encrypted, @TempDir Path out) throws Exception {
+        var classes = compile(out);
+        var inbox = new Inbox(classes, file(out, "V1__baseline.sql"));
+        if (encrypted) {
+            var key = java.util.Base64.getEncoder().encodeToString(new java.security.SecureRandom().generateSeed(32));
+            inbox.restart(classes, Files.writeString(out.resolve("ring.json"),
+                    "{\"active\":\"one\",\"keys\":{\"one\":\"" + key + "\"}}").toString(), Files.writeString(out.resolve("index"), key).toString());
+        }
         for (var n : List.of(2, 3)) inbox.inOrder(1L, 20, "k", n);
         inbox.bad = "k-2";
         assertThatThrownBy(() -> inbox.inOrder(1L, 20, "k", 1)).isInstanceOf(IllegalStateException.class);
@@ -268,7 +275,11 @@ class TranslationGenerationTest {
         inbox.onTime(1L, 20);
         inbox.onTime(1L, 20);
         assertThat(inbox.done).containsExactly("k-1", "k-3");
-        assertThat(inbox.jdbc.queryForList("select sequence_number || error from modux_inbox_held", String.class)).singleElement().asString().startsWith("2").contains("IllegalStateException").doesNotContain("it failed");
+        var error = inbox.jdbc.queryForObject("select sequence_number || error from modux_inbox_held", String.class);
+        assertThat(error).startsWith("2").contains("IllegalStateException");
+        // the message of an exception may quote the payload: it is kept only where the payload is in the clear too
+        if (encrypted) assertThat(error).doesNotContain("it failed");
+        else assertThat(error).contains("it failed");
     }
 
     @Test

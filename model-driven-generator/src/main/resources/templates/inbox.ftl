@@ -129,7 +129,7 @@ public class Inbox {
                 log.error("{}: held inbox message authentication failed, ordering is paused", subscription);
             } catch (RuntimeException e) {
                 // the others go on; this one is tried again the next time, for as long as something missing would be waited for
-                if (!givenUp(subscription, order, key, e)) log.warn("{}: held message failed ({})", subscription, e.getClass().getSimpleName());
+                if (!givenUp(subscription, order, key, e)) log.warn("{}: held message failed ({})", subscription, cause(e));
             }
         }
     }
@@ -146,9 +146,10 @@ public class Inbox {
                     Timestamp.from(Instant.now()), subscription, key, next) == 1;
             if (first) return false;
             var aside = jdbc.update("update modux_inbox_held set error = ? where subscription_name = ? and order_key = ? and sequence_number = ? and error is null and failed_at <= ?",
-                    e.getClass().getSimpleName(), subscription, key, next, Timestamp.from(Instant.now().minusSeconds(order.waitSeconds()))) == 1;
+                    cause(e), subscription, key, next, Timestamp.from(Instant.now().minusSeconds(order.waitSeconds()))) == 1;
             if (!aside) return false;
-            log.error("{}: number {} put aside in modux_inbox_held", subscription, next);
+            if (protection.enabled()) log.error("{}: number {} put aside in modux_inbox_held ({})", subscription, next, cause(e));
+            else log.error("{}: {} number {} put aside in modux_inbox_held", subscription, key, next, e);
             done(subscription, key, next);
             return true;
         }));
@@ -174,6 +175,11 @@ public class Inbox {
             jdbc.update("delete from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ?", subscription, key, next.number());
             return true;
         }));
+    }
+
+    /** A message of an exception may quote the payload: with protection on, only its type is kept. */
+    private String cause(RuntimeException failure) {
+        return protection.enabled() ? failure.getClass().getSimpleName() : failure.toString();
     }
 
     private Held held(String subscription, String key, long number) {
