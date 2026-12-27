@@ -4,11 +4,13 @@ on:
   pull_request:
     paths:
       - 'integration-hub/**'
+      - 'editor/package-lock.json'
       - '.github/workflows/hub-preproduction.yml'
   push:
     branches: [main]
     paths:
       - 'integration-hub/**'
+      - 'editor/package-lock.json'
       - '.github/workflows/hub-preproduction.yml'
 
 permissions:
@@ -24,7 +26,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: "22.23"
+          node-version: "22.23.4"
       - name: Install pinned dependencies
         run: |
           npm ci --prefix integration-hub/identity --ignore-scripts --no-audit --no-fund

@@ -79,6 +79,7 @@ async function edge(port) {
         },
       );
       target.on('error', () => {
+        if (res.headersSent) return res.destroy();
         res.writeHead(503);
         res.end();
       });
@@ -263,7 +264,11 @@ async function run() {
                 await response.text();
                 return response.ok;
               } catch (error) {
-                if (error.name === 'TimeoutError' || error.cause?.code === 'ECONNRESET') return false;
+                if (
+                  error.name === 'TimeoutError' ||
+                  ['ECONNRESET', 'UND_ERR_SOCKET'].includes(error.cause?.code)
+                )
+                  return false;
                 throw error;
               }
             }),
