@@ -195,14 +195,27 @@ A projection whose source is an **external system's operation** or one of its **
 mirror, refreshed every `modux.poll.interval` (one minute by default, `PT30S` style): it reads
 all the rows, upserts them by their `id` and drops the ones that are gone. Columns and JSON
 properties match the read model's fields by name, ignoring case and underscores
-(`aforo_maximo` is `aforoMaximo`). When the source is down it keeps what it has and tries again.
-The poller bean answers `lastSuccess()` (when the source last answered — the «data as of» a screen
-shows) and `lastError()`; the custom zone can inject it.
+(`aforo_maximo` is `aforoMaximo`).
+
+The poller reads the remote snapshot first. It then applies all local upserts and removals in a
+single transaction. If a row lacks a usable ID, two rows in the same response share an ID, or
+a database write fails, the transaction rolls back. The next poll starts from the complete source
+again. Delivering the same complete snapshot twice yields the same rows.
+
+The custom zone can inject the poller. `lastSuccess()` records the time of the last committed
+refresh. A failed attempt leaves it unchanged and sets `lastError()` to a failure category.
+A successful retry clears the error. Both values belong to the running instance.
 
 | Source | How it reads | Where, from the environment |
 |---|---|---|
 | Operation (`sourceExternalUseCaseId`) | `GET {path}` (default `/{name}`): a JSON array, or an object carrying it as `items`, `content` or `data` | `{SYSTEM}_URL`, default the system's `baseUrl` |
 | Table (`sourceExternalTableId`) | `SELECT * FROM {table}` over JDBC | `{SYSTEM}_JDBC_URL`, `_USER`, `_PASSWORD` (the driver of another database goes in the service's pom) |
+
+The HTTP source must return **one complete snapshot** with status 200. An explicit empty array
+clears the mirror. No content, an unknown envelope, a non-object item, HTTP partial content or
+pagination metadata indicating more rows fails the poll. The poller does not fetch further pages.
+A source that silently truncates a valid array is indistinguishable from a genuine removal.
+Use a single refresh writer per mirror when deploying multiple instances.
 
 The compose file passes those variables through (`LEGADO_JDBC_URL=… mvn modux:deploy`); on
 Kubernetes they come from the optional secret `{project}-external`.
