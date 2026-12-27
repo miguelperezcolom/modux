@@ -1,0 +1,1 @@
+{"agentId": "finder", "apiId": "api-booking-for-finder", "operationId": "findRoom", "apiVersion": "v2", "contractVersion": 1, "inputTokens": 500, "outputTokens": 100, "modelVersion": "example-1", "invocationId": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", "workflowInstanceId": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb", "traceId": "cccccccccccccccccccccccccccccccc"}

@@ -1,0 +1,12 @@
+{
+  "contractVersion": 1,
+  "operations": [
+    {
+      "agentId": "finder",
+      "apiId": "api-booking-for-finder",
+      "operationId": "findRoom",
+      "apiVersion": "v2",
+      "decision": "ALLOW"
+    }
+  ]
+}
