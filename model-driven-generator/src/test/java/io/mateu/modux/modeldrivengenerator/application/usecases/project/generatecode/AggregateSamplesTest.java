@@ -10,6 +10,17 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 class AggregateSamplesTest {
 
+    @Test
+    void nullIsARefusalForRequiredFieldsAndNeverAValidFallback() {
+        var required = new FieldConstraints.Rule("value != null", "required", java.util.Objects::nonNull, null);
+        var field = new Field("value", "integer", List.of(required), null);
+        var samples = AggregateSamples.of(List.of(field), List.of()).orElseThrow();
+        assertThat(samples.values()).containsExactly("1");
+        assertThat(samples.refusals().getFirst().values()).containsExactly("null");
+        assertThat(AggregateSamples.of(List.of(field), List.of(new Condition("value == null", "missing")))).isEmpty();
+        assertThat(AggregateSamples.of(List.of(new Field("value", null, List.of(required), null)), List.of())).isEmpty();
+    }
+
     private static Field field(String name, String type) {
         return new Field(name, type, List.of(), null);
     }

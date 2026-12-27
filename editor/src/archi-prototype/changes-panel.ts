@@ -6,10 +6,13 @@ import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { LanguageController, t, type MessageKey } from '../i18n/index.js';
 
-export interface SystemChange { level: 'BREAKING' | 'NEEDS_DEFAULT' | 'SAFE'; key: string; affects: string[]; acceptedIn?: string | null }
+const rolloutFields = ['migration', 'deployment', 'rollback', 'verificationEvidence'] as const;
+type Rollout = Partial<Record<typeof rolloutFields[number], string>>;
+
+export interface SystemChange { level: 'BREAKING' | 'NEEDS_DEFAULT' | 'SAFE'; key: string; affects: string[]; acceptedIn?: string | null; missingRollout?: string[] }
 export interface ChangesReport { baseline: string | null; items: SystemChange[] }
 /** The record that accepts some changes: `changes/<name>.yaml`. */
-export interface Acceptance { name: string; title: string; why: string; approvedBy: string[]; accepts: string[] }
+export interface Acceptance extends Rollout { name: string; title: string; why: string; approvedBy: string[]; accepts: string[] }
 
 const LEVELS: [SystemChange['level'], MessageKey][] = [['BREAKING', 'archi.changes.breaking'], ['NEEDS_DEFAULT', 'archi.changes.needsDefault'], ['SAFE', 'archi.changes.safe']];
 
@@ -24,6 +27,8 @@ export class ModuxChanges extends LitElement {
     form { display: grid; gap: 6px; margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 12px; }
     input:not([type]), textarea { font: inherit; padding: 5px 7px; border: 1px solid #94a3b8; border-radius: 4px; }
     button { font: inherit; padding: 5px 12px; border: 1px solid #94a3b8; border-radius: 4px; background: #f8fafc; cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
+    summary { cursor: pointer; }
+    details label { display: grid; gap: 4px; margin-top: 8px; }
     .end { justify-self: end; }`;
   /** Null while Maven works it out. */
   @property({ attribute: false }) report: ChangesReport | null = null;
@@ -31,6 +36,7 @@ export class ModuxChanges extends LitElement {
   @state() private why = '';
   @state() private who = '';
   @state() private version = '';
+  @state() private rollout: Rollout = {};
   protected language = new LanguageController(this);
 
   private get pending() { return this.report?.items.filter((i) => i.level !== 'SAFE' && !i.acceptedIn) ?? []; }
@@ -40,14 +46,22 @@ export class ModuxChanges extends LitElement {
     const accepts = this.pending.filter((i) => !this.left.has(i.key)).map((i) => i.key);
     const title = this.why.trim().split(/[.\n]/)[0].slice(0, 60);
     const slug = title.normalize('NFD').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase() || 'change';
-    this.tell('changes-accepted', { name: `${slug}-${Date.now().toString(36)}`, title, why: this.why.trim(), approvedBy: this.who.split(',').map((x) => x.trim()).filter(Boolean), accepts } satisfies Acceptance);
+    const plan: Rollout = {};
+    for (const field of rolloutFields) {
+      const value = this.rollout[field]?.trim();
+      if (value) plan[field] = value;
+    }
+    this.tell('changes-accepted', { ...plan, name: `${slug}-${Date.now().toString(36)}`, title, why: this.why.trim(), approvedBy: this.who.split(',').map((x) => x.trim()).filter(Boolean), accepts } satisfies Acceptance);
     this.why = this.who = '';
+    this.rollout = {};
   }
   private row(i: SystemChange) {
     const open = i.level !== 'SAFE' && !i.acceptedIn;
     return html`<div class="row">
       ${open ? html`<input type="checkbox" aria-label=${i.key} .checked=${!this.left.has(i.key)} @change=${() => { const left = new Set(this.left); if (!left.delete(i.key)) left.add(i.key); this.left = left; }} />` : html`<span>${i.level === 'SAFE' ? '·' : '✓'}</span>`}
-      <div>${i.key}<div class="soft">${i.affects.length ? t('archi.changes.affects', { who: i.affects.join(', ') }) : t('archi.changes.affectsNobody')}${i.acceptedIn ? ` · ${t('archi.changes.acceptedIn', { file: i.acceptedIn })}` : ''}</div></div></div>`;
+      <div>${i.key}<div class="soft">${i.affects.length ? t('archi.changes.affects', { who: i.affects.join(', ') }) : t('archi.changes.affectsNobody')}${i.acceptedIn ? ` · ${t('archi.changes.acceptedIn', { file: i.acceptedIn })}` : ''}</div>
+        ${i.missingRollout?.length ? html`<div class="NEEDS_DEFAULT">${t('archi.changes.incomplete', { fields: i.missingRollout.join(', ') })}</div>` : nothing}
+      </div></div>`;
   }
   override render() {
     const r = this.report, chosen = this.pending.filter((i) => !this.left.has(i.key)).length;
@@ -60,6 +74,13 @@ export class ModuxChanges extends LitElement {
         ${this.pending.length ? html`<form @submit=${this.accept}>
           <label>${t('archi.changes.why')}</label><textarea rows="2" required .value=${this.why} @input=${(e: Event) => (this.why = (e.target as HTMLTextAreaElement).value)}></textarea>
           <label>${t('archi.changes.who')}</label><input required .value=${this.who} @input=${(e: Event) => (this.who = (e.target as HTMLInputElement).value)} />
+          <details>
+            <summary>${t('archi.changes.rollout')}</summary>
+            ${rolloutFields.map((field) => html`<label>${t(`archi.changes.${field}`)}
+              <textarea rows="2" .value=${this.rollout[field] ?? ''}
+                @input=${(e: Event) => { this.rollout = { ...this.rollout, [field]: (e.target as HTMLTextAreaElement).value }; }}></textarea>
+            </label>`)}
+          </details>
           <button class="end" ?disabled=${!chosen || !this.why.trim() || !this.who.trim()}>${t('archi.changes.accept', { n: chosen })}</button></form>`
         : html`<form @submit=${(e: Event) => { e.preventDefault(); this.tell('changes-released', this.version.trim()); }}>
           <label>${t('archi.changes.version')}</label><input required pattern="[A-Za-z0-9][A-Za-z0-9._\\-]*" .value=${this.version} @input=${(e: Event) => (this.version = (e.target as HTMLInputElement).value)} />
