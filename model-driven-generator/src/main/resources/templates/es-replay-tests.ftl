@@ -34,6 +34,76 @@
         }
 
         @Test
+        void subjectErasureStopsReplayAndAppendWithoutAffectingOtherSubjects(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+                throws java.io.IOException {
+            var first = java.util.UUID.randomUUID().toString();
+            var second = java.util.UUID.randomUUID().toString();
+            var firstFile = dir.resolve(first + ".json");
+            var secondFile = dir.resolve(second + ".json");
+            java.nio.file.Files.writeString(dir.resolve("aggregate-42.subject"), first);
+            java.nio.file.Files.writeString(dir.resolve("aggregate-43.subject"), second + "\n");
+            String oldKey = randomKey();
+            mapper.writeValue(firstFile.toFile(), java.util.Map.of("active", "v1", "keys", java.util.Map.of("v1", oldKey)));
+            mapper.writeValue(secondFile.toFile(), java.util.Map.of("active", "v1", "keys", java.util.Map.of("v1", randomKey())));
+            var protection = new ${aggregate.name}EventProtection("subject", "unused-service-keyring", dir.toString());
+            var writer = new ${aggregate.name}EventAppender(store, mapper, protection,
+                    mock(${project.packageName}.${module.slug}.application.out.CurrentUser.class));
+            var firstEvent = protection.protect(row(1L, 10));
+            var otherPlain = row(1L, 30);
+            otherPlain.setAggregateId("43");
+            var otherEvent = protection.protect(otherPlain);
+            mapper.writeValue(firstFile.toFile(), java.util.Map.of("active", "v2",
+                    "keys", java.util.Map.of("v1", oldKey, "v2", randomKey())));
+            var rotated = protection.protect(row(2L, 20));
+            assertTrue(rotated.getPayload().startsWith("modux:v1:v2:"));
+            when(store.findByAggregateIdOrderBySequenceNumberAsc("42")).thenReturn(java.util.List.of(firstEvent, rotated));
+            when(store.findByAggregateIdOrderBySequenceNumberAsc("43")).thenReturn(java.util.List.of(otherEvent));
+            assertEquals(2, writer.history("42").size());
+            assertEquals(row(1L, 10).getPayload(), writer.history("42").get(0).getPayload());
+            assertEquals(row(2L, 20).getPayload(), writer.history("42").get(1).getPayload());
+            java.nio.file.Files.delete(firstFile);
+            assertThrows(IllegalStateException.class, () -> writer.history("42"));
+            assertThrows(IllegalStateException.class, () -> writer.append("42", "erased"));
+            assertThrows(IllegalStateException.class, () -> protection.protect(row(1L, 10)));
+            assertFalse(java.nio.file.Files.exists(firstFile));
+            assertEquals(otherPlain.getPayload(), writer.history("43").get(0).getPayload());
+            verify(store, never()).save(any());
+        }
+
+        @Test
+        void subjectModeOnlyReadsCanonicalSubjectKeys(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
+                throws java.io.IOException {
+            var subject = java.util.UUID.randomUUID().toString();
+            var file = dir.resolve(subject + ".json");
+            mapper.writeValue(file.toFile(), java.util.Map.of("active", "v1", "keys", java.util.Map.of("v1", randomKey())));
+            var protection = new ${aggregate.name}EventProtection("subject", "", dir.toString());
+            var event = row(1L, 40);
+            event.setAggregateId(subject);
+            assertEquals(event.getPayload(), protection.open(protection.protect(event)).getPayload());
+            assertThrows(IllegalStateException.class, () -> new ${aggregate.name}EventProtection("subject", "", ""));
+            assertThrows(IllegalStateException.class, () -> new ${aggregate.name}EventProtection("plain", "", dir.toString()));
+            for (var invalid : java.util.List.of("../" + subject, "/" + subject, "./" + subject, "unknown", "42")) {
+                event.setAggregateId(invalid);
+                var error = assertThrows(IllegalStateException.class, () -> protection.protect(event));
+                assertEquals("Subject key unavailable", error.getMessage());
+                assertNull(error.getCause());
+            }
+            var mapping = dir.resolve("aggregate-42.subject");
+            java.nio.file.Files.writeString(mapping, "../" + subject);
+            assertThrows(IllegalStateException.class, () -> protection.protect(event));
+            if (java.io.File.separatorChar == '/') {
+                var linked = java.util.UUID.randomUUID().toString();
+                java.nio.file.Files.createSymbolicLink(dir.resolve(linked + ".json"), file);
+                event.setAggregateId(linked);
+                assertThrows(IllegalStateException.class, () -> protection.protect(event));
+                java.nio.file.Files.delete(mapping);
+                java.nio.file.Files.createSymbolicLink(mapping, java.nio.file.Files.writeString(dir.resolve("other"), subject));
+                event.setAggregateId("42");
+                assertThrows(IllegalStateException.class, () -> protection.protect(event));
+            }
+        }
+
+        @Test
         void protectsEventsAndSavedStatesAcrossRotation(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir)
                 throws java.io.IOException {
             String first = randomKey();
