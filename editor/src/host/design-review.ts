@@ -1,3 +1,4 @@
+import './design-revisions.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { keyed } from 'lit/directives/keyed.js';
@@ -9,6 +10,7 @@ import type { ModelStore } from '../store/store.js';
 export class DesignReview extends LitElement {
   @property({ attribute: false }) store!: ModelStore;
   @property({ attribute: false }) commit!: (review: Review) => Promise<void>;
+  @state() private mode = '';
   @state() private selected = '';
   @state() private creating = false;
   @state() private preview?: Review;
@@ -39,6 +41,7 @@ export class DesignReview extends LitElement {
     this.requestUpdate();
     this.creating = !this.store.all('functionalAnalyses').length;
     this.selected = '';
+    this.mode = '';
     this.preview = undefined;
     this.error = '';
     this.renderRoot.querySelector('dialog')!.showModal();
@@ -116,10 +119,15 @@ export class DesignReview extends LitElement {
   override render() {
     return html`<dialog aria-label="Design review" @keydown=${(e: Event) => e.stopPropagation()}>
       <header><h2>Design review</h2>
-        ${!this.preview && this.store.all('functionalAnalyses').length ? html`
+        ${!this.preview ? ['', 'Compare', 'Architecture'].map(tab => html`<button class=${tab === this.mode ? 'primary' : ''}
+          @click=${() => {this.mode = tab; this.error = '';}}>${tab || 'Contracts'}</button>`) : nothing}
+        ${!this.mode && !this.preview && this.store.all('functionalAnalyses').length ? html`
           <button @click=${() => { this.creating = !this.creating; this.error = ''; }}>${this.creating ? 'Services and contracts' : 'New analysis'}</button>` : nothing}
         <button ?disabled=${this.busy} @click=${() => this.renderRoot.querySelector('dialog')!.close()}>Close</button>
       </header>
+      ${this.mode ? keyed(this.mode,html`<modux-design-revisions .mode=${this.mode} .store=${this.store}
+        .commit=${this.commit}></modux-design-revisions>`) : nothing}
+      <div ?hidden=${!!this.mode}>
       <form ?hidden=${!!this.preview} @submit=${(e: Event) => e.preventDefault()}>
         ${keyed(this.opening + '/' + (this.creating ? 'new' : this.analysis?.id), this.creating ? html`
           <label>Analysis title<input name="name"></label><label>Objective<input name="objective"></label>
@@ -132,6 +140,6 @@ export class DesignReview extends LitElement {
         ${this.preview ? html`<button ?disabled=${this.busy} @click=${() => { this.preview = undefined; this.error = ''; }}>Edit</button>
           <button class="primary" ?disabled=${this.busy} @click=${this.apply}>Apply</button>`
           : html`<button class="primary" @click=${this.prepare}>Preview</button>`}
-      </footer></dialog>`;
+      </footer></div></dialog>`;
   }
 }
