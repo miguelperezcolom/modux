@@ -216,8 +216,10 @@ export class ModuxArchiIde extends LitElement {
   }
 
   private async keepAndReload() {
+    this.chain = this.chain.then(async () => {
+      if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
+    });
     await this.chain;
-    if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
     if (!this.dirty) await this.reloadFromDisk();
   }
 
@@ -281,9 +283,11 @@ export class ModuxArchiIde extends LitElement {
 
   /** Unsaved work lives in memory (store buffer + this view) until save(). */
   private dirty = false;
+  private editVersion = 0;
   private autosaveTimer: number | undefined;
 
   private markDirty(): void {
+    this.editVersion++;
     if (!this.dirty) {
       this.dirty = true;
       const bridge = hostBridge();
@@ -318,17 +322,19 @@ export class ModuxArchiIde extends LitElement {
   private async save(asked = false): Promise<void> {
     window.clearTimeout(this.autosaveTimer);
     const bridge = hostBridge();
-    if (!this.fs || !bridge || !this.dirty && !asked) return;
-    await this.chain; // let any queued command land in the buffer first
-    // An external writer may have changed the same element. Never silently overwrite it on autosave.
-    if (this.externalChange && this.fs.pending()) return this.reportConflict();
-    if (this.externalChange && !this.reloadFailure) await this.reloadFromDisk();
-    if (this.dirty) await this.saveFiles(this.fs, bridge);
-    if (!this.dirty) await this.saveImage(bridge);
+    if (!bridge) return;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || (!this.dirty && !asked)) return;
+      if (this.externalChange && this.fs.pending()) return this.reportConflict();
+      if (this.dirty) await this.saveFiles(this.fs, bridge);
+      if (!this.dirty) await this.saveImage(bridge);
+    });
+    await this.chain;
   }
 
   private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
+      const version = this.editVersion;
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
       const fills: Record<string, string> = {};
@@ -350,6 +356,7 @@ export class ModuxArchiIde extends LitElement {
       };
       await writeView(bridge, stringify(this.doc));
       await fs.commit();
+      if (version !== this.editVersion) return; // more layout edits arrived during the write
       this.dirty = false;
       void bridge({ op: 'setModified', modified: false, conflict: false });
     } catch (e) {

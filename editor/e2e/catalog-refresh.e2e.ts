@@ -73,3 +73,43 @@ it('signals the IDE on conflict and only discards the queue after confirmation',
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('archi-harness-catalog')!)['requirements/r.yaml']))
     .toBe('id: r\nname: External');
 });
+
+for (const failed of [false, true]) it('queues a reload behind a ' + (failed ? 'failed' : 'slow') + ' save', async () => {
+  const { page } = await browsing.open({width:1400,height:849});
+  await page.evaluate(() => localStorage.setItem('archi-harness-catalog',JSON.stringify({
+    'requirements/r.yaml':'id: r\nname: Original',
+  })));
+  await page.addInitScript((fail: boolean) => {
+    type Send = (req:Record<string,unknown>)=>Promise<unknown>;
+    let send: Send, paused = true;
+    Object.defineProperty(window, 'moduxBridge', {
+      set(value: Send) { send = value; },
+      get: () => async (req:Record<string,unknown>) => {
+        if (req.op === 'flush' && paused) {
+          paused = false;
+          document.body.dataset.saving = 'true';
+          await new Promise<void>(resolve => window.addEventListener('resume-save',() => resolve(),{once:true}));
+          if (fail) throw Error('Unavailable');
+        }
+        if (req.op === 'list' && document.body.dataset.saving) document.body.dataset.reloaded = 'true';
+        return send(req);
+      },
+    });
+  },failed);
+  await page.reload();
+  const shell = page.locator('archi-shell');
+  await shell.evaluate(e => {
+    e.dispatchEvent(new CustomEvent('modux-command',{detail:{command:{
+      kind:'set-element-field',type:'requirements',id:'r',path:['criterion'],value:'Queued edit',
+    }}}));
+    (window as unknown as {__moduxSave():void}).__moduxSave();
+  });
+  const body = page.locator('body');
+  await expect.poll(() => body.getAttribute('data-saving')).toBe('true');
+  await page.evaluate(() => (window as unknown as {__moduxReload():void}).__moduxReload());
+  expect(await body.getAttribute('data-reloaded')).toBeNull();
+  await page.evaluate(() => window.dispatchEvent(new Event('resume-save')));
+  if (failed) await page.getByRole('button',{name:'Keep local edits and reload'}).click();
+  await expect.poll(() => body.getAttribute('data-reloaded')).toBe('true');
+  expect(await page.evaluate(() => localStorage.getItem('archi-harness-catalog'))).toContain('Queued edit');
+});
