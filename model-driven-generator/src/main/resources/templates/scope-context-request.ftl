@@ -35,6 +35,8 @@ public class RequestScopeContext implements ScopeContext {
 
     @Override
     public String current() {
+        var auth = authentication();
+        if (auth != null && auth.getDetails() instanceof Only only) return only.scope();
         var granted = granted();
         var selected = selected();
         if (selected != null && (all() || granted.contains(selected))) return selected;

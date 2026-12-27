@@ -13,9 +13,9 @@ ${indent}} else {
 ${indent}}
 <#elseif s.render == "foreach">
 <#if s.items??>
-${indent}var ${s.items} = ${s.java};
+${indent}var ${s.items} = <#if s.removes!false>new java.util.ArrayList<>(${s.java})<#else>${s.java}</#if>;
 </#if>
-${indent}for (var ${s.itemVar} : ${s.items!s.java}) {
+${indent}for (var ${s.itemVar} : <#if s.removes!false>java.util.List.copyOf(${s.items})<#else>${s.items!s.java}</#if>) {
 <@exec steps=(s.body![]) indent=indent + "    "/>
 ${indent}}
 <#else>

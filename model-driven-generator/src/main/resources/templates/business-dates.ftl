@@ -21,6 +21,11 @@ public interface BusinessDates extends BusinessCalendar {
     /** The business date of that scope. */
     LocalDate today(String scope);
 
+    /** Whether that scope has a date of its own, and so does not move with the default one. */
+    default boolean hasItsOwn(String scope) {
+        return false;
+    }
+
     /** Moves that scope to the next day and announces it ({@link BusinessDateRolled}); returns the new date. */
     LocalDate roll(String scope);
 

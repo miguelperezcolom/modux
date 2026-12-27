@@ -54,7 +54,7 @@ public class SubscriptionFileRepository implements SubscriptionRepository {
                 entity.getConsumerGroup(),
                 entity.getRetryCount(),
                 entity.getDeadLetterTopic(),
-                toActionEntities(entity.getActions()),
+                toActionEntities(entity.getActions(), existing),
                 entity.getScalingStrategy() != null ? entity.getScalingStrategy().name() : null,
                 entity.getFilterExpression(),
                 entity.getBatchSize(), entity.getBatchTimeout(), entity.getOffsetResetStrategy(),
@@ -79,11 +79,17 @@ public class SubscriptionFileRepository implements SubscriptionRepository {
                 .toList();
     }
 
-    private List<SubscriptionActionEntity> toActionEntities(List<SubscriptionAction> actions) {
+    private List<SubscriptionActionEntity> toActionEntities(List<SubscriptionAction> actions, SubscriptionEntity existing) {
         if (actions == null) return List.of();
         return actions.stream()
-                .map(a -> new SubscriptionActionEntity(a.id(), a.name(), a.type(),
-                        a.useCaseId(), a.sagaId(), a.projectionId(), a.modelMappingId()))
+                .map(a -> {
+                    // what this form does not show stays as it was
+                    var before = existing == null || existing.actions() == null ? null
+                            : existing.actions().stream().filter(x -> java.util.Objects.equals(x.id(), a.id())).findFirst().orElse(null);
+                    return new SubscriptionActionEntity(a.id(), a.name(), a.type(),
+                            a.useCaseId(), a.sagaId(), a.projectionId(), a.modelMappingId(),
+                            before == null ? null : before.aggregateId(), before == null ? null : before.roles());
+                })
                 .toList();
     }
 }

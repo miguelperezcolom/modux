@@ -144,6 +144,9 @@ class ServiceTargetGenerationTest {
                 original.replace("  publicAccess: true", "  publicAccess: true\n  allowedRoles: [operator]"),
                 original.replace("type: NotBlank", "type: Email"), original.replace("transform: TEMPLATE", "transform: UPPER"),
                 original.replace("type: Custom", "type: SaveAggregate"),
+                // worked out or numbered by the Java service only
+                original.replace("name: total, basicType: true", "name: total, computed: \"1 + 1\", basicType: true"),
+                original.replace("name: title, basicType: true", "name: title, numbering: {pattern: \"A-{n}\"}, basicType: true"),
                 // they point at the module and the module does not list them
                 original + "queryServices:\n- {id: q, name: Lookup, boundedContextId: notifications}\n",
                 original + "integrationEvents:\n- {id: e, name: Notified, boundedContextId: notifications, topicName: notified}\n",

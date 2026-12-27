@@ -2,7 +2,8 @@
  * What the tables of somebody else say, drawn from nothing: several changes that become one event
  * (`sample/patterns/agregacion`), and changes and messages that turn into what is known here before
  * they reach a use case or a read model (`sample/patterns/traduccion`); and an event of those that
- * starts a process, with who may run what (`sample/patterns/pedidos`). The panel only writes the details.
+ * starts a process, with who may run what (`sample/patterns/pedidos`); and what an old system keeps,
+ * copied until it is taken over (`sample/patterns/relevo`). The panel only writes the details.
  */
 import { join } from 'node:path';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -14,7 +15,7 @@ afterAll(async () => { await browsing?.stop(); });
 
 const list = (x: unknown) => (x ?? []) as Piece[];
 
-it.each(['agregacion', 'traduccion', 'pedidos'])('%s, drawn', async (name) => {
+it.each(['agregacion', 'traduccion', 'pedidos', 'relevo'])('%s, drawn', async (name) => {
   const system: System = readSystem(join(SAMPLES, 'patterns', name, 'model-driven-store.yaml'));
   const all = (type: string) => list(system[type]);
   const editor = await browsing.open({ width: 2400, height: 1500 });
@@ -57,6 +58,7 @@ it.each(['agregacion', 'traduccion', 'pedidos'])('%s, drawn', async (name) => {
       } else await put('Model', model, x, y);
       for (const field of list(model.fields)) await put('Field', field, 0, 0, id(model.id));
     }
+    for (const [i, e] of all('enums').entries()) await put('Enumeration', e, 400 + i * 180, 420);
     for (const [i, mapping] of all('modelMappings').entries()) await put('Mapping', mapping, -1500 + i * 260, 420);
     for (const [i, r] of all('roles').entries()) await put('Actor', r, i * 180, -640);
     for (const w of all('workflows')) {
@@ -67,7 +69,9 @@ it.each(['agregacion', 'traduccion', 'pedidos'])('%s, drawn', async (name) => {
     await editor.picture(`${name}-boxes`);
 
     // --- the lines
-    for (const model of all('models')) for (const field of list(model.fields)) if (field.modelId) await editor.connect(id(field.id), id(field.modelId), /is of type/);
+    for (const model of all('models')) for (const field of list(model.fields)) {
+      if (field.modelId ?? field.enumId) await editor.connect(id(field.id), id(field.modelId ?? field.enumId), /is of type/);
+    }
     for (const x of all('externalSystems')) for (const table of list(x.tables)) if (table.modelId) await editor.connect(id(table.id), id(table.modelId), /has the fields of/);
     for (const m of all('modelMappings')) {
       await editor.connect(id(m.sourceModelId), id(m.id), /is the input of/);
@@ -87,7 +91,7 @@ it.each(['agregacion', 'traduccion', 'pedidos'])('%s, drawn', async (name) => {
       if (s.externalTableId) await editor.connect(id(s.externalTableId), id(s.id), /listens to the changes of/);
       if (s.inputModelId) await editor.connect(id(s.id), id(s.inputModelId), /has the fields of/);
       for (const action of list(s.actions)) {
-        await editor.connect(id(s.id), id(action.useCaseId), /fires/);
+        await editor.connect(id(s.id), id(action.useCaseId ?? action.aggregateId), action.useCaseId ? /fires/ : /keeps a copy of/);
         if (action.modelMappingId) await editor.connect(id(s.id), id(action.modelMappingId), /applies/);
       }
     }

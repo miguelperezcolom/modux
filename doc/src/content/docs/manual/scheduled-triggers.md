@@ -20,56 +20,65 @@ unpoints it, Supr on the chip deletes the trigger; both undoable.
 | Field | Description |
 |---|---|
 | **Name** | Trigger name (PascalCase, e.g. `ExpireBookingsTrigger`) |
-| **Cron expression** | Standard cron expression (e.g. `0 0 * * *` for daily at midnight) |
+| **Cron expression** | A cron of six fields (e.g. `0 0 0 * * *` for daily at midnight) |
 | **Description** | What this trigger does |
-| **Max execution time** | Maximum allowed runtime before the task is considered hung |
-| **Retry policy** | Max retries and backoff if the task fails |
-| **Misfire policy** | What to do if a scheduled execution is missed: `FIRE_ONCE`, `DO_NOTHING`, `FIRE_ALL` |
+| **Use case** (`useCaseId`) | What it runs. It carries no input: every field of the command is empty |
+| **Time zone** (`timezone`) | The zone of the cron; without it, the server's |
+| **Per scope** (`perScope`) | One run for each [scope](/manual/scopes/), working in it |
+| **After** (`after`) | `BUSINESS_DATE_ROLLED`: it runs when a day is closed, not at a time |
+
+The model also accepts a maximum time, retries, a misfire policy and a lock. Nothing is generated from them
+yet, so **with several instances of the service, each one runs it**.
 
 ## Cron expression format
 
-Modux uses standard five-field cron syntax:
+Six fields, as Spring reads them:
 
 ```
-┌─────────── minute (0–59)
-│ ┌─────────── hour (0–23)
-│ │ ┌─────────── day of month (1–31)
-│ │ │ ┌─────────── month (1–12)
-│ │ │ │ ┌─────────── day of week (0–7, 0 and 7 = Sunday)
-│ │ │ │ │
-* * * * *
+┌─────────── second (0–59)
+│ ┌─────────── minute (0–59)
+│ │ ┌─────────── hour (0–23)
+│ │ │ ┌─────────── day of month (1–31)
+│ │ │ │ ┌─────────── month (1–12)
+│ │ │ │ │ ┌─────────── day of week (0–7, 0 and 7 = Sunday)
+│ │ │ │ │ │
+* * * * * *
 ```
-
-Examples:
 
 | Expression | Meaning |
 |---|---|
-| `0 * * * *` | Every hour |
-| `0 9 * * 1-5` | Every weekday at 9:00 |
-| `0 0 1 * *` | First day of every month at midnight |
-| `*/15 * * * *` | Every 15 minutes |
+| `0 0 * * * *` | Every hour |
+| `0 0 9 * * 1-5` | Every weekday at 9:00 |
+| `0 0 0 1 * *` | First day of every month at midnight |
+| `0 */15 * * * *` | Every 15 minutes |
+
+One of five fields is an error when the model is validated: the service would not start.
+
+## Once for each scope
+
+```yaml
+projects:
+- scope: {field: "branchId", label: "Branch", globalAggregateIds: ["agg-branch"],
+          values: {aggregateId: "agg-branch", field: "code"}}     # the rows that say which there are
+scheduledTriggers:
+- {id: "st-night", name: "NightAudit", cronExpression: "0 0 3 * * *", useCaseId: "uc-audit", perScope: true}
+- {id: "st-release", name: "ReleaseHeld", after: "BUSINESS_DATE_ROLLED", useCaseId: "uc-release"}
+```
+
+- Each run works in one scope: it reads and writes only its rows, and *today* is its business date.
+- One that fails is logged, and the rest go on.
+- The list comes from `scope.values`, when that aggregate is in the same context; otherwise, from
+  `modux.scope.values` (`MAD,BCN,VLC`). An empty list is an error in the log, not a silent run for nobody.
+- **After `BUSINESS_DATE_ROLLED`**, it runs for the scope whose [day](/manual/business-date/) was closed, once
+  the new date is stored. If closing it is undone, it does not run. When the default date moves, it runs for
+  every scope without a date of its own. In a context without scopes, it runs once.
+- It is not kept anywhere: if the service stops right after a day is closed, that run is lost.
 
 ## What gets generated
 
-For an `ExpireBookingsTrigger`:
-
-- `ExpireBookingsTrigger.java` — Spring `@Scheduled` component
-- Configuration in `application.yaml` for the cron expression
-- Retry configuration
-
-## Implementing the task
-
-The generated class provides a hook method to implement:
-
-```java
-@Component
-public class ExpireBookingsTrigger {
-    @Scheduled(cron = "${triggers.expire-bookings.cron}")
-    public void execute() {
-        // find and expire stale bookings
-    }
-}
-```
+For an `ExpireBookings` trigger, `infra/in/scheduler/ExpireBookingsScheduler.java`: it runs the use case as the
+system user, and its cron can be changed with the variable `EXPIREBOOKINGS_CRON`. What it does is in the
+[use case](/manual/use-cases/).
 
 ## Next steps
 

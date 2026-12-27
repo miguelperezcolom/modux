@@ -101,10 +101,11 @@ public final class ContentRules {
                     }
                     if (binding.mode() != ContentStoreMode.DEPLOYED) provided.add(Objects.requireNonNullElse(binding.contentStoreId(), ""));
                 }
-                if (ContentSupport.isProduction(env.environment()) && !provided.containsAll(used)) {
+                if (ContentSupport.isProduction(env.environment()) && !provided.containsAll(used)
+                        && (env.backup() == null || !env.backup().usable())) {
                     findings.add(new LintFinding("content-store-production", LintSeverity.WARNING, "Deployment", deployment.id(),
                             deployment.id(), env.environment() + " keeps contents in a store installed with the system: one copy,"
-                            + " no backup. Bind a provider's store in the environment's contentStores."));
+                            + " no backup. Say in the environment's backup where its copies go, or bind a provider's store in contentStores."));
                 }
             }
         }

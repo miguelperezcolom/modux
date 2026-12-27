@@ -1,0 +1,46 @@
+---
+# Branches that each open a rental at night, and another one when their day is closed. Pinned by JobsPerScopeTest.
+projects:
+- id: "desk"
+  name: "Desk"
+  outputPath: "out"
+  packageName: "com.example.jobs"
+  dbMigrationTool: Flyway
+  tenancyStrategy: "SHARED_SCHEMA"
+  scope: {field: "branchId", label: "Branch", globalAggregateIds: ["branch"], values: {aggregateId: "branch", field: "code"}}
+  serviceIds: ["svc-desk"]
+services:
+- {id: "svc-desk", name: "Desk", port: 8096, moduleIds: ["mod-desk"]}
+modules:
+- {id: "mod-desk", name: "Desk", boundedContextId: "bc-desk", main: true}
+boundedContexts:
+- {id: "bc-desk", name: "Desk", subdomainType: "GENERIC", aggregateIds: ["rental", "branch"], useCaseIds: ["uc-open"], scheduledTriggerIds: ["night", "closed"]}
+aggregates:
+- {id: "rental", name: "Rental", modelId: "model-rental"}
+- {id: "branch", name: "Branch", modelId: "model-branch"}
+scheduledTriggers:
+- {id: "night", name: "Night", cronExpression: "0 0 3 * * *", useCaseId: "uc-open", perScope: true}
+- {id: "closed", name: "DayClosed", after: "BUSINESS_DATE_ROLLED", useCaseId: "uc-open"}
+models:
+- id: "model-rental"
+  name: "Rental"
+  fields:
+  - {id: "r-branch", name: "branchId", basicType: true, type: "string"}
+  - {id: "r-kind", name: "kind", basicType: true, type: "string"}
+- id: "model-branch"
+  name: "Branch"
+  fields:
+  - {id: "b-code", name: "code", basicType: true, type: "string"}
+- id: "model-new-rental"
+  name: "NewRental"
+  fields:
+  - {id: "n-branch", name: "branchId", basicType: true, type: "string"}
+  - {id: "n-kind", name: "kind", basicType: true, type: "string"}
+useCases:
+- id: "uc-open"
+  name: "OpenRental"
+  exposedAsRest: true
+  apiVersion: "v1"
+  inputModelId: "model-new-rental"
+  steps:
+  - {id: "s-open", name: "Save", type: "SaveAggregate", aggregateId: "rental"}

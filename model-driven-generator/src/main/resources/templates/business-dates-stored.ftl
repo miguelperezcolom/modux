@@ -73,6 +73,12 @@ public class ${prefix}StoredBusinessDates implements BusinessDates {
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean hasItsOwn(String scope) {
+        return repository.existsById(scope);
+    }
+
+    @Override
     @Transactional
     public LocalDate roll(String scope) {
         var key = scope == null || scope.isBlank() ? ALL : scope;

@@ -20,10 +20,9 @@ public class ${slug?cap_first}JpaSequences implements Sequences {
     @Transactional(propagation = Propagation.MANDATORY)
     public long next(String name) {
         var sequence = repository.lockByName(name).orElseGet(() -> {
-            var created = new ${slug?cap_first}SequenceEntity();
-            created.setName(name);
-            created.setLastValue(0L);
-            return repository.saveAndFlush(created);
+            // two that start the same series at once: the second one waits for the first
+            repository.start(name);
+            return repository.lockByName(name).orElseThrow();
         });
         sequence.setLastValue(sequence.getLastValue() + 1);
         repository.save(sequence);

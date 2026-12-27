@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.application;
 
 /**
@@ -34,6 +35,15 @@ public class BusinessRuleException extends io.mateu.uidl.UserFacingException {
     /** Whoever asks may not do it (403). */
     public static BusinessRuleException forbidden(String message) {
         return new BusinessRuleException(Kind.FORBIDDEN, message);
+    }
+
+    /** The value of an enumeration a text names, or null without one. Any other text is wrong (400). */
+    public static <E extends Enum<E>> E oneOf(Class<E> type, String field, Object value) {
+        if (value == null || value.toString().isBlank()) return null;
+        for (E one : type.getEnumConstants()) {
+            if (one.name().equals(value.toString())) return one;
+        }
+        throw invalid("«" + value + "» <#if uiEs>no es un valor de<#else>is not a value of</#if> " + field + ": " + java.util.Arrays.toString(type.getEnumConstants()));
     }
 
     public Kind kind() {

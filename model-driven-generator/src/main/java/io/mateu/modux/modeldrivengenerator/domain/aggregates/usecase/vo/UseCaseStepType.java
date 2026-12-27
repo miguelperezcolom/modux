@@ -27,6 +27,8 @@ public enum UseCaseStepType {
     CheckPrecondition,
     /** Mutation of the aggregate's own state (aggregate methods only — the linter enforces it). */
     SetField,
+    /** Takes the element a loop is at out of its list (aggregate methods only). */
+    RemoveItem,
     /** Delegate to a domain service's operation (domain services and use cases). */
     CallDomainService,
     /** Control flow: conditional; nests {@code then}/{@code else} child steps. */
@@ -43,7 +45,7 @@ public enum UseCaseStepType {
         return switch (this) {
             case ReadAggregate, CallQueryService -> StepPhase.GATHER;
             case ApplyModelMapping -> StepPhase.TRANSFORM;
-            case CallAggregateOperation, SaveAggregate, SetField, PublishDomainEvent,
+            case CallAggregateOperation, SaveAggregate, SetField, RemoveItem, PublishDomainEvent,
                     PublishApplicationEvent, CallGateway, CallExternalUseCase -> StepPhase.WRITE;
             case CallUseCase, CallDomainService -> StepPhase.COMPOSE;
             case CheckPrecondition -> StepPhase.GUARD;

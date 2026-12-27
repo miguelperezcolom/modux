@@ -160,6 +160,12 @@ aggregates:
         - {id: "k3", name: "quedan en el lote", type: "CheckPrecondition", condition: "lote.unidades >= input.cantidad"}
         - {id: "k4", name: "gastarlas", type: "SetField", fieldName: "lote.unidades", value: "lote.unidades - input.cantidad"}
         - {id: "k5", name: "y del total", type: "SetField", fieldName: "unidades", value: "unidades - input.cantidad"}
+        - id: "k7"
+          name: "se acabo"
+          type: "If"
+          condition: "lote.unidades == 0"
+          then:
+          - {id: "k8", name: "fuera", type: "RemoveItem"}
   - id: "op-anadir"
     name: "anadir"
     type: "CUSTOM"

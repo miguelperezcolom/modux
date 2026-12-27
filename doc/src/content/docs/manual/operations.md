@@ -160,8 +160,20 @@ after `itemVar`. An order with some units of one line picked:
 
 It works on the lists of the aggregate and on the ones inside their elements. If no line has that code,
 nothing changes and nothing fails. It is left as a method to write in a loop over a list the operation
-received, or when something else in the loop also changes the list. Taking an element out of a list
-is not described this way yet.
+received, or when something else in the loop also changes the list.
+
+`RemoveItem` takes the element the loop is at out of the list, usually inside an `If`:
+
+```yaml
+- id: "p4"
+  name: "nothing pending"
+  type: If
+  condition: "line.pending == 0"
+  then:
+  - {id: "p5", name: "out", type: RemoveItem}
+```
+
+In a loop inside another it is the element of the inner one; `itemVar` names the other.
 
 In the graphical editor, drop an **Operation step** on the operation, or on a step that decides or
 repeats to put it inside. A line to a field, to an event or to another operation says what it does.

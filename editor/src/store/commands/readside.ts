@@ -161,7 +161,7 @@ export const READSIDE_COMMANDS: Record<string, Handler> = {
     const id = String(command.id), targetId = String(command.targetId);
     const subscription = store.get('subscriptions', id);
     if (!subscription) throw new CommandError(t('store.error.unknownKind', { kind: 'subscriptions', id }));
-    const kinds = [['useCases', 'CallUseCase', 'useCaseId'], ['sagas', 'StartSaga', 'sagaId'], ['projections', 'UpdateProjection', 'projectionId']] as const;
+    const kinds = [['useCases', 'CallUseCase', 'useCaseId'], ['sagas', 'StartSaga', 'sagaId'], ['projections', 'UpdateProjection', 'projectionId'], ['aggregates', 'KeepAggregate', 'aggregateId']] as const;
     const kind = kinds.find(([type]) => store.has(type, targetId));
     if (!kind) throw new CommandError(t('store.unknown.element', { id: targetId }));
     const [type, action, field] = kind, actions = nested(subscription.actions);

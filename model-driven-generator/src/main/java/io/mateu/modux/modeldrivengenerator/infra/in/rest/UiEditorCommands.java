@@ -723,7 +723,7 @@ public class UiEditorCommands {
                     }
                     return new ModelFieldEntity(f.id(), f.name(), basic, type, modelRef, isEnum, enumRef,
                             f.validations(), f.piiClassification(), f.anonymizationStrategy(),
-                            f.label(), f.priority(), f.identifier(), voRef, entRef, f.collection(), f.stereotype(), f.readOnly(), f.systemValue());
+                            f.label(), f.priority(), f.identifier(), voRef, entRef, f.collection(), f.stereotype(), f.readOnly(), f.systemValue()).carrying(f);
                 })
                 .toList();
         repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), null));
@@ -757,7 +757,7 @@ public class UiEditorCommands {
                     return new ModelFieldEntity(f.id(), f.name(), f.basicType(), f.type(), f.modelId(),
                             f.isEnum(), f.enumId(), vals, f.piiClassification(), f.anonymizationStrategy(),
                             f.label(), f.priority(), f.identifier(), f.valueObjectId(), f.entityId(),
-                            f.collection(), f.stereotype(), f.readOnly(), f.systemValue());
+                            f.collection(), f.stereotype(), f.readOnly(), f.systemValue()).carrying(f);
                 })
                 .toList();
         repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), null));
@@ -773,7 +773,7 @@ public class UiEditorCommands {
                         ? new ModelFieldEntity(f.id(), f.name(), f.basicType(), f.type(), f.modelId(),
                                 f.isEnum(), f.enumId(), f.validations(), f.piiClassification(),
                                 f.anonymizationStrategy(), f.label(), f.priority(), f.identifier(),
-                                f.valueObjectId(), f.entityId(), coll, f.stereotype(), f.readOnly(), f.systemValue())
+                                f.valueObjectId(), f.entityId(), coll, f.stereotype(), f.readOnly(), f.systemValue()).carrying(f)
                         : f)
                 .toList();
         repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), null));
@@ -794,7 +794,7 @@ public class UiEditorCommands {
                                 f.modelId(), f.isEnum(), f.enumId(), f.validations(),
                                 f.piiClassification(), f.anonymizationStrategy(),
                                 f.label(), f.priority(), f.identifier(), f.valueObjectId(), f.entityId(),
-                                f.collection(), f.stereotype(), f.readOnly(), f.systemValue())
+                                f.collection(), f.stereotype(), f.readOnly(), f.systemValue()).carrying(f)
                         : f)
                 .toList();
         repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), null));

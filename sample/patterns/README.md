@@ -18,6 +18,7 @@ piezas y genera la aplicación para ver cómo aterriza el patrón en código.
 | `ipaas/` | iPaaS | Integración síncrona y asíncrona con tres sistemas externos: un ACL por sistema (gateway + modelos + mapeos), una llamada síncrona que espera respuesta y un workflow de EventConductor con reintentos y compensación. Trae simulaciones WireMock (`stubs/`) y una prueba de punta a punta (`e2e.sh`). |
 | `agregacion/` | Agregación de eventos | Los cambios (CDC) de tres tablas de un ERP, el pedido, sus líneas y su pago, se juntan por clave y salen como un único evento de integración cuando están completos; si algo cambia después, sale otro. |
 | `pedidos/` | De unas tablas ajenas a un proceso | El pedido de `agregacion` arranca un `workflow` que hace un caso de uso por cada línea (`forEach`), con los campos de la línea. El rol dice quién más puede hacerlo. |
+| `relevo/` | Relevo de un sistema que ya existe | Los clientes y los pedidos de un ERP se copian aquí y nadie los cambia (`KeepAggregate`) hasta que cada parte pasa a llevarse aquí. Con comparación, cambio de manos y vuelta atrás. |
 | `traduccion/` | Traducción de lo que llega | Filas de tablas ajenas y mensajes de un topic convertidos a los modelos de aquí antes de llegar a un caso de uso o a un read model, con inbox (una sola vez) y orden por número (`CONSECUTIVE`). |
 
 ## Cómo explorarlos

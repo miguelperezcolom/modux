@@ -599,6 +599,9 @@ export function eventstormingScene(
           arrow: true,
         });
       }
+      if (action.type === 'KeepAggregate' && action.aggregateId && b.nodes.has(action.aggregateId)) {
+        addEdge(b, { id: `es-copies:${id}->${action.aggregateId}`, sourceId: id, targetId: action.aggregateId, kind: 'es-invoke', color: '#7e22ce', arrow: true });
+      }
       if (action.type === 'UpdateProjection' && action.projectionId) {
         const projection = (model.projections ?? []).find((p) => p.id === action.projectionId);
         if (projection) {
