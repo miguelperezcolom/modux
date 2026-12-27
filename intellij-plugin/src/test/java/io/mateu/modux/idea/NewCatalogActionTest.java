@@ -36,4 +36,20 @@ public class NewCatalogActionTest extends TestCase {
         assertTrue(pom.contains("<artifactId>modux-maven-plugin</artifactId>"));
         assertTrue(pom.contains("<version>0.7.0</version>"));
     }
+
+    public void testReviewedCoordinatesAndOptionalFormatting() {
+        var slug = ModuxActionSupport.slug("Trip Planner");
+        var pom = NewCatalogAction.starterPom(slug, "0.7.0", "org.example.travel");
+        var yaml = NewCatalogAction.projectYaml(slug, "Trip Planner", "org.example.trips");
+        assertTrue(pom.contains("<groupId>org.example.travel</groupId>"));
+        assertTrue(pom.contains("<artifactId>trip-planner</artifactId>"));
+        assertTrue(yaml.contains("id: \"trip-planner\""));
+        assertTrue(yaml.contains("name: \"Trip Planner\""));
+        assertTrue(yaml.contains("packageName: org.example.trips"));
+        assertFalse(StarterDialog.validPackage("org.class.travel"));
+        assertFalse(StarterDialog.validPackage("org..test"));
+        assertFalse(StarterDialog.validGroup("a</groupId>"));
+        assertEquals(7L, NewCatalogAction.formatterOptions().lines().distinct().count());
+        assertTrue(NewCatalogAction.formatterOptions().contains("--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"));
+    }
 }
