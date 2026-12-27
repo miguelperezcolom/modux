@@ -66,7 +66,7 @@ class BatonIsolationTest {
                 - {id: visitors, name: Visitors, sourceReadModelIds: [history]}
                 aiAgents:
                 - {id: first, name: Finder, allowedUseCaseIds: [find, private, legacy, mixed, closed], ragIds: [visitors]}
-                - {id: second, name: Planner, allowedUseCaseIds: [list]}
+                - {id: second, name: Assistant, allowedUseCaseIds: [list]}
                 identityProviders:
                 - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
                 uiAdapters:
@@ -75,10 +75,15 @@ class BatonIsolationTest {
         repository.loadFrom(model.toString());
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
         var catalogue = output.resolve("baton/catalogue");
+        assertThat(catalogue.resolve("agent-assistant.yaml")).doesNotExist();
+        var assistant = new YAMLMapper().readTree(catalogue.resolve("agent-modux-assistant.yaml").toFile());
+        assertThat(assistant.required("id").asText()).isEqualTo("modux-assistant");
+        assertThat(assistant.required("llm").asText()).isEqualTo("default-llm");
+        assertThat(assistant.required("mcp").get(0).asText()).isEqualTo("mcp-booking-for-assistant");
         var finder = Files.readString(catalogue.resolve("api-booking-for-finder.yaml"));
         assertThat(finder).contains("find_room", "x-modux-intent", "/v2/", "DESK")
                 .doesNotContain("privateEmail", "find_guest", "find_arrival", "find_nothing", "list_rooms", "old_tool", "Guest");
-        assertThat(Files.readString(catalogue.resolve("api-booking-for-planner.yaml")))
+        assertThat(Files.readString(catalogue.resolve("api-booking-for-assistant.yaml")))
                 .contains("list_rooms").doesNotContain("find_room", "privateEmail");
         var agent = new YAMLMapper().readTree(catalogue.resolve("agent-finder.yaml").toFile());
         assertThat(agent.required("rag").size()).isZero();
@@ -95,9 +100,9 @@ class BatonIsolationTest {
         Files.writeString(model, Files.readString(model).replace("allowedUseCaseIds: [list]", "allowedUseCaseIds: []"));
         repository.loadFrom(model.toString());
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
-        assertThat(catalogue.resolve("api-booking-for-planner.yaml")).doesNotExist();
-        assertThat(catalogue.resolve("mcp-booking-for-planner.yaml")).doesNotExist();
-        var planner = new YAMLMapper().readTree(catalogue.resolve("agent-planner.yaml").toFile());
+        assertThat(catalogue.resolve("api-booking-for-assistant.yaml")).doesNotExist();
+        assertThat(catalogue.resolve("mcp-booking-for-assistant.yaml")).doesNotExist();
+        var planner = new YAMLMapper().readTree(catalogue.resolve("agent-modux-assistant.yaml").toFile());
         for (var list : new String[] {"mcp", "rag", "peers"}) assertThat(planner.required(list).isArray() && planner.required(list).isEmpty()).isTrue();
         assertThat(catalogue.resolve("api-booking-for-finder.yaml")).exists();
     }

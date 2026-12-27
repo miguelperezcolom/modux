@@ -96,7 +96,12 @@ public final class BatonCatalogue {
     }
 
     public static String agentId(String agentName) {
-        return slug(agentName);
+        var id = slug(agentName);
+        return "assistant".equals(id) ? "modux-assistant" : id;
+    }
+
+    public static String resourceId(String name) {
+        return slug(name);
     }
 
     public static Map<String, Object> api(String service, String baseUrl, List<Tool> tools,
@@ -128,7 +133,7 @@ public final class BatonCatalogue {
         entry.put("kind", "agent");
         entry.put("id", agentId(agent.name()));
         entry.put("name", agent.name());
-        entry.put("llm", agent.llm() != null && !agent.llm().isBlank() ? agent.llm() : "default");
+        entry.put("llm", agent.llm() != null && !agent.llm().isBlank() ? agent.llm() : "default-llm");
         entry.put("mcp", apiIds);
         entry.put("rag", ragIds);
         entry.put("peers", peerIds);

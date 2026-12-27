@@ -8221,7 +8221,7 @@ public class GenerateCodeUseCase {
             var names = new java.util.HashSet<String>();
             for (var service : services) {
                 var tools = new java.util.ArrayList<BatonCatalogue.Tool>();
-                var offer = serviceName(service) + "-for-" + owner;
+                var offer = serviceName(service) + "-for-" + BatonCatalogue.resourceId(agent.name());
                 for (var bc : deployedUnits(service)) {
                     for (var id : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
                         if (!requested.contains(id)) continue;
@@ -8284,7 +8284,7 @@ public class GenerateCodeUseCase {
                         io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReadModelEntity.class)
                         .filter(r -> inProject(r.projectId(), project)).orElse(null), models);
                 sources.add(Map.of("agentId", owner, "ragId", id, "classification", classification));
-                if (classification == BatonPolicy.Classification.NONE) ragIds.add(BatonCatalogue.agentId(rag.name()));
+                if (classification == BatonPolicy.Classification.NONE) ragIds.add(BatonCatalogue.resourceId(rag.name()));
             }
             var peers = agents.stream().filter(p -> agent.delegateAgentIds() != null && agent.delegateAgentIds().contains(p.id()))
                     .map(p -> BatonCatalogue.agentId(p.name())).toList();
@@ -8312,8 +8312,11 @@ public class GenerateCodeUseCase {
                 - `agent-<name>.yaml`: the model's agents. One with an output model has an `outputSchema` and is
                   published to EventConductor: a workflow step it does runs as an `AGENT` step.
 
-                Agents run on the `llm` they name (`default` unless the model says otherwise): define that entry
+                Agents run on the `llm` they name (`default-llm` unless the model says otherwise): define that entry
                 in Baton (a model is the platform's choice, and its key never lives in a repository).
+
+                The seeded assistant belongs to the console. An agent called Assistant is published
+                as modux-assistant. Verify ownership and model ids against your deployment before rollout.
 
                 Point Baton's GitOps at catalogue/ (`BATON_GITOPS_ENABLED=true`, directory source).
                 """), "workflow-definition-json.ftl", "baton/README.md");

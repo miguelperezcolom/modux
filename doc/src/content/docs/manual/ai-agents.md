@@ -139,7 +139,7 @@ model has agents, generation writes Baton's catalogue entries (its GitOps format
 - **`mcp-<service>-for-<agent>.yaml`** points at the matching Baton api-mcp endpoint.
 - **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the MCP servers of
   the services whose use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
-  `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
+  `llm` (`default-llm` unless the agent names one: define that entry in Baton, keys never live in the
   repo). An agent with an **`outputModelId`** gets an `outputSchema` from that model — that is what
   publishes it to EventConductor.
 
@@ -157,6 +157,16 @@ aiAgents:
   name: Finder
   allowedUseCaseIds: [find-room]
 ```
+
+### Matching a seeded Baton deployment
+
+Baton seeds a console-owned `assistant` and a model called `default-llm`. Modux publishes
+Assistant as `modux-assistant`, including workflow and peer references. API and MCP ids
+keep their existing service and agent slugs. A second agent resolving to the same id
+stops generation. Review references and retire previously managed entries on upgrade.
+Leave console-owned entries alone. Explicit `llm` values are preserved. For a custom
+seed or an empty deployment, provision the chosen model and check GitOps for skipped
+or failed entries before activating the workflow.
 
 ### Reviewing the offer before publishing
 
