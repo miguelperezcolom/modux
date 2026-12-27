@@ -81,6 +81,48 @@ class ChangesTest {
     }
 
     @Test
+    void losingOneEmissionRequiresReviewEvenIfTheEventAndItsTopicStillExist() throws Exception {
+        var before = CATALOG.replace("\"aggregates\":[]", """
+                "aggregates":[{"name":"Order","commands":[{"name":"Sell","emits":["Sold"]},
+                                                           {"name":"Resell","emits":["Sold"]}]}]""");
+        catalog(before);
+        changes().release("1.0");
+        catalog(before.replace("\"Sell\",\"emits\":[\"Sold\"]", "\"Sell\",\"emits\":[]"));
+
+        var pending = changes().pending();
+        assertEquals(List.of("event Sold: aggregate Order command Sell no longer emits it"),
+                pending.stream().map(Changes.Item::key).toList());
+        assertEquals(List.of("Billing (Team B)"), pending.getFirst().affects());
+        assertThrows(IllegalStateException.class, () -> changes().release("2.0"));
+
+        var record = changes().record("replace-sale-notification");
+        Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: Billing uses a separate feed")
+                .replace("approvedBy: []", "approvedBy: [Team B]"));
+        changes().release("2.0");
+        assertEquals(List.of(), changes().items());
+    }
+
+    @Test
+    void changingAGuardAgainInvalidatesTheEarlierApproval() throws Exception {
+        var before = CATALOG.replace("\"aggregates\":[]", """
+                "aggregates":[{"name":"Order","lifecycle":{"states":["Open","Paid"],"transitions":[
+                  {"command":"Pay","from":"Open","to":"Paid","guard":"amount > 0"}]}}]""");
+        catalog(before);
+        changes().release("1.0");
+        catalog(before.replace("amount > 0", "amount > 1"));
+        assertEquals(1, changes().pending().size());
+        var record = changes().record("minimum-amount");
+        Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: Minimum payment is one unit")
+                .replace("approvedBy: []", "approvedBy: [Team A]"));
+        assertEquals(List.of(), changes().pending());
+
+        catalog(before.replace("amount > 0", "amount > 2"));
+        assertEquals(List.of("aggregate Order: command Pay from Open changed from [Paid when amount > 0] to [Paid when amount > 2]"),
+                changes().pending().stream().map(Changes.Item::key).toList());
+        assertThrows(IllegalStateException.class, () -> changes().release("2.0"));
+    }
+
+    @Test
     void aNameCannotLeaveItsFolder() {
         assertThrows(IllegalArgumentException.class, () -> changes().release("../x"));
         assertThrows(IllegalArgumentException.class, () -> changes().record("a/b"));

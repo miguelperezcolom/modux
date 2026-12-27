@@ -69,6 +69,26 @@ pull request's.
 *Affects* lists the services and workflows of the model that use what changes, with the owner of each
 service. Consumers the model does not know are not there: a `—` is not a promise that nobody uses it.
 
+### Command behavior
+
+A command can stop emitting an event while another command keeps the same topic alive. This
+counts as a breaking change. The report names the command and uses the event to find affected
+consumers. The check compares the list of possible emissions in each catalog. It cannot detect
+changes to the conditions under which a particular event is emitted.
+
+For a fixed lifecycle, the report also compares the state field, initial state and transitions.
+Changing a destination, removing a transition or changing its guard requires review. The first
+matching guard wins, so the order matters within one command and source state. Reordering
+unrelated transitions or editing their descriptions has no effect.
+
+The first transition on an existing command restricts its allowed source states. That requires
+review. Adding another source state to a command already limited to specific states is reported
+as safe. Guards are compared as text after trimming outer whitespace. Even an equivalent rewrite
+can require review. The check covers transitions in the catalog and cannot compare live code table
+rows. Review data migration and recovery plans before approving a lifecycle change.
+
+### Baseline
+
 The release is `docs/catalog.baseline.json` in the generated system. Without that file, the
 `docs/catalog.json` of the latest git tag is used. If you don't commit the generated system, keep that
 file yourself.
