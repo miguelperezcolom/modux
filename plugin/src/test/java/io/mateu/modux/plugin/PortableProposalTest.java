@@ -64,6 +64,8 @@ class PortableProposalTest {
         stale("contract or intent");
         Files.writeString(manifest, MODEL.replace("string", "integer"));
         stale("contract or intent");
+        Files.writeString(manifest, MODEL.replace("\"type\":\"string\"", "\"type\":\"string\",\"classification\":\"PII\""));
+        stale("contract or intent");
         Files.writeString(manifest, MODEL.replace("8080", "8000"));
         stale("service model");
         Files.writeString(manifest, MODEL.replace("true", "false"));

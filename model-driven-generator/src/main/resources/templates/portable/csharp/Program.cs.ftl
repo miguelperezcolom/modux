@@ -9,6 +9,11 @@ builder.Services.ConfigureHttpJsonOptions(options => {
     options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
 var app = builder.Build();
+app.Use(async (context, next) =>
+{
+    context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 <#list ops as operation>
 
 app.MapPost("${operation.route}", IResult (${operation.name}Request request) =>
@@ -49,6 +54,10 @@ var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "${port}");
 app.Run($"http://127.0.0.1:{port}");
 
 <#list ops as operation>
-public record ${operation.name}Request(<@recordFields fields=operation.inputs/>);
-public sealed record ${operation.name}Response(<@recordFields fields=operation.outputs/>);
+public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {
+    public override string ToString() => GetType().Name + "[redacted]";
+}
+public sealed record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {
+    public override string ToString() => GetType().Name + "[redacted]";
+}
 </#list>

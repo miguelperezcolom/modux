@@ -10,6 +10,17 @@ import { handle as handle${op.name} } from "./${slug?json_string}-custom/${profi
 </#list>
 
 const app = Fastify({ ajv: { customOptions: { coerceTypes: false, removeAdditional: false } } });
+app.addHook("onRequest", async (_request, reply) => {
+  reply.header("Cache-Control", "no-store");
+});
+app.setErrorHandler((error, _request, reply) => {
+  // Do not reflect parser input, rejected values or custom exception messages.
+  if (error instanceof Error && "statusCode" in error && typeof error.statusCode === "number"
+      && error.statusCode >= 400 && error.statusCode < 500) {
+    return reply.code(error.statusCode).send({ detail: "Invalid request" });
+  }
+  return reply.code(500).send({ detail: "Internal error" });
+});
 const types = {
   // Ajv uses Unicode mode. ECMAScript whitespace omits NEXT LINE and includes the byte order mark.
   string: { type: "string", pattern: /\P{White_Space}/u.source },

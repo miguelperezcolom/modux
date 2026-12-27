@@ -88,9 +88,13 @@ def exercise(profile, service, implemented):
         try:
             with urlopen(request, timeout=5) as response:
                 actual, body = response.status, response.read()
+                assert response.headers.get("Cache-Control") == "no-store", profile
         except HTTPError as error:
             actual, body = error.code, error.read()
+            assert error.headers.get("Cache-Control") == "no-store", profile
         response_spec = operation["responses"][str(actual)]
+        header = response_spec["headers"]["Cache-Control"]
+        assert header["required"] and header["schema"]["const"] == "no-store"
         if actual == 200 and not matches(json.loads(body), response_spec):
             raise AssertionError(("OpenAPI response mismatch", profile, route, body))
         if actual != status or (expected is not None and json.loads(body) != expected):

@@ -41,6 +41,7 @@ export default defineConfig({
 						{ label: 'Functional Analysis & Requirements', slug: 'manual/functional-analysis' },
 						{ label: 'Services', slug: 'manual/services' },
 						{ label: 'Portable Runtime Parity', slug: 'manual/portable-runtime-parity' },
+						{ label: 'Protect Portable HTTP Data', slug: 'manual/portable-data-protection' },
 						{ label: 'Bounded Contexts & Modules', slug: 'manual/modules' },
 						{ label: 'Flows', slug: 'manual/flows' },
 						{ label: 'Aggregates', slug: 'manual/aggregates' },

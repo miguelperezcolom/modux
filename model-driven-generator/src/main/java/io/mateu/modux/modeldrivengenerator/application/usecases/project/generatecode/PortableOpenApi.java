@@ -41,6 +41,9 @@ final class PortableOpenApi {
                 responses.putObject("500").put("description", "Invalid custom response");
                 responses.putObject("501").put("description", "Custom implementation pending");
             }
+            responses.forEach(response -> ((ObjectNode) response).putObject("headers")
+                    .putObject("Cache-Control").put("required", true)
+                    .putObject("schema").put("type", "string").put("const", "no-store"));
         }
         return document.toPrettyString();
     }
@@ -54,6 +57,8 @@ final class PortableOpenApi {
             var name = field.required("name").asText();
             if (field.required("required").asBoolean()) required.add(name);
             var property = properties.putObject(name);
+            String classification = field.required("classification").asText();
+            if (!"NONE".equals(classification)) property.put("x-modux-classification", classification);
             switch (field.required("type").asText()) {
                 case "string" -> {
                     property.put("type", "string");

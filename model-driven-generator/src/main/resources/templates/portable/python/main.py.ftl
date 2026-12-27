@@ -19,6 +19,13 @@ NonBlank = Annotated[str, Field(strict=True, pattern=r"\S")]
 Int32 = Annotated[int, Field(strict=True, ge=-2147483648, le=2147483647)]
 
 
+@app.middleware("http")
+async def prevent_storage(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.exception_handler(RequestValidationError)
 async def invalid_request(request: Request, error: RequestValidationError):
     return JSONResponse(status_code=400, content={"detail": "Invalid request"})

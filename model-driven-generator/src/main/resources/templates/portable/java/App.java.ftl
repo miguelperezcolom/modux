@@ -48,7 +48,7 @@ public class App {
 
     private static <#if quarkus>Response<#else>HttpResponse<?></#if> invalidCustomResponse() {
         var error = java.util.Map.of("detail", "Invalid custom response");
-        return <#if quarkus>Response.status(500).entity(error).build()<#else>HttpResponse.serverError(error)</#if>;
+        return <#if quarkus>Response.status(500).entity(error).header("Cache-Control", "no-store").build()<#else>HttpResponse.serverError(error).header("Cache-Control", "no-store")</#if>;
     }
 
     // Check wire types before binding. In particular, "1" and 1 are different inputs.
@@ -62,10 +62,14 @@ public class App {
     }
 <#list ops as operation>
 
-    public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {}
+    public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {
+        @Override public String toString() { return getClass().getSimpleName() + "[redacted]"; }
+    }
     // A required string may be empty. Micronaut's default excludes empty values.
     @JsonInclude(JsonInclude.Include.ALWAYS)
-    public record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {}
+    public record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {
+        @Override public String toString() { return getClass().getSimpleName() + "[redacted]"; }
+    }
 
 <#if quarkus>
     @POST
@@ -88,7 +92,7 @@ public class App {
 </#if>
 </#list>
         ) {
-            return <#if quarkus>Response.status(400).build()<#else>HttpResponse.badRequest()</#if>;
+            return <#if quarkus>Response.status(400).header("Cache-Control", "no-store").build()<#else>HttpResponse.badRequest().header("Cache-Control", "no-store")</#if>;
         }
         var request = new ${operation.name}Request(<#list operation.inputs as field>json.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
 <#if operation.custom>
@@ -98,7 +102,7 @@ public class App {
         } catch (RuntimeException failure) {
             return invalidCustomResponse();
         }
-        if (response == null) return <#if quarkus>Response.status(501).build()<#else>HttpResponse.status(HttpStatus.NOT_IMPLEMENTED)</#if>;
+        if (response == null) return <#if quarkus>Response.status(501).header("Cache-Control", "no-store").build()<#else>HttpResponse.status(HttpStatus.NOT_IMPLEMENTED).header("Cache-Control", "no-store")</#if>;
 <#list operation.outputs as field>
 <#if field.type == "string">
         if (response.${field.name}() == null) return invalidCustomResponse();
@@ -107,7 +111,7 @@ public class App {
 <#else>
         var response = new ${operation.name}Response(<#list operation.outputs as field><#list operation.bindings as binding><#if binding.target == field.name><#if binding.template>"${jstr(binding.prefix)}" + request.${binding.source}() + "${jstr(binding.suffix)}"<#else>request.${binding.source}()</#if></#if></#list><#sep>, </#sep></#list>);
 </#if>
-        return <#if quarkus>Response.ok(response).build()<#else>HttpResponse.ok(response)</#if>;
+        return <#if quarkus>Response.ok(response).header("Cache-Control", "no-store").build()<#else>HttpResponse.ok(response).header("Cache-Control", "no-store")</#if>;
     }
 </#list>
 }
