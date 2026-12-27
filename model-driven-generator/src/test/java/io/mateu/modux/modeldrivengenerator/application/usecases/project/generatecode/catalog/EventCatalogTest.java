@@ -44,6 +44,21 @@ class EventCatalogTest {
     }
 
     @Test
+    void matchConsumerSchemasByTopicAndEventTogether() {
+        var wire = new EventCatalog.WireEvent("crs.reserva-anulada", "ReservaAnulada");
+        var schema = Map.<String, Object>of("type", "record", "name", "ReservaAnulada", "fields", List.of());
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        var inventory = new EventCatalog.Inventory("demo", List.of(), List.of(),
+                List.of(new EventCatalog.Consumed("reader", "subscription", "Cancel", wire.topic(), wire.name(), null)));
+        for (var key : List.of(wire, new EventCatalog.WireEvent("other", wire.name()),
+                new EventCatalog.WireEvent(wire.topic(), "Other"))) {
+            var api = EventCatalog.asyncApi(inventory, "reader", id -> null, Map.of(key, schema));
+            var message = mapper.valueToTree(api).at("/components/messages/ReservaAnulada");
+            assertThat(message.has("schemaFormat")).isEqualTo(key.equals(wire));
+        }
+    }
+
+    @Test
     void theCatalogueSaysWhoPublishesAndWhoConsumesEachTopic() {
         var md = EventCatalog.markdown(INVENTORY);
 

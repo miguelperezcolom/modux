@@ -53,6 +53,8 @@ export function projectOrchestration(store: ModelStore): Partial<ModuxModel> {
         handoffWorkflowId: str(s.handoffWorkflowId),
         roleId: str(s.roleId),
         deadline: str(s.deadline),
+        timeoutStepId: str(s.timeoutStepId),
+        escalationRoleId: str(s.escalationRoleId),
         compensationUseCaseId: str(s.compensationUseCaseId),
         formPageId: str(s.formPageId),
         agentId: str(s.agentId),

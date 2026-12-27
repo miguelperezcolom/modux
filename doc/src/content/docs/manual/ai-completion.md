@@ -29,10 +29,32 @@ scaffold to the configured local command. It writes the response as plain text i
 or run by the goal. The goal skips existing proposals and hooks whose bytes differ from the
 pristine scaffold. It uses no filenames supplied by the AI.
 
-Review the proposal against the current model, copy the approved code into the matching
+Each new proposal gets a companion `{Operation}.json` with its creation time, service, profile,
+operation, intended hook path and SHA-256 fingerprints of the generated service model, operation
+(including intent), scaffold and proposed text. The record contains no command arguments or source
+text. JSON object key order is ignored. Array order and source bytes matter. The record helps
+detect changes. It does not certify authorship, approval or correctness.
+
+After regenerating from the current model, check the proposals in CI with
+
+```bash
+mvn modux:generate
+mvn modux:ai-complete -Dmodux.ai.checkProposals=true
+```
+
+This second command requires at least one generated portable service and checks existing proposal pairs for each active profile. It invokes
+no AI or build commands. A stale, edited, incomplete, unrecognized or orphaned pair fails the
+check. A legacy text file without a companion record needs manual review. An untouched hook
+without a proposal is allowed. Inactive profiles are checked when selected again. The comparison
+uses the generated manifest, so changing only the YAML requires regeneration first. Even a change
+to another operation in the same service prompts review.
+
+Ordinary completion reports stale proposals and leaves both files alone. If the model or hook
+changes while the local command runs, completion discards that answer. Review the proposal
+against the current model, copy the approved code into the matching
 `{service}-custom` hook, build and run the HTTP contract tests. Commit the reviewed hook as
 developer-owned source. If the signature changes later, reconcile it manually against the
-new scaffold. Archive or remove an old proposal before asking for a replacement.
+new scaffold. Archive or remove both proposal files after review and before asking for a replacement.
 
 ## Writing intents that work
 

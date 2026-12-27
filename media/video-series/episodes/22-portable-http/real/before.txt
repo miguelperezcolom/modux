@@ -1,0 +1,6 @@
+POST /v1/format  {"label": "Coffee", "count": 2, "active": true}
+200  {"title":"Item: Coffee!","total":2,"enabled":true}
+POST /v1/greet  {"name": "\u00a0"}
+400  {"detail":"Invalid request"}
+POST /v1/greet  {"name": "Ana"}
+501  {"detail":"Implementation pending"}

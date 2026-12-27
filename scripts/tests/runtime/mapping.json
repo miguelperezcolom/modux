@@ -1,0 +1,21 @@
+{
+  "DEV": {
+    "format": "compose",
+    "project": "demo",
+    "source": "compose",
+    "services": {
+      "sales-api": {"serviceId": "sales"},
+      "worker": {"serviceId": "jobs"},
+      "billing": {"serviceId": "billing"}
+    }
+  },
+  "PROD": {
+    "format": "kubernetes",
+    "namespace": "shop",
+    "label": "app.kubernetes.io/name",
+    "source": "delivery",
+    "services": {
+      "sales-api": {"serviceId": "sales", "container": "server", "desired": "1.3"}
+    }
+  }
+}

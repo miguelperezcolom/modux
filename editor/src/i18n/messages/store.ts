@@ -88,6 +88,7 @@ export const en = {
   'store.apply.unsupportedCommand': 'Unsupported command: {kind}',
 
   'store.workflow.unboundedLoop': 'Infinite loop: the cycle {cycle} has no conditioned exit. A loop is only valid if at least one branch leaving the cycle is guarded by the condition of an EXCLUSIVE split.',
+  'store.workflow.timeoutOnly': 'Remove the timeout route before connecting this step normally.',
   'store.workflow.stepDependsOnSelf': 'A step cannot depend on itself',
   'store.workflow.invalidSemantics': 'Invalid semantics for a {type}: {semantics}',
   'store.workflow.branchNotFromSplit': 'That branch does not leave this split: {target}',
@@ -299,6 +300,7 @@ export const es: Record<keyof typeof en, string> = {
   'store.apply.unsupportedCommand': 'Comando no soportado: {kind}',
 
   'store.workflow.unboundedLoop': 'Bucle infinito: el ciclo {cycle} no tiene salida condicionada. Un bucle solo es válido si al menos una rama que sale del ciclo está guardada por la condición de un split EXCLUSIVO.',
+  'store.workflow.timeoutOnly': 'Quita la ruta de vencimiento antes de conectar este paso de forma normal.',
   'store.workflow.stepDependsOnSelf': 'Un paso no puede depender de sí mismo',
   'store.workflow.invalidSemantics': 'Semántica inválida para un {type}: {semantics}',
   'store.workflow.branchNotFromSplit': 'Esa rama no sale de este split: {target}',

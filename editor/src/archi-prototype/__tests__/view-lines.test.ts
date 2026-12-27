@@ -1,3 +1,4 @@
+import { expiryOptions } from '../workflow-step-panel.js';
 import { describe, expect, it } from 'vitest';
 import type { ModuxCommand } from '../../commands.js';
 import type { ModuxModel } from '../../model.js';
@@ -335,4 +336,32 @@ describe('who uses what, seen from outside', () => {
     const end = (id: string) => catalogEntries(m).find((e) => e.id === id)!;
     expect(viewConnections(m, end('buyer'), end('web'), () => {}).map((c) => c.id)).not.toContain('uses');
   });
+});
+
+it('reserves an expiry route, protects it from ordinary links and lets the user remove it independently', () => {
+  const store = shop();
+  store.put('workflows', { id: 'loan', name: 'Loan', steps: [
+    { id: 'before' },
+    { id: 'review', deadline: 'PT4H', timeoutStepId: 'expired', dependsOnStepIds: ['before'] },
+    { id: 'approved', dependsOnStepIds: ['review'] },
+    { id: 'expired' },
+    { id: 'other', timeoutStepId: 'taken' },
+    { id: 'taken' },
+    { id: 'branch' },
+  ] });
+  store.put('workflowGateways', { id: 'gate', type: 'SPLIT', targetIds: ['branch'] });
+  const model = project(store);
+  const workflow = model.workflows![0];
+  expect(expiryOptions(model, workflow, workflow.steps[1]).map(s => s.id)).toEqual(['expired', 'other']);
+  const line = between(model, 'review', 'expired')[0];
+  expect(line.label).toContain('PT4H');
+  expect(() => apply(store, {
+    kind: 'add-workflow-dependency', workflowId: 'loan', id: 'expired', dependsOnStepId: 'review',
+  })).toThrow(t('store.workflow.timeoutOnly'));
+  lineRemoval(model, line.id)!.forEach(c => apply(store, c));
+  expect(between(project(store), 'review', 'expired')).toHaveLength(0);
+  expect(between(project(store), 'review', 'approved')).toHaveLength(1);
+  expect(project(store).workflows![0].steps[1].deadline).toBe('PT4H');
+  apply(store, { kind: 'remove-workflow-step', workflowId: 'loan', id: 'taken' });
+  expect(project(store).workflows![0].steps.find(s => s.id === 'other')?.timeoutStepId).toBeUndefined();
 });

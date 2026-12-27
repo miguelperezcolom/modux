@@ -32,6 +32,9 @@ import io.micronaut.runtime.Micronaut;
 @Controller
 </#if>
 public class App {
+    // String.isBlank() omits non-breaking spaces and NEXT LINE. Match Unicode White_Space.
+    private static final java.util.regex.Pattern NON_BLANK = java.util.regex.Pattern.compile("\\P{IsWhite_Space}");
+
     private static final ObjectReader JSON = JsonMapper.builder()
             .enable(DeserializationFeature.FAIL_ON_TRAILING_TOKENS)
             .enable(DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
@@ -77,7 +80,7 @@ public class App {
 <#list operation.inputs as field>
 <#assign value = 'json.path("' + jstr(field.name) + '")'>
 <#if field.type == "string">
-                || !${value}.isTextual() || ${value}.textValue().isBlank()
+                || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()
 <#elseif field.type == "integer">
                 || !${value}.isIntegralNumber() || !${value}.canConvertToInt()
 <#else>

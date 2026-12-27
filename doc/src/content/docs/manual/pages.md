@@ -170,9 +170,16 @@ Data-bound components wire to the model when you connect them in the designer:
   `OnLoadTrigger` so data loads on open. The query service is injected as an
   `ObjectProvider`: the app boots (and the listing says what is missing) while your
   implementation is still absent from the custom module.
-- A **use case** assigned to a **button** (or FAB) gives it an action; assigned to a
-  **form**, it adds a *Guardar* button. Either way the page becomes a Mateu
-  `ActionHandler`: the click builds the use case's command from the page's form fields
+- On a **button** or **floating action button** (FAB), set `label` to a short action
+  such as *Approve order*. With an empty or missing label, a wired button uses the
+  use case's title, then its name split into words (`approveOrder` becomes *Approve Order*).
+  Floating buttons grow with their caption up to the width of the page. Vaadin keeps it on
+  one line and cuts what does not fit with an ellipsis (assistive technology still gets it
+  whole), so keep captions to a few words. If you already maintain
+  an external Mateu layout, edit the caption there too. Regeneration preserves that file.
+- A **use case** assigned to a **button** or **FAB** gives it an action.
+  Assigning a use case to a **form** adds a *Save* button. Either way the page becomes
+  a Mateu `ActionHandler`. A click builds the command from the page's form fields
   and calls the generated use case; the toast says what it answered. With a **mapping** on the node
   (drop one from the catalog onto the button or the form), its rules decide which form
   field feeds each command field — the viewmodel and the use case's input model no
