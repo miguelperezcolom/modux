@@ -457,3 +457,25 @@ a pure *scene* from a projection of the model and emits commands; the host appli
 them — the IntelliJ plugin on the files, the web host through the REST API. The canvas
 engine is semantics-free — each view is a pure *model → scene* adapter, so new diagram
 kinds are small additions.
+
+## Compare a diagram across revisions
+
+In an IntelliJ free-form view, select **Compare diagram**. Save a snapshot with a unique
+name such as `v1.0` before making changes. The editor records the view as currently drawn,
+including unsaved edits. Commit the snapshot with the baseline revision to share it.
+Reopen the comparison after editing and select the snapshot to review.
+
+- **Before** uses the saved boxes. **After** uses the current boxes.
+- **Changes** highlights additions in green, changes in amber and removals in red.
+  The list includes both elements and relationships. A replacement in the same position
+  moves the removed box below the comparison for visibility.
+- Removing a box from a view counts as removal from that view. It need not mean that
+  the element was deleted from the catalog. Moving a box alone does not count as a
+  change. A relationship with a new label appears as a removal and an addition.
+
+Snapshots are JSON files in `.modux/changes/diagrams/<view-path-digest>/`. Their identity
+follows the view file path. They include visible labels, links, positions and digests of
+model records, so review what is visible before sharing them. Keep the same editor locale
+to avoid differences in translated link labels. Comparison uses simplified connectors and
+does not reproduce manual bends. Snapshot names are never reused through the picker.
+This review is independent of [release approval](/manual/change-management/).

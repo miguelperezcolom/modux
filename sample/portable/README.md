@@ -27,9 +27,9 @@ See the [enterprise roadmap](ROADMAP.md) for the full capability inventory and p
 | --- | --- | --- |
 | Service entry point, build files, `.modux/portable.json` and `.modux/scaffolds` | Generator | Rewritten from the model |
 | `demo-custom/{runtime}/` (Axum uses `rust/`) | Developer | Created once, including hooks later completed with AI assistance |
-| `.modux/proposals/{profile}/Greet.txt` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
+| `.modux/proposals/{profile}/Greet.txt` and `Greet.json` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
 
-Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. Review and remove outdated proposals before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
+Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. After regeneration run `mvn modux:ai-complete -Dmodux.ai.checkProposals=true` to detect stale proposals for the active profile without invoking AI. Review and archive the text and provenance together before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
 
 ## Repeat the live checks
 
@@ -40,3 +40,16 @@ python3 verify.py rust-axum csharp-aspnetcore
 ```
 
 With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, regenerates and checks the hook byte for byte. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.
+
+## Portable OpenAPI contract
+
+Each service directory includes a generated `openapi.json` (OpenAPI 3.1). This static file describes
+the public POST operations, closed JSON bodies, required properties, input string constraints, signed
+32-bit integers and response status codes. Only custom operations advertise a possible 501. Treat
+`unreleased` as a development label. The file is independent of the framework's own documentation
+endpoints. Error representations and Unicode whitespace behavior can still vary by framework.
+
+The generator test compares the file byte for byte across profile switches. The live runner checks
+the sample's request acceptance, actual status and successful response bodies against this subset
+alongside the expected business values. It includes both signed integer boundaries and their immediate
+neighbors outside the range. Custom implementations must honor the output schema.
