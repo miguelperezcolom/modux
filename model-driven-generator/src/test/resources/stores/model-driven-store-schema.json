@@ -87,6 +87,9 @@
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
         },
+        "deletion" : {
+          "$ref" : "#/$defs/DeletionEntity"
+        },
         "description" : {
           "type" : "string"
         },
@@ -1465,6 +1468,23 @@
     "DecisionStatus" : {
       "type" : "string",
       "enum" : [ "PROPOSED", "ACCEPTED", "DEPRECATED", "SUPERSEDED" ]
+    },
+    "DeletionEntity" : {
+      "type" : "object",
+      "properties" : {
+        "confirm" : {
+          "type" : "string"
+        },
+        "previewUseCaseId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'previewUseCase' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "title" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
     },
     "DeploymentEntity" : {
       "type" : "object",
@@ -6395,6 +6415,9 @@
         },
         "cacheable" : {
           "type" : "boolean"
+        },
+        "confirm" : {
+          "type" : "string"
         },
         "decisionIds" : {
           "description" : "References to existing 'decision' ids (referential integrity is checked by the linter).",

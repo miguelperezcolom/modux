@@ -585,6 +585,33 @@
       "type" : "string",
       "enum" : [ "PROVIDER_ROLES", "LOCAL_PERMISSIONS" ]
     },
+    "BackupEntity" : {
+      "type" : "object",
+      "properties" : {
+        "bucket" : {
+          "type" : "string"
+        },
+        "checkSchedule" : {
+          "type" : "string"
+        },
+        "endpoint" : {
+          "type" : "string"
+        },
+        "folder" : {
+          "type" : "string"
+        },
+        "keepDays" : {
+          "type" : "integer"
+        },
+        "region" : {
+          "type" : "string"
+        },
+        "schedule" : {
+          "type" : "string"
+        }
+      },
+      "additionalProperties" : false
+    },
     "BddScenarioEntity" : {
       "type" : "object",
       "properties" : {
@@ -3366,6 +3393,9 @@
         "collection" : {
           "type" : "boolean"
         },
+        "computed" : {
+          "type" : "string"
+        },
         "contentTypeId" : {
           "type" : "string",
           "description" : "Reference to an existing 'contentType' id (referential integrity is checked by the linter).",
@@ -3405,6 +3435,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "numbering" : {
+          "$ref" : "#/$defs/NumberingEntity"
         },
         "piiClassification" : {
           "$ref" : "#/$defs/PiiClassification"
@@ -3737,6 +3770,21 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "NumberingEntity" : {
+      "type" : "object",
+      "properties" : {
+        "pattern" : {
+          "type" : "string"
+        },
+        "per" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
+        }
+      },
       "additionalProperties" : false
     },
     "OnTimeout" : {
@@ -4524,6 +4572,9 @@
     "ProjectEnvironmentConfigEntity" : {
       "type" : "object",
       "properties" : {
+        "backup" : {
+          "$ref" : "#/$defs/BackupEntity"
+        },
         "cachePassword" : {
           "type" : "string"
         },
@@ -5342,6 +5393,9 @@
     "ScheduledTriggerEntity" : {
       "type" : "object",
       "properties" : {
+        "after" : {
+          "type" : "string"
+        },
         "allowConcurrentExecution" : {
           "type" : "boolean"
         },
@@ -5378,6 +5432,9 @@
         },
         "name" : {
           "type" : "string"
+        },
+        "perScope" : {
+          "type" : "boolean"
         },
         "projectId" : {
           "type" : "string",
@@ -5432,6 +5489,23 @@
           "type" : "string"
         },
         "label" : {
+          "type" : "string"
+        },
+        "values" : {
+          "$ref" : "#/$defs/ScopeValues"
+        }
+      },
+      "additionalProperties" : false
+    },
+    "ScopeValues" : {
+      "type" : "object",
+      "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "field" : {
           "type" : "string"
         }
       },
@@ -5588,6 +5662,9 @@
         "startupProbe" : {
           "type" : "string"
         },
+        "targetProfile" : {
+          "type" : "string"
+        },
         "urlIds" : {
           "description" : "References to existing 'url' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -5665,6 +5742,11 @@
     "SubscriptionActionEntity" : {
       "type" : "object",
       "properties" : {
+        "aggregateId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'aggregate' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
@@ -5682,6 +5764,12 @@
           "type" : "string",
           "description" : "Reference to an existing 'projection' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "roles" : {
+          "type" : "array",
+          "items" : {
+            "type" : "string"
+          }
         },
         "sagaId" : {
           "type" : "string",
@@ -5701,7 +5789,7 @@
     },
     "SubscriptionActionType" : {
       "type" : "string",
-      "enum" : [ "CallUseCase", "StartSaga", "UpdateProjection", "Custom" ]
+      "enum" : [ "CallUseCase", "StartSaga", "UpdateProjection", "KeepAggregate", "Custom" ]
     },
     "SubscriptionEntity" : {
       "type" : "object",
@@ -6623,7 +6711,7 @@
     },
     "UseCaseStepType" : {
       "type" : "string",
-      "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "CallExternalUseCase", "PublishDomainEvent", "PublishApplicationEvent", "CallUseCase", "CallQueryService", "ApplyModelMapping", "CheckPrecondition", "SetField", "CallDomainService", "If", "ForEach" ]
+      "enum" : [ "Custom", "ReadAggregate", "CallAggregateOperation", "SaveAggregate", "CallGateway", "CallExternalUseCase", "PublishDomainEvent", "PublishApplicationEvent", "CallUseCase", "CallQueryService", "ApplyModelMapping", "CheckPrecondition", "SetField", "RemoveItem", "CallDomainService", "If", "ForEach" ]
     },
     "UserManagement" : {
       "type" : "string",
