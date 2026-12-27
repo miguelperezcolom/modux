@@ -12,8 +12,7 @@ import java.util.Arrays;
 /**
  * Runs the tests of the generated services and writes {@code docs/tests.md}, the same
  * as a page ({@code tests.html}) and a badge for a README ({@code tests-badge.svg}): what they answered,
- * which scenarios of the model hold, and how much code they went through. A failing test does not
- * fail this goal: it is what the report is for.
+ * which scenarios of the model hold, and how much code they went through. By default failures are reported only. Strict mode fails after writing the reports.
  */
 @Mojo(name = "test-report", requiresProject = false)
 public class TestReportMojo extends AbstractMojo {
@@ -23,6 +22,10 @@ public class TestReportMojo extends AbstractMojo {
 
     @Parameter(property = "modux.outputPath")
     private String outputPath;
+
+    /** Require fresh, passing tests in every service and a passing test for every declared scenario. */
+    @Parameter(property = "modux.test.strict", defaultValue = "false")
+    private boolean strict;
 
     /** Only read what the last run left behind. */
     @Parameter(property = "modux.skipTests", defaultValue = "false")
@@ -55,6 +58,10 @@ public class TestReportMojo extends AbstractMojo {
             Files.writeString(docs.resolve("tests-badge.svg"), report.badge());
             markdown.lines().filter(l -> l.startsWith("- **")).forEach(l -> getLog().info("Modux: " + l.substring(2).replace("**", "")));
             getLog().info("Modux: " + docs.resolve("tests.md"));
+            if (strict) {
+                var issues = report.strictIssues(output);
+                if (!issues.isEmpty()) throw new IllegalStateException("Strict test report failed: " + String.join("; ", issues));
+            }
         } catch (Exception e) {
             throw new MojoExecutionException("Test report failed: " + e.getMessage(), e);
         }
