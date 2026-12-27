@@ -1885,6 +1885,8 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventEntity.java");
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-store.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventStore.java");
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-protection.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventProtection.java");
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-appender.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventAppender.java");
 

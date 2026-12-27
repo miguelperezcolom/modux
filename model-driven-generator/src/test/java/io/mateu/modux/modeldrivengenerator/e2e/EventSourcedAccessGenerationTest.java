@@ -46,6 +46,8 @@ class EventSourcedAccessGenerationTest {
                     "CREATE UNIQUE INDEX IF NOT EXISTS ux_vehicle_event_sequence ON vehicle_event (aggregate_id, sequence_number)");
         }
         var appender = flat(read(output, "VehicleEventAppender.java"));
+        assertThat(appender).contains("protection.protect(", "protection::open");
+        assertThat(read(output, "VehicleEventProtection.java")).contains("modux.event-store.mode", "AES/GCM/NoPadding");
         assertThat(appender).contains("sequence == null || sequence != expected", "Invalid Vehicle event sequence");
         assertThat(flat(read(output, "VehicleTest.java"))).contains("new VehicleEventCodec(", "mock(VehicleAccess.class)",
                 "replaysTheSameOrderedPayloadsAcrossRepositoryInstances", "rejectsBrokenHistoryBeforeFoldingOrAppending");
