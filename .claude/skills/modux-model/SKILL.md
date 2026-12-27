@@ -49,6 +49,12 @@ A bounded context is born with a **main module** (`{contextId}-main`), and a ser
 that module. If you add a context by hand, add its main module too, and add the module's id to
 a service's `moduleIds` — otherwise the context exists but nothing deploys it.
 
+A service's optional `targetProfile` applies to every module it deploys. The default is `java-spring-boot`.
+Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI and Fastify profiles cover public scalar HTTP
+operations only. Never change access policy to satisfy a target. Review portable AI proposals
+before manually adopting code into a custom hook. Inspect the deployment with `mvn modux:targets`.
+Keep an explicit target when editing a service, even when it is unavailable in this build.
+
 ### Notes of a workshop
 
 `workshops/{id}.yaml` holds notes in the order things happen: `notes: [{id, kind, text, elementId?}]`, `kind` one of
@@ -394,8 +400,11 @@ created by the first generation, then the user's). `content` keeps saying what i
 drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
 
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
-with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
-it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+with its values. Text scenarios start as pending custom tests. For purely declarative mapping use cases,
+prefer just scalar `when` and `result` with every required input and the actual expected answer. These
+examples regenerate as executable JUnit tests unless a custom test already owns the marker. Never
+remove a developer test automatically. Run `mvn modux:test-report -Dmodux.test.strict=true` after
+generation to require passing scenarios and fresh, complete service test runs. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
 Prefer naming the elements: `given` and `then` are lists of `{eventId | aggregateId | invariantId, values}`
 (one id each; `invariantId` only in `then`: the rule that refuses it), `when` and `result` are values of
 the input and output models. `values`, `when` and `result` are maps of field name to text.

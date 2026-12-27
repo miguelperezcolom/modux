@@ -1,0 +1,70 @@
+<#assign types = {"string":"NonBlank", "integer":"Int32", "bool":"StrictBool"}>
+import os
+from importlib import import_module
+from typing import Annotated
+
+import uvicorn
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from pydantic import Field, StrictBool, StrictStr, TypeAdapter, with_config
+from typing_extensions import TypedDict
+
+<#if protectedApi>
+from modux_access import permit
+
+</#if>
+app = FastAPI()
+NonBlank = Annotated[str, Field(strict=True, pattern=r"\S")]
+Int32 = Annotated[int, Field(strict=True, ge=-2147483648, le=2147483647)]
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, error: RequestValidationError):
+    return JSONResponse(status_code=400, content={"detail": "Invalid request"})
+
+<#list ops as op>
+
+${op.name}Request = TypedDict("${op.name}Request", {
+<#list op.inputs as field>
+    "${field.name}": ${types[field.type]},
+</#list>
+})
+with_config(extra="forbid")(${op.name}Request)
+${op.name}Response = TypedDict("${op.name}Response", {
+<#list op.outputs as field>
+    "${field.name}": <#if field.type == "string">StrictStr<#else>${types[field.type]}</#if>,
+</#list>
+})
+<#if op.custom>
+with_config(extra="forbid")(${op.name}Response)
+validate_${op.name} = TypeAdapter(${op.name}Response).validate_python
+handle_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.${op.name}").handle
+</#if>
+
+
+@app.post("${op.route?j_string}")
+def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http: Request</#if>) -> ${op.name}Response:
+<#if op.access?has_content>
+    permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
+</#if>
+<#if op.custom>
+    try:
+        result = handle_${op.name}(request)
+        if result is not None:
+            return validate_${op.name}(result, strict=True)
+    except Exception:
+        raise HTTPException(status_code=500, detail="Invalid custom response") from None
+    raise HTTPException(status_code=501, detail="Implementation pending")
+<#else>
+    return {
+<#list op.bindings as binding>
+        "${binding.target}": <#if binding.template>"${binding.prefix?j_string}" + request["${binding.source}"] + "${binding.suffix?j_string}"<#else>request["${binding.source}"]</#if>,
+</#list>
+    }
+</#if>
+
+</#list>
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("PORT", "${port?j_string}")))

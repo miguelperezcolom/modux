@@ -63,6 +63,48 @@ Errors stop the build; warnings are printed and the build goes on.
 | `reportOnly` | `modux.validateOnly` | `false` | Report the problems without failing the build |
 | `reportFile` | `modux.report` | — | A file to leave every finding in, as JSON: what **Check** shows in the editor |
 
+## Goal: `targets`
+
+Inspect the project's [service targets](/manual/services/#generation-target) without generating the application.
+The goal uses the same service selection as generation, including the implicit service. It accepts
+`modux.modelPath` and `modux.projectId`. To keep a JSON report, run
+
+```bash
+mvn modux:targets -Dmodux.targets.report=target/modux-targets.json
+```
+
+The report contains `projectId` and a `targets` array. Each entry gives `serviceId`, `moduleIds`,
+`profile`, `defaulted` and `status` (`SUPPORTED`, `EXPERIMENTAL` or `UNKNOWN`).
+Inspection succeeds even for unsupported profiles so you can inventory a planned migration.
+Run `mvn modux:validate` to check profile names and model references. Generation checks operation support.
+
+## Goal: `grpc-check`
+
+Keep each released application's generated `docs/grpc/` directory as an immutable release artifact.
+After generating the candidate in a clean workspace, run this optional release check on two separate
+directories. Both paths are required and both must contain generated `.proto` files.
+
+```bash
+mvn modux:grpc-check -Dmodux.grpc.baseline=releases/v1/docs/grpc -Dmodux.grpc.current=generated/docs/grpc
+```
+
+The same comparison runs directly from a Modux checkout with JDK 21.
+
+```bash
+java plugin/src/main/java/io/mateu/modux/plugin/GrpcCompatibility.java releases/v1/docs/grpc generated/docs/grpc
+```
+
+The gate preserves file names, proto and Java packages, service names, RPC names and signatures,
+message names and every field's name, number, type and cardinality. It permits new contracts,
+RPCs and messages and adding fields at the end. Reordering two model fields changes their wire
+numbers even when both hold the same type. Restore their order or publish a separately versioned
+contract alongside the old one.
+
+This intentionally conservative policy covers the unary proto3 format emitted by Modux.
+The reader rejects unsupported layouts and syntax. Use the normal protobuf build to check
+compilation and test consumer behavior separately. The CLI exits 0 for compatibility, 1 for
+breaking changes and 2 for an unusable comparison. Maven fails for either nonzero outcome.
+
 ## Goal: `generate`
 
 **Default phase:** `generate-sources`
@@ -81,7 +123,7 @@ facts the model carries; the parameters only override them.
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | Where the generated code goes |
 | `packageName` | `modux.packageName` | the project's `packageName` | Root Java package |
 | `sourceOnly` | `modux.sourceOnly` | `false` | Skip the DevOps/IaC artifacts; Maven projects and Java sources only |
-| `skipChecks` | `modux.skipChecks` | `false` | Generate even when the model has errors |
+| `skipChecks` | `modux.skipChecks` | `false` | Skip lint errors. Generation still requires supported service targets and valid file names. |
 
 ```bash
 mvn modux:validate    # check the model
@@ -92,7 +134,9 @@ mvn modux:generate    # check it again, then generate
 
 **Default phase:** none (run explicitly, after `generate`)
 
-Implements the pending hooks of the custom zone — use-case steps, aggregate operations — with
+For experimental profiles, see [review-only proposals](/manual/ai-completion/#portable-proposals).
+
+For Spring Boot, implements the pending hooks of the custom zone — use-case steps, aggregate operations — with
 your local AI command line, from the intent the model wrote on them. It needs no API key, writes
 only under `{service}-custom/src/main/java`, builds the service and retries with the errors (three
 attempts); a service that still does not build is left as it was.
@@ -103,6 +147,7 @@ attempts); a service that still does not build is left as it was.
 |---|---|---|---|
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
+| `checkProposals` | `modux.ai.checkProposals` | `false` | Check portable proposal provenance without invoking the AI or build commands |
 | `aiCommand` | `modux.ai.command` | `claude -p --output-format text` | Reads the prompt on stdin, answers on stdout |
 | `buildCommand` | `modux.ai.build` | `mvn -q compile -DskipTests` | How a service is checked |
 | `timeoutMinutes` | `modux.ai.timeoutMinutes` | `15` | Per AI call |
@@ -138,7 +183,84 @@ record. See [Change Management](/manual/change-management/).
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
 | `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
 | `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
-| `fail` | `modux.changes.fail` | `true` | `false`: only tell |
+| `fail` | `modux.changes.fail` | `true` | Report only when false. Releases always enforce the configured checks. |
+| `strict` | `modux.changes.strict` | `false` | Require migration, deployment, rollback and verification evidence on each approved breaking or data-default change. See [Change Management](/manual/change-management/). |
+
+## Goal: `deployments`
+
+Run `mvn modux:deployments` to compare observed versions with delivery targets.
+The goal reads the model and a JSON snapshot produced by your delivery system.
+It writes `docs/deployments.md` and `docs/deployments.json` under the output directory.
+It requires no prior generation, cluster access or deployment credentials.
+
+| Parameter | Property | Default |
+|---|---|---|
+| `modelPath` | `modux.modelPath` | The repository's model directory |
+| `outputPath` | `modux.outputPath` | Project output path, falling back to `generated` |
+| `snapshot` | `modux.deployments.snapshot` | `changes/deployments.json` inside the model directory or beside a single model file |
+| `check` | `modux.deployments.check` | `false` |
+| `environment` | `modux.deployments.environment` | All environments |
+| `maxAge` | `modux.deployments.maxAge` | No age limit |
+
+For example, the following observation captures a rolling update of Sales in production.
+
+```json
+{
+  "environments": ["DEV", "PROD"],
+  "deployments": [
+    {
+      "serviceId": "sales",
+      "environment": "PROD",
+      "desired": "1.3",
+      "versions": ["1.2", "1.3"],
+      "observedAt": "2026-12-01T10:00:00Z",
+      "source": "delivery"
+    }
+  ]
+}
+```
+
+Include one entry per observed service and environment pair. Use distinct version strings,
+an ISO 8601 observation time with UTC offset, and an optional public source label.
+Leave out `versions` if observation failed. Supply an empty array only when the service
+was confirmed stopped. Both populated and empty arrays require `observedAt`.
+Each environment must appear in the model's deployment settings or the snapshot's
+`environments` array. Labels and version strings match exactly. Duplicate entries,
+undeclared services and invalid snapshots fail the goal.
+
+The matrix includes every modeled service and the union of modeled and snapshot environments.
+A missing default file leaves observations unknown. A missing explicit snapshot fails the goal.
+
+| Status | Meaning |
+|---|---|
+| `UNKNOWN` | No observation |
+| `STOPPED` | No running versions observed |
+| `MIXED` | Multiple versions observed, including a rollout in progress |
+| `RUNNING` | A single observed version without a desired target |
+| `MATCH` | The only observed version equals the desired target |
+| `DRIFT` | The only observed version differs from the desired target |
+
+For CI, run `mvn modux:deployments -Dmodux.deployments.snapshot=delivery.json -Dmodux.deployments.check=true`.
+After writing both reports, the check requires at least one desired version, a match
+for every declared target and no mixed rollout anywhere. Other cells without targets
+are informational. Refresh the snapshot in the delivery pipeline before each check.
+
+To check only production and require recent observations, run
+
+```sh
+mvn modux:deployments -Dmodux.deployments.check=true \
+  -Dmodux.deployments.environment=PROD -Dmodux.deployments.maxAge=PT15M
+```
+
+Both options require `check=true` and can be used independently. The environment
+name must match exactly and contain at least one desired version. Both reports
+still cover all environments. A mixed rollout in DEV will not block a PROD check.
+
+The age limit is a positive ISO-8601 duration. For each desired version in scope,
+the check compares the observation instant to the build machine's clock. An age
+equal to the limit passes. Older or future observations fail even when the version
+matches. The report keeps the observed status and the build log explains the
+failure. Services without a desired version are outside the age policy.
 
 ## Goal: `deploy`
 

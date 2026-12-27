@@ -1,0 +1,6 @@
+PASS java-quarkus: pending, defective and valid custom results
+PASS java-micronaut: pending, defective and valid custom results
+PASS csharp-aspnetcore: pending, defective and valid custom results
+PASS rust-axum: pending, defective and valid custom results
+PASS python-fastapi: pending, defective and valid custom results
+PASS typescript-fastify: pending, defective and valid custom results

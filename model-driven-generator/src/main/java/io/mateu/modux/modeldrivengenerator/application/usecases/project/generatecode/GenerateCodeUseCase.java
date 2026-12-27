@@ -1,11 +1,14 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.WireEvent;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas;
 import com.google.googlejavaformat.java.Formatter;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValueSettingDto;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
@@ -404,18 +407,57 @@ public class GenerateCodeUseCase {
                     + " — " + unsafeNames.get(0).message());
         }
 
+        // Resolve every target before the first write, including the root pom. Direct callers
+        // and source-only builds must never silently get Spring code for a different runtime.
+        var services = effectiveServices(project);
+        ServiceTarget.requireSupported(services);
+
+        var portable = new java.util.LinkedHashMap<String, PortableService>();
+        var slugs = new HashSet<String>();
+        for (var service : services) {
+            var slug = serviceName(service);
+            slugs.add(slug);
+            if (ServiceTarget.of(service).status() == ServiceTarget.Status.EXPERIMENTAL) {
+                portable.put(slug, PortableService.plan(store, service, slug, deployedUnits(service)));
+            } else {
+                PortableService.rejectPortableAccess(store, deployedUnits(service));
+            }
+        }
+        if (!portable.isEmpty()) {
+            if (slugs.size() != services.size()) throw new IllegalArgumentException("Duplicate service directory");
+            if (generationScope != null) throw new IllegalArgumentException("Portable targets require a whole-project generation");
+            if (repository.findAllOfType(UiShellEntity.class).stream().anyMatch(shell -> inProject(shell.projectId(), project))) {
+                throw new IllegalArgumentException("Portable targets do not support UI shells");
+            }
+            if (services.size() != portable.size() && !command.sourceOnly()) {
+                throw new IllegalArgumentException("Mixed Spring and portable projects require -Dmodux.sourceOnly=true");
+            }
+        }
+
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
         currentManifest.clear();
 
+        if (!portable.isEmpty()) {
+            catalogApp = false;
+            var descriptions = new ArrayList<Map<String, Object>>();
+            for (var service : services) {
+                var plan = portable.get(serviceName(service));
+                if (plan != null) descriptions.add(generatePortable(plan));
+                else generateService(project, service, true);
+            }
+            var data = Map.<String, Object>of("services", descriptions);
+            createFile(project.outputPath(), data, "portable/readme.ftl", "README.md");
+            createFile(project.outputPath(), data, "portable/ignore.ftl", ".gitignore");
+            reportOrphanedGeneratedFiles();
+            saveManifest();
+            return;
+        }
+
         if (project.gitRepository() != null && !project.gitRepository().isBlank()) {
             generateRootPom(project);
         }
-
-        // Declared services, or the synthesized default when the project has content
-        // but no deployment yet — shared with the deploy pipeline.
-        var services = effectiveServices(project);
 
         // The README and the .gitignore are what EVERY project gets — an empty project generates
         // its folder with just these files (plus the manifest); the .gitignore keeps the build
@@ -484,13 +526,7 @@ public class GenerateCodeUseCase {
      * or the synthesized default when the project has content but no deployment yet.
      */
     public List<ServiceEntity> effectiveServices(ProjectEntity project) {
-        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
-                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        var services = !declared.isEmpty()
-                ? declared
-                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
+        var services = projectServices(project);
         // The RESOLVED registry lands ON the service (project default, instance property
         // or the detected local registry), so the generated manifests reference the same
         // image the deploy pipeline pushes.
@@ -501,6 +537,23 @@ public class GenerateCodeUseCase {
                                 .orElse(sv)
                         : sv)
                 .toList();
+    }
+
+    /** Same deployments as generation, without looking up image registries or writing project files. */
+    public List<ServiceTarget> targetPlan(String projectId) {
+        var project = repository.findById(projectId, ProjectEntity.class)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown project " + projectId));
+        return projectServices(project).stream().map(ServiceTarget::of).toList();
+    }
+
+    private List<ServiceEntity> projectServices(ProjectEntity project) {
+        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
+                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return !declared.isEmpty()
+                ? declared
+                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
     }
 
     /**
@@ -559,6 +612,43 @@ public class GenerateCodeUseCase {
     }
 
     // ─── Service level ────────────────────────────────────────────────────────
+
+    @SneakyThrows
+    private Map<String, Object> generatePortable(PortableService plan) {
+        var backend = PortableBackend.of(plan.profile());
+        var base = generationRoot.resolve(plan.slug()).toString();
+        var templates = "portable/" + backend.folder() + "/";
+        var data = Map.<String, Object>of("slug", plan.slug(), "profile", plan.profile(),
+                "port", Integer.toString(plan.port()), "ops", plan.operations(), "command", backend.command());
+        var templateData = new HashMap<>(data);
+        boolean protectedApi = plan.operations().stream().anyMatch(op -> op.containsKey("access"));
+        templateData.put("protectedApi", protectedApi);
+        if (protectedApi) {
+            var file = "modux_access." + backend.extension();
+            createFile(base, data, templates + file + ".ftl", file);
+        }
+        backend.files().forEach((template, file) -> createFile(base, templateData, templates + template + ".ftl", file));
+        for (var operation : plan.operations()) {
+            if (!Boolean.TRUE.equals(operation.get("custom"))) continue;
+            var name = (String) operation.get("name");
+            var hook = contained(new File(base, backend.hook(plan.slug(), plan.profile(), name))).toPath();
+            var stub = ".modux/scaffolds/" + name + ".txt";
+            var context = new HashMap<>(data);
+            context.put("op", operation);
+            createFile(base, context, templates + "hook." + backend.extension() + ".ftl", stub);
+            // The identical, tracked scaffold is also the eligibility check for AI proposals.
+            if (!Files.exists(hook)) {
+                Files.createDirectories(hook.getParent());
+                Files.copy(Path.of(base, stub), hook);
+            }
+        }
+        var manifest = new com.fasterxml.jackson.databind.ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS)
+                .writerWithDefaultPrettyPrinter().writeValueAsString(data);
+        createFile(base, Map.of("manifest", manifest), "portable/manifest.ftl", ".modux/portable.json");
+        createFile(base, Map.of("document", PortableOpenApi.render(plan)), "portable/openapi.ftl", "openapi.json");
+        return data;
+    }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
         var serviceName = serviceName(service);
@@ -1225,20 +1315,47 @@ public class GenerateCodeUseCase {
             if (!Files.isDirectory(folder) && folder.getParent() != null && Files.isDirectory(store) && store.toAbsolutePath().getParent() != null)
                 folder = store.toAbsolutePath().getParent().resolve(from.trim());   // next to modux/, not inside it
             if (!Files.isDirectory(folder)) throw new IllegalArgumentException("Service " + service.name() + ": there is no folder '" + from + "' with the pacts of its consumers");
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            var matched = new java.util.LinkedHashMap<String, String>();
             try (var files = Files.list(folder)) {
                 for (var file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
-                    var pact = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file.toFile());
-                    if (!service.name().equals(pact.at("/provider/name").asText())) continue;
-                    for (var call : pact.path("interactions")) {
+                    var definition = Files.readString(file);
+                    var pact = json.readTree(definition);
+                    if (!service.name().equals(pact.at("/provider/name").textValue())) continue;
+                    var source = "Service " + service.name() + ", pact " + file.getFileName();
+                    if (onlyMessages(pact)) {
+                        log.warn("{}: it holds messages, which the HTTP verification does not cover; left out", source);
+                        continue;
+                    }
+                    var consumer = pact.at("/consumer/name");
+                    if (!consumer.isTextual() || consumer.textValue().isBlank())
+                        throw new IllegalArgumentException(source + ": expected a consumer name");
+                    var interactions = pact.path("interactions");
+                    if (!interactions.isArray() || interactions.isEmpty())
+                        throw new IllegalArgumentException(source + ": expected at least one HTTP interaction");
+                    for (int i = 0; i < interactions.size(); i++) {
+                        var call = interactions.get(i);
+                        var method = call.at("/request/method");
+                        var path = call.at("/request/path");
+                        var status = call.at("/response/status");
+                        if (!method.isTextual() || method.textValue().isBlank() || !path.isTextual() || path.textValue().isBlank()
+                                || !status.isIntegralNumber() || !status.canConvertToInt() || status.intValue() < 100 || status.intValue() > 599)
+                            throw new IllegalArgumentException(source + ", interaction " + (i + 1)
+                                    + ": expected HTTP request method, path and response status (100–599)");
                         for (var state : call.path("providerStates")) states.add(state.path("name").asText());
                         if (call.hasNonNull("providerState")) states.add(call.get("providerState").asText());
                     }
-                    createDir(appDir, "src/test/resources/pacts");
-                    createFile(appDir, new HashMap<>(Map.of("definition", Files.readString(file))), "workflow-definition-json.ftl", "src/test/resources/pacts/" + file.getFileName());
+                    matched.put(file.getFileName().toString(), definition);
                 }
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
+            if (matched.isEmpty()) throw new IllegalArgumentException("Service " + service.name()
+                    + ": no consumer pacts in '" + from + "' name this provider");
+            // Copy only after every matching pact has passed the structural checks.
+            createDir(appDir, "src/test/resources/pacts");
+            matched.forEach((name, definition) -> createFile(appDir, new HashMap<>(Map.of("definition", definition)),
+                    "workflow-definition-json.ftl", "src/test/resources/pacts/" + name));
         }
         var methods = new HashSet<String>();
         model.put("states", states.stream().filter(s -> !s.isBlank()).map(s -> {
@@ -1250,6 +1367,14 @@ public class GenerateCodeUseCase {
         createDir(appDir, dir);
         createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
         createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
+    /** A pact of messages and no HTTP call: "messages" up to version 3, interactions of a message type in version 4. */
+    private static boolean onlyMessages(com.fasterxml.jackson.databind.JsonNode pact) {
+        var interactions = pact.path("interactions");
+        if (interactions.isEmpty()) return pact.path("messages").isArray() && !pact.path("messages").isEmpty();
+        for (var call : interactions) if (!call.path("type").asText().endsWith("/Messages")) return false;
         return true;
     }
 
@@ -1960,11 +2085,34 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
-        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+        if (useCase.scenarios() == null || useCase.scenarios().isEmpty()) return;
+        var testRoot = customTestRoot(project, service);
+        var exampleIndex = 0;
+        for (var scenario : useCase.scenarios()) {
+            if (scenario.id() == null || scenario.id().isBlank()) continue;
+            var key = useCase.id() + "/" + scenario.id();
+            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()),
+                    id -> repository.findById(id, DomainEventEntity.class).map(e -> fieldsOf(payloadModelOf(e))).orElse(List.of()));
+            // The marker is the contract with test-report and af. An existing developer test always wins.
+            if (example.isPresent() && ScenarioTests.find(testRoot, key).isEmpty()) {
+                var exampleClass = ucClass + "Example" + ++exampleIndex + "Test";
+                var data = new HashMap<>(testModel);
+                data.put("exampleClass", exampleClass);
+                data.put("example", example.get());
+                data.put("key", key);
+                data.put("title", scenario.name() == null || scenario.name().isBlank() ? scenario.id() : scenario.name());
+                createFile(boundedContextDir, data, "scenario-example.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug + "/" + exampleClass + ".java");
+                continue;
+            }
             generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(),
                     new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ScenarioElements(repository.allElements())
                             .text(useCase, scenario));
         }
+    }
+
+    private java.nio.file.Path customTestRoot(ProjectEntity project, ServiceEntity service) {
+        return java.nio.file.Path.of(project.outputPath(), serviceName(service), serviceName(service) + "-custom", "src", "test", "java");
     }
 
     /**
@@ -1975,7 +2123,7 @@ public class GenerateCodeUseCase {
                                       String id, String name, String text) {
         if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
         var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var testRoot = customTestRoot(project, service);
         var title = name == null || name.isBlank() ? id : name;
         var key = ownerId + "/" + id;
         var written = ScenarioTests.find(testRoot, key);
@@ -5392,15 +5540,37 @@ public class GenerateCodeUseCase {
         map.putAll(fromJson(toJson(saga)));
 
         var enrichedSteps = new java.util.ArrayList<>();
+        var compensators = new java.util.HashSet<String>();
         if (saga.steps() != null) {
+            var byId = new HashMap<String, SagaStepEntity>();
+            for (var step : saga.steps()) {
+                if (byId.put(step.id(), step) != null) {
+                    throw new IllegalArgumentException("Duplicate step " + step.id() + " in saga " + saga.id());
+                }
+            }
+            for (var step : saga.steps()) {
+                var target = step.compensatingStepId();
+                if (target == null || target.isBlank()) continue;
+                var undo = byId.get(target);
+                if (undo == null || (undo.compensatingStepId() != null && !undo.compensatingStepId().isBlank())) {
+                    throw new IllegalArgumentException("Invalid compensation " + target + " for step " + step.id()
+                            + " in saga " + saga.id() + ". Expected a dedicated compensation step.");
+                }
+                // shared by two steps it would run once per step: a payment refunded twice
+                if (!compensators.add(target)) {
+                    throw new IllegalArgumentException("Compensation " + target + " of step " + step.id() + " in saga " + saga.id()
+                            + " already undoes another step. Give each step its own.");
+                }
+            }
             for (var step : saga.steps()) {
                 var stepMap = enrichStep(step.id(), step.name(),
                         step.type() != null ? step.type().name() : "Custom",
                         step.aggregateId(), step.operationId(),
                         step.gatewayId(), step.gatewayOperationId(),
                         step.domainEventId(), step.useCaseId(), step.modelMappingId());
-                if (step.compensatingStepId() != null) {
-                    stepMap.put("compensatingStepId", step.compensatingStepId());
+                stepMap.put("compensator", compensators.contains(step.id()));
+                if (step.compensatingStepId() != null && !step.compensatingStepId().isBlank()) {
+                    stepMap.put("undoName", byId.get(step.compensatingStepId()).name());
                 }
                 if (step.maxSuccessfulExecutions() != null) {
                     stepMap.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
@@ -5409,6 +5579,7 @@ public class GenerateCodeUseCase {
             }
         }
         map.put("steps", enrichedSteps);
+        map.put("hasCompensation", !compensators.isEmpty());
         return map;
     }
 
@@ -6470,6 +6641,11 @@ public class GenerateCodeUseCase {
         var table = new HashMap<String, Object>();
         table.put("name", aggregate.name().toLowerCase() + "_event");
         table.put("columns", columns);
+        // two saves at once read the same last number: the second must fail, or its duplicate leaves
+        // a history that replay refuses for ever
+        var index = "ux_" + aggregate.name().toLowerCase() + "_event_sequence";
+        table.put("indexes", List.of(Map.of("name", index, "sql", "CREATE UNIQUE INDEX IF NOT EXISTS " + index
+                + " ON " + aggregate.name().toLowerCase() + "_event (aggregate_id, sequence_number)")));
         table.put("sequence", aggregate.name().toLowerCase() + "_event_sequence");
         return table;
     }
@@ -7423,6 +7599,7 @@ public class GenerateCodeUseCase {
     @lombok.SneakyThrows
     private void generateCatalog(ProjectEntity project, List<ServiceEntity> services) {
         var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        var avroMessages = new HashMap<WireEvent, Map<String, Object>>();
         var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
         var consumed = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
         var descriptions = new java.util.HashMap<String, String>();
@@ -7458,8 +7635,15 @@ public class GenerateCodeUseCase {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
                     if (event == null) continue;
                     var topic = topicWrittenFor(event);
+                    var payloadId = payloadModelOf(event);
+                    if (publishesItself(event) && !blank(payloadId)
+                            && AvroSchemas.AVRO.equals(AvroSchemas.formatOf(event, project))) {
+                        avroMessages.put(new WireEvent(topic, event.name()),
+                                AvroSchemas.schemaOf(toTypeName(event.name()), project.packageName() + ".events",
+                                        payloadId, id -> repository.findById(id, ModelEntity.class).orElse(null)));
+                    }
                     published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
-                            service.name(), event.name(), topic, event.modelId(), event.description()));
+                            service.name(), event.name(), topic, payloadId, event.description()));
                 }
                 for (var subscriptionId : bc.subscriptionIds() == null ? List.<String>of() : bc.subscriptionIds()) {
                     var subscription = repository.findById(subscriptionId, SubscriptionEntity.class).orElse(null);
@@ -7521,7 +7705,7 @@ public class GenerateCodeUseCase {
         for (var service : withEvents) {
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
                             io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
-                                    .asyncApi(inventory, service, models))),
+                                    .asyncApi(inventory, service, models, avroMessages))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
         // an OpenAPI document per service with REST use cases, and the Backstage entities (idp-catalog.md §4.3)
@@ -11137,7 +11321,8 @@ public class GenerateCodeUseCase {
     }
 
     /** Converts "booking service" or "booking-service" to "booking-service" (kebab-case slug) */
-    private String serviceName(ServiceEntity service) {
+    /** The folder of a service, under the output of its project. */
+    public static String serviceName(ServiceEntity service) {
         return service.name().toLowerCase().replaceAll("[\\s_]+", "-");
     }
 

@@ -1,0 +1,30 @@
+projects:
+- {id: notices, name: Notices, packageName: com.example.notices, outputPath: out, serviceIds: [svc]}
+services:
+- {id: svc, name: Notices, port: 8080, moduleIds: [main]}
+modules:
+- {id: main, name: Alerts, boundedContextId: alerts, main: true}
+boundedContexts:
+- {id: alerts, name: Alerts, useCaseIds: [notify], domainEventIds: [sent]}
+models:
+- id: message
+  name: MessageData
+  fields:
+  - {id: recipient, name: recipient, basicType: true, type: string}
+  - {id: count, name: count, basicType: true, type: integer}
+domainEvents:
+- {id: sent, name: NoticeSent, modelId: message, topicName: notices.sent}
+useCases:
+- id: notify
+  name: SendNotice
+  inputModelId: message
+  exposedAsRest: true
+  steps:
+  - {id: send, name: Send, type: PublishDomainEvent, domainEventId: sent}
+  scenarios:
+  - id: sent-once
+    name: Publish one notice
+    when: {recipient: "Ana", count: "3"}
+    then:
+    - eventId: sent
+      values: {recipient: "Ana", count: "3"}
