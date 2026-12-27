@@ -1,0 +1,44 @@
+name: Reference application
+on:
+  pull_request:
+    paths:
+      - 'model-driven-generator/**'
+      - 'plugin/**'
+      - 'scripts/check-reference-access.sh'
+      - '.github/workflows/reference-access.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reference-access-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  access:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: miguelperezcolom/modux-access
+          ref: 5db6e82b470882fdc270fed9010f1590f1114744
+          path: reference-access
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/maven
+      - name: Install candidate generator and plugin
+        run: |
+          mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+          mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      - name: Regenerate, test and package the access application
+        run: bash scripts/check-reference-access.sh reference-access
