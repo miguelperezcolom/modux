@@ -49,12 +49,25 @@ follow Review to Approved, then locate the separate timeout route to Expired.
   the background where a view allows it).
 - **⌖ Fit** fits the whole diagram to the window.
 - The **minimap** (bottom-right) shows the entire scene — click it to recenter there,
-  or grab the visible-area box and drag it to pan.
+  or grab the visible-area box and drag it to pan. In the IntelliJ editor, use **Hide minimap**
+  below the zoom controls to reclaim that space. **Show minimap** fits the drawing beside or above it.
 - **⛶ (or `F`)** takes the diagram fullscreen; **Esc** (or `F` again) leaves.
 - **Hover a node** to spotlight its neighbourhood: the node, everything one edge away
   and their connecting lines stay lit while the rest fades — the fastest way to read
   a dense map. The hover tooltip also shows the element's **description** (the free-text
   field you edit in its ficha), so you can read what a box means without opening it.
+
+### Reading a functional analysis
+
+Put a requirement and a use case that resolves it on the same view. The editor draws a dashed
+realization arrow toward the requirement from each element in `resolvedByIds`. If you already drew
+the same realization, the editor keeps that line and its label. Deleting the last explicit realization
+for this pair also removes the matching resolver from the requirement. An analysis with no saved positions
+opens with related boxes grouped together. Existing positions are preserved.
+
+In a free-form view, a straight connection that crosses a third box can take a detour automatically.
+Move an endpoint and the editor recalculates the path. Drag a bend to choose a route yourself.
+Save the view to keep those bends when you reopen it. Automatic detours stay out of the view file.
 
 ### Three surfaces
 

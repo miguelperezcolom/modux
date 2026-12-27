@@ -4,7 +4,7 @@ import { select } from 'd3-selection';
 import { zoom, zoomIdentity, type ZoomBehavior, type ZoomTransform } from 'd3-zoom';
 import type { Scene, SceneNode, SceneEdge, Point } from './scene.js';
 import { CONTAINER_HEADER, CONTAINER_INSET, containerMinSize } from './scene.js';
-import { orthogonalRoute } from './edge-routing.js';
+import { edgeLabelBox, orthogonalRoute, type RouteBox } from './edge-routing.js';
 import { snapDragged, snapValue } from './snap.js';
 import { hasConnectHandles } from './connect-handles.js';
 import { LanguageController, t } from './i18n/index.js';
@@ -322,6 +322,7 @@ export class ModuxCanvas extends LitElement {
    * Default off leaves the production editor's rendering untouched.
    */
   @property({ type: Boolean }) archimate = false;
+  @property({ type: Boolean }) hideMinimap = false;
 
   /**
    * Active drawing tool (Archi-style direct manipulation). 'select' (default) is
@@ -391,6 +392,7 @@ export class ModuxCanvas extends LitElement {
 
   private _zoomBehavior?: ZoomBehavior<SVGSVGElement, unknown>;
   private _fitted = false;
+  private pendingFit?: ResizeObserver;
 
   static styles = css`
     /* Lines keep their width on screen whatever the zoom (like Archi): the viewport scales the
@@ -477,6 +479,7 @@ export class ModuxCanvas extends LitElement {
 
   connectedCallback(): void {
     super.connectedCallback();
+    this.pendingFit?.observe(this);
     this.tabIndex = 0;
     this.addEventListener('keydown', this._onKeyDown);
     this.addEventListener('keyup', this._onKeyUp);
@@ -494,6 +497,7 @@ export class ModuxCanvas extends LitElement {
     this.removeEventListener('blur', this._onBlur);
     window.removeEventListener('keydown', this._onWindowSpace, true);
     window.removeEventListener('keyup', this._onWindowSpaceUp, true);
+    this.pendingFit?.disconnect();
     super.disconnectedCallback();
   }
 
@@ -773,7 +777,22 @@ export class ModuxCanvas extends LitElement {
     const svgEl = this.renderRoot.querySelector('svg.main') as SVGSVGElement | null;
     if (!this.scene.nodes.length || !svgEl || !this._zoomBehavior) return;
     const rect = this.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) return;
+    const left = this.fitInsets.left ?? 0;
+    const right = this.fitInsets.right ?? 0;
+    const top = this.fitInsets.top ?? 0;
+    const bottom = this.fitInsets.bottom ?? 0;
+    let availW = rect.width - left - right;
+    let availH = rect.height - top - bottom;
+    // Tabs can open hidden or still be resizing. Keep the last useful transform until visible.
+    if (availW < 80 || availH < 80) {
+      if (!this.pendingFit) {
+        this.pendingFit = new ResizeObserver(() => this.fit(padding));
+        this.pendingFit.observe(this);
+      }
+      return;
+    }
+    this.pendingFit?.disconnect();
+    this.pendingFit = undefined;
     const selectedNodeIds = new Set(
       this.selectedIds.filter((id) => this.scene.nodes.some((n) => n.id === id)),
     );
@@ -791,37 +810,38 @@ export class ModuxCanvas extends LitElement {
         )
       : this.scene.nodes;
     if (!nodes.length) return;
-    const left = this.fitInsets.left ?? 0;
-    const right = this.fitInsets.right ?? 0;
-    const top = this.fitInsets.top ?? 0;
-    const bottom = this.fitInsets.bottom ?? 0;
-    const availW = Math.max(80, rect.width - left - right);
-    const availH = Math.max(80, rect.height - top - bottom);
     let minX = Math.min(...nodes.map((n) => n.x - n.w / 2)) - padding;
     let maxX = Math.max(...nodes.map((n) => n.x + n.w / 2)) + padding;
     let minY = Math.min(...nodes.map((n) => n.y - n.h / 2)) - padding;
     let maxY = Math.max(...nodes.map((n) => n.y + n.h / 2)) + padding;
-    if (selectionActive) {
-      // The lines that join the selection may wander outside the nodes' boxes
-      // (manual bends, sibling spread): grow the frame to hold their geometry.
-      for (const edge of this.scene.edges) {
-        const joins =
-          edge.id === selectedEdge?.id ||
-          (selectedNodeIds.has(edge.sourceId) && selectedNodeIds.has(edge.targetId));
-        if (!joins) continue;
-        const pts = this.edgePolyline(edge);
-        if (!pts) continue;
-        for (const p of pts) {
-          minX = Math.min(minX, p.x - padding);
-          maxX = Math.max(maxX, p.x + padding);
-          minY = Math.min(minY, p.y - padding);
-          maxY = Math.max(maxY, p.y + padding);
-        }
-      }
+    // Include derived detours and labels, also when fitting the whole view. SVG getBBox
+    // returns scene coordinates even while the parent viewport is zoomed.
+    const fitEdges = selectionActive ? new Set(this.scene.edges.filter(edge =>
+      edge.id === selectedEdge?.id || (selectedNodeIds.has(edge.sourceId) && selectedNodeIds.has(edge.targetId)),
+    ).map(edge => edge.id)) : null;
+    for (const ink of svgEl.querySelectorAll<SVGGElement>('g[data-edge-ink]')) {
+      if (fitEdges && !fitEdges.has(ink.dataset.edgeInk!)) continue;
+      const box = ink.getBBox();
+      minX = Math.min(minX, box.x - padding);
+      maxX = Math.max(maxX, box.x + box.width + padding);
+      minY = Math.min(minY, box.y - padding);
+      maxY = Math.max(maxY, box.y + box.height + padding);
+    }
+    const map = this.renderRoot.querySelector('.minimap')?.getBoundingClientRect();
+    if (map) {
+      // Fit either above or to the left of the minimap, whichever preserves more scale.
+      const beside = Math.min(availW, map.left - rect.left - left - 6);
+      const above = Math.min(availH, map.top - rect.top - top - 6);
+      // On tiny canvases the map can consume both margins. Prefer a legible fit there.
+      if (beside >= 80 && (above < 80 || beside / (maxX - minX) > above / (maxY - minY))) availW = beside;
+      else if (above >= 80) availH = above;
     }
     // Archi never opens a view enlarged: 100% is the ceiling in its notation.
     const maxK = this.archimate ? 1 : 1.25;
-    const k = Math.max(0.15, Math.min(availW / (maxX - minX), availH / (maxY - minY), maxK));
+    const k = Math.min(availW / (maxX - minX), availH / (maxY - minY), maxK);
+    // A very large drawing can fit below the normal wheel limit. The first scroll
+    // must continue from that scale instead of jumping to 15%.
+    this._zoomBehavior.scaleExtent([Math.min(k, 0.15), 4]);
     const t = zoomIdentity
       .translate(
         left + availW / 2 - (k * (minX + maxX)) / 2,
@@ -1828,6 +1848,7 @@ export class ModuxCanvas extends LitElement {
     edge: SceneEdge,
     pts: Point[],
     priorSegments: [Point, Point][],
+    occupied: RouteBox[],
   ): TemplateResult | typeof svg.prototype {
     const color = this.edgeColor(edge);
     const selected = this.selectedId === edge.id;
@@ -1836,6 +1857,9 @@ export class ModuxCanvas extends LitElement {
     const highlighted =
       selected ||
       (this.selectedIds.includes(edge.sourceId) && this.selectedIds.includes(edge.targetId));
+    const label = edge.label && edgeLabelBox(pts,
+      this.measureLabel(edge.label, '11px ui-sans-serif, system-ui'), occupied);
+    if (label) occupied.push(label);
     const midIndex = Math.floor((pts.length - 1) / 2);
     const mid = {
       x: (pts[midIndex].x + pts[midIndex + 1].x) / 2,
@@ -1863,8 +1887,8 @@ export class ModuxCanvas extends LitElement {
                   fill=${color} paint-order="stroke" stroke="var(--modux-canvas-bg, #fafafa)" stroke-width="3"
                   pointer-events="none">±</text>`
           : ''}
-        ${edge.label
-          ? svg`<text x=${mid.x} y=${mid.y - 6} text-anchor="middle"
+        ${label
+          ? svg`<text x=${label.x} y=${label.y + 4} text-anchor="middle"
                   style="cursor: pointer" pointer-events="all"
                   font-size="11" font-family="ui-sans-serif, system-ui" fill=${color}
                   paint-order="stroke" stroke="var(--modux-canvas-bg, #fafafa)" stroke-width="3"
@@ -2433,7 +2457,10 @@ export class ModuxCanvas extends LitElement {
 
   private renderMinimap(): TemplateResult | typeof svg.prototype {
     const bounds = this.sceneBounds();
-    if (!bounds || this.scene.nodes.length < 2) return html``;
+    if (this.hideMinimap || !bounds || this.scene.nodes.length < 2) {
+      this._minimapGeom = null;
+      return html``;
+    }
     const MW = 160;
     const MH = 110;
     const scale = Math.min(MW / bounds.w, MH / bounds.h);
@@ -2493,11 +2520,16 @@ export class ModuxCanvas extends LitElement {
     const priorSegments: [Point, Point][] = [];
     const edgeHits: (TemplateResult | typeof svg.prototype)[] = [];
     const edgeInks: (TemplateResult | typeof svg.prototype)[] = [];
+    const occupied: RouteBox[] = this.scene.nodes.filter(n => n.kind !== 'area').map(n => {
+      const { x, y } = this.nodePos(n);
+      // A container label occupies only its header. Children remain available as obstacles.
+      return n.container ? { x, y: y - n.h / 2 + 17, w: n.w, h: 34 } : { x, y, w: n.w, h: n.h };
+    });
     this.scene.edges.forEach((edge) => {
       const pts = this.edgePolyline(edge);
       if (!pts) return;
       edgeHits.push(this.renderEdgeHit(edge, pts));
-      edgeInks.push(this.renderEdgeInk(edge, pts, [...priorSegments]));
+      edgeInks.push(this.renderEdgeInk(edge, pts, [...priorSegments], occupied));
       for (let i = 0; i < pts.length - 1; i++) priorSegments.push([pts[i], pts[i + 1]]);
     });
     // Paint by nesting depth so every container stays BEHIND its descendants

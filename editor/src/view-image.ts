@@ -28,6 +28,11 @@ export async function viewImage(scene: Scene, edgePoints: Record<string, Point[]
     const xs = nodes.flatMap((n) => [n.x - n.w / 2, n.x + n.w / 2]);
     const ys = nodes.flatMap((n) => [n.y - n.h / 2, n.y + n.h / 2]);
     for (const p of Object.values(edgePoints).flat()) { xs.push(p.x); ys.push(p.y); }
+    for (const edge of drawn.querySelectorAll<SVGGElement>('g[data-edge-ink]')) {
+      const bounds = edge.getBBox();
+      xs.push(bounds.x, bounds.x + bounds.width);
+      ys.push(bounds.y, bounds.y + bounds.height);
+    }
     const [x, y] = [Math.floor(Math.min(...xs)) - MARGIN, Math.floor(Math.min(...ys)) - MARGIN];
     const [w, h] = [Math.ceil(Math.max(...xs)) + MARGIN - x, Math.ceil(Math.max(...ys)) + MARGIN - y];
 

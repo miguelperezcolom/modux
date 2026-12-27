@@ -13,6 +13,8 @@ import { parse, stringify } from 'yaml';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import type { ModuxModel } from '../model.js';
+import { autoLayout } from '../autolayout.js';
+import { viewEdges } from '../archi-prototype/view-edges.js';
 import { normalizeViewLayout, type ViewLayout } from '../scene.js';
 import { applyAll, CommandError } from '../store/apply.js';
 import { project } from '../store/project.js';
@@ -83,6 +85,7 @@ export class ModuxArchiIde extends LitElement {
 
   @state() private model: ModuxModel | null = null;
   @state() private members: ViewMember[] = [];
+  private initialBends: ViewLayout['edges'] = {};
   @state() private error: string | null = null;
   /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
   @state() private changes: ChangesReport | null | undefined;
@@ -118,7 +121,8 @@ export class ModuxArchiIde extends LitElement {
     try {
       this.doc = (parse(await readView(bridge)) as ViewDoc) ?? {};
       this.store = await loadTree(this.fs, ROOT);
-      this.members = this.membersFromDoc();
+      this.initialBends = normalizeViewLayout(this.doc.geometry).edges;
+      this.members = await this.membersFromDoc();
       // The IDE host calls these: Ctrl+S (native save), Cmd/Ctrl+Z / Shift+Z (undo/redo) and
       // Cmd/Ctrl+C / V (copy/paste) — macOS IntelliJ grabs all these keys before the webview, so
       // the plugin re-dispatches them through here (see EditorBridge).
@@ -150,10 +154,10 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** The document's members with their geometry folded back in, for the shell. */
-  private membersFromDoc(): ViewMember[] {
+  private async membersFromDoc(): Promise<ViewMember[]> {
     const geom = normalizeViewLayout(this.doc.geometry);
     const ids = this.doc.memberIds ?? [];
-    return ids.map((id, i) => {
+    const members = ids.map((id, i) => {
       const pos = geom.nodes[id];
       const size = geom.sizes?.[id];
       return {
@@ -166,6 +170,17 @@ export class ModuxArchiIde extends LitElement {
         ...(geom.expanded?.includes(id) ? { open: true } : {}),
       };
     });
+    // Group an unplaced analysis by the links between requirements and their resolvers.
+    // Once a view has coordinates, opening it must never move the user's drawing.
+    if (!ids.some(id => geom.nodes[id]) && this.store.all('requirements').length) {
+      const edges = viewEdges(project(this.store), new Map(ids.map(id => [id, null])));
+      if (edges.some(edge => edge.kind === 'realization')) {
+        const nodes = members.map(m => ({ ...m, label: m.id, kind: 'box' }));
+        const layout = await autoLayout({ nodes, edges }).catch(() => null);
+        if (layout && ids.every(id => layout.nodes[id])) return members.map(m => ({ ...m, ...layout.nodes[m.id] }));
+      }
+    }
+    return members;
   }
 
   /** Re-derive the catalog projection the shell draws. */
@@ -208,6 +223,7 @@ export class ModuxArchiIde extends LitElement {
   /** The user is about to bend a connection. */
   private onBendsChanging(): void {
     this.history.step(this.viewState());
+    this.markDirty();
   }
 
   /** Undo or redo a step, after whatever edit is still being applied. */
@@ -307,7 +323,7 @@ export class ModuxArchiIde extends LitElement {
         ...(this.doc.name ? { name: this.doc.name } : {}),
         memberIds: this.members.map((m) => m.id),
         geometry: {
-          nodes, edges: {}, sizes,
+          nodes, edges: this.shell?.bends ?? this.initialBends, sizes,
           ...(Object.keys(fills).length ? { fills } : {}),
           ...(expanded.length ? { expanded } : {}),
         },
@@ -478,6 +494,7 @@ export class ModuxArchiIde extends LitElement {
         .store=${this.store}
         .view=${{ members: this.members }}
         .viewId=${this.doc.viewId}
+        .bends=${this.initialBends}
         @modux-command=${this.onCommand}
         @view-changed=${this.onViewChanged}
         @bends-changing=${this.onBendsChanging}

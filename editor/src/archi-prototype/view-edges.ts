@@ -49,6 +49,17 @@ export function viewEdges(m: ModuxModel, shown: ReadonlyMap<string, Box | null>)
     edges.push({ id: `ar:${r.id}`, sourceId: r.sourceId, targetId: r.targetId, kind: r.type, label: r.label, ...(REL_NOTATION[r.type] ?? {}),
       // one that says something is read one way: «uses»
       ...(r.type === 'association' && r.label ? { markerEnd: 'open-arrow' } : {}) } as SceneEdge);
+  // A named realization already carries this fact. Keep its original id, style and bends.
+  for (const requirement of m.requirements ?? []) {
+    const targetId = requirement.id;
+    if (!shown.has(targetId)) continue;
+    for (const sourceId of new Set(requirement.resolvedByIds)) {
+      if (!both(sourceId, targetId) || sourceId === targetId ||
+          told.some(r => r.type === 'realization' && r.sourceId === sourceId && r.targetId === targetId)) continue;
+      edges.push({ id: `resolves:${sourceId}->${targetId}`, sourceId, targetId,
+        kind: 'realization', ...REL_NOTATION.realization });
+    }
+  }
   // A UI app serves the actors that open it.
   for (const u of m.actorAppUses ?? []) if (both(u.appId, u.actorId))
     edges.push({ id: `actor-app:${u.actorId}->${u.appId}`, sourceId: u.appId, targetId: u.actorId, kind: 'serving', markerEnd: 'open-arrow' });
