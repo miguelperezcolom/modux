@@ -1,9 +1,9 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
-import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
