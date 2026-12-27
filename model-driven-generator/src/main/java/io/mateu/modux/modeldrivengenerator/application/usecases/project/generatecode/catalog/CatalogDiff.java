@@ -17,7 +17,7 @@ import java.util.TreeSet;
  *   <li><b>BREAKING</b>: a consumer or existing data breaks — an API or event removed, a path,
  *       method or topic changed, a field a consumer reads removed or retyped, a required field a
  *       caller must now send, a role that no longer may call, an aggregate field removed or
- *       retyped, a command or state removed;</li>
+ *       retyped, a command, state or event emission removed, a lifecycle route changed;</li>
  *   <li><b>NEEDS_DEFAULT</b>: existing data needs a value — a required field added to an aggregate;</li>
  *   <li><b>SAFE</b>: nobody breaks — something added, an optional field added, a field callers no
  *       longer need to send.</li>
@@ -220,10 +220,8 @@ public final class CatalogDiff {
                 out.add(change(required ? NEEDS_DEFAULT : SAFE, "aggregate", name,
                         (required ? "required" : "optional") + " field " + f.getKey() + " added"));
             }
-            names(was.path("commands"), "name").stream().filter(c -> !names(is.path("commands"), "name").contains(c))
-                    .forEach(c -> out.add(change(BREAKING, "aggregate", name, "command " + c + " removed")));
-            names(is.path("commands"), "name").stream().filter(c -> !names(was.path("commands"), "name").contains(c))
-                    .forEach(c -> out.add(change(SAFE, "aggregate", name, "command " + c + " added")));
+            commands(name, was.path("commands"), is.path("commands"), out);
+            lifecycle(name, was, is, out);
             var oldStates = texts(was.path("lifecycle").path("states"));
             var newStates = texts(is.path("lifecycle").path("states"));
             oldStates.stream().filter(st -> !newStates.contains(st))
@@ -238,6 +236,81 @@ public final class CatalogDiff {
         }
         now.keySet().stream().filter(k -> !old.containsKey(k))
                 .forEach(k -> out.add(change(SAFE, "aggregate", k, "added")));
+    }
+
+    /** A topic can stay live while a command that used to feed it stops doing so. */
+    private static void commands(String aggregate, JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+        var old = byName(before, "name");
+        var now = byName(after, "name");
+        for (var entry : old.entrySet()) {
+            var command = entry.getKey();
+            var current = now.get(command);
+            if (current == null) out.add(change(BREAKING, "aggregate", aggregate, "command " + command + " removed"));
+            var emitted = current == null ? List.<String>of() : texts(current.path("emits"));
+            for (var event : texts(entry.getValue().path("emits"))) {
+                if (!emitted.contains(event)) out.add(change(BREAKING, "event", event,
+                        "aggregate " + aggregate + " command " + command + " no longer emits it"));
+            }
+        }
+        now.keySet().stream().filter(c -> !old.containsKey(c))
+                .forEach(c -> out.add(change(SAFE, "aggregate", aggregate, "command " + c + " added")));
+    }
+
+    private record Route(String command, String from) {
+        String label() { return "command " + command + " from " + from; }
+    }
+
+    private record Target(String state, String guard) {
+        @Override public String toString() { return guard.isEmpty() ? state : state + " when " + guard; }
+    }
+
+    /** Guards run in declaration order, but only within one command and source state. */
+    private static Map<Route, List<Target>> routes(JsonNode lifecycle) {
+        var routes = new LinkedHashMap<Route, List<Target>>();
+        for (var transition : lifecycle.path("transitions")) {
+            var route = new Route(transition.path("command").asText(), transition.path("from").asText());
+            routes.computeIfAbsent(route, ignored -> new ArrayList<>()).add(
+                    new Target(transition.path("to").asText(), transition.path("guard").asText("").strip()));
+        }
+        return routes;
+    }
+
+    private static void lifecycle(String aggregate, JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+        var previous = before.path("lifecycle");
+        var current = after.path("lifecycle");
+        if (previous.isObject() && current.isObject()) {
+            for (var field : List.of("stateField", "initialState")) {
+                var was = previous.path(field).asText("");
+                var now = current.path(field).asText("");
+                if (!was.isEmpty() && !was.equals(now)) {
+                    out.add(change(BREAKING, "aggregate", aggregate, field + " changed from " + was
+                            + " to " + (now.isEmpty() ? "(unset)" : now)));
+                }
+            }
+        }
+
+        var old = routes(previous);
+        var now = routes(current);
+        for (var entry : old.entrySet()) {
+            var route = entry.getKey();
+            var targets = now.get(route);
+            if (!entry.getValue().equals(targets)) {
+                out.add(change(BREAKING, "aggregate", aggregate, route.label() + " changed from "
+                        + entry.getValue() + " to " + (targets == null ? "no transition" : targets)));
+            }
+        }
+        var existing = names(before.path("commands"), "name");
+        for (var entry : now.entrySet()) {
+            var route = entry.getKey();
+            if (old.containsKey(route)) continue;
+            // The first transition restricts an existing command to a set of source states.
+            // A legacy catalogue that omits transitions gives us no evidence of that change.
+            if (previous.isObject() && !previous.has("transitions")) continue;
+            var restricted = existing.contains(route.command())
+                    && old.keySet().stream().noneMatch(r -> r.command().equals(route.command()));
+            out.add(change(restricted ? BREAKING : SAFE, "aggregate", aggregate,
+                    route.label() + " now transitions to " + entry.getValue()));
+        }
     }
 
     private static String type(JsonNode field) {

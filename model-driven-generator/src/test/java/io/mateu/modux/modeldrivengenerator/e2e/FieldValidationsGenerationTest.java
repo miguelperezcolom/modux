@@ -44,6 +44,7 @@ class FieldValidationsGenerationTest {
 
         var domain = flat(read(output, "Offer.java"));
         assertThat(domain).contains(
+                "this.code != null && !this.code.isEmpty()",
                 "if (!(this.code == null || this.code.isBlank() || this.code.length() <= 10))",
                 "if (!(this.code == null || this.code.isBlank() || this.code.matches(\"[A-Z0-9-]+\")))",
                 "this.price.compareTo(new java.math.BigDecimal(\"0.01\")) >= 0",
@@ -56,7 +57,7 @@ class FieldValidationsGenerationTest {
 
         // each of its rules has a test with a value it refuses, and one with what it accepts
         var test = flat(read(output, "OfferTest.java", "/src/test/"));
-        assertThat(test).contains("void accepts_what_keeps_its_rules()", "void refuses_code_at_most_10_characters()", "\"XXXXXXXXXXX\"",
+        assertThat(test).contains("void refuses_code_must_not_be_empty()", "void accepts_what_keeps_its_rules()", "void refuses_code_at_most_10_characters()", "\"XXXXXXXXXXX\"",
                 "void refuses_code_does_not_have_the_expected_format()", "void refuses_stock_at_most_9999()", "void refuses_contact_is_not_an_e_mail_address()",
                 "void refuses_the_offer_ends_after_it_starts()").doesNotContain("TODO");
         assertThat(flat(read(output, "CreateOfferUseCaseTest.java", "/src/test/"))).doesNotContain("new CreateOfferCommand(null");
