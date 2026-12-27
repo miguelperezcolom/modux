@@ -74,7 +74,7 @@ public final class EditorBridge implements Disposable {
     /** Told the editor's dirty state (from the webview's setModified op) — wired to the FileEditor. */
     private Consumer<Boolean> onModified;
     /** Latest dirty state, so the Ctrl+S hook only bothers the webview when there is work to save. */
-    private volatile boolean modified;
+    private final ConflictCloseCheck.Canvas canvas;
     /** Whether a text field inside the webview holds focus — then the clipboard keys stay native. */
     private volatile boolean textFieldFocused;
 
@@ -89,6 +89,7 @@ public final class EditorBridge implements Disposable {
         this.project = project;
         this.catalogRoot = catalogRoot;
         this.viewFile = viewFile;
+        this.canvas = new ConflictCloseCheck.Canvas(project, viewFile);
         this.files = catalogRoot != null ? new ModelFiles(project, catalogRoot) : null;
         this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(OFF_SCREEN).build();
         this.query = JBCefJSQuery.create((com.intellij.ui.jcef.JBCefBrowserBase) browser);
@@ -106,7 +107,7 @@ public final class EditorBridge implements Disposable {
                 new FileDocumentManagerListener() {
                     @Override
                     public void beforeAllDocumentsSaving() {
-                        if (modified) requestSave();
+                        if (canvas.canSave()) requestSave();
                     }
                 });
 
@@ -290,8 +291,8 @@ public final class EditorBridge implements Disposable {
 
     /** The webview reports its dirty state; remember it and tell the FileEditor. */
     private com.google.gson.JsonElement setModified(JsonObject request) {
-        this.modified = request.has("modified") && request.get("modified").getAsBoolean();
-        if (onModified != null) onModified.accept(this.modified);
+        boolean modified = canvas.update(request);
+        if (onModified != null) onModified.accept(modified);
         return JsonNull.INSTANCE;
     }
 
@@ -381,7 +382,7 @@ public final class EditorBridge implements Disposable {
      * unsaved work, so it never writes for nothing.
      */
     void saveIfDirty() {
-        if (modified) requestSave();
+        if (canvas.canSave()) requestSave();
     }
 
     /** Serve one request from the editor. Errors come back as data, never as a dead promise. */
@@ -643,6 +644,6 @@ public final class EditorBridge implements Disposable {
 
     @Override
     public void dispose() {
-        // children registered with Disposer go with us
+        canvas.dispose();
     }
 }
