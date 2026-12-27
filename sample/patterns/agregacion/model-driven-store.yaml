@@ -27,7 +27,7 @@ externalSystems:
   - {id: "tbl-lineas", name: "lineas", changeCapture: "POSTGRES"}
   - {id: "tbl-pagos", name: "pagos", changeCapture: "POSTGRES"}
 services:
-- {id: "svc-pedidos", name: "Pedidos", port: 8095, moduleIds: ["mod-pedidos"], outboxEnabled: true}
+- {id: "svc-pedidos", name: "Pedidos", port: 8095, moduleIds: ["mod-pedidos"], outboxEnabled: true, outboxEncryptionEnabled: true}
 modules:
 - {id: "mod-pedidos", name: "Pedidos", boundedContextId: "pedidos", main: true}
 boundedContexts:

@@ -651,6 +651,9 @@ public class GenerateCodeUseCase {
     }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
+        if (service.outboxEncryptionEnabled() && !service.outboxEnabled()) {
+            throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
+        }
         var serviceName = serviceName(service);
         var serviceDir = project.outputPath() + "/" + serviceName;
 
@@ -1584,6 +1587,10 @@ public class GenerateCodeUseCase {
         if (service.outboxEnabled()) {
             // Transactional outbox: every send is stored with the state change, the relay delivers it
             createDir(appDir, "src/main/java/" + packageDir + "/infra/out/outbox");
+            if (service.outboxEncryptionEnabled()) {
+                createFile(appDir, appModel, "outbox-protection.ftl",
+                        "src/main/java/" + packageDir + "/infra/out/outbox/OutboxProtection.java");
+            }
             createFile(appDir, appModel, "outbox.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/Outbox.java");
             createFile(appDir, appModel, "outbox-relay.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxRelay.java");
             createFile(appDir, appModel, "outbox-monitor.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxMonitor.java");

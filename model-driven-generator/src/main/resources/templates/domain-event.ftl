@@ -31,6 +31,11 @@ public record ${event.name}Event(
 </#if>
 ) {
 
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "[schemaVersion=" + schemaVersion + ", payload=redacted]";
+    }
+
     /** The schema version this service currently emits for ${javaComment(event.name)}. */
     public static final int CURRENT_SCHEMA_VERSION = ${schemaVersion};
 

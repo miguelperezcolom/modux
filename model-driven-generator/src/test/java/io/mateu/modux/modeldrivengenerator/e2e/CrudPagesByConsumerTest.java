@@ -175,6 +175,15 @@ class CrudPagesByConsumerTest {
         var out = generate(store.toString());
         assertTrue(read(out, "Outbox.java").contains("implements StreamOperations"), "every send goes through the outbox");
         assertTrue(read(out, "OutboxRelay.java").contains("skip locked"));
+        assertFalse(file(out, "OutboxProtection.java").isPresent());
+        assertTrue(read(out, "AvisadoEvent.java").contains("payload=redacted"));
+        var protectedStore = Files.createTempFile("protected-outbox", ".yaml");
+        Files.writeString(protectedStore, Files.readString(store).replace("outboxEnabled: true",
+                "outboxEnabled: true, outboxEncryptionEnabled: true"));
+        var encrypted = generate(protectedStore.toString());
+        assertTrue(read(encrypted, "OutboxProtection.java").contains("AES/GCM/NoPadding"));
+        assertTrue(read(encrypted, "Outbox.java").contains("protection.seal("));
+        assertTrue(read(encrypted, "OutboxRelay.java").contains("protection.open("));
         var monitor = read(out, "OutboxMonitor.java");
         assertTrue(monitor.contains("select created_at from ") && monitor.contains("Outbox.TABLE") && monitor.contains("order by id limit 1"));
         assertTrue(monitor.contains("modux.outbox.warn-after-seconds:60"));

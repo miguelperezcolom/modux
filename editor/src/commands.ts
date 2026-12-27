@@ -132,6 +132,7 @@ export type ModuxCommand =
   | { kind: 'set-model-field-required'; modelId: string; fieldId: string; required: boolean }
   /** No two aggregates hold the same value in this field (uniqueKeys of one field). */
   | { kind: 'set-aggregate-unique-field'; id: string; field: string; unique: boolean }
+  | { kind: 'set-model-field-classification'; modelId: string; fieldId: string; type: string }
   | { kind: 'set-model-field-collection'; modelId: string; fieldId: string; collection: boolean }
   | {
       /** An entity WITHIN an aggregate (its parent) — richer than a plain model field. */

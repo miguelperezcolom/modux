@@ -23,6 +23,8 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.Interactio
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelFieldEntity;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.ModelSugar;
+
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -78,6 +80,7 @@ public final class LintRules {
                 new LifecycleCoherence(),
                 new PiiAnonymization(),
                 new PiiCrossContext(),
+                new DataProtection(),
                 new AuditedEventSourcing(),
                 new ProcessHumanRole(),
                 new ProcessDeadlineEscalation(),
@@ -809,6 +812,71 @@ public final class LintRules {
     }
 
     // --- compliance -------------------------------------------------------------
+
+    /** Follow the public contract independently from the internal event shape. */
+    static class DataProtection implements LintRule {
+        public String id() { return "data-protection"; }
+        public String description() { return "Review classified fields in event contracts and read models"; }
+
+        public List<LintFinding> apply(ModelSnapshot m) {
+            var findings = new ArrayList<LintFinding>();
+            for (var service : m.services()) {
+                if (service.outboxEncryptionEnabled() && !service.outboxEnabled()) {
+                    findings.add(new LintFinding(id(), LintSeverity.ERROR, "Service", service.id(), service.name(),
+                            "outboxEncryptionEnabled requires outboxEnabled."));
+                }
+            }
+            var models = new java.util.HashMap<String, ModelEntity>();
+            for (var model : m.models()) models.put(model.id(), model);
+            for (var event : m.domainEvents()) {
+                if (!event.publishAsIntegrationEvent()) continue;
+                String payload = event.integrationModelId();
+                review(models, findings, "DomainEvent", event.id(), event.name(),
+                        payload == null || payload.isBlank() ? event.modelId() : payload, event.routingKeyField());
+            }
+            for (var event : m.integrationEvents()) {
+                review(models, findings, "IntegrationEvent", event.id(), event.name(),
+                        event.payloadModelId(), event.routingKeyField());
+            }
+            for (var read : m.readModels()) {
+                var source = modelOfAggregate(m, read.aggregateId());
+                String shape = read.modelId();
+                if ((shape == null || shape.isBlank()) && source != null) shape = source.id();
+                review(models, findings, "ReadModel", read.id(), read.name(), shape, null);
+            }
+            return findings;
+        }
+
+        private void review(java.util.Map<String, ModelEntity> models, List<LintFinding> findings, String kind, String element,
+                            String name, String modelId, String routingKey) {
+            if (modelId == null) return;
+            var root = models.get(modelId);
+            if (root == null) return;
+            for (var field : ModelSugar.mergedFields(root, models, new HashSet<>())) {
+                String path = classified(models, field, new HashSet<>());
+                if (path == null) continue;
+                boolean routing = routingKey != null && (routingKey.equals(field.name())
+                        || routingKey.startsWith(field.name() + "."));
+                String advice = routing ? "Use an opaque routing key. Broker metadata can expose personal data."
+                        : kind.equals("ReadModel") ? "Review access, retention, rebuilds and erasure of this copy."
+                        : "Minimize the public payload and review consumers, retention and dead-letter queues.";
+                findings.add(new LintFinding(id(), routing ? LintSeverity.ERROR : LintSeverity.WARNING,
+                        kind, element, name, "Classified field '" + path + "'. " + advice));
+            }
+        }
+
+        /** Report one example per top-level field, even for recursive model references. */
+        private String classified(java.util.Map<String, ModelEntity> models, ModelFieldEntity field, Set<String> seen) {
+            if (isPii(field)) return field.name();
+            var nested = models.get(field.modelId());
+            if (nested == null || !seen.add(nested.id())) return null;
+            for (var child : ModelSugar.mergedFields(nested, models, new HashSet<>())) {
+                String path = classified(models, child, seen);
+                if (path != null) return field.name() + "." + path;
+            }
+            return null;
+        }
+    }
 
     /** PII fields should say how they are anonymized on erasure requests. */
     static class PiiAnonymization implements LintRule {
