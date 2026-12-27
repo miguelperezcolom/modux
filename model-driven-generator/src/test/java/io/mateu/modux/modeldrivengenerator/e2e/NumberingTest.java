@@ -60,6 +60,15 @@ class NumberingTest {
         assertThat(NumberingRules.check(repository.allElements())).isEmpty();
     }
 
+    @Test
+    void a_shared_schema_alone_has_scopes_too() throws Exception {
+        var text = Files.readString(MODEL);
+        var changed = text.replaceFirst("(?m)^( *)scope: \\{.*}$", "$1tenancyStrategy: \"SHARED_SCHEMA\"");
+        assertThat(changed).isNotEqualTo(text);
+        repository.loadFrom(Files.writeString(out.resolve("model.yaml"), changed).toString());
+        assertThat(NumberingRules.check(repository.allElements())).isEmpty();
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
             "{scope}-{yyyy}-{n:4} | {scope}-{yyyy} | has no {n} | ERROR",
