@@ -34,6 +34,20 @@ response models. Keep services that need generated aggregates, database migratio
 outbox infrastructure, messaging, projections, workflows or UI shells on a backend
 that supports those capabilities. The examples below use YAML files and the Maven plugin.
 
+## Check implementation readiness
+
+Run **Check** before generation. For each portable service, `portable-capabilities`
+describes the generated HTTP layer and the limits on persistence, migrations and
+outbox delivery. Each operation reports its route and whether it is public or
+uses generated scoped authorization.
+
+- `portable-mapping` identifies generated model mappings.
+- `portable-hook` points to the developer-owned file. A fresh hook produces HTTP
+  501. Check reads the model only, so the notice remains after you implement the
+  hook. Run the endpoint tests to verify the behavior.
+- `portable-unsupported` reports the first blocking reason from the generation
+  planner for each rejected service. Resolve it and run Check again.
+
 ## Run the sample
 
 Use JDK 21 and Maven 3.9 or later. Install the generator and plugin from the same

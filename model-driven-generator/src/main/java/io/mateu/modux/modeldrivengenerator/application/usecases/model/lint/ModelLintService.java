@@ -3,6 +3,7 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -100,6 +101,15 @@ public class ModelLintService {
         var snapshot = ModelSnapshot.from(repository);
         for (var rule : LintRules.all()) {
             findings.addAll(rule.apply(snapshot));
+        }
+        for (var service : snapshot.services()) {
+            if (ServiceTarget.of(service).status() != ServiceTarget.Status.EXPERIMENTAL) continue;
+            try {
+                findings.addAll(generator.getObject().portableReadiness(service));
+            } catch (IllegalArgumentException invalid) {
+                findings.add(new LintFinding("portable-unsupported", LintSeverity.ERROR, "ServiceEntity",
+                        service.id(), service.name(), service.targetProfile() + ": " + invalid.getMessage()));
+            }
         }
         var analysed = RequirementRules.analysed(repository.allElements());
         findings.removeIf(f -> "orphan-use-case".equals(f.ruleId()) && analysed.contains(f.elementId()));

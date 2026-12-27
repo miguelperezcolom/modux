@@ -10,6 +10,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationD
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
@@ -552,6 +553,12 @@ public class GenerateCodeUseCase {
         var project = repository.findById(projectId, ProjectEntity.class)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown project " + projectId));
         return projectServices(project).stream().map(ServiceTarget::of).toList();
+    }
+
+    /** Check uses the same module boundaries and HTTP plan as generation. */
+    public List<LintFinding> portableReadiness(ServiceEntity service) {
+        if (blank(service.name())) throw new IllegalArgumentException("A portable service needs a name.");
+        return PortableReadiness.describe(store, service, deployedUnits(service));
     }
 
     private List<ServiceEntity> projectServices(ProjectEntity project) {
