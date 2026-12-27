@@ -18,11 +18,16 @@ import java.util.regex.Pattern;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.RestClientException;
 
 /** Best effort only. Never submit the business call, request, response or exception to the worker. */
 final class GatewayHubTelemetry implements AutoCloseable {
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GatewayHubTelemetry.class);
+    private static final Pattern TOKEN = Pattern.compile("[A-Za-z0-9_-]{32,256}");
     private static final Pattern NAME = Pattern.compile("[A-Za-z][A-Za-z0-9_.-]{0,119}");
     private static final Duration TIMEOUT = Duration.ofSeconds(2);
+    private final String gateway;
+    private final java.util.concurrent.atomic.AtomicBoolean warned = new java.util.concurrent.atomic.AtomicBoolean();
     private final String integration;
     private final URI endpoint;
     private final String token;
@@ -31,7 +36,7 @@ final class GatewayHubTelemetry implements AutoCloseable {
             new ArrayBlockingQueue<>(64), Thread.ofPlatform().daemon().inheritInheritableThreadLocals(false)
                     .name("modux-hub-sender").factory(), new ThreadPoolExecutor.DiscardPolicy());
 
-    static GatewayHubTelemetry open(Function<String, String> setting) {
+    static GatewayHubTelemetry open(String gateway, Function<String, String> setting) {
         try {
             if (!Boolean.parseBoolean(setting.apply("enabled"))) return null;
             var endpoint = URI.create(setting.apply("endpoint"));
@@ -40,16 +45,31 @@ final class GatewayHubTelemetry implements AutoCloseable {
             var host = endpoint.getHost();
             if (host == null || endpoint.getRawUserInfo() != null || endpoint.getRawQuery() != null
                     || endpoint.getRawFragment() != null || !"/api/events".equals(endpoint.getRawPath())
-                    || !NAME.matcher(integration).matches() || token.isBlank()) return null;
+                    || !NAME.matcher(integration).matches() || !TOKEN.matcher(token).matches()
+                    || endpoint.getPort() == 0 || endpoint.getPort() > 65535) return invalidConfiguration(gateway);
             if (!"https".equalsIgnoreCase(endpoint.getScheme())
-                    && !("http".equalsIgnoreCase(endpoint.getScheme()) && "127.0.0.1".equals(host))) return null;
-            return new GatewayHubTelemetry(endpoint, integration, token);
+                    && !("http".equalsIgnoreCase(endpoint.getScheme()) && java.net.InetAddress.getLoopbackAddress().getHostAddress().equals(host))) {
+                return invalidConfiguration(gateway);
+            }
+            return new GatewayHubTelemetry(gateway, endpoint, integration, token);
         } catch (RuntimeException invalid) {
-            return null;
+            return invalidConfiguration(gateway);
         }
     }
 
-    private GatewayHubTelemetry(URI endpoint, String integration, String token) {
+    private static GatewayHubTelemetry invalidConfiguration(String gateway) {
+        LOG.warn("Integration Hub telemetry disabled for gateway {}. Check endpoint, integration ID and agent token.", gateway);
+        return null;
+    }
+
+    private void reportFailure() {
+        if (warned.compareAndSet(false, true)) {
+            LOG.warn("Integration Hub telemetry dropped for gateway {}. Check connectivity and agent access.", gateway);
+        }
+    }
+
+    private GatewayHubTelemetry(String gateway, URI endpoint, String integration, String token) {
+        this.gateway = gateway;
         this.endpoint = endpoint;
         this.integration = integration;
         this.token = token;
@@ -60,15 +80,17 @@ final class GatewayHubTelemetry implements AutoCloseable {
     static <T> ResponseEntity<T> observe(GatewayHubTelemetry hub, String operation, Supplier<ResponseEntity<T>> call) {
         if (hub == null || !NAME.matcher(operation).matches()) return call.get();
         long started = System.nanoTime();
-        ResponseEntity<T> response;
+        ResponseEntity<T> response = null;
+        RestClientException failure = null;
         try {
             response = call.get();
-        } catch (RuntimeException failure) {
-            hub.offer(operation, started, null, failure);
-            throw failure;
+            return response;
+        } catch (RestClientException upstream) {
+            failure = upstream;
+            throw upstream;
+        } finally {
+            hub.offer(operation, started, response, failure);
         }
-        hub.offer(operation, started, response, null);
-        return response;
     }
 
     private static String outcome(ResponseEntity<?> response, RuntimeException failure) {
@@ -94,7 +116,7 @@ final class GatewayHubTelemetry implements AutoCloseable {
             var completed = Instant.ofEpochMilli(System.currentTimeMillis());
             sender.execute(() -> send(operation, duration, completed, error));
         } catch (RuntimeException ignored) {
-            // Telemetry must not change the result of a business call.
+            reportFailure();
         }
     }
 
@@ -102,22 +124,24 @@ final class GatewayHubTelemetry implements AutoCloseable {
         try {
             // Both names use the ASCII allowlist. All other fields are constants or generated here.
             var event = """
-                    {"id":"%s","integrationId":"%s","operation":"%s","correlationId":"%s","traceId":"%s",
-                     "status":"%s","attempt":1,"durationMs":%d,"errorCode":"%s","occurredAt":"%s"}
-                    """;
+                    {"id":"%s","integrationId":"%s","operation":"%s","correlationId":"%s","traceId":"%s","status":"%s","attempt":1,"durationMs":%d,"errorCode":"%s","occurredAt":"%s"}""";
             var body = String.format(java.util.Locale.ROOT, event, UUID.randomUUID(), integration, operation,
                     UUID.randomUUID(), UUID.randomUUID(), error.isEmpty() ? "delivered" : "failed", duration, error, completed);
             var request = HttpRequest.newBuilder(endpoint).timeout(TIMEOUT)
                     .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
                     .POST(HttpRequest.BodyPublishers.ofString(body)).build();
             // The Hub has no response data we need. Close immediately after receiving headers.
-            try (var ignored = client.send(request, HttpResponse.BodyHandlers.ofInputStream()).body()) {
-                // No retries, including non-2xx responses.
+            var result = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+            result.body().close();
+            if (result.statusCode() / 100 == 2) {
+                warned.set(false);
+            } else {
+                reportFailure();
             }
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (java.io.IOException | RuntimeException ignored) {
-            // Do not log request details, exceptions or credentials.
+            reportFailure();
         }
     }
 

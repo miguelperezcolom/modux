@@ -49,7 +49,7 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 
     @jakarta.annotation.PostConstruct
     void configureHub() {
-        hub = GatewayHubTelemetry.open(key -> setting("hub." + key, ""));
+        hub = GatewayHubTelemetry.open("${jstr(__gw)}", key -> setting("hub." + key, ""));
     }
 
     @jakarta.annotation.PreDestroy

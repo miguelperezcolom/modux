@@ -29,9 +29,13 @@ is required.
 
 The endpoint must use HTTPS and the exact path `/api/events`, with no user
 information, query or fragment. For a local test on the same host you can use
-`http://127.0.0.1:8193/api/events`. Redirects are disabled. Configuration is
-read once per adapter at startup. Missing or invalid settings can leave the
-publisher inactive, so always verify receipt in the Hub.
+`http://127.0.0.1:8193/api/events` when the JVM uses IPv4 loopback. Redirects
+are disabled. Agent tokens follow the Hub format of 32 to 256 ASCII letters,
+digits, underscores or hyphens. Configuration is read at startup. An enabled
+adapter with invalid settings logs a warning and leaves telemetry disabled.
+A rejected report or connection failure logs one warning until the next
+successful report. Warnings identify the gateway without logging the token,
+URL, request, response or exception. Verify receipt in the Hub after setup.
 
 ## Data and delivery
 
@@ -57,6 +61,23 @@ delivery, telemetry retry, pause control or replay worker in this adapter.
 Use these measurements for operational insight. Counts can understate actual
 traffic when reports are dropped.
 
+## Read incidents for a telemetry-only integration
+
+Use a dedicated integration without a registered worker for gateway telemetry.
+A failed exchange contributes to the recent error rate and opens an incident.
+It does not create a pending delivery or offer a retry. A later successful
+exchange of the **same operation** clears that operation's open errors. A
+success on another operation cannot clear them. If other operations still
+have open errors for the same incident, the incident remains open.
+
+For example, a 503 followed by a 204 for `submitOrder` creates two different
+event IDs. The first record remains failed, the second is delivered, and the
+incident resolves if no other errors remain. The recent error rate is still
+50% for those two observations, so the integration can remain degraded.
+The 204 shows that the endpoint responded successfully to the second call.
+It says nothing about whether the original order was processed. Reconcile
+business outcomes at the source before deciding whether to repeat an operation.
+
 ## Reproduce the adapter checks
 
 From the repository root with Java 21 and Maven, run
@@ -66,5 +87,18 @@ mvn -f model-driven-generator/pom.xml test -Dtest=GatewayHubTelemetryTest,Gatewa
 ```
 
 The test generates and compiles a gateway and calls local HTTP doubles. It
-checks opt-in, metadata isolation, upstream errors, a stalled receiver, Hub
-rejection and a full queue. It needs no external credentials.
+compiles all five authentication modes and checks opt-in, sanitized warnings,
+metadata isolation, upstream errors, a stalled receiver, Hub rejection and
+a full queue. It needs no external credentials.
+
+With the Hub server and Node.js 22.23 or later installed, run the combined
+smoke test from the repository root.
+
+```sh
+node integration-hub/gateway-smoke.mjs
+```
+
+It opens a loopback Hub with in-memory SQLite and disposable credentials,
+runs the generated gateway against a synthetic upstream, then reads the
+viewer API to verify the 503 and 204 scenario above. No existing Hub instance
+or deployment configuration is used.
