@@ -787,6 +787,20 @@ public class GenerateCodeUseCase {
         return "/" + path.replaceAll("^/+|/+$", "");
     }
 
+    /** Where the UIs of a service are mounted, as route entries name them: {@code ""} the root, else {@code backoffice/}. */
+    private List<String> mountsOf(ServiceEntity service) {
+        var deployed = deployedUnits(service).stream().map(BoundedContextEntity::id).toList();
+        var mounts = java.util.stream.Stream.concat(
+                        appsOf(service).stream().map(this::uiPathOf),
+                        repository.findAllOfType(UiEntity.class).stream()
+                                .filter(u -> deployed.contains(u.boundedContextId()) && u.appIds().isEmpty())
+                                .map(u -> u.path() == null ? "" : u.path()))
+                .map(path -> path.replaceAll("^/+|/+$", ""))
+                .map(path -> path.isEmpty() ? "" : path + "/")
+                .distinct().sorted().toList();
+        return mounts.isEmpty() ? List.of("") : mounts;
+    }
+
     /**
      * What the local compose exposes to the browser: the API gateway (the shell's front door) when
      * there is a shell; otherwise each service on its own port, at the path of each app it serves
@@ -1331,6 +1345,15 @@ public class GenerateCodeUseCase {
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
                 .filter(this::pageInScope)
                 .forEach(pages::add);
+        // and the ones the rows of those pages open, which no menu has to name
+        for (int i = 0; i < pages.size(); i++) {
+            flattenContent(pages.get(i).content()).map(UiComponentNodeEntity::detailPageId)
+                    .filter(id -> !blank(id) && pages.stream().noneMatch(p -> id.equals(p.id())))
+                    .distinct().toList().stream()
+                    .map(id -> repository.findById(id, PageEntity.class).orElse(null))
+                    .filter(p -> p != null && blank(p.aggregateId()) && pageInScope(p))
+                    .forEach(pages::add);
+        }
         return pages;
     }
 
@@ -7196,8 +7219,20 @@ public class GenerateCodeUseCase {
                     .forEach(component -> generateComponent(project, service, boundedContext, boundedContextDir, boundedContextPackageDir, component));
         }
 
+        // Is this page the ficha some crud/listing navigates to? Its query op loads the record.
+        var detailSource = repository.findAllOfType(PageEntity.class).stream()
+                .filter(p -> inProject(p.projectId(), project))
+                // sorted so the picked source doesn't flip between generations when
+                // several listings point at the same ficha
+                .sorted(java.util.Comparator.comparing(PageEntity::name,
+                        java.util.Comparator.nullsLast(String::compareTo)))
+                .flatMap(p -> flattenContent(p.content()))
+                .filter(node -> page.id().equals(node.detailPageId()))
+                .filter(node -> node.queryServiceId() != null)
+                .findFirst().orElse(null);
         // A designed component tree wins over the page type: the page IS its design.
-        var composed = page.content() != null && !page.content().isEmpty();
+        var content = page.content() != null && !page.content().isEmpty() ? page.content() : recordForm(page, detailSource);
+        var composed = !content.isEmpty();
         if (composed) {
             var wiring = new ComponentTreeJava.Wiring(
                     id -> repository.findById(id, ModelEntity.class).orElse(null),
@@ -7217,26 +7252,18 @@ public class GenerateCodeUseCase {
                     useCaseId -> ownerUnit(deployedUnits(service), useCaseId, null)
                             .map(ctx -> project.packageName() + "." + boundedContextSlug(ctx.name()))
                             .orElse(null),
-                    id -> repository.findById(id, PageEntity.class).orElse(null),
+                    // the pages a row can open: a drawn one, or one that shows the fields of its model
+                    id -> repository.findById(id, PageEntity.class)
+                            .filter(p -> (p.content() != null && !p.content().isEmpty()) || PageBinding.modelForm(p, repository))
+                            .orElse(null),
                     id -> repository.findById(id, ModelMappingEntity.class).orElse(null),
                     queryServiceId -> {
                         var roles = rolesOfQuery(queryServiceId);
                         return roles.isEmpty() ? null : project.packageName() + ".application.Forbidden.unless("
                                 + roles.stream().map(TemplateEscapes::javaStringLiteral).collect(java.util.stream.Collectors.joining(", ")) + ");";
                     });
-            // Is this page the ficha some crud/listing navigates to? Its query op loads the record.
-            var detailSource = repository.findAllOfType(PageEntity.class).stream()
-                    .filter(p -> inProject(p.projectId(), project))
-                    // sorted so the picked source doesn't flip between generations when
-                    // several listings point at the same ficha
-                    .sorted(java.util.Comparator.comparing(PageEntity::name,
-                            java.util.Comparator.nullsLast(String::compareTo)))
-                    .flatMap(p -> flattenContent(p.content()))
-                    .filter(node -> page.id().equals(node.detailPageId()))
-                    .filter(node -> node.queryServiceId() != null)
-                    .findFirst().orElse(null);
             if (detailSource != null) model.put("pageRoles", pageRoles(page, detailSource.queryServiceId()));
-            var tree = ComponentTreeJava.of(page.content(), wiring, detailSource, speaksSpanish(project));
+            var tree = ComponentTreeJava.of(content, wiring, detailSource, speaksSpanish(project));
             model.put("componentTree", tree.expression());
             layoutOf(project, service, boundedContext, boundedContextDir, page, tree).ifPresent(spec -> model.put("layoutSpec", spec));
             model.put("treeImports", tree.imports());
@@ -7248,11 +7275,11 @@ public class GenerateCodeUseCase {
             if (tree.hydration() != null) {
                 model.put("hydration", tree.hydration());
             }
-            // The wildcard route must exist whenever some listing navigates here, even if
+            // The record's route must exist whenever some listing navigates here, even if
             // hydration could not be derived — a row click may not pre-fill, but it must land.
             if (tree.hydration() != null || detailSource != null) {
-                model.put("pageRoute",
-                        (page.route() != null && !page.route().isBlank() ? page.route() : "/" + page.id()) + "/.*");
+                var route = (blank(page.route()) ? page.id() : page.route()).replaceAll("^/+|/+$", "") + "/:id";
+                model.put("recordRoutes", mountsOf(service).stream().map(mount -> mount + route).toList());
             }
         }
 
@@ -7283,6 +7310,16 @@ public class GenerateCodeUseCase {
                                 + capitalize(page.name().replaceAll("[^a-zA-Z0-9]", "")) + ".form.json");
             }
         }
+    }
+
+    /**
+     * A page that only names its model and that the rows of a listing open: the form of that model,
+     * so that it loads the record as a drawn page does. Empty when nothing opens it with a record.
+     */
+    private List<UiComponentNodeEntity> recordForm(PageEntity page, UiComponentNodeEntity detailSource) {
+        if (detailSource == null || !PageBinding.modelForm(page, repository)) return List.of();
+        return List.of(UiComponentNodeEntity.builder().id(page.id() + "-record").kind("form").modelId(page.modelId())
+                .title(blank(page.title()) ? page.name() : page.title()).build());
     }
 
     /**

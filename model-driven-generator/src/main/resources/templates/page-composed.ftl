@@ -5,9 +5,6 @@ package ${project.packageName}.${moduleSlugVal}.infra.in.ui.pages.${pageSlug};
 <#if ui??>
 import io.mateu.uidl.annotations.UI;
 </#if>
-<#if pageRoute??>
-import io.mateu.uidl.annotations.Route;
-</#if>
 import io.mateu.uidl.annotations.Title;
 <#if layoutSpec??>
 import io.mateu.uidl.annotations.UISpec;
@@ -48,9 +45,6 @@ import org.springframework.stereotype.Service;
 <#if layoutSpec??>
 @UISpec("${jstr(layoutSpec)}")
 </#if>
-<#if pageRoute??>
-@Route("${jstr(pageRoute)}")
-</#if>
 <#if page.favicon?has_content>
 @FavIcon("${jstr(page.favicon)}")
 </#if>
@@ -88,5 +82,18 @@ ${hydration}
 
 ${nestedClass}
 </#list>
+</#if>
+<#if recordRoutes??>
+
+    /** The address of one record: a row of the listing opens it. */
+    @Service
+    public static class RecordRoute implements io.mateu.uidl.interfaces.RouteEntrySupplier {
+
+        @Override
+        public java.util.List<io.mateu.uidl.data.RouteEntry> routes() {
+            return java.util.List.of(<#list recordRoutes as route>
+                    io.mateu.uidl.data.RouteEntry.of("${jstr(route)}", ${pageClassName}.class.getName())<#sep>,</#sep></#list>);
+        }
+    }
 </#if>
 }

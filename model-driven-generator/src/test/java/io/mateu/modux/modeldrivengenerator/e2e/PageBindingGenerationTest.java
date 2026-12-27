@@ -75,4 +75,33 @@ class PageBindingGenerationTest {
             assertThat(work.resolve("out")).doesNotExist();
         }
     }
+
+    /** The orders listing opens the page: what the query answers fills it, by the id in the address. */
+    @Test void aModelPageOpenedFromAListingLoadsItsRecord() throws Exception {
+        var model = Files.readString(Path.of("src/test/resources/examples/model-pages-store.yaml"))
+                .replace("pageIds: [order-page]", "path: /shop, pageIds: [orders-page]") + """
+                - id: orders-page
+                  name: Orders
+                  type: PAGE
+                  content:
+                  - {id: orders-list, kind: listing, queryServiceId: order-queries, queryOperationId: find-orders, detailPageId: order-page}
+                queryServices:
+                - id: order-queries
+                  name: OrderQueries
+                  boundedContextId: orders
+                  operations:
+                  - {id: find-orders, name: findOrders, outputModelId: order-view, cardinality: List}
+                """;
+        repository.loadFrom(Files.writeString(work.resolve("record.yaml"), model).toString());
+        assertThat(lint.lint()).noneMatch(f -> f.severity() == LintSeverity.ERROR);
+        generate();
+        var page = Files.readString(work.resolve("out/sales/orders/src/main/java/com/example/portal/orders/infra/in/ui/pages/orderdetails/OrderDetailsPage.java")).replaceAll("\\s+", " ");
+        assertThat(page).contains("\"shop/order-page/:id\", OrderDetailsPage.class.getName())", "implements ComponentTreeSupplier, PostHydrationHandler",
+                "queryService.findOrders(null)", "orderCode = row.orderCode();");
+        assertThat(Files.readString(work.resolve("out/sales/orders/src/main/java/com/example/portal/orders/infra/in/ui/pages/orders/OrdersPage.java")).replaceAll("\\s+", " "))
+                .contains("mount + \"/order-page/\"");
+        // the page nobody opens with a record stays a plain form
+        assertThat(Files.readString(work.resolve("out/support/cases/src/main/java/com/example/portal/cases/infra/in/ui/pages/casedetails/CaseDetailsPage.java")))
+                .contains("Integer caseNumber;").doesNotContain("PostHydrationHandler");
+    }
 }
