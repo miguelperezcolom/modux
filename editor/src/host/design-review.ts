@@ -33,7 +33,10 @@ export class DesignReview extends LitElement {
     [role=alert] { color:#9f1239; flex:1 } p { margin:8px 0 } li { white-space:pre-wrap }
   `;
 
+  private opening = 0;
   open() {
+    this.opening++;
+    this.requestUpdate();
     this.creating = !this.store.all('functionalAnalyses').length;
     this.selected = '';
     this.preview = undefined;
@@ -52,10 +55,10 @@ export class DesignReview extends LitElement {
       const read = (key: string) => String(data.get(key) ?? '').trim();
       this.preview = this.creating ? newAnalysis(this.store, read('name'), read('objective'), read('rows'))
         : reviewDesign(this.store, { analysisId: this.analysis.id, result: read('result'), scope: read('scope'),
-          event: read('event'), assignments: assignments(this.store, this.analysis).map((row, i) => ({
-            id: row.id, context: read('context'+i), service: read('service'+i), port: read('port'+i),
-            role: read('role'+i), exposure: read('exposure'+i) as Assignment['exposure'],
-            fields: read('fields'+i), idempotent: data.has('idempotent'+i),
+          event: read('event'), assignments: assignments(this.store, this.analysis).map(row => ({
+            id: row.id, context: read('context'+row.id), service: read('service'+row.id), port: read('port'+row.id),
+            role: read('role'+row.id), exposure: read('exposure'+row.id) as Assignment['exposure'],
+            fields: read('fields'+row.id), idempotent: data.has('idempotent'+row.id),
           })) });
     } catch (e) { this.error = (e as Error).message; }
   }
@@ -90,22 +93,22 @@ export class DesignReview extends LitElement {
         Authorization by scope still needs a service policy. Separate fields with spaces.</p>
       ${['roles','boundedContexts','services'].map(type => html`<datalist id=${type}>
         ${this.store.all(type).map(x => html`<option value=${title(x)}></option>`)}</datalist>`)}
-      ${assignments(this.store, analysis).map((row,i) => {
+      ${assignments(this.store, analysis).map(row => {
         const uc = this.store.get('useCases',row.id);
         const criteria = linkedCriteria(this.store,row.id);
         return html`<fieldset><legend>${uc ? title(uc) : row.id}</legend>
           <p>${criteria}</p>
           ${uc?.description && criteria && uc.description !== criteria ? html`<p>Review description separately: ${uc.description}</p>` : nothing}
           <div class="row">
-            <label>Service<input name=${'service'+i} list="services" .value=${row.service}></label>
-            <label>Port<input type="number" name=${'port'+i} .value=${row.port}></label>
-            <label>Context<input name=${'context'+i} list="boundedContexts" .value=${row.context}></label>
-            <label>Role<input name=${'role'+i} list="roles" .value=${row.role}></label>
+            <label>Service<input name=${'service'+row.id} list="services" .value=${row.service}></label>
+            <label>Port<input type="number" name=${'port'+row.id} .value=${row.port}></label>
+            <label>Context<input name=${'context'+row.id} list="boundedContexts" .value=${row.context}></label>
+            <label>Role<input name=${'role'+row.id} list="roles" .value=${row.role}></label>
           </div><div class="row">
-            <label>Exposure<select name=${'exposure'+i}><option value="internal">Internal</option>
+            <label>Exposure<select name=${'exposure'+row.id}><option value="internal">Internal</option>
               <option value="rest">REST only</option><option value="screen">User interface</option></select></label>
-            <label>Input fields<input name=${'fields'+i} placeholder="units:integer"></label>
-            <label><input type="checkbox" name=${'idempotent'+i}>Declare requestId as idempotency key</label>
+            <label>Input fields<input name=${'fields'+row.id} placeholder="units:integer"></label>
+            <label><input type="checkbox" name=${'idempotent'+row.id}>Declare requestId as idempotency key</label>
           </div></fieldset>`;
       })}`;
   }
@@ -118,7 +121,7 @@ export class DesignReview extends LitElement {
         <button ?disabled=${this.busy} @click=${() => this.renderRoot.querySelector('dialog')!.close()}>Close</button>
       </header>
       <form ?hidden=${!!this.preview} @submit=${(e: Event) => e.preventDefault()}>
-        ${keyed(this.creating ? 'new' : this.analysis?.id, this.creating ? html`
+        ${keyed(this.opening + '/' + (this.creating ? 'new' : this.analysis?.id), this.creating ? html`
           <label>Analysis title<input name="name"></label><label>Objective<input name="objective"></label>
           <label>One requirement per line · code | use case | acceptance criterion | optional NFR category
             <textarea name="rows" rows="8" placeholder="ORD01 | Sell | Sell a seat"></textarea></label>` : this.cases())}

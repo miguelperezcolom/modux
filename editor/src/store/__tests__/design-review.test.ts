@@ -62,3 +62,29 @@ describe('Design review', () => {
     expect(() => reviewDesign(store, design)).toThrow('Ambiguous');
   });
 });
+
+it('reuses compatible screens, events and models in the next analysis and refuses incompatible fields', () => {
+  const { store, design } = setup();
+  applyReview(store,reviewDesign(store,design));
+  applyReview(store,newAnalysis(store,'Other','Review','S04 | Return | Return the ticket'));
+  design.analysisId = store.all('functionalAnalyses')[1].id;
+  design.assignments = [{ ...design.assignments[0], id: store.all('useCases')[3].id }];
+  expect(() => reviewDesign(store,{ ...design, result:'different' })).toThrow('Incompatible existing model');
+  applyReview(store, reviewDesign(store,design));
+  expect(store.all('pages')).toHaveLength(1);
+  expect(store.all('uis')).toHaveLength(1);
+  expect(store.all('readModels')).toHaveLength(2);
+  expect(store.all('integrationEvents')).toHaveLength(2);
+});
+
+it('retains the write queue when the IDE cannot save a design', async () => {
+  const { ideFileSystem } = await import('../../host/ide-fs.js');
+  let fail = true;
+  const fs = ideFileSystem(async () => { if (fail) throw Error('Busy'); });
+  await fs.write('item.yaml','draft');
+  await expect(fs.commit()).rejects.toThrow('Busy');
+  expect(await fs.read('item.yaml')).toBe('draft');
+  fail = false;
+  await fs.commit();
+  expect(fs.pending()).toBe(0);
+});

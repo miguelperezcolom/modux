@@ -162,7 +162,16 @@ export function ideFileSystem(bridge: Bridge): IdeFileSystem {
       };
       writes.clear();
       deletes.clear();
-      await bridge(batch);
+      try {
+        await bridge(batch);
+      } catch (error) {
+        // Keep the failed batch for Save, but never overwrite an edit queued while waiting.
+        for (const { path, content } of batch.writes)
+          if (!writes.has(path) && !deletes.has(path)) writes.set(path,content);
+        for (const path of batch.deletes)
+          if (!writes.has(path) && !deletes.has(path)) deletes.add(path);
+        throw error;
+      }
     },
   };
 }

@@ -15,7 +15,11 @@ it('creates an analysis and reviews separate human and system contracts before s
   const open = page.getByRole('button', { name: 'Design review', exact: true });
   await open.click();
   const dialog = page.getByRole('dialog', { name: 'Design review' });
-  const field = (name: string) => dialog.locator('[name="' + name + '"]');
+  const field = (name: string) => {
+    const row = /^(.*)([0-2])$/.exec(name);
+    return row ? dialog.locator('fieldset').nth(Number(row[2])).locator('[name^="' + row[1] + '"]')
+      : dialog.locator('[name="' + name + '"]');
+  };
   const press = (name: string) => dialog.getByRole('button', { name, exact: true }).click();
   await field('name').fill('Seat sales');
   await field('objective').fill('Sell or release seats');

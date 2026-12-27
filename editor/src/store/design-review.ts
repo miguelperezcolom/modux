@@ -94,6 +94,18 @@ class Draft {
     this.set(type, id, values);
     return id;
   }
+  model(name: string, declaration: string) {
+    const expected = fields(declaration);
+    const previous = this.find('models', name);
+    if (!previous) return this.add('models', name, {fields: expected});
+    const actual = (previous.fields ?? []) as Item[];
+    if (asList(previous.mixinModelIds).length || actual.length !== expected.length ||
+      expected.some((field,i) => actual[i].name !== field.name || actual[i].type !== field.type
+        || !actual[i].basicType || actual[i].collection || actual[i].modelId || actual[i].enum))
+      throw Error('Incompatible existing model: ' + name);
+    this.review.lines.push('Reuse model · ' + name);
+    return previous.id;
+  }
   ref(type: string, id: string, field: string, value: string) {
     this.send({ kind: 'add-reference', type, id, field, value });
   }
@@ -175,17 +187,22 @@ export function reviewDesign(store: ModelStore, design: Design) {
     const base = '/' + slug(row.context);
     let output = views.get(context);
     if (!output) {
-      output = draft.add('models', row.context + 'View', { fields: fields(identity + ' ' + design.result) });
+      output = draft.model(row.context + 'View', identity + ' ' + design.result);
       views.set(context, output);
-      const read = draft.add('readModels', row.context + 'Index', { modelId: output, boundedContextId: context,
+      const index = draft.find('readModels', row.context + 'Index');
+      if (index && (index.boundedContextId !== context || index.modelId !== output))
+        throw Error('Different read model binding: ' + title(index));
+      const read = index?.id ?? draft.add('readModels', row.context + 'Index', { modelId: output, boundedContextId: context,
         storageType: 'Relational', consistency: 'Eventual' });
       draft.ref('boundedContexts', context, 'readModelIds', read);
       draft.review.lines.push(row.service + ' (' + row.port + ') → ' + row.context + ' · ' + identity + ' ' + design.result);
       if (design.event) {
         const eventName = row.context + identifier(design.event);
-        const payload = draft.add('models', eventName + 'Payload', {
-          fields: fields(identity + ' eventId subjectId version:integer occurredAt:dateTime correlationId') });
-        draft.add('integrationEvents', eventName, { boundedContextId: context, payloadModelId: payload,
+        const payload = draft.model(eventName + 'Payload',identity + ' eventId subjectId version:integer occurredAt:dateTime correlationId');
+        const event = draft.find('integrationEvents',eventName);
+        if (event && (event.payloadModelId !== payload || event.boundedContextId !== context || event.schemaVersion !== '1'))
+          throw Error('Different event binding: ' + eventName);
+        if (!event) draft.add('integrationEvents', eventName, { boundedContextId: context, payloadModelId: payload,
           schemaVersion: '1', topicName: slug(eventName) + '.v1', routingKeyField: 'subjectId' });
         draft.review.lines.push('Event ' + eventName + ' v1 · ' + identity);
       }
@@ -193,8 +210,14 @@ export function reviewDesign(store: ModelStore, design: Design) {
     const ui = row.exposure === 'screen', rest = row.exposure === 'rest';
     if (ui && !screens.has(context)) {
       screens.add(context);
-      const page = draft.add('pages', row.context + 'Page', { type: 'FORM', route: base, modelId: output });
-      draft.add('uis', row.context + 'UI', { boundedContextId: context, path: base, pageIds: [page] });
+      const existing = draft.find('pages', row.context + 'Page');
+      if (existing && (existing.modelId !== output || existing.type !== 'FORM' || existing.route !== base))
+        throw Error('Different page binding: ' + title(existing));
+      const page = existing?.id ?? draft.add('pages', row.context + 'Page', { type: 'FORM', route: base, modelId: output });
+      const screen = draft.find('uis',row.context + 'UI');
+      if (screen && (screen.boundedContextId !== context || !asList(screen.pageIds).includes(page)))
+        throw Error('Different screen binding: ' + title(screen));
+      if (!screen) draft.add('uis', row.context + 'UI', { boundedContextId: context, path: base, pageIds: [page] });
       draft.review.lines.push('Form ' + base + ' → ' + row.context + 'View');
     }
     const input = draft.add('models', name + 'Input', { fields: fields(identity + ' requestId ' + row.fields) });
