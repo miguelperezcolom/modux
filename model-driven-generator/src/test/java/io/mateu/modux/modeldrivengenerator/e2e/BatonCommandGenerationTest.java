@@ -46,6 +46,24 @@ class BatonCommandGenerationTest {
     }
 
     @Test
+    void secondApprovalRequiresARealRoleAndACommand(@TempDir Path temp) throws Exception {
+        Path model = temp.resolve("tickets.yaml");
+        var fixture = Files.readString(Path.of("../generated-quality/baton-commands/model.yaml"));
+        Path out = temp.resolve("out");
+        try {
+            for (var entry : java.util.List.of("approvalRoleId: absent\n  aiOperationType: COMMAND",
+                    "approvalRoleId: staff\n  aiOperationType: QUERY")) {
+                Files.writeString(model,fixture.replace("aiOperationType: COMMAND",entry));
+                repository.loadFrom(model.toString());
+                assertThatThrownBy(() -> generate.handle(new GenerateCodeCommand("tickets",out.toString(),null,false)))
+                        .hasMessageContaining("approv");
+            }
+        } finally {
+            repository.loadFrom(Path.of("../sample/patterns/cqrs/model-driven-store.yaml").toAbsolutePath().toString());
+        }
+    }
+
+    @Test
     void commandIsGuardedInsideTheExistingPermissionAndTransaction(@TempDir Path temp) throws Exception {
         Path model = temp.resolve("model");
         FileSystemUtils.copyRecursively(SAMPLE, model);

@@ -16,19 +16,20 @@ public class ${usecase.className}ReviewController {
     private static final String REVIEW = "/modux-review${jstr((reviewPath + proposals?remove_beginning("/proposals"))?replace("[{}]", "", "r"))}";
     private static final String OP = "${jstr(usecase.id)}";
     private static final String VERSION = "${jstr(usecase.guardedVersion)}";
+    private static final String ROLE = <#if approvalRole??>"${jstr(approvalRole)}"<#else>null</#if>;
     private final BatonReview reviews;
     private final ${usecase.className}UseCase useCase;
 
     @PostMapping(PATH + "${proposals}")
     public ResponseEntity<Map<String,String>> propose(@jakarta.validation.Valid @RequestBody ${usecase.className}Command command) {
-        UUID id = reviews.propose(OP, VERSION, command);
+        UUID id = reviews.propose(OP, VERSION, ROLE, command);
         return ResponseEntity.accepted().cacheControl(org.springframework.http.CacheControl.noStore())
                 .body(Map.of("status", "PENDING_HUMAN_REVIEW", "reviewPath", REVIEW + "/" + id));
     }
 
     @GetMapping(REVIEW + "/{reviewId}")
     public ResponseEntity<String> show(@PathVariable("reviewId") UUID id) {
-        return reviews.review(id, OP, VERSION, ${usecase.className}Command.class, "view", null);
+        return reviews.review(id, OP, VERSION, ROLE, ${usecase.className}Command.class, "view", null);
     }
 
     @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
@@ -44,6 +45,6 @@ public class ${usecase.className}ReviewController {
     public ResponseEntity<String> decide(@PathVariable("reviewId") UUID id, @RequestParam String decision) {
         if (!java.util.Set.of("approve","reject").contains(decision))
             return ResponseEntity.badRequest().build();
-        return reviews.review(id, OP, VERSION, ${usecase.className}Command.class, decision, useCase::handle);
+        return reviews.review(id, OP, VERSION, ROLE, ${usecase.className}Command.class, decision, useCase::handle);
     }
 }
