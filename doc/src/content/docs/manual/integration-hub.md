@@ -24,3 +24,12 @@ node integration-hub/server.mjs --demo
 The example uses synthetic data and temporary credentials. Real connectors must register a scoped executor before controls become available. An agent publishing metrics alone cannot replay a business operation. Pause applies after the executor confirms it. Clock skew, delayed ingestion and missing telemetry can affect observed health. An idle integration may have lost its publisher.
 
 See the [service setup and worker protocol](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/README.md) for role assignment, the HTTP contract, duplicate handling, retention limitations and local deployment.
+
+## Roll out a shared Hub
+
+1. Assign an owner to every integration and define the allowed backlog, recovery time and tolerated data loss. Confirm that each control worker and destination can deduplicate an action after a lost reply.
+2. Provision the [shared PostgreSQL store](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/postgres/README.md) before introducing a second replica. Test writer fencing, standby promotion, restoration and reconnect through the real routing layer. Measure lock waits and throughput with your busiest tenant.
+3. Configure [OpenID Connect](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/identity.md) and enforce MFA at the provider. Test the actual HTTPS proxy with two different people. Check that the requester cannot approve, including after a role change. Keep agent and worker tokens separate.
+4. Decide which [generated gateways](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/gateway.md) need persistent telemetry. Give each publisher a dedicated private volume. Alert on queue depth and drops. Simulate an outage, restart the publisher and verify that the same observation appears only once.
+5. Set a retention period per tenant. Preview a bounded batch, verify an independent backup and confirm a duplicate remains recognizable after compaction. Track disk growth from fingerprints, audit and outstanding incidents separately.
+6. Admit traffic gradually. Monitor readiness, database replication lag, rejected requests, telemetry gaps and approval latency. Stop admission on discrepancies and reconcile worker receipts before resuming.

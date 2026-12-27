@@ -55,3 +55,5 @@ For a separate physical replication drill, run `sh integration-hub/postgres/fail
 | Information disclosure | Scope queries by tenant and omit business payloads. Treat the runtime, backups and database administration as trusted across tenants. |
 | Denial of service | Bound pool size, lock waits and statement duration. Monitor hot tenants, storage, WAL growth and lag. |
 | Elevation of privilege | Separate migration, runtime and cleanup grants. Restrict PostgreSQL schema creation and access to deployment configuration. |
+
+After a writer route change the readiness pool can recover before all eight application connections have been reused. A stale connection can cause one 503 as it is discarded. Retry with the original identity and key. The Hub never retries an ambiguous transaction on a second writer automatically.

@@ -38,3 +38,5 @@ jobs:
       - run: node --test integration-hub/postgres/*.test.mjs
         env:
           PGPORT: ${{ job.services.postgres.ports['5432'] }}
+      - name: Rehearse routing and promote a physical standby
+        run: sh integration-hub/postgres/failover.sh
