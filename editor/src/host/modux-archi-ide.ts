@@ -220,7 +220,8 @@ export class ModuxArchiIde extends LitElement {
       if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
     });
     await this.chain;
-    if (!this.dirty) await this.reloadFromDisk();
+    // A layout gesture during the save keeps the view dirty, but the catalog can reload.
+    if (this.fs && !this.fs.pending()) await this.reloadFromDisk();
   }
 
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
