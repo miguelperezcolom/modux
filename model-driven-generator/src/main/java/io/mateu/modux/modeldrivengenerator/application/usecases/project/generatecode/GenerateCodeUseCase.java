@@ -74,7 +74,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -132,7 +133,13 @@ public class GenerateCodeUseCase {
             flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
-            generate(command);
+            currentManifest.clear();
+            try {
+                generate(command);
+            } catch (Exception failure) {
+                recoverManifest(failure);
+                throw failure;
+            }
         } finally {
             derived = false;
             flowStoreMaterializer.restore();
@@ -439,7 +446,6 @@ public class GenerateCodeUseCase {
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
-        currentManifest.clear();
 
         if (!portable.isEmpty()) {
             catalogApp = false;
@@ -11265,11 +11271,11 @@ public class GenerateCodeUseCase {
             parent.mkdirs();
         }
 
-        try (var out = new PrintWriter(file)) {
-            t.process(model, out);
-        }
-
-        formatIfJava(file);
+        // Finish evaluation before opening the destination. A template error must not truncate
+        // an existing generated file or leave behind a partial create-once custom file.
+        var out = new StringWriter();
+        t.process(model, out);
+        Files.writeString(file.toPath(), formatIfJava(file, out.toString()));
     }
 
     // ─── Generated-zone integrity (manifest) ───────────────────────────────────
@@ -11321,12 +11327,46 @@ public class GenerateCodeUseCase {
         return m;
     }
 
+    /** A failed full run may already have written files. Only trust those completed writes.
+     * Keep the original fingerprints for untouched files so the next run still detects edits
+     * and orphans. A failure before the first write has nothing to recover. */
+    private void recoverManifest(Exception failure) {
+        if (generationScope != null || currentManifest.isEmpty()) return;
+        var recovered = new HashMap<>(previousManifest);
+        recovered.putAll(currentManifest);
+        try {
+            writeManifest(recovered);
+        } catch (java.io.IOException | RuntimeException recoveryFailure) {
+            failure.addSuppressed(recoveryFailure);
+        }
+    }
+
     @SneakyThrows
     private void saveManifest() {
+        writeManifest(currentManifest);
+    }
+
+    private void writeManifest(Map<String, String> hashes) throws java.io.IOException {
         var path = generationRoot.resolve(".modux/generated-manifest.json");
         Files.createDirectories(path.getParent());
-        Files.writeString(path, new com.fasterxml.jackson.databind.ObjectMapper()
-                .writerWithDefaultPrettyPrinter().writeValueAsString(new java.util.TreeMap<>(currentManifest)));
+        // Use the ordinary file creation mode (including umask) on first publication.
+        var temp = Files.createFile(path.resolveSibling("generated-manifest-" + java.util.UUID.randomUUID() + ".tmp"));
+        try {
+            if (Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                var attrs = Files.getFileAttributeView(path, java.nio.file.attribute.PosixFileAttributeView.class,
+                        java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                if (attrs != null) Files.setPosixFilePermissions(temp, attrs.readAttributes().permissions());
+            }
+            Files.writeString(temp, new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writerWithDefaultPrettyPrinter().writeValueAsString(new java.util.TreeMap<>(hashes)));
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     /**
@@ -11368,21 +11408,14 @@ public class GenerateCodeUseCase {
      */
     private static volatile Boolean formatterAvailable;
 
-    private void formatIfJava(File file) {
-        if (!file.getName().endsWith(".java")) return;
+    private String formatIfJava(File file, String source) {
+        if (!file.getName().endsWith(".java")) return source;
+        var tidy = JavaTidy.tidy(source);
+        if (Boolean.FALSE.equals(formatterAvailable)) return tidy;
         try {
-            var source = Files.readString(file.toPath());
-            var tidy = JavaTidy.tidy(source);
-            if (!tidy.equals(source)) Files.writeString(file.toPath(), tidy);
-        } catch (java.io.IOException e) {
-            log.warn("Could not tidy generated file {}", file.getAbsolutePath(), e);
-        }
-        if (Boolean.FALSE.equals(formatterAvailable)) return;
-        try {
-            var source = Files.readString(file.toPath());
-            var formatted = new Formatter().formatSource(source);
-            Files.writeString(file.toPath(), formatted);
+            var formatted = new Formatter().formatSource(tidy);
             formatterAvailable = Boolean.TRUE;
+            return formatted;
         } catch (NoClassDefFoundError | IllegalAccessError e) {
             formatterAvailable = Boolean.FALSE;
             log.warn("""
@@ -11398,6 +11431,7 @@ public class GenerateCodeUseCase {
         } catch (Throwable e) {
             log.warn("Could not format generated file {}", file.getAbsolutePath(), e);
         }
+        return tidy;
     }
 
     private void createDir(String baseDir, String dir) {

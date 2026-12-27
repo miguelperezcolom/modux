@@ -305,6 +305,12 @@ Modux never puts business logic you must write inside the generated zone. Instea
 
 To keep the generated zone honest, every generated file's hash is recorded in `.modux/generated-manifest.json`. On the next run, a file that was edited by hand is detected, reported and overwritten — a reminder to move that logic into the custom module. Files in the custom module are not tracked and are left untouched.
 
+If full-project generation throws an exception after writing some files, fix the cause and run
+the same command again. Modux records the files it finished and keeps the previous fingerprints
+for files it did not reach. A retry can still identify a real manual edit. A view-only generation
+does not replace the full manifest. The recovery step requires a writable output directory and
+cannot run after an abrupt process or machine shutdown.
+
 So: regenerate freely. The structural code stays in sync with the model, and your business logic in the custom module is never touched.
 
 ## Building and running the generated project
