@@ -82,6 +82,16 @@ services:
 <#list (externalUrls![]) as x>
       ${x.envName}: ${r"${"}${x.envName}:-${x.url}${r"}"}
 </#list>
+<#if (svc.outboxEncryptionEnabled)!false>
+      MODUX_OUTBOX_KEYRING: /run/modux/outbox-keyring.json
+    volumes:
+      # the keys that encrypt its pending events: a file of this service only, kept out of the repository
+      - type: bind
+        source: ${r"${"}${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING:?${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING is not set (absolute path of the outbox keyring of ${svc.name}, readable by user 10001)${r"}"}
+        target: /run/modux/outbox-keyring.json
+        read_only: true
+        bind: {create_host_path: false}
+</#if>
 <#-- a legacy table a projection polls: where it is and who reads it, from the environment -->
 <#list (externalJdbcEnvs![]) as j>
       ${j}: ${r"${"}${j}:-${r"}"}

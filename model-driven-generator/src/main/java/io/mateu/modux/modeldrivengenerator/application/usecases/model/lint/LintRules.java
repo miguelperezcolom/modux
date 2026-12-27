@@ -15,6 +15,7 @@ import io.mateu.modux.modeldrivengenerator.domain.aggregates.saga.vo.SagaStepTyp
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.OperationCarrier;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.usecase.vo.UseCaseStepType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainEventEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.OperationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.OperationStepEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
@@ -828,36 +829,63 @@ public final class LintRules {
             }
             var models = new java.util.HashMap<String, ModelEntity>();
             for (var model : m.models()) models.put(model.id(), model);
+            // a record value object keeps its fields in a model: followed as if the field named it
+            var valueObjects = new java.util.HashMap<String, String>();
+            for (var vo : m.valueObjects()) valueObjects.put(vo.id(), vo.modelId());
             for (var event : m.domainEvents()) {
                 if (!event.publishAsIntegrationEvent()) continue;
                 String payload = event.integrationModelId();
-                review(models, findings, "DomainEvent", event.id(), event.name(),
-                        payload == null || payload.isBlank() ? event.modelId() : payload, event.routingKeyField());
+                boolean separate = payload != null && !payload.isBlank();
+                review(models, valueObjects, findings, "DomainEvent", event.id(), event.name(),
+                        separate ? payload : event.modelId(), event.routingKeyField());
+                if (separate) reviewHiddenKey(models, valueObjects, findings, event, payload);
             }
             for (var event : m.integrationEvents()) {
-                review(models, findings, "IntegrationEvent", event.id(), event.name(),
+                review(models, valueObjects, findings, "IntegrationEvent", event.id(), event.name(),
                         event.payloadModelId(), event.routingKeyField());
             }
             for (var read : m.readModels()) {
                 var source = modelOfAggregate(m, read.aggregateId());
                 String shape = read.modelId();
                 if ((shape == null || shape.isBlank()) && source != null) shape = source.id();
-                review(models, findings, "ReadModel", read.id(), read.name(), shape, null);
+                review(models, valueObjects, findings, "ReadModel", read.id(), read.name(), shape, null);
             }
             return findings;
         }
 
-        private void review(java.util.Map<String, ModelEntity> models, List<LintFinding> findings, String kind, String element,
+        /** A key taken from the internal event leaves in the broker's metadata although the contract omits it. */
+        private void reviewHiddenKey(java.util.Map<String, ModelEntity> models, java.util.Map<String, String> valueObjects,
+                                     List<LintFinding> findings, DomainEventEntity event, String payload) {
+            var contract = models.get(payload);
+            var internal = models.get(event.modelId());
+            if (contract == null || internal == null) return;
+            for (var field : ModelSugar.mergedFields(contract, models, new HashSet<>())) {
+                if (routes(event.routingKeyField(), field)) return;
+            }
+            for (var field : ModelSugar.mergedFields(internal, models, new HashSet<>())) {
+                if (!routes(event.routingKeyField(), field)) continue;
+                String path = classified(models, valueObjects, field, new HashSet<>());
+                if (path != null) findings.add(new LintFinding(id(), LintSeverity.ERROR, "DomainEvent", event.id(), event.name(),
+                        "Classified field '" + path + "'. " + OPAQUE_KEY));
+            }
+        }
+
+        private static final String OPAQUE_KEY = "Use an opaque routing key. Broker metadata can expose personal data.";
+
+        private static boolean routes(String routingKey, ModelFieldEntity field) {
+            return routingKey != null && (routingKey.equals(field.name()) || routingKey.startsWith(field.name() + "."));
+        }
+
+        private void review(java.util.Map<String, ModelEntity> models, java.util.Map<String, String> valueObjects, List<LintFinding> findings, String kind, String element,
                             String name, String modelId, String routingKey) {
             if (modelId == null) return;
             var root = models.get(modelId);
             if (root == null) return;
             for (var field : ModelSugar.mergedFields(root, models, new HashSet<>())) {
-                String path = classified(models, field, new HashSet<>());
+                String path = classified(models, valueObjects, field, new HashSet<>());
                 if (path == null) continue;
-                boolean routing = routingKey != null && (routingKey.equals(field.name())
-                        || routingKey.startsWith(field.name() + "."));
-                String advice = routing ? "Use an opaque routing key. Broker metadata can expose personal data."
+                boolean routing = routes(routingKey, field);
+                String advice = routing ? OPAQUE_KEY
                         : kind.equals("ReadModel") ? "Review access, retention, rebuilds and erasure of this copy."
                         : "Minimize the public payload and review consumers, retention and dead-letter queues.";
                 findings.add(new LintFinding(id(), routing ? LintSeverity.ERROR : LintSeverity.WARNING,
@@ -866,12 +894,13 @@ public final class LintRules {
         }
 
         /** Report one example per top-level field, even for recursive model references. */
-        private String classified(java.util.Map<String, ModelEntity> models, ModelFieldEntity field, Set<String> seen) {
+        private String classified(java.util.Map<String, ModelEntity> models, java.util.Map<String, String> valueObjects, ModelFieldEntity field, Set<String> seen) {
             if (isPii(field)) return field.name();
-            var nested = models.get(field.modelId());
+            var nested = models.get(field.valueObjectId() == null || field.valueObjectId().isBlank()
+                    ? field.modelId() : valueObjects.get(field.valueObjectId()));
             if (nested == null || !seen.add(nested.id())) return null;
             for (var child : ModelSugar.mergedFields(nested, models, new HashSet<>())) {
-                String path = classified(models, child, seen);
+                String path = classified(models, valueObjects, child, seen);
                 if (path != null) return field.name() + "." + path;
             }
             return null;

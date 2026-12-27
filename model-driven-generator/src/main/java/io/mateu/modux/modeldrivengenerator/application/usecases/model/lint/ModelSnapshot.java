@@ -74,8 +74,32 @@ public record ModelSnapshot(
         List<ContextMapRelationEntity> contextMapRelations,
         List<DeploymentEntity> deployments,
         /** External APIs the system calls: their models are named by a contract modux does not own. */
-        List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity> gateways
+        List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity> gateways,
+        /** A record value object keeps its fields in a model of its own. */
+        List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ValueObjectEntity> valueObjects
 ) {
+
+    /** Backward-compatible constructor (pre-value-objects callers). */
+    public ModelSnapshot(List<ProjectEntity> projects, List<ServiceEntity> services,
+                         List<BoundedContextEntity> boundedContexts, List<AggregateEntity> aggregates,
+                         List<ModelEntity> models, List<UseCaseEntity> useCases,
+                         List<DomainEventEntity> domainEvents, List<IntegrationEventEntity> integrationEvents,
+                         List<SubscriptionEntity> subscriptions, List<ProjectionEntity> projections,
+                         List<ReadModelEntity> readModels, List<SagaEntity> sagas, List<FlowEntity> flows,
+                         List<ProcessEntity> processes, List<DecisionEntity> decisions, List<PageEntity> pages,
+                         List<QueryServiceEntity> queryServices, List<ModelMappingEntity> modelMappings,
+                         List<EntityEntity> entities, List<WorkflowEntity> workflows, List<AiAgentEntity> aiAgents,
+                         List<RagEntity> rags, List<ApiEntity> apis, List<McpGatewayEntity> mcpGateways,
+                         List<ModuleEntity> modules, List<RoleEntity> roles, List<UiAdapterEntity> uiAdapters,
+                         List<DomainServiceEntity> domainServices, List<ApplicationEventEntity> applicationEvents,
+                         List<InteractionEntity> interactions, List<ExternalSystemEntity> externalSystems,
+                         List<ContextMapRelationEntity> contextMapRelations, List<DeploymentEntity> deployments,
+                         List<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity> gateways) {
+        this(projects, services, boundedContexts, aggregates, models, useCases, domainEvents, integrationEvents,
+                subscriptions, projections, readModels, sagas, flows, processes, decisions, pages, queryServices,
+                modelMappings, entities, workflows, aiAgents, rags, apis, mcpGateways, modules, roles, uiAdapters,
+                domainServices, applicationEvents, interactions, externalSystems, contextMapRelations, deployments, gateways, null);
+    }
 
     /** Backward-compatible constructor (pre-gateways callers). */
     public ModelSnapshot(List<ProjectEntity> projects, List<ServiceEntity> services,
@@ -289,6 +313,7 @@ public record ModelSnapshot(
         contextMapRelations = nvl(contextMapRelations);
         deployments = nvl(deployments);
         gateways = nvl(gateways);
+        valueObjects = nvl(valueObjects);
     }
 
     public static ModelSnapshot from(ModelStore repository) {
@@ -326,7 +351,8 @@ public record ModelSnapshot(
                 repository.findAllOfType(ExternalSystemEntity.class),
                 repository.findAllOfType(ContextMapRelationEntity.class),
                 repository.findAllOfType(DeploymentEntity.class),
-                repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity.class));
+                repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.GatewayEntity.class),
+                repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ValueObjectEntity.class));
     }
 
     /** Snapshot with only the given slices — for tests. Everything else is empty. */

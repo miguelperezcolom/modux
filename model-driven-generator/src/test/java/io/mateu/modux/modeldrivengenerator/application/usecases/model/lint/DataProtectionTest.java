@@ -35,4 +35,29 @@ class DataProtectionTest {
                     && f.severity() == LintSeverity.WARNING && f.message().contains("owner.email")));
         }
     }
+
+    @Test
+    void followsValueObjectsAndAKeyThatTheContractOmits() throws Exception {
+        var snapshot = new ObjectMapper().readValue("""
+                {
+                  "models":[
+                    {"id":"address","fields":[{"name":"street","piiClassification":"PII"}]},
+                    {"id":"order","fields":[{"name":"deliverTo","valueObjectId":"Address"}]},
+                    {"id":"signup","fields":[{"name":"email","piiClassification":"PII"},{"name":"ref"}]},
+                    {"id":"public","fields":[{"name":"ref"}]}
+                  ],
+                  "valueObjects":[{"id":"Address","type":"Record","modelId":"address"}],
+                  "domainEvents":[
+                    {"id":"placed","modelId":"order","publishAsIntegrationEvent":true},
+                    {"id":"byEmail","modelId":"signup","publishAsIntegrationEvent":true,"integrationModelId":"public","routingKeyField":"email"},
+                    {"id":"byRef","modelId":"signup","publishAsIntegrationEvent":true,"integrationModelId":"public","routingKeyField":"ref"}
+                  ]
+                }
+                """, ModelSnapshot.class);
+        var findings = new LintRules.DataProtection().apply(snapshot);
+        assertEquals(2, findings.size());
+        assertTrue(findings.stream().anyMatch(f -> f.elementId().equals("placed")
+                && f.severity() == LintSeverity.WARNING && f.message().contains("deliverTo.street")));
+        assertTrue(findings.stream().anyMatch(f -> f.elementId().equals("byEmail") && f.severity() == LintSeverity.ERROR));
+    }
 }

@@ -98,6 +98,17 @@ class OutboxRecoveryTest {
         org.mockito.Mockito.verifyNoInteractions(broker);
         assertThat(pending()).isOne();
     }
+<#else>
+    @Test
+    void aCiphertextRowStopsTheBatchBeforeAnythingIsSent() {
+        var broker = mock(StreamBridge.class);
+        jdbc.update("insert into " + Outbox.TABLE + " (id, destination, payload) values "
+                + "(1, 'orders', 'plain'), (2, 'orders', 'modux:v1:key:iv:body')");
+        assertThatThrownBy(() -> transaction.executeWithoutResult(tx -> new OutboxRelay(jdbc, broker, 10).relay()))
+                .hasMessage("Encrypted outbox requires outboxEncryptionEnabled");
+        org.mockito.Mockito.verifyNoInteractions(broker);
+        assertThat(pending()).isEqualTo(2);
+    }
 </#if>
 
     @BeforeEach

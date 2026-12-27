@@ -56,12 +56,13 @@ public class OutboxRelay {
                 (rs, i) -> new Pending(rs.getLong("id"), rs.getString("destination"), rs.getString("payload"),
                         rs.getString("sent_by")));
 </#if>
-        for (var event : batch) {
 <#if !service.outboxEncryptionEnabled>
-            if (event.payload().startsWith("modux:v1:")) {
-                throw new IllegalStateException("Encrypted outbox requires outboxEncryptionEnabled");
-            }
+        // before sending any: a failure halfway would send the earlier ones again on every pass
+        if (batch.stream().anyMatch(event -> event.payload() != null && event.payload().startsWith("modux:v1:"))) {
+            throw new IllegalStateException("Encrypted outbox requires outboxEncryptionEnabled");
+        }
 </#if>
+        for (var event : batch) {
             var message = MessageBuilder.withPayload(event.payload())
                     .setHeader("contentType", MimeTypeUtils.APPLICATION_JSON_VALUE)
                     .build();

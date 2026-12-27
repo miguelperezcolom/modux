@@ -47,9 +47,13 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+<#assign keyring = service.outboxEncryptionEnabled && (service.database!"")?has_content>
+<#if keyring>
+            - {name: outbox-keyring, mountPath: /run/modux, readOnly: true}
+</#if>
 <#assign profiles = []>
 <#if !(service.database?? && service.database?has_content)><#assign profiles = profiles + ["local"]></#if>
-<#if (profiles?size > 0) || (authSecret!false)>
+<#if (profiles?size > 0) || (authSecret!false) || keyring>
           env:
 <#if (profiles?size > 0)>
             # local: no database declared, the app runs self-contained (in-memory H2).
@@ -66,6 +70,9 @@ spec:
                 secretKeyRef:
                   name: modux-auth
                   key: secret
+</#if>
+<#if keyring>
+            - {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}
 </#if>
 </#if>
           ports:
@@ -91,6 +98,11 @@ spec:
 </#if>
       volumes:
         - {name: tmp, emptyDir: {}}
+<#if keyring>
+        # the keys that encrypt its pending events (required):
+        # kubectl create secret generic ${slug}-outbox-keyring --from-file=keyring.json=<file>
+        - {name: outbox-keyring, secret: {secretName: ${slug}-outbox-keyring, defaultMode: 0440}}
+</#if>
 ---
 apiVersion: v1
 kind: Service

@@ -9,7 +9,7 @@ An order service needs an email address to send a receipt. A stock projection ne
 
 1. Open the model fields in the properties panel. Set **Data classification** on each relevant field. Choose `PII` for personal data and `SENSITIVE` for information requiring stricter controls. Unclassified fields and `NONE` receive no automatic finding.
 2. On the [domain event](/manual/domain-events/), choose a separate `integrationModelId` for publication. For a standalone integration event, review its `payloadModelId`. Prefer an opaque random reference for routing. Never use an email address or a credential.
-3. Run model lint. The `data-protection` rule reports classified fields in published shapes and read models. It follows model references and mixins and shows one example per top-level field. A routing field containing classified data produces an error. Review the entire field even if the example names just one child.
+3. Run model lint. The `data-protection` rule reports classified fields in published shapes and read models. It follows model references, record value objects and mixins and shows one example per top-level field. A routing field containing classified data produces an error, also when the public contract omits that field. Review the entire field even if the example names just one child.
 4. Check the actual mapping and serialized message in a contract test. The rule relies on annotations and declared model references. It cannot infer personal data in custom code, free text, entity references or broker headers. Treat lint errors as a release gate in CI.
 5. For each retained copy, record who can read it, its purpose, lifetime, erasure procedure and what happens during a rebuild. A declared `anonymizationStrategy`, including `CRYPTO_SHRED`, documents intent. Implement and test erasure separately.
 
@@ -40,6 +40,14 @@ The JSON file has an active alias and a map of aliases to standard Base64 encodi
 The generated writer uses JCA AES-256-GCM with a fresh 96-bit random nonce per write and a 128-bit tag. It encrypts the event body and caller together. The `sent_by` column stays null. The authenticated context includes the format version, service ID, table, row ID, destination and key alias. These identifiers, time and approximate size remain observable. Keep destinations free of personal data.
 
 The relay authenticates the batch before publishing. A missing historical key, plaintext row or failed authentication stops delivery and keeps the rows pending. Monitor backlog age, restore the right key or recover the row from a trusted backup, then retry. Never log the body while diagnosing a failure. The relay restores caller identity and sends the original message format.
+
+### Where each deployment finds the keyring
+
+modux never creates these keys. Every generated deployment asks for them and stops when they are missing.
+
+- `docker-compose.yml` and `up.sh` read one variable per service with the absolute path of its file, for example `ORDERS_OUTBOX_KEYRING` for the service `orders`. Set it in the environment or in the git-ignored `.env`. Compose mounts the file read-only. The container runs as user 10001, which needs permission to read it.
+- The Kubernetes manifests mount the Secret `<service>-outbox-keyring`. Create it once per namespace with `kubectl create secret generic orders-outbox-keyring --from-file=keyring.json=<file>`. `mvn modux:deploy` checks that it exists before applying anything.
+- A manifest of a service without a declared `database` runs the `local` profile, which has no outbox and needs no keyring.
 
 ### Rollout and rotation
 

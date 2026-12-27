@@ -381,6 +381,14 @@ public class Deployer {
                         + " create secret generic " + secret.asText() + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
             }
         }
+        for (var secret : target.path("keyringSecrets")) {
+            try {
+                shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret.asText()), output, null);
+            } catch (IOException missing) {
+                throw new IOException("The keys that encrypt a service's outbox are missing. Create them with: kubectl -n " + namespace
+                        + " create secret generic " + secret.asText() + " --from-file=keyring.json=<file>", missing);
+            }
+        }
         var copies = target.path("backupSecret").asText("");
         if (!copies.isEmpty()) {
             try {
