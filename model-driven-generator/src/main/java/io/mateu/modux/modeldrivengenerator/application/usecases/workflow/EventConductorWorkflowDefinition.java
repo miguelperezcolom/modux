@@ -152,6 +152,39 @@ public final class EventConductorWorkflowDefinition {
         return out;
     }
 
+    /** Reassignment keeps the task open. A hard deadline lets the engine end the task and route TIMEOUT. */
+    private static void humanTask(WorkflowStepEntity step, Map<String, Object> out, Runtime runtime) {
+        humanTaskProblem(step).ifPresent(problem -> {
+            throw new IllegalArgumentException(problem);
+        });
+        var role = step.roleId() == null ? null : runtime.roleNameOf().apply(step.roleId());
+        if (step.roleId() != null) out.put("assignment", ordered("candidateGroups", List.of(role)));
+        if (blank(step.escalationRoleId())) {
+            deadline(step.deadline(), out);
+            return;
+        }
+        var groups = List.of(role, runtime.roleNameOf().apply(step.escalationRoleId()));
+        out.put("escalation", List.of(ordered("after", step.deadline(), "action", "reassign",
+                "to", ordered("candidateGroups", groups))));
+    }
+
+    /** Why the engine could not run the deadline of this human task as it is declared; empty = it can. */
+    public static java.util.Optional<String> humanTaskProblem(WorkflowStepEntity step) {
+        String wrong = null;
+        if (blank(step.escalationRoleId())) {
+            if (step.timeoutStepId() != null && blank(step.deadline())) wrong = " needs a deadline for timeoutStepId";
+        } else if (step.timeoutStepId() != null) {
+            wrong = " cannot use both escalationRoleId and timeoutStepId at the same deadline";
+        } else if (step.roleId() == null || blank(step.deadline()) || !step.deadline().startsWith("P")) {
+            wrong = " needs a roleId and a duration deadline for escalationRoleId";
+        }
+        return java.util.Optional.ofNullable(wrong).map(w -> "Human task " + step.id() + w);
+    }
+
+    private static void deadline(String value, Map<String, Object> out) {
+        if (!blank(value)) out.put(value.startsWith("P") ? "timeout" : "deadline", value);
+    }
+
     private static boolean blank(String value) {
         return value == null || value.isBlank();
     }
@@ -375,20 +408,10 @@ public final class EventConductorWorkflowDefinition {
                 if (eventKey != null) onEvent.put("correlationKey", "${data." + eventKey + "}");
                 out.put("onEvent", onEvent);
             }
-            if (st.roleId() != null && "USER_TASK".equals(out.get("type"))) {
-                // a person's task: on the worklist of everyone with the role; past its deadline it
-                // goes to the escalation role as well
-                var role = runtime.roleNameOf().apply(st.roleId());
-                out.put("assignment", ordered("candidateGroups", List.of(role)));
-                if (st.deadline() != null && st.deadline().startsWith("P") && st.escalationRoleId() != null) {
-                    out.put("escalation", List.of(ordered("after", st.deadline(), "action", "reassign",
-                            "to", ordered("candidateGroups", List.of(role, runtime.roleNameOf().apply(st.escalationRoleId()))))));
-                }
-            }
-            if (st.deadline() != null && !st.deadline().isBlank() && st.roleId() == null
-                    && !"TIMER".equals(out.get("type"))) {
-                if (st.deadline().startsWith("P")) out.put("timeout", st.deadline());
-                else out.put("deadline", st.deadline());
+            if ("USER_TASK".equals(out.get("type"))) {
+                humanTask(st, out, runtime);
+            } else if (st.roleId() == null && !"TIMER".equals(out.get("type"))) {
+                deadline(st.deadline(), out);
             }
             if (st.timeoutStepId() != null) out.put("onTimeoutStepId", st.timeoutStepId());
             var into = gatewayInto(st.id(), gateways);
