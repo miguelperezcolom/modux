@@ -47,6 +47,23 @@ class PageBindingGenerationTest {
         }
     }
 
+    @Test void anInvalidPageInAnotherServiceDoesNotBlockTheSelectedView() throws Exception {
+        var model = Files.readString(Path.of("src/test/resources/examples/model-pages-store.yaml"))
+                .replace("name: OrderDetails,", "name: OrderDetails, type: CRUD,") + """
+
+                views:
+                - {id: support-view, name: SupportView, kind: CURATED, memberIds: [help]}
+                """;
+        repository.loadFrom(Files.writeString(work.resolve("view.yaml"), model).toString());
+        var output = work.resolve("partial");
+        generator.handle(new GenerateCodeCommand("portal", output.toString(), null, true, "support-view"));
+        assertThat(output.resolve("support/cases/src/main/resources/forms/CaseDetails.form.json")).exists();
+        try (var files = Files.walk(output)) {
+            assertThat(files.map(path -> path.getFileName().toString())).doesNotContain("OrderDetailsPage.java");
+        }
+        assertThatThrownBy(this::generate).hasMessageContaining("order-page");
+    }
+
     @Test void incompatibleAndUnknownBindingsAreReportedBeforeWriting() throws Exception {
         for (var type : new String[]{"CRUD", "UNKNOWN"}) {
             load(" type: " + type + ",");

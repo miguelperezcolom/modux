@@ -1296,7 +1296,7 @@ public class GenerateCodeUseCase {
         var boundedContextAggregateIds = boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.of();
         repository.findAllOfType(PageEntity.class).stream()
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
-                .filter(p -> inScope(p.aggregateId()))
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         java.util.stream.Stream.concat(
                         repository.findAllOfType(UiEntity.class).stream()
@@ -1317,8 +1317,14 @@ public class GenerateCodeUseCase {
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         return pages;
+    }
+
+    // Aggregate pages travel with their aggregate. Standalone pages must belong to the view closure.
+    private boolean pageInScope(PageEntity page) {
+        return inScope(blank(page.aggregateId()) ? page.id() : page.aggregateId());
     }
 
     /** Every page an app opens: from its menu, and the ones with a role (home, header, view, edit). */
@@ -1512,6 +1518,7 @@ public class GenerateCodeUseCase {
                     appModel.put("uiPages", u.pageIds().stream()
                             .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                             .filter(java.util.Objects::nonNull)
+                            .filter(this::pageInScope)
                             .map(pg -> Map.of(
                                     "label", pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
                                     "className", pageClassName(pg),
@@ -7812,6 +7819,7 @@ public class GenerateCodeUseCase {
             // The app's declared home page opens on entry: first menu entry, selected.
             java.util.Optional.ofNullable(adapter.homePageId())
                     .flatMap(hid -> repository.findById(hid, PageEntity.class))
+                    .filter(this::pageInScope)
                     .ifPresent(pg -> model.put("homePage", Map.of(
                             "className", pageClassName(pg),
                             "field", fieldNameFromLabel(
@@ -7822,7 +7830,7 @@ public class GenerateCodeUseCase {
             model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
                     .filter(it -> it.pageId() != null && !it.pageId().isBlank())
                     .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
-                    .filter(e -> e.getValue() != null)
+                    .filter(e -> e.getValue() != null && pageInScope(e.getValue()))
                     .map(e -> Map.of(
                             "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
                             "className", pageClassName(e.getValue()),
