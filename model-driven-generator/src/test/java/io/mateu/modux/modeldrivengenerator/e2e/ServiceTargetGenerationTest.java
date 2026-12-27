@@ -82,6 +82,40 @@ class ServiceTargetGenerationTest {
     }
 
     @Test
+    void portableClassificationsSurviveMappingAndRequirePrivateOutputs(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var model = temp.resolve("spec.yaml");
+        var out = temp.resolve("out");
+        var command = new GenerateCodeCommand("showcase", out.toString(), null, false);
+        var input = original.replace("name: label,", "name: label, piiClassification: SENSITIVE,");
+        var both = input.replace("name: title,", "name: title, piiClassification: SENSITIVE,");
+        var custom = original.replace("name: message,", "name: message, piiClassification: PII,");
+        for (String profile : List.of("java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum",
+                "python-fastapi", "typescript-fastify")) {
+            for (String invalid : List.of(input, input.replace("sourceFieldId: label, ", ""), both, custom,
+                    original.replace("name: count,", "name: count, piiClassification: PII,"))) {
+                store.loadFrom(Files.writeString(model, invalid.replace("java-quarkus", profile)).toString());
+                assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
+                        .hasMessageContaining("classifi");
+                assertThat(out).doesNotExist();
+            }
+        }
+        var secured = both.replace("java-quarkus", "python-fastapi").replaceFirst("publicAccess: true",
+                "publicAccess: false\n  allowedScopes: [\"modux-access:sales:orders.view:*\"]");
+        store.loadFrom(Files.writeString(model, secured.replace("title, piiClassification: SENSITIVE",
+                "title, piiClassification: PII")).toString());
+        assertThatThrownBy(() -> generator.handle(command)).hasMessageContaining("preserve the data classification");
+        store.loadFrom(Files.writeString(model, secured).toString());
+        generator.handle(command);
+        var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("demo/openapi.json").toFile());
+        var operation = api.at("/paths/~1v1~1format/post");
+        assertThat(operation.at("/responses/200/content/application~1json/schema/properties/title/x-modux-classification")
+                .asText()).isEqualTo("SENSITIVE");
+        assertThat(operation.at("/requestBody/content/application~1json/schema/properties/label/x-modux-classification")
+                .asText()).isEqualTo("SENSITIVE");
+    }
+
+    @Test
     void portableAccessIsExplicitAndRejectsUnsupportedProfilesBeforeWriting(@TempDir Path temp) throws Exception {
         var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
         var scoped = original.replaceFirst("publicAccess: true",

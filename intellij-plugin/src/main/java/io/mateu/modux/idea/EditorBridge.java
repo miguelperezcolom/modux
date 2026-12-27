@@ -74,7 +74,7 @@ public final class EditorBridge implements Disposable {
     /** Told the editor's dirty state (from the webview's setModified op) — wired to the FileEditor. */
     private Consumer<Boolean> onModified;
     /** Latest dirty state, so the Ctrl+S hook only bothers the webview when there is work to save. */
-    private volatile boolean modified;
+    private final ConflictCloseCheck.Canvas canvas;
     /** Whether a text field inside the webview holds focus — then the clipboard keys stay native. */
     private volatile boolean textFieldFocused;
 
@@ -89,6 +89,7 @@ public final class EditorBridge implements Disposable {
         this.project = project;
         this.catalogRoot = catalogRoot;
         this.viewFile = viewFile;
+        this.canvas = new ConflictCloseCheck.Canvas(project, viewFile);
         this.files = catalogRoot != null ? new ModelFiles(project, catalogRoot) : null;
         this.browser = JBCefBrowser.createBuilder().setOffScreenRendering(OFF_SCREEN).build();
         this.query = JBCefJSQuery.create((com.intellij.ui.jcef.JBCefBrowserBase) browser);
@@ -106,7 +107,7 @@ public final class EditorBridge implements Disposable {
                 new FileDocumentManagerListener() {
                     @Override
                     public void beforeAllDocumentsSaving() {
-                        if (modified) requestSave();
+                        if (canvas.canSave()) requestSave();
                     }
                 });
 
@@ -115,12 +116,11 @@ public final class EditorBridge implements Disposable {
         project.getMessageBus().connect(this).subscribe(CATALOG_CHANGED,
                 (CatalogChangeListener) (path, source) -> {
                     if (source != this && catalogRoot != null && catalogRoot.getPath().equals(path)) {
-                        browser.getCefBrowser().executeJavaScript(
-                                "window.__moduxReload && window.__moduxReload();",
-                                browser.getCefBrowser().getURL(), 0);
+                        requestReload();
                     }
                 });
 
+        if (catalogRoot != null) CatalogRefresh.watch(catalogRoot, this, this::requestReload);
         silenceGitAddPrompt();
         // On macOS IntelliJ's Undo (Cmd+Z) grabs the key before the webview ever sees it. Intercept
         // it at the event queue (which runs before action dispatch) while OUR editor holds focus, and
@@ -291,8 +291,8 @@ public final class EditorBridge implements Disposable {
 
     /** The webview reports its dirty state; remember it and tell the FileEditor. */
     private com.google.gson.JsonElement setModified(JsonObject request) {
-        this.modified = request.has("modified") && request.get("modified").getAsBoolean();
-        if (onModified != null) onModified.accept(this.modified);
+        boolean modified = canvas.update(request);
+        if (onModified != null) onModified.accept(modified);
         return JsonNull.INSTANCE;
     }
 
@@ -364,6 +364,12 @@ public final class EditorBridge implements Disposable {
         return JsonNull.INSTANCE;
     }
 
+    /** The webview owns unsaved changes and view geometry, including when a refresh arrives. */
+    private void requestReload() {
+        browser.getCefBrowser().executeJavaScript("window.__moduxReload && window.__moduxReload();",
+                browser.getCefBrowser().getURL(), 0);
+    }
+
     /** Ask the webview to flush its buffered edits to disk (native save routes here). */
     private void requestSave() {
         browser.getCefBrowser().executeJavaScript(
@@ -376,7 +382,7 @@ public final class EditorBridge implements Disposable {
      * unsaved work, so it never writes for nothing.
      */
     void saveIfDirty() {
-        if (modified) requestSave();
+        if (canvas.canSave()) requestSave();
     }
 
     /** Serve one request from the editor. Errors come back as data, never as a dead promise. */
@@ -490,40 +496,20 @@ public final class EditorBridge implements Disposable {
         return GSON.toJsonTree(true);
     }
 
-    /**
-     * The "create view from selection" gesture in the editor (§12): its catalog entity is already
-     * written, so this writes and opens the DOCUMENT — the same artifact New → Modux View creates,
-     * so both doors converge. It lands in a {@code views/} folder beside the catalog; a document by
-     * that name already there is opened rather than clobbered.
-     */
+    /** Selection-created views are relative to the views folder beside the catalog. */
     private com.google.gson.JsonElement createView(JsonObject request) throws IOException {
         var viewId = request.get("viewId").getAsString();
         var name = string(request, "name");
-        var repoRoot = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
-        if (repoRoot == null) throw new IOException("no hay dónde crear el documento de vista");
-        // One unified canvas: the document carries no type, just the slug in `<slug>.modux-view.yaml`.
-        var fileName = ModuxProject.viewFileName(
-                ModuxActionSupport.slug(name != null && !name.isBlank() ? name : viewId));
-        // A view is self-contained: name + members + geometry live in the doc (no `.modux/views/`).
-        var members = new StringBuilder();
+        var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
+        if (root == null) throw new IOException("No project folder for this view");
+        var members = new ArrayList<String>();
         if (request.has("memberIds") && request.get("memberIds").isJsonArray()) {
-            for (var el : request.getAsJsonArray("memberIds")) members.append("  - ").append(el.getAsString()).append('\n');
+            for (var el : request.getAsJsonArray("memberIds")) members.add(el.getAsString());
         }
-        var content = "viewId: " + viewId + "\n"
-                + (name != null && !name.isBlank() ? "name: " + name + "\n" : "")
-                + (members.length() > 0 ? "memberIds:\n" + members : "memberIds: []\n")
-                + "geometry:\n  nodes: {}\n  edges: {}\n";
+        var relative = "views/" + (name == null || name.isBlank() ? viewId : name);
         var created = WriteCommandAction.writeCommandAction(project)
                 .withName("New Modux View")
-                .<VirtualFile, IOException>compute(() -> {
-                    var dir = repoRoot.findChild("views");
-                    if (dir == null) dir = repoRoot.createChildDirectory(this, "views");
-                    var existing = dir.findChild(fileName);
-                    if (existing != null) return existing;
-                    var file = dir.createChildData(this, fileName);
-                    file.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
-                    return file;
-                });
+                .<VirtualFile, IOException>compute(() -> ViewFiles.create(root, relative, viewId, members, true));
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(created, true));
         return GSON.toJsonTree(created.getPath());
@@ -534,22 +520,14 @@ public final class EditorBridge implements Disposable {
         var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
         var found = new java.util.ArrayList<java.util.Map<String, String>>();
         if (root == null) return GSON.toJsonTree(found);
-        VfsUtil.visitChildrenRecursively(root, new com.intellij.openapi.vfs.VirtualFileVisitor<Void>(com.intellij.openapi.vfs.VirtualFileVisitor.limit(6)) {
-            @Override
-            public boolean visitFile(VirtualFile file) {
-                var name = file.getName();
-                if (file.isDirectory()) return file.equals(root)
-                        || !(name.startsWith(".") || java.util.Set.of("node_modules", "target", "build", "generated").contains(name));
-                if (name.endsWith(".modux-view.yaml") && found.size() < 500) {
-                    try {
-                        found.add(java.util.Map.of("path", file.getPath(), "file", java.util.Objects.requireNonNull(VfsUtil.getRelativePath(file, root)), "content", VfsUtil.loadText(file)));
-                    } catch (IOException e) {
-                        LOG.warn("modux: could not read the view " + file.getPath(), e);
-                    }
-                }
-                return true;
+        for (var file : ViewFiles.list(root)) {
+            try {
+                found.add(java.util.Map.of("path", file.getPath(), "file", java.util.Objects.requireNonNull(
+                        VfsUtil.getRelativePath(file, root)), "content", VfsUtil.loadText(file)));
+            } catch (IOException e) {
+                LOG.warn("modux: could not read the view " + file.getPath(), e);
             }
-        });
+        }
         return GSON.toJsonTree(found);
     }
 
@@ -557,7 +535,7 @@ public final class EditorBridge implements Disposable {
     private com.google.gson.JsonElement openView(JsonObject request) {
         var file = com.intellij.openapi.vfs.LocalFileSystem.getInstance().findFileByPath(request.get("path").getAsString());
         var root = catalogRoot != null ? catalogRoot.getParent() : viewFile.getParent();
-        if (file == null || root == null || !file.getName().endsWith(".modux-view.yaml") || !VfsUtil.isAncestor(root, file, true))
+        if (!ViewFiles.belongsTo(root, file))
             throw new IllegalArgumentException("not a view of this project: " + request.get("path").getAsString());
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(file, true));
@@ -638,6 +616,6 @@ public final class EditorBridge implements Disposable {
 
     @Override
     public void dispose() {
-        // children registered with Disposer go with us
+        canvas.dispose();
     }
 }

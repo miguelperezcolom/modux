@@ -31,6 +31,17 @@ public final class AuthorizationRules {
         var permissions = PermissionModel.of(contexts);
         var local = all(elements, ProjectEntity.class).stream().filter(p -> p.authorization() != null && p.authorization().local()).toList();
         catalog(contexts, findings);
+        var roles = all(elements, RoleEntity.class);
+        for (var uc : all(elements, UseCaseEntity.class)) {
+            if (uc.approvalRoleId() == null) continue;
+            if (uc.aiOperationType() != UseCaseEntity.AiOperationType.COMMAND || !uc.exposedAsRest()
+                    || uc.publicAccess() || uc.approvalRoleId().isBlank()
+                    || roles.stream().noneMatch(r -> !r.anonymous() && uc.approvalRoleId().equals(r.id())
+                    && (uc.projectId() == null || r.projectId() == null || uc.projectId().equals(r.projectId())))) {
+                findings.add(finding("independent-approval", LintSeverity.ERROR, uc,
+                        "Second approval requires a private REST command and an authenticated role in this project."));
+            }
+        }
         if (local.isEmpty()) {
             if (!permissions.byContext().isEmpty()) {
                 all(elements, ProjectEntity.class).stream().findFirst().ifPresent(p -> findings.add(finding("permissions-unused", LintSeverity.WARNING, p,

@@ -33,6 +33,19 @@ public final class BatonCatalogue {
     /** A REST use case of a service, as the catalogue sees it. */
     public record Tool(String useCase, String method, String path, String description, String inputModelId,
                        String outputModelId, List<String> roles, String intent, String version) {
+        public Tool {
+            if ("COMMAND".equals(intent)) {
+                path += proposals(method);
+                method = "POST";
+                description = "Request human review of " + humanize(useCase)
+                        + ". Return the review path to the user. The change has not been applied.";
+                outputModelId = null;
+            }
+        }
+        /** Two commands may share a path and differ in the verb: a proposal is always a POST, so the verb goes in its path. */
+        public static String proposals(String method) {
+            return "/proposals" + (method == null || method.isBlank() || "POST".equalsIgnoreCase(method) ? "" : "/" + method.toLowerCase(Locale.ROOT));
+        }
         public String operationId() { return lowerFirst(useCase); }
         public String toolName() { return snake(useCase); }
     }
@@ -96,7 +109,12 @@ public final class BatonCatalogue {
     }
 
     public static String agentId(String agentName) {
-        return slug(agentName);
+        var id = slug(agentName);
+        return "assistant".equals(id) ? "modux-assistant" : id;
+    }
+
+    public static String resourceId(String name) {
+        return slug(name);
     }
 
     public static Map<String, Object> api(String service, String baseUrl, List<Tool> tools,
@@ -128,7 +146,7 @@ public final class BatonCatalogue {
         entry.put("kind", "agent");
         entry.put("id", agentId(agent.name()));
         entry.put("name", agent.name());
-        entry.put("llm", agent.llm() != null && !agent.llm().isBlank() ? agent.llm() : "default");
+        entry.put("llm", agent.llm() != null && !agent.llm().isBlank() ? agent.llm() : "default-llm");
         entry.put("mcp", apiIds);
         entry.put("rag", ragIds);
         entry.put("peers", peerIds);
@@ -191,7 +209,17 @@ public final class BatonCatalogue {
                 EventCatalog.schema(out, models, schemas);
                 ok.put("content", Map.of("application/json", Map.of("schema", Map.of("$ref", "#/components/schemas/" + out.name()))));
             }
-            op.put("responses", Map.of("200", ok));
+            var responses = new TreeMap<String, Object>();
+            responses.put("200", ok);
+            if ("COMMAND".equals(t.intent())) {
+                responses.clear();
+                responses.put("202", Map.of("description", "Awaiting human approval", "content",
+                        Map.of("application/json", Map.of("schema", Map.of("type", "object",
+                                "required", List.of("status", "reviewPath"), "properties", ordered(
+                                        "status", Map.of("type", "string", "enum", List.of("PENDING_HUMAN_REVIEW")),
+                                        "reviewPath", Map.of("type", "string")))))));
+            }
+            op.put("responses", responses);
             @SuppressWarnings("unchecked")
             var methods = (Map<String, Object>) paths.computeIfAbsent(t.path(), k -> new LinkedHashMap<String, Object>());
             if (methods.put(t.method().toLowerCase(Locale.ROOT), op) != null)

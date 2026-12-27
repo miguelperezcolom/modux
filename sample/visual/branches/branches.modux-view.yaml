@@ -1,0 +1,27 @@
+viewId: branches
+memberIds:
+  - component-1798317478598
+  - usecase-1798317480012
+  - deployment-1798317481513
+geometry:
+  nodes:
+    component-1798317478598:
+      x: 516
+      y: 363.5
+    usecase-1798317480012:
+      x: 468
+      y: 360
+    deployment-1798317481513:
+      x: 708
+      y: 240
+  edges: {}
+  sizes:
+    component-1798317478598:
+      w: 456
+      h: 257
+    usecase-1798317480012:
+      w: 120
+      h: 55
+    deployment-1798317481513:
+      w: 280
+      h: 170

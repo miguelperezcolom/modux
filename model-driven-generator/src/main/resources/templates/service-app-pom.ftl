@@ -98,7 +98,7 @@
             <artifactId>flyway-database-postgresql</artifactId>
         </dependency>
 </#if>
-<#if (pacts!false) || (service.outboxEnabled!false)>
+<#if (pacts!false) || (service.outboxEnabled!false) || (service.kafkaEncryptionEnabled!false)>
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>

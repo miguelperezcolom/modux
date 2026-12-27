@@ -1,0 +1,11 @@
+id: mapping-1798317483958
+name: CheckLoanApprovalInputToCheckLoanApprovalResult
+sourceModelId: model-usecase-1798317480012-in
+targetModelId: model-usecase-1798317480012-out
+rules:
+  - id: mr-1
+    targetFieldId: f-1798317483467
+    expressions:
+      - id: x-mr-1
+        transform: TEMPLATE
+        argument: Review allowed in {branch}

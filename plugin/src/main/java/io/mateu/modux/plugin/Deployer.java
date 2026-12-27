@@ -381,6 +381,19 @@ public class Deployer {
                         + " create secret generic " + secret.asText() + " --from-literal=access-key=… --from-literal=secret-key=…", missing);
             }
         }
+        if (!target.path("kafkaTlsServices").isEmpty()) {
+            throw new IOException("These services encrypt their Kafka values and accept only a broker with TLS, and the one this deployment"
+                    + " installs has none: " + target.path("kafkaTlsServices") + ". Deploy them with their own manifests (<service>/k8s) against a"
+                    + " broker with TLS, or turn kafkaEncryptionEnabled off.");
+        }
+        for (var secret : target.path("keyringSecrets")) {
+            try {
+                shell.run(concat(kubectl, "-n", namespace, "get", "secret", secret.asText()), output, null);
+            } catch (IOException missing) {
+                throw new IOException("The keys that encrypt a service's outbox are missing. Create them with: kubectl -n " + namespace
+                        + " create secret generic " + secret.asText() + " --from-file=keyring.json=<file>", missing);
+            }
+        }
         var copies = target.path("backupSecret").asText("");
         if (!copies.isEmpty()) {
             try {

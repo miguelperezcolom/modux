@@ -1,0 +1,5 @@
+id: req-1798317337671
+name: Reject malformed email addresses
+projectId: contacts
+resolvedByIds:
+  - aggregate-1798317341715

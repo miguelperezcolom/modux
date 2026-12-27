@@ -114,3 +114,17 @@ describe('finding room in a column', () => {
     expect(freeInColumn(box(0, 0), [box(0, 10), box(0, -64)])).toBe(84);
   });
 });
+
+describe('functional analysis traceability', () => {
+  it('shows each visible resolver once, preferring an explicit realization', () => {
+    const m = project(ModelStore.from({
+      requirements: [{ id: 'r', name: 'Paid once', resolvedByIds: ['pay', 'pay', 'audit', 'other'] }],
+      archimateRelations: [{ id: 'proof', sourceId: 'audit', targetId: 'r', type: 'realization' }],
+    }));
+    expect(viewEdges(m, shown('pay', 'audit', 'r'))).toMatchObject([
+      { id: 'ar:proof', kind: 'realization' },
+      { id: 'resolves:pay->r', kind: 'realization', markerEnd: 'hollow-triangle', dashed: true },
+    ]);
+    expect(viewEdges(m, shown('pay'))).toEqual([]);
+  });
+});

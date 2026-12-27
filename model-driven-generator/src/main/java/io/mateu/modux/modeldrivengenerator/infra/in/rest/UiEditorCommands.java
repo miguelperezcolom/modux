@@ -778,6 +778,21 @@ public class UiEditorCommands {
         repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), null));
     }
 
+    public void setModelFieldClassification(EditorCommand command) {
+        var model = repository.findById(command.modelId(), ModelEntity.class)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown model: " + command.modelId()));
+        var classification = io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.PiiClassification.valueOf(command.type());
+        var fields = (model.fields() == null ? List.<ModelFieldEntity>of() : model.fields()).stream()
+                .map(f -> f.id().equals(command.fieldId())
+                        ? new ModelFieldEntity(f.id(), f.name(), f.basicType(), f.type(), f.modelId(),
+                                f.isEnum(), f.enumId(), f.validations(), classification,
+                                f.anonymizationStrategy(), f.label(), f.priority(), f.identifier(),
+                                f.valueObjectId(), f.entityId(), f.collection(), f.stereotype(), f.readOnly(), f.systemValue()).carrying(f)
+                        : f)
+                .toList();
+        repository.save(new ModelEntity(model.id(), model.name(), fields, model.validations(), model.projectId(), model.mixinModelIds()));
+    }
+
     public void setModelField(EditorCommand command) {
         var model = repository.findById(command.modelId(), ModelEntity.class)
                 .orElseThrow(() -> new IllegalArgumentException("Unknown model: " + command.modelId()));

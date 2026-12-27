@@ -24,6 +24,12 @@ public class NewCatalogActionTest extends TestCase {
         assertTrue(NewCatalogAction.projectYaml("team", "Team \"A\"").contains("Team \\\"A\\\""));
     }
 
+    public void testModularAndClassicIdeVariantsUseTheSameGenerator() {
+        assertEquals("0.7.0", NewCatalogAction.generatorVersion("0.7.0.1"));
+        assertEquals("0.7.0", NewCatalogAction.generatorVersion("0.7.0"));
+        assertEquals("0.7.1-SNAPSHOT", NewCatalogAction.generatorVersion("0.7.1-SNAPSHOT"));
+    }
+
     public void testStarterPomPinsTheMatchingPlugin() {
         var pom = NewCatalogAction.starterPom("greetings", "0.7.0");
         assertTrue(pom.contains("<artifactId>greetings</artifactId>"));

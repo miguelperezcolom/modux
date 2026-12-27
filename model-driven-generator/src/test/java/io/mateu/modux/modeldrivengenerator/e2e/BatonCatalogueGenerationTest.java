@@ -90,7 +90,7 @@ class BatonCatalogueGenerationTest {
         assertThat(Files.readString(output.resolve("baton/governance/contract.json"))).contains("MISSING_INTENT");
         assertThat(output.resolve("baton/catalogue/api-reservas.yaml")).doesNotExist();
         Map<String, Object> agent = yaml.readValue(output.resolve("baton/catalogue/agent-clasificador-de-peticiones.yaml").toFile(), Map.class);
-        assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default")
+        assertThat(agent).containsEntry("kind", "agent").containsEntry("llm", "default-llm")
                 .containsEntry("mcp", List.of())
                 .containsEntry("systemPrompt", "Clasifica la petición; responde solo con el JSON.\n\n"
                         + "Answer only with a JSON object with exactly these properties, named exactly as written: "

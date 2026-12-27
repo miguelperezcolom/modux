@@ -40,6 +40,7 @@ public class ${className} extends Crud<
             @Label("<#if uiEs>Estado<#else>State</#if>") String state) {}
 
     final ${aggregateName}EventStore events;
+    final ${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}EventProtection protection;
 <#if guarded!false>
     /** Only the history of the aggregates the caller may reach (its scope, the access policies). */
     final ${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}EntityRepository current;
@@ -63,6 +64,7 @@ public class ${className} extends Crud<
                 .sorted(Comparator.comparing((${project.packageName}.${moduleSlug}.infra.out.persistence.${aggregateName}EventEntity e) ->
                                 parse(e.getAggregateId()))
                         .thenComparing(e -> e.getSequenceNumber()))
+                .map(protection::forDisplay)
                 .map(e -> new Row(e.getAggregateId(), String.valueOf(e.getSequenceNumber()), e.getEventType(),
                         e.getOccurredAt() == null ? null : e.getOccurredAt().withNano(0).toString().replace('T', ' '),
                         e.getRecordedBy(),

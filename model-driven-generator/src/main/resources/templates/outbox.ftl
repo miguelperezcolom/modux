@@ -29,10 +29,16 @@ public class Outbox implements StreamOperations {
 
     static final String TABLE = "${jstr(table)}";
 
+<#if service.outboxEncryptionEnabled>
+    private final OutboxProtection protection;
+</#if>
     private final JdbcTemplate jdbc;
     private final ObjectMapper objectMapper;
 
-    public Outbox(JdbcTemplate jdbc, ObjectMapper objectMapper) {
+    public Outbox(JdbcTemplate jdbc, ObjectMapper objectMapper<#if service.outboxEncryptionEnabled>, OutboxProtection protection</#if>) {
+<#if service.outboxEncryptionEnabled>
+        this.protection = protection;
+</#if>
         this.jdbc = jdbc;
         this.objectMapper = objectMapper;
     }
@@ -41,9 +47,16 @@ public class Outbox implements StreamOperations {
     @Override
     @Transactional(propagation = Propagation.REQUIRED)
     public boolean send(String destination, Object data) {
+<#if service.outboxEncryptionEnabled>
+        long id = jdbc.queryForObject("select nextval('" + TABLE + "_sequence')", Long.class);
+        String ciphertext = protection.seal(id, destination, serialize(data), sentBy());
+        jdbc.update("insert into " + TABLE + " (id, destination, payload, created_at, sent_by) values (?, ?, ?, ?, null)",
+                id, destination, ciphertext, Timestamp.from(Instant.now()));
+<#else>
         jdbc.update("insert into " + TABLE + " (id, destination, payload, created_at, sent_by)"
                         + " values (nextval('" + TABLE + "_sequence'), ?, ?, ?, ?)",
                 destination, serialize(data), Timestamp.from(Instant.now()), sentBy());
+</#if>
         return true;
     }
 

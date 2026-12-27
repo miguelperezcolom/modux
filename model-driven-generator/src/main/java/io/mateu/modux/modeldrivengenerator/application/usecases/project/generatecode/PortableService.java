@@ -1,6 +1,7 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
 
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.PiiClassification;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 
 import java.util.ArrayList;
@@ -25,7 +26,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         require(slug.matches("[a-z][a-z0-9-]*"), owner, "use a portable service name");
         int port = service.port() == null ? 8080 : service.port();
         require(port > 0 && port <= 65535, owner, "invalid port");
-        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !text(service.contextPath())
+        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !service.outboxEncryptionEnabled() && !service.kafkaEncryptionEnabled() && !text(service.contextPath())
                 && !service.circuitBreakerEnabled() && !text(service.database()) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
         var ops = new ArrayList<Map<String, Object>>();
         var names = new HashSet<String>();
@@ -50,7 +51,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the portable HTTP subset: " + String.join(", ", outside));
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
-                require(uc.aiOperationType() == null, id, "AI tools require the Spring Boot target");
+                require(uc.aiOperationType() == null && uc.approvalRoleId() == null, id, "AI tools require the Spring Boot target");
                 require(text(uc.name()) && uc.name().matches("[A-Z][a-zA-Z0-9]*") && names.add(uc.name().toLowerCase(Locale.ROOT)), id,
                         "choose a unique PascalCase name");
                 var route = GenerateCodeUseCase.restPathOf(uc);
@@ -120,6 +121,8 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                 id, "only a declarative mapping or a standalone Custom step is supported");
         var in = fields(store, uc.inputModelId(), true);
         var out = fields(store, uc.outputModelId(), false);
+        require(!uc.publicAccess() || out.stream().allMatch(f -> classification(f) == PiiClassification.NONE),
+                id, "classified response fields require a permission-protected operation");
         var operation = new java.util.HashMap<>(Map.<String, Object>of("name", uc.name(), "route", route, "custom", custom,
                 "inputs", describe(in), "outputs", describe(out),
                 "intent", step.intent() == null ? "" : step.intent(),
@@ -129,8 +132,13 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         return Map.copyOf(operation);
     }
 
+    private static PiiClassification classification(ModelFieldEntity field) {
+        return field.piiClassification() == null ? PiiClassification.NONE : field.piiClassification();
+    }
+
     private static List<Map<String, Object>> describe(List<ModelFieldEntity> fields) {
-        return fields.stream().map(f -> Map.<String, Object>of("name", f.name(), "type", f.type().name(), "required", true)).toList();
+        return fields.stream().map(f -> Map.<String, Object>of("name", f.name(), "type", f.type().name(),
+                "required", true, "classification", classification(f).name())).toList();
     }
 
     private static List<ModelFieldEntity> fields(ModelStore store, String id, boolean input) {
@@ -173,6 +181,12 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             // The visual editor stores a template's source in the placeholder. A direct
             // mapping still requires an explicit source, and an explicit ID always wins.
             var source = bindingSource(id, in, rule, target.name());
+            // A literal prefix or suffix does not anonymize the source.
+            require(switch (classification(source)) {
+                case NONE -> true;
+                case PII -> classification(target) != PiiClassification.NONE;
+                case SENSITIVE -> classification(target) == PiiClassification.SENSITIVE;
+            }, id, "mapping must preserve the data classification of " + source.name());
             require(source.type() == target.type() && !text(rule.sourcePath()) && !text(rule.targetPath()), id, "expected matching scalar fields");
             String prefix = "", suffix = "";
             if (present(rule.expressions())) {

@@ -366,7 +366,24 @@ export function containerOf(m: ModuxModel): Map<string, string> {
  */
 export function lineRemoval(m: ModuxModel, id: string): ModuxCommand[] | undefined {
   let k: RegExpExecArray | null;
-  if (id.startsWith('ar:')) return [{ kind: 'remove-archimate-relation', id: id.slice(3) }];
+  if ((k = /^resolves:(.+)->(.+)$/.exec(id)))
+    return [{ kind: 'remove-reference', type: 'requirements', id: k[2], field: 'resolvedByIds', value: k[1] }];
+  if (id.startsWith('ar:')) {
+    const relationId = id.slice(3);
+    const commands: ModuxCommand[] = [{ kind: 'remove-archimate-relation', id: relationId }];
+    const relations = m.archimateRelations ?? [];
+    const r = relations.find(item => item.id === relationId);
+    // One visible realization can represent both an explicit line and a resolver.
+    // Keep the resolver while another explicit realization still expresses that fact.
+    if (r?.type === 'realization' &&
+        m.requirements?.some(req => req.id === r.targetId && req.resolvedByIds?.includes(r.sourceId)) &&
+        !relations.some(other => other !== r && other.type === r.type &&
+          other.sourceId === r.sourceId && other.targetId === r.targetId)) {
+      commands.push({ kind: 'remove-reference', type: 'requirements', id: r.targetId,
+        field: 'resolvedByIds', value: r.sourceId });
+    }
+    return commands;
+  }
   if ((k = /^actor-app:(.+)->(.+)$/.exec(id))) return [{ kind: 'remove-actor-app', actorId: k[1], appId: k[2] }];
   if ((k = /^rel:(.+)->(.+)$/.exec(id))) return [{ kind: 'remove-relation', sourceId: k[1], targetId: k[2] }];
   if (id.startsWith('mapping:')) return [{ kind: 'remove-model-mapping', id: id.slice(8) }];

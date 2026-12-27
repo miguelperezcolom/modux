@@ -91,7 +91,9 @@ public record UseCaseEntity(
         /** As a row action (rowActionForAggregateId), what is asked before running it; none = it runs at once. */
         String confirm,
         /** Explicit AI contract for the generated REST tool. Omitted on legacy use cases. */
-        AiOperationType aiOperationType
+        AiOperationType aiOperationType,
+        /** Optional second-person approval. References an authenticated role in the same project. */
+        String approvalRoleId
 ) implements Identifiable {
     public enum AiOperationType { QUERY, COMMAND }
 
@@ -114,7 +116,7 @@ public record UseCaseEntity(
                 asyncConsumerGroup, cacheable, cacheTtlSeconds, timeoutMs, transactionBoundary, idempotencyEnabled,
                 idempotencyKeyField, rateLimitEnabled, rateLimitRequestsPerSecond, grpcServiceName, grpcMethodName,
                 decisionIds, policy, title, rowActionForAggregateId, projectId, description, pageTemplate,
-                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null, null, null);
+                templateFields, itemUseCaseId, exposedAsSoap, notFoundWhenEmpty, scenarios, publicAccess, null, null, null, null);
     }
 
     /** Backward-compatible constructor (pre-publicAccess callers and stores). */

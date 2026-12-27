@@ -89,6 +89,7 @@ before adding deployment, persistence or integration settings.
 |---|---|
 | **Migration tool** | `FLYWAY` or `LIQUIBASE` |
 | **Outbox pattern** | Enable transactional outbox for reliable messaging |
+| **Outbox encryption** | [Protect pending events and caller identity](/manual/data-protection/) in Spring Boot |
 
 ### Integration
 

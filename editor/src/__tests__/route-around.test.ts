@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { routeEdgesAroundNodes } from '../edge-routing.js';
+import { edgeLabelBox, freeFormRoutes, routeEdgesAroundNodes } from '../edge-routing.js';
 import type { SceneNode } from '../scene.js';
 
 const node = (id: string, x: number, y: number, w = 100, h = 60): SceneNode => ({
@@ -77,5 +77,27 @@ describe('routeEdgesAroundNodes', () => {
       edges: [{ id: 'a->b', sourceId: 'a', targetId: 'b', kind: 'rel' }],
     };
     expect(routeEdgesAroundNodes(scene, {}).has('a->b')).toBe(false);
+  });
+});
+
+describe('free-form routing', () => {
+  it('avoids a box on a diagonal and never rewrites hand-placed bends', () => {
+    const scene = {
+      nodes: [node('a', 0, 0), node('b', 450, 160), node('c', 900, 320)],
+      edges: [{ id: 'ac', sourceId: 'a', targetId: 'c' }],
+    };
+    expect(freeFormRoutes(scene, {}).ac.length).toBeGreaterThan(0);
+    const manual = { ac: [{ x: 0, y: 460 }] };
+    expect(freeFormRoutes(scene, manual)).toBe(manual);
+    expect(freeFormRoutes(scene, { ac: [] })).toEqual({ ac: [] });
+  });
+
+  it('keeps captions off their endpoints even when the gap is too narrow', () => {
+    const boxes = [node('a', 0, 0), node('b', 120, 0)];
+    const points = [{ x: 50, y: 0 }, { x: 70, y: 0 }];
+    const first = edgeLabelBox(points, 42, boxes);
+    expect(Math.abs(first.y)).toBeGreaterThanOrEqual(30 + first.h / 2);
+    const other = edgeLabelBox(points, 38, [...boxes, first]);
+    expect(Math.abs(other.y - first.y)).toBeGreaterThanOrEqual(first.h);
   });
 });

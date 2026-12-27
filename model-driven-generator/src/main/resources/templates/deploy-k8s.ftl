@@ -300,6 +300,9 @@ spec:
             capabilities: {drop: [ALL]}
           volumeMounts:
             - {name: tmp, mountPath: /tmp}
+<#if (r.outboxEncrypted)!false>
+            - {name: outbox-keyring, mountPath: /run/modux, readOnly: true}
+</#if>
           env:
             - {name: JAVA_OPTS, value: "-XX:MaxRAMPercentage=70"}
 <#if r.kind == "service" || r.kind == "shell" || r.kind == "gateway" || r.kind == "catalog">
@@ -317,6 +320,9 @@ spec:
 <#if r.kind == "service">
             - {name: SPRING_DATASOURCE_URL, value: "jdbc:postgresql://postgres:5432/${r.db}"}
             - {name: SPRING_DATASOURCE_USERNAME, value: user_app}
+<#if (r.outboxEncrypted)!false>
+            - {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}
+</#if>
             - name: SPRING_DATASOURCE_PASSWORD
               valueFrom: {secretKeyRef: {name: ${projectSlug}-db, key: password}}
 <#if usesBroker!true>
@@ -400,6 +406,10 @@ spec:
             limits: {memory: 1Gi}
       volumes:
         - {name: tmp, emptyDir: {}}
+<#if (r.outboxEncrypted)!false>
+        # the keys that encrypt its pending events: `mvn modux:deploy` stops if this Secret is missing
+        - {name: outbox-keyring, secret: {secretName: ${r.name}-outbox-keyring, defaultMode: 0440}}
+</#if>
 ---
 apiVersion: v1
 kind: Service

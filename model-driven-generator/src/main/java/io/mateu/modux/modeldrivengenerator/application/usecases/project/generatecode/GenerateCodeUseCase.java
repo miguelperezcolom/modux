@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValue
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
+import io.mateu.modux.modeldrivengenerator.application.usecases.page.PageBinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
@@ -19,6 +20,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.LifecycleTransitionEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.DbMigrationTool;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainServiceEntity;
@@ -75,7 +77,8 @@ import org.springframework.stereotype.Repository;
 import org.springframework.stereotype.Service;
 
 import java.io.File;
-import java.io.PrintWriter;
+import java.io.StringWriter;
+import java.nio.file.StandardCopyOption;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -133,7 +136,13 @@ public class GenerateCodeUseCase {
             flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
-            generate(command);
+            currentManifest.clear();
+            try {
+                generate(command);
+            } catch (Exception failure) {
+                recoverManifest(failure);
+                throw failure;
+            }
         } finally {
             derived = false;
             flowStoreMaterializer.restore();
@@ -414,6 +423,10 @@ public class GenerateCodeUseCase {
         // and source-only builds must never silently get Spring code for a different runtime.
         var services = effectiveServices(project);
         ServiceTarget.requireSupported(services);
+        // Reject unrenderable pages before creating any files, even when called without validate.
+        services.stream().flatMap(service -> deployedUnits(service).stream())
+                .flatMap(context -> pagesOf(context).stream())
+                .forEach(page -> PageBinding.resolve(page, repository));
 
         var portable = new java.util.LinkedHashMap<String, PortableService>();
         var slugs = new HashSet<String>();
@@ -440,7 +453,6 @@ public class GenerateCodeUseCase {
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
-        currentManifest.clear();
 
         if (!portable.isEmpty()) {
             catalogApp = false;
@@ -665,6 +677,22 @@ public class GenerateCodeUseCase {
         return data;
     }
 
+    private Map<String,String> approvalRoles(ProjectEntity project, BoundedContextEntity unit) {
+        var roles = new java.util.TreeMap<String,String>();
+        if (unit.useCaseIds() == null) return roles;
+        for (var id : unit.useCaseIds()) {
+            var command = repository.findById(id, UseCaseEntity.class).orElseThrow();
+            if (command.approvalRoleId() == null) continue;
+            if (command.aiOperationType() != UseCaseEntity.AiOperationType.COMMAND || localPermissions())
+                throw new IllegalArgumentException("Second approval requires an OIDC command: " + id);
+            var role = repository.findById(command.approvalRoleId(), RoleEntity.class)
+                    .filter(r -> !r.anonymous() && inProject(r.projectId(), project) && !blank(r.name()) && !blank(r.id()))
+                    .orElseThrow(() -> new IllegalArgumentException("Invalid second approver role: " + id));
+            roles.put(id,role.name());
+        }
+        return roles;
+    }
+
     private List<UseCaseEntity> batonCommands(BoundedContextEntity unit) {
         if (unit.useCaseIds() == null) return List.of();
         return unit.useCaseIds().stream()
@@ -674,7 +702,11 @@ public class GenerateCodeUseCase {
     }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
+        if (service.outboxEncryptionEnabled() && !service.outboxEnabled()) {
+            throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
+        }
         for (var unit : deployedUnits(service)) {
+            approvalRoles(project, unit);
             for (var command : batonCommands(unit)) {
                 if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
                         || crudTrioOf(unit, command) != null
@@ -1112,8 +1144,12 @@ public class GenerateCodeUseCase {
             String base = "src/main/java/" + boundedContextPackageDir;
             createDir(boundedContextDir, base + "/application/out");
             createDir(boundedContextDir, base + "/infra/in/rest");
+            model.put("approvalRoles", approvalRoles(project, boundedContext));
             createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
             createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
+            if (!localPermissions()) {
+                createFile(boundedContextDir, model, "baton-review.ftl", base + "/infra/in/rest/BatonReview.java");
+            }
             String tests = "src/test/java/" + boundedContextPackageDir + "/infra/in/rest";
             createDir(boundedContextDir, tests);
             createFile(boundedContextDir, model, "baton-command-guard-test.ftl", tests + "/BatonCommandGuardTest.java");
@@ -1297,7 +1333,7 @@ public class GenerateCodeUseCase {
         var boundedContextAggregateIds = boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.of();
         repository.findAllOfType(PageEntity.class).stream()
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
-                .filter(p -> inScope(p.aggregateId()))
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         java.util.stream.Stream.concat(
                         repository.findAllOfType(UiEntity.class).stream()
@@ -1318,8 +1354,14 @@ public class GenerateCodeUseCase {
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         return pages;
+    }
+
+    // Aggregate pages travel with their aggregate. Standalone pages must belong to the view closure.
+    private boolean pageInScope(PageEntity page) {
+        return inScope(blank(page.aggregateId()) ? page.id() : page.aggregateId());
     }
 
     /** Every page an app opens: from its menu, and the ones with a role (home, header, view, edit). */
@@ -1513,6 +1555,7 @@ public class GenerateCodeUseCase {
                     appModel.put("uiPages", u.pageIds().stream()
                             .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                             .filter(java.util.Objects::nonNull)
+                            .filter(this::pageInScope)
                             .map(pg -> Map.of(
                                     "label", pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
                                     "className", pageClassName(pg),
@@ -1635,12 +1678,23 @@ public class GenerateCodeUseCase {
         appModel.put("pacts", generatePactVerification(project, service, appDir));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         appModel.put("busIdentity", signsMessages(project));
+        if (service.kafkaEncryptionEnabled()) {
+            var wire = packageDir + "/infra/wire/";
+            createDir(appDir, "src/main/java/" + wire);
+            createDir(appDir, "src/test/java/" + wire);
+            createFile(appDir, appModel, "protected-kafka.ftl", "src/main/java/" + wire + "ProtectedKafka.java");
+            createFile(appDir, appModel, "protected-kafka-test.ftl", "src/test/java/" + wire + "ProtectedKafkaTest.java");
+        }
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
                 "src/main/java/" + packageDir + "/" + toClassName(service.name()) + "Application.java");
         if (service.outboxEnabled()) {
             // Transactional outbox: every send is stored with the state change, the relay delivers it
             createDir(appDir, "src/main/java/" + packageDir + "/infra/out/outbox");
+            if (service.outboxEncryptionEnabled()) {
+                createFile(appDir, appModel, "outbox-protection.ftl",
+                        "src/main/java/" + packageDir + "/infra/out/outbox/OutboxProtection.java");
+            }
             createFile(appDir, appModel, "outbox.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/Outbox.java");
             createFile(appDir, appModel, "outbox-relay.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxRelay.java");
             createFile(appDir, appModel, "outbox-monitor.ftl", "src/main/java/" + packageDir + "/infra/out/outbox/OutboxMonitor.java");
@@ -1885,6 +1939,8 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventEntity.java");
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-store.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventStore.java");
+            createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-protection.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventProtection.java");
             createFile(boundedContextDir, project, service, boundedContext, aggregate, "es-event-appender.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/out/persistence/" + aggregate.name() + "EventAppender.java");
 
@@ -2102,6 +2158,13 @@ public class GenerateCodeUseCase {
             createFile(boundedContextDir, model, "usecase-rest-controller.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
                             + ucClass + "Controller.java");
+            if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
+                model.put("reviewPath", restPathOf(useCase));
+                model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
+                model.put("approvalRole", approvalRoles(project, boundedContext).get(useCase.id()));
+                createFile(boundedContextDir, model, "baton-review-controller.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + ucClass + "ReviewController.java");
+            }
         }
 
         // exposedAsUi: a Mateu page whose fields are the command and whose primary action
@@ -6424,6 +6487,20 @@ public class GenerateCodeUseCase {
                     column("intent_hash", "varchar(64) not null", false),
                     column("claimed_at", "timestamp not null", false)));
             tables.add(ledger);
+            if (!localPermissions()) {
+                var reviews = new HashMap<String, Object>();
+                reviews.put("name", "modux_command_review");
+                reviews.put("columns", List.of(column("review_id", "varchar(36)", true),
+                        column("intent_hash", "varchar(64) not null", false),
+                        column("payload", "text", false),
+                        column("requester_hash", "varchar(64)", false),
+                        column("reviewer_hash", "varchar(64)", false),
+                        column("decided_at", "timestamp with time zone", false),
+                        column("approval_role", "text", false),
+                        column("expires_at", "timestamp with time zone not null", false),
+                        column("decision", "varchar(16) not null", false)));
+                tables.add(reviews);
+            }
         }
 
         // Inbox table for idempotent subscriptions (see inbox.ftl)
@@ -7216,18 +7293,18 @@ public class GenerateCodeUseCase {
             }
         }
 
-        var pageType = page.type() != null ? page.type().toUpperCase() : "CRUD";
+        var pageType = PageBinding.resolve(page, repository);
         var template = composed ? "page-composed.ftl" : switch (pageType) {
-            case "FORM" -> "page-form.ftl";
-            case "DASHBOARD" -> "page-dashboard.ftl";
-            case "WIZARD" -> "page-wizard.ftl";
+            case FORM -> "page-form.ftl";
+            case DASHBOARD -> "page-dashboard.ftl";
+            case WIZARD -> "page-wizard.ftl";
             // A generic page: the declaration decides — viewmodel => form, components => dashboard.
-            case "PAGE" -> page.modelId() != null && !page.modelId().isBlank()
+            case PAGE -> page.modelId() != null && !page.modelId().isBlank()
                     ? "page-form.ftl"
                     : (page.componentIds() != null && !page.componentIds().isEmpty())
                         ? "page-dashboard.ftl"
                         : "page-form.ftl";
-            default -> "page-crud.ftl";
+            case CRUD -> "page-crud.ftl";
         };
 
         createFile(boundedContextDir, model, template,
@@ -7235,7 +7312,7 @@ public class GenerateCodeUseCase {
                         + "/" + pageClassName(page) + ".java");
 
         // FORM and WIZARD pages also emit an EventConductor form definition (for USER_TASK steps)
-        if ((pageType.equals("FORM") || pageType.equals("PAGE") || pageType.equals("WIZARD")) && page.modelId() != null) {
+        if ((pageType == PageType.FORM || pageType == PageType.PAGE || pageType == PageType.WIZARD) && page.modelId() != null) {
             var pageModelEntity = repository.findById(page.modelId(), ModelEntity.class).orElse(null);
             if (pageModelEntity != null && pageModelEntity.fields() != null && !pageModelEntity.fields().isEmpty()) {
                 createFile(boundedContextDir, Map.of("definition", toPrettyJson(formDefinitionOf(page))),
@@ -7394,6 +7471,11 @@ public class GenerateCodeUseCase {
                     "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
             createFile(appDir, Map.of("definition", permissionsJson), "workflow-definition-json.ftl", "src/main/resources/permissions.json");
             return;
+        }
+        if (deployedUnits(service).stream().anyMatch(unit -> !batonCommands(unit).isEmpty())) {
+            model.put("browserReview", true);
+            createFile(appDir, model, "baton-review-security.ftl",
+                    "src/main/java/" + packageDir + "/infra/in/security/BatonReviewSecurity.java");
         }
         createFile(appDir, model, "role-security.ftl",
                 "src/main/java/" + packageDir + "/infra/in/security/SecurityConfig.java");
@@ -7813,6 +7895,7 @@ public class GenerateCodeUseCase {
             // The app's declared home page opens on entry: first menu entry, selected.
             java.util.Optional.ofNullable(adapter.homePageId())
                     .flatMap(hid -> repository.findById(hid, PageEntity.class))
+                    .filter(this::pageInScope)
                     .ifPresent(pg -> model.put("homePage", Map.of(
                             "className", pageClassName(pg),
                             "field", fieldNameFromLabel(
@@ -7823,7 +7906,7 @@ public class GenerateCodeUseCase {
             model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
                     .filter(it -> it.pageId() != null && !it.pageId().isBlank())
                     .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
-                    .filter(e -> e.getValue() != null)
+                    .filter(e -> e.getValue() != null && pageInScope(e.getValue()))
                     .map(e -> Map.of(
                             "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
                             "className", pageClassName(e.getValue()),
@@ -8273,7 +8356,7 @@ public class GenerateCodeUseCase {
             var names = new java.util.HashSet<String>();
             for (var service : services) {
                 var tools = new java.util.ArrayList<BatonCatalogue.Tool>();
-                var offer = serviceName(service) + "-for-" + owner;
+                var offer = serviceName(service) + "-for-" + BatonCatalogue.resourceId(agent.name());
                 for (var bc : deployedUnits(service)) {
                     for (var id : bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()) {
                         if (!requested.contains(id)) continue;
@@ -8285,7 +8368,7 @@ public class GenerateCodeUseCase {
                                 .sorted().toList();
                         var input = BatonPolicy.shape(uc.inputModelId(), models);
                         var output = BatonPolicy.shape(uc.outputModelId(), models);
-                        var reason = BatonPolicy.decision(uc, roles, batonIdp != null, input, output);
+                        var reason = BatonPolicy.decision(uc, roles, batonIdp != null, !localPermissions(), input, output);
                         var tool = new BatonCatalogue.Tool(uc.name(),
                                 uc.restHttpMethod() == null || uc.restHttpMethod().isBlank() ? "POST" : uc.restHttpMethod().toUpperCase(java.util.Locale.ROOT),
                                 restPathOf(uc), uc.description() != null && !uc.description().isBlank() ? uc.description() : uc.title(),
@@ -8299,6 +8382,10 @@ public class GenerateCodeUseCase {
                         row.put("intent", tool.intent());
                         row.put("requiredRoles", roles);
                         row.put("permissionId", uc.permissionId());
+                        if (uc.approvalRoleId() != null) {
+                            row.put("approvalRoleId", uc.approvalRoleId());
+                            row.put("approvalRole", approvalRoles(project, bc).get(uc.id()));
+                        }
                         row.put("requiredScopes", uc.allowedScopes());
                         row.put("inputClassification", input);
                         row.put("outputClassification", output);
@@ -8308,6 +8395,7 @@ public class GenerateCodeUseCase {
                         if (!names.add(tool.toolName())) throw new IllegalArgumentException("Duplicate Baton tool " + tool.toolName());
                         row.put("apiId", BatonCatalogue.apiId(offer));
                         row.put("toolName", tool.toolName());
+                        if ("COMMAND".equals(tool.intent())) row.put("execution", "PROPOSAL_ONLY");
                         tools.add(tool);
                     }
                 }
@@ -8336,7 +8424,7 @@ public class GenerateCodeUseCase {
                         io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReadModelEntity.class)
                         .filter(r -> inProject(r.projectId(), project)).orElse(null), models);
                 sources.add(Map.of("agentId", owner, "ragId", id, "classification", classification));
-                if (classification == BatonPolicy.Classification.NONE) ragIds.add(BatonCatalogue.agentId(rag.name()));
+                if (classification == BatonPolicy.Classification.NONE) ragIds.add(BatonCatalogue.resourceId(rag.name()));
             }
             var peers = agents.stream().filter(p -> agent.delegateAgentIds() != null && agent.delegateAgentIds().contains(p.id()))
                     .map(p -> BatonCatalogue.agentId(p.name())).toList();
@@ -8364,8 +8452,11 @@ public class GenerateCodeUseCase {
                 - `agent-<name>.yaml`: the model's agents. One with an output model has an `outputSchema` and is
                   published to EventConductor: a workflow step it does runs as an `AGENT` step.
 
-                Agents run on the `llm` they name (`default` unless the model says otherwise): define that entry
+                Agents run on the `llm` they name (`default-llm` unless the model says otherwise): define that entry
                 in Baton (a model is the platform's choice, and its key never lives in a repository).
+
+                The seeded assistant belongs to the console. An agent called Assistant is published
+                as modux-assistant. Verify ownership and model ids against your deployment before rollout.
 
                 Point Baton's GitOps at catalogue/ (`BATON_GITOPS_ENABLED=true`, directory source).
                 """), "workflow-definition-json.ftl", "baton/README.md");
@@ -9136,6 +9227,8 @@ public class GenerateCodeUseCase {
             r.put("kind", "service");
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
+            r.put("outboxEncrypted", sv.outboxEncryptionEnabled());
+            r.put("kafkaEncrypted", sv.kafkaEncryptionEnabled());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
             r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
@@ -9276,6 +9369,12 @@ public class GenerateCodeUseCase {
             if (contentStores.stream().anyMatch(c -> (boolean) c.get("deployed"))) t.put("contentSecret", projectSlug + "-content");
             t.put("providedContentSecrets", contentStores.stream().filter(c -> !(boolean) c.get("deployed"))
                     .map(c -> projectSlug + "-content-" + c.get("name")).toList());
+            // the outbox keys are never made up here: losing them would lose what is pending
+            t.put("keyringSecrets", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("outboxEncrypted")))
+                    .map(r -> r.get("name") + "-outbox-keyring").toList());
+            // the broker this manifest installs has no TLS, which protected Kafka requires outside this machine
+            t.put("kafkaTlsServices", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("kafkaEncrypted")))
+                    .map(r -> r.get("name")).toList());
             if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
@@ -9449,6 +9548,8 @@ public class GenerateCodeUseCase {
                 .map(sv -> Map.of(
                         "name", serviceName(sv),
                         "port", sv.port() != null ? sv.port() : 8080,
+                        "outboxEncrypted", sv.outboxEncryptionEnabled(),
+                        "kafkaEncrypted", sv.kafkaEncryptionEnabled(),
                         "db", sv.name().toLowerCase().replace(" ", "_")))
                 .toList());
         var projectServiceIds = services.stream().map(ServiceEntity::id)
@@ -11232,11 +11333,11 @@ public class GenerateCodeUseCase {
             parent.mkdirs();
         }
 
-        try (var out = new PrintWriter(file)) {
-            t.process(model, out);
-        }
-
-        formatIfJava(file);
+        // Finish evaluation before opening the destination. A template error must not truncate
+        // an existing generated file or leave behind a partial create-once custom file.
+        var out = new StringWriter();
+        t.process(model, out);
+        Files.writeString(file.toPath(), formatIfJava(file, out.toString()));
     }
 
     // ─── Generated-zone integrity (manifest) ───────────────────────────────────
@@ -11288,12 +11389,46 @@ public class GenerateCodeUseCase {
         return m;
     }
 
+    /** A failed full run may already have written files. Only trust those completed writes.
+     * Keep the original fingerprints for untouched files so the next run still detects edits
+     * and orphans. A failure before the first write has nothing to recover. */
+    private void recoverManifest(Exception failure) {
+        if (generationScope != null || currentManifest.isEmpty()) return;
+        var recovered = new HashMap<>(previousManifest);
+        recovered.putAll(currentManifest);
+        try {
+            writeManifest(recovered);
+        } catch (java.io.IOException | RuntimeException recoveryFailure) {
+            failure.addSuppressed(recoveryFailure);
+        }
+    }
+
     @SneakyThrows
     private void saveManifest() {
+        writeManifest(currentManifest);
+    }
+
+    private void writeManifest(Map<String, String> hashes) throws java.io.IOException {
         var path = generationRoot.resolve(".modux/generated-manifest.json");
         Files.createDirectories(path.getParent());
-        Files.writeString(path, new com.fasterxml.jackson.databind.ObjectMapper()
-                .writerWithDefaultPrettyPrinter().writeValueAsString(new java.util.TreeMap<>(currentManifest)));
+        // Use the ordinary file creation mode (including umask) on first publication.
+        var temp = Files.createFile(path.resolveSibling("generated-manifest-" + java.util.UUID.randomUUID() + ".tmp"));
+        try {
+            if (Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                var attrs = Files.getFileAttributeView(path, java.nio.file.attribute.PosixFileAttributeView.class,
+                        java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                if (attrs != null) Files.setPosixFilePermissions(temp, attrs.readAttributes().permissions());
+            }
+            Files.writeString(temp, new com.fasterxml.jackson.databind.ObjectMapper()
+                    .writerWithDefaultPrettyPrinter().writeValueAsString(new java.util.TreeMap<>(hashes)));
+            try {
+                Files.move(temp, path, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING);
+            } catch (java.nio.file.AtomicMoveNotSupportedException unsupported) {
+                Files.move(temp, path, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
     /**
@@ -11335,21 +11470,14 @@ public class GenerateCodeUseCase {
      */
     private static volatile Boolean formatterAvailable;
 
-    private void formatIfJava(File file) {
-        if (!file.getName().endsWith(".java")) return;
+    private String formatIfJava(File file, String source) {
+        if (!file.getName().endsWith(".java")) return source;
+        var tidy = JavaTidy.tidy(source);
+        if (Boolean.FALSE.equals(formatterAvailable)) return tidy;
         try {
-            var source = Files.readString(file.toPath());
-            var tidy = JavaTidy.tidy(source);
-            if (!tidy.equals(source)) Files.writeString(file.toPath(), tidy);
-        } catch (java.io.IOException e) {
-            log.warn("Could not tidy generated file {}", file.getAbsolutePath(), e);
-        }
-        if (Boolean.FALSE.equals(formatterAvailable)) return;
-        try {
-            var source = Files.readString(file.toPath());
-            var formatted = new Formatter().formatSource(source);
-            Files.writeString(file.toPath(), formatted);
+            var formatted = new Formatter().formatSource(tidy);
             formatterAvailable = Boolean.TRUE;
+            return formatted;
         } catch (NoClassDefFoundError | IllegalAccessError e) {
             formatterAvailable = Boolean.FALSE;
             log.warn("""
@@ -11365,6 +11493,7 @@ public class GenerateCodeUseCase {
         } catch (Throwable e) {
             log.warn("Could not format generated file {}", file.getAbsolutePath(), e);
         }
+        return tidy;
     }
 
     private void createDir(String baseDir, String dir) {

@@ -59,7 +59,8 @@ public class ImportOpenApiUseCase {
                     g.authOAuth2TokenUrl(), g.authOAuth2Scopes(),
                     mergeOperations(g.operations(), result.operations(), command.operations() != null),
                     g.rateLimitEnabled(), g.rateLimitRequestsPerSecond(), g.rateLimitBurstSize(),
-                    g.corsEnabled(), g.corsAllowedOrigins(), g.globalTimeoutMs(), g.projectId(), g.testDouble());
+                    g.corsEnabled(), g.corsAllowedOrigins(), g.globalTimeoutMs(), g.projectId(), g.testDouble(),
+                    g.integrationPolicy());
         } else {
             String serviceId = command.serviceId() != null && !command.serviceId().isBlank()
                     ? command.serviceId() : null;

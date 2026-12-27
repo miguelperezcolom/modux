@@ -73,8 +73,13 @@ async fn post_${operation.name}(
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
 <#list ops as operation>
-        .route("${rustString(operation.route)}", post(post_${operation.name}))<#if operation?is_last>;</#if>
+        .route("${rustString(operation.route)}", post(post_${operation.name}))
 </#list>
+        .layer(axum::middleware::map_response(|mut response: axum::response::Response| async move {
+            response.headers_mut().insert(axum::http::header::CACHE_CONTROL,
+                axum::http::HeaderValue::from_static("no-store"));
+            response
+        }));
     let port: u16 = std::env::var("PORT").unwrap_or_else(|_| "${port}".to_owned()).parse()?;
     let listener = tokio::net::TcpListener::bind((std::net::Ipv4Addr::LOCALHOST, port)).await?;
     axum::serve(listener, app).await?;

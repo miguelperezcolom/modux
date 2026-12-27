@@ -21,25 +21,43 @@ class BatonCommandGenerationTest {
     @Autowired CommonFileRepository repository;
 
     @Test
-    void commandIsWithheldFromTheCatalogueBecauseTheModelWouldSeeTheApproval(@TempDir Path temp) throws Exception {
+    void commandCatalogueOnlyProposesThroughTokenExchange(@TempDir Path temp) throws Exception {
         Path fixture = Path.of("../generated-quality/baton-commands/model.yaml");
         Path model = Files.copy(fixture, temp.resolve("tickets.yaml"));
         Path out = temp.resolve("out");
         try {
             repository.loadFrom(model.toString());
             generate.handle(new GenerateCodeCommand("tickets", out.toString(), null, false));
+            var yaml = new com.fasterxml.jackson.dataformat.yaml.YAMLMapper();
             var catalogue = out.resolve("baton/catalogue");
-            try (var files = Files.list(catalogue)) {
-                assertThat(files.map(f -> f.getFileName().toString())).containsExactly("agent-assistant.yaml");
+            var api = yaml.readTree(catalogue.resolve("api-sales-for-assistant.yaml").toFile());
+            assertThat(api.at("/auth/type").asText()).isEqualTo("TOKEN_EXCHANGE");
+            var mcp = yaml.readTree(catalogue.resolve("mcp-sales-for-assistant.yaml").toFile());
+            assertThat(mcp.at("/callerToken").asText()).isEqualTo("EXCHANGE");
+            var operation = yaml.readTree(api.required("spec").asText()).required("paths").required("/v1/tickets/cancel/proposals").required("post");
+            assertThat(operation.required("x-modux-intent").asText()).isEqualTo("COMMAND");
+            assertThat(operation.required("responses").has("202")).isTrue();
+            assertThat(api.toString()).contains("reviewPath", "PENDING_HUMAN_REVIEW", "/v1/tickets/cancel/proposals/delete").doesNotContain("Idempotency-Key", "X-Modux-Confirmation");
+            assertThat(file(out, "BatonReviewSecurity.java")).contains("OAuth2AuthenticationToken", "JwtDecoder");
+            assertThat(file(out, "V1__baseline.sql")).contains("modux_command_review");
+        } finally {
+            repository.loadFrom(Path.of("../sample/patterns/cqrs/model-driven-store.yaml").toAbsolutePath().toString());
+        }
+    }
+
+    @Test
+    void secondApprovalRequiresARealRoleAndACommand(@TempDir Path temp) throws Exception {
+        Path model = temp.resolve("tickets.yaml");
+        var fixture = Files.readString(Path.of("../generated-quality/baton-commands/model.yaml"));
+        Path out = temp.resolve("out");
+        try {
+            for (var entry : java.util.List.of("approvalRoleId: absent\n  aiOperationType: COMMAND",
+                    "approvalRoleId: staff\n  aiOperationType: QUERY")) {
+                Files.writeString(model,fixture.replace("aiOperationType: COMMAND",entry));
+                repository.loadFrom(model.toString());
+                assertThatThrownBy(() -> generate.handle(new GenerateCodeCommand("tickets",out.toString(),null,false)))
+                        .hasMessageContaining("approv");
             }
-            assertThat(Files.readString(catalogue.resolve("agent-assistant.yaml"))).doesNotContain("X-Modux-Confirmation", "Idempotency-Key", "cancel");
-            var contract = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("baton/governance/contract.json").toFile());
-            var row = contract.required("operations").get(0);
-            assertThat(row.required("intent").asText()).isEqualTo("COMMAND");
-            assertThat(row.required("decision").asText()).isEqualTo("NO_TRUSTED_CONFIRMATION_CHANNEL");
-            assertThat(row.has("apiId")).isFalse();
-            // the service itself is guarded all the same
-            assertThat(file(out, "CancelTicketsUseCase.java")).contains("batonCommands.require(\"cancel\", \"v1\", command)");
         } finally {
             repository.loadFrom(Path.of("../sample/patterns/cqrs/model-driven-store.yaml").toAbsolutePath().toString());
         }
@@ -58,6 +76,8 @@ class BatonCommandGenerationTest {
             generate.handle(new GenerateCodeCommand("shop", out.toString(), null, false));
             assertThat(file(out, "CancelOrderUseCase.java"))
                     .contains("orders:orders.cancel", "@Transactional", "batonCommands.require(\"uc-cancel-order\", \"v1\", command)");
+            // permissions kept by this system: there is no browser review, so no agent is offered the command
+            assertThat(Files.walk(out).map(f -> f.getFileName().toString())).noneMatch(f -> f.contains("ReviewController") || f.equals("BatonReview.java"));
             assertThat(file(out, "V1__baseline.sql")).contains("modux_command_receipt", "approval_hash", "intent_hash");
             assertThat(file(out, "BatonCommandGuard.java")).contains("JwtAuthenticationToken", "authorizeAndLock", "Idempotency-Key", "X-Modux-Confirmation");
             assertThat(file(out, "BatonCommandGuardTest.java")).contains("twoWorkersShareOneExecution");

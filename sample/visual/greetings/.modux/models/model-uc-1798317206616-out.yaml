@@ -1,0 +1,7 @@
+id: model-uc-1798317206616-out
+name: GreetResult
+fields:
+  - id: f-1798317232901
+    name: greeting
+    basicType: true
+    type: string

@@ -96,6 +96,26 @@ class DeployerTest {
     }
 
     @Test
+    void an_encrypted_outbox_without_its_keys_stops_before_applying() throws Exception {
+        targets("kind-lab");
+        contentKeys("\"keyringSecrets\": [\"pedidos-outbox-keyring\"]");
+        var e = assertThrows(IOException.class,
+                () -> deployer(false).deploy(output, new Deployer.Settings("dev", "t1", true, "linux/amd64")));
+        assertTrue(e.getMessage().contains("create secret generic pedidos-outbox-keyring --from-file=keyring.json="), e.getMessage());
+        assertFalse(stdins.stream().anyMatch(i -> i.contains("image: acme/")), "the manifest is not applied");
+    }
+
+    @Test
+    void encrypted_kafka_values_stop_a_deploy_whose_broker_has_no_tls() throws Exception {
+        targets("kind-lab");
+        contentKeys("\"kafkaTlsServices\": [\"pedidos\"]");
+        var e = assertThrows(IOException.class,
+                () -> deployer(false).deploy(output, new Deployer.Settings("dev", "t1", true, "linux/amd64")));
+        assertTrue(e.getMessage().contains("only a broker with TLS") && e.getMessage().contains("pedidos"), e.getMessage());
+        assertFalse(stdins.stream().anyMatch(i -> i.contains("image: acme/")), "the manifest is not applied");
+    }
+
+    @Test
     void copies_without_the_keys_of_their_bucket_stop_before_applying() throws Exception {
         targets("kind-lab");
         contentKeys("\"backupSecret\": \"tienda-backup\"");

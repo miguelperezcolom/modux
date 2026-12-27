@@ -78,7 +78,7 @@ public final class HlaScope {
                 only(m.apis(), shown), m.mcpGateways(), modules, m.roles(), only(m.uiAdapters(), shown), m.domainServices(), m.applicationEvents(),
                 m.interactions(), externals, m.contextMapRelations().stream()
                         .filter(r -> contextIds.contains(r.sourceBoundedContextId()) && contextIds.contains(r.targetBoundedContextId())).toList(),
-                m.deployments(), m.gateways());
+                m.deployments(), m.gateways(), m.valueObjects());
     }
 
     private static <T extends Identifiable> List<T> only(List<T> elements, Set<String> ids) {

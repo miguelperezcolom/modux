@@ -27,7 +27,7 @@ final class ModuxActionSupport {
 
     /** A file-name-safe, id-safe slug from a display name: `Reservas FE` → `reservas-fe`. */
     static String slug(String name) {
-        var slug = name.trim().toLowerCase()
+        var slug = name.trim().toLowerCase(java.util.Locale.ROOT)
                 .replaceAll("[^a-z0-9]+", "-")
                 .replaceAll("(^-+)|(-+$)", "");
         return slug.isEmpty() ? "view" : slug;

@@ -13,6 +13,8 @@ import { parse, stringify } from 'yaml';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
 import type { ModuxModel } from '../model.js';
+import { autoLayout } from '../autolayout.js';
+import { viewEdges } from '../archi-prototype/view-edges.js';
 import { normalizeViewLayout, type ViewLayout } from '../scene.js';
 import { applyAll, CommandError } from '../store/apply.js';
 import { project } from '../store/project.js';
@@ -83,6 +85,7 @@ export class ModuxArchiIde extends LitElement {
 
   @state() private model: ModuxModel | null = null;
   @state() private members: ViewMember[] = [];
+  private initialBends: ViewLayout['edges'] = {};
   @state() private error: string | null = null;
   /** The changes screen: closed (undefined), waiting for Maven (null), or what it said. */
   @state() private changes: ChangesReport | null | undefined;
@@ -118,7 +121,8 @@ export class ModuxArchiIde extends LitElement {
     try {
       this.doc = (parse(await readView(bridge)) as ViewDoc) ?? {};
       this.store = await loadTree(this.fs, ROOT);
-      this.members = this.membersFromDoc();
+      this.initialBends = normalizeViewLayout(this.doc.geometry).edges;
+      this.members = await this.membersFromDoc();
       // The IDE host calls these: Ctrl+S (native save), Cmd/Ctrl+Z / Shift+Z (undo/redo) and
       // Cmd/Ctrl+C / V (copy/paste) — macOS IntelliJ grabs all these keys before the webview, so
       // the plugin re-dispatches them through here (see EditorBridge).
@@ -150,10 +154,10 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** The document's members with their geometry folded back in, for the shell. */
-  private membersFromDoc(): ViewMember[] {
+  private async membersFromDoc(): Promise<ViewMember[]> {
     const geom = normalizeViewLayout(this.doc.geometry);
     const ids = this.doc.memberIds ?? [];
-    return ids.map((id, i) => {
+    const members = ids.map((id, i) => {
       const pos = geom.nodes[id];
       const size = geom.sizes?.[id];
       return {
@@ -166,6 +170,17 @@ export class ModuxArchiIde extends LitElement {
         ...(geom.expanded?.includes(id) ? { open: true } : {}),
       };
     });
+    // Group an unplaced analysis by the links between requirements and their resolvers.
+    // Once a view has coordinates, opening it must never move the user's drawing.
+    if (!ids.some(id => geom.nodes[id]) && this.store.all('requirements').length) {
+      const edges = viewEdges(project(this.store), new Map(ids.map(id => [id, null])));
+      if (edges.some(edge => edge.kind === 'realization')) {
+        const nodes = members.map(m => ({ ...m, label: m.id, kind: 'box' }));
+        const layout = await autoLayout({ nodes, edges }).catch(() => null);
+        if (layout && ids.every(id => layout.nodes[id])) return members.map(m => ({ ...m, ...layout.nodes[m.id] }));
+      }
+    }
+    return members;
   }
 
   /** Re-derive the catalog projection the shell draws. */
@@ -173,19 +188,55 @@ export class ModuxArchiIde extends LitElement {
     this.model = project(this.store);
   }
 
-  /**
-   * Re-read the catalog from disk after another view changed it, and re-derive. The view document
-   * (members + geometry) is this view's own and is kept. Skipped while this view has unsaved work,
-   * so a live update never clobbers edits in progress; those views catch up on their next reload.
-   */
-  private async reloadFromDisk(): Promise<void> {
-    if (!this.fs || this.dirty) return;
-    try {
-      this.store = await loadTree(this.fs, ROOT);
-      this.refresh();
-    } catch (e) {
-      console.error(`modux archi: no se pudo recargar tras cambio externo: ${message(e)}`);
-    }
+  @state() private externalChange = false;
+  @state() private reloadFailure = '';
+  private notification = 0;
+  @state() private confirmDiscard = false;
+
+  private reportConflict() {
+    this.confirmDiscard = false;
+    const bridge = hostBridge();
+    if (bridge) void bridge({ op: 'setModified', modified: true, conflict: true });
+    this.requestUpdate();
+  }
+
+  /** Queue disk reads behind edits. Replacing the catalog never replaces this view's layout. */
+  private reloadFromDisk(discard = false): Promise<void> {
+    const revision = ++this.notification;
+    this.externalChange = true;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || revision !== this.notification) return;
+      if (this.fs.pending() && !discard) return this.reportConflict();
+      try {
+        // Keep the original queue intact until the replacement catalog has loaded.
+        const target = discard ? ideFileSystem(hostBridge()!) : this.fs;
+        const updated = await loadTree(target, ROOT);
+        if (revision !== this.notification) return;
+        if (discard) {
+          this.fs = target;
+          this.history.clear();
+          this.confirmDiscard = false;
+          void hostBridge()!({ op: 'setModified', modified: this.dirty, conflict: false });
+          this.markDirty(); // persist the view layout independently of the abandoned catalog edits
+        }
+        this.store = updated;
+        this.refresh();
+        this.externalChange = false;
+        this.reloadFailure = '';
+      } catch (e) {
+        this.reloadFailure = message(e);
+      }
+    });
+    return this.chain;
+  }
+
+  private async keepAndReload() {
+    this.chain = this.chain.then(async () => {
+      if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
+    });
+    await this.chain;
+    // A layout gesture during the save keeps the view dirty, but the catalog can reload.
+    if (this.fs && !this.fs.pending()) await this.reloadFromDisk();
   }
 
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
@@ -208,6 +259,7 @@ export class ModuxArchiIde extends LitElement {
   /** The user is about to bend a connection. */
   private onBendsChanging(): void {
     this.history.step(this.viewState());
+    this.markDirty();
   }
 
   /** Undo or redo a step, after whatever edit is still being applied. */
@@ -248,9 +300,11 @@ export class ModuxArchiIde extends LitElement {
 
   /** Unsaved work lives in memory (store buffer + this view) until save(). */
   private dirty = false;
+  private editVersion = 0;
   private autosaveTimer: number | undefined;
 
   private markDirty(): void {
+    this.editVersion++;
     if (!this.dirty) {
       this.dirty = true;
       const bridge = hostBridge();
@@ -285,14 +339,19 @@ export class ModuxArchiIde extends LitElement {
   private async save(asked = false): Promise<void> {
     window.clearTimeout(this.autosaveTimer);
     const bridge = hostBridge();
-    if (!this.fs || !bridge || !this.dirty && !asked) return;
-    await this.chain; // let any queued command land in the buffer first
-    if (this.dirty) await this.saveFiles(this.fs, bridge);
-    if (!this.dirty) await this.saveImage(bridge);
+    if (!bridge) return;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || (!this.dirty && !asked)) return;
+      if (this.externalChange && this.fs.pending()) return this.reportConflict();
+      if (this.dirty) await this.saveFiles(this.fs, bridge);
+      if (!this.dirty) await this.saveImage(bridge);
+    });
+    await this.chain;
   }
 
   private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
+      const version = this.editVersion;
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
       const fills: Record<string, string> = {};
@@ -307,15 +366,16 @@ export class ModuxArchiIde extends LitElement {
         ...(this.doc.name ? { name: this.doc.name } : {}),
         memberIds: this.members.map((m) => m.id),
         geometry: {
-          nodes, edges: {}, sizes,
+          nodes, edges: this.shell?.bends ?? this.initialBends, sizes,
           ...(Object.keys(fills).length ? { fills } : {}),
           ...(expanded.length ? { expanded } : {}),
         },
       };
       await writeView(bridge, stringify(this.doc));
       await fs.commit();
+      if (version !== this.editVersion) return; // more layout edits arrived during the write
       this.dirty = false;
-      void bridge({ op: 'setModified', modified: false });
+      void bridge({ op: 'setModified', modified: false, conflict: false });
     } catch (e) {
       this.error = t('hosts.ide.saveFailed', { message: message(e) });
     }
@@ -472,12 +532,23 @@ export class ModuxArchiIde extends LitElement {
       return html`<div class="banner">${this.error ?? t('hosts.loadingModel')}</div>`;
     }
     return html`
+      ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
+        <div class="banner" role="status">Catalog changed on disk.
+          ${this.fs?.pending() ? 'Save paused. Resolve before closing. Keeping local edits can replace external changes to the same files.' : ''}
+          ${this.reloadFailure}
+          <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
+          ${this.fs?.pending() ? html`<button @click=${() => {
+            if (this.confirmDiscard) void this.reloadFromDisk(true);
+            else this.confirmDiscard = true;
+          }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
+        </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell
         .model=${this.model}
         .store=${this.store}
         .view=${{ members: this.members }}
         .viewId=${this.doc.viewId}
+        .bends=${this.initialBends}
         @modux-command=${this.onCommand}
         @view-changed=${this.onViewChanged}
         @bends-changing=${this.onBendsChanging}
@@ -485,6 +556,11 @@ export class ModuxArchiIde extends LitElement {
         @history-redo=${() => this.travel('redo')}
         .runnable=${true}
         .loadViews=${this.loadViews}
+        .createView=${async (name: string) => {
+          const bridge = hostBridge();
+          if (!bridge) throw new Error(t('hosts.ide.noBridge'));
+          await bridge({ op: 'createView', viewId: crypto.randomUUID(), name, memberIds: [] });
+        }}
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}

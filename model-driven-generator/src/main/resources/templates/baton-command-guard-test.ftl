@@ -23,6 +23,7 @@ import org.springframework.web.server.ResponseStatusException;
 import static org.assertj.core.api.Assertions.*;
 
 class BatonCommandGuardTest {
+    private static final String TEST_OPERATION = "external-" + UUID.randomUUID();
     private static final String KEY = UUID.randomUUID().toString();
     private static final String RECEIPT = UUID.randomUUID().toString();
     private record Cancel(String id, int quantity) {}
@@ -55,7 +56,7 @@ class BatonCommandGuardTest {
     void prepare() {
         jdbc.execute("create table modux_command_receipt(key_hash varchar(64) primary key, approval_hash varchar(64) unique not null, intent_hash varchar(64) not null, claimed_at timestamp not null)");
         jdbc.execute("create table cancellations(id varchar(64), quantity integer)");
-        approval = new Approval(BatonCommands.intent(actor("alice"), "cancel", "v1", command, target, KEY),
+        approval = new Approval(BatonCommands.intent(actor("alice"), TEST_OPERATION, "v1", command, target, KEY),
                 "reviewer", Instant.now().plusSeconds(60));
         request("alice", KEY, RECEIPT);
     }
@@ -70,7 +71,7 @@ class BatonCommandGuardTest {
         // Recreate the adapter on every attempt. Only the database may remember a prior execution.
         var guard = new BatonCommandGuard(jdbc, List.of(authority));
         tx.executeWithoutResult(status -> {
-            guard.require("cancel", "v1", body);
+            guard.require(TEST_OPERATION, "v1", body);
             jdbc.update("insert into cancellations values (?, ?)", body.id(), body.quantity());
             if (fail) throw new IllegalStateException("rollback");
         });
@@ -98,7 +99,7 @@ class BatonCommandGuardTest {
     @Test
     void noApprovalOrChangedIntentNeverRuns() {
         assertThatThrownBy(() -> tx.executeWithoutResult(status ->
-                new BatonCommandGuard(jdbc, List.of()).require("cancel", "v1", command))).isInstanceOf(ResponseStatusException.class);
+                new BatonCommandGuard(jdbc, List.of()).require(TEST_OPERATION, "v1", command))).isInstanceOf(ResponseStatusException.class);
         request("alice", KEY, null);
         assertThatThrownBy(() -> cancel(command, false)).isInstanceOf(ResponseStatusException.class);
         request("alice", null, RECEIPT);

@@ -7,6 +7,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { ModuxCommand } from '../commands.js';
 import type { AggregateRef, ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
+import { integrationPolicyPanel } from './integration-policy-panel.js';
 import { workflowStepPanel } from './workflow-step-panel.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
@@ -86,6 +87,11 @@ export function fieldsPanel({ model: m, run, select }: PropsHost, modelId: strin
           <select title=${t('archi.props.addRule')} @change=${(e: Event) => { const type = value(e); (e.target as HTMLSelectElement).value = ''; if (type) run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type }); }}>
             <option value="">${t('archi.props.addRule')}</option>${RULES.filter((r) => !f.validations?.some((v) => v.type === r)).map((r) => html`<option value=${r}>${ruleName(r)}</option>`)}</select>
         </div>
+        <label style="grid-column:1/-1">${t('archi.props.classification')}
+          <select data-classification=${f.name} @change=${(e: Event) => run({ kind: 'set-model-field-classification', modelId, fieldId: f.id, type: value(e) })}>
+            ${['NONE', 'PII', 'SENSITIVE'].map((level) => html`<option value=${level} ?selected=${level === (f.piiClassification ?? 'NONE')}>${level}</option>`)}
+          </select>
+        </label>
         ${(f.validations ?? []).map((v) => html`<div class="rowx" style="grid-column:1/-1;grid-template-columns:1fr 1fr auto"><div class="ro">${ruleName(v.type)}</div>
           ${v.type in RULE_DETAIL ? html`<input data-rule=${v.type} placeholder=${RULE_DETAIL[v.type]} .value=${v.params ?? ''} @keydown=${keys} @change=${(e: Event) => run({ kind: 'set-model-field-validation', modelId, fieldId: f.id, type: v.type, params: value(e) })} />` : html`<span></span>`}
           <button title=${t('archi.props.removeRule')} @click=${() => run({ kind: 'remove-model-field-validation', modelId, fieldId: f.id, type: v.type })}>✕</button></div>`)}</div>`;
@@ -393,6 +399,7 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
   if (kind === 'page' && m.pages?.some((p) => p.id === id)) return pagePanel(host, id);
   if (kind === 'dns-domain' && m.domains?.some((d) => d.id === id)) return domainPanel(host, id);
   if (kind === 'invariant') return invariantPanel(host, id);
+  if (kind === 'gateway') return html`${integrationPolicyPanel(host, id)}`;
   if (kind === 'workflow-step') return workflowStepPanel(host, id);
   if (kind === 'workflow-split' || kind === 'workflow-join') return gatewayPanel(host, id);
   if (kind === 'operation-step') return operationStepPanel(host, id);
