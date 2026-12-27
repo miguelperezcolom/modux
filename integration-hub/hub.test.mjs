@@ -238,3 +238,50 @@ test('adapter recovers the committed result after a lost response without repeat
   assert.equal(effects, 1);
   assert.equal(h.state(viewer).integrations[0].pending, 0);
 });
+
+test('fresh gateway IDs recover an operation but never imply business redelivery', (t) => {
+  const h = start(t);
+  const sender = { ...agent, managed: [] },
+    reader = { ...viewer, managed: [] };
+  const failed = event({ occurredAt: new Date(Date.now() - 10000).toISOString() });
+  h.ingest(sender, failed);
+  let s = h.state(reader);
+  assert.equal(s.integrations[0].pending, 0);
+  assert.equal(s.incidents[0].count, 1);
+  h.ingest(sender, event({ operation: 'another', status: 'delivered', errorCode: '' }));
+  assert.equal(h.state(reader).incidents[0].status, 'open');
+  h.ingest(sender, event({ status: 'delivered', errorCode: '' }));
+  h.ingest(sender, { ...failed, id: randomUUID() });
+  s = h.state(reader);
+  assert.equal(s.incidents.length, 1);
+  assert.equal(s.incidents[0].status, 'resolved');
+  assert.equal(s.messages.find((m) => m.id === failed.id).status, 'dead');
+  assert.equal(s.integrations[0].errorRate, 0.5);
+});
+
+test('pending does not resolve a managed fault and stale retry leases are not reissued', (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const h = start(t),
+    e = event();
+  h.ingest(agent, e);
+  const a = h.request(operator, { type: 'retry', resourceId: e.id }, randomUUID());
+  h.decide(approver, a.id, true);
+  h.claim(worker);
+  const pause = h.request(operator, { type: 'pause', resourceId: 'erp' }, randomUUID());
+  h.decide(approver, pause.id, true);
+  const stop = h.claim(worker);
+  assert.equal(stop.id, pause.id);
+  h.finish(worker, stop.id, receipt(stop));
+  t.mock.timers.tick(61000);
+  assert.equal(h.claim(worker), null);
+  h.ingest(agent, { ...e, attempt: 2, status: 'pending', errorCode: '' });
+  assert.equal(h.state(viewer).incidents[0].status, 'open');
+  h.ingest(agent, { ...e, attempt: 3, status: 'delivered', errorCode: '' });
+  const resume = h.request(operator, { type: 'resume', resourceId: 'erp' }, randomUUID());
+  h.decide(approver, resume.id, true);
+  const startJob = h.claim(worker);
+  h.finish(worker, startJob.id, receipt(startJob));
+  assert.equal(h.claim(worker), null);
+  assert.equal(h.state(viewer).actions.find((x) => x.id === a.id).status, 'failed');
+  assert.equal(h.state(viewer).incidents[0].status, 'resolved');
+});

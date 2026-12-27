@@ -60,3 +60,9 @@ await processOne({
 ```
 
 Worker POST /api/claim with {} returns null or a leased job. Enforce the expected attempt and pause state at the target. Commit the effect and receipt atomically using the action ID, or use downstream idempotency with that key. Return {ok, durationMs, errorCode} only for known outcomes. On ambiguity throw and recover the same result on redelivery. A lease lasts 60 seconds. Multiple workers can receive the same action over time. Do not start a second effect. The adapter sends the lease and result to POST /api/actions/{id}/finish. A successful retry records the next attempt automatically. Do not separately publish that attempt. Never assume that the Hub itself guarantees exactly-once delivery.
+
+### Interpreting recovery
+
+For a monitored gateway without a worker, every exchange is a distinct observation. Failed observations count toward the hourly error rate and open an incident. They do not represent a replay queue. A subsequent successful exchange of the same operation clears prior faults up to its event time. The incident resolves after the last fault in the group clears. The original failed message remains failed in history. This does not establish that the business request succeeded. Late events older than the recovery watermark cannot reopen the alert.
+
+For a managed integration, a successful attempt on the same message is required. A pending attempt keeps the fault open. A pause can take priority over outstanding retries. It does not recall an in-flight call. Paused integrations hold unclaimed retries until resume. A successful independent delivery invalidates an expired retry lease before the Hub offers it again. Keep observation-only gateways and managed connectors on separate integration IDs, including across configuration changes.

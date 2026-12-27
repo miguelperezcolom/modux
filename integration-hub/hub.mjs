@@ -66,6 +66,7 @@ export function openHub(path) {
  CREATE UNIQUE INDEX IF NOT EXISTS open_issue ON incidents(tenant,integrationId,errorCode) WHERE status!='resolved';
  CREATE TABLE IF NOT EXISTS controls(tenant TEXT,id TEXT,paused INTEGER,PRIMARY KEY(tenant,id));
  CREATE TABLE IF NOT EXISTS actions(tenant TEXT,id TEXT,integrationId TEXT,type TEXT,resourceId TEXT,attempt INTEGER,status TEXT,actor TEXT,approver TEXT,createdAt TEXT,requestKey TEXT,lease TEXT DEFAULT '',expires INTEGER DEFAULT 0,receipt TEXT DEFAULT '',PRIMARY KEY(tenant,id),UNIQUE(tenant,actor,requestKey));
+ CREATE TABLE IF NOT EXISTS recovery(tenant TEXT,integrationId TEXT,operation TEXT,watermark TEXT,PRIMARY KEY(tenant,integrationId,operation));
  CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY,tenant TEXT,actionId TEXT,status TEXT,actor TEXT,at TEXT);
  `);
   const run = (sql, ...args) => db.prepare(sql).run(...args);
@@ -146,26 +147,49 @@ export function openHub(path) {
       new Date(e.occurredAt).toISOString(),
       data,
     );
-    run('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?)', t, e.id, g, e.status, e.errorCode, data);
-    if (failed(e))
+    // Keep an active fault separate from the immutable observation. For managed
+    // messages a pending attempt does not provide evidence of a successful delivery.
+    const observation = !p.managed.includes(g);
+    const at = new Date(e.occurredAt).toISOString();
+    let fault =
+      e.status === 'pending'
+        ? one('SELECT errorCode FROM latest WHERE tenant=? AND id=?', t, e.id)?.errorCode || ''
+        : e.errorCode;
+    if (observation && e.status === 'delivered') {
       run(
-        "INSERT OR IGNORE INTO incidents VALUES(?,?,?,?,'open','',?)",
+        'INSERT INTO recovery VALUES(?,?,?,?) ON CONFLICT(tenant,integrationId,operation) DO UPDATE SET watermark=max(watermark,excluded.watermark)',
         t,
-        randomUUID(),
         g,
-        e.errorCode,
-        iso(),
+        e.operation,
+        at,
       );
-    if (prev && failed(prev))
       run(
-        "UPDATE incidents SET status='resolved' WHERE tenant=? AND integrationId=? AND errorCode=? AND status!='resolved' AND NOT EXISTS (SELECT 1 FROM latest WHERE tenant=? AND integrationId=? AND errorCode=?)",
+        `UPDATE latest SET errorCode='' WHERE tenant=? AND integrationId=? AND errorCode!=''
+        AND json_extract(data,'$.operation')=? AND julianday(json_extract(data,'$.occurredAt'))<=julianday(?)`,
         t,
         g,
-        prev.errorCode,
-        t,
-        g,
-        prev.errorCode,
+        e.operation,
+        at,
       );
+    }
+    if (observation && fault) {
+      const recovery = one(
+        'SELECT watermark FROM recovery WHERE tenant=? AND integrationId=? AND operation=?',
+        t,
+        g,
+        e.operation,
+      );
+      if (recovery && recovery.watermark > at) fault = '';
+    }
+    run('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?)', t, e.id, g, e.status, fault, data);
+    if (fault)
+      run("INSERT OR IGNORE INTO incidents VALUES(?,?,?,?,'open','',?)", t, randomUUID(), g, fault, iso());
+    run(
+      `UPDATE incidents SET status='resolved' WHERE tenant=? AND integrationId=? AND status!='resolved'
+       AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.tenant=incidents.tenant AND l.integrationId=incidents.integrationId AND l.errorCode=incidents.errorCode)`,
+      t,
+      g,
+    );
     return { duplicate: false };
   }
   function current(t, a) {
@@ -210,11 +234,11 @@ export function openHub(path) {
       check(p.managed.includes(g), 409, 'No control worker configured');
       conflict(current(t, { type, resourceId: r, attempt, integrationId: g }));
       const pending = one(
-        "SELECT id FROM actions WHERE tenant=? AND integrationId=? AND status IN ('requested','approved','running') AND (resourceId=? OR type!='retry' OR ?!='retry')",
+        "SELECT id FROM actions WHERE tenant=? AND integrationId=? AND status IN ('requested','approved','running') AND (type!='retry' OR (?='retry' AND resourceId=?))",
         t,
         g,
-        r,
         type,
+        r,
       );
       conflict(!pending, 'Conflicting operation already queued');
     }
@@ -247,14 +271,15 @@ export function openHub(path) {
     allowed(p, 'worker');
     const t = p.tenant;
     const a = one(
-      "SELECT * FROM actions WHERE tenant=? AND integrationId=? AND (status='approved' OR (status='running' AND expires<=?)) ORDER BY createdAt LIMIT 1",
+      "SELECT * FROM actions WHERE tenant=? AND integrationId=? AND (status='approved' OR (status='running' AND expires<=?)) AND (type!='retry' OR ?=0) ORDER BY type='retry',createdAt LIMIT 1",
       t,
       p.integrationId,
       Date.now(),
+      Number(paused(t, p.integrationId)),
     );
     if (!a) return null;
     // Re-deliver expired leases with the same action id. The adapter must deduplicate effects.
-    if (a.status === 'approved' && !current(t, a)) {
+    if (!current(t, a)) {
       run("UPDATE actions SET status='failed' WHERE tenant=? AND id=?", t, a.id);
       record(p, a.id);
       return null;
@@ -328,7 +353,8 @@ export function openHub(path) {
       );
       const errorRate = volume ? errors / volume : 0;
       const { pending, failures } = one(
-        "SELECT count(*) pending,sum(status IN ('dead','failed')) failures FROM latest WHERE tenant=? AND integrationId=? AND status!='delivered'",
+        "SELECT count(*) FILTER(WHERE ?=1 OR status='pending') pending,sum(errorCode!='') failures FROM latest WHERE tenant=? AND integrationId=? AND status!='delivered'",
+        Number(p.managed.includes(g)),
         t,
         g,
       );
@@ -344,7 +370,7 @@ export function openHub(path) {
       const stopped = paused(t, g);
       const status = stopped
         ? 'paused'
-        : failures && (!volume || errorRate >= 0.5)
+        : failures && (volume ? errorRate >= 0.5 : p.managed.includes(g))
           ? 'critical'
           : failures || p95Ms > policy.sloMs || errorRate > 0.05
             ? 'degraded'
