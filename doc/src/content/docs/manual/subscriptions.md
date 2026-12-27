@@ -148,6 +148,8 @@ everything published during the wait has been read and it was not there. A servi
 for an hour, or that has a long queue, loses nothing. One of the kept ones that keeps failing for as long
 as the wait is put aside in the same table, with its error, and the next ones go on.
 
+See [Protect ordered inboxes](/manual/inbox-protection/) to encrypt held messages and pseudonymize order keys.
+
 ## Actions — what the Subscription does with each event
 
 A Subscription has one or more **actions**, each defining how the event is dispatched into your domain logic. The action type decides which integration pattern applies:

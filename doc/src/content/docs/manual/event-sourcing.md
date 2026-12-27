@@ -159,3 +159,68 @@ stream or its final suffix. Keep an independent reconciliation record.
 
 Generated replay tests cover rotation across appender instances, saved states, actor
 redaction, changed metadata, missing keys and refusal to append to damaged history.
+
+## Subject-specific event keys
+
+Use `subject` mode only for an aggregate whose **entire stream belongs to one person**.
+Deleting a key makes every event in the stream unreadable, including saved-state records
+and actor identity. Shared orders, household accounts and multi-party histories need a
+different model. Keep identifying data out of shared events and reference a separately
+erasable personal record instead.
+
+### Provision an aggregate
+
+Override the service default for one module slug and lower-case aggregate name. For
+example, a `Customer` aggregate in the `customers` module could use the following
+configuration. Use a separate trusted directory for each service, environment and
+aggregate type.
+
+```yaml
+modux:
+  event-store:
+    mode: encrypted
+    keyring: /run/secrets/service-events.json
+    aggregates:
+      customers:
+        customer:
+          mode: subject
+          subject-directory: /run/secrets/customer-events
+```
+
+The volume is managed externally. The service needs read access only. For each person,
+provision a random version 4 UUID in canonical lower-case form and a file named
+`<uuid>.json` with that person's own keyring. Use fresh independent key bytes for every
+person and every active key version. Never reuse the service key. An appender stream
+already identified by the UUID looks it up directly. The generated repository uses
+numeric IDs. For ID 42, also provision a regular file named `aggregate-42.subject`
+containing just that UUID. Enforce an immutable one-to-one binding in the provisioning
+system. A new numeric ID must have a mapping before the first append. If IDs are
+allocated during insertion, provide a provisioning hook in your custom transaction
+or choose the service-wide mode. Never guess the next sequence value.
+
+Mount a real, absolute directory under trusted parent directories. The two data files
+must be regular files. Symlink-based projections require a materialization step.
+Keep private volumes and mapping changes under the control of the key manager. The
+generated code never generates a missing key, falls back to the service key or caches
+subject keyrings between operations. Missing, invalid and unavailable keys all prevent
+reads and writes. The generated history screen also fails closed when its selection
+includes an unreadable stream. Plan how the UI will exclude retired streams.
+
+### Rotate or retire a key
+
+- For rotation, replace the subject's file atomically with a new primary alias and retain
+  all previous keys still needed by that person. The next operation reads the new file.
+  A replay opens the keyring for each event. Measure the cost with production history sizes.
+- For erasure, first verify authorization and retention obligations. Quiesce in-flight
+  operations across all replicas and prevent reprovisioning. Destroy **all versions**
+  of that subject's keys at their source, including recoverable copies, exports and
+  backups. Revoke mounted copies on every replica. Verify that replay and append fail
+  for the retired stream and succeed for an unrelated subject. Record the outcome
+  without storing secret material.
+- Removing one mounted file demonstrates loss of access on that replica. Recovery is
+  still possible if the manager retains a copy. Account for secrets still in process
+  memory and restart replicas as part of retirement. The generated application has no
+  key deletion endpoint or automatic erasure trigger.
+- Independently address the live JPA table, projections, prior plaintext or service-key
+  backups, external consumers, mappings, identifiers and timestamps. Subject mode covers
+  only the protected event log. Migrate old streams offline before switching modes.

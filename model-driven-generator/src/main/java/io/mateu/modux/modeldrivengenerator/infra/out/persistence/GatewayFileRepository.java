@@ -57,6 +57,7 @@ public class GatewayFileRepository implements GatewayRepository {
                                                 .map(p -> new GatewayParameterEntity(p.name(), p.location(), p.type(), p.required()))
                                                 .toList()))
                         .toList();
+        var previous = repository.findById(entity.getId().id(), GatewayEntity.class);
         repository.save(new GatewayEntity(
                 entity.getId().id(),
                 entity.getName().name(),
@@ -69,7 +70,9 @@ public class GatewayFileRepository implements GatewayRepository {
                 operationEntities,
                 entity.isRateLimitEnabled(), entity.getRateLimitRequestsPerSecond(), entity.getRateLimitBurstSize(),
                 entity.isCorsEnabled(), entity.getCorsAllowedOrigins(),
-                entity.getGlobalTimeoutMs(), null));
+                entity.getGlobalTimeoutMs(), previous.map(GatewayEntity::projectId).orElse(null),
+                previous.map(GatewayEntity::testDouble).orElse(null),
+                previous.map(GatewayEntity::integrationPolicy).orElse(null)));
         return entity;
     }
 

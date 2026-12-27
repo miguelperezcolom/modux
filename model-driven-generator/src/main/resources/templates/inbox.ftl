@@ -2,6 +2,7 @@ package ${project.packageName}.${module.slug}.infra.out.inbox;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.messaging.Message;
 import org.springframework.stereotype.Service;
@@ -33,12 +34,20 @@ public class Inbox {
     /** @param startsAt the number of the first one; null when only the newest matters, whatever is missing */
     public record Order(Long startsAt, Integer waitSeconds) {}
 
-    private record Held(String id, long number, String payload) {}
+    private record Held(String id, long number, String payload) {
+        @Override public String toString() { return "Held[number=" + number + "]"; }
+    }
 
     private final JdbcTemplate jdbc;
     private final TransactionTemplate transaction;
 
-    public Inbox(JdbcTemplate jdbc, PlatformTransactionManager transactions) {
+    private final InboxProtection protection;
+    private final java.util.Map<String, String> checked = new java.util.concurrent.ConcurrentHashMap<>();
+
+    public Inbox(JdbcTemplate jdbc, PlatformTransactionManager transactions,
+                 @Value("${r"${modux.inbox.keyring:disabled}"}") String keyring,
+                 @Value("${r"${modux.inbox.index:disabled}"}") String indexKey) {
+        this.protection = new InboxProtection(keyring, indexKey);
         this.jdbc = jdbc;
         this.transaction = new TransactionTemplate(transactions);
     }
@@ -50,20 +59,39 @@ public class Inbox {
         });
     }
 
+    /** Reject a format or index change before creating a second cursor for an existing stream. */
+    private void checkIndex(String subscription) {
+        checked.computeIfAbsent(subscription, name -> {
+            String prefix = protection.prefix(name);
+            String query = protection.enabled()
+                    ? "select 1 from modux_inbox_order where subscription_name = ? and order_key not like ? limit 1"
+                    : "select 1 from modux_inbox_order where subscription_name = ? and order_key like ? limit 1";
+            if (!jdbc.queryForList(query, Integer.class, name, prefix + "%").isEmpty()) {
+                throw new IllegalStateException("Inbox index does not match stored cursors");
+            }
+            return prefix;
+        });
+    }
+
     /** The same, in the order their numbers say among those of the same key. */
-    public void inOrder(String subscription, Order order, String id, String key, long number, String payload, Consumer<String> work) {
+    public void inOrder(String subscription, Order order, String id, String orderKey, long number, String payload, Consumer<String> work) {
+        checkIndex(subscription);
+        String key = protection.orderKey(subscription, orderKey);
         transaction.executeWithoutResult(tx -> {
             var last = lock(subscription, order, key);
             if (last != null && number <= last) {
-                log.info("{}: {} number {} comes after {}, and is ignored", subscription, key, number, last);
+                log.info("{}: number {} comes after {}, and is ignored", subscription, number, last);
                 return;
             }
             if (order.startsAt() != null && number > last + 1) {
                 jdbc.update("insert into modux_inbox_held (subscription_name, order_key, sequence_number, message_id, payload, held_at) values (?, ?, ?, ?, ?, ?) on conflict do nothing",
-                        subscription, key, number, id, payload, Timestamp.from(Instant.now()));
-                log.info("{}: {} number {} waits for number {}", subscription, key, number, last + 1);
+                        subscription, key, number, id, protection.seal(subscription, key, number, id, payload), Timestamp.from(Instant.now()));
+                log.info("{}: number {} waits for number {}", subscription, number, last + 1);
                 return;
             }
+            // A direct retry must not bypass authentication of an earlier held copy.
+            if (order.startsAt() != null && protection.enabled()
+                    && held(subscription, key, number) != null) return;
             if (note(subscription, id)) work.accept(payload);
             done(subscription, key, number);
         });
@@ -77,6 +105,7 @@ public class Inbox {
      *             be there already (after a stop, with a queue to go through), and it is not given up for lost
      */
     public void onTime(String subscription, Order order, Predicate<Instant> read, Consumer<String> work) {
+        checkIndex(subscription);
         for (var key : jdbc.queryForList("select distinct order_key from modux_inbox_held where subscription_name = ? and error is null limit 200", String.class, subscription)) {
             try {
                 goOn(subscription, order, key, work);
@@ -88,15 +117,19 @@ public class Inbox {
                     if (until == null || until.isAfter(Instant.now()) || !read.test(until)) return false;
                     var next = jdbc.queryForObject("select min(sequence_number) from modux_inbox_held where subscription_name = ? and order_key = ? and error is null", Long.class, subscription, key);
                     if (next > last + 1) {
-                        log.warn("{}: {} goes on without the numbers from {} to {}, which did not arrive in {} s", subscription, key, last + 1, next - 1, order.waitSeconds());
+                        // Never advance the cursor based on an unauthenticated sequence number.
+                        if (held(subscription, key, next) == null) return false;
+                        log.warn("{}: goes on without the numbers from {} to {}, which did not arrive in {} s", subscription, last + 1, next - 1, order.waitSeconds());
                         done(subscription, key, next - 1);
                     }
                     return next > last + 1;
                 }));
                 if (skipped) goOn(subscription, order, key, work);
+            } catch (InboxProtection.Failure failure) {
+                log.error("{}: held inbox message authentication failed, ordering is paused", subscription);
             } catch (RuntimeException e) {
                 // the others go on; this one is tried again the next time, for as long as something missing would be waited for
-                if (!givenUp(subscription, order, key, e)) log.warn("{}: what was waiting of {} could not be done: {}", subscription, key, e.toString());
+                if (!givenUp(subscription, order, key, e)) log.warn("{}: held message failed ({})", subscription, cause(e));
             }
         }
     }
@@ -113,9 +146,10 @@ public class Inbox {
                     Timestamp.from(Instant.now()), subscription, key, next) == 1;
             if (first) return false;
             var aside = jdbc.update("update modux_inbox_held set error = ? where subscription_name = ? and order_key = ? and sequence_number = ? and error is null and failed_at <= ?",
-                    e.toString(), subscription, key, next, Timestamp.from(Instant.now().minusSeconds(order.waitSeconds()))) == 1;
+                    cause(e), subscription, key, next, Timestamp.from(Instant.now().minusSeconds(order.waitSeconds()))) == 1;
             if (!aside) return false;
-            log.error("{}: {} number {} could not be done, and is put aside in modux_inbox_held", subscription, key, next, e);
+            if (protection.enabled()) log.error("{}: number {} put aside in modux_inbox_held ({})", subscription, next, cause(e));
+            else log.error("{}: {} number {} put aside in modux_inbox_held", subscription, key, next, e);
             done(subscription, key, next);
             return true;
         }));
@@ -134,14 +168,24 @@ public class Inbox {
         return Boolean.TRUE.equals(transaction.execute(tx -> {
             var last = lock(subscription, order, key);
             jdbc.update("delete from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number <= ? and error is null", subscription, key, last);
-            var next = jdbc.query("select message_id, sequence_number, payload from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ? and error is null",
-                    (rs, i) -> new Held(rs.getString(1), rs.getLong(2), rs.getString(3)), subscription, key, last + 1).stream().findFirst().orElse(null);
+            var next = held(subscription, key, last + 1);
             if (next == null) return false;
             if (note(subscription, next.id())) work.accept(next.payload());
             done(subscription, key, next.number());
             jdbc.update("delete from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ?", subscription, key, next.number());
             return true;
         }));
+    }
+
+    /** A message of an exception may quote the payload: with protection on, only its type is kept. */
+    private String cause(RuntimeException failure) {
+        return protection.enabled() ? failure.getClass().getSimpleName() : failure.toString();
+    }
+
+    private Held held(String subscription, String key, long number) {
+        return jdbc.query("select message_id, payload from modux_inbox_held where subscription_name = ? and order_key = ? and sequence_number = ? and error is null",
+                (rs, i) -> new Held(rs.getString(1), number, protection.open(subscription, key, number, rs.getString(1), rs.getString(2))),
+                subscription, key, number).stream().findFirst().orElse(null);
     }
 
     /** The number of the last one done, with its row locked; the one before the first when there is none. */

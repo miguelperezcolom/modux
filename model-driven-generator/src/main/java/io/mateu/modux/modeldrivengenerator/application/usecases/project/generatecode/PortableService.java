@@ -26,7 +26,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         require(slug.matches("[a-z][a-z0-9-]*"), owner, "use a portable service name");
         int port = service.port() == null ? 8080 : service.port();
         require(port > 0 && port <= 65535, owner, "invalid port");
-        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !service.outboxEncryptionEnabled() && !text(service.contextPath())
+        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !service.outboxEncryptionEnabled() && !service.kafkaEncryptionEnabled() && !text(service.contextPath())
                 && !service.circuitBreakerEnabled() && !text(service.database()) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
         var ops = new ArrayList<Map<String, Object>>();
         var names = new HashSet<String>();
@@ -51,10 +51,10 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the portable HTTP subset: " + String.join(", ", outside));
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
-                require(uc.aiOperationType() == null, id, "AI tools require the Spring Boot target");
-                var route = GenerateCodeUseCase.restPathOf(uc);
-                require(uc.name().matches("[A-Z][a-zA-Z0-9]*") && names.add(uc.name().toLowerCase(Locale.ROOT)), id,
+                require(uc.aiOperationType() == null && uc.approvalRoleId() == null, id, "AI tools require the Spring Boot target");
+                require(text(uc.name()) && uc.name().matches("[A-Z][a-zA-Z0-9]*") && names.add(uc.name().toLowerCase(Locale.ROOT)), id,
                         "choose a unique PascalCase name");
+                var route = GenerateCodeUseCase.restPathOf(uc);
                 require(GenerateCodeUseCase.apiVersionOf(uc).isPresent()
                         && (uc.restPath() == null || uc.restPath().startsWith("/"))
                         && route.matches("/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+") && routes.add(route.toLowerCase(Locale.ROOT)),
@@ -92,8 +92,9 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(!present(uc.allowedScopes()), uc.id(), "public operations cannot declare scopes");
             return Map.of();
         }
-        require(Set.of("python-fastapi", "typescript-fastify").contains(profile)
-                && present(uc.allowedScopes()) && uc.allowedScopes().size() == 1, uc.id(),
+        require(Set.of("python-fastapi", "typescript-fastify").contains(profile), uc.id(),
+                "this profile cannot generate scoped Modux Access authorization. Choose a supported profile for protected operations");
+        require(present(uc.allowedScopes()) && uc.allowedScopes().size() == 1 && text(uc.allowedScopes().getFirst()), uc.id(),
                 "declare publicAccess: true or one supported modux-access permission");
         var parts = uc.allowedScopes().getFirst().split(":", -1);
         require(parts.length == 4 && parts[0].equals("modux-access") && parts[1].matches("[a-z][a-z0-9_-]*")
@@ -148,7 +149,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         var names = new HashSet<String>();
         for (var field : model.fields()) {
             var name = field.name();
-            require(name.matches("[a-z][a-zA-Z0-9]*") && names.add(name.toLowerCase(Locale.ROOT))
+            require(text(name) && name.matches("[a-z][a-zA-Z0-9]*") && names.add(name.toLowerCase(Locale.ROOT))
                     && !javax.lang.model.SourceVersion.isKeyword(name) && !Set.of("getClass", "hashCode", "toString", "clone",
                     "notify", "notifyAll", "wait", "finalize", "constructor", "prototype", "modelConfig").contains(name),
                     id, "invalid or colliding field name " + name);

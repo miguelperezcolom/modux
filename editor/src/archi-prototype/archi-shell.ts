@@ -2290,6 +2290,7 @@ export class ArchiShell extends LitElement {
       ${this.diagramPicker()}
       ${this.loadViews ? this.viewPicker() : nothing}
       <div class="toolbar">
+        ${this.runnable && this.store ? html`<button @click=${() => this.emit('design-requested', null)}>Design review</button>` : nothing}
         <span class="brand">modux ${this.loadViews
           ? html`<button @click=${this.browseViews}>${t('archi.views.title')}</button>`
           : html`<small>${t('archi.toolbar.brandView')}</small>`}</span>

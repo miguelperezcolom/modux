@@ -42,33 +42,42 @@ final class ReferencedProjects {
         // where sibling checkouts sit.
         var siblings = modelRoot.getParent() == null ? null : modelRoot.getParent().getParent();
         if (siblings == null) return null;
-        var repo = siblings.findChild(name);
-        return repo == null ? null : modelOf(repo);
+        if (name.equals(".") || name.equals("..") || name.contains("\\")) return null;
+        var sibling = siblings.getFileSystem() == LocalFileSystem.getInstance()
+                ? LocalFileSystem.getInstance().refreshAndFindFileByNioFile(siblings.toNioPath().resolve(name))
+                : siblings.findChild(name);
+        return modelOf(sibling);
     }
 
     /** The catalog, given a repository root that holds one, or a directory that is one. */
     private static @Nullable VirtualFile modelOf(@Nullable VirtualFile candidate) {
         if (candidate == null || !candidate.isDirectory()) return null;
-        if (ModuxProject.isCatalog(candidate)) return candidate;
+        // A checkout already in the VFS may have gained its catalog since the last lookup.
+        // Refresh just the two possible markers, never the entire repository.
+        if (candidate.getFileSystem() == LocalFileSystem.getInstance()) {
+            var local = LocalFileSystem.getInstance();
+            var root = candidate.toNioPath();
+            if (ModuxProject.MODEL_DIR.equals(candidate.getName()))
+                local.refreshAndFindFileByNioFile(root.resolve(ModuxProject.PROJECTS_DIR));
+            if (ModuxProject.isCatalog(candidate)) return candidate;
+            local.refreshAndFindFileByNioFile(root.resolve(ModuxProject.MODEL_DIR).resolve(ModuxProject.PROJECTS_DIR));
+            local.refreshAndFindFileByNioFile(root.resolve(ModuxProject.CATALOG_DIR));
+        } else if (ModuxProject.isCatalog(candidate)) return candidate;
         return ModuxProject.catalogIn(candidate);
     }
 
     /**
-     * A relative path is resolved through the VFS, from the model root — so it works on whatever
-     * file system the model happens to be on, not only the local disk. Only an absolute path (or a
-     * `~` one, which is absolute once expanded) has to go to the local disk, because that is the
-     * only thing it can mean.
+     * Local references can point to checkouts created outside the IDE. Refresh before lookup.
+     * Relative paths on an in-memory or remote file system stay on that file system.
      */
     private static @Nullable VirtualFile resolve(VirtualFile modelRoot, String path) {
-        if (path.startsWith("~")) {
-            return LocalFileSystem.getInstance().findFileByNioFile(
-                    Path.of(System.getProperty("user.home") + path.substring(1)).normalize());
+        var candidate = path.startsWith("~") ? Path.of(System.getProperty("user.home") + path.substring(1))
+                : Path.of(path);
+        if (!candidate.isAbsolute()) {
+            if (modelRoot.getFileSystem() != LocalFileSystem.getInstance()) return modelRoot.findFileByRelativePath(path);
+            candidate = modelRoot.toNioPath().resolve(candidate);
         }
-        var candidate = Path.of(path);
-        if (candidate.isAbsolute()) {
-            return LocalFileSystem.getInstance().findFileByNioFile(candidate.normalize());
-        }
-        return modelRoot.findFileByRelativePath(path);
+        return LocalFileSystem.getInstance().refreshAndFindFileByNioFile(candidate.normalize());
     }
 
     /**

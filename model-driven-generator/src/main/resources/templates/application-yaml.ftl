@@ -129,11 +129,15 @@ spring:
 </#list>
 </#if>
             kafka:
-<#if consumers?? && consumers?filter(c -> c.dlq??)?has_content>
+<#if consumers?? && consumers?filter(c -> c.dlq?? || (service.kafkaEncryptionEnabled!false))?has_content>
                 bindings:
-<#list consumers?filter(c -> c.dlq??) as c>
+<#list consumers?filter(c -> c.dlq?? || (service.kafkaEncryptionEnabled!false)) as c>
                     ${c.function}-in-0:
                         consumer:
+<#if service.kafkaEncryptionEnabled!false>
+                            converter-bean-name: protectedKafka
+</#if>
+<#if c.dlq??>
                             # what fails three times waits in this topic instead of being lost
                             enable-dlq: true
                             dlq-name: ${c.dlq}
@@ -141,9 +145,14 @@ spring:
                                 configuration:
                                     # keys are read as text: with the default (bytes) one that has a key could not be put aside
                                     key.serializer: org.apache.kafka.common.serialization.StringSerializer
+<#if service.kafkaEncryptionEnabled!false>
+                                    value.serializer: ${project.packageName}.infra.wire.ProtectedKafka$DeadLetter
+                                    modux.wire.keyring: ${r"${modux.wire.keyring}"}
+</#if>
 <#if busIdentity!false>
                                     # a dead letter keeps the signature it came with: never signed here
                                     interceptor.classes: ""
+</#if>
 </#if>
 </#list>
 </#if>
@@ -154,11 +163,21 @@ spring:
                     # topics are provisioned by the deployment; the generated compose and Kubernetes
                     # brokers let the binder create them (MODUX_KAFKA_AUTO_CREATE_TOPICS=true)
                     auto-create-topics: ${r"${MODUX_KAFKA_AUTO_CREATE_TOPICS:false}"}
+<#if service.kafkaEncryptionEnabled!false>
+                    configuration:
+                        security.protocol: ${r"${spring.kafka.security.protocol}"}
+</#if>
                     consumer-properties:
                         # as they come: an event may be Avro, and what fails is put aside exactly as it was
                         value.deserializer: org.apache.kafka.common.serialization.ByteArrayDeserializer
-<#if busIdentity!false>
+<#if (busIdentity!false) || (service.kafkaEncryptionEnabled!false)>
                     producer-properties:
+<#if service.kafkaEncryptionEnabled!false>
+                        value.serializer: ${project.packageName}.infra.wire.ProtectedKafka$Writer
+                        modux.wire.keyring: ${r"${modux.wire.keyring}"}
+</#if>
+</#if>
+<#if busIdentity!false>
                         # every message is signed with who it is on behalf of (BusIdentityInterceptor)
                         interceptor.classes: ${project.packageName}.infra.in.security.BusIdentityInterceptor
                         modux.bus.secret: ${r"${modux.bus.secret}"}
@@ -170,7 +189,7 @@ spring:
         # A broker with TLS and SASL: KAFKA_SECURITY_PROTOCOL=SASL_SSL, KAFKA_SASL_MECHANISM
         # (SCRAM-SHA-512, PLAIN…) and KAFKA_SASL_JAAS_CONFIG, from the deployment's secrets
         security:
-            protocol: ${r"${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}"}
+            protocol: <#if service.kafkaEncryptionEnabled!false>${r"${KAFKA_SECURITY_PROTOCOL:SSL}"}<#else>${r"${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}"}</#if>
         properties:
             sasl.mechanism: ${r"${KAFKA_SASL_MECHANISM:PLAIN}"}
             sasl.jaas.config: ${r"${KAFKA_SASL_JAAS_CONFIG:}"}

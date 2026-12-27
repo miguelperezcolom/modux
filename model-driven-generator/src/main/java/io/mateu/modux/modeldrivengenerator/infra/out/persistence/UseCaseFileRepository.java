@@ -110,6 +110,7 @@ public class UseCaseFileRepository implements UseCaseRepository {
                     .permissionId(existing.permissionId())
                     .confirm(existing.confirm())
                     .aiOperationType(existing.aiOperationType())
+                    .approvalRoleId(existing.approvalRoleId())
                     .build();
         }
         repository.save(saved);

@@ -27,25 +27,40 @@ public class BatonReview {
     private record Pending(String hash, String payload, Instant expires) {
         @Override public String toString() { return "Pending[redacted]"; }
     }
-    private record Preview(Intent intent, String description) {
-        String digest() { return BatonCommands.hash(List.of(intent, description)); }
+    private record Envelope(Requester requester, String body) {
+        @Override public String toString() { return "Envelope[redacted]"; }
+    }
+    private record Preview(Intent intent, String description, Requester requester, String role) {
+        String digest() {
+            if (role == null) return BatonCommands.hash(List.of(intent,description));
+            return BatonCommands.hash(List.of(intent.service(),intent.module(),intent.operation(),intent.apiVersion(),
+                    requester,role,intent.target(),intent.payloadHash(),intent.keyHash(),description));
+        }
+        String actorHash() { return BatonCommands.hash(new Requester(intent.issuer(),intent.subject())); }
         @Override public String toString() { return "Preview[redacted]"; }
     }
 
     private static ResponseStatusException denied() { return new ResponseStatusException(HttpStatus.FORBIDDEN); }
 
-    private Preview preview(UUID id, String operation, String version, Object command) {
+    private Preview preview(UUID id, String operation, String version, Object command, String role, Requester original) {
         if (authorities.size()!=1 || !(SecurityContextHolder.getContext().getAuthentication() instanceof JwtAuthenticationToken actor)
                 || !actor.isAuthenticated() || actor.getToken().getSubject()==null || actor.getToken().getIssuer()==null
                 || actor.getToken().getExpiresAt()==null || !actor.getToken().getExpiresAt().isAfter(Instant.now())
                 || command==null || !validator.validate(command).isEmpty()) throw denied();
+        var current = new Requester(actor.getToken().getClaimAsString("iss"),actor.getToken().getSubject());
+        if (current.subject().isBlank() || current.issuer().isBlank()) throw denied();
+        if (role != null && original != null && (!current.issuer().equals(original.issuer())
+                || current.subject().equals(original.subject())
+                || actor.getAuthorities().stream().noneMatch(a -> ("ROLE_"+role).equals(a.getAuthority())))) throw denied();
+        var requester = original == null ? current : original;
         var authority = authorities.get(0);
         var target = authority.authorizeAndLock(actor, operation, command);
         if (target==null || java.util.stream.Stream.of(target.tenant(),target.scope(),target.resource(),target.version())
                 .anyMatch(value -> value==null || value.isBlank())) throw denied();
-        String description = authority.selfReview(actor,operation,command,target);
+        String description = role == null ? authority.selfReview(actor,operation,command,target)
+                : authority.independentReview(actor,operation,command,target,requester);
         if (description==null || description.isBlank()) throw denied();
-        return new Preview(BatonCommands.intent(actor,operation,version,command,target,id.toString()),description);
+        return new Preview(BatonCommands.intent(actor,operation,version,command,target,id.toString()),description,requester,role);
     }
 
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000)
@@ -55,40 +70,54 @@ public class BatonReview {
     }
 
     @Transactional
-    public UUID propose(String operation, String version, Object command) {
+    public UUID propose(String operation, String version, String role, Object command) {
         var id = UUID.randomUUID();
-        var preview = preview(id,operation,version,command);
+        var preview = preview(id,operation,version,command,role,null);
         String payload;
-        try { payload=JSON.writeValueAsString(command); }
+        try {
+            payload=JSON.writeValueAsString(command);
+            if (role!=null) payload=JSON.writeValueAsString(new Envelope(preview.requester(),payload));
+        }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw denied(); }
         if (payload.length()>16384) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
-        db.update("insert into modux_command_review(review_id,intent_hash,payload,expires_at,decision) values (?,?,?,?,'pending')",
-            id.toString(),preview.digest(),payload,java.sql.Timestamp.from(Instant.now().plusSeconds(300)));
+        db.update("insert into modux_command_review(review_id,intent_hash,payload,requester_hash,approval_role,expires_at,decision) values (?,?,?,?,?,?,'pending')",
+            id.toString(),preview.digest(),payload,preview.actorHash(),role,java.sql.Timestamp.from(Instant.now().plusSeconds(300)));
         return id;
     }
 
     @Transactional
-    public <C> ResponseEntity<String> review(UUID id, String operation, String version, Class<C> type, String action, Consumer<C> execute) {
+    public <C> ResponseEntity<String> review(UUID id, String operation, String version, String role, Class<C> type, String action, Consumer<C> execute) {
         var request=((ServletRequestAttributes)RequestContextHolder.currentRequestAttributes()).getRequest();
         var row=db.query("select * from modux_command_review where review_id=? and decision='pending' for update",
             (r,i)->new Pending(r.getString("intent_hash"),r.getString("payload"),r.getTimestamp("expires_at").toInstant()),
             id.toString()).stream().findFirst().orElseThrow(() -> new ResponseStatusException(HttpStatus.GONE));
         if (!row.expires().isAfter(Instant.now())) throw new ResponseStatusException(HttpStatus.GONE);
         C command;
-        try { command=JSON.readValue(row.payload(),type); }
+        Requester requester=null;
+        try {
+            String body=row.payload();
+            if (role!=null) {
+                var envelope=JSON.readValue(body,Envelope.class);
+                requester=envelope.requester();
+                if (requester==null || requester.subject()==null || requester.subject().isBlank()) throw denied();
+                body=envelope.body();
+            }
+            command=JSON.readValue(body,type);
+        }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw denied(); }
-        var preview=preview(id,operation,version,command);
+        var preview=preview(id,operation,version,command,role,requester);
         if (!row.hash().equals(preview.digest())) throw denied();
         var target=preview.intent().target();
         var session=request.getSession(false);
         if (session==null) throw denied();
-        String key="review."+id;
+        String key="review."+id+"."+preview.actorHash();
         if ("view".equals(action)) {
             var csrf=(CsrfToken)request.getAttribute(CsrfToken.class.getName());
             if (csrf==null) throw denied();
             session.setAttribute(key,row.hash());
-            return page("Review requested change",
+            return page(role==null?"Review requested change":"Independent approval",
                 "<h2>"+htmlEscape(preview.description())+"</h2><dl>"
+                +(role==null?"":field("Approver role",role)+field("Requester",BatonCommands.hash(requester).substring(0,12)))
                 +field("Action",operation+" · "+version)+field("Tenant",target.tenant())+field("Scope",target.scope())
                 +field("Resource",target.resource())+field("Version",target.version())+field("Expires",java.time.format.DateTimeFormatter.ofPattern("dd MMM yyyy, HH:mm:ss 'UTC'", Locale.ENGLISH)
                         .withZone(java.time.ZoneOffset.UTC).format(row.expires()))
@@ -101,13 +130,13 @@ public class BatonReview {
                 || !Set.of("approve","reject").contains(action)) throw denied();
         session.removeAttribute(key);
         boolean approve="approve".equals(action);
-        if (db.update("update modux_command_review set payload=null,decision=? where review_id=? and decision='pending' and expires_at>?",
-                approve?"approved":"rejected",id.toString(),java.sql.Timestamp.from(Instant.now()))!=1)
+        if (db.update("update modux_command_review set payload=null,reviewer_hash=?,decided_at=current_timestamp,decision=? where review_id=? and decision='pending' and expires_at>?",
+                preview.actorHash(),approve?"approved":"rejected",id.toString(),java.sql.Timestamp.from(Instant.now()))!=1)
             throw new ResponseStatusException(HttpStatus.GONE);
         if (approve) {
             var approval=new Approval(preview.intent(),preview.intent().subject(),row.expires());
             var attribute=BatonCommandGuard.BrowserDecision.class.getName();
-            request.setAttribute(attribute,new BatonCommandGuard.BrowserDecision(id.toString(),approval));
+            request.setAttribute(attribute,new BatonCommandGuard.BrowserDecision(id.toString(),approval,requester));
             try { execute.accept(command); } finally { request.removeAttribute(attribute); }
         }
         return page(approve?"Change applied":"Request rejected","<p>"+(approve?"The operation completed.":"Nothing was changed.")+"</p>");

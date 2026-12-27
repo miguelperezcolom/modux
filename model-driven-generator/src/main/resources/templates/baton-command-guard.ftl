@@ -44,6 +44,14 @@ public class BatonCommandGuard implements BatonCommands {
         var request = attributes.getRequest();
         var decision = (BrowserDecision) request.getAttribute(BrowserDecision.class.getName());
         request.removeAttribute(BrowserDecision.class.getName());
+<#list approvalRoles as operation, role>
+        if ("${jstr(operation)}".equals(operation)
+                && (decision == null || decision.requester() == null
+                || !actor.getToken().getClaimAsString("iss").equals(decision.requester().issuer())
+                || actor.getToken().getSubject().equals(decision.requester().subject())
+                || actor.getAuthorities().stream().noneMatch(a -> "ROLE_${jstr(role)}".equals(a.getAuthority()))))
+            throw denied();
+</#list>
         String key = decision == null ? header(request, "Idempotency-Key") : decision.id();
         String receipt = decision == null ? header(request, "X-Modux-Confirmation") : decision.id();
         var authority = authorities.get(0);
@@ -73,7 +81,7 @@ public class BatonCommandGuard implements BatonCommands {
         if (!current.equals(expected)) throw new ResponseStatusException(HttpStatus.CONFLICT);
     }
 
-    record BrowserDecision(String id, Approval approval) {}
+    record BrowserDecision(String id, Approval approval, Requester requester) {}
 
     private static String header(jakarta.servlet.http.HttpServletRequest request, String name) {
         var headers = request.getHeaders(name);

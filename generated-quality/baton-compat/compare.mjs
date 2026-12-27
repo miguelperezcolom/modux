@@ -108,7 +108,7 @@ function load(root) {
       && op['x-modux-intent'] === text(row.intent));
     put(offers, key, {
       agent, useCase, version, roles: names(row.requiredRoles),
-      access: { scopes: names(row.requiredScopes ?? []), permission: row.permissionId ?? null, intent: row.intent,
+      access: { scopes: names(row.requiredScopes ?? []), permission: row.permissionId ?? null, approvalRole: row.approvalRole ?? null, intent: row.intent,
         auth: api.auth, server, apiId, baseUrl: api.baseUrl },
       wire: { tool: row.toolName, operation: tool.operation, ...contract(api.spec, op) }
     });

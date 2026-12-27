@@ -9,9 +9,9 @@
         private final String active;
         private final String purpose;
 
-        DataKeyring(String path, String purpose) {
+        DataKeyring(String path, String purpose, java.nio.file.OpenOption... options) {
             this.purpose = purpose;
-            try (var input = java.nio.file.Files.newInputStream(java.nio.file.Path.of(path))) {
+            try (var input = java.nio.file.Files.newInputStream(java.nio.file.Path.of(path), options)) {
                 var config = JSON.readTree(input);
                 active = config.required("active").textValue();
                 var entries = config.required("keys").fields();

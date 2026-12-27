@@ -44,6 +44,7 @@ public record ServiceEntity(
         String javaVersion,
         boolean outboxEnabled,
         boolean outboxEncryptionEnabled,
+        boolean kafkaEncryptionEnabled,
         String outboxTableName,
         /** The modules this service deploys — the ONLY link between topology and content. */
         List<String> moduleIds,

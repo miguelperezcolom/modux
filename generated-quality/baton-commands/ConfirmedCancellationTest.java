@@ -44,6 +44,53 @@ class ConfirmedCancellationTest {
         return new JwtAuthenticationToken(jwt, List.of(new SimpleGrantedAuthority("ROLE_" + role)));
     }
 
+    private static void signIn(String subject,String... roles) {
+        var jwt=Jwt.withTokenValue("fixture").header("alg","RS256").claim("iss","https://issuer.example")
+                .subject(subject).expiresAt(Instant.now().plusSeconds(120)).build();
+        var grants=java.util.Arrays.stream(roles).map(r -> new SimpleGrantedAuthority("ROLE_"+r)).toList();
+        SecurityContextHolder.getContext().setAuthentication(new JwtAuthenticationToken(jwt,grants));
+    }
+
+    @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="review.mode",matches="independent")
+    void onlyAnotherAuthorizedManagerCanDecide() throws Exception {
+        try (var context = new AnnotationConfigApplicationContext(Config.class)) {
+            var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsReviewController.class),
+                            context.getBean(CancelTicketsController.class))
+                    .setControllerAdvice(context.getBean(BatonCommandGuard.class), new BusinessRuleExceptionHandler()).build();
+            var db=context.getBean(JdbcTemplate.class);
+            var session=new MockHttpSession();
+            var csrf=new DefaultCsrfToken("X-CSRF-TOKEN","_csrf","test");
+            signIn("alice","STAFF","MANAGER");
+            mvc.perform(post(URL).contentType(MediaType.APPLICATION_JSON).content(BODY)
+                    .header("Idempotency-Key",KEY).header("X-Modux-Confirmation",RECEIPT)).andExpect(status().isForbidden());
+            var response=mvc.perform(post(URL+"/proposals").contentType(MediaType.APPLICATION_JSON).content(BODY))
+                    .andExpect(status().isAccepted()).andReturn().getResponse().getContentAsString();
+            var path=new com.fasterxml.jackson.databind.ObjectMapper().readTree(response).get("reviewPath").asText();
+            var view=org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(path)
+                    .session(session).requestAttr(CsrfToken.class.getName(),csrf);
+            mvc.perform(view).andExpect(status().isForbidden());
+            signIn("bob","STAFF");
+            mvc.perform(view).andExpect(status().isForbidden());
+            signIn("outside","STAFF","MANAGER");
+            mvc.perform(view).andExpect(status().isForbidden());
+            signIn("claire","STAFF","MANAGER");
+            mvc.perform(view).andExpect(status().isOk());
+            var decision=post(path).session(session).param("decision","approve");
+            signIn("claire","STAFF");
+            mvc.perform(decision).andExpect(status().isForbidden());
+            signIn("alice","STAFF","MANAGER");
+            mvc.perform(decision).andExpect(status().isForbidden());
+            assertThat(db.queryForObject("select seats from bookings",Integer.class)).isEqualTo(8);
+            signIn("claire","STAFF","MANAGER");
+            mvc.perform(decision).andExpect(status().isOk());
+            mvc.perform(decision).andExpect(status().isGone());
+            assertThat(db.queryForObject("select seats from bookings",Integer.class)).isEqualTo(6);
+            assertThat(db.queryForObject("select count(*) from modux_command_review where requester_hash<>reviewer_hash"
+                    +" and approval_role='MANAGER' and decided_at is not null and payload is null",Integer.class)).isOne();
+        } finally { SecurityContextHolder.clearContext(); }
+    }
+
     @Configuration
     @EnableTransactionManagement
     @EnableMethodSecurity
@@ -87,12 +134,17 @@ class ConfirmedCancellationTest {
                     if (!(body instanceof CancelTicketsCommand c)) return "Another change of ticket-7";
                     return c.quantity()==2 ? "Cancel two seats <Palma>" : null;
                 }
+                public String independentReview(JwtAuthenticationToken actor,String op,Object body,Target target,Requester requester) {
+                    if (!"alice".equals(requester.subject()) || "outside".equals(actor.getToken().getSubject())) return null;
+                    return selfReview(actor,op,body,target);
+                }
                 public Approval approved(String receipt) { return RECEIPT.equals(receipt) ? approved : null; }
             };
         }
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="review.mode",matches="self")
     void everyCommandHasItsOwnReviewRoute() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             // the three together: two routes alike would stop the service from starting
@@ -119,6 +171,7 @@ class ConfirmedCancellationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="review.mode",matches="self")
     void reviewIsBoundToTheViewedVersionAndDecisionIsFinal() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsReviewController.class)).build();
@@ -157,6 +210,7 @@ class ConfirmedCancellationTest {
     }
 
     @Test
+    @org.junit.jupiter.api.condition.EnabledIfSystemProperty(named="review.mode",matches="self")
     void directRestRequiresPermissionAndAnIndependentConfirmationEvenOnRetry() throws Exception {
         try (var context = new AnnotationConfigApplicationContext(Config.class)) {
             var mvc = MockMvcBuilders.standaloneSetup(context.getBean(CancelTicketsController.class))

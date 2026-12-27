@@ -21,7 +21,7 @@ function fixture(options = {}) {
   const row = { agentId: 'bot', useCaseId: 'read', apiId, operationId: 'read', toolName: 'read',
     apiVersion: version, intent: 'QUERY', inputClassification: 'NONE', outputClassification: 'NONE',
     decision: enabled ? 'ALLOW' : 'MISSING_INTENT', requiredRoles: roles,
-    requiredScopes: options.scopes };
+    requiredScopes: options.scopes, approvalRole: options.approvalRole };
   const ledger = { contractVersion: 1, operations: options.duplicate ? [row, row] : [row], retrieval: [] };
   writeFileSync(join(root, 'governance/contract.json'), JSON.stringify(ledger));
   if (enabled) {
@@ -53,6 +53,13 @@ function compare(from, to, status, ...expected) {
 
 test('reordering roles or editing operation summaries creates no drift', () => {
   compare(fixture(), fixture({ roles: ['support', 'staff'], summary: 'Updated docs' }), 0);
+});
+
+test('adding, changing or dropping the second approver needs a review', () => {
+  const second = fixture({ approvalRole: 'manager' });
+  compare(fixture(), second, 1, 'access-changed');
+  compare(second, fixture({ approvalRole: 'director' }), 1, 'access-changed');
+  compare(second, fixture(), 1, 'access-changed');
 });
 
 test('wire and transitive schema drift need a version increase', () => {

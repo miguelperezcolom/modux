@@ -7,6 +7,7 @@ import { html, nothing, type TemplateResult } from 'lit';
 import type { ModuxCommand } from '../commands.js';
 import type { AggregateRef, ModuxModel, ScenarioFactRef, ScenarioRef, UiMenuEntryRef, UseCaseRef } from '../model.js';
 import { t } from '../i18n/index.js';
+import { integrationPolicyPanel } from './integration-policy-panel.js';
 import { workflowStepPanel } from './workflow-step-panel.js';
 import { domainOf, flatMenu } from './view-lines.js';
 import { catalogEntries, operationSteps } from './catalog.js';
@@ -398,6 +399,7 @@ export function specificProps(host: PropsHost, kind: string, id: string): Templa
   if (kind === 'page' && m.pages?.some((p) => p.id === id)) return pagePanel(host, id);
   if (kind === 'dns-domain' && m.domains?.some((d) => d.id === id)) return domainPanel(host, id);
   if (kind === 'invariant') return invariantPanel(host, id);
+  if (kind === 'gateway') return html`${integrationPolicyPanel(host, id)}`;
   if (kind === 'workflow-step') return workflowStepPanel(host, id);
   if (kind === 'workflow-split' || kind === 'workflow-join') return gatewayPanel(host, id);
   if (kind === 'operation-step') return operationStepPanel(host, id);

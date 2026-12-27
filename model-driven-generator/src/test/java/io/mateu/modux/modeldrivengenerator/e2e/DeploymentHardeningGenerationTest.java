@@ -91,7 +91,7 @@ class DeploymentHardeningGenerationTest {
             }
         }
         var service = Files.list(store.resolve("services")).filter(f -> f.getFileName().toString().contains("ventas")).findFirst().orElseThrow();
-        Files.writeString(service, Files.readString(service) + "\noutboxEncryptionEnabled: true\ndatabase: ventas\n");
+        Files.writeString(service, Files.readString(service) + "\noutboxEncryptionEnabled: true\nkafkaEncryptionEnabled: true\ndatabase: ventas\n");
         repository.loadFrom(store.toString());
         var encrypted = Files.createTempDirectory("modux-keyring");
         generateCodeUseCase.handle(new GenerateCodeCommand("entradas", encrypted.toString(), null, false));
@@ -100,11 +100,18 @@ class DeploymentHardeningGenerationTest {
         assertThat(Files.readString(encrypted.resolve("docker-compose.yml"))).containsOnlyOnce("MODUX_OUTBOX_KEYRING: /run/modux/outbox-keyring.json")
                 .containsOnlyOnce("source: ${VENTAS_OUTBOX_KEYRING:?").contains("bind: {create_host_path: false}");
         assertThat(Files.readString(encrypted.resolve("up.sh"))).contains("if [ ! -r \"$VENTAS_OUTBOX_KEYRING\" ]; then",
-                "MODUX_OUTBOX_KEYRING=\"$VENTAS_OUTBOX_KEYRING\" java -jar");
+                "MODUX_OUTBOX_KEYRING=\"$VENTAS_OUTBOX_KEYRING\" ");
         for (var manifest : new String[] {"deploy/k8s/prod.yaml", "ventas/k8s/ventas.yaml"}) {
             assertThat(Files.readString(encrypted.resolve(manifest))).containsOnlyOnce("- {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}")
                     .containsOnlyOnce("- {name: outbox-keyring, secret: {secretName: ventas-outbox-keyring, defaultMode: 0440}}");
         }
-        assertThat(Files.readString(encrypted.resolve("deploy/targets.json"))).contains("ventas-outbox-keyring");
+        assertThat(Files.readString(encrypted.resolve("deploy/targets.json"))).contains("ventas-outbox-keyring", "kafkaTlsServices");
+
+        // the Kafka keyring is one for the system, and plaintext is allowed on this machine only
+        assertThat(Files.readString(encrypted.resolve("docker-compose.yml"))).containsOnlyOnce("source: ${MODUX_WIRE_KEYRING:?")
+                .containsOnlyOnce("MODUX_WIRE_ALLOW_PLAINTEXT: \"true\"");
+        assertThat(Files.readString(encrypted.resolve("up.sh"))).contains("MODUX_WIRE_ALLOW_PLAINTEXT=true java -jar");
+        assertThat(Files.readString(encrypted.resolve("ventas/k8s/ventas.yaml"))).contains("secretName: modux-wire-keyring")
+                .doesNotContain("ALLOW_PLAINTEXT");
     }
 }

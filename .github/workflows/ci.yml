@@ -77,11 +77,18 @@ jobs:
           npm ci
           npm run copy
 
+      - name: Integration Hub control plane
+        run: node --test integration-hub/*.test.mjs
+
       - name: Check offline Baton usage attribution
         run: python3 -B -m unittest discover -s generated-quality/baton-usage
 
       - name: Generador
         run: mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
+
+      - name: Verify generated Spring telemetry against the Hub
+        if: hashFiles('integration-hub/gateway-smoke.mjs') != ''
+        run: node integration-hub/gateway-smoke.mjs
 
       - name: Compare generated Baton offers (its tests)
         working-directory: generated-quality/baton-compat
@@ -123,11 +130,17 @@ jobs:
           node-version: "22.23"
           cache: npm
           cache-dependency-path: editor/package-lock.json
+      - name: Install browser test dependencies
+        working-directory: editor
+        run: npm ci
+      - name: Exercise Integration Hub approvals in Chrome
+        if: hashFiles('integration-hub/browser/console.mjs') != ''
+        env:
+          HUB_PLAYWRIGHT: ${{ github.workspace }}/editor/node_modules/playwright-core/index.mjs
+        run: node --test integration-hub/browser/console.mjs
       - name: Draw them
         working-directory: editor
-        run: |
-          npm ci
-          npm run e2e
+        run: npm run e2e
 
   # The one check to require: green when the build passed, or when the pull request is docs-only
   # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.

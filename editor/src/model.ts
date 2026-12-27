@@ -1135,7 +1135,7 @@ export interface ModuxModel {
   /** Enumerations: data types, like models. */
   enums?: { id: string; name: string; values?: { id: string; name: string }[] }[];
   /** Outbound gateways to external systems (resilience, auth). */
-  gateways?: { id: string; name: string; operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[] }[];
+  gateways?: { id: string; name: string; integrationPolicy?: import('../../integration-hub/policy-contract.mjs').GatewayPolicy; operations?: { id: string; name: string; inputModelId?: string; outputModelId?: string }[] }[];
   /** Code boundedContexts: how each bounded context DISTRIBUTES its elements into buildable units. */
   modules?: ModuleRef[];
   /** Deployables: a service says where code boundedContexts are DEPLOYED. */

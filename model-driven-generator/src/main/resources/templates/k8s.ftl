@@ -51,9 +51,13 @@ spec:
 <#if keyring>
             - {name: outbox-keyring, mountPath: /run/modux, readOnly: true}
 </#if>
+<#assign wire = service.kafkaEncryptionEnabled!false>
+<#if wire>
+            - {name: wire-keyring, mountPath: /run/modux-wire, readOnly: true}
+</#if>
 <#assign profiles = []>
 <#if !(service.database?? && service.database?has_content)><#assign profiles = profiles + ["local"]></#if>
-<#if (profiles?size > 0) || (authSecret!false) || authorization?? || keyring>
+<#if (profiles?size > 0) || (authSecret!false) || authorization?? || keyring || wire>
           env:
 <#if (profiles?size > 0)>
             # local: no database declared, the app runs self-contained (in-memory H2).
@@ -73,6 +77,9 @@ spec:
 </#if>
 <#if keyring>
             - {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}
+</#if>
+<#if wire>
+            - {name: MODUX_WIRE_KEYRING, value: /run/modux-wire/keyring.json}
 </#if>
 <#if authorization??>
             # the keys of the gateway, whose tokens are the only ones this service takes
@@ -107,6 +114,11 @@ spec:
         # the keys that encrypt its pending events (required):
         # kubectl create secret generic ${slug}-outbox-keyring --from-file=keyring.json=<file>
         - {name: outbox-keyring, secret: {secretName: ${slug}-outbox-keyring, defaultMode: 0440}}
+</#if>
+<#if wire>
+        # the keys of the Kafka values, the same in every service that writes or reads them (required):
+        # kubectl create secret generic modux-wire-keyring --from-file=keyring.json=<file>
+        - {name: wire-keyring, secret: {secretName: modux-wire-keyring, defaultMode: 0440}}
 </#if>
 ---
 apiVersion: v1

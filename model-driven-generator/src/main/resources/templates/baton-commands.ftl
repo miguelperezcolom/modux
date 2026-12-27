@@ -16,11 +16,23 @@ public interface BatonCommands {
         /** Return the immutable approved intent from the human confirmation store, or null if absent or revoked. */
         Approval approved(String receipt);
 
+        /** Check the original requester against current authoritative grants and return the exact
+         * effect. Called on submission with that person and on review with the second actor.
+         * The review actor also needs independent access to this locked target. */
+        default String independentReview(JwtAuthenticationToken actor, String operation, Object command,
+                                         Target target, Requester requester) {
+            return null;
+        }
+
         /** Explicit opt-in for interactive self-confirmation. Return the complete human-readable
          * effect, or null when the operation requires an independent reviewer. */
         default String selfReview(JwtAuthenticationToken actor, String operation, Object command, Target target) {
             return null;
         }
+    }
+
+    record Requester(String issuer, String subject) {
+        @Override public String toString() { return "Requester[redacted]"; }
     }
 
     record Target(String tenant, String scope, String resource, String version) {

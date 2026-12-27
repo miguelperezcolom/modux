@@ -11,6 +11,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.Aggr
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
 import io.mateu.modux.modeldrivengenerator.application.usecases.page.PageBinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
@@ -566,6 +567,12 @@ public class GenerateCodeUseCase {
         return projectServices(project).stream().map(ServiceTarget::of).toList();
     }
 
+    /** Check uses the same module boundaries and HTTP plan as generation. */
+    public List<LintFinding> portableReadiness(ServiceEntity service) {
+        if (blank(service.name())) throw new IllegalArgumentException("A portable service needs a name.");
+        return PortableReadiness.describe(store, service, deployedUnits(service));
+    }
+
     private List<ServiceEntity> projectServices(ProjectEntity project) {
         var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
                 .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
@@ -670,6 +677,22 @@ public class GenerateCodeUseCase {
         return data;
     }
 
+    private Map<String,String> approvalRoles(ProjectEntity project, BoundedContextEntity unit) {
+        var roles = new java.util.TreeMap<String,String>();
+        if (unit.useCaseIds() == null) return roles;
+        for (var id : unit.useCaseIds()) {
+            var command = repository.findById(id, UseCaseEntity.class).orElseThrow();
+            if (command.approvalRoleId() == null) continue;
+            if (command.aiOperationType() != UseCaseEntity.AiOperationType.COMMAND || localPermissions())
+                throw new IllegalArgumentException("Second approval requires an OIDC command: " + id);
+            var role = repository.findById(command.approvalRoleId(), RoleEntity.class)
+                    .filter(r -> !r.anonymous() && inProject(r.projectId(), project) && !blank(r.name()) && !blank(r.id()))
+                    .orElseThrow(() -> new IllegalArgumentException("Invalid second approver role: " + id));
+            roles.put(id,role.name());
+        }
+        return roles;
+    }
+
     private List<UseCaseEntity> batonCommands(BoundedContextEntity unit) {
         if (unit.useCaseIds() == null) return List.of();
         return unit.useCaseIds().stream()
@@ -683,6 +706,7 @@ public class GenerateCodeUseCase {
             throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
         }
         for (var unit : deployedUnits(service)) {
+            approvalRoles(project, unit);
             for (var command : batonCommands(unit)) {
                 if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
                         || crudTrioOf(unit, command) != null
@@ -1096,6 +1120,11 @@ public class GenerateCodeUseCase {
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox");
                 createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/Inbox.java");
+                createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox-protection.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxProtection.java");
+                createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/infra/out/inbox");
+                createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox-protection-test.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxProtectionTest.java");
             }
         }
 
@@ -1134,6 +1163,7 @@ public class GenerateCodeUseCase {
             String base = "src/main/java/" + boundedContextPackageDir;
             createDir(boundedContextDir, base + "/application/out");
             createDir(boundedContextDir, base + "/infra/in/rest");
+            model.put("approvalRoles", approvalRoles(project, boundedContext));
             createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
             createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
             if (!localPermissions()) {
@@ -1676,6 +1706,13 @@ public class GenerateCodeUseCase {
         appModel.put("pacts", generatePactVerification(project, service, appDir));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         appModel.put("busIdentity", signsMessages(project));
+        if (service.kafkaEncryptionEnabled()) {
+            var wire = packageDir + "/infra/wire/";
+            createDir(appDir, "src/main/java/" + wire);
+            createDir(appDir, "src/test/java/" + wire);
+            createFile(appDir, appModel, "protected-kafka.ftl", "src/main/java/" + wire + "ProtectedKafka.java");
+            createFile(appDir, appModel, "protected-kafka-test.ftl", "src/test/java/" + wire + "ProtectedKafkaTest.java");
+        }
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
                 "src/main/java/" + packageDir + "/" + toClassName(service.name()) + "Application.java");
@@ -2152,6 +2189,7 @@ public class GenerateCodeUseCase {
             if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
                 model.put("reviewPath", restPathOf(useCase));
                 model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
+                model.put("approvalRole", approvalRoles(project, boundedContext).get(useCase.id()));
                 createFile(boundedContextDir, model, "baton-review-controller.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + ucClass + "ReviewController.java");
             }
@@ -4810,6 +4848,10 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, model, "gateway.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/out/"
                         + capitalize(gateway.name()) + "Gateway.java");
+        var telemetryPath = "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway/GatewayHubTelemetry.java";
+        if (!currentManifest.containsKey(relPath(new File(boundedContextDir, telemetryPath)))) {
+            createFile(boundedContextDir, model, "gateway-hub-telemetry.ftl", telemetryPath);
+        }
         createFile(boundedContextDir, model, "gateway-impl.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway/"
                         + capitalize(gateway.name()) + "GatewayImpl.java");
@@ -6483,6 +6525,10 @@ public class GenerateCodeUseCase {
                 reviews.put("columns", List.of(column("review_id", "varchar(36)", true),
                         column("intent_hash", "varchar(64) not null", false),
                         column("payload", "text", false),
+                        column("requester_hash", "varchar(64)", false),
+                        column("reviewer_hash", "varchar(64)", false),
+                        column("decided_at", "timestamp with time zone", false),
+                        column("approval_role", "text", false),
                         column("expires_at", "timestamp with time zone not null", false),
                         column("decision", "varchar(16) not null", false)));
                 tables.add(reviews);
@@ -8382,6 +8428,10 @@ public class GenerateCodeUseCase {
                         row.put("intent", tool.intent());
                         row.put("requiredRoles", roles);
                         row.put("permissionId", uc.permissionId());
+                        if (uc.approvalRoleId() != null) {
+                            row.put("approvalRoleId", uc.approvalRoleId());
+                            row.put("approvalRole", approvalRoles(project, bc).get(uc.id()));
+                        }
                         row.put("requiredScopes", uc.allowedScopes());
                         row.put("inputClassification", input);
                         row.put("outputClassification", output);
@@ -9224,6 +9274,7 @@ public class GenerateCodeUseCase {
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
             r.put("outboxEncrypted", sv.outboxEncryptionEnabled());
+            r.put("kafkaEncrypted", sv.kafkaEncryptionEnabled());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
             r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
@@ -9367,6 +9418,9 @@ public class GenerateCodeUseCase {
             // the outbox keys are never made up here: losing them would lose what is pending
             t.put("keyringSecrets", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("outboxEncrypted")))
                     .map(r -> r.get("name") + "-outbox-keyring").toList());
+            // the broker this manifest installs has no TLS, which protected Kafka requires outside this machine
+            t.put("kafkaTlsServices", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("kafkaEncrypted")))
+                    .map(r -> r.get("name")).toList());
             if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
@@ -9541,6 +9595,7 @@ public class GenerateCodeUseCase {
                         "name", serviceName(sv),
                         "port", sv.port() != null ? sv.port() : 8080,
                         "outboxEncrypted", sv.outboxEncryptionEnabled(),
+                        "kafkaEncrypted", sv.kafkaEncryptionEnabled(),
                         "db", sv.name().toLowerCase().replace(" ", "_")))
                 .toList());
         var projectServiceIds = services.stream().map(ServiceEntity::id)
