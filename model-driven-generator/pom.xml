@@ -166,6 +166,13 @@
             <artifactId>jsonschema-module-jackson</artifactId>
             <version>4.38.0</version>
         </dependency>
+        <!-- Exercise agent contracts with the same Draft 2020-12 validator as Baton. -->
+        <dependency>
+            <groupId>com.networknt</groupId>
+            <artifactId>json-schema-validator</artifactId>
+            <version>3.0.9</version>
+            <scope>test</scope>
+        </dependency>
         <!-- the generated aggregation runs in a test, on H2 -->
         <dependency>
             <groupId>org.springframework</groupId>

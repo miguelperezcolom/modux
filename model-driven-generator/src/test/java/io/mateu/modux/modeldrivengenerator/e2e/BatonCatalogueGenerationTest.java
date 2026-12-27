@@ -74,7 +74,6 @@ class BatonCatalogueGenerationTest {
               steps:
               - {id: clasificar, name: Clasificar, description: Clasifica esta petición especial, agentId: ag}
               - {id: atender, name: Atender, targetUseCaseId: uc-peticion, dependsOnStepIds: [clasificar]}
-              - {id: charlar, name: Charlar, agentId: ag-libre, dependsOnStepIds: [atender]}
             """;
 
     @Test
@@ -137,7 +136,12 @@ class BatonCatalogueGenerationTest {
         assertThat(atender.get("http").get("body").get("peticion").asText()).isEqualTo("${json:parse(clasificar).peticion}");
         assertThat(atender.get("http").get("body").get("reservaId").asText()).isEqualTo("${reservaId}");
 
-        // an agent with no structured answer cannot do a step: the lint says why
+        // A missing contract cannot silently turn into an ACTION step.
+        Files.writeString(model, MODEL.formatted(output).replace("agentId: ag}", "agentId: ag-libre}"));
+        repository.loadFrom(model.toString());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() ->
+                generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false)))
+                .hasStackTraceContaining("clasificar");
         assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Charla"));
         assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("agent-step") && f.message().contains("Clasificador"));
     }
@@ -225,13 +229,40 @@ class BatonCatalogueGenerationTest {
                 && ((List<?>) u.get("realmRoles")).contains("workflow-agent-executor"));
     }
 
+    @Test
+    void generatedChoiceUsesATypedAnswerAndOneDefault(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = tmp.resolve("model-driven-store.yaml");
+        var source = MODEL.formatted(output).replace(", dependsOnStepIds: [clasificar]", "") + """
+                  - {id: revisar, name: Revisar, targetUseCaseId: uc-alta}
+                workflowGateways:
+                - id: decision
+                  type: SPLIT
+                  semantics: EXCLUSIVE
+                  sourceIds: [clasificar]
+                  targetIds: [atender, revisar]
+                  branchConditions:
+                  - {targetId: atender, expression: "json:parse(clasificar).urgente == true"}
+                """;
+        Files.writeString(model, source);
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
+        var definition = new ObjectMapper().readTree(output.resolve("procesos/workflows/Peticiones.workflow.json").toFile());
+        var byId = new java.util.HashMap<String, com.fasterxml.jackson.databind.JsonNode>();
+        definition.get("steps").forEach(step -> byId.put(step.get("id").asText(), step));
+        assertThat(byId.get("decision").path("type").asText()).isEqualTo("CHOICE");
+        assertThat(byId.get("atender").at("/preconditions/0/expression").asText()).isEqualTo("json:parse(clasificar).urgente == true");
+        assertThat(byId.get("revisar").path("preconditionStepId").asText()).isEqualTo("decision");
+        assertThat(byId.get("clasificar").path("maxSuccessfulExecutions").asInt()).isOne();
+    }
+
     /** A workflow with nothing but an agent: the context that publishes its trigger event hosts it. */
     @Test
     void anAgentOnlyWorkflowLivesWithItsTriggerEvent(@TempDir Path tmp) throws Exception {
         var output = tmp.resolve("out");
         var model = tmp.resolve("model-driven-store.yaml");
         Files.writeString(model, MODEL.formatted(output).lines()
-                .filter(l -> !l.contains("id: atender") && !l.contains("id: charlar"))
+                .filter(l -> !l.contains("id: atender"))
                 .collect(java.util.stream.Collectors.joining("\n")));
         repository.loadFrom(model.toString());
 

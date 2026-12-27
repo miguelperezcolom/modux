@@ -8596,15 +8596,20 @@ public class GenerateCodeUseCase {
                 // a step an agent does: the agent as Baton publishes it (only with an output model can
                 // a workflow use it — the lint says so)
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
-                        .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
+                        .filter(a -> !a.external() && a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton
                                 .BatonCatalogue.agentId(a.name()))
                         .orElse(null),
                 agentId -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
-                        .filter(a -> a.outputModelId() != null && !a.outputModelId().isBlank())
+                        .filter(a -> !a.external() && a.outputModelId() != null && !a.outputModelId().isBlank())
                         .map(a -> fieldsOf(a.outputModelId()).stream().map(ModelFieldEntity::name).toList())
                         .orElse(List.of()),
-                this::elementFieldsOf);
+                this::elementFieldsOf,
+                (agentId, field) -> repository.findById(agentId, io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AiAgentEntity.class)
+                        .map(a -> fieldsOf(a.outputModelId())).stream().flatMap(List::stream)
+                        .filter(f -> field.equals(f.name())).findFirst()
+                        .map(io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton.BatonOutputSchema::choiceType)
+                        .orElse(null));
 
         createDir(project.outputPath(), "procesos/workflows");
         for (var workflow : workflows) {

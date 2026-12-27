@@ -57,6 +57,7 @@ export default defineConfig({
 						{ label: 'Domain Events', slug: 'manual/domain-events' },
 						{ label: 'Sagas', slug: 'manual/sagas' },
 						{ label: 'Workflows', slug: 'manual/workflows' },
+						{ label: 'Workflow agent answers', slug: 'manual/workflow-agent-outputs' },
 						{ label: 'Projections & Read Models', slug: 'manual/projections' },
 						{ label: 'Gateways', slug: 'manual/gateways' },
 						{ label: 'Subscriptions', slug: 'manual/subscriptions' },

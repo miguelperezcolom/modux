@@ -139,8 +139,8 @@ public final class BatonCatalogue {
         var prompt = agent.systemPrompt() != null && !agent.systemPrompt().isBlank() ? agent.systemPrompt()
                 : (agent.description() != null ? agent.description() : "You are " + agent.name() + ".");
         var output = agent.outputModelId() == null ? null : models.apply(agent.outputModelId());
-        if (output != null) {
-            entry.put("outputSchema", inline(output, models, 0));
+        if (agent.outputModelId() != null && !agent.outputModelId().isBlank()) {
+            entry.put("outputSchema", BatonOutputSchema.of(output, models));
             // the schema is enforced on the answer; saying it in the prompt is what makes a small
             // model get the names right (it otherwise capitalizes or translates them)
             prompt = prompt.stripTrailing() + "\n\n" + answerShape(output);
@@ -154,7 +154,7 @@ public final class BatonCatalogue {
         var fields = output.fields() == null ? List.<ModelFieldEntity>of() : output.fields();
         var parts = new ArrayList<String>();
         for (var f : fields) {
-            var type = f.type() == null ? "string" : f.type().name();
+            var type = Boolean.TRUE.equals(f.collection()) ? "array" : f.type() == null ? "string" : f.type().name();
             parts.add("\"" + f.name() + "\" (" + switch (type) {
                 case "integer" -> "an integer";
                 case "number", "money" -> "a number";
@@ -203,37 +203,6 @@ public final class BatonCatalogue {
         } catch (Exception e) {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** A model as a self-contained JSON schema (structured output wants no $refs). */
-    static Map<String, Object> inline(ModelEntity model, Function<String, ModelEntity> models, int depth) {
-        var properties = new LinkedHashMap<String, Object>();
-        var fields = model.fields() == null ? List.<ModelFieldEntity>of() : model.fields();
-        for (var f : fields) properties.put(f.name(), property(f, models, depth));
-        var schema = new LinkedHashMap<String, Object>();
-        schema.put("type", "object");
-        schema.put("additionalProperties", false);
-        schema.put("required", fields.stream().map(ModelFieldEntity::name).toList());
-        schema.put("properties", properties);
-        return schema;
-    }
-
-    private static Object property(ModelFieldEntity field, Function<String, ModelEntity> models, int depth) {
-        var type = field.type() == null ? "string" : field.type().name();
-        if (field.modelId() != null && !field.modelId().isBlank() && depth < 5) {
-            var nested = models.apply(field.modelId());
-            if (nested != null) {
-                var object = inline(nested, models, depth + 1);
-                return "array".equals(type) ? ordered("type", "array", "items", object) : object;
-            }
-        }
-        return switch (type) {
-            case "integer" -> Map.of("type", "integer");
-            case "number", "money" -> Map.of("type", "number");
-            case "bool" -> Map.of("type", "boolean");
-            case "array" -> ordered("type", "array", "items", Map.of("type", "string"));
-            default -> Map.of("type", "string");
-        };
     }
 
     static String slug(String s) {
