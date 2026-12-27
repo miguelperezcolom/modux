@@ -164,7 +164,8 @@ Baton seeds a console-owned `assistant` and a model called `default-llm`. Modux 
 Assistant as `modux-assistant`, including workflow and peer references. API and MCP ids
 keep their existing service and agent slugs. A second agent resolving to the same id
 stops generation. Review references and retire previously managed entries on upgrade.
-Leave console-owned entries alone. Explicit `llm` values are preserved. For a custom
+Leave console-owned entries alone. Explicit `llm` values are preserved. If your deployment defines a
+model called `default` (the previous fallback), write `llm: default` on the agents that use it. For a custom
 seed or an empty deployment, provision the chosen model and check GitOps for skipped
 or failed entries before activating the workflow.
 
@@ -176,7 +177,8 @@ intent, access requirements, input and output classifications and decision. The 
 an allowed row to its specification. Point GitOps only at `baton/catalogue/`.
 
 An internal agent must list the use case explicitly. A standalone `exposedAsMcp` flag grants
-nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld.
+nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld. So is a use case
+with `allowedScopes`: the generated Spring services check roles, not scopes.
 A QUERY may gather, transform and check preconditions. Review implementations separately for
 side effects and resource access. COMMAND needs the generated command guard and trusted confirmation.
 Delegation is a separate grant. Review the peer's tools as well.

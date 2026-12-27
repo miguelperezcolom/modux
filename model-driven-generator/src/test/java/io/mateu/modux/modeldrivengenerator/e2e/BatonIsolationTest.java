@@ -30,7 +30,7 @@ class BatonIsolationTest {
                 services:
                 - {id: svc, name: booking, port: 8082, moduleIds: [mod]}
                 boundedContexts:
-                - {id: bc, name: Booking, useCaseIds: [find, list, private, legacy, mixed, closed]}
+                - {id: bc, name: Booking, useCaseIds: [find, list, private, legacy, mixed, closed, scoped]}
                 modules:
                 - {id: mod, name: Booking, boundedContextId: bc, main: true}
                 roles:
@@ -59,13 +59,14 @@ class BatonIsolationTest {
                 - {id: private, name: FindGuest, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], outputModelId: stay}
                 - {id: mixed, name: FindArrival, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], outputModelId: arrival}
                 - {id: closed, name: FindNothing, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: ["-"], outputModelId: room}
+                - {id: scoped, name: FindScoped, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], allowedScopes: ["rooms:read"], outputModelId: room}
                 - {id: legacy, name: OldTool, exposedAsRest: true, exposedAsMcp: true, allowedRoles: [desk]}
                 readModels:
                 - {id: history, name: History, boundedContextId: bc, modelId: stay}
                 rags:
                 - {id: visitors, name: Visitors, sourceReadModelIds: [history]}
                 aiAgents:
-                - {id: first, name: Finder, allowedUseCaseIds: [find, private, legacy, mixed, closed], ragIds: [visitors]}
+                - {id: first, name: Finder, allowedUseCaseIds: [find, private, legacy, mixed, closed, scoped], ragIds: [visitors]}
                 - {id: second, name: Assistant, allowedUseCaseIds: [list]}
                 identityProviders:
                 - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
@@ -94,7 +95,7 @@ class BatonIsolationTest {
                 .doesNotContain("privateEmail");
         var reasons = new java.util.HashMap<String, String>();
         contract.required("operations").forEach(row -> reasons.put(row.required("useCaseId").asText(), row.required("decision").asText()));
-        assertThat(reasons).containsEntry("mixed", "RESTRICTED_SCHEMA").containsEntry("closed", "MISSING_ROLE_POLICY");
+        assertThat(reasons).containsEntry("mixed", "RESTRICTED_SCHEMA").containsEntry("closed", "MISSING_ROLE_POLICY").containsEntry("scoped", "SCOPES_NOT_ENFORCED");
 
         // taking a grant away retires the offer and leaves explicit empty lists, on the same output folder
         Files.writeString(model, Files.readString(model).replace("allowedUseCaseIds: [list]", "allowedUseCaseIds: []"));
