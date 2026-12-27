@@ -4423,6 +4423,9 @@
         "javaVersion" : {
           "type" : "string"
         },
+        "kafkaEncryptionEnabled" : {
+          "type" : "boolean"
+        },
         "kubernetesCpuLimit" : {
           "type" : "string"
         },

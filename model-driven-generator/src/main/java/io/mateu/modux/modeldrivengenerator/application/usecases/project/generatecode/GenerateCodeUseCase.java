@@ -1653,6 +1653,13 @@ public class GenerateCodeUseCase {
         appModel.put("pacts", generatePactVerification(project, service, appDir));
         createFile(appDir, appModel, "service-app-pom.ftl", "pom.xml");
         appModel.put("busIdentity", signsMessages(project));
+        if (service.kafkaEncryptionEnabled()) {
+            var wire = packageDir + "/infra/wire/";
+            createDir(appDir, "src/main/java/" + wire);
+            createDir(appDir, "src/test/java/" + wire);
+            createFile(appDir, appModel, "protected-kafka.ftl", "src/main/java/" + wire + "ProtectedKafka.java");
+            createFile(appDir, appModel, "protected-kafka-test.ftl", "src/test/java/" + wire + "ProtectedKafkaTest.java");
+        }
         createFile(appDir, appModel, "application-yaml.ftl", "src/main/resources/application.yaml");
         createFile(appDir, appModel, "application.ftl",
                 "src/main/java/" + packageDir + "/" + toClassName(service.name()) + "Application.java");
@@ -9187,6 +9194,7 @@ public class GenerateCodeUseCase {
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
             r.put("outboxEncrypted", sv.outboxEncryptionEnabled());
+            r.put("kafkaEncrypted", sv.kafkaEncryptionEnabled());
             r.put("gatewayEnvs", outboundGatewayEnvs(services).getOrDefault(sv.name(), List.of()));
             r.put("contentStores", contentSupport.storesOf(deployedUnits(sv)));
             runnables.add(r);
@@ -9330,6 +9338,9 @@ public class GenerateCodeUseCase {
             // the outbox keys are never made up here: losing them would lose what is pending
             t.put("keyringSecrets", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("outboxEncrypted")))
                     .map(r -> r.get("name") + "-outbox-keyring").toList());
+            // the broker this manifest installs has no TLS, which protected Kafka requires outside this machine
+            t.put("kafkaTlsServices", envRunnables.stream().filter(r -> Boolean.TRUE.equals(r.get("kafkaEncrypted")))
+                    .map(r -> r.get("name")).toList());
             if (backup != null) t.put("backupSecret", projectSlug + "-backup");
             t.put("dnsProvider", env.dnsProvider());
             t.put("hosts", new ArrayList<>(allHosts));
@@ -9504,6 +9515,7 @@ public class GenerateCodeUseCase {
                         "name", serviceName(sv),
                         "port", sv.port() != null ? sv.port() : 8080,
                         "outboxEncrypted", sv.outboxEncryptionEnabled(),
+                        "kafkaEncrypted", sv.kafkaEncryptionEnabled(),
                         "db", sv.name().toLowerCase().replace(" ", "_")))
                 .toList());
         var projectServiceIds = services.stream().map(ServiceEntity::id)
