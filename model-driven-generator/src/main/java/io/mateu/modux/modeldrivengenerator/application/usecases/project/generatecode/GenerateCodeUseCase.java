@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValue
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
+import io.mateu.modux.modeldrivengenerator.application.usecases.page.PageBinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
@@ -18,6 +19,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.LifecycleTransitionEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.DbMigrationTool;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainServiceEntity;
@@ -413,6 +415,10 @@ public class GenerateCodeUseCase {
         // and source-only builds must never silently get Spring code for a different runtime.
         var services = effectiveServices(project);
         ServiceTarget.requireSupported(services);
+        // Reject unrenderable pages before creating any files, even when called without validate.
+        services.stream().flatMap(service -> deployedUnits(service).stream())
+                .flatMap(context -> pagesOf(context).stream())
+                .forEach(page -> PageBinding.resolve(page, repository));
 
         var portable = new java.util.LinkedHashMap<String, PortableService>();
         var slugs = new HashSet<String>();
@@ -7209,18 +7215,18 @@ public class GenerateCodeUseCase {
             }
         }
 
-        var pageType = page.type() != null ? page.type().toUpperCase() : "CRUD";
+        var pageType = PageBinding.resolve(page, repository);
         var template = composed ? "page-composed.ftl" : switch (pageType) {
-            case "FORM" -> "page-form.ftl";
-            case "DASHBOARD" -> "page-dashboard.ftl";
-            case "WIZARD" -> "page-wizard.ftl";
+            case FORM -> "page-form.ftl";
+            case DASHBOARD -> "page-dashboard.ftl";
+            case WIZARD -> "page-wizard.ftl";
             // A generic page: the declaration decides — viewmodel => form, components => dashboard.
-            case "PAGE" -> page.modelId() != null && !page.modelId().isBlank()
+            case PAGE -> page.modelId() != null && !page.modelId().isBlank()
                     ? "page-form.ftl"
                     : (page.componentIds() != null && !page.componentIds().isEmpty())
                         ? "page-dashboard.ftl"
                         : "page-form.ftl";
-            default -> "page-crud.ftl";
+            case CRUD -> "page-crud.ftl";
         };
 
         createFile(boundedContextDir, model, template,
@@ -7228,7 +7234,7 @@ public class GenerateCodeUseCase {
                         + "/" + pageClassName(page) + ".java");
 
         // FORM and WIZARD pages also emit an EventConductor form definition (for USER_TASK steps)
-        if ((pageType.equals("FORM") || pageType.equals("PAGE") || pageType.equals("WIZARD")) && page.modelId() != null) {
+        if ((pageType == PageType.FORM || pageType == PageType.PAGE || pageType == PageType.WIZARD) && page.modelId() != null) {
             var pageModelEntity = repository.findById(page.modelId(), ModelEntity.class).orElse(null);
             if (pageModelEntity != null && pageModelEntity.fields() != null && !pageModelEntity.fields().isEmpty()) {
                 createFile(boundedContextDir, Map.of("definition", toPrettyJson(formDefinitionOf(page))),

@@ -3,6 +3,8 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
+import io.mateu.modux.modeldrivengenerator.application.usecases.page.PageBinding;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.PageEntity;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -81,6 +83,14 @@ public class ModelLintService {
         findings.addAll(JobRules.check(repository.allElements()));
         findings.addAll(HumanDeadlineRules.check(repository.allElements()));
         findings.addAll(CrossServiceWiringRules.check(repository.allElements()));
+        for (var page : repository.findAllOfType(PageEntity.class)) {
+            try {
+                PageBinding.resolve(page, repository);
+            } catch (IllegalArgumentException invalid) {
+                findings.add(new LintFinding("page-binding", LintSeverity.ERROR,
+                        "PageEntity", page.id(), page.name(), invalid.getMessage()));
+            }
+        }
         findings.addAll(AgentStepRules.check(repository.allElements()));
         findings.addAll(ContentRules.check(repository.allElements()));
         findings.addAll(BackupRules.check(repository.allElements()));
