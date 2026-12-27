@@ -5,7 +5,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.4</version>
+        <version>4.2.1</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
     <groupId>io.mateu.modux</groupId>
@@ -42,6 +42,8 @@
         <!-- JaCoCo puts its agent here when it runs; the surefire configurations below include it -->
         <argLine/>
         <java.version>21</java.version>
+        <!-- the Mateu release whose design contract (mateu-uidl) the Figma importer reads -->
+        <mateu.version>3.3.3</mateu.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -98,15 +100,30 @@
         </dependency>
 
         <!--
-            NO hay dependencia de mateu, y es deliberado: modux GENERA código que corre sobre
-            mateu, pero modux no corre sobre mateu. Lo que se emite son strings (ver
+            NO hay dependencia de CÓDIGO de mateu, y es deliberado: modux GENERA código que corre
+            sobre mateu, pero modux no corre sobre mateu. Lo que se emite son strings (ver
             ComponentTreeJava y las plantillas .ftl), y un string no necesita el tipo en el
             classpath. El vocabulario ajeno que sí hay que conocer —FieldDataType,
             FieldStereotype— está copiado en domain/shared diciendo de quién es.
 
-            Esto es lo que permite construir modux con un `mvn install` limpio, sin tener mateu
-            compilado al lado, y por tanto publicar modux-maven-plugin.
+            La única excepción es un RECURSO: el contrato de diseño Figma ⇄ Mateu
+            (META-INF/mateu/contract.json), que mateu publica dentro de mateu-uidl y que el
+            importador de Figma lee del classpath en vez de mantener una copia a mano (la copia
+            se quedó 15 componentes por detrás, toda la categoría Page Templates). Se toma la
+            release publicada en Maven Central —así un `mvn install` limpio sigue sin necesitar
+            mateu compilado al lado— y SIN dependencias transitivas: sólo interesa el fichero.
         -->
+        <dependency>
+            <groupId>io.mateu</groupId>
+            <artifactId>mateu-uidl</artifactId>
+            <version>${mateu.version}</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>*</groupId>
+                    <artifactId>*</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
 
         <dependency>
             <groupId>com.google.googlejavaformat</groupId>
@@ -130,13 +147,13 @@
         <dependency>
             <groupId>org.apache.avro</groupId>
             <artifactId>avro</artifactId>
-            <version>1.12.0</version>
+            <version>1.12.2</version>
         </dependency>
 
         <dependency>
             <groupId>io.swagger.parser.v3</groupId>
             <artifactId>swagger-parser</artifactId>
-            <version>2.1.22</version>
+            <version>2.1.49</version>
         </dependency>
 
         <dependency>
@@ -164,7 +181,7 @@
         <dependency>
             <groupId>org.postgresql</groupId>
             <artifactId>postgresql</artifactId>
-            <version>42.7.12</version>
+            <version>42.7.15</version>
             <scope>runtime</scope>
         </dependency>
     </dependencies>
@@ -257,7 +274,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-source-plugin</artifactId>
-                <version>3.3.1</version>
+                <version>3.5.0</version>
                 <executions>
                     <execution>
                         <id>attach-sources</id>
@@ -311,7 +328,7 @@
             <plugin>
                 <groupId>org.sonatype.central</groupId>
                 <artifactId>central-publishing-maven-plugin</artifactId>
-                <version>0.8.0</version>
+                <version>0.12.0</version>
                 <extensions>true</extensions>
                 <configuration>
                     <publishingServerId>central</publishingServerId>

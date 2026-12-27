@@ -8,8 +8,8 @@ import java.util.Map;
 /**
  * What a use case must do in one concrete case. In plain words ({@code text}: «With the name Ana, it
  * answers ¡Hola, Ana!»), naming the elements it talks about ({@code given}, {@code when},
- * {@code then}, {@code result}), or both. It becomes a pending test in the developer-owned module,
- * red until somebody — a person or {@code mvn modux:ai-complete} — writes it.
+ * {@code then}, {@code result}), or both. A complete mapping example becomes an executable test. Other scenarios
+ * start as pending tests in the developer-owned module.
  */
 @JsonInclude(JsonInclude.Include.NON_EMPTY)
 public record UseCaseScenarioEntity(
