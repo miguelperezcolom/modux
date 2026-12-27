@@ -74,7 +74,10 @@ jobs:
 
       - name: Plugin de IntelliJ
         working-directory: intellij-plugin
-        run: ./gradlew --no-daemon buildPlugin
+        run: |
+          ./gradlew --no-daemon buildPlugin
+          ./gradlew --no-daemon -PmodularJcef=true buildPlugin
+          python3 e2e/check-distributions.py "${VERSION#v}"
 
       - name: Release de GitHub
         env:
@@ -125,7 +128,9 @@ jobs:
         working-directory: intellij-plugin
         env:
           JETBRAINS_TOKEN: ${{ secrets.JETBRAINS_TOKEN }}
-        run: ./gradlew --no-daemon publishPlugin
+        run: |
+          ./gradlew --no-daemon publishPlugin
+          ./gradlew --no-daemon -PmodularJcef=true publishPlugin
 
       # Supply chain (secure development lifecycle): what was released, and proof of where it was built.
       # Last on purpose — after Central and the Marketplace, so the jars attested are the ones deployed.

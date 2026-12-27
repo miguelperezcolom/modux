@@ -8,6 +8,10 @@ plugins {
 
 group = "io.mateu.modux"
 version = "0.7.0"
+// IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
+// The fourth component distinguishes the Marketplace uploads, not the Maven release.
+val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
+if (modularJcef) version = "$version.1"
 
 repositories {
     mavenCentral()
@@ -52,8 +56,8 @@ intellijPlatform {
             // com.intellij.ui.jcef.utils.JBCefStreamResourceHandler, que es con lo que
             // EditorResources sirve el bundle del editor. Declarar 242 era prometer que el panel
             // abre en 2024.2, donde en realidad habría reventado nada más abrir un modelo.
-            sinceBuild = "251"
-            untilBuild = provider { null }
+            sinceBuild = if (modularJcef) "262" else "251"
+            untilBuild = provider { if (modularJcef) null else "261.*" }
         }
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
@@ -190,6 +194,32 @@ val editorBundle by tasks.registering(Copy::class) {
 
 sourceSets.main {
     resources.srcDir(layout.buildDirectory.dir("editor-bundle"))
+}
+
+if (modularJcef) {
+    val descriptor = layout.buildDirectory.file("modular-jcef/plugin.xml")
+    val prepareModularDescriptor by tasks.registering {
+        val source = layout.projectDirectory.file("src/main/resources/META-INF/plugin.xml")
+        inputs.file(source)
+        outputs.file(descriptor)
+        doLast {
+            val platform = "<depends>com.intellij.modules.platform</depends>"
+            val xml = source.asFile.readText()
+            check(platform in xml) { "Missing platform dependency in the base descriptor" }
+            descriptor.get().asFile.writeText(xml.replace(platform, """
+                <dependencies>
+                    <plugin id="com.intellij.modules.platform"/>
+                    <plugin id="com.intellij.modules.jcef"/>
+                    <module name="intellij.libraries.jcef"/>
+                    <module name="intellij.platform.ui.jcef"/>
+                </dependencies>
+            """.trimIndent()))
+        }
+    }
+    tasks.named<org.jetbrains.intellij.platform.gradle.tasks.PatchPluginXmlTask>("patchPluginXml") {
+        dependsOn(prepareModularDescriptor)
+        inputFile.set(descriptor)
+    }
 }
 
 tasks.processResources {

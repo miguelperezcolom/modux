@@ -1,5 +1,8 @@
 package io.mateu.modux.idea;
 
+import com.intellij.notification.NotificationGroupManager;
+import com.intellij.notification.NotificationType;
+import com.intellij.openapi.util.Key;
 import com.intellij.openapi.fileEditor.FileEditor;
 import com.intellij.openapi.fileEditor.FileEditorPolicy;
 import com.intellij.openapi.fileEditor.FileEditorProvider;
@@ -21,11 +24,31 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ModuxFileEditorProvider implements FileEditorProvider, DumbAware {
 
+    private static final Key<Boolean> JCEF_WARNING = Key.create("modux.jcef.unsupported");
+
+    static boolean browserAvailable(java.util.function.BooleanSupplier supported) {
+        try {
+            return supported.getAsBoolean();
+        } catch (LinkageError unavailable) {
+            return false;
+        }
+    }
+
     @Override
     public boolean accept(@NotNull Project project, @NotNull VirtualFile file) {
         // The graphical editor opens on a view document (§12), not on the catalog — the catalog is
         // data, and opens as plain YAML.
-        return ModuxProject.isViewDocument(file) && JBCefApp.isSupported();
+        if (!ModuxProject.isViewDocument(file)) return false;
+        if (browserAvailable(() -> JBCefApp.isSupported())) return true;
+        if (project.getUserData(JCEF_WARNING) == null) {
+            project.putUserData(JCEF_WARNING, true);
+            NotificationGroupManager.getInstance().getNotificationGroup("Modux")
+                    .createNotification(ModuxActionSupport.tr(
+                            "The graphical editor needs JCEF. Use a JetBrains Runtime with JCEF and the Modux build for this IDE version. YAML editing remains available.",
+                            "El editor gráfico necesita JCEF. Usa un JetBrains Runtime con JCEF y la versión de Modux para este IDE. Puedes seguir editando YAML."),
+                            NotificationType.WARNING).notify(project);
+        }
+        return false;
     }
 
     @Override

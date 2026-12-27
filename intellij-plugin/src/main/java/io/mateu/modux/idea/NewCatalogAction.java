@@ -54,7 +54,7 @@ public final class NewCatalogAction extends AnAction {
             if (!hasPom && choice == 1) {
                 var descriptor = PluginManagerCore.getPlugin(PluginId.getId("io.mateu.modux"));
                 if (descriptor == null) throw new IOException("Missing Modux plugin descriptor");
-                var pom = starterPom(slug, descriptor.getVersion());
+                var pom = starterPom(slug, generatorVersion(descriptor.getVersion()));
                 WriteCommandAction.writeCommandAction(project).withName("Add Modux Maven project").<IOException>run(() -> {
                     if (dir.findChild("pom.xml") == null)
                         dir.createChildData(this, "pom.xml").setBinaryContent(pom.getBytes(StandardCharsets.UTF_8));
@@ -65,6 +65,11 @@ public final class NewCatalogAction extends AnAction {
             Messages.showErrorDialog(project, tr("Could not create the model. ", "No se pudo crear el modelo. ")
                     + e.getMessage(), "Modux");
         }
+    }
+
+    /** IDE-specific builds share the three-component Maven release. */
+    static String generatorVersion(String version) {
+        return version.replaceFirst("^([0-9]+[.][0-9]+[.][0-9]+)[.][0-9]+$", "$1");
     }
 
     static String starterPom(String slug, String version) {
