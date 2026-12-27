@@ -10,7 +10,7 @@ services:
 modules:
 - {id: mod-orders, name: Orders, boundedContextId: orders, main: true}
 boundedContexts:
-- {id: orders, name: Orders, useCaseIds: [cancel]}
+- {id: orders, name: Orders, useCaseIds: [cancel, drop, void]}
 identityProviders:
 - {id: people, name: Workforce, issuer: 'https://issuer.example/realms/staff'}
 uiAdapters:
@@ -33,5 +33,25 @@ useCases:
   aiOperationType: COMMAND
   steps:
   - {id: cancelStep, name: cancel, type: Custom}
+# the same path with another verb, and a path with a variable: each needs review routes of its own
+- id: drop
+  name: DropTickets
+  exposedAsRest: true
+  restPath: /tickets/cancel
+  restHttpMethod: DELETE
+  inputModelId: command
+  allowedRoles: [STAFF]
+  aiOperationType: COMMAND
+  steps:
+  - {id: dropStep, name: drop, type: Custom}
+- id: void
+  name: VoidTicket
+  exposedAsRest: true
+  restPath: '/tickets/{id}/void'
+  inputModelId: command
+  allowedRoles: [STAFF]
+  aiOperationType: COMMAND
+  steps:
+  - {id: voidStep, name: voidIt, type: Custom}
 aiAgents:
-- {id: agent, name: Assistant, allowedUseCaseIds: [cancel]}
+- {id: agent, name: Assistant, allowedUseCaseIds: [cancel, drop, void]}

@@ -58,7 +58,7 @@ public final class BatonPolicy {
         return values == null || values.isEmpty();
     }
 
-    public static String decision(UseCaseEntity useCase, List<String> roles, boolean exchange,
+    public static String decision(UseCaseEntity useCase, List<String> roles, boolean exchange, boolean browserReview,
                                   Classification input, Classification output) {
         if (useCase.aiOperationType() == null) return "MISSING_INTENT";
         if (!useCase.exposedAsRest()) return "NO_REST_ENDPOINT";
@@ -76,9 +76,9 @@ public final class BatonPolicy {
                 }
             }
         }
-        // Baton turns every parameter of the document, headers included, into an argument the model fills in:
-        // it has no way to attach a person's approval without the model seeing it.
-        if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND) return "NO_TRUSTED_CONFIRMATION_CHANNEL";
+        // Baton turns every parameter of the document, headers included, into an argument the model fills in: an
+        // agent may only propose, and somebody signed in at the service decides. No browser review, no offer.
+        if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !browserReview) return "NO_TRUSTED_CONFIRMATION_CHANNEL";
         return "ALLOW";
     }
 }
