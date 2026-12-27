@@ -80,6 +80,7 @@ export default defineConfig({
 						{ label: 'AI-Assisted Completion', slug: 'manual/ai-completion' },
 						{ label: 'Tests and Scenarios', slug: 'manual/tests' },
 						{ label: 'AI Agents & RAGs', slug: 'manual/ai-agents' },
+						{ label: 'Confirm AI commands', slug: 'manual/baton-commands' },
 						{ label: 'Starter Recipes', slug: 'manual/recipes' },
 						{ label: 'Importing Existing Specs', slug: 'manual/importers' },
 						{ label: 'Taking Over an Existing System', slug: 'manual/taking-over' },

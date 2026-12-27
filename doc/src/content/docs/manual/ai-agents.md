@@ -168,7 +168,7 @@ an allowed row to its specification. Point GitOps only at `baton/catalogue/`.
 An internal agent must list the use case explicitly. A standalone `exposedAsMcp` flag grants
 nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld.
 A QUERY may gather, transform and check preconditions. Review implementations separately for
-side effects and resource access. COMMAND needs the generated command guard and trusted confirmation.
+side effects and resource access. COMMAND needs the [generated command guard and trusted confirmation](/manual/baton-commands/).
 Delegation is a separate grant. Review the peer's tools as well.
 
 Use a minimal DTO for each public shape. PII, SENSITIVE and unresolved nested shapes exclude the

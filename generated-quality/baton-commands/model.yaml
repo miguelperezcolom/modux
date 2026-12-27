@@ -33,3 +33,5 @@ useCases:
   aiOperationType: COMMAND
   steps:
   - {id: cancelStep, name: cancel, type: Custom}
+aiAgents:
+- {id: agent, name: Assistant, allowedUseCaseIds: [cancel]}
