@@ -1,0 +1,51 @@
+name: Portable service contracts
+on:
+  pull_request:
+    paths:
+      - 'model-driven-generator/**'
+      - 'plugin/**'
+      - 'editor/src/store/model-schema.json'
+      - 'sample/portable/**'
+      - '.github/workflows/portable-services.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-services-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - name: Check roadmap coverage of model collections
+        run: python3 sample/portable/inventory.py > "$RUNNER_TEMP/model-inventory.json"
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/maven
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1 # v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Install candidate artifacts
+        run: |
+          cargo --version
+          mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+          mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      - name: Exercise all profiles before and after a custom implementation
+        run: python3 sample/portable/verify.py

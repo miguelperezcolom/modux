@@ -1,0 +1,61 @@
+# One HTTP contract with six alternative runtime profiles.
+projects:
+- id: showcase
+  name: Showcase
+  outputPath: generated
+  packageName: com.example.showcase
+  serviceIds: [demo]
+services:
+- {id: demo, name: Demo, port: 18101, targetProfile: java-quarkus, moduleIds: [messages]}
+modules:
+- {id: messages, name: Messages, boundedContextId: notifications, main: true}
+boundedContexts:
+- {id: notifications, name: Notifications, useCaseIds: [format, greet]}
+models:
+- id: details
+  name: Details
+  fields:
+  - {id: label, name: label, basicType: true, type: string, validations: [{id: label-required, type: NotBlank}]}
+  - {id: count, name: count, basicType: true, type: integer, validations: [{id: count-required, type: NotNull}]}
+  - {id: active, name: active, basicType: true, type: bool, validations: [{id: active-required, type: NotNull}]}
+- id: summary
+  name: Summary
+  fields:
+  - {id: title, name: title, basicType: true, type: string}
+  - {id: total, name: total, basicType: true, type: integer}
+  - {id: enabled, name: enabled, basicType: true, type: bool}
+- id: person
+  name: Person
+  fields:
+  - {id: name, name: name, basicType: true, type: string, validations: [{id: name-required, type: NotBlank}]}
+- id: greeting
+  name: Greeting
+  fields:
+  - {id: message, name: message, basicType: true, type: string}
+modelMappings:
+- id: summarize
+  name: Summarize
+  sourceModelId: details
+  targetModelId: summary
+  rules:
+  - {id: heading, sourceFieldId: label, targetFieldId: title, expressions: [{id: decorate, transform: TEMPLATE, argument: "Item: {label}!"}]}
+  - {id: copy-count, sourceFieldId: count, targetFieldId: total}
+  - {id: copy-active, sourceFieldId: active, targetFieldId: enabled}
+useCases:
+- id: format
+  name: FormatItem
+  exposedAsRest: true
+  publicAccess: true
+  restPath: /format
+  inputModelId: details
+  outputModelId: summary
+  steps:
+  - {id: format-step, name: Format, type: ApplyModelMapping, modelMappingId: summarize}
+- id: greet
+  name: Greet
+  exposedAsRest: true
+  publicAccess: true
+  inputModelId: person
+  outputModelId: greeting
+  steps:
+  - {id: greet-step, name: Respond, type: Custom, intent: "Return Hello followed by one space and the supplied name."}

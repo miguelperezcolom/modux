@@ -40,6 +40,13 @@ public class TestReportMojo extends AbstractMojo {
             var model = ModuxModel.read(ModuxModel.locate(modelPath));
             var output = Path.of(outputPath != null && !outputPath.isBlank()
                     ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize();
+            if (Files.isDirectory(output)) {
+                try (var dirs = Files.list(output)) {
+                    if (dirs.anyMatch(dir -> Files.isRegularFile(dir.resolve(".modux/portable.json")))) {
+                        throw new IllegalStateException("test-report only supports Spring projects. Run the portable HTTP checks separately.");
+                    }
+                }
+            }
             var services = TestReport.services(output);
             if (services.isEmpty()) throw new IllegalStateException("No generated services at " + output + ": run modux:generate first");
             for (var service : skipTests ? java.util.List.<Path>of() : services) {

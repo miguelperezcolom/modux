@@ -53,7 +53,7 @@ public final class LintRules {
             var findings = new ArrayList<LintFinding>();
             for (var service : model.services()) {
                 var target = ServiceTarget.of(service);
-                if (target.status() != ServiceTarget.Status.SUPPORTED) {
+                if (target.status() == ServiceTarget.Status.UNKNOWN) {
                     findings.add(new LintFinding(id(), LintSeverity.ERROR, "ServiceEntity", service.id(),
                             service.name(), target.problem()));
                 }

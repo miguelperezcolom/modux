@@ -35,6 +35,61 @@ class ServiceTargetGenerationTest {
     @Autowired ServiceFileRepository services;
 
     @Test
+    void portableHooksAndProposalsSurviveEveryTargetChange(@TempDir Path temp) throws Exception {
+        var model = Files.copy(Path.of("../sample/portable/model-driven-store.yaml"), temp.resolve("spec.yaml"));
+        store.loadFrom(model.toString());
+        var output = temp.resolve("out");
+        var command = new GenerateCodeCommand("showcase", output.toString(), null, false);
+        var service = store.findById("demo", ServiceEntity.class).orElseThrow();
+        var hooks = new java.util.LinkedHashMap<Path, String>();
+        for (var profile : List.of("java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum",
+                "python-fastapi", "typescript-fastify", "java-quarkus")) {
+            store.save(service.toBuilder().targetProfile(profile).build());
+            generator.handle(command);
+            var backend = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.PortableBackend.of(profile);
+            var root = output.resolve("demo");
+            var hook = root.resolve(backend.hook("demo", profile, "Greet"));
+            for (var path : backend.files().values()) assertThat(root.resolve(path)).isRegularFile();
+            assertThat(Files.readString(root.resolve(".modux/portable.json"))).contains(profile, "Greet", "/v1/format");
+            if (!hooks.containsKey(hook)) {
+                assertThat(Files.mismatch(root.resolve(".modux/scaffolds/Greet.txt"), hook)).isEqualTo(-1);
+                hooks.put(hook, "Reviewed " + profile);
+                Files.writeString(hook, hooks.get(hook));
+                var proposal = root.resolve(".modux/proposals/" + profile + "/Greet.txt");
+                Files.createDirectories(proposal.getParent());
+                Files.writeString(proposal, "candidate");
+                hooks.put(proposal, "candidate");
+            }
+            var manifest = Files.readString(output.resolve(".modux/generated-manifest.json"));
+            assertThat(manifest).doesNotContain("demo-custom/", "proposals/");
+            for (var entry : hooks.entrySet()) assertThat(Files.readString(entry.getKey())).isEqualTo(entry.getValue());
+        }
+        assertThat(hooks).hasSize(12);
+        assertThat(output.resolve("demo/main.ts")).doesNotExist();
+    }
+
+    @Test
+    void portableProfilesNeverDropPoliciesOrExpressions(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var out = temp.resolve("out");
+        var command = new GenerateCodeCommand("showcase", out.toString(), null, false);
+        for (var invalid : List.of(original.replace("publicAccess: true", "publicAccess: false"),
+                original.replace("  publicAccess: true", "  publicAccess: true\n  allowedRoles: [operator]"),
+                original.replace("type: NotBlank", "type: Email"), original.replace("transform: TEMPLATE", "transform: UPPER"),
+                original.replace("type: Custom", "type: SaveAggregate"),
+                // they point at the module and the module does not list them
+                original + "queryServices:\n- {id: q, name: Lookup, boundedContextId: notifications}\n",
+                original + "integrationEvents:\n- {id: e, name: Notified, boundedContextId: notifications, topicName: notified}\n",
+                original + "apis:\n- {id: a, name: Extra, operations: [{id: o, name: Extra, httpMethod: POST, path: /v1/extra, targetBoundedContextId: notifications, targetUseCaseId: greet}]}\n")) {
+            var model = Files.writeString(temp.resolve("spec.yaml"), invalid);
+            store.loadFrom(model.toString());
+            assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Portable service");
+            assertThat(out).doesNotExist();
+        }
+    }
+
+    @Test
     void explicitAndLegacySpringTargetsProduceTheSameService(@TempDir Path temp) throws Exception {
         var model = Files.copy(MODEL, temp.resolve("model.yaml"));
         store.loadFrom(model.toString());
@@ -59,16 +114,16 @@ class ServiceTargetGenerationTest {
                 - {id: shop, name: Shop, packageName: com.example.shop, gitRepository: local, serviceIds: [first, second]}
                 services:
                 - {id: first, name: First, port: 8100}
-                - {id: second, name: Second, port: 8101, targetProfile: java-quarkus}
+                - {id: second, name: Second, port: 8101, targetProfile: unknown-runtime}
                 """);
         store.loadFrom(model.toString());
         assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("service-target") && f.elementId().equals("second")
-                && f.severity() == LintSeverity.ERROR && f.message().contains("java-quarkus"));
+                && f.severity() == LintSeverity.ERROR && f.message().contains("unknown-runtime"));
         var out = Files.createDirectory(temp.resolve("out"));
         var rootPom = Files.writeString(out.resolve("pom.xml"), "previous build");
         for (boolean sourceOnly : List.of(true, false)) {
             assertThatThrownBy(() -> generator.handle(new GenerateCodeCommand("shop", out.toString(), null, sourceOnly)))
-                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("second").hasMessageContaining("java-quarkus");
+                    .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("second").hasMessageContaining("unknown-runtime");
             assertThat(Files.readString(rootPom)).isEqualTo("previous build");
             try (var files = Files.list(out)) {
                 assertThat(files.toList()).containsExactly(rootPom);
@@ -93,7 +148,7 @@ class ServiceTargetGenerationTest {
 
     @Test
     void unsupportedTargetsAndTyposNeverFallBackToSpring() {
-        for (var profile : List.of("rust-axum", "csharp-aspnetcore", "java-quarkus", "java-micronaut", "java-spring", "")) {
+        for (var profile : List.of("unknown-runtime", "java-spring", "")) {
             var service = ServiceEntity.builder().id("test").targetProfile(profile).build();
             assertThatThrownBy(() -> ServiceTarget.requireSupported(List.of(service)))
                     .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("targetProfile");

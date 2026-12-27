@@ -49,8 +49,10 @@ A bounded context is born with a **main module** (`{contextId}-main`), and a ser
 that module. If you add a context by hand, add its main module too, and add the module's id to
 a service's `moduleIds` — otherwise the context exists but nothing deploys it.
 
-A service's optional `targetProfile` applies to every module it deploys. Only `java-spring-boot`
-(the default) is currently implemented. Inspect the deployment with `mvn modux:targets`.
+A service's optional `targetProfile` applies to every module it deploys. The default is `java-spring-boot`.
+Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI and Fastify profiles cover public scalar HTTP
+operations only. Never change access policy to satisfy a target. Review portable AI proposals
+before manually adopting code into a custom hook. Inspect the deployment with `mvn modux:targets`.
 Keep an explicit target when editing a service, even when it is unavailable in this build.
 
 ### Notes of a workshop

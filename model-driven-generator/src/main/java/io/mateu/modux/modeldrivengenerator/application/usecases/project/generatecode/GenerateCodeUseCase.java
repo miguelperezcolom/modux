@@ -410,10 +410,46 @@ public class GenerateCodeUseCase {
         var services = effectiveServices(project);
         ServiceTarget.requireSupported(services);
 
+        var portable = new java.util.LinkedHashMap<String, PortableService>();
+        var slugs = new HashSet<String>();
+        for (var service : services) {
+            var slug = serviceName(service);
+            slugs.add(slug);
+            if (ServiceTarget.of(service).status() == ServiceTarget.Status.EXPERIMENTAL) {
+                portable.put(slug, PortableService.plan(store, service, slug, deployedUnits(service)));
+            }
+        }
+        if (!portable.isEmpty()) {
+            if (slugs.size() != services.size()) throw new IllegalArgumentException("Duplicate service directory");
+            if (generationScope != null) throw new IllegalArgumentException("Portable targets require a whole-project generation");
+            if (repository.findAllOfType(UiShellEntity.class).stream().anyMatch(shell -> inProject(shell.projectId(), project))) {
+                throw new IllegalArgumentException("Portable targets do not support UI shells");
+            }
+            if (services.size() != portable.size() && !command.sourceOnly()) {
+                throw new IllegalArgumentException("Mixed Spring and portable projects require -Dmodux.sourceOnly=true");
+            }
+        }
+
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
         currentManifest.clear();
+
+        if (!portable.isEmpty()) {
+            catalogApp = false;
+            var descriptions = new ArrayList<Map<String, Object>>();
+            for (var service : services) {
+                var plan = portable.get(serviceName(service));
+                if (plan != null) descriptions.add(generatePortable(plan));
+                else generateService(project, service, true);
+            }
+            var data = Map.<String, Object>of("services", descriptions);
+            createFile(project.outputPath(), data, "portable/readme.ftl", "README.md");
+            createFile(project.outputPath(), data, "portable/ignore.ftl", ".gitignore");
+            reportOrphanedGeneratedFiles();
+            saveManifest();
+            return;
+        }
 
         if (project.gitRepository() != null && !project.gitRepository().isBlank()) {
             generateRootPom(project);
@@ -572,6 +608,34 @@ public class GenerateCodeUseCase {
     }
 
     // ─── Service level ────────────────────────────────────────────────────────
+
+    @SneakyThrows
+    private Map<String, Object> generatePortable(PortableService plan) {
+        var backend = PortableBackend.of(plan.profile());
+        var base = generationRoot.resolve(plan.slug()).toString();
+        var templates = "portable/" + backend.folder() + "/";
+        var data = Map.<String, Object>of("slug", plan.slug(), "profile", plan.profile(),
+                "port", Integer.toString(plan.port()), "ops", plan.operations(), "command", backend.command());
+        backend.files().forEach((template, file) -> createFile(base, data, templates + template + ".ftl", file));
+        for (var operation : plan.operations()) {
+            if (!Boolean.TRUE.equals(operation.get("custom"))) continue;
+            var name = (String) operation.get("name");
+            var hook = contained(new File(base, backend.hook(plan.slug(), plan.profile(), name))).toPath();
+            var stub = ".modux/scaffolds/" + name + ".txt";
+            var context = new HashMap<>(data);
+            context.put("op", operation);
+            createFile(base, context, templates + "hook." + backend.extension() + ".ftl", stub);
+            // The identical, tracked scaffold is also the eligibility check for AI proposals.
+            if (!Files.exists(hook)) {
+                Files.createDirectories(hook.getParent());
+                Files.copy(Path.of(base, stub), hook);
+            }
+        }
+        var manifest = new com.fasterxml.jackson.databind.ObjectMapper()
+                .writerWithDefaultPrettyPrinter().writeValueAsString(data);
+        createFile(base, Map.of("manifest", manifest), "portable/manifest.ftl", ".modux/portable.json");
+        return data;
+    }
 
     private void generateService(ProjectEntity project, ServiceEntity service, boolean sourceOnly) {
         var serviceName = serviceName(service);
