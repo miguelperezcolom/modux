@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.usecases.${aggregate.name?lower_case}.delete;
 
 import ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.application.out.${aggregate.name}Repository;
@@ -19,10 +20,16 @@ public class Delete${aggregate.name}UseCase {
     ${guard(aggregate.crudRoles.delete, project.packageName)}
 </#if>
     public void handle(Delete${aggregate.name}Command command) {
+<#if !(aggregate.deletable!true)>
+        // deletable: false in the model
+        throw ${project.packageName}.application.BusinessRuleException.forbidden(
+                "<#if uiEs>No se puede eliminar<#else>It cannot be deleted</#if>");
+<#else>
         repository.deleteAllById(command.ids().stream()
                 .map(Long::valueOf)
                 .map(${aggregate.name}Id::new)
                 .toList());
+</#if>
     }
 
 }

@@ -34,6 +34,13 @@ it as it came. On screen, the form asks for its parts one by one (`Destino: call
 When the model is that of an **aggregate**, the field is a reference to it instead: `cliente` is
 `clienteId`, an id, in the command, the contract, the events and the workflows.
 
+### What the system says, not the caller
+
+A field of the input with `systemValue` is filled by the use case: `CURRENT_USER` (who runs it), `NOW`,
+`TODAY` / `BUSINESS_DATE` or `BUSINESS_NOW` (the [business date](/manual/business-date/)). The form does not
+ask for it and a value that comes in a call is ignored, so a rule such as «somebody else approves it» can
+rely on it.
+
 ### Required fields on the default form
 
 For a use case exposed as UI, the default Mateu form and the command share the same
@@ -314,6 +321,8 @@ result = new ConfirmarReservaResult(String.valueOf(reservaId.value()), ...);
 
 A field of the aggregate that nothing at hand has (or a value object, or a list) leaves the creation
 as a hook, with that as its intent. The lifecycle's state field may be missing: the factory sets it.
+So may a field the `CREATE` operation sets to a plain number, `true` or `false`: a `SetField` of `paid` to `0` is an
+invoice born with nothing paid. A `SetField` with any other value leaves the creation as a hook.
 
 ### What an event carries is not what the caller gets
 

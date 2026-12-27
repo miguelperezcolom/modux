@@ -234,6 +234,9 @@ The schema guards shape. These are the ones that break a model while still valid
     history is not deleted: a lifecycle state and an operation.
 10. **An aggregate with operations loses its generic edit** — unless `editable: true`, and then only
     in `lifecycle.editableStates` (a draft). `readOnly` fields keep their stored value on that edit.
+    What only a use case may create, or nobody delete (an invoice, a payment), says `creatable: false`,
+    `deletable: false`. If an operation adds to what it read (`paid + input.amount`), also set
+    `optimisticLockingEnabled: true`, or one of two at the same time is lost.
 11. **What the caller must not give, the system supplies.** An operation's input field with
     `systemValue` (`CURRENT_USER`, `NOW`, `TODAY`/`BUSINESS_DATE`, `BUSINESS_NOW`, `SEQUENCE`) is filled
     by the use case, never taken from the command (`TODAY` is the business date of the caller's scope,

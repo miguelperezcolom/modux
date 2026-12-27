@@ -34,6 +34,11 @@ public class Create${aggregate.name}UseCase {
     ${guard(aggregate.crudRoles.create, project.packageName)}
 </#if>
     public String handle(Create${aggregate.name}Command command) {
+<#if !(aggregate.creatable!true)>
+        // creatable: false in the model
+        throw ${project.packageName}.application.BusinessRuleException.forbidden(
+                "<#if uiEs>Solo se crea mediante sus casos de uso<#else>It is created only by its use cases</#if>");
+<#else>
         var aggregate = ${aggregate.name}.of(
 <#list safeFields as field>
     <#if field.type == "ValueObject">
@@ -64,6 +69,7 @@ public class Create${aggregate.name}UseCase {
         }
 </#list>
         return repository.save(aggregate).value().toString();
+</#if>
     }
 
 }
