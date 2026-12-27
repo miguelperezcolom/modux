@@ -25,10 +25,8 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         require(slug.matches("[a-z][a-z0-9-]*"), owner, "use a portable service name");
         int port = service.port() == null ? 8080 : service.port();
         require(port > 0 && port <= 65535, owner, "invalid port");
-        require(!service.outboxEnabled(), owner, "the portable HTTP target cannot generate an outbox");
-        require(!text(service.database()), owner, "the portable HTTP target cannot generate database persistence");
-        require(!present(service.gatewayIds()) && !text(service.contextPath())
-                && !service.circuitBreakerEnabled() && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
+        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !text(service.contextPath())
+                && !service.circuitBreakerEnabled() && !text(service.database()) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
         var ops = new ArrayList<Map<String, Object>>();
         var names = new HashSet<String>();
         var routes = new HashSet<String>();

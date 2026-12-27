@@ -108,7 +108,8 @@ public class ModelLintService {
                 findings.addAll(generator.getObject().portableReadiness(service));
             } catch (IllegalArgumentException invalid) {
                 findings.add(new LintFinding("portable-unsupported", LintSeverity.ERROR, "ServiceEntity",
-                        service.id(), service.name(), service.targetProfile() + ": " + invalid.getMessage()));
+                        service.id(), service.name(), service.targetProfile() + ": " + invalid.getMessage()
+                        + ". Portable HTTP targets cannot generate database persistence or outbox delivery."));
             }
         }
         var analysed = RequirementRules.analysed(repository.allElements());
