@@ -63,6 +63,7 @@ export default defineConfig({
 						{ label: 'Workflow agent answers', slug: 'manual/workflow-agent-outputs' },
 						{ label: 'Projections & Read Models', slug: 'manual/projections' },
 						{ label: 'Gateways', slug: 'manual/gateways' },
+						{ label: 'Integration Hub', slug: 'manual/integration-hub' },
 						{ label: 'Subscriptions', slug: 'manual/subscriptions' },
 						{ label: 'Protect ordered inboxes', slug: 'manual/inbox-protection' },
 						{ label: 'Event Aggregations', slug: 'manual/event-aggregations' },
