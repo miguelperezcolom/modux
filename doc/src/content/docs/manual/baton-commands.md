@@ -28,6 +28,7 @@ The generated use case enforces this policy on every call, including direct REST
 Baton's `api-mcp` turns every parameter of an OpenAPI document, headers included, into an argument
 the model fills in. An approval cannot travel that way, so an agent only ever *proposes*.
 
+Unless a second approver is required, the requester can review their own operation when enabled.
 On Spring services with an OIDC identity provider, an admitted COMMAND tool makes a
 proposal. Baton receives only the command body schema. Publish the regenerated manifest
 and retire the old execution tool before enabling it. Check the effective tool list for
@@ -68,6 +69,56 @@ shared with token exchange. Serve over HTTPS. Use session affinity or shared ses
 and authorized-client storage across replicas. Local Modux Access installations
 use the external approval path: their commands are left out of the catalogue, with
 `NO_TRUSTED_CONFIRMATION_CHANNEL` in `baton/governance/contract.json`.
+
+## Require a different approver
+
+For a private Spring REST COMMAND with OIDC, select **Second approver role** in the
+use case inspector or connect the actor to the command using **independently approves**.
+The saved field references the role id. The generated check uses its name.
+
+```yaml
+roles:
+- {id: staff, name: STAFF}
+- {id: manager, name: MANAGER}
+useCases:
+- id: cancel
+  name: CancelTickets
+  exposedAsRest: true
+  allowedRoles: [STAFF]
+  aiOperationType: COMMAND
+  approvalRoleId: manager
+```
+
+Alice has STAFF and requests a cancellation. Send the relative review link through a
+trusted channel to Claire. She must hold STAFF for command execution and MANAGER for
+approval, and have access to the same tenant and resource. Assigning a reviewer grants
+no execution rights. Alice cannot decide even if she also holds MANAGER. The issuer
+must match and the OIDC subjects must differ. Use stable subjects shared across both
+clients and one account per person. The service cannot detect two accounts belonging
+to the same human.
+
+Implement `ConfirmationAuthority.independentReview(actor, operation, command, target, requester)`.
+This is a separate opt-in from `selfReview` and defaults to denial. It runs on submission,
+display and decision. The actor is the authenticated person performing that step. Use the
+original requester's issuer and subject to verify their **current** permission for the
+operation, tenant, scope and resource against authoritative grants. Return null if either
+person is ineligible. Return a stable human-readable description of the exact effect
+otherwise. The target must be locked by `authorizeAndLock` and the description and
+version must remain unchanged. The command runs as the reviewer, with the original
+requester recorded separately. For this policy the direct API rejects external approval
+headers. A browser decision is mandatory.
+
+Deploy the Flyway migration on all replicas before publishing the offer. Drain pre-upgrade
+proposals and do not mix generator versions. Pending independent proposals include the
+requester's issuer and subject in the temporary payload. Decisions clear it and retain
+pseudonymous requester and reviewer hashes, role, time and outcome. Treat these hashes as
+restricted metadata. The UI displays a short requester reference. Set an appropriate
+retention period. The generated service provides a link, without a notification transport
+or a reviewer queue.
+
+Run `sh generated-quality/baton-commands/check.sh` after packaging the generator to exercise
+both policies. A role missing from the project, an anonymous role or a non-command use case
+stops generation. Removing the field explicitly restores the earlier confirmation policy.
 
 ## Implement a trusted external approval path
 

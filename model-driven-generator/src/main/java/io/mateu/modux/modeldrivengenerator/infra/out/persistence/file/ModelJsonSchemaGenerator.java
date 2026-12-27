@@ -107,6 +107,7 @@ public class ModelJsonSchemaGenerator {
     }
 
     private static String referenceTarget(String base) {
+        if ("approvalRole".equals(base)) return "'role'";
         return "'" + base + "'";
     }
 

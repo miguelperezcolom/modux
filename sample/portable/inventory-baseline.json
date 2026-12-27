@@ -1533,6 +1533,7 @@
   "definition/UseCaseEntity/allowedRoles": {"items":{"type":"string"},"type":"array"},
   "definition/UseCaseEntity/allowedScopes": {"items":{"type":"string"},"type":"array"},
   "definition/UseCaseEntity/apiVersion": {"type":"string"},
+  "definition/UseCaseEntity/approvalRoleId": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
   "definition/UseCaseEntity/asyncConsumerGroup": {"type":"string"},
   "definition/UseCaseEntity/asyncDeadLetterQueue": {"type":"string"},
   "definition/UseCaseEntity/asyncOrderingKey": {"type":"string"},

@@ -658,6 +658,22 @@ public class GenerateCodeUseCase {
         return data;
     }
 
+    private Map<String,String> approvalRoles(ProjectEntity project, BoundedContextEntity unit) {
+        var roles = new java.util.TreeMap<String,String>();
+        if (unit.useCaseIds() == null) return roles;
+        for (var id : unit.useCaseIds()) {
+            var command = repository.findById(id, UseCaseEntity.class).orElseThrow();
+            if (command.approvalRoleId() == null) continue;
+            if (command.aiOperationType() != UseCaseEntity.AiOperationType.COMMAND || localPermissions())
+                throw new IllegalArgumentException("Second approval requires an OIDC command: " + id);
+            var role = repository.findById(command.approvalRoleId(), RoleEntity.class)
+                    .filter(r -> !r.anonymous() && inProject(r.projectId(), project) && !blank(r.name()) && !blank(r.id()))
+                    .orElseThrow(() -> new IllegalArgumentException("Invalid second approver role: " + id));
+            roles.put(id,role.name());
+        }
+        return roles;
+    }
+
     private List<UseCaseEntity> batonCommands(BoundedContextEntity unit) {
         if (unit.useCaseIds() == null) return List.of();
         return unit.useCaseIds().stream()
@@ -671,6 +687,7 @@ public class GenerateCodeUseCase {
             throw new IllegalArgumentException("outboxEncryptionEnabled requires outboxEnabled for " + service.name());
         }
         for (var unit : deployedUnits(service)) {
+            approvalRoles(project, unit);
             for (var command : batonCommands(unit)) {
                 if (!command.exposedAsRest() || command.publicAccess() || command.cacheable()
                         || crudTrioOf(unit, command) != null
@@ -1108,6 +1125,7 @@ public class GenerateCodeUseCase {
             String base = "src/main/java/" + boundedContextPackageDir;
             createDir(boundedContextDir, base + "/application/out");
             createDir(boundedContextDir, base + "/infra/in/rest");
+            model.put("approvalRoles", approvalRoles(project, boundedContext));
             createFile(boundedContextDir, model, "baton-commands.ftl", base + "/application/out/BatonCommands.java");
             createFile(boundedContextDir, model, "baton-command-guard.ftl", base + "/infra/in/rest/BatonCommandGuard.java");
             if (!localPermissions()) {
@@ -2108,6 +2126,7 @@ public class GenerateCodeUseCase {
             if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
                 model.put("reviewPath", restPathOf(useCase));
                 model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
+                model.put("approvalRole", approvalRoles(project, boundedContext).get(useCase.id()));
                 createFile(boundedContextDir, model, "baton-review-controller.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + ucClass + "ReviewController.java");
             }
@@ -6439,6 +6458,10 @@ public class GenerateCodeUseCase {
                 reviews.put("columns", List.of(column("review_id", "varchar(36)", true),
                         column("intent_hash", "varchar(64) not null", false),
                         column("payload", "text", false),
+                        column("requester_hash", "varchar(64)", false),
+                        column("reviewer_hash", "varchar(64)", false),
+                        column("decided_at", "timestamp with time zone", false),
+                        column("approval_role", "text", false),
                         column("expires_at", "timestamp with time zone not null", false),
                         column("decision", "varchar(16) not null", false)));
                 tables.add(reviews);
@@ -8323,6 +8346,10 @@ public class GenerateCodeUseCase {
                         row.put("intent", tool.intent());
                         row.put("requiredRoles", roles);
                         row.put("permissionId", uc.permissionId());
+                        if (uc.approvalRoleId() != null) {
+                            row.put("approvalRoleId", uc.approvalRoleId());
+                            row.put("approvalRole", approvalRoles(project, bc).get(uc.id()));
+                        }
                         row.put("requiredScopes", uc.allowedScopes());
                         row.put("inputClassification", input);
                         row.put("outputClassification", output);
