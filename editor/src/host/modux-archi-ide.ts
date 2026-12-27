@@ -173,19 +173,34 @@ export class ModuxArchiIde extends LitElement {
     this.model = project(this.store);
   }
 
-  /**
-   * Re-read the catalog from disk after another view changed it, and re-derive. The view document
-   * (members + geometry) is this view's own and is kept. Skipped while this view has unsaved work,
-   * so a live update never clobbers edits in progress; those views catch up on their next reload.
-   */
-  private async reloadFromDisk(): Promise<void> {
-    if (!this.fs || this.dirty) return;
-    try {
-      this.store = await loadTree(this.fs, ROOT);
-      this.refresh();
-    } catch (e) {
-      console.error(`modux archi: no se pudo recargar tras cambio externo: ${message(e)}`);
-    }
+  @state() private externalChange = false;
+  @state() private reloadFailure = '';
+  private notification = 0;
+
+  /** Queue disk reads behind edits. Replacing the catalog never replaces this view's layout. */
+  private reloadFromDisk(): Promise<void> {
+    const revision = ++this.notification;
+    this.externalChange = true;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || revision !== this.notification || this.fs.pending()) return;
+      try {
+        const updated = await loadTree(this.fs, ROOT);
+        if (revision !== this.notification || this.fs.pending()) return;
+        this.store = updated;
+        this.refresh();
+        this.externalChange = false;
+        this.reloadFailure = '';
+      } catch (e) {
+        this.reloadFailure = message(e);
+      }
+    });
+    return this.chain;
+  }
+
+  private async keepAndReload() {
+    await this.chain;
+    if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
+    if (!this.dirty) await this.reloadFromDisk();
   }
 
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
@@ -287,6 +302,8 @@ export class ModuxArchiIde extends LitElement {
     const bridge = hostBridge();
     if (!this.fs || !bridge || !this.dirty && !asked) return;
     await this.chain; // let any queued command land in the buffer first
+    // An external writer may have changed the same element. Never silently overwrite it on autosave.
+    if (this.externalChange && this.fs.pending()) return;
     if (this.dirty) await this.saveFiles(this.fs, bridge);
     if (!this.dirty) await this.saveImage(bridge);
   }
@@ -473,6 +490,11 @@ export class ModuxArchiIde extends LitElement {
     }
     return html`
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
+      ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
+        <div class="banner" role="status">Catalog changed on disk.
+          ${this.fs?.pending() ? 'Saving local edits can replace changes to the same files.' : this.reloadFailure}
+          <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
+        </div>` : nothing}
       <archi-shell
         .model=${this.model}
         .store=${this.store}
