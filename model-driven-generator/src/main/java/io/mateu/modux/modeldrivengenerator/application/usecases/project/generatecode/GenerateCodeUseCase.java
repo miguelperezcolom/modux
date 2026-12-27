@@ -6605,6 +6605,11 @@ public class GenerateCodeUseCase {
         var table = new HashMap<String, Object>();
         table.put("name", aggregate.name().toLowerCase() + "_event");
         table.put("columns", columns);
+        // two saves at once read the same last number: the second must fail, or its duplicate leaves
+        // a history that replay refuses for ever
+        var index = "ux_" + aggregate.name().toLowerCase() + "_event_sequence";
+        table.put("indexes", List.of(Map.of("name", index, "sql", "CREATE UNIQUE INDEX IF NOT EXISTS " + index
+                + " ON " + aggregate.name().toLowerCase() + "_event (aggregate_id, sequence_number)")));
         table.put("sequence", aggregate.name().toLowerCase() + "_event_sequence");
         return table;
     }
