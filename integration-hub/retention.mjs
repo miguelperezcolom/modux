@@ -12,7 +12,7 @@ import {
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseArgs } from 'node:util';
-import { check, fingerprint, identifier } from './hub.mjs';
+import { check, fingerprint, identifier, Problem } from './hub.mjs';
 
 export function retentionPlan(policy) {
   check(policy && typeof policy === 'object' && !Array.isArray(policy));
@@ -48,12 +48,18 @@ export function compact(db, policy) {
       .all(tenant, cutoff, cutoff, limit);
     const result = { tenant, cutoff, apply, attempts: rows.length, runId: null };
     if (apply && rows.length) {
-      const remember = db.prepare('INSERT INTO event_fingerprints(tenant,id,attempt,digest) VALUES(?,?,?,?)');
+      const remember = db.prepare(`INSERT INTO event_fingerprints(tenant,id,attempt,digest) VALUES(?,?,?,?)
+        ON CONFLICT(tenant,id,attempt) DO NOTHING`);
+      const saved = db.prepare('SELECT digest FROM event_fingerprints WHERE tenant=? AND id=? AND attempt=?');
       const remove = db.prepare('DELETE FROM events WHERE tenant=? AND id=? AND attempt=?');
       const retire = db.prepare(`DELETE FROM latest WHERE tenant=? AND id=?
         AND NOT EXISTS (SELECT 1 FROM events WHERE tenant=latest.tenant AND id=latest.id)`);
       for (const { id, attempt, data } of rows) {
-        remember.run(tenant, id, attempt, fingerprint(data));
+        const hash = fingerprint(data);
+        if (!remember.run(tenant, id, attempt, hash).changes) {
+          // A downgraded writer may have accepted an already expired attempt.
+          check(saved.get(tenant, id, attempt)?.digest === hash, 409, 'Stored event fingerprint mismatch');
+        }
         check(remove.run(tenant, id, attempt).changes === 1);
         retire.run(tenant, id);
       }
@@ -92,7 +98,11 @@ function openExisting(path, readOnly) {
       'incidents',
     ];
     const tables = db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all();
-    check(expected.every((name) => tables.some((row) => row.name === name)));
+    check(
+      expected.every((name) => tables.some((row) => row.name === name)),
+      400,
+      'Unsupported Hub schema',
+    );
     return db;
   } catch (e) {
     db.close();
@@ -106,7 +116,11 @@ async function digest(file) {
   return hash.digest('hex');
 }
 
-async function copy(command, source, directory) {
+export function snapshot(source, directory, progress) {
+  return copy('snapshot', source, directory, progress);
+}
+
+async function copy(command, source, directory, progress) {
   const restore = command === 'restore';
   const file = restore ? join(source, 'hub.sqlite') : source;
   const target = join(directory, 'hub.sqlite');
@@ -114,24 +128,33 @@ async function copy(command, source, directory) {
     const manifest = join(source, 'sha256');
     check(lstatSync(file).isFile() && lstatSync(manifest).isFile());
     const expected = readFileSync(manifest, 'utf8').trim();
-    check((await digest(file)) === expected);
+    check((await digest(file)) === expected, 400, 'Snapshot checksum mismatch');
     // A snapshot must be immutable and self-contained, including at the point of restore.
     for (const suffix of ['-wal', '-shm', '-journal']) {
-      check(!lstatSync(file + suffix, { throwIfNoEntry: false }));
+      check(!lstatSync(file + suffix, { throwIfNoEntry: false }), 400, 'Unexpected snapshot sidecar');
     }
   }
   const db = openExisting(file, true);
   try {
     // Refuse to overwrite any existing directory, including a running Hub or a previous backup.
     mkdirSync(directory, { mode: 0o700 });
-    await backup(db, target);
+    // Pin one WAL read view across all backup steps. Without an explicit read
+    // transaction, a concurrent commit can restart the copy between every step.
+    db.exec('BEGIN');
+    db.prepare('SELECT count(*) FROM sqlite_schema').get();
+    await backup(db, target, progress ? { progress } : {});
+    db.exec('COMMIT');
   } finally {
     db.close();
   }
   const copy = openExisting(target, false);
   try {
     check(copy.prepare('PRAGMA journal_mode=DELETE').get().journal_mode === 'delete');
-    check(copy.prepare('PRAGMA integrity_check').get().integrity_check === 'ok');
+    check(
+      copy.prepare('PRAGMA integrity_check').get().integrity_check === 'ok',
+      400,
+      'SQLite integrity check failed',
+    );
   } finally {
     copy.close();
   }
@@ -186,7 +209,9 @@ if (
   try {
     console.log(JSON.stringify(await main(process.argv.slice(2))));
   } catch (e) {
-    console.error('Hub maintenance failed. Check arguments, schema, locks and storage.', e.code || '');
+    const reason =
+      e instanceof Problem ? e.message : e.code === 'EEXIST' ? 'Destination already exists' : e.code;
+    console.error('Hub maintenance failed.', reason || 'Check arguments, locks and storage.');
     process.exitCode = 1;
   }
 }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { openHub } from './hub.mjs';
-import { compact } from './retention.mjs';
+import { compact, snapshot } from './retention.mjs';
 
 const user = (role, tenant = 'north') => ({
   tenant,
@@ -166,7 +166,7 @@ function command(expected, ...args) {
   const script = fileURLToPath(new URL('./retention.mjs', import.meta.url));
   const result = spawnSync(process.execPath, [script, ...args], { encoding: 'utf8', timeout: 10000 });
   assert.equal(result.status, expected, result.stderr);
-  if (!expected) return JSON.parse(result.stdout);
+  return expected ? result.stderr : JSON.parse(result.stdout);
 }
 
 test('operator CLI snapshots live WAL, restores a fresh copy and refuses damaged or existing targets', (t) => {
@@ -187,7 +187,7 @@ test('operator CLI snapshots live WAL, restores a fresh copy and refuses damaged
   assert.equal(hub.state(viewer).messages.length, 2);
   assert.equal(command(0, ...flags, '--apply').attempts, 1);
   command(0, 'snapshot', file, snapshot);
-  command(1, 'snapshot', file, snapshot);
+  assert.match(command(1, 'snapshot', file, snapshot), /Destination already exists/);
   hub.decide(approver, action.id, false);
   command(1, 'restore', snapshot, dir);
   command(0, 'restore', snapshot, target);
@@ -202,5 +202,67 @@ test('operator CLI snapshots live WAL, restores a fresh copy and refuses damaged
     restored.close();
   }
   appendFileSync(join(snapshot, 'hub.sqlite'), 'broken');
-  command(1, 'restore', snapshot, join(dir, 'damaged'));
+  assert.match(command(1, 'restore', snapshot, join(dir, 'damaged')), /checksum mismatch/);
+});
+
+test('multi-step WAL snapshot stays at its first read despite commits from another process', async (t) => {
+  const { hub, db, file, dir } = fixture(t);
+  const target = join(dir, 'online');
+  hub.ingest(agent, event());
+  assert.equal(db.prepare('PRAGMA journal_mode').get().journal_mode, 'wal');
+  db.exec('CREATE TABLE padding(value BLOB)');
+  db.prepare('INSERT INTO padding VALUES(zeroblob(?))').run(
+    db.prepare('PRAGMA page_size').get().page_size * 600,
+  );
+  const remaining = [];
+  const writers = [];
+  // Interleave commits deterministically between steps. Bound the writer count so a
+  // regression reports failed progress rather than looping forever in the test.
+  await snapshot(file, target, ({ remainingPages }) => {
+    remaining.push(remainingPages);
+    if (writers.length >= 3) return;
+    const script = `
+      import { openHub } from ${JSON.stringify(new URL('./hub.mjs', import.meta.url).href)};
+      const hub = openHub(process.argv[1]);
+      hub.ingest(JSON.parse(process.argv[2]), JSON.parse(process.argv[3]));
+      hub.close();
+    `;
+    writers.push(
+      spawnSync(
+        process.execPath,
+        ['--input-type=module', '--eval', script, file, JSON.stringify(agent), JSON.stringify(event())],
+        { timeout: 5000, encoding: 'utf8' },
+      ),
+    );
+  });
+  assert.equal(writers.length, 3);
+  for (const writer of writers) assert.equal(writer.status, 0, writer.stderr);
+  assert.ok(remaining.every((pages, i) => !i || pages < remaining[i - 1]));
+  assert.equal(hub.state(viewer).messages.length, 4);
+  const copy = new DatabaseSync(join(target, 'hub.sqlite'), { readOnly: true });
+  try {
+    assert.equal(copy.prepare('SELECT count(*) n FROM events').get().n, 1);
+  } finally {
+    copy.close();
+  }
+});
+
+test('same data replayed by an old writer can expire again, conflicting data fails closed', (t) => {
+  const { hub, db, file } = fixture(t);
+  const e = event();
+  assert.throws(() => hub.ingest(agent, { ...e, occurredAt: '2020-04-04T20:20:20+01:00' }), { status: 400 });
+  hub.ingest(agent, e);
+  db.exec('CREATE TEMP TABLE saved AS SELECT * FROM events; CREATE TEMP TABLE state AS SELECT * FROM latest');
+  assert.equal(compact(db, apply).attempts, 1);
+  const reinsert = () =>
+    db.exec('INSERT INTO events SELECT * FROM saved; INSERT INTO latest SELECT * FROM state');
+  reinsert();
+  assert.equal(compact(db, apply).attempts, 1);
+  reinsert();
+  db.exec("UPDATE events SET data=json_set(data,'$.durationMs',100)");
+  assert.match(
+    command(1, 'compact', file, '--tenant', 'north', '--keep-days', '30', '--apply'),
+    /fingerprint mismatch/,
+  );
+  assert.equal(hub.state(viewer).messages.length, 1);
 });
