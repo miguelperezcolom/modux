@@ -36,9 +36,24 @@ public class BatonReview {
             return BatonCommands.hash(List.of(intent.service(),intent.module(),intent.operation(),intent.apiVersion(),
                     requester,role,intent.target(),intent.payloadHash(),intent.keyHash(),description));
         }
+        /** The same request, as the review that already exists would bind it. */
+        Preview as(String id) {
+            return new Preview(new Intent(intent.service(),intent.module(),intent.operation(),intent.apiVersion(),intent.issuer(),
+                    intent.subject(),intent.target(),intent.payloadHash(),BatonCommands.hash(id)),description,requester,role);
+        }
+        /** Without a key only the pending review of the same request counts; with one, the key is spent for good. */
+        String slot(String key) {
+            return key==null ? "i:"+as("").digest() : "k:"+BatonCommands.hash(List.of(intent.service(),intent.module(),
+                    intent.operation(),intent.issuer(),intent.subject(),intent.target().tenant(),key));
+        }
         String actorHash() { return BatonCommands.hash(new Requester(intent.issuer(),intent.subject())); }
         @Override public String toString() { return "Preview[redacted]"; }
     }
+
+    private record Existing(String id, String hash, String decision) {}
+
+    /** A decided or expired review gives back the slot of a request sent without a key. */
+    private static final String RELEASE = "request_slot=case when request_slot like 'i:%' then null else request_slot end";
 
     private static ResponseStatusException denied() { return new ResponseStatusException(HttpStatus.FORBIDDEN); }
 
@@ -65,10 +80,14 @@ public class BatonReview {
 
     @org.springframework.scheduling.annotation.Scheduled(fixedDelay = 60000)
     public void expire() {
-        db.update("update modux_command_review set payload=null,decision='expired' where decision='pending' and expires_at<=?",
+        db.update("update modux_command_review set payload=null,decision='expired',"+RELEASE+" where decision='pending' and expires_at<=?",
                 java.sql.Timestamp.from(Instant.now()));
     }
 
+    /**
+     * Opens a review, or answers with the one the same request already has: a retry after a lost
+     * answer never leaves two. It is authorized again each time and its expiry does not move.
+     */
     @Transactional
     public UUID propose(String operation, String version, String role, Object command) {
         var id = UUID.randomUUID();
@@ -80,9 +99,24 @@ public class BatonReview {
         }
         catch (com.fasterxml.jackson.core.JsonProcessingException e) { throw denied(); }
         if (payload.length()>16384) throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE);
-        db.update("insert into modux_command_review(review_id,intent_hash,payload,requester_hash,approval_role,expires_at,decision) values (?,?,?,?,?,?,'pending')",
-            id.toString(),preview.digest(),payload,preview.actorHash(),role,java.sql.Timestamp.from(Instant.now().plusSeconds(300)));
-        return id;
+        var request=((ServletRequestAttributes)RequestContextHolder.currentRequestAttributes()).getRequest();
+        var keys=request.getHeaders("Idempotency-Key");
+        String slot=preview.slot(keys!=null && keys.hasMoreElements() ? BatonCommandGuard.header(request,"Idempotency-Key") : null);
+        db.update("update modux_command_review set payload=null,decision='expired',"+RELEASE
+                +" where request_slot=? and decision='pending' and expires_at<=?",slot,java.sql.Timestamp.from(Instant.now()));
+        for (int attempt=0; attempt<2; attempt++) {
+            if (db.update("insert into modux_command_review(review_id,intent_hash,payload,requester_hash,approval_role,expires_at,decision,request_slot)"
+                    +" values (?,?,?,?,?,?,'pending',?) on conflict do nothing",
+                    id.toString(),preview.digest(),payload,preview.actorHash(),role,java.sql.Timestamp.from(Instant.now().plusSeconds(300)),slot)==1) return id;
+            var existing=db.query("select review_id,intent_hash,decision from modux_command_review where request_slot=?",
+                    (r,i)->new Existing(r.getString("review_id"),r.getString("intent_hash"),r.getString("decision")),slot).stream().findFirst();
+            // decided between the two statements: its slot is free again
+            if (existing.isEmpty()) continue;
+            if (!"pending".equals(existing.get().decision())) throw new ResponseStatusException(HttpStatus.GONE);
+            if (!existing.get().hash().equals(preview.as(existing.get().id()).digest())) throw new ResponseStatusException(HttpStatus.CONFLICT);
+            return UUID.fromString(existing.get().id());
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT);
     }
 
     @Transactional
@@ -130,7 +164,7 @@ public class BatonReview {
                 || !Set.of("approve","reject").contains(action)) throw denied();
         session.removeAttribute(key);
         boolean approve="approve".equals(action);
-        if (db.update("update modux_command_review set payload=null,reviewer_hash=?,decided_at=current_timestamp,decision=? where review_id=? and decision='pending' and expires_at>?",
+        if (db.update("update modux_command_review set payload=null,reviewer_hash=?,decided_at=current_timestamp,decision=?,"+RELEASE+" where review_id=? and decision='pending' and expires_at>?",
                 preview.actorHash(),approve?"approved":"rejected",id.toString(),java.sql.Timestamp.from(Instant.now()))!=1)
             throw new ResponseStatusException(HttpStatus.GONE);
         if (approve) {

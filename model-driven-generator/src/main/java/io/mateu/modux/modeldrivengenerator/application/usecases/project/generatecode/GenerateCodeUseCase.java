@@ -6500,7 +6500,9 @@ public class GenerateCodeUseCase {
                         column("decided_at", "timestamp with time zone", false),
                         column("approval_role", "text", false),
                         column("expires_at", "timestamp with time zone not null", false),
-                        column("decision", "varchar(16) not null", false)));
+                        column("decision", "varchar(16) not null", false),
+                        // one review per request: the caller's key, or the request itself while it is pending
+                        column("request_slot", "varchar(66) unique", false)));
                 tables.add(reviews);
             }
         }

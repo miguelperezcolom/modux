@@ -83,7 +83,7 @@ public class BatonCommandGuard implements BatonCommands {
 
     record BrowserDecision(String id, Approval approval, Requester requester) {}
 
-    private static String header(jakarta.servlet.http.HttpServletRequest request, String name) {
+    static String header(jakarta.servlet.http.HttpServletRequest request, String name) {
         var headers = request.getHeaders(name);
         String value = headers == null || !headers.hasMoreElements() ? null : headers.nextElement();
         if (value == null || headers.hasMoreElements() || !value.matches("[A-Za-z0-9._~-]{16,200}")) {
