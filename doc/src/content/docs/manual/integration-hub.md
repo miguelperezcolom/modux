@@ -33,3 +33,7 @@ See the [service setup and worker protocol](https://github.com/miguelperezcolom/
 4. Decide which [generated gateways](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/gateway.md) need persistent telemetry. Give each publisher a dedicated private volume. Alert on queue depth and drops. Simulate an outage, restart the publisher and verify that the same observation appears only once.
 5. Set a retention period per tenant. Preview a bounded batch, verify an independent backup and confirm a duplicate remains recognizable after compaction. Track disk growth from fingerprints, audit and outstanding incidents separately.
 6. Admit traffic gradually. Monitor readiness, database replication lag, rejected requests, telemetry gaps and approval latency. Stop admission on discrepancies and reconcile worker receipts before resuming.
+
+## Rehearse before deployment
+
+Run the [Keycloak, load and failover rehearsal](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/preproduction/README.md) with synthetic identities and disposable databases. Compare the single-tenant and four-tenant stages at the same concurrency. Check the recovery interval, event reconciliation and approval history before repeating the exercise on your target infrastructure.

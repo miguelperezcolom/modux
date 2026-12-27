@@ -54,6 +54,24 @@ until [ "$(docker exec -u postgres "$primary" psql -Atc "SELECT count(*) FROM pg
   sleep 1
 done
 standby_port=$(port "$standby")
+if [ "${1:-}" = --workload ]; then
+  syncdir=$(mktemp -d)
+  # Only this shell controls the two database containers it created.
+  STANDBY_PORT=$standby_port node ../preproduction/run.mjs "$syncdir" &
+  client=$!
+  trap 'kill "$client" 2>/dev/null || true; rm -rf "$syncdir"; cleanup' EXIT
+  while [ ! -f "$syncdir/promote" ]; do
+    kill -0 "$client" 2>/dev/null || { wait "$client"; exit 1; }
+    sleep 0.1
+  done
+  docker kill "$primary" >/dev/null
+  docker exec -u postgres "$standby" pg_ctl promote -w -t 30
+  touch "$syncdir/ready"
+  wait "$client"
+  trap cleanup EXIT
+  rm -rf "$syncdir"
+  exit 0
+fi
 STANDBY_PORT=$standby_port node route.mjs
 PGPORT=$standby_port node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
