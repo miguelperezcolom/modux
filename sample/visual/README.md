@@ -22,7 +22,10 @@ From the repository root, with JDK 21, Maven and Python 3.10 or later:
 ```sh
 mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
 mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
-python3 -B sample/visual/check.py
+python3 -m venv .venv
+.venv/bin/python -m pip install --require-hashes -r sample/visual/requirements.txt
+.venv/bin/python -B sample/visual/test_check.py
+.venv/bin/python -B sample/visual/check.py
 ```
 
 The check uses temporary copies and the plugin version from this checkout. It

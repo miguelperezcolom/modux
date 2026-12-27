@@ -4,7 +4,8 @@ from pathlib import Path
 import shutil
 import subprocess
 from tempfile import TemporaryDirectory
-import xml.etree.ElementTree as ET
+
+from defusedxml import ElementTree as ET
 
 HERE = Path(__file__).resolve().parent
 
@@ -29,7 +30,7 @@ def exercise(service, required):
     subprocess.run(["mvn", "-B", "-ntp", "test"], cwd=service, check=True)
     passed = set()
     for report in service.glob("*/target/surefire-reports/TEST-*.xml"):
-        for case in ET.parse(report).iter("testcase"):
+        for case in ET.parse(report, forbid_dtd=True).iter("testcase"):
             if not any(case.find(tag) is not None for tag in ("skipped", "failure", "error")):
                 passed.add((case.attrib["classname"].split(".")[-1], case.attrib["name"]))
     missing = required - passed
@@ -72,7 +73,7 @@ def workflow(root):
 
 
 def main():
-    pom = ET.parse(HERE.parents[1] / "plugin/pom.xml")
+    pom = ET.parse(HERE.parents[1] / "plugin/pom.xml", forbid_dtd=True)
     version = pom.findtext("{*}version")
     if not version:
         raise ValueError("Missing candidate Maven plugin version")
