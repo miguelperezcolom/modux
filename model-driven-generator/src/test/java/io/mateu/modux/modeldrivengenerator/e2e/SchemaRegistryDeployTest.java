@@ -61,4 +61,43 @@ class SchemaRegistryDeployTest {
         assertThat(findings).hasSize(1);
         assertThat(findings.getFirst().message()).contains("never in the model").doesNotContain("u:p");
     }
+
+    @Test
+    void asyncApiUsesThePublishedSchemaAndHonorsJsonOverrides(@TempDir Path tmp) throws Exception {
+        var model = tmp.resolve("store.yaml");
+        Files.writeString(model, Files.readString(MODEL)
+                .replace("  serviceIds:", "  eventFormat: AVRO\n  serviceIds:")
+                .replace("  useCaseIds:", "  domainEventIds: [first, second]\n  useCaseIds:") + """
+
+                domainEvents:
+                - id: first
+                  name: Greeted
+                  modelId: model-saludar
+                  integrationModelId: model-saludo
+                  publishAsIntegrationEvent: true
+                  topicName: greeting
+                - id: second
+                  name: Received
+                  modelId: model-saludar
+                  publishAsIntegrationEvent: true
+                  topicName: receipt
+                  serializationFormat: JSON
+                """);
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("hola", tmp.resolve("out").toString(), null, false));
+        var docs = tmp.resolve("out/docs");
+        var api = new com.fasterxml.jackson.dataformat.yaml.YAMLMapper()
+                .readTree(docs.resolve("asyncapi/Hola.asyncapi.yaml").toFile());
+        var message = api.at("/components/messages/Greeted");
+        assertThat(message.path("contentType").asText()).isEqualTo("application/vnd.apache.avro+binary");
+        assertThat(message.path("schemaFormat").asText()).isEqualTo("application/vnd.apache.avro;version=1.9.0");
+        assertThat(message.path("x-schema-registry-subject").asText()).isEqualTo("greeting-value");
+        var schema = new ObjectMapper().readTree(docs.resolve("avro/Greeted.avsc").toFile());
+        assertThat(message.path("payload")).isEqualTo(schema);
+        assertThat(schema.at("/fields/0/name").asText()).isEqualTo("mensaje");
+        var json = api.at("/components/messages/Received");
+        assertThat(json.path("contentType").asText()).isEqualTo("application/json");
+        assertThat(json.has("schemaFormat")).isFalse();
+        assertThat(json.at("/payload/$ref").asText()).isEqualTo("#/components/schemas/Saludar");
+    }
 }

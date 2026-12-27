@@ -1,5 +1,7 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.WireEvent;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas;
 import com.google.googlejavaformat.java.Formatter;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValueSettingDto;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
@@ -7556,6 +7558,7 @@ public class GenerateCodeUseCase {
     @lombok.SneakyThrows
     private void generateCatalog(ProjectEntity project, List<ServiceEntity> services) {
         var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        var avroMessages = new HashMap<WireEvent, Map<String, Object>>();
         var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
         var consumed = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
         var descriptions = new java.util.HashMap<String, String>();
@@ -7591,8 +7594,15 @@ public class GenerateCodeUseCase {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
                     if (event == null) continue;
                     var topic = topicWrittenFor(event);
+                    var payloadId = payloadModelOf(event);
+                    if (publishesItself(event) && !blank(payloadId)
+                            && AvroSchemas.AVRO.equals(AvroSchemas.formatOf(event, project))) {
+                        avroMessages.put(new WireEvent(topic, event.name()),
+                                AvroSchemas.schemaOf(toTypeName(event.name()), project.packageName() + ".events",
+                                        payloadId, id -> repository.findById(id, ModelEntity.class).orElse(null)));
+                    }
                     published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
-                            service.name(), event.name(), topic, event.modelId(), event.description()));
+                            service.name(), event.name(), topic, payloadId, event.description()));
                 }
                 for (var subscriptionId : bc.subscriptionIds() == null ? List.<String>of() : bc.subscriptionIds()) {
                     var subscription = repository.findById(subscriptionId, SubscriptionEntity.class).orElse(null);
@@ -7654,7 +7664,7 @@ public class GenerateCodeUseCase {
         for (var service : withEvents) {
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
                             io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
-                                    .asyncApi(inventory, service, models))),
+                                    .asyncApi(inventory, service, models, avroMessages))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
         // an OpenAPI document per service with REST use cases, and the Backstage entities (idp-catalog.md §4.3)
