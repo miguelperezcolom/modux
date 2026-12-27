@@ -52,6 +52,22 @@ class PortableReadinessTest {
     }
 
     @Test
+    void incompleteReferencesAndUnknownProfilesDoNotInterruptCheck() throws Exception {
+        var original = Files.readString(SAMPLE);
+        for (var incomplete : List.of(original.replace("[messages]", "[missing]"),
+                original.replace("inputModelId: person", "inputModelId: missing"),
+                original.replace("name: Greet\n", "name: ''\n"))) {
+            assertThat(check(incomplete)).singleElement().satisfies(f -> {
+                assertThat(f.ruleId()).isEqualTo("portable-unsupported");
+                assertThat(f.severity()).isEqualTo(LintSeverity.ERROR);
+            });
+        }
+        assertThat(check(original.replace("java-quarkus", "unknown-runtime"))).isEmpty();
+        assertThat(lint.lint()).anyMatch(f -> f.ruleId().equals("service-target")
+                && f.severity() == LintSeverity.ERROR && f.message().contains("unknown-runtime"));
+    }
+
+    @Test
     void authorizesOnlySupportedOperationsAndRejectsUnsupportedPlans() throws Exception {
         var original = Files.readString(SAMPLE);
         var scoped = original.replaceFirst("publicAccess: true",

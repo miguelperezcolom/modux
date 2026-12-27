@@ -47,6 +47,8 @@ uses generated scoped authorization.
   hook. Run the endpoint tests to verify the behavior.
 - `portable-unsupported` reports the first blocking reason from the generation
   planner for each rejected service. Resolve it and run Check again.
+- `portable-unresolved` indicates that Check could not build a plan. Review the
+  service references and other diagnostics before generating.
 
 ## Run the sample
 
