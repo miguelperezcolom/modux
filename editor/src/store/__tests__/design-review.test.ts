@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyReview, assignments, linkedCriteria, newAnalysis, reviewDesign, type Design } from '../design-review.js';
 import { ModelStore } from '../store.js';
+import { applyAll } from '../apply.js';
 
 function setup() {
   const store = ModelStore.from({ projects: [{ id: 'shop', name: 'Shop', packageName: 'org.example.shop' }] });
@@ -103,4 +104,14 @@ it('discards a partial review batch on failure and keeps the previous pending ed
   expect(await fs.exists('new.yaml')).toBe(false);
   await fs.stage(async target => { await target.write('new.yaml', 'complete'); });
   expect(await fs.read('new.yaml')).toBe('complete');
+});
+
+it('a removed last element leaves no difference between the preview and the catalog', () => {
+  const store = ModelStore.from({ projects: [{ id: 'p', name: 'P' }], roles: [{ id: 'r', name: 'R' }] } as never);
+  applyAll(store, [{ kind: 'remove-actor', id: 'r' }]);
+  const plan = newAnalysis(store, 'Sales', 'sell', 'R1 | Sell | sold');
+  // the host applies it to a copy first, and then to the live catalog
+  applyReview(ModelStore.from(structuredClone(store.toData())), plan);
+  applyReview(store, plan);
+  expect(store.all('functionalAnalyses')).toHaveLength(1);
 });

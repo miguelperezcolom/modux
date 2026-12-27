@@ -72,7 +72,7 @@ class Draft {
   constructor(source: ModelStore) {
     if (source.all('projects').length !== 1) throw Error('Open a catalog with exactly one project.');
     this.copy = ModelStore.from(structuredClone(source.toData()));
-    this.review = { revision: JSON.stringify(source.toData()), commands: [], lines: [] };
+    this.review = { revision: revisionOf(source), commands: [], lines: [] };
   }
   send(...commands: Command[]) {
     applyAll(this.copy, commands);
@@ -237,7 +237,12 @@ export function reviewDesign(store: ModelStore, design: Design) {
   return draft.review;
 }
 
+/** A live store keeps the empty list of a type whose last element was removed or undone; a copy does not. */
+function revisionOf(store: ModelStore) {
+  return JSON.stringify(ModelStore.from(store.toData()).toData());
+}
+
 export function applyReview(store: ModelStore, review: Review) {
-  if (JSON.stringify(store.toData()) !== review.revision) throw Error('The catalog changed. Preview the design again.');
+  if (revisionOf(store) !== review.revision) throw Error('The catalog changed. Preview the design again.');
   return applyAll(store, review.commands);
 }
