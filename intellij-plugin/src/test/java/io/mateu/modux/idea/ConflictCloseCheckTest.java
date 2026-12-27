@@ -24,6 +24,10 @@ public class ConflictCloseCheckTest extends BasePlatformTestCase {
         assertFalse(first.canSave());
         assertFalse(check.canCloseFile(file));
         assertTrue(check.canCloseFile(other));
+        // the project and the IDE ask here, and never file by file
+        var project = new com.intellij.openapi.extensions.ExtensionPointName<com.intellij.openapi.project.ProjectCloseHandler>("com.intellij.projectCloseHandler")
+                .findExtensionOrFail(ConflictCloseCheck.class);
+        assertFalse(project.canClose(getProject()));
         split.update(message);
         message.addProperty("conflict", false);
         first.update(message);
@@ -38,5 +42,6 @@ public class ConflictCloseCheckTest extends BasePlatformTestCase {
         assertFalse(first.update(message));
         assertFalse(first.canSave());
         assertTrue(check.canCloseFile(file));
+        assertTrue(project.canClose(getProject()));
     }
 }

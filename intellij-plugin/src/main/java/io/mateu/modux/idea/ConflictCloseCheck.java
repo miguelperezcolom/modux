@@ -5,6 +5,7 @@ import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.Disposable;
 import com.intellij.openapi.project.Project;
+import com.intellij.openapi.project.ProjectCloseHandler;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.intellij.openapi.vfs.VirtualFilePreCloseCheck;
 import org.jetbrains.annotations.NotNull;
@@ -12,20 +13,37 @@ import org.jetbrains.annotations.NotNull;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** The native close check is per file, while each split canvas has its own pending edits. */
-public final class ConflictCloseCheck implements VirtualFilePreCloseCheck {
+/**
+ * The native close check is per file, while each split canvas has its own pending edits.
+ * Closing the project or the IDE does not ask file by file: it asks {@link ProjectCloseHandler}.
+ */
+public final class ConflictCloseCheck implements VirtualFilePreCloseCheck, ProjectCloseHandler {
     private static final Set<Canvas> pending = ConcurrentHashMap.newKeySet();
 
     @Override public boolean canCloseFile(@NotNull VirtualFile file) {
         for (var canvas : pending) {
             if (canvas.file.equals(file) && !canvas.project.isDisposed()) {
-                NotificationGroupManager.getInstance().getNotificationGroup("Modux")
-                        .createNotification("Resolve the external changes in the Modux canvas before closing this tab.",
-                                NotificationType.WARNING).notify(canvas.project);
+                warn(canvas, "this tab");
                 return false;
             }
         }
         return true;
+    }
+
+    @Override public boolean canClose(@NotNull Project project) {
+        for (var canvas : pending) {
+            if (canvas.project.equals(project) && !project.isDisposed()) {
+                warn(canvas, "the project");
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static void warn(Canvas canvas, String closing) {
+        NotificationGroupManager.getInstance().getNotificationGroup("Modux")
+                .createNotification("Resolve the external changes in the Modux canvas of " + canvas.file.getName()
+                        + " before closing " + closing + ".", NotificationType.WARNING).notify(canvas.project);
     }
 
     static final class Canvas implements Disposable {

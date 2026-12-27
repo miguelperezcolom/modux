@@ -18,6 +18,7 @@
     <extensions defaultExtensionNs="com.intellij">
         <notificationGroup id="Modux" displayType="BALLOON"/>
         <virtualFilePreCloseCheck implementation="io.mateu.modux.idea.ConflictCloseCheck"/>
+        <projectCloseHandler implementation="io.mateu.modux.idea.ConflictCloseCheck"/>
         <fileEditorProvider implementation="io.mateu.modux.idea.ModuxFileEditorProvider"/>
     </extensions>
 
