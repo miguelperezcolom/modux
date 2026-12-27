@@ -21,7 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * (docs/specs/entradas-conciertos.md), exactly as the editor's commands wrote it:
  * an aggregate drawn into another context's read model is a projection fed by the aggregate's
  * state; a use case drawn to another service's use case is a REST call through a generated client;
- * a proxy in front of an API is a gateway route, cached when it says so. Generation only.
+ * a proxy in front of an API is a gateway route, cached when it says so. The polling test also runs the generated refresh on H2.
  */
 @SpringBootTest
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
@@ -273,6 +273,11 @@ class HighLevelPatternsTest {
         var compose = Files.readString(all.resolve("docker-compose.yml"));
         assertTrue(compose.contains("PASARELA_URL: ${PASARELA_URL:-http://host.docker.internal:9099}"),
                 "the partner answers outside the compose network: " + compose);
+    }
+
+    @Test
+    void an_interrupted_refresh_keeps_the_last_committed_projection(@org.junit.jupiter.api.io.TempDir Path tmp) throws Exception {
+        ProjectionRefreshCheck.run(tmp, file("MovimientosProjection.java", null).orElseThrow(), file("Payloads.java", "pagos").orElseThrow());
     }
 
     @Test

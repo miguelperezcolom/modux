@@ -175,6 +175,11 @@ class CrudPagesByConsumerTest {
         var out = generate(store.toString());
         assertTrue(read(out, "Outbox.java").contains("implements StreamOperations"), "every send goes through the outbox");
         assertTrue(read(out, "OutboxRelay.java").contains("skip locked"));
+        var monitor = read(out, "OutboxMonitor.java");
+        assertTrue(monitor.contains("select created_at from ") && monitor.contains("Outbox.TABLE") && monitor.contains("order by id limit 1"));
+        assertTrue(monitor.contains("modux.outbox.warn-after-seconds:60"));
+        assertTrue(monitor.contains("@Profile(\"!local\")"));
+        assertTrue(read(out, "OutboxRecoveryTest.java").contains("outbox_head_healthy previous=OVERDUE"));
         assertTrue(read(out, "V1__baseline.sql").contains("CREATE TABLE IF NOT EXISTS modux_outbox"));
         // the event is relayed as the caller it was stored for: its bus signature names them, not the relay
         assertTrue(read(out, "V1__baseline.sql").contains("sent_by"), "who it was sent on behalf of is stored");
@@ -183,6 +188,8 @@ class CrudPagesByConsumerTest {
         assertTrue(read(out, "AvisarUseCase.java").contains("@Transactional"), "state and event commit together");
 
         var without = generate(STORE.toString());
+        assertFalse(file(without, "OutboxMonitor.java").isPresent());
+        assertFalse(file(without, "OutboxRecoveryTest.java").isPresent());
         assertFalse(file(without, "Outbox.java").isPresent(), "the outbox is opt-in per service");
     }
 
