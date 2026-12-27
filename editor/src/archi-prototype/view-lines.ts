@@ -7,6 +7,7 @@
  * Directions follow ArchiMate where it has an opinion: what serves points at who it serves, so an
  * agent that uses an API is drawn from the API to the agent.
  */
+import { infrastructure } from './infrastructure.js';
 import type { ModuxCommand } from '../commands.js';
 import type { ModuxModel, UiMenuEntryRef } from '../model.js';
 import { language, t } from '../i18n/index.js';
@@ -65,8 +66,8 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   // --- events: who announces them, who reacts ---------------------------------------------------
   for (const e of [...(m.emissions ?? []), ...(m.useCaseEmissions ?? [])])
     line('emits', e.sourceId, e.domainEventId, 'triggering', { label: t('archi.edge.emits'), remove: { kind: 'remove-emission', sourceId: e.sourceId, targetId: e.domainEventId } });
-  const eventByName = new Map(m.boundedContexts.flatMap((bc) =>
-    [...(bc.domainEvents ?? []), ...(bc.applicationEvents ?? []), ...(bc.integrationEvents ?? [])].map((e) => [e.name, e.id] as const)));
+  const { eventByName, domainEvents, integrationEvents, links } = infrastructure(m);
+  for (const link of links) line(link.prefix, link.sourceId, link.targetId, link.kind);
   for (const f of m.flows ?? []) {
     const remove: ModuxCommand = { kind: 'remove-flow', id: f.id };
     line('flow', f.sourceId, f.targetId, 'flow', { label: f.triggerEvent || f.name, remove });
@@ -244,12 +245,12 @@ export function modelLines(m: ModuxModel): ModelLine[] {
   // --- data -------------------------------------------------------------------------------------
   const clear = (type: string, id: string, field = 'modelId'): ModuxCommand => ({ kind: 'set-element-field', type, id, path: [field], value: undefined });
   for (const a of m.aiAgents ?? []) line('agent-answer', a.id, a.outputModelId, 'access', { label: t('archi.edge.output'), remove: clear('aiAgents', a.id, 'outputModelId') });
+  for (const e of domainEvents) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
+  for (const e of integrationEvents) {
+    line('published-as', e.sourceDomainEventId, e.id, 'triggering', { label: t('archi.edge.publishedAs'), remove: clear('integrationEvents', e.id, 'sourceDomainEventId') });
+    line('carries', e.id, e.payloadModelId, 'access', { reads: true, remove: clear('integrationEvents', e.id, 'payloadModelId') });
+  }
   for (const bc of m.boundedContexts) {
-    for (const e of bc.domainEvents ?? []) line('carries', e.id, e.modelId, 'access', { reads: true, remove: clear('domainEvents', e.id) });
-    for (const e of bc.integrationEvents ?? []) {
-      line('published-as', e.sourceDomainEventId, e.id, 'triggering', { label: t('archi.edge.publishedAs'), remove: clear('integrationEvents', e.id, 'sourceDomainEventId') });
-      line('carries', e.id, e.payloadModelId, 'access', { reads: true, remove: clear('integrationEvents', e.id, 'payloadModelId') });
-    }
     // a query reads whatever has the shape of its rows: a read model, or the aggregate itself
     for (const q of bc.queryServices ?? []) for (const o of q.operations ?? []) {
       const set = (field: string): ModuxCommand => ({ kind: 'set-element-field', type: 'queryServices', id: q.id, path: ['operations', o.id, field], value: undefined });

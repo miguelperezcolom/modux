@@ -3,6 +3,7 @@
  * projection, with the node kind it is drawn as. Kept apart from the shell so it is testable
  * without a DOM.
  */
+import { infrastructure } from './infrastructure.js';
 import type { BoundedContextRef, ModuxModel, OperationRef, OperationStepRef } from '../model.js';
 
 /** A loose element's `elementType` → the node kind to draw it as. */
@@ -215,6 +216,7 @@ export function catalogEntries(m: ModuxModel): CatalogEntry[] {
   // a requirement is drawn as what it is in ArchiMate
   for (const r of m.requirements ?? []) put({ id: r.id, kind: 'am:Requirement', label: r.name || r.id, renameType: 'requirement' });
   for (const le of m.looseElements ?? []) put({ id: le.id, kind: LOOSE_KIND[le.elementType] ?? le.elementType, label: le.name || le.id, renameType: le.elementType, loose: true });
+  for (const node of infrastructure(m).nodes) put(node);
   const entries = [...byId.values()];
   catalogCache.set(m, entries);
   return entries;
