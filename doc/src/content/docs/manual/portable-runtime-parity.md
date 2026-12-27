@@ -9,8 +9,7 @@ JSON values and generated OpenAPI contract. **Parity applies only to the behavio
 exercised by those tests.** Spring Boot remains the default for the wider Modux model.
 
 :::caution[Experimental profiles]
-These profiles are experimental and can change between releases. They are newer than
-modux 0.7.0, so install the generator and the plugin from a checkout to try them.
+These profiles are experimental and can change between releases. They need modux 0.8.0 or later.
 The evidence below comes from a combined local run.
 :::
 

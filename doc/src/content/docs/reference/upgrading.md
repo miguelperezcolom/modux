@@ -6,7 +6,33 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
-## Next version
+## 0.8.0
+
+Back up your databases, change the plugin version to `0.8.0`, regenerate and review the diff before you
+redeploy. The first group can stop a generation, a build or a start that worked before.
+
+### May need a change from you
+
+- **A condition Modux cannot translate stops the generation.** A guard or an invariant it did not understand
+  used to be left out of the code, so the rule was not enforced. Rewrite it as a comparison, or move it to a custom step.
+- **An input with `systemValue` is no longer taken from the caller.** The service fills it (the signed-in
+  person, for example), and whatever a request sends for it is ignored. Before, a caller could say they were someone else.
+- **Required fields are enforced when an aggregate changes**, null and blank included. Check callers and stored
+  rows that leave one empty.
+- **An event history must start at one and have no gaps.** Imported histories that start at zero, or miss
+  events, are refused when they are read. Review them before you deploy.
+- **A human task with a deadline expires.** A task assigned to a role with only a deadline used to stay open.
+  Remove the deadline if it should.
+- **An agent in a workflow needs a bounded answer.** Decisions without a limit, model types the contract does
+  not support and agent steps that run several times are refused by the check.
+- **The generated assistant is called `modux-assistant` in Baton**, not `assistant`, so that it never replaces one
+  of yours. Update what refers to it by name.
+- **A cron expression of five fields is a validation error.** Spring needs six, and the service did not start.
+- **A projection fed from outside refuses an incomplete answer** (rows without an id, repeated ids, a partial
+  page) and keeps the last complete copy.
+
+### What else changes
+
 
 - **The menu goes where the app says.** `appVariant` of an app (`MENU_ON_LEFT`, `MENU_ON_TOP`, `TABS`,
   `HAMBURGUER_MENU`) was accepted and ignored; now it is used. If a model of yours has one, its menu moves.
