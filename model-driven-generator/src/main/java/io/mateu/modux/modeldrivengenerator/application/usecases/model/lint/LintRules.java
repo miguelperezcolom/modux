@@ -278,6 +278,13 @@ public final class LintRules {
                 var hasIdp = m.uiAdapters().stream().anyMatch(a -> mine.test(a.projectId())
                         && a.identityProviderId() != null && !a.identityProviderId().isBlank());
                 if (hasServices && !hasRoles && !hasIdp) {
+                    var protectedIds = m.useCases().stream()
+                            .filter(u -> u.exposedAsRest() && !u.publicAccess() && u.allowedScopes() != null
+                                    && u.allowedScopes().stream().anyMatch(s -> s != null && s.startsWith("modux-access:")))
+                            .map(u -> u.id()).collect(java.util.stream.Collectors.toSet());
+                    boolean scoped = m.boundedContexts().stream().anyMatch(b -> mine.test(b.projectId())
+                            && b.useCaseIds() != null && b.useCaseIds().stream().anyMatch(protectedIds::contains));
+                    if (scoped) continue;
                     findings.add(new LintFinding(id(), LintSeverity.WARNING, "Project", pid, project.name(),
                             "No authorization declared: every endpoint is public. Declare roles or an identity"
                                     + " provider to require a signed-in caller."));
@@ -543,14 +550,16 @@ public final class LintRules {
         }
     }
 
-    /** A workflow step's event must start a task somewhere: a use case, for now. */
+    /** Human tasks wait for a person. Automatic actions need a use case. */
     static class WorkflowStepTarget implements LintRule {
         public String id() { return "workflow-step-target"; }
-        public String description() { return "Every workflow step should start a use case"; }
+        public String description() { return "Automatic workflow actions should start a use case"; }
         public List<LintFinding> apply(ModelSnapshot m) {
             var findings = new ArrayList<LintFinding>();
             for (var workflow : m.workflows()) {
                 for (var step : workflow.steps()) {
+                    // The repository normalizes legacy role/form steps to USER_TASK before linting.
+                    if ("USER_TASK".equals(step.type())) continue;
                     if (step.targetUseCaseId() == null || step.targetUseCaseId().isBlank()) {
                         findings.add(new LintFinding(id(), LintSeverity.WARNING, "Workflow",
                                 workflow.id(), workflow.name(),

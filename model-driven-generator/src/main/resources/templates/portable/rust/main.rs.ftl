@@ -35,7 +35,7 @@ mod hook_${operation.name};
 #[allow(non_snake_case)]
 async fn post_${operation.name}(
     body: Result<Json<Map<String, Value>>, JsonRejection>,
-) -> Result<Json<${operation.name}Response>, StatusCode> {
+) -> Result<<#if operation.custom>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
     let Json(fields) = body.map_err(|_| StatusCode::BAD_REQUEST)?;
     let request: ${operation.name}Request = serde_json::from_value(Value::Object(fields))
         .map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -47,7 +47,14 @@ async fn post_${operation.name}(
 </#if>
 </#list>
 <#if operation.custom>
-    hook_${operation.name}::handle(request).map(Json).ok_or(StatusCode::NOT_IMPLEMENTED)
+    use axum::response::IntoResponse;
+    // The response struct guarantees an exact shape and non-null scalar types.
+    match std::panic::catch_unwind(|| hook_${operation.name}::handle(request)) {
+        Ok(Some(response)) => Ok(Json(response).into_response()),
+        Ok(None) => Err(StatusCode::NOT_IMPLEMENTED),
+        Err(_) => Ok((StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"detail": "Invalid custom response"}))).into_response()),
+    }
 <#else>
     Ok(Json(${operation.name}Response {
 <#list operation.bindings as binding>

@@ -71,6 +71,20 @@ export class ModuxWorkshop extends LitElement {
     this.set(['notes'], next);
   }
 
+  private review(id: string) {
+    const uc = this.store.get('useCases', id);
+    if (!uc) return nothing;
+    const gaps = [];
+    if (!this.store.findByListMember('boundedContexts', 'useCaseIds', id)) gaps.push(t('archi.sketch.noOwner'));
+    if (!Array.isArray(uc.steps) || !uc.steps.length) gaps.push(t('archi.sketch.noSteps'));
+    if (!Array.isArray(uc.scenarios) || !uc.scenarios.length) gaps.push(t('archi.sketch.noScenarios'));
+    return html`<small>${gaps.join(' · ')}</small>
+      <button data-review-command @click=${() => {
+        this.tell('sketch-review', id);
+        this.tell('workshop-closed');
+      }}>${t('archi.sketch.review')}</button>`;
+  }
+
   private note(n: SketchNote, i: number, notes: SketchNote[], element: { name: string; type: string } | undefined) {
     // as it was written, unless the element has been given another name
     const name = element && key(element.name) !== key(n.text) ? element.name : n.text, on = this.chosen.has(n.id);
@@ -87,6 +101,7 @@ export class ModuxWorkshop extends LitElement {
       ${element ? html`<button class="name" title=${n.text} @click=${() => this.tell('sketch-element-chosen', n.elementId)}>${name}</button>`
         : html`<textarea aria-label=${t('archi.sketch.text', { name })} .value=${n.text} @keydown=${(e: KeyboardEvent) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); target(e).blur(); } }}
             @change=${(e: Event) => { const text = target(e).value.trim(); if (text) this.set(['notes', n.id, 'text'], text); else target(e).value = n.text; }}></textarea>`}
+      ${element?.type === 'useCases' && n.elementId ? this.review(n.elementId) : nothing}
       ${!element && n.kind === 'HOTSPOT' ? html`<div class="foot">
         <button @click=${() => this.convert([n], 'requirements')}>${t('archi.sketch.toRequirement')}</button>
         <button @click=${() => this.convert([n], 'decisions')}>${t('archi.sketch.toDecision')}</button></div>` : nothing}

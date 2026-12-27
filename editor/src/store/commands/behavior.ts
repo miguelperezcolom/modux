@@ -9,6 +9,7 @@
  */
 
 import { nested, type Element, type ModelStore } from '../store.js';
+import { setUseCaseAccess } from '../use-case-access.js';
 import { OPERATION_OWNERS } from './operation-steps.js';
 import { CommandError, type Handler } from '../spec.js';
 import { t, type MessageKey } from '../../i18n/index.js';
@@ -312,6 +313,8 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
     const rest = steps.filter((s) => s !== moved), after = rest.findIndex((s) => s.id === command.afterId);
     if (moved && after >= 0) store.patch('useCases', useCase.id, { steps: [...rest.slice(0, after + 1), moved, ...rest.slice(after + 1)] });
   },
+
+  'set-use-case-access': setUseCaseAccess,
 
   /** The use case's contract: what it takes, what it returns, whether it answers over REST. */
   'set-use-case-contract': (store, command) => {

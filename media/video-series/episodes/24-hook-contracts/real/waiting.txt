@@ -1,0 +1,2 @@
+{"detail":"Implementation pending"}
+HTTP 501

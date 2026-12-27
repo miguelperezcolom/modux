@@ -35,8 +35,8 @@ final class JavaTidy {
 
     private static final Pattern IMPORT = Pattern.compile("(?m)^import\\s+(?:static\\s+)?[\\w.]+?\\.(\\w+|\\*)\\s*;[ \\t]*\\R");
 
-    /** Text between quotes, which names nothing. */
-    private static final Pattern TEXT = Pattern.compile("(?s:\"\"\".*?\"\"\")|'(?:\\\\.|[^'\\\\])'|\"(?:\\\\.|[^\"\\\\\\n])*\"");
+    /** Text between quotes, which names nothing. The possessive loop does not recurse: a long text would overflow the stack. */
+    private static final Pattern TEXT = Pattern.compile("(?s:\"\"\".*?\"\"\")|'(?:\\\\.|[^'\\\\])'|\"(?:\\\\.|[^\"\\\\\\n])*+\"");
 
     private JavaTidy() {
     }
