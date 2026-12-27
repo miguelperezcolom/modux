@@ -117,6 +117,11 @@ test('inspect, request and approve a retry in the temporary sandbox', { timeout:
   await click('Request retry');
   await click('Confirm retry');
   await page.locator('#feedback').filter({ hasText: 'requested' }).waitFor();
+  // A queued retry must not hide an emergency pause.
+  await nav('Topology');
+  await click('booking-pms');
+  await click('Request pause');
+  await click('Cancel');
   await nav('Approvals');
   await click('retry');
   assert.equal(await page.locator('dialog [data-do="approve"]').count(), 0);

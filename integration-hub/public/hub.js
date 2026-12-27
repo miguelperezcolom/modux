@@ -297,7 +297,7 @@ function controls(type, id, integration) {
     (a) =>
       ['requested', 'approved', 'running'].includes(a.status) &&
       a.integrationId === integration.id &&
-      (a.resourceId === id || type !== 'retry' || a.type !== 'retry'),
+      (a.type === 'pause' || a.type === 'resume' || (type === 'retry' && a.resourceId === id)),
   );
   return queued
     ? link('action', 'View queued ' + queued.type, queued.id)
