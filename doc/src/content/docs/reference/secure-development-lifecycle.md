@@ -34,6 +34,7 @@ mapped to OWASP ASVS and the API Security Top 10, is [Security of generated appl
 | Maven plugin | A malicious model makes the build write outside the project | Tampering | **Closed.** Every generated path is normalised and must stay under the output folder; names and ids with path separators, `..` or control characters are a lint ERROR (`unsafe-name`) and the model is not generated |
 | Supply chain | A compromised dependency or action | Dependabot updates and alerts, dependency review on pull requests, CodeQL, actions pinned by SHA, OpenSSF Scorecard | — |
 | Supply chain | A tampered release artifact | Built only by the release workflow, which GPG-signs the Maven artifacts, records SLSA build provenance and attaches a CycloneDX SBOM | Since 0.7.0, the first release built this way; 0.6.8 and earlier predate it |
+| Integration Hub console identity | Unverified identity, workspace changes or self-approval | OIDC is off by default. When enabled it requires a signed ID token, a unique configured subject, an encrypted bound session and a distinct reviewer. See the [SSO configuration and STRIDE review](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/identity.md#threat-model). | Operators control MFA, callback TLS, access provisioning, key rotation and session expiry. |
 | Integration Hub | Cross-tenant observations, unintended replay, metadata exposure and unbounded growth | Scoped principals, strict event fields, two-person approval, expiring leases, audited decisions, bounded HTTP bodies and generated sender queues. See the [Hub threat model](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/README.md#threat-model). | Operators must provide identity provisioning, TLS, encrypted storage, rate limits, retention and target idempotency. |
 
 ## Implementation
@@ -109,7 +110,7 @@ mapped separately to OWASP ASVS and the API Security Top 10 in
 | **PW.6** Build configuration | Builds only by the release workflow | Planned: compiler and bug-pattern gates |
 | **PW.7** Code review and analysis | CodeQL on every pull request | Partial |
 | **PW.8** Testing | Unit and end-to-end tests; ZAP baseline against the generator server; a first security review (December 2026) | Partial: an adversarial suite of hostile models and fuzzing of the model loader and importers are planned |
-| **PW.9** Secure defaults | The generator server binds to loopback and requires a session token | Partial: the defaults of generated applications are under review ([status](/reference/generated-app-security/)) |
+| **PW.9** Secure defaults | The generator server binds to loopback and requires a session token. [Hub SSO](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/identity.md) requires explicit configuration. | Partial: the defaults of generated applications are under review ([status](/reference/generated-app-security/)) |
 | **RV.1** Find vulnerabilities | Private vulnerability reporting; Dependabot; CodeQL; the security review | Done |
 | **RV.2** Fix and disclose | Targets in `SECURITY.md`; private fixes, then advisories ([Security](/reference/security/#how-a-vulnerability-is-handled)) | Partial: written down, and not yet exercised |
 | **RV.3** Root causes | A regression test per fix | Partial: the variant search is not yet recorded per fix |

@@ -18,7 +18,19 @@ function singleCookie(req, name) {
   return values.length === 1 ? values[0].slice(name.length + 1) : undefined;
 }
 
-export function createIdentity(config, env, subjects, transport = fetch) {
+// Only log fixed categories. Provider messages may embed credentials, claims or callback URLs.
+class ProviderKeysUnavailable extends Error {}
+function failureReason(error, stage) {
+  if (error instanceof ProviderKeysUnavailable || error?.cause instanceof ProviderKeysUnavailable)
+    return 'provider_keys';
+  if (error?.code === 'OAUTH_JWT_TIMESTAMP_CHECK_FAILED') return 'token_time';
+  if (error?.code === 'OAUTH_KEY_SELECTION_FAILED') return 'provider_keys';
+  if (error?.code === 'OAUTH_TIMEOUT') return 'provider_timeout';
+  if (error instanceof oidc.ResponseBodyError && error.error === 'invalid_client') return 'client_auth';
+  return stage;
+}
+
+export function createIdentity(config, env, subjects, transport = fetch, report = console.warn) {
   fields(config, ['issuer', 'authorization_endpoint', 'token_endpoint', 'jwks_uri', 'clientId', 'origin']);
   const { issuer, clientId, origin, ...endpoints } = config;
   for (const raw of [issuer, origin, ...Object.values(endpoints)]) {
@@ -42,7 +54,17 @@ export function createIdentity(config, env, subjects, transport = fetch) {
     { id_token_signed_response_alg: 'RS256' },
     oidc.ClientSecretBasic(secret),
   );
-  client[oidc.customFetch] = transport;
+  client[oidc.customFetch] = async (url, init) => {
+    if (url !== endpoints.jwks_uri) return transport(url, init);
+    try {
+      const response = await transport(url, init);
+      if (response.ok) return response;
+      await response.body?.cancel();
+    } catch {
+      // Report only the category below.
+    }
+    throw new ProviderKeysUnavailable();
+  };
   client.timeout = 5;
   oidc.enableNonRepudiationChecks(client);
   const redirect_uri = origin + '/auth/callback';
@@ -116,9 +138,11 @@ export function createIdentity(config, env, subjects, transport = fetch) {
     }
     check(req.url.startsWith('/auth/callback?'), 404, 'Not found');
     const clear = cookie(loginCookie, '', 0);
+    let stage = 'login_cookie';
     try {
       const login = await unseal(req, loginCookie);
       check(login);
+      stage = 'authorization';
       const result = await oidc.authorizationCodeGrant(client, new URL(origin + req.url), {
         expectedState: login.state,
         expectedNonce: login.nonce,
@@ -128,12 +152,18 @@ export function createIdentity(config, env, subjects, transport = fetch) {
       const claims = result.claims();
       const principal = subjects.get(claims.sub);
       const timestamp = now();
-      check(principal && claims.iss === issuer && claims.aud === clientId);
+      stage = 'token_claims';
+      const audiences = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+      check(claims.iss === issuer && audiences.length === 1 && audiences[0] === clientId);
       check(claims.azp === undefined || claims.azp === clientId);
+      stage = 'token_time';
       check(
         Number.isSafeInteger(claims.iat) && claims.iat <= timestamp + 30 && claims.iat >= timestamp - 300,
       );
       check(Number.isSafeInteger(claims.exp) && claims.exp > timestamp && claims.exp > claims.iat);
+      stage = 'assignment';
+      check(principal);
+      stage = 'session';
       const expires = Math.min(timestamp + 900, claims.exp);
       const value = await seal(
         sessionCookie,
@@ -146,7 +176,8 @@ export function createIdentity(config, env, subjects, transport = fetch) {
         expires,
       );
       return redirect('/', [clear, cookie(sessionCookie, value, expires - timestamp)]);
-    } catch {
+    } catch (error) {
+      report('Hub sign-in failed: ' + failureReason(error, stage));
       // Avoid reflecting codes, provider errors or token values. Remove callback parameters immediately.
       return redirect('/#sign-in-failed', [clear]);
     }
@@ -156,7 +187,11 @@ export function createIdentity(config, env, subjects, transport = fetch) {
     handle,
     async session(req) {
       const active = await current(req);
-      return { sso: true, binding: active?.binding, expires: active?.expires };
+      return {
+        sso: true,
+        binding: active?.binding,
+        ttlSeconds: active ? Math.max(0, active.expires - now()) : undefined,
+      };
     },
   };
 }

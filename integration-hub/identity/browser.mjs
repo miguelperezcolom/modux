@@ -57,6 +57,11 @@ test(
       }),
     );
     const click = (name) => page.getByRole('button', { name, exact: true }).click();
+    // Session time comes from the server even when this device is an hour ahead.
+    await page.addInitScript(() => {
+      const clock = Date.now;
+      Date.now = () => clock() + 3600000;
+    });
     await page.goto(publicOrigin);
     await click('Sign in with SSO');
     await page.locator('.metrics').waitFor();
@@ -72,7 +77,9 @@ test(
     ]);
     await page.reload();
     await page.getByRole('button', { name: 'Sign in with SSO' }).waitFor();
-    assert.equal(await page.locator('#token').isVisible(), false);
+    for (const selector of ['#token', 'label[for="token"]', '#tokenHint', '#connect'])
+      assert.equal(await page.locator(selector).isVisible(), false);
+    assert.equal(await page.locator('#ssoHint').isVisible(), true);
     assert.equal(await page.locator('#console').isVisible(), false);
   },
 );

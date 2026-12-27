@@ -28,6 +28,8 @@ export async function fixture(t) {
   const hub = openHub(':memory:');
   t.after(() => hub.close());
   const codes = new Map();
+  const diagnostics = [];
+  const simulation = {};
 
   function authorize(url, payload = {}) {
     const params = new URL(url).searchParams;
@@ -41,8 +43,14 @@ export async function fixture(t) {
   }
 
   async function transport(url, init) {
+    if (url === config.jwks_uri && simulation.noKeys) return new Response(null, { status: 503 });
     if (url === config.jwks_uri) return Response.json({ keys: [jwk] });
     if (url !== config.token_endpoint) throw new Error('Unexpected endpoint');
+    if (simulation.invalidClient)
+      return Response.json(
+        { error: 'invalid_client', error_description: 'private diagnostic' },
+        { status: 400 },
+      );
     const body = new URLSearchParams(init.body);
     const code = body.get('code');
     const grant = codes.get(code);
@@ -66,7 +74,7 @@ export async function fixture(t) {
       ...grant.payload,
     })
       .setProtectedHeader({ alg: 'RS256', kid: 'one' })
-      .sign(keys.privateKey);
+      .sign(simulation.signingKey || keys.privateKey);
     return Response.json({ token_type: 'Bearer', access_token: random(), id_token });
   }
 
@@ -90,8 +98,10 @@ export async function fixture(t) {
       (x) => x,
       issuer,
     );
-    users.oidc = createIdentity({ ...config, origin: publicOrigin }, env, users.subjects, transport);
+    users.oidc = createIdentity({ ...config, origin: publicOrigin }, env, users.subjects, transport, (msg) =>
+      diagnostics.push(msg),
+    );
     return server(hub, users);
   }
-  return { authorize, replica, env };
+  return { authorize, replica, env, diagnostics, simulation };
 }

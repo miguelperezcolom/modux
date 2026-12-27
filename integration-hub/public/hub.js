@@ -729,13 +729,10 @@ async function initialize() {
       $('loginError').textContent = 'Sign-in failed. Check your workspace access or try again.';
     } else if (info.binding) {
       binding = info.binding;
-      expiry = setTimeout(
-        () => {
-          disconnect();
-          $('loginError').textContent = 'Session expired. Sign in again.';
-        },
-        info.expires * 1000 - Date.now(),
-      );
+      expiry = setTimeout(() => {
+        disconnect();
+        $('loginError').textContent = 'Session expired. Sign in again.';
+      }, info.ttlSeconds * 1000);
       await refresh(true);
     }
   } catch {

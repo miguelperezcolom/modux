@@ -9,11 +9,12 @@ configuration and the demo keep their token-based login.
 1. Serve the Hub on a dedicated HTTPS origin through a trusted reverse proxy. Forward the original
    `Origin` header and preserve cookies and `X-Hub-Session`. Keep the Hub listener private. Disable
    cross-origin access, response caching, and logging of query strings, cookies, authorization and
-   session headers at every hop. Keep the provider's MFA and unique-person enrollment policies enabled.
+   session headers at every hop. Rate-limit sign-in and callback requests at the edge. Keep the provider's MFA and unique-person enrollment policies enabled.
 2. Register a confidential web client with the provider. Select code flow, PKCE S256, client secret
    basic authentication, RS256 ID tokens and the single exact redirect URI
    `https://hub.example.org/auth/callback`. Use the default query response mode. The Hub requests
-   only `openid`. Copy the issuer and three HTTPS endpoints from trusted provider metadata.
+   only `openid`. Choose an ID token lifetime that fits the review window and the organization's
+   access policy. A five-minute token means signing in again after at most five minutes. Copy the issuer and three HTTPS endpoints from trusted provider metadata.
 3. From `integration-hub/` run `npm ci --prefix identity --ignore-scripts` using Node 22.23.4 or newer.
    Configure `HUB_CONFIG` with the absolute path to the deployment JSON. Example with two distinct
    humans and a managed route follows.
@@ -80,6 +81,32 @@ configuration and the demo keep their token-based login.
 - If the provider is unavailable, new logins fail. Existing Hub sessions continue until their
   expiry. A provider-only disablement may therefore take up to 15 minutes to take effect.
   No sticky sessions are required for sign-in. Multiple replicas still require shared Hub storage.
+
+## Diagnose sign-in failures
+
+The browser always shows a generic error. The server logs a fixed category after `Hub sign-in failed`.
+Check client registration and credentials for `client_auth`, key availability for `provider_keys`,
+provider responsiveness for `provider_timeout`, clock synchronization and token lifetime for
+`token_time`, and the local subject mapping for `assignment`. For `login_cookie` or `session`, check
+the public origin, browser cookie policy and key consistency across replicas. For `authorization`
+or `token_claims`, check the flow and the issuer's own logs. Do not copy tokens or authorization
+codes into incident tickets.
+
+## Threat model
+
+The browser calls the Hub through the deployment proxy. The Hub trusts a single configured issuer,
+an operator-controlled subject list and the cookie key shared by its replicas. Identity, decisions
+and session confidentiality are protected at the HTTP layer with either storage backend.
+Without explicit `oidc` configuration, the sign-in routes are disabled.
+
+| STRIDE | Exposure | Controls and tests | Operator responsibility |
+|---|---|---|---|
+| Spoofing | Incorrect user identity | Signature, issuer, audience, freshness and nonce checks in `identity/oidc.mjs`. The identity suite checks unrelated signing keys and invalid claims. | Require MFA and unique accounts. |
+| Tampering | Changed callback or action context | PKCE, state, authenticated cookies, session header and exact write origin. Tests cover callback state, missing cookies, session binding and origin. | Preserve headers and HTTPS. |
+| Repudiation | Lost attribution after role changes | The stable actor appears in the action and audit history. The role-change test checks actor continuity. | Retain protected audit evidence and reconcile identity migrations. |
+| Information disclosure | Sensitive login data in the UI or logs | The callback redirects to a clean URL and logs fixed categories only. Chrome verifies HTTP-only cookies. The diagnostic test checks exact messages. | Redact proxy logs and protect secrets. |
+| Denial of service | Sign-in depends on an external issuer | Five-second provider request timeout. The callback suite simulates unavailable keys. | Rate-limit traffic and monitor provider failures. |
+| Elevation of privilege | Extra roles, tenant changes, or self-approval | The local assignment is checked on every call. Tests cover duplicate subjects, restricted roles, independent decisions and role replacement across replicas. | Keep assignments consistent across replicas. |
 
 ## Verify
 
