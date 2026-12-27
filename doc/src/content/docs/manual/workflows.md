@@ -45,7 +45,7 @@ of calling a use case. Human steps carry the whole vocabulary of people-work:
 | Field | Description |
 |---|---|
 | `roleId` | The actor whose worklist receives the task (this is what makes the step human) |
-| `deadline` | ISO-8601 duration bound, e.g. `PT48H` |
+| `deadline` | ISO-8601 duration such as `PT48H`, or a process date such as `${reviewBy}` for a hard deadline |
 | `escalationRoleId` | Who the task escalates to when the deadline passes |
 | `formPageId` | **The form**: the declared [page](/manual/pages/) the forms engine renders when the task is worked |
 
@@ -231,10 +231,42 @@ field empty) becomes the 404 — «not there».
 A human step (a `roleId`) becomes a **USER_TASK**:
 
 - `assignment.candidateGroups` is its role: the task lands on the worklist of everyone with it;
-- with a `deadline` and an `escalationRoleId`, it is offered to that role too once the
-  deadline passes;
 - its `formPageId` is the form: the page's model, as an EventConductor form — what the
   person submits becomes process variables, named as the fields.
+
+Choose what happens when the person has not responded by the deadline.
+
+- **Close the task.** Set `deadline` to a duration such as `PT4H` or to a date
+  from process data such as `${reviewBy}`. The engine times out the task and
+  follows `timeoutStepId`. Without a timeout branch the timeout fails the process.
+- **Keep the task open.** Set a duration and an `escalationRoleId`. Once the
+  duration elapses, the original and escalation roles can both work on the task.
+
+For example, the following review expires after four hours. Only a completed
+review unlocks `record`. The engine routes a timeout to `expire`.
+
+```yaml
+steps:
+  - id: review
+    name: Review request
+    roleId: reviewer
+    formPageId: decision
+    deadline: PT4H
+    timeoutStepId: expire
+  - id: record
+    name: Record decision
+    targetUseCaseId: record-decision
+    dependsOnStepIds: [review]
+  - id: expire
+    name: Expire request
+    targetUseCaseId: expire-request
+```
+
+Generation rejects a human task that combines `timeoutStepId` and
+`escalationRoleId`, a timeout branch without a deadline, or reassignment
+without a role and duration. **When upgrading**, review existing role-based
+tasks that declare only a deadline. Earlier generators silently omitted that
+limit from the mounted definition. Remove the deadline for an open-ended task.
 
 The system then also runs EventConductor's **forms app** (`formularios`, image
 `forms-standalone-app`, `EC_FORMS_IMAGE`), with the forms generated into `procesos/forms`. It

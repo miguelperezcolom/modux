@@ -1,6 +1,7 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.coherence.FlowContextMapCoherenceService;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.coherence.FlowContextMapFinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.interaction.shared.InteractionBackingResolver;
 import io.mateu.modux.modeldrivengenerator.application.usecases.interaction.shared.InteractionCatalog;
@@ -44,8 +45,26 @@ public final class LintRules {
         return List.copyOf(rules);
     }
 
+    static final class UnsupportedTarget implements LintRule {
+        public String id() { return "service-target"; }
+        public String description() { return "Every service needs a supported generation target."; }
+
+        public List<LintFinding> apply(ModelSnapshot model) {
+            var findings = new ArrayList<LintFinding>();
+            for (var service : model.services()) {
+                var target = ServiceTarget.of(service);
+                if (target.status() != ServiceTarget.Status.SUPPORTED) {
+                    findings.add(new LintFinding(id(), LintSeverity.ERROR, "ServiceEntity", service.id(),
+                            service.name(), target.problem()));
+                }
+            }
+            return findings;
+        }
+    }
+
     private static List<LintRule> catalog() {
         return List.of(
+                new UnsupportedTarget(),
                 new NoAuthorizationDeclared(),
                 new FlowContextRelation(),
                 new SubscriptionIdempotency(),

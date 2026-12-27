@@ -133,6 +133,28 @@ class WorkflowGenerationTest {
                 .isEqualTo("reservas/reservas/src/main/resources/workflows/Checkin.workflow.json");
     }
 
+    @Test
+    void theMountedHumanTaskHasAWorkingTimeoutRoute(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        var model = model(tmp, output.toString());
+        var workflow = model.resolve("workflows/wf-checkin.yaml");
+        Files.writeString(workflow, Files.readString(workflow)
+                .replace("    roleId: act-recep", "    roleId: act-recep\n    deadline: PT4H\n    timeoutStepId: expire")
+                + "  - id: expire\n    name: Expire\n    targetUseCaseId: uc-cobrar\n");
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("booking", output.toString(), null, false));
+
+        var definition = new ObjectMapper().readTree(output.resolve("procesos/workflows/Checkin.workflow.json").toFile());
+        var task = definition.at("/steps/1");
+        assertThat(task.path("type").asText()).isEqualTo("USER_TASK");
+        assertThat(task.at("/assignment/candidateGroups/0").asText()).isEqualTo("Recepcion");
+        assertThat(task.path("timeout").asText()).isEqualTo("PT4H");
+        assertThat(task.path("onTimeoutStepId").asText()).isEqualTo("expire");
+        assertThat(task.has("escalation")).isFalse();
+        assertThat(definition.at("/steps/2/preconditionStepIds/0").asText()).isEqualTo("s-revisar");
+        assertThat(definition.at("/steps/3/preconditions/0/expression").asText()).isEqualTo("false");
+    }
+
     /**
      * The workflows RUN: on EventConductor's orchestrator, as is, with the generated definitions and
      * configuration mounted; it reaches the use cases over REST as the system identity.

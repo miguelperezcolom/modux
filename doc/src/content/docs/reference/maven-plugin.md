@@ -63,6 +63,21 @@ Errors stop the build; warnings are printed and the build goes on.
 | `reportOnly` | `modux.validateOnly` | `false` | Report the problems without failing the build |
 | `reportFile` | `modux.report` | — | A file to leave every finding in, as JSON: what **Check** shows in the editor |
 
+## Goal: `targets`
+
+Inspect the project's [service targets](/manual/services/#generation-target) without generating the application.
+The goal uses the same service selection as generation, including the implicit service. It accepts
+`modux.modelPath` and `modux.projectId`. To keep a JSON report, run
+
+```bash
+mvn modux:targets -Dmodux.targets.report=target/modux-targets.json
+```
+
+The report contains `projectId` and a `targets` array. Each entry gives `serviceId`, `moduleIds`,
+`profile`, `defaulted` and `status` (`SUPPORTED`, `UNAVAILABLE` or `UNKNOWN`).
+Inspection succeeds even for unsupported profiles so you can inventory a planned migration.
+Run `mvn modux:validate` to enforce support and check model references.
+
 ## Goal: `generate`
 
 **Default phase:** `generate-sources`
@@ -81,7 +96,7 @@ facts the model carries; the parameters only override them.
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | Where the generated code goes |
 | `packageName` | `modux.packageName` | the project's `packageName` | Root Java package |
 | `sourceOnly` | `modux.sourceOnly` | `false` | Skip the DevOps/IaC artifacts; Maven projects and Java sources only |
-| `skipChecks` | `modux.skipChecks` | `false` | Generate even when the model has errors |
+| `skipChecks` | `modux.skipChecks` | `false` | Skip lint errors. Generation still requires supported service targets and valid file names. |
 
 ```bash
 mvn modux:validate    # check the model
