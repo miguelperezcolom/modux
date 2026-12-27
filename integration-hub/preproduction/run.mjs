@@ -4,7 +4,7 @@ import { spawn, execFileSync } from 'node:child_process';
 import { once } from 'node:events';
 import { readFileSync, writeFileSync, existsSync, chmodSync } from 'node:fs';
 import { createServer } from 'node:https';
-import { request } from 'node:http';
+import { Agent, request } from 'node:http';
 import * as net from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import { realm, people, code, config, random } from './realm.mjs';
@@ -46,11 +46,15 @@ async function listen(app) {
   return app.address().port;
 }
 async function edge(port) {
+  // Bound idle and in-flight upstream sockets to this proxy's lifetime.
+  const agent = new Agent({ keepAlive: true, timeout: 15000 });
+  cleanup.push(() => agent.destroy());
   return listen(
     createServer(tls, (req, res) => {
       const target = request(
         {
           host: '127.0.0.1',
+          agent,
           port: port(),
           method: req.method,
           path: req.url,
