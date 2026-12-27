@@ -20,6 +20,7 @@ import './deployment-panel.js';
 import './agent-review-panel.js';
 import './all-fields.js';
 import './walkthrough-panel.js';
+import './workflow-trace-panel.js';
 import { walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
@@ -2075,6 +2076,8 @@ export class ArchiShell extends LitElement {
             @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
         ${flow && this.store ? html`<modux-walkthrough .story=${walkthrough(flow, this.store)}
           .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
+        ${entry.kind === 'workflow' && flow && this.store ? html`
+          <modux-workflow-trace .flow=${flow} .store=${this.store}></modux-workflow-trace>` : nothing}
         ${specificProps(this.propsHost(), entry.kind, entry.id)}
         ${entry.kind === 'person' ? html`<label>${t('archi.actor.login')}</label>
           <label class="check"><input type="checkbox" data-anonymous .checked=${this.model?.actors?.find((a) => a.id === entry.id)?.anonymous === true} @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'roles', id: entry.id, path: ['anonymous'], value: (e.target as HTMLInputElement).checked ? true : undefined })} /> ${t('archi.actor.anonymous')}</label>` : nothing}
