@@ -54,6 +54,7 @@ until [ "$(docker exec -u postgres "$primary" psql -Atc "SELECT count(*) FROM pg
   sleep 1
 done
 standby_port=$(port "$standby")
+STANDBY_PORT=$standby_port node route.mjs
 PGPORT=$standby_port node --input-type=module <<'JS'
 import assert from 'node:assert/strict';
 import {openPostgres} from './store.mjs';

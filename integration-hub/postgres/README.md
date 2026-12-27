@@ -43,7 +43,7 @@ Run the following only against a disposable test database. It creates tables, st
 node --test integration-hub/postgres/*.test.mjs
 ```
 
-For a separate physical replication drill, run `sh integration-hub/postgres/failover.sh` from the repository root with Docker and the PostgreSQL driver installed. It creates a private network and two disposable PostgreSQL 17 containers, checks that the standby is synchronous and rejected as a writer, records a proposal, kills the primary, promotes the standby and reconnects. A repeat submission must find the original proposal and accept a second-person decision. Promotion and writer routing are explicit in this test. Rehearse your platform's routing, recovery time and fencing in staging before launch.
+For a separate physical replication drill, run `sh integration-hub/postgres/failover.sh` from the repository root with Docker and the PostgreSQL driver installed. It switches live probes and reads to a read-only replica and back through a local TCP proxy. It creates a private network and two disposable PostgreSQL 17 containers, checks that the standby is synchronous and rejected as a writer, records a proposal, kills the primary, promotes the standby and reconnects. A repeat submission must find the original proposal and accept a second-person decision. Promotion and writer routing are explicit in this test. Rehearse your platform's routing, recovery time and fencing in staging before launch.
 
 ## STRIDE review
 

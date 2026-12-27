@@ -10,7 +10,7 @@ const { values } = parseArgs({
 });
 let hub;
 try {
-  hub = await openPostgres();
+  hub = await openPostgres({ maintenance: true });
   console.log(
     JSON.stringify(
       await hub.compact({

@@ -44,7 +44,13 @@ async function execute(client, { kind, sql, params }) {
   return kind === 'get' ? rows[0] : rows;
 }
 
-export async function openPostgres({ migrate = false, max = 8, queryTimeout = 12000, port } = {}) {
+export async function openPostgres({
+  migrate = false,
+  maintenance = false,
+  max = 8,
+  queryTimeout = 12000,
+  port,
+} = {}) {
   // Standard PG* settings. Do not silently downgrade an unavailable shared store to SQLite.
   const settings = {
     port,
@@ -64,8 +70,8 @@ export async function openPostgres({ migrate = false, max = 8, queryTimeout = 12
   const close = () => Promise.all([probe.end(), pool.end()]);
   for (const connections of [pool, probe])
     connections.on('error', () => console.error('Hub database connection lost'));
-  async function transaction(fn) {
-    const client = await pool.connect();
+  async function transaction(fn, connections = pool) {
+    const client = await connections.connect();
     let discard = false;
     const lost = () => {
       discard = true;
@@ -73,6 +79,10 @@ export async function openPostgres({ migrate = false, max = 8, queryTimeout = 12
     client.on('error', lost);
     try {
       await client.query('BEGIN');
+      // A stale writer endpoint can still serve successful reads. Discard its
+      // socket so the next request can follow the updated writer route.
+      const mode = await client.query('SHOW transaction_read_only');
+      if (mode.rows[0].transaction_read_only !== 'off') throw new Error('Writer required');
       const result = await fn(client);
       await client.query('COMMIT');
       return result;
@@ -94,15 +104,25 @@ export async function openPostgres({ migrate = false, max = 8, queryTimeout = 12
     }
   }
   async function ready() {
-    const { rows } = await probe.query(`
-      SELECT current_setting('transaction_read_only') AS read_only,
-        has_table_privilege('events', 'SELECT') AS readable
-      WHERE (SELECT version FROM hub_schema WHERE singleton)=1 AND NOT EXISTS (
-        SELECT 1 FROM unnest(ARRAY['actions','event_fingerprints','events','incidents',
-          'controls','recovery','latest','audit','retention_runs']) AS required(name)
-        WHERE to_regclass(name) IS NULL
-      )`);
-    if (rows[0]?.read_only !== 'off' || !rows[0].readable) throw new Error('Writer required');
+    await transaction(async (client) => {
+      const { rows } = await client.query(
+        `
+        SELECT version FROM hub_schema WHERE singleton AND version=1
+        AND NOT EXISTS (
+          SELECT 1 FROM unnest(ARRAY['actions','event_fingerprints','events','incidents',
+            'controls','recovery','latest','audit','retention_runs']) AS required(name)
+          WHERE NOT has_table_privilege(name,'SELECT'))
+        AND ($1 OR (
+          has_sequence_privilege('audit_seq_seq','USAGE') AND has_sequence_privilege('events_rowid_seq','USAGE')
+          AND has_table_privilege('audit','INSERT') AND has_table_privilege('events','INSERT')
+          AND NOT EXISTS (
+            SELECT 1 FROM unnest(ARRAY['actions','incidents','controls','recovery','latest']) AS operational(name)
+            WHERE NOT has_table_privilege(name,'INSERT') OR NOT has_table_privilege(name,'UPDATE'))
+        ))`,
+        [maintenance],
+      );
+      if (!rows.length) throw Error('Hub schema or role not ready');
+    }, probe);
   }
   try {
     if (migrate)
