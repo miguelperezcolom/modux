@@ -181,7 +181,10 @@ Generation cannot inspect runtime values.
 **Migration**. Retire previous service-wide entries, deleted agents and obsolete offers in Baton.
 Check applied grants after reconciliation, including explicit empty lists. Review additions,
 role or scope changes and schema diffs before rollout. Version incompatible APIs and test callers
-before retiring the old version.
+before retiring the old version. Regenerating into the same folder deletes the files of offers that no
+longer exist, and Baton's GitOps then deletes those entries. When the last agent leaves the model the
+whole `baton/` folder goes, and Baton keeps what it had if its directory is missing: delete those
+entries in Baton, or leave the directory empty.
 
 ### A workflow step done by an agent
 

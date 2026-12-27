@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.baton;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.permissions.PermissionPolicies;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 import java.util.*;
 import java.util.function.Function;
@@ -62,7 +63,8 @@ public final class BatonPolicy {
         if (useCase.aiOperationType() == null) return "MISSING_INTENT";
         if (!useCase.exposedAsRest()) return "NO_REST_ENDPOINT";
         if (!exchange) return "NO_TOKEN_EXCHANGE";
-        if (useCase.publicAccess() || empty(roles) || roles.stream().anyMatch(String::isBlank))
+        if (useCase.publicAccess() || empty(roles)
+                || roles.stream().anyMatch(role -> role.isBlank() || role.equals(PermissionPolicies.NOBODY)))
             return "MISSING_ROLE_POLICY";
         if (input != Classification.NONE || output != Classification.NONE) return "RESTRICTED_SCHEMA";
         if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.QUERY && useCase.steps() != null) {

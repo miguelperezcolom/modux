@@ -8212,7 +8212,8 @@ public class GenerateCodeUseCase {
             if (owner.isBlank() || !entries.add("agent-" + owner))
                 throw new IllegalArgumentException("Ambiguous Baton agent " + owner);
             if (BatonPolicy.shape(agent.outputModelId(), models) != BatonPolicy.Classification.NONE)
-                throw new IllegalArgumentException("Restricted Baton output for " + owner);
+                throw new IllegalArgumentException("Restricted Baton output for " + owner + ": its output model is "
+                        + BatonPolicy.shape(agent.outputModelId(), models) + " (only explicit, unclassified fields can leave an agent)");
             var requested = new java.util.TreeSet<String>();
             if (agent.allowedUseCaseIds() != null) requested.addAll(agent.allowedUseCaseIds());
             var unresolved = new java.util.TreeSet<>(requested);
