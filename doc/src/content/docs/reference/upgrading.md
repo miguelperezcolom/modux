@@ -6,9 +6,9 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
-## 0.8.0
+## 0.8.1
 
-Back up your databases, change the plugin version to `0.8.0`, regenerate and review the diff before you
+Back up your databases, change the plugin version to `0.8.1`, regenerate and review the diff before you
 redeploy. The first group can stop a generation, a build or a start that worked before.
 
 ### May need a change from you
