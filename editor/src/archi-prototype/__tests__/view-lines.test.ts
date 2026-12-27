@@ -365,3 +365,30 @@ it('reserves an expiry route, protects it from ordinary links and lets the user 
   apply(store, { kind: 'remove-workflow-step', workflowId: 'loan', id: 'taken' });
   expect(project(store).workflows![0].steps.find(s => s.id === 'other')?.timeoutStepId).toBeUndefined();
 });
+
+it('deleting a resolution keeps the requirement and its other resolver', () => {
+  const store = shop();
+  store.put('requirements', { id: 'r', name: 'Paid once', resolvedByIds: ['pay', 'list'] });
+  const commands = lineRemoval(project(store), 'resolves:pay->r');
+  expect(commands).toHaveLength(1);
+  apply(store, commands![0]);
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['list']);
+});
+
+it('deletes a shared realization once, retaining other resolvers and distinct relations', () => {
+  const store = shop();
+  store.put('requirements', { id: 'r', name: 'Paid once', resolvedByIds: ['pay', 'list'] });
+  const ends = { sourceId: 'pay', targetId: 'r' };
+  const shown = new Map([['pay', null], ['r', null]]);
+  for (const id of ['proof', 'other']) store.put('archimateRelations', { ...ends, id, type: 'realization' });
+  store.put('archimateRelations', { ...ends, id: 'note', type: 'association' });
+  const remove = (id: string) => lineRemoval(project(store), 'ar:' + id)!.forEach(c => apply(store, c));
+  remove('note');
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['pay', 'list']);
+  remove('other');
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['pay', 'list']);
+  expect(viewEdges(project(store), shown).map(e => e.id)).toEqual(['ar:proof']);
+  remove('proof');
+  expect(viewEdges(project(store), shown)).toEqual([]);
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['list']);
+});

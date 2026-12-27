@@ -141,7 +141,7 @@ model has agents, generation writes Baton's catalogue entries (its GitOps format
 - **`mcp-<service>-for-<agent>.yaml`** points at the matching Baton api-mcp endpoint.
 - **`agent-<name>.yaml`** (`kind: agent`) — each internal agent: `systemPrompt`, the MCP servers of
   the services whose use cases it may call (`mcp`), its knowledge bases (`rag`), the agents it delegates to (`peers`), and
-  `llm` (`default` unless the agent names one: define that entry in Baton, keys never live in the
+  `llm` (`default-llm` unless the agent names one: define that entry in Baton, keys never live in the
   repo). An agent with an **`outputModelId`** gets an `outputSchema` from that model — that is what
   publishes it to EventConductor.
 
@@ -160,6 +160,17 @@ aiAgents:
   allowedUseCaseIds: [find-room]
 ```
 
+### Matching a seeded Baton deployment
+
+Baton seeds a console-owned `assistant` and a model called `default-llm`. Modux publishes
+Assistant as `modux-assistant`, including workflow and peer references. API and MCP ids
+keep their existing service and agent slugs. A second agent resolving to the same id
+stops generation. Review references and retire previously managed entries on upgrade.
+Leave console-owned entries alone. Explicit `llm` values are preserved. If your deployment defines a
+model called `default` (the previous fallback), write `llm: default` on the agents that use it. For a custom
+seed or an empty deployment, provision the chosen model and check GitOps for skipped
+or failed entries before activating the workflow.
+
 ### Reviewing the offer before publishing
 
 Generate the full Spring project and inspect `baton/governance/contract.json` alongside the OpenAPI
@@ -168,10 +179,11 @@ intent, access requirements, input and output classifications and decision. The 
 an allowed row to its specification. Point GitOps only at `baton/catalogue/`.
 
 An internal agent must list the use case explicitly. A standalone `exposedAsMcp` flag grants
-nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld.
+nothing to Baton. Without intent, token exchange, REST and role checks, the tool is withheld. So is a use case
+with `allowedScopes`: the generated Spring services check roles, not scopes.
 A QUERY may gather, transform and check preconditions. Review implementations separately for
-side effects and resource access. A COMMAND is guarded in the service and
-[never offered through Baton](/manual/baton-commands/), which cannot carry a person's approval outside the model's context.
+side effects and resource access. A COMMAND is guarded in the service: an agent
+[can only propose it](/manual/baton-commands/), and a person decides in the browser.
 Delegation is a separate grant. Review the peer's tools as well.
 
 Use a minimal DTO for each public shape. PII, SENSITIVE and unresolved nested shapes exclude the
@@ -220,7 +232,8 @@ An earlier agent-only workflow ran with Baton's control plane, EventConductor, t
 worker and Ollama. That exercise informed prompt formatting and the use of MCP identifiers.
 Repeat it with the current catalogue before rollout. Check the effective tool list for each
 agent, remove one grant and verify the removal. Confirm that delegated calls retain the
-initiator's access restrictions, and that no command appears among an agent's tools.
+initiator's access restrictions. Verify that COMMAND tools return a pending review path and expose no approval headers.
+Only an interactive decision at the service can execute a proposal.
 
 ### On behalf of the person
 

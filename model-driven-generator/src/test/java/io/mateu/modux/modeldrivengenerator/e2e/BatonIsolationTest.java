@@ -30,7 +30,7 @@ class BatonIsolationTest {
                 services:
                 - {id: svc, name: booking, port: 8082, moduleIds: [mod]}
                 boundedContexts:
-                - {id: bc, name: Booking, useCaseIds: [find, list, private, legacy, mixed, closed]}
+                - {id: bc, name: Booking, useCaseIds: [find, list, private, legacy, mixed, closed, scoped]}
                 modules:
                 - {id: mod, name: Booking, boundedContextId: bc, main: true}
                 roles:
@@ -59,14 +59,15 @@ class BatonIsolationTest {
                 - {id: private, name: FindGuest, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], outputModelId: stay}
                 - {id: mixed, name: FindArrival, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], outputModelId: arrival}
                 - {id: closed, name: FindNothing, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: ["-"], outputModelId: room}
+                - {id: scoped, name: FindScoped, exposedAsRest: true, aiOperationType: QUERY, allowedRoles: [desk], allowedScopes: ["rooms:read"], outputModelId: room}
                 - {id: legacy, name: OldTool, exposedAsRest: true, exposedAsMcp: true, allowedRoles: [desk]}
                 readModels:
                 - {id: history, name: History, boundedContextId: bc, modelId: stay}
                 rags:
                 - {id: visitors, name: Visitors, sourceReadModelIds: [history]}
                 aiAgents:
-                - {id: first, name: Finder, allowedUseCaseIds: [find, private, legacy, mixed, closed], ragIds: [visitors]}
-                - {id: second, name: Planner, allowedUseCaseIds: [list]}
+                - {id: first, name: Finder, allowedUseCaseIds: [find, private, legacy, mixed, closed, scoped], ragIds: [visitors]}
+                - {id: second, name: Assistant, allowedUseCaseIds: [list]}
                 identityProviders:
                 - {id: idp, name: Hotel, type: CORPORATE, issuer: "https://sso.acme.test/realms/hotel"}
                 uiAdapters:
@@ -75,10 +76,15 @@ class BatonIsolationTest {
         repository.loadFrom(model.toString());
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
         var catalogue = output.resolve("baton/catalogue");
+        assertThat(catalogue.resolve("agent-assistant.yaml")).doesNotExist();
+        var assistant = new YAMLMapper().readTree(catalogue.resolve("agent-modux-assistant.yaml").toFile());
+        assertThat(assistant.required("id").asText()).isEqualTo("modux-assistant");
+        assertThat(assistant.required("llm").asText()).isEqualTo("default-llm");
+        assertThat(assistant.required("mcp").get(0).asText()).isEqualTo("mcp-booking-for-assistant");
         var finder = Files.readString(catalogue.resolve("api-booking-for-finder.yaml"));
         assertThat(finder).contains("find_room", "x-modux-intent", "/v2/", "DESK")
                 .doesNotContain("privateEmail", "find_guest", "find_arrival", "find_nothing", "list_rooms", "old_tool", "Guest");
-        assertThat(Files.readString(catalogue.resolve("api-booking-for-planner.yaml")))
+        assertThat(Files.readString(catalogue.resolve("api-booking-for-assistant.yaml")))
                 .contains("list_rooms").doesNotContain("find_room", "privateEmail");
         var agent = new YAMLMapper().readTree(catalogue.resolve("agent-finder.yaml").toFile());
         assertThat(agent.required("rag").size()).isZero();
@@ -89,15 +95,15 @@ class BatonIsolationTest {
                 .doesNotContain("privateEmail");
         var reasons = new java.util.HashMap<String, String>();
         contract.required("operations").forEach(row -> reasons.put(row.required("useCaseId").asText(), row.required("decision").asText()));
-        assertThat(reasons).containsEntry("mixed", "RESTRICTED_SCHEMA").containsEntry("closed", "MISSING_ROLE_POLICY");
+        assertThat(reasons).containsEntry("mixed", "RESTRICTED_SCHEMA").containsEntry("closed", "MISSING_ROLE_POLICY").containsEntry("scoped", "SCOPES_NOT_ENFORCED");
 
         // taking a grant away retires the offer and leaves explicit empty lists, on the same output folder
         Files.writeString(model, Files.readString(model).replace("allowedUseCaseIds: [list]", "allowedUseCaseIds: []"));
         repository.loadFrom(model.toString());
         generateCode.handle(new GenerateCodeCommand("p", output.toString(), null, false));
-        assertThat(catalogue.resolve("api-booking-for-planner.yaml")).doesNotExist();
-        assertThat(catalogue.resolve("mcp-booking-for-planner.yaml")).doesNotExist();
-        var planner = new YAMLMapper().readTree(catalogue.resolve("agent-planner.yaml").toFile());
+        assertThat(catalogue.resolve("api-booking-for-assistant.yaml")).doesNotExist();
+        assertThat(catalogue.resolve("mcp-booking-for-assistant.yaml")).doesNotExist();
+        var planner = new YAMLMapper().readTree(catalogue.resolve("agent-modux-assistant.yaml").toFile());
         for (var list : new String[] {"mcp", "rag", "peers"}) assertThat(planner.required(list).isArray() && planner.required(list).isEmpty()).isTrue();
         assertThat(catalogue.resolve("api-booking-for-finder.yaml")).exists();
     }

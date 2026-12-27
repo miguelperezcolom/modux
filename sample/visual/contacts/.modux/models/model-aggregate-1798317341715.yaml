@@ -1,0 +1,29 @@
+id: model-aggregate-1798317341715
+name: Contact
+fields:
+  - id: f-1798317346454
+    name: name
+    basicType: true
+    type: string
+    validations:
+      - id: f-1798317346454-required
+        type: NotNull
+  - id: f-1798317346918
+    name: phone
+    basicType: true
+    type: string
+  - id: f-1798317347241
+    name: email
+    basicType: true
+    type: string
+    validations:
+      - id: f-1798317347241-email
+        type: Email
+  - id: f-1798317347751
+    name: category
+    enumId: enum-1798317342715
+    enum: true
+  - id: f-1798317348076
+    name: notes
+    basicType: true
+    type: string

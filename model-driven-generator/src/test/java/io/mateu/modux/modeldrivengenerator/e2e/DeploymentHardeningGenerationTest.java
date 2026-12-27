@@ -75,4 +75,36 @@ class DeploymentHardeningGenerationTest {
         assertThat(service).contains("<version>" + GeneratedDependencies.SPRING_BOOT_VERSION + "</version>",
                 "<version>" + GeneratedDependencies.SPRING_CLOUD_VERSION + "</version>");
     }
+
+    @Test
+    void every_deployment_of_an_encrypted_outbox_asks_for_its_keyring() throws Exception {
+        assertThat(Files.readString(out.resolve("docker-compose.yml")) + Files.readString(out.resolve("up.sh"))
+                + Files.readString(out.resolve("deploy/k8s/prod.yaml")) + Files.readString(out.resolve("ventas/k8s/ventas.yaml")))
+                .doesNotContainIgnoringCase("keyring");
+
+        var store = Files.createTempDirectory("modux-keyring-model");
+        try (var files = Files.walk(HighLevelPatternsTest.STORE)) {
+            for (var file : files.filter(Files::isRegularFile).toList()) {
+                var copy = store.resolve(HighLevelPatternsTest.STORE.relativize(file));
+                Files.createDirectories(copy.getParent());
+                Files.copy(file, copy);
+            }
+        }
+        var service = Files.list(store.resolve("services")).filter(f -> f.getFileName().toString().contains("ventas")).findFirst().orElseThrow();
+        Files.writeString(service, Files.readString(service) + "\noutboxEncryptionEnabled: true\ndatabase: ventas\n");
+        repository.loadFrom(store.toString());
+        var encrypted = Files.createTempDirectory("modux-keyring");
+        generateCodeUseCase.handle(new GenerateCodeCommand("entradas", encrypted.toString(), null, false));
+
+        // one file per service, never made up and never shared
+        assertThat(Files.readString(encrypted.resolve("docker-compose.yml"))).containsOnlyOnce("MODUX_OUTBOX_KEYRING: /run/modux/outbox-keyring.json")
+                .containsOnlyOnce("source: ${VENTAS_OUTBOX_KEYRING:?").contains("bind: {create_host_path: false}");
+        assertThat(Files.readString(encrypted.resolve("up.sh"))).contains("if [ ! -r \"$VENTAS_OUTBOX_KEYRING\" ]; then",
+                "MODUX_OUTBOX_KEYRING=\"$VENTAS_OUTBOX_KEYRING\" java -jar");
+        for (var manifest : new String[] {"deploy/k8s/prod.yaml", "ventas/k8s/ventas.yaml"}) {
+            assertThat(Files.readString(encrypted.resolve(manifest))).containsOnlyOnce("- {name: MODUX_OUTBOX_KEYRING, value: /run/modux/keyring.json}")
+                    .containsOnlyOnce("- {name: outbox-keyring, secret: {secretName: ventas-outbox-keyring, defaultMode: 0440}}");
+        }
+        assertThat(Files.readString(encrypted.resolve("deploy/targets.json"))).contains("ventas-outbox-keyring");
+    }
 }

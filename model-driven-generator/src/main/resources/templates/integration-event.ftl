@@ -28,6 +28,11 @@ public record ${className}(
 </#if>
 ) {
 
+    @Override
+    public String toString() {
+        return getClass().getSimpleName() + "[schemaVersion=" + schemaVersion + ", payload=redacted]";
+    }
+
     /** The schema version this service currently emits for ${javaComment(className)}. */
     public static final int CURRENT_SCHEMA_VERSION = ${schemaVersion};
 

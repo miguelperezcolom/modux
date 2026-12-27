@@ -147,6 +147,11 @@ export const MODEL_COMMANDS: Record<string, Handler> = {
     patchField(store, command, (field) => ({ validations: nested(field.validations).filter((v) => v.type !== command.type) }));
   },
 
+  'set-model-field-classification': (store, command) => {
+    if (!['NONE', 'PII', 'SENSITIVE'].includes(String(command.type))) throw new Error('Invalid data classification');
+    patchField(store, command, () => ({ piiClassification: command.type }));
+  },
+
   'set-model-field-collection': (store, command) => {
     patchField(store, command, () => ({ collection: command.collection === true }));
   },

@@ -1,0 +1,6 @@
+id: branches
+name: branches
+packageName: com.example.branches
+outputPath: generated
+serviceIds:
+  - deployment-1798317481513

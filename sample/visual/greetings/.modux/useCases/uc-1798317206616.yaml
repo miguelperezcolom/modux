@@ -1,0 +1,11 @@
+id: uc-1798317206616
+name: Greet
+projectId: greetings
+inputModelId: model-uc-1798317206616-in
+outputModelId: model-uc-1798317206616-out
+steps:
+  - id: step-1798317233276
+    name: GreetInputToGreetResult
+    type: ApplyModelMapping
+    modelMappingId: mapping-1798317233276
+exposedAsUi: true

@@ -86,7 +86,17 @@ public class SecurityConfig {
             .oauth2ResourceServer(oauth2 -> oauth2.jwt(jwt -> jwt.jwtAuthenticationConverter(SecurityConfig::realmRoles)))
             .oauth2Login(login -> login
                 .userInfoEndpoint(userInfo -> userInfo.oidcUserService(ModuxAuthCookie.withRealmRoles()))
+<#if browserReview!false>
+                .successHandler((request, response, authentication) -> {
+                    authCookie.issue(response, authentication);
+                    var saved = new org.springframework.security.web.savedrequest.HttpSessionRequestCache()
+                            .getRequest(request, response);
+                    var path = saved == null ? "/" : java.net.URI.create(saved.getRedirectUrl()).getRawPath();
+                    response.sendRedirect(path.startsWith("/modux-review/") ? path : "/");
+                }))
+<#else>
                 .successHandler(authCookie.loginSuccess("/")))
+</#if>
             .logout(logout -> logout.addLogoutHandler((request, response, authentication) -> ModuxAuthCookie.clear(response))
                 .logoutSuccessUrl(ModuxAuthCookie.idpLogoutUrl(env, "${jstr(oidcClientId!service.name?lower_case?replace("[^a-z0-9]","-",'r'))}",
                         "http://localhost:${(service.port!8080)?c}")));

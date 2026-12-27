@@ -54,7 +54,13 @@ goes away. A CI runner needs the same: see [CI/CD](/getting-started/cicd/).
 The plugin (`Modux`) hosts the [graphical editor](/manual/graphical-editor-guide/) inside
 IntelliJ IDEA 2025.1 or later, over the model files of the open repository. Install it from
 the zip attached to each [GitHub release](https://github.com/miguelperezcolom/modux/releases)
-(`modux-intellij-<version>.zip`): *Settings → Plugins → ⚙ → Install Plugin from Disk…*.
+using *Settings → Plugins → ⚙ → Install Plugin from Disk…*.
+
+Choose the ZIP matching **Help → About**. Builds 251 through 261 use the three-component
+version. Build 262 and newer use the ZIP with an extra `.1` after the release number. Both
+use the same three-component Maven plugin version. The latter package declares the split
+JCEF modules. Use an IDE with JCEF enabled and its bundled JetBrains Runtime. If the runtime
+cannot start the browser, you can still edit the view as YAML.
 Take the release that matches your Maven plugin.
 
 :::caution
@@ -64,7 +70,9 @@ the Marketplace is updated.
 :::
 
 To build it yourself:
-`cd intellij-plugin && ./gradlew buildPlugin` (the zip lands in `build/distributions/`).
+`cd intellij-plugin && ./gradlew buildPlugin` for the classic descriptor, or
+`cd intellij-plugin && ./gradlew -PmodularJcef=true buildPlugin` for 262 and newer.
+Both ZIPs land in `build/distributions/`. Compile both against the pinned SDK.
 
 Then *New → Modux Model* initialises the model directory of a repository (`.modux/`) and
 *New → Modux View* creates a view document (`*.modux-view.yaml`); opening a view document

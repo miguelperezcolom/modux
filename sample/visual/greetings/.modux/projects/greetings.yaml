@@ -1,0 +1,6 @@
+id: greetings
+name: greetings
+packageName: com.example.greetings
+outputPath: generated
+serviceIds:
+  - deployment-1798317231419

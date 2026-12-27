@@ -43,6 +43,7 @@ public record ServiceEntity(
         String targetProfile,
         String javaVersion,
         boolean outboxEnabled,
+        boolean outboxEncryptionEnabled,
         String outboxTableName,
         /** The modules this service deploys — the ONLY link between topology and content. */
         List<String> moduleIds,

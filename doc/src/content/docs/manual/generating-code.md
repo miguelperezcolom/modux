@@ -80,6 +80,13 @@ bring it (the command, the message, an event): it adds the field there, and can 
 tells whether that was all. Lists, enums and nested models are added by hand. The project needs a
 `pom.xml` with the `modux-maven-plugin`, as for **Run**.
 
+**Check** reports Maven execution, model diagnostics and whether a navigable report was
+loaded separately. A successful Maven process can still report model errors because Check
+uses validation-only mode. If the report is missing or incompatible, read the counts from
+the notification and open **Run** for details. Counts are unavailable when the Maven plugin
+provides neither a usable report nor a model summary. Check the version in the project's POM
+before running Check again.
+
 ## What happens during generation
 
 For each aggregate, Modux:
@@ -297,6 +304,12 @@ Modux never puts business logic you must write inside the generated zone. Instea
 | Model-mapping custom part | a mapping has a custom part | `{Mapping}CustomMapping` | `Default{Mapping}CustomMapping` |
 
 To keep the generated zone honest, every generated file's hash is recorded in `.modux/generated-manifest.json`. On the next run, a file that was edited by hand is detected, reported and overwritten — a reminder to move that logic into the custom module. Files in the custom module are not tracked and are left untouched.
+
+If full-project generation throws an exception after writing some files, fix the cause and run
+the same command again. Modux records the files it finished and keeps the previous fingerprints
+for files it did not reach. A retry can still identify a real manual edit. A view-only generation
+does not replace the full manifest. The recovery step requires a writable output directory and
+cannot run after an abrupt process or machine shutdown.
 
 So: regenerate freely. The structural code stays in sync with the model, and your business logic in the custom module is never touched.
 

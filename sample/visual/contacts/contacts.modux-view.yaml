@@ -1,0 +1,48 @@
+viewId: contacts
+memberIds:
+  - system-1798317338835
+  - component-1798317340165
+  - aggregate-1798317341715
+  - enum-1798317342715
+  - deployment-1798317344133
+  - ui-app-1798317345215
+geometry:
+  nodes:
+    system-1798317338835:
+      x: 458
+      y: 311.5
+    component-1798317340165:
+      x: 372
+      y: 291.5
+    aggregate-1798317341715:
+      x: 372
+      y: 300
+    enum-1798317342715:
+      x: -180
+      y: 432
+    deployment-1798317344133:
+      x: 624
+      y: 120
+    ui-app-1798317345215:
+      x: 624
+      y: 396
+  edges: {}
+  sizes:
+    system-1798317338835:
+      w: 596
+      h: 385
+    component-1798317340165:
+      w: 336
+      h: 209
+    aggregate-1798317341715:
+      w: 120
+      h: 55
+    enum-1798317342715:
+      w: 120
+      h: 55
+    deployment-1798317344133:
+      w: 280
+      h: 170
+    ui-app-1798317345215:
+      w: 240
+      h: 130

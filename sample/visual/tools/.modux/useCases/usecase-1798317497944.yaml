@@ -1,0 +1,8 @@
+id: usecase-1798317497944
+name: RequestLoan
+exposedAsRest: true
+steps:
+  - id: step-publish-event-1798317498813
+    name: publishLoanRequested
+    type: PublishDomainEvent
+    domainEventId: event-1798317498813

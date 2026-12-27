@@ -388,7 +388,7 @@ public class EditorApiController {
     public record ActorAppUseDto(String actorId, String appId) {}
     /** A bare id+name reference (models, mappings…) for the designer's pickers. */
     public record NamedRefDto(String id, String name) {}
-    public record ModelFieldDto(String id, String name, String type) {}
+    public record ModelFieldDto(String id, String name, String type, String piiClassification) {}
     /** A data model with its fields — the mappings view edits them in place. */
     public record ModelRefDto(String id, String name, List<ModelFieldDto> fields) {}
     public record MappingRuleDto(String id, String sourceFieldId, String targetFieldId) {}
@@ -739,6 +739,7 @@ public class EditorApiController {
             case "remove-operation" -> removeOperation(command);
             case "set-model-field-type" -> uiCommands.setModelFieldType(command);
             case "set-model-field-required" -> uiCommands.setModelFieldRequired(command);
+            case "set-model-field-classification" -> uiCommands.setModelFieldClassification(command);
             case "set-model-field-collection" -> uiCommands.setModelFieldCollection(command);
             case "add-domain-event" -> addDomainEvent(command);
             case "add-domain-service" -> addDomainService(command);

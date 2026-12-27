@@ -4,6 +4,7 @@ on:
     paths:
       - 'model-driven-generator/**'
       - 'plugin/**'
+      - 'sample/visual/**'
       - 'scripts/check-reference-access.sh'
       - '.github/workflows/reference-access.yml'
   push:
@@ -40,5 +41,11 @@ jobs:
         run: |
           mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
           mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      - name: Regenerate four IntelliJ projects with the same candidate
+        run: |
+          python3 -m venv "$RUNNER_TEMP/visual-env"
+          "$RUNNER_TEMP/visual-env"/bin/python -m pip install --require-hashes -r sample/visual/requirements.txt
+          "$RUNNER_TEMP/visual-env"/bin/python -B sample/visual/test_check.py
+          "$RUNNER_TEMP/visual-env"/bin/python -B sample/visual/check.py
       - name: Regenerate, test and package the access application
         run: bash scripts/check-reference-access.sh reference-access

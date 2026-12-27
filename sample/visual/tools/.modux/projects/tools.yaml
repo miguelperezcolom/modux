@@ -1,0 +1,6 @@
+id: tools
+name: tools
+packageName: com.example.tools
+outputPath: generated
+serviceIds:
+  - deployment-1798317501834

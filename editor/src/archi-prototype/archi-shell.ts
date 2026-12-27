@@ -20,6 +20,7 @@ import './deployment-panel.js';
 import './agent-review-panel.js';
 import './all-fields.js';
 import './walkthrough-panel.js';
+import './workflow-trace-panel.js';
 import { walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
@@ -29,6 +30,7 @@ import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import './impact-panel.js';
 import { whereUsed, type Use } from '../store/where-used.js';
+import { freeFormRoutes } from '../edge-routing.js';
 import { autoLayout } from '../autolayout.js';
 import { diagramChoices, isInfrastructure, savedKinds, viewpointPreference, viewpoints } from './system-diagram.js';
 import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
@@ -406,6 +408,11 @@ export class ArchiShell extends LitElement {
   @property({ type: Boolean }) runnable = false;
   /** How to read every view of the project; without it, the analysis does not speak of views. */
   @property({ attribute: false }) loadViews?: () => Promise<ViewDocument[]>;
+  @property({ attribute: false }) createView?: (name: string) => Promise<void>;
+  @state() private viewingFiles = false;
+  @state() private viewFilter = '';
+  @state() private viewError = '';
+  @state() private creatingView = false;
   private _viewKey = `v-${++viewSeq}-${Date.now()}`;
   /** Stable per-view key: the document's id when it has one, else a per-instance fallback. */
   private get vk() { return this.viewId ?? this._viewKey; }
@@ -452,6 +459,17 @@ export class ArchiShell extends LitElement {
   @state() private selectedId: string | null = null;
   @state() private selectedIds: string[] = [];
   @state() private edgePoints: Record<string, Point[]> = {};
+  @state() private hideMinimap = false;
+  private routed?: { scene: Scene; manual: Record<string, Point[]>; points: Record<string, Point[]> };
+
+  private get displayedBends() {
+    if (!this.bound) return this.edgePoints;
+    if (this.routed?.scene !== this.scene || this.routed.manual !== this.edgePoints) {
+      this.routed = { scene: this.scene, manual: this.edgePoints, points: freeFormRoutes(this.displayScene, this.edgePoints) };
+    }
+    return this.routed.points;
+  }
+
   @state() private collapsed = new Set<string>();
   /** The palette shows every ArchiMate concept, not only the usual ones. */
   @state() private allArchimate = false;
@@ -532,6 +550,18 @@ export class ArchiShell extends LitElement {
     .panel > .body { flex: 1; overflow: auto; }
 
     [data-system-diagram] { margin: 0 8px 6px; padding: 6px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; cursor: pointer; font: inherit; }
+    #project-views { width: min(590px, 85vw); color: #172033; border: 0; border-radius: 12px; padding: 20px; }
+    #project-views::backdrop { background: #0f172a55; }
+    #project-views form, #project-views header { display: flex; align-items: center; gap: 8px; }
+    #project-views h2 { margin: 0 auto 0 0; font-size: 18px; }
+    #project-views input { box-sizing: border-box; flex: 1; width: 100%; padding: 8px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
+    #project-views button { font: inherit; color: #1d4ed8; background: #eff6ff; border: 0; border-radius: 6px; cursor: pointer; padding: 8px; }
+    #project-views .files { margin: 10px 0; max-height: 45vh; overflow-y: auto; }
+    #project-views .files button { display: block; width: 100%; text-align: left; background: white; color: #172033; overflow-wrap: anywhere; }
+    #project-views .files button:hover { background: #eff6ff; }
+    #project-views small { display: block; margin-top: 3px; color: #475569; }
+    #project-views header { margin-bottom: 12px; }
+    #project-views [role=alert] { color: #991b1b; }
     #system-diagram { color: #172033; width: min(540px, 85vw); border: none; padding: 22px; border-radius: 12px; box-shadow: 0 16px 70px #0f172a40; }
     #system-diagram::backdrop { background: #0f172a55; }
     #system-diagram h2 { margin: 0; font-size: 18px; }
@@ -1067,7 +1097,7 @@ export class ArchiShell extends LitElement {
   };
 
   /** What is on the canvas, as an image. Null when it is empty. */
-  image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.edgePoints, shows); }
+  image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.displayedBends, shows); }
   private get canvasEl() { return this.renderRoot.querySelector('modux-canvas') as ModuxCanvas | null; }
   private onContextMenu = (e: MouseEvent) => {
     const id = this.canvasEl?.nodeIdAtClient(e.clientX, e.clientY);
@@ -1523,6 +1553,50 @@ export class ArchiShell extends LitElement {
     this.diagramOpen = true;
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLDialogElement>('#system-diagram')?.showModal();
+  }
+
+  private async browseViews() {
+    this.viewFilter = '';
+    this.viewError = '';
+    this.views = null;
+    this.viewingFiles = true;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLDialogElement>('#project-views')?.showModal();
+    try { this.views = await this.loadViews!(); }
+    catch { this.viewError = t('archi.views.failed'); }
+  }
+
+  private viewPicker() {
+    if (!this.viewingFiles) return nothing;
+    const close = () => this.renderRoot.querySelector<HTMLDialogElement>('#project-views')?.close();
+    const query = this.viewFilter.trim().toLowerCase();
+    const files = this.views?.filter((v) => (v.file + ' ' + v.name).toLowerCase().includes(query))
+      .sort((a, b) => a.file.localeCompare(b.file));
+    const create = async (e: SubmitEvent) => {
+      e.preventDefault();
+      const input = (e.currentTarget as HTMLFormElement).querySelector('input')!;
+      if (!input.value.trim() || this.creatingView) return;
+      this.creatingView = true;
+      this.viewError = '';
+      try { await this.createView!(input.value.trim()); input.value = ''; close(); }
+      catch (error) { this.viewError = String(error); }
+      finally { this.creatingView = false; }
+    };
+    return html`<dialog id="project-views" aria-labelledby="views-title" @close=${() => { this.viewingFiles = false; }}
+        @keydown=${(e: KeyboardEvent) => e.stopPropagation()}>
+      <header><h2 id="views-title">${t('archi.views.title')}</h2>
+        <button @click=${close}>${t('archi.changes.close')}</button></header>
+      <input type="search" autofocus aria-label=${t('archi.views.search')} placeholder=${t('archi.views.search')}
+        .value=${this.viewFilter} @input=${(e: Event) => { this.viewFilter = (e.target as HTMLInputElement).value; }} />
+      <div class="files">${files?.map((v) => html`<button data-view-file=${v.file}
+        @click=${() => { close(); this.emit('view-chosen', { path: v.path }); }}>${v.name}<small>${v.file}</small></button>`)}
+        ${files?.length || this.viewError ? nothing : html`<p>${files ? t('archi.views.empty') : t('archi.deployments.loading')}</p>`}
+      </div>
+      ${this.createView ? html`<form @submit=${create}><span>views/</span>
+        <input required aria-label=${t('archi.views.name')} placeholder="sales/orders/01-af/Overview" />
+        <button type="submit" ?disabled=${this.creatingView}>${t('archi.views.new')}</button></form>` : nothing}
+      ${this.viewError ? html`<p role="alert">${this.viewError}</p>` : nothing}
+    </dialog>`;
   }
 
   private diagramPicker() {
@@ -2075,6 +2149,8 @@ export class ArchiShell extends LitElement {
             @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
         ${flow && this.store ? html`<modux-walkthrough .story=${walkthrough(flow, this.store)}
           .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
+        ${entry.kind === 'workflow' && flow && this.store ? html`
+          <modux-workflow-trace .flow=${flow} .store=${this.store}></modux-workflow-trace>` : nothing}
         ${specificProps(this.propsHost(), entry.kind, entry.id)}
         ${entry.kind === 'person' ? html`<label>${t('archi.actor.login')}</label>
           <label class="check"><input type="checkbox" data-anonymous .checked=${this.model?.actors?.find((a) => a.id === entry.id)?.anonymous === true} @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'roles', id: entry.id, path: ['anonymous'], value: (e.target as HTMLInputElement).checked ? true : undefined })} /> ${t('archi.actor.anonymous')}</label>` : nothing}
@@ -2212,9 +2288,12 @@ export class ArchiShell extends LitElement {
       : '';
     return html`
       ${this.diagramPicker()}
+      ${this.loadViews ? this.viewPicker() : nothing}
       <div class="toolbar">
         ${this.runnable && this.store ? html`<button @click=${() => this.emit('design-requested', null)}>Design review</button>` : nothing}
-        <span class="brand">modux <small>${t('archi.toolbar.brandView')}</small></span>
+        <span class="brand">modux ${this.loadViews
+          ? html`<button @click=${this.browseViews}>${t('archi.views.title')}</button>`
+          : html`<small>${t('archi.toolbar.brandView')}</small>`}</span>
         ${hint ? html`<span class="hint">${t('archi.hint.escCancels', { hint })}</span>` : nothing}
         ${this.selectedIds.length >= 2 ? html`<span class="aligngrp">
           <button title=${t('archi.align.left')} @click=${() => this.align('left')}>⇤</button>
@@ -2261,9 +2340,19 @@ export class ArchiShell extends LitElement {
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
-          .edgePoints=${this.edgePoints}
+          .edgePoints=${this.displayedBends}
+          .hideMinimap=${this.hideMinimap}
+          .fitInsets=${{ top: this.runnable ? 48 : 0, right: 48, bottom: 48 }}
           .tool=${this.canvasTool} .connectValidator=${this.validator}
-          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) { this.commit(); if (this.bound) this.emit('bends-changing', null); } this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
+          @edge-points-changed=${(e: CustomEvent<{ id: string; points: Point[]; auto?: boolean }>) => {
+            const { id, points, auto } = e.detail;
+            if (auto && !Object.hasOwn(this.edgePoints, id)) return;
+            if (!auto) {
+              this.commit();
+              if (this.bound) this.emit('bends-changing', null);
+            }
+            this.edgePoints = { ...this.edgePoints, [id]: points };
+          }}
           @element-selected=${this.onCanvasSelected}
           @element-multi-toggled=${this.onMultiToggle}
           @nodes-boxed=${this.onBoxed}
@@ -2287,6 +2376,13 @@ export class ArchiShell extends LitElement {
           <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
           <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
           <button title=${t('archi.zoom.fit')} @click=${() => this.canvasEl?.fit()}>⤢</button>
+          <button title=${t(this.hideMinimap ? 'canvas.minimap.show' : 'canvas.minimap.hide')}
+            aria-pressed=${String(!this.hideMinimap)} @click=${async () => {
+              this.hideMinimap = !this.hideMinimap;
+              await this.updateComplete;
+              await this.canvasEl?.updateComplete;
+              this.canvasEl?.fit();
+            }}>▧</button>
         </div>
         <div class="legend">${(() => {
           const used = new Set(this.scene.nodes.map((n) => kindLayer(n.kind)));

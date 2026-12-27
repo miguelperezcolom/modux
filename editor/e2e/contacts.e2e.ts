@@ -53,6 +53,8 @@ it('five requirements become a contact book that keeps its rules, with nothing l
     if (of) await row.locator('select').first().selectOption(of);
     if (name === 'nombre') await row.getByLabel('Mandatory').check();
     if (name === 'correo') {
+      await row.getByLabel("Data classification").selectOption("PII");
+      await expect.poll(() => row.getByLabel("Data classification").inputValue()).toBe("PII");
       await row.getByTitle('+ rule').selectOption('Email');
       await row.getByLabel('Not repeated').check();
     }

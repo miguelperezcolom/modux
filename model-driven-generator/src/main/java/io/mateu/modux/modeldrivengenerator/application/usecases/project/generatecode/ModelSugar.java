@@ -378,7 +378,7 @@ public class ModelSugar {
     }
 
     /** The mixins' fields (recursively, in order) then the model's own; a name repeated later wins. */
-    private List<ModelFieldEntity> mergedFields(ModelEntity model, Map<String, ModelEntity> byId, Set<String> visiting) {
+    public static List<ModelFieldEntity> mergedFields(ModelEntity model, Map<String, ModelEntity> byId, Set<String> visiting) {
         if (!visiting.add(model.id())) {
             log.warn("Model {}: its mixins form a cycle; the repeated one is ignored", model.id());
             return List.of();

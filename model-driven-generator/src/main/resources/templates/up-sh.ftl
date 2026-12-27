@@ -30,6 +30,12 @@ if [ -z "$MODUX_AUTH_SECRET" ]; then
   echo "!! MODUX_AUTH_SECRET <#if uiEs>no está definido (falta .env): ejecuta mvn modux:generate<#else>is not set (.env is missing): run mvn modux:generate</#if>"
   exit 1
 fi
+<#list services?filter(s -> s.outboxEncrypted) as s>
+if [ ! -r "$${s.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING" ]; then
+  echo "!! ${s.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING <#if uiEs>tiene que ser la ruta absoluta del fichero de claves de la outbox de ${s.name}<#else>must be the absolute path of the outbox keyring of ${s.name}</#if>"
+  exit 1
+fi
+</#list>
 
 echo "==> infra: postgres<#if usesBroker!true> + kafka</#if><#if localIdp> + keycloak</#if>"
 docker rm -f $PRE-postgres $PRE-kafka <#if localIdp>$PRE-keycloak </#if>>/dev/null 2>&1 || true
@@ -79,7 +85,7 @@ echo "==> ${s.name} (:${s.port?c})"
 if [ ! -f "${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar" ]; then
   (cd "${s.name}" && mvn -q -DskipTests package > /dev/null)
 fi
-java -jar "${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar" > ".up-${s.name}.log" 2>&1 &
+<#if s.outboxEncrypted>MODUX_OUTBOX_KEYRING="$${s.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING" </#if>java -jar "${s.name}/${s.name}-app/target/${s.name}-app-0.0.1-SNAPSHOT.jar" > ".up-${s.name}.log" 2>&1 &
 
 </#list>
 <#list shells as sh>
