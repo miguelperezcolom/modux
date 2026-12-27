@@ -29,6 +29,7 @@ import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import './impact-panel.js';
 import { whereUsed, type Use } from '../store/where-used.js';
+import { freeFormRoutes } from '../edge-routing.js';
 import { autoLayout } from '../autolayout.js';
 import { diagramChoices, isInfrastructure, savedKinds, viewpointPreference, viewpoints } from './system-diagram.js';
 import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
@@ -452,6 +453,17 @@ export class ArchiShell extends LitElement {
   @state() private selectedId: string | null = null;
   @state() private selectedIds: string[] = [];
   @state() private edgePoints: Record<string, Point[]> = {};
+  @state() private hideMinimap = false;
+  private routed?: { scene: Scene; manual: Record<string, Point[]>; points: Record<string, Point[]> };
+
+  private get displayedBends() {
+    if (!this.bound) return this.edgePoints;
+    if (this.routed?.scene !== this.scene || this.routed.manual !== this.edgePoints) {
+      this.routed = { scene: this.scene, manual: this.edgePoints, points: freeFormRoutes(this.displayScene, this.edgePoints) };
+    }
+    return this.routed.points;
+  }
+
   @state() private collapsed = new Set<string>();
   /** The palette shows every ArchiMate concept, not only the usual ones. */
   @state() private allArchimate = false;
@@ -1067,7 +1079,7 @@ export class ArchiShell extends LitElement {
   };
 
   /** What is on the canvas, as an image. Null when it is empty. */
-  image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.edgePoints, shows); }
+  image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.displayedBends, shows); }
   private get canvasEl() { return this.renderRoot.querySelector('modux-canvas') as ModuxCanvas | null; }
   private onContextMenu = (e: MouseEvent) => {
     const id = this.canvasEl?.nodeIdAtClient(e.clientX, e.clientY);
@@ -2260,9 +2272,19 @@ export class ArchiShell extends LitElement {
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
-          .edgePoints=${this.edgePoints}
+          .edgePoints=${this.displayedBends}
+          .hideMinimap=${this.hideMinimap}
+          .fitInsets=${{ top: this.runnable ? 48 : 0, right: 48, bottom: 48 }}
           .tool=${this.canvasTool} .connectValidator=${this.validator}
-          @edge-points-changed=${(e: Event) => { const d = (e as CustomEvent).detail; if (!d.auto) { this.commit(); if (this.bound) this.emit('bends-changing', null); } this.edgePoints = { ...this.edgePoints, [d.id]: d.points }; }}
+          @edge-points-changed=${(e: CustomEvent<{ id: string; points: Point[]; auto?: boolean }>) => {
+            const { id, points, auto } = e.detail;
+            if (auto && !Object.hasOwn(this.edgePoints, id)) return;
+            if (!auto) {
+              this.commit();
+              if (this.bound) this.emit('bends-changing', null);
+            }
+            this.edgePoints = { ...this.edgePoints, [id]: points };
+          }}
           @element-selected=${this.onCanvasSelected}
           @element-multi-toggled=${this.onMultiToggle}
           @nodes-boxed=${this.onBoxed}
@@ -2286,6 +2308,13 @@ export class ArchiShell extends LitElement {
           <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
           <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
           <button title=${t('archi.zoom.fit')} @click=${() => this.canvasEl?.fit()}>⤢</button>
+          <button title=${t(this.hideMinimap ? 'canvas.minimap.show' : 'canvas.minimap.hide')}
+            aria-pressed=${String(!this.hideMinimap)} @click=${async () => {
+              this.hideMinimap = !this.hideMinimap;
+              await this.updateComplete;
+              await this.canvasEl?.updateComplete;
+              this.canvasEl?.fit();
+            }}>▧</button>
         </div>
         <div class="legend">${(() => {
           const used = new Set(this.scene.nodes.map((n) => kindLayer(n.kind)));

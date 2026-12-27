@@ -366,6 +366,8 @@ export function containerOf(m: ModuxModel): Map<string, string> {
  */
 export function lineRemoval(m: ModuxModel, id: string): ModuxCommand[] | undefined {
   let k: RegExpExecArray | null;
+  if ((k = /^resolves:(.+)->(.+)$/.exec(id)))
+    return [{ kind: 'remove-reference', type: 'requirements', id: k[2], field: 'resolvedByIds', value: k[1] }];
   if (id.startsWith('ar:')) return [{ kind: 'remove-archimate-relation', id: id.slice(3) }];
   if ((k = /^actor-app:(.+)->(.+)$/.exec(id))) return [{ kind: 'remove-actor-app', actorId: k[1], appId: k[2] }];
   if ((k = /^rel:(.+)->(.+)$/.exec(id))) return [{ kind: 'remove-relation', sourceId: k[1], targetId: k[2] }];

@@ -18,6 +18,8 @@ export const en = {
   'canvas.resize.tooltip': 'Drag to resize (Shift: symmetric from the center)',
 
   // Minimap
+  'canvas.minimap.show': 'Show minimap',
+  'canvas.minimap.hide': 'Hide minimap',
   'canvas.minimap.tooltip': 'Minimap — click or drag to navigate',
 
   // Connect handles (top-level nodes)
@@ -75,6 +77,8 @@ export const es: Record<keyof typeof en, string> = {
   'canvas.bendpoint.tooltip': 'Arrastra para crear un punto de ruptura',
   'canvas.resize.tooltip': 'Arrastra para cambiar el tamaño (Shift: simétrico desde el centro)',
 
+  'canvas.minimap.show': 'Mostrar minimapa',
+  'canvas.minimap.hide': 'Ocultar minimapa',
   'canvas.minimap.tooltip': 'Minimapa — click o arrastra para navegar',
 
   'canvas.handle.note': 'Arrastra hasta cualquier elemento o relación: la nota quedará atada con un hilo',

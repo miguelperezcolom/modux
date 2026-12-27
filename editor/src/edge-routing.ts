@@ -126,6 +126,7 @@ export function routeEdgesAroundNodes(
   scene: { nodes: SceneNode[]; edges: { id: string; sourceId: string; targetId: string }[] },
   existing: Record<string, Point[]>,
   margin = 28,
+  defaultRoute: 'straight' | 'orthogonal' = 'orthogonal',
 ): Map<string, Point[]> {
   const byId = new Map(scene.nodes.map((n) => [n.id, n]));
   const ancestorsOf = (id: string | undefined): Set<string> => {
@@ -208,7 +209,9 @@ export function routeEdgesAroundNodes(
       if (baseline === 0) continue; // routed path stays off the boxes — keep it
     } else {
       // The route the canvas would draw on its own (border-to-border, orthogonal).
-      baseline = crossings(orthogonalRoute(box(src), box(tgt)), skip);
+      baseline = defaultRoute === 'straight'
+        ? crossings(straightRoute(box(src), box(tgt), 0), skip, 2)
+        : crossings(orthogonalRoute(box(src), box(tgt)), skip);
       if (baseline === 0) continue; // already clean — nothing to store
     }
 
@@ -232,8 +235,12 @@ export function routeEdgesAroundNodes(
     const hiX = Math.max(S.x, T.x);
     const loY = Math.min(S.y, T.y);
     const hiY = Math.max(S.y, T.y);
+    // Free-form drawings use the channels beside direct blockers, not those
+    // of every unrelated row on the sheet. Test every candidate against all boxes.
+    const direct = defaultRoute === 'straight' ? straightRoute(src, tgt, 0) : null;
     for (const o of obstacles) {
       if (skip.has(o.id)) continue;
+      if (direct && !segmentCrossesBox(direct[0], direct[1], { x: o.x, y: o.y, w: o.w + 4, h: o.h + 4 })) continue;
       const m = marginOf(o) + 8;
       if (o.x > loX - o.w && o.x < hiX + o.w) {
         cands.push([{ x: S.x, y: o.y - o.h / 2 - m }, { x: T.x, y: o.y - o.h / 2 - m }]);
@@ -276,4 +283,46 @@ export function routeEdgesAroundNodes(
     }
   }
   return routed;
+}
+
+/** In a free-form view keep clean straight lines and every explicit bend, including a pinned straight
+ * path. Only lines crossing another box need a derived detour. Never persist that detour as user input. */
+export function freeFormRoutes(
+  scene: { nodes: SceneNode[]; edges: { id: string; sourceId: string; targetId: string }[] },
+  manual: Record<string, Point[]>,
+): Record<string, Point[]> {
+  const edges = scene.edges.filter(e => !Object.hasOwn(manual, e.id));
+  const detours = routeEdgesAroundNodes({ nodes: scene.nodes, edges }, {}, 12, 'straight');
+  return detours.size ? { ...manual, ...Object.fromEntries(detours) } : manual;
+}
+
+/** Find space near a segment for an edge label. Coordinates refer to the centre of its ink box.
+ * Try the original middle segment first, then the rest and finally the nearest free row. */
+export function edgeLabelBox(points: Point[], width: number, occupied: RouteBox[]): RouteBox {
+  const w = width + 8, h = 18;
+  const middle = Math.floor((points.length - 1) / 2);
+  const segments = points.slice(1).map((b, i) => ({ a: points[i], b, i }));
+  segments.sort((s, t) => Math.abs(s.i - middle) - Math.abs(t.i - middle));
+  const free = (x: number, y: number) => !occupied.some(b =>
+    Math.abs(x - b.x) * 2 < w + b.w && Math.abs(y - b.y) * 2 < h + b.h);
+  for (const { a, b } of segments) {
+    const vertical = Math.abs(b.x - a.x) < Math.abs(b.y - a.y);
+    const offsets = vertical ? [[w / 2 + 3, 0], [-w / 2 - 3, 0], [0, -10]] : [[0, -10], [0, 10]];
+    for (const f of [0.5, 0.3, 0.7]) {
+      for (const [dx, dy] of offsets) {
+        const x = a.x + (b.x - a.x) * f + dx, y = a.y + (b.y - a.y) * f + dy;
+        if (free(x, y)) return { x, y, w, h };
+      }
+    }
+  }
+  // In a narrow gap place it just above or below the obstructing boxes, even at large zoom levels.
+  const { a, b } = segments[0];
+  const x = (a.x + b.x) / 2, y = (a.y + b.y) / 2;
+  const bands = occupied.filter(o => Math.abs(x - o.x) * 2 < w + o.w)
+    .map(o => ({ top: o.y - (o.h + h) / 2, bottom: o.y + (o.h + h) / 2 }))
+    .sort((a, b) => a.top - b.top);
+  let below = y, above = y;
+  for (const band of bands) if (band.top < below) below = Math.max(below, band.bottom);
+  for (const band of bands.reverse()) if (band.bottom > above) above = Math.min(above, band.top);
+  return { x, y: below - y < y - above ? below : above, w, h };
 }

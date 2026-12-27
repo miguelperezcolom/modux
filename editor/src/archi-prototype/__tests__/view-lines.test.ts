@@ -365,3 +365,12 @@ it('reserves an expiry route, protects it from ordinary links and lets the user 
   apply(store, { kind: 'remove-workflow-step', workflowId: 'loan', id: 'taken' });
   expect(project(store).workflows![0].steps.find(s => s.id === 'other')?.timeoutStepId).toBeUndefined();
 });
+
+it('deleting a resolution keeps the requirement and its other resolver', () => {
+  const store = shop();
+  store.put('requirements', { id: 'r', name: 'Paid once', resolvedByIds: ['pay', 'list'] });
+  const commands = lineRemoval(project(store), 'resolves:pay->r');
+  expect(commands).toHaveLength(1);
+  apply(store, commands![0]);
+  expect(store.get('requirements', 'r')?.resolvedByIds).toEqual(['list']);
+});
