@@ -133,22 +133,22 @@ public final class ComponentTreeJava {
             case "formLayout" -> use("FormLayout") + ".builder().autoResponsive(true).content(" + listOf(map(kids)) + ").build()";
             case "gridLayout" -> use("DashboardLayout") + ".builder().columns(3).items(" + listOf(map(kids)) + ").build()";
             case "dashboardLayout" -> use("DashboardLayout") + ".builder().items(" + listOf(map(kids)) + ").build()";
-            case "splitLayout" -> use("SplitLayout") + ".builder().master(" + vertical(kids.subList(0, (kids.size() + 1) / 2)) +
+            case "splitLayout", "split" -> use("SplitLayout") + ".builder().master(" + vertical(kids.subList(0, (kids.size() + 1) / 2)) +
                     ").detail(" + vertical(kids.subList((kids.size() + 1) / 2, kids.size())) + ").build()";
             case "masterDetailLayout" -> use("MasterDetailLayout") + ".builder().master(" +
                     (kids.isEmpty() ? vertical(List.of()) : expr(kids.get(0))) +
                     ").detail(" + vertical(kids.isEmpty() ? kids : kids.subList(1, kids.size())) + ").build()";
-            case "tabLayout" -> {
+            case "tabLayout", "tabs" -> {
                 var tabs = new ArrayList<String>();
                 var i = 0;
                 for (var t : kids) {
                     if (!"tab".equals(t.kind())) continue;
-                    tabs.add(use("Tab") + ".builder().label(" + q(or(t.title(), t("Pestaña ", "Tab ") + (tabs.size() + 1))) +
+                    tabs.add(use("Tab") + ".builder().label(" + q(or(t.title(), or(t.label(), t("Pestaña ", "Tab ") + (tabs.size() + 1)))) +
                             ").content(" + expr(t) + ").active(" + (i++ == 0) + ").build()");
                 }
                 yield use("TabLayout") + ".builder().tabs(" + listOf(tabs) + ").build()";
             }
-            case "accordionLayout" -> {
+            case "accordionLayout", "accordion" -> {
                 var panels = new ArrayList<String>();
                 for (var c : kids) {
                     panels.add(use("AccordionPanel") + ".builder().label(" + q(or(c.title(), or(c.label(), t("Sección ", "Section ") + (panels.size() + 1)))) +
@@ -170,6 +170,9 @@ public final class ComponentTreeJava {
                 }
                 yield use("FoldoutLayout") + ".builder().panels(" + listOf(panels) + ").build()";
             }
+            case "dashboardPanel" -> use("DashboardPanel") + ".builder().title(" + q(or(n.title(), "Panel")) + ")" +
+                    (n.params() != null && n.params().get("subtitle") != null ? ".subtitle(" + q(n.params().get("subtitle")) + ")" : "") +
+                    ".content(" + vertical(kids) + ").build()";
             case "carouselLayout" -> use("CarouselLayout") + ".builder().content(" + listOf(map(kids)) + ").dots(true).nav(true).build()";
             case "hero" -> use("HeroSection") + ".builder().title(" + q(or(n.title(), t("Un titular que vende", "A headline that sells"))) +
                     ").subtitle(" + q(or(n.text(), t("El subtítulo que lo explica", "The subtitle that explains it"))) + ").centered(true)" +
@@ -311,8 +314,7 @@ public final class ComponentTreeJava {
             case "breadcrumbs" -> use("Breadcrumbs") + ".builder().currentItemText(" + q(or(n.title(), t("Aquí", "Here"))) +
                     ").breadcrumbs(" + listOf(List.of("new " + use("Breadcrumb") + "(" + q(t("Inicio", "Home")) + ", \"/\")")) + ").build()";
             // ---- interaction leaves ----
-            case "button" -> actionButton(or(n.label(), t("Botón", "Button")), n.useCaseId(), n.mappingId(), null);
-            case "fab" -> actionButton("+", n.useCaseId(), n.mappingId(), "border-radius:50%;width:48px;height:48px;font-size:20px");
+            case "button", "fab" -> actionButton(n);
             case "filterBar" -> use("HorizontalLayout") + ".builder().spacing(true).content(" +
                     listOf(List.of(button(t("Estado ▾", "Status ▾")), button(t("Fecha ▾", "Date ▾")), button(t("Tipo ▾", "Type ▾")))) + ").build()";
             case "menuBar" -> use("HorizontalLayout") + ".builder().spacing(true).content(" +
@@ -323,7 +325,11 @@ public final class ComponentTreeJava {
             case "field" -> standaloneField(n);
             case "listing" -> listing(n, false);
             case "crud" -> listing(n, true);
-            default -> use("Text") + ".builder().text(" + q("[" + n.kind() + "]") + ").build()";
+            // a kind with no builder of its own: its content still renders (a container from the
+            // design contract), else an honest placeholder naming the kind
+            default -> kids.isEmpty()
+                    ? use("Text") + ".builder().text(" + q("[" + n.kind() + "]") + ").build()"
+                    : vertical(kids);
         };
     }
 
@@ -360,8 +366,22 @@ public final class ComponentTreeJava {
                 ".build()";
     }
 
-    private String actionButton(String label, String useCaseId, String mappingId, String style) {
-        var actionId = wireAction(useCaseId, mappingId);
+    /** Give the control a visible action name even when the designer left its caption empty. */
+    private String actionButton(UiComponentNodeEntity node) {
+        var actionId = wireAction(node.useCaseId(), node.mappingId());
+        var floating = "fab".equals(node.kind());
+        var label = node.label();
+        if (label == null || label.isBlank()) {
+            if (actionId != null) {
+                var action = actionWirings.get(actionId).useCase();
+                label = or(action.title(), GenerateCodeUseCase.humanizeUcName(action.name()));
+            } else {
+                label = floating ? t("Acción", "Action") : t("Botón", "Button");
+            }
+        }
+        // Keep the touch target while the button grows with its caption. The renderer decides whether a
+        // caption wider than the page wraps: Vaadin cuts it with an ellipsis.
+        var style = floating ? "border-radius:1.5rem;min-width:48px;min-height:48px;max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere" : null;
         return use("Button") + ".builder().label(" + q(label) + ")" +
                 (actionId == null ? "" : ".actionId(" + q(actionId) + ")") +
                 (style == null ? "" : ".style(" + q(style) + ")") + ".build()";

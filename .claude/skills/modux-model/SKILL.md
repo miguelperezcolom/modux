@@ -400,8 +400,11 @@ created by the first generation, then the user's). `content` keeps saying what i
 drawing binds by the `id` of its fields and the `actionId` of its buttons (`run-{use-case-name}`).
 
 A use case's `scenarios` (`id`, `name`, `text`) say in plain words what it must do in a concrete case,
-with its values. Each one is a red test of the custom zone until `ai-complete` or the developer writes
-it, and never regenerated. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
+with its values. Text scenarios start as pending custom tests. For purely declarative mapping use cases,
+prefer just scalar `when` and `result` with every required input and the actual expected answer. These
+examples regenerate as executable JUnit tests unless a custom test already owns the marker. Never
+remove a developer test automatically. Run `mvn modux:test-report -Dmodux.test.strict=true` after
+generation to require passing scenarios and fresh, complete service test runs. Keep the ids. `mvn modux:test-report` writes `docs/tests.md`.
 Prefer naming the elements: `given` and `then` are lists of `{eventId | aggregateId | invariantId, values}`
 (one id each; `invariantId` only in `then`: the rule that refuses it), `when` and `result` are values of
 the input and output models. `values`, `when` and `result` are maps of field name to text.
