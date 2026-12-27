@@ -80,6 +80,13 @@ bring it (the command, the message, an event): it adds the field there, and can 
 tells whether that was all. Lists, enums and nested models are added by hand. The project needs a
 `pom.xml` with the `modux-maven-plugin`, as for **Run**.
 
+**Check** reports Maven execution, model diagnostics and whether a navigable report was
+loaded separately. A successful Maven process can still report model errors because Check
+uses validation-only mode. If the report is missing or incompatible, read the counts from
+the notification and open **Run** for details. Counts are unavailable when the Maven plugin
+provides neither a usable report nor a model summary. Check the version in the project's POM
+before running Check again.
+
 ## What happens during generation
 
 For each aggregate, Modux:

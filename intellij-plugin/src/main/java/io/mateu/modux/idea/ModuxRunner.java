@@ -119,16 +119,40 @@ final class ModuxRunner {
                 done.accept(null);
                 return;
             }
-            run(project, tr("Modux: check", "Modux: comprobar"), checkCommand(dir), () -> check(project, catalog, done), urls -> {
-                try {
-                    done.accept(Files.readString(report));
-                } catch (java.io.IOException e) {
-                    tell(project, tr("The modux-maven-plugin of the pom.xml leaves no report: it needs a later version.",
-                            "El modux-maven-plugin del pom.xml no deja informe: hace falta una versión posterior."), NotificationType.ERROR, Set.of());
-                    done.accept(null);
+            runWithOutput(project, tr("Modux: check", "Modux: comprobar"), checkCommand(dir),
+                    () -> check(project, catalog, done), (exit, output) -> {
+                String json = null;
+                if (exit == 0 && Files.isRegularFile(report)) {
+                    try {
+                        json = Files.readString(report);
+                    } catch (java.io.IOException unreadable) {
+                        json = "";
+                    }
                 }
+                var result = CheckResult.read(exit, output, json);
+                var level = result.state() == CheckResult.State.FAILED || result.errors() > 0 || result.dangling() > 0
+                        ? NotificationType.ERROR : result.state() != CheckResult.State.READY || result.warnings() > 0
+                        ? NotificationType.WARNING : NotificationType.INFORMATION;
+                tell(project, summary(result), level, Set.of());
+                done.accept(result.report());
             }, () -> done.accept(null));
         }, project.getDisposed());
+    }
+
+    static String summary(CheckResult result) {
+        if (result.state() == CheckResult.State.FAILED)
+            return tr("Maven failed. See the Run window.", "Maven ha fallado. Consulta la ventana Run.");
+        var counts = result.errors() < 0 ? tr("Counts unavailable.", "Recuentos no disponibles.")
+                : tr("Errors: ", "Errores: ") + result.errors() + tr(", warnings: ", ", avisos: ") + result.warnings() + ".";
+        if (result.dangling() > 0) counts += tr(" Dangling references: ", " Referencias sin resolver: ") + result.dangling() + ".";
+        return tr("Maven finished. ", "Maven ha terminado. ") + counts + switch (result.state()) {
+            case READY -> tr(" Findings report loaded.", " Informe cargado.");
+            case MISSING -> tr(" No findings report. Check the Maven plugin version and Run output.",
+                    " Falta el informe. Revisa la versión del plugin de Maven y la ventana Run.");
+            case INCOMPATIBLE -> tr(" Unreadable or incompatible findings report. See Run.",
+                    " Informe ilegible o incompatible. Consulta la ventana Run.");
+            default -> throw new IllegalStateException();
+        };
     }
 
     /** Relative to the project, in the folder git already ignores. */
@@ -261,6 +285,18 @@ final class ModuxRunner {
 
     private static void run(Project project, String title, GeneralCommandLine command, Runnable again,
                             java.util.function.Consumer<Set<String>> onSuccess, Runnable onFailure) {
+        runWithOutput(project, title, command, again, (exit, output) -> {
+            if (exit == 0) onSuccess.accept(urls(output));
+            else {
+                tell(project, tr("It failed: the reason is in the Run window.",
+                        "Ha fallado: el motivo está en la ventana Run."), NotificationType.ERROR, Set.of());
+                onFailure.run();
+            }
+        }, onFailure);
+    }
+
+    private static void runWithOutput(Project project, String title, GeneralCommandLine command, Runnable again,
+                                      java.util.function.BiConsumer<Integer, String> completed, Runnable onFailure) {
         OSProcessHandler process;
         try {
             process = new ColoredProcessHandler(command);
@@ -281,12 +317,7 @@ final class ModuxRunner {
 
             @Override
             public void processTerminated(@NotNull ProcessEvent event) {
-                if (event.getExitCode() == 0) onSuccess.accept(urls(text.toString()));
-                else {
-                    tell(project, tr("It failed: the reason is in the Run window.",
-                            "Ha fallado: el motivo está en la ventana Run."), NotificationType.ERROR, Set.of());
-                    onFailure.run();
-                }
+                completed.accept(event.getExitCode(), text.toString());
             }
         });
         new RunContentExecutor(project, process)
