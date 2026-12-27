@@ -1,6 +1,12 @@
 package ${project.packageName}.${module.slug}.infra.out.gateway;
 
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
+import java.nio.channels.FileLock;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.management.JMException;
+import javax.management.ObjectName;
+import javax.management.StandardMBean;
 import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.charset.StandardCharsets;
@@ -70,7 +76,12 @@ final class GatewayHubTelemetry implements AutoCloseable {
             }
             var result = new GatewayHubTelemetry(gateway, endpoint, integration, token, setting);
             if (result.spool != null) {
-                result.sender.execute(result::drain);
+                try {
+                    result.sender.execute(result::drain);
+                } catch (RuntimeException failed) {
+                    result.close();
+                    return invalidConfiguration(gateway);
+                }
             }
             return result;
         } catch (IOException | RuntimeException invalid) {
@@ -97,9 +108,9 @@ final class GatewayHubTelemetry implements AutoCloseable {
         this.token = token;
         this.client = HttpClient.newBuilder().connectTimeout(TIMEOUT).followRedirects(HttpClient.Redirect.NEVER).build();
         sender.allowCoreThreadTimeOut(true);
-        var directory = setting.apply("spool-directory");
-        var capacity = setting.apply("spool-capacity");
-        var tenant = setting.apply("spool-tenant");
+        var directory = java.util.Objects.requireNonNullElse(setting.apply("spool-directory"), "");
+        var capacity = java.util.Objects.requireNonNullElse(setting.apply("spool-capacity"), "");
+        var tenant = java.util.Objects.requireNonNullElse(setting.apply("spool-tenant"), "");
         if (directory.isEmpty() && capacity.isEmpty() && tenant.isEmpty()) {
             this.spool = null;
         } else {
@@ -152,7 +163,7 @@ final class GatewayHubTelemetry implements AutoCloseable {
                     operation, duration, completed, error);
             if (spool == null) {
                 sender.execute(() -> {
-                    if (!send(report)) {
+                    if (send(report) / 100 != 2) {
                         reportFailure();
                     }
                 });
@@ -204,7 +215,7 @@ final class GatewayHubTelemetry implements AutoCloseable {
         }
     }
 
-    private boolean send(Report report) {
+    private int send(Report report) {
         try {
             var request = HttpRequest.newBuilder(endpoint).timeout(TIMEOUT)
                     .header("Content-Type", "application/json").header("Authorization", "Bearer " + token)
@@ -214,23 +225,25 @@ final class GatewayHubTelemetry implements AutoCloseable {
             // The Hub responds 200 only after commit, including for an identical duplicate.
             if (spool == null ? result.statusCode() / 100 == 2 : result.statusCode() == 200) {
                 warned.set(false);
-                return true;
             }
+            return result.statusCode();
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
         } catch (IOException | RuntimeException ignored) {
             // Callers account for loss or retain the record for retry. Never log the exception.
         }
-        return false;
+        return 0;
     }
 
     private void drain() {
         int delay = 1;
         try {
             while (!sender.isShutdown()) {
+                int status = 0;
                 try {
                     Path head = spool.head();
-                    if (send(Report.read(head))) {
+                    status = send(Report.read(head));
+                    if (status == 200) {
                         spool.acknowledge(head);
                         if (delay > 1) {
                             LOG.info("Integration Hub telemetry resumed for gateway {}, pending {}", gateway, spool.size());
@@ -242,39 +255,75 @@ final class GatewayHubTelemetry implements AutoCloseable {
                     // Preserve the head on disk, including when a read or delete failed.
                 }
                 if (delay == 1 || delay == 60) {
-                    LOG.warn("Integration Hub telemetry delayed for gateway {}, pending {}, dropped {}. Check disk, endpoint and access.",
-                            gateway, spool.size(), dropped.get());
+                    LOG.warn("Integration Hub telemetry delayed for gateway {}, pending {}, dropped {}, HTTP {}. Check disk, endpoint and access.",
+                            gateway, spool.size(), dropped.get(), status == 0 ? "unavailable" : Integer.toString(status));
                 }
                 Thread.sleep(delay * 1000L + ThreadLocalRandom.current().nextInt(1000));
                 delay = Math.min(60, delay * 2);
             }
         } catch (InterruptedException stopped) {
             Thread.currentThread().interrupt();
+        } finally {
+            if (!sender.isShutdown()) {
+                LOG.error("Integration Hub telemetry worker restarting for gateway {}", gateway);
+                scheduleRecovery();
+            }
         }
+    }
+
+    private void scheduleRecovery() {
+        try {
+            sender.execute(() -> {
+                // Rate-limit restarts after an unexpected worker exit. Shutdown wakes this wait.
+                java.util.concurrent.locks.LockSupport.parkNanos(TimeUnit.SECONDS.toNanos(5));
+                drain();
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closing) {
+            LOG.debug("Integration Hub telemetry recovery stopped for gateway {}", gateway);
+        }
+    }
+
+    /** Read-only gauge and a JVM-wide reservation, even across generated modules and class loaders. */
+    public interface QueueMBean {
+        int getPending();
     }
 
     /** One private, pre-provisioned POSIX volume per gateway and replica. */
     private static final class Spool implements AutoCloseable {
         private final Path directory;
         private final int capacity;
-        private final FileChannel owner;
+        private final ObjectName reservation;
+        private final FileLock owner;
+        private final AtomicInteger depth = new AtomicInteger();
+        private boolean closed;
         private final ArrayDeque<Path> pending = new ArrayDeque<>();
         private long sequence;
 
-        private Spool(Path directory, int capacity, String binding) throws IOException {
-            if (!directory.isAbsolute() || !Files.isDirectory(directory, LinkOption.NOFOLLOW_LINKS)
-                    || !Files.getPosixFilePermissions(directory).equals(PosixFilePermissions.fromString("rwx------"))
+        private Spool(Path input, int capacity, String binding) throws IOException {
+            if (!input.isAbsolute() || !Files.isDirectory(input, LinkOption.NOFOLLOW_LINKS)
+                    || !Files.getPosixFilePermissions(input).equals(PosixFilePermissions.fromString("rwx------"))
                     || capacity < 1 || capacity > 100000 || binding.length() > 4096) {
                 throw new IOException("Invalid spool configuration");
             }
-            this.directory = directory;
+            this.directory = input.toRealPath();
             this.capacity = capacity;
-            owner = FileChannel.open(directory.resolve("owner.lock"), StandardOpenOption.CREATE,
-                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+            // On POSIX, closing even a second channel on the same inode can release our lock.
+            // Reserve the directory in this JVM before opening owner.lock at all.
             try {
-                if (owner.tryLock() == null) {
-                    throw new IOException("Spool in use");
-                }
+                reservation = new ObjectName("io.modux.hub:type=Spool,directory=" + ObjectName.quote(directory.toString()));
+                ManagementFactory.getPlatformMBeanServer().registerMBean(
+                        new StandardMBean(depth::get, QueueMBean.class), reservation);
+            } catch (JMException failed) {
+                throw new IOException("Cannot reserve spool", failed);
+            }
+            try {
+                owner = lock(directory);
+            } catch (IOException | RuntimeException failed) {
+                unregister();
+                throw failed;
+            }
+            try {
+                Files.deleteIfExists(directory.resolve("staging.tmp"));
                 var identity = directory.resolve("binding");
                 if (!Files.exists(identity, LinkOption.NOFOLLOW_LINKS)) {
                     try (var files = Files.list(directory)) {
@@ -288,7 +337,6 @@ final class GatewayHubTelemetry implements AutoCloseable {
                 if (!binding.equals(readSmall(identity))) {
                     throw new IOException("Spool binding changed");
                 }
-                Files.deleteIfExists(directory.resolve("staging.tmp"));
                 try (var files = Files.list(directory)) {
                     for (var file : files.filter(p -> !p.endsWith("binding") && !p.endsWith("owner.lock"))
                             .limit(100001).sorted().toList()) {
@@ -300,9 +348,33 @@ final class GatewayHubTelemetry implements AutoCloseable {
                         pending.add(file);
                     }
                 }
+                depth.set(pending.size());
             } catch (IOException | RuntimeException failure) {
-                owner.close();
+                close();
                 throw failure;
+            }
+        }
+
+        private static FileLock lock(Path directory) throws IOException {
+            var channel = FileChannel.open(directory.resolve("owner.lock"), StandardOpenOption.CREATE,
+                    StandardOpenOption.WRITE, LinkOption.NOFOLLOW_LINKS);
+            try {
+                var lock = channel.tryLock();
+                if (lock == null) {
+                    throw new IOException("Spool in use");
+                }
+                return lock;
+            } catch (IOException | RuntimeException failure) {
+                channel.close();
+                throw failure;
+            }
+        }
+
+        private void unregister() throws IOException {
+            try {
+                ManagementFactory.getPlatformMBeanServer().unregisterMBean(reservation);
+            } catch (JMException failed) {
+                throw new IOException("Cannot release spool", failed);
             }
         }
 
@@ -333,13 +405,14 @@ final class GatewayHubTelemetry implements AutoCloseable {
         }
 
         synchronized boolean append(Report report) throws IOException {
-            if (!owner.isOpen() || pending.size() >= capacity) {
+            if (!owner.isValid() || pending.size() >= capacity) {
                 return false;
             }
             sequence = Math.incrementExact(sequence);
             var file = directory.resolve(String.format(Locale.ROOT, "%019d.event", sequence));
             persist(file, report.recordLine());
             pending.add(file);
+            depth.set(pending.size());
             notifyAll();
             // Count the file towards the bound even if the directory sync fails after rename.
             forceDirectory();
@@ -347,19 +420,20 @@ final class GatewayHubTelemetry implements AutoCloseable {
         }
 
         synchronized Path head() throws InterruptedException {
-            while (pending.isEmpty() && owner.isOpen()) {
+            while (pending.isEmpty() && owner.isValid()) {
                 wait();
             }
-            if (!owner.isOpen()) {
+            if (!owner.isValid()) {
                 throw new InterruptedException("Closing");
             }
             return pending.getFirst();
         }
 
         synchronized void acknowledge(Path file) throws IOException {
-            if (owner.isOpen() && file.equals(pending.getFirst())) {
+            if (owner.isValid() && file.equals(pending.getFirst())) {
                 Files.delete(file);
                 pending.removeFirst();
+                depth.set(pending.size());
                 forceDirectory();
             }
         }
@@ -369,8 +443,15 @@ final class GatewayHubTelemetry implements AutoCloseable {
         }
 
         @Override public synchronized void close() throws IOException {
-            owner.close();
-            notifyAll();
+            if (!closed) {
+                closed = true;
+                try {
+                    owner.channel().close();
+                } finally {
+                    notifyAll();
+                    unregister();
+                }
+            }
         }
     }
 

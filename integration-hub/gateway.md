@@ -68,7 +68,12 @@ budget. Provision a private, persistent POSIX directory owned by the service
 account with mode `0700` on a trusted encrypted volume. Use a different directory
 for every gateway, tenant and replica. Ensure the filesystem supports file
 locks, atomic rename and directory sync. Keep the same volume across restarts.
-Start with an empty directory dedicated to the sender.
+Start with an empty subdirectory dedicated to the sender. On Kubernetes
+create it with the service UID after volume mount. Avoid the volume root
+because `lost+found` and `fsGroup` permission changes can prevent startup.
+Reserve the volume for this service. Do not mount it through multiple aliases.
+A leftover staging file from an interrupted initial binding is discarded
+only after acquiring the writer lock.
 
 Add these settings to the enabled Shipping adapter.
 
@@ -86,6 +91,14 @@ A mismatch or a second writer disables telemetry with a warning. A token can
 rotate without changing the binding. Drain the queue before changing endpoint
 or identity. Never move a volume between tenants.
 
+The sender reserves the canonical directory in the JVM's platform MBean
+server before opening the operating system lock. This works across modules
+and class loaders. Use a Java runtime including `java.management`. Failure to
+reserve the directory disables that sender. The read-only `Pending` attribute
+of `io.modux.hub:type=Spool,directory="<real path>"` measures queue depth.
+Access to management tooling reveals technical paths. Restrict management
+access and do not unregister live senders. No remote JMX listener is needed.
+
 The caller persists one metadata file, forces its contents to disk, renames
 it atomically and syncs the directory before returning. A single background
 sender processes files in admission order. Only HTTP 200 from the Hub confirms
@@ -102,10 +115,18 @@ even when the upstream is idle.
   4096 and the allowed range is 1 through 100000. Size it for peak exchange
   rate times tolerated outage, with enough space and inodes for one small
   file per report. Lowering capacity preserves existing files.
+- Measure mean acknowledged throughput under load before rollout. For a
+  single sender, one HTTP round trip plus local read, removal and sync
+  takes one delivery slot. A 25 ms average per slot caps throughput near
+  40 reports per second before contention. File admission and removal
+  share a lock. Measure caller latency during catch-up. Keep peak sustained
+  traffic below drain capacity and budget headroom to empty the backlog.
 - Monitor file count, oldest `.event` age, available space, inodes and
   write latency. Alert on `disabled`, `delayed` and `dropped` warnings.
-  Delay logs include queue depth and a process-local drop counter.
-  A `resumed` message means one report was acknowledged.
+  Delay logs include queue depth, a process-local drop counter and the
+  HTTP status when available. A `resumed` message means one report was
+  acknowledged. An unexpected worker exit schedules a restart after five
+  seconds if the executor is still running. Investigate repeated restarts.
 - A persistent rejection or damaged file holds up later reports. Check
   configuration, permissions, free space and receiver health. If necessary
   stop the sender, preserve the volume for diagnosis and have an operator

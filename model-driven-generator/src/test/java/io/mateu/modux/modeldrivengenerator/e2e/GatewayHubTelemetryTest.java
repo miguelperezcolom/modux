@@ -126,6 +126,15 @@ class GatewayHubTelemetryTest {
             assertThat(warnings.getFirst()).contains("disabled for gateway shipping");
             assertThat(warnings.getLast()).contains("dropped for gateway shipping");
             assertThat(String.join(" ", warnings)).doesNotContain("private", "synthetic", "example.invalid", "Exception");
+            // Also support configuration adapters which use null for absent optional settings.
+            var type = loader.loadClass("com.example.shop.orders.infra.out.gateway.GatewayHubTelemetry");
+            var settings = java.util.Map.of("enabled", "true", "agent-token", AGENT,
+                    "integration-id", "orders.shipping", "endpoint", "https://example.invalid/api/events");
+            java.util.function.Function<String, String> read = settings::get;
+            try (AutoCloseable memory = ReflectionTestUtils.invokeMethod(type, "open", "shipping", read)) {
+                assertThat(memory).isNotNull();
+                assertThat(ReflectionTestUtils.getField(memory, "spool")).isNull();
+            }
             if (Files.getFileStore(temp).supportsFileAttributeView("posix")) {
                 exerciseDurability(adapter, temp, logs);
             }
@@ -277,6 +286,13 @@ class GatewayHubTelemetryTest {
                     .getConstructor(RestTemplate.class).newInstance(new RestTemplate());
             configure(adapter, Path.of(args[0]), args[1], "sample");
             assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
+            // The parent's later probe checks that neither rejection released our OS lock.
+            var other = adapter.getClass().getConstructor(RestTemplate.class).newInstance(new RestTemplate());
+            configure(other, Path.of(args[0]), args[1], "sample");
+            assertThat(ReflectionTestUtils.getField(other, "hub")).isNull();
+            System.gc();
+            configure(other, Path.of(args[0]).resolve("."), args[1], "sample");
+            assertThat(ReflectionTestUtils.getField(other, "hub")).isNull();
             assertThatThrownBy(() -> ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-failed"))
                     .isInstanceOf(HttpServerErrorException.ServiceUnavailable.class);
             ReflectionTestUtils.invokeMethod(adapter, "submitOrder", "private-success");
@@ -306,6 +322,10 @@ class GatewayHubTelemetryTest {
     private static void exerciseDurability(Object adapter, Path temp, CapturedOutput logs) throws Exception {
         var spool = Files.createDirectory(temp.resolve("spool"),
                 PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
+        Files.writeString(spool.resolve("staging.tmp"), "interrupted initial binding");
+        var gauge = new javax.management.ObjectName("io.modux.hub:type=Spool,directory="
+                + javax.management.ObjectName.quote(spool.toRealPath().toString()));
+        var registry = java.lang.management.ManagementFactory.getPlatformMBeanServer();
         var server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         var base = "http://127.0.0.1:" + server.getAddress().getPort();
         var reports = new LinkedBlockingQueue<String>();
@@ -378,13 +398,23 @@ class GatewayHubTelemetryTest {
             assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
             assertThat(reports.poll(5, TimeUnit.SECONDS)).isEqualTo(first);
             assertThat(reports.poll(5, TimeUnit.SECONDS)).isEqualTo(first);
+            assertThat(logs.getAll()).contains("pending 2, dropped 0, HTTP 202");
             assertThat(reports.poll(5, TimeUnit.SECONDS)).contains("delivered").doesNotContain("private", AGENT);
             for (int i = 0; i < 100 && depth(spool) != 0; i++) Thread.sleep(10);
             assertThat(depth(spool)).isZero();
             assertThat(business.get()).isEqualTo(3);
             assertThat(reports).isEmpty();
-
+            assertThat(registry.getAttribute(gauge, "Pending")).isEqualTo(0);
+            try (var isolated = new URLClassLoader(new URL[]{temp.toUri().toURL()}, GatewayHubTelemetryTest.class.getClassLoader())) {
+                var other = isolated.loadClass(adapter.getClass().getName())
+                        .getConstructor(RestTemplate.class).newInstance(new RestTemplate());
+                assertThat(other.getClass()).isNotEqualTo(adapter.getClass());
+                configure(other, spool.resolve("."), base, "sample");
+                assertThat(ReflectionTestUtils.getField(other, "hub")).isNull();
+            }
+            assertThat(registry.isRegistered(gauge)).isTrue();
             ReflectionTestUtils.invokeMethod(adapter, "stopHub");
+            assertThat(registry.isRegistered(gauge)).isFalse();
             Files.setPosixFilePermissions(spool, PosixFilePermissions.fromString("rwxr-x---"));
             configure(adapter, spool, base, "sample");
             assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNull();
@@ -397,6 +427,7 @@ class GatewayHubTelemetryTest {
             assertThat(ReflectionTestUtils.getField(adapter, "hub")).isNotNull();
             for (int i = 0; i < 100 && !logs.getAll().contains("pending 1, dropped 0"); i++) Thread.sleep(10);
             assertThat(logs.getAll()).contains("pending 1, dropped 0").doesNotContain("invalid-checksum");
+            assertThat(registry.getAttribute(gauge, "Pending")).isEqualTo(1);
             assertThat(corrupt).exists();
             assertThat(staging).doesNotExist();
             assertThat(reports).isEmpty();
