@@ -176,16 +176,34 @@ export class ModuxArchiIde extends LitElement {
   @state() private externalChange = false;
   @state() private reloadFailure = '';
   private notification = 0;
+  @state() private confirmDiscard = false;
+
+  private reportConflict() {
+    this.confirmDiscard = false;
+    const bridge = hostBridge();
+    if (bridge) void bridge({ op: 'setModified', modified: true, conflict: true });
+    this.requestUpdate();
+  }
 
   /** Queue disk reads behind edits. Replacing the catalog never replaces this view's layout. */
-  private reloadFromDisk(): Promise<void> {
+  private reloadFromDisk(discard = false): Promise<void> {
     const revision = ++this.notification;
     this.externalChange = true;
     this.chain = this.chain.then(async () => {
-      if (!this.fs || revision !== this.notification || this.fs.pending()) return;
+      if (!this.fs || revision !== this.notification) return;
+      if (this.fs.pending() && !discard) return this.reportConflict();
       try {
-        const updated = await loadTree(this.fs, ROOT);
-        if (revision !== this.notification || this.fs.pending()) return;
+        // Keep the original queue intact until the replacement catalog has loaded.
+        const target = discard ? ideFileSystem(hostBridge()!) : this.fs;
+        const updated = await loadTree(target, ROOT);
+        if (revision !== this.notification) return;
+        if (discard) {
+          this.fs = target;
+          this.history.clear();
+          this.confirmDiscard = false;
+          void hostBridge()!({ op: 'setModified', modified: this.dirty, conflict: false });
+          this.markDirty(); // persist the view layout independently of the abandoned catalog edits
+        }
         this.store = updated;
         this.refresh();
         this.externalChange = false;
@@ -303,7 +321,8 @@ export class ModuxArchiIde extends LitElement {
     if (!this.fs || !bridge || !this.dirty && !asked) return;
     await this.chain; // let any queued command land in the buffer first
     // An external writer may have changed the same element. Never silently overwrite it on autosave.
-    if (this.externalChange && this.fs.pending()) return;
+    if (this.externalChange && this.fs.pending()) return this.reportConflict();
+    if (this.externalChange && !this.reloadFailure) await this.reloadFromDisk();
     if (this.dirty) await this.saveFiles(this.fs, bridge);
     if (!this.dirty) await this.saveImage(bridge);
   }
@@ -332,7 +351,7 @@ export class ModuxArchiIde extends LitElement {
       await writeView(bridge, stringify(this.doc));
       await fs.commit();
       this.dirty = false;
-      void bridge({ op: 'setModified', modified: false });
+      void bridge({ op: 'setModified', modified: false, conflict: false });
     } catch (e) {
       this.error = t('hosts.ide.saveFailed', { message: message(e) });
     }
@@ -491,8 +510,13 @@ export class ModuxArchiIde extends LitElement {
     return html`
       ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
         <div class="banner" role="status">Catalog changed on disk.
-          ${this.fs?.pending() ? 'Saving local edits can replace changes to the same files.' : this.reloadFailure}
+          ${this.fs?.pending() ? 'Save paused. Resolve before closing. Keeping local edits can replace external changes to the same files.' : ''}
+          ${this.reloadFailure}
           <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
+          ${this.fs?.pending() ? html`<button @click=${() => {
+            if (this.confirmDiscard) void this.reloadFromDisk(true);
+            else this.confirmDiscard = true;
+          }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
         </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell

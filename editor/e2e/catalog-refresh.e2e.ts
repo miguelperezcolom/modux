@@ -42,3 +42,34 @@ it('reloads a catalog without resetting the view and warns about pending writes'
   expect(await count()).toBe(9);
   expect(errors).toEqual([]);
 });
+
+it('signals the IDE on conflict and only discards the queue after confirmation', async () => {
+  const { page } = await browsing.open({width:1400,height:849});
+  await page.evaluate(() => localStorage.setItem('archi-harness-catalog',JSON.stringify({
+    'requirements/r.yaml':'id: r\nname: Original',
+  })));
+  await page.reload();
+  const shell = page.locator('archi-shell');
+  await shell.evaluate(e => {
+    const w = window as unknown as {moduxBridge:(r:Record<string,unknown>)=>Promise<unknown>;__moduxReload():void};
+    const send = w.moduxBridge;
+    w.moduxBridge = r => {
+      if (r.op === 'setModified') document.body.dataset.conflict = String(r.conflict);
+      return send(r);
+    };
+    e.dispatchEvent(new CustomEvent('modux-command',{detail:{command:{
+      kind:'set-element-field',type:'requirements',id:'r',path:['criterion'],value:'Draft',
+    }}}));
+    localStorage.setItem('archi-harness-catalog',JSON.stringify({'requirements/r.yaml':'id: r\nname: External'}));
+    w.__moduxReload();
+  });
+  const body = page.locator('body');
+  await expect.poll(() => body.getAttribute('data-conflict')).toBe('true');
+  await page.getByRole('button',{name:'Discard local catalog edits…'}).click();
+  expect(await body.getAttribute('data-conflict')).toBe('true');
+  await page.getByRole('button',{name:'Confirm discard of unsaved catalog edits'}).click();
+  await expect.poll(() => body.getAttribute('data-conflict')).toBe('false');
+  await page.evaluate(() => (window as unknown as {__moduxSave():Promise<void>}).__moduxSave());
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('archi-harness-catalog')!)['requirements/r.yaml']))
+    .toBe('id: r\nname: External');
+});
