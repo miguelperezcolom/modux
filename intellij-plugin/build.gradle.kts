@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.7.0"
+version = "0.8.0"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -62,6 +62,15 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.0</h4>
+            <ul>
+              <li>Works in IntelliJ IDEA 2026.2, with its own download; the other one covers 2025.1 to 2026.1.</li>
+              <li>New Model starts a project that runs, after showing the files it will write.</li>
+              <li>New views: event modeling, workshops, functional analyses, requirements, high-level designs and a matrix of one type against another.</li>
+              <li>Check lists what modux:validate finds, and adds the missing fields. Views made in the editor are no longer reported as errors.</li>
+              <li>Open diagrams follow the changes on disk without losing yours.</li>
+              <li>Generated rules are stricter: read the upgrade notes, then regenerate.</li>
+            </ul>
             <h4>0.7.0</h4>
             <ul>
               <li>Generated applications are secure by default: signed-in callers, enforced role grants, signed messages, throttled sign-in. Several defaults are breaking: read the upgrade notes, then regenerate.</li>
