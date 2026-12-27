@@ -70,6 +70,13 @@ and authorized-client storage across replicas. Local Modux Access installations
 use the external approval path: their commands are left out of the catalogue, with
 `NO_TRUSTED_CONFIRMATION_CHANNEL` in `baton/governance/contract.json`.
 
+:::caution[Do not retry a proposal automatically]
+Every submission creates a review of its own. If the 202 is lost and the request is sent again,
+two reviews of the same intent are pending. Approving one does not close the other: it is refused
+only if the first change altered the `version` that `authorizeAndLock` returns, so return one that
+moves with every change. An undecided review expires after five minutes.
+:::
+
 ## Require a different approver
 
 For a private Spring REST COMMAND with OIDC, select **Second approver role** in the
