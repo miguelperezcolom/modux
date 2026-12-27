@@ -10,16 +10,11 @@ import com.intellij.openapi.vfs.VirtualFile;
 import org.jetbrains.annotations.NotNull;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 import static io.mateu.modux.idea.ModuxActionSupport.tr;
 
-/**
- * Create a view document ({@code *.modux-view.yaml}) and open it (§12.2). The document references a
- * catalog view by id and carries geometry; there is a single unified canvas now, so no type is
- * chosen. It lives wherever the user runs the action, and needs a catalog above it to resolve
- * against — if there is none, it is still created, and opening it is what reports the missing one.
- */
+/** Create a view relative to the selected folder and open it in the graphical editor. */
 public final class NewViewAction extends AnAction {
 
     @Override
@@ -28,33 +23,23 @@ public final class NewViewAction extends AnAction {
         var dir = ModuxActionSupport.targetDir(event);
         if (project == null || dir == null) return;
 
-        var name = Messages.showInputDialog(project, tr("View name", "Nombre de la vista"), tr("New Modux View", "Nueva vista Modux"), null);
+        var name = Messages.showInputDialog(project, tr(
+                "View name or relative path (e.g. views/sales/orders/01-af/Overview)",
+                "Nombre o ruta relativa (p. ej. views/sales/orders/01-af/Resumen)"), tr("New Modux View", "Nueva vista Modux"), null);
         if (name == null || name.isBlank()) return;
-        create(project, dir, ModuxActionSupport.slug(name));
+        create(project, dir, name);
     }
 
-    static void create(Project project, VirtualFile dir, String slug) {
-        var fileName = ModuxProject.viewFileName(slug);
-
-        if (dir.findChild(fileName) != null) {
-            Messages.showErrorDialog(project, tr("View already exists in ", "La vista ya existe en ") + dir.getPath() + "/" + fileName, "Modux");
-            return;
-        }
+    static void create(Project project, VirtualFile dir, String name) {
         if (ModuxProject.catalogRootFor(dir) == null) {
             Messages.showWarningDialog(project, tr(
                     "Create a Modux Model before opening this view.",
                     "Crea un modelo Modux antes de abrir esta vista."), "Modux");
         }
-        // A curated view seeded empty: geometry fills in as you draw on the unified canvas.
-        var content = "viewId: " + slug + "\ngeometry:\n  nodes: {}\n  edges: {}\n";
         try {
             var view = WriteCommandAction.writeCommandAction(project)
                     .withName("New Modux View")
-                    .<com.intellij.openapi.vfs.VirtualFile, IOException>compute(() -> {
-                        var file = dir.createChildData(NewViewAction.class, fileName);
-                        file.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
-                        return file;
-                    });
+                    .<VirtualFile, IOException>compute(() -> ViewFiles.create(dir, name, null, List.of(), false));
             FileEditorManager.getInstance(project).openFile(view, true);
         } catch (IOException e) {
             Messages.showErrorDialog(project, tr("Could not create the view. ", "No se pudo crear la vista. ") + e.getMessage(), "Modux");

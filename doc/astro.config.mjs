@@ -34,6 +34,7 @@ export default defineConfig({
 						{ label: 'Overview', slug: 'manual/overview' },
 						{ label: 'Search', slug: 'manual/search' },
 						{ label: 'Graphical Editor Guide', slug: 'manual/graphical-editor-guide' },
+						{ label: 'Organize Views in Folders', slug: 'manual/view-folders' },
 						{ label: 'Graphical Editor Reference', slug: 'manual/graphical-editor' },
 						{ label: 'Projects', slug: 'manual/projects' },
 						{ label: 'Event Modeling', slug: 'manual/event-modeling' },

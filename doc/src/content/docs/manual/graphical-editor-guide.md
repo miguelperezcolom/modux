@@ -30,6 +30,7 @@ is preserved. Use JDK 21 and Maven with the matching plugin version available
 in your repositories or installed locally.
 
 For an existing model, open a `*.modux-view.yaml` file or use **New → Modux View**.
+[Organize views in folders](/manual/view-folders/) to find them by domain, feature and stage.
 Choose a diagram using the [view selector](#pick-a-view). Try dropping **Context**
 and **Service (deployment)** onto the canvas. Save the view and reopen it to
 check both the catalog and layout.

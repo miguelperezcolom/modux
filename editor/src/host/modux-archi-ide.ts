@@ -485,6 +485,11 @@ export class ModuxArchiIde extends LitElement {
         @history-redo=${() => this.travel('redo')}
         .runnable=${true}
         .loadViews=${this.loadViews}
+        .createView=${async (name: string) => {
+          const bridge = hostBridge();
+          if (!bridge) throw new Error(t('hosts.ide.noBridge'));
+          await bridge({ op: 'createView', viewId: crypto.randomUUID(), name, memberIds: [] });
+        }}
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
