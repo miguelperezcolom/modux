@@ -61,6 +61,15 @@ class JobsPerScopeTest {
         assertThat(file("KeptScopes.java")).contains("modux.scope.values").doesNotContain("SELECT");
     }
 
+    @Test
+    void a_shared_schema_alone_has_scopes_too() throws Exception {
+        var text = Files.readString(MODEL);
+        var changed = text.replaceFirst("(?m)^( *)scope: \\{.*}$", "$1tenancyStrategy: \"SHARED_SCHEMA\"");
+        assertThat(changed).isNotEqualTo(text);
+        repository.loadFrom(Files.writeString(out.resolve("model.yaml"), changed).toString());
+        assertThat(JobRules.check(repository.allElements())).isEmpty();
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', quoteCharacter = '`', value = {
             "0 0 3 * * * | 0 3 * * * | is not a cron of six fields | ERROR",
