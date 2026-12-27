@@ -19,6 +19,8 @@ export type ContextMapRelationType =
 export type FlowArchetype = 'MATERIALIZES' | 'TRIGGERS' | 'ORCHESTRATES' | 'NOTIFIES';
 
 export interface UseCaseRef {
+  aiOperationType?: string;
+  approvalRoleId?: string;
   id: string;
   name: string;
   /** A policy: use-case-shaped reaction logic, not a business use case. */

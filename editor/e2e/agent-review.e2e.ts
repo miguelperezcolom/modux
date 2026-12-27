@@ -47,10 +47,16 @@ it('reviews declared tools, nested data, delegated agents and RAG sources before
   expect(await operation.inputValue()).toBe('');
   await operation.selectOption('COMMAND');
   const persisted = async () => (await editor.system()).useCases.find(uc => uc.id === 'change');
-  expect(await persisted()).toMatchObject({ aiOperationType: 'COMMAND', publicAccess: true });
+  const approver = page.getByLabel('Second approver role');
+  await approver.selectOption('desk');
+  expect(await persisted()).toMatchObject({ aiOperationType: 'COMMAND', approvalRoleId: 'desk', publicAccess: true });
   await page.reload();
   await page.locator('archi-shell .tree .row[data-id="change"]').click();
   expect(await operation.inputValue()).toBe('COMMAND');
+  expect(await approver.inputValue()).toBe('desk');
+  expect(await operation.isDisabled()).toBe(true);
+  await approver.selectOption('');
+  expect(await persisted()).not.toHaveProperty('approvalRoleId');
   await operation.selectOption('QUERY');
   expect((await persisted())?.aiOperationType).toBe('QUERY');
   await page.getByRole('button', { name: 'AI agent review' }).click();
@@ -59,6 +65,40 @@ it('reviews declared tools, nested data, delegated agents and RAG sources before
   await dialog.getByRole('button', { name: 'Close' }).click();
   await operation.selectOption('');
   expect(await persisted()).not.toHaveProperty('aiOperationType');
+  expect(errors).toEqual([]);
+  await page.close();
+});
+
+it('assigns a manager to an authenticated command without granting new execution rights', async () => {
+  const editor = await browsing.open({ width: 1440, height: 900 });
+  const { page, errors } = editor;
+  await page.evaluate(() => {
+    localStorage.setItem('archi-harness-catalog', JSON.stringify({
+      'aiAgents/reviewer.yaml': 'id: reviewer\nname: Ticket reviewer\nallowedUseCaseIds: [cancel]\n',
+      'roles/manager.yaml': 'id: manager\nname: MANAGER\n',
+      'roles/staff.yaml': 'id: staff\nname: STAFF\nallowedUseCaseIds: [cancel]\n',
+      'roles/guest.yaml': 'id: guest\nname: Guest\nanonymous: true\n',
+      'useCases/cancel.yaml': 'id: cancel\nname: CancelTickets\nexposedAsRest: true\nallowedRoles: [STAFF]\n',
+    }));
+  });
+  await page.reload();
+  await page.locator('archi-shell .tree .row[data-id="cancel"]').click();
+  await page.getByLabel('AI operation type').selectOption('COMMAND');
+  const approver = page.getByLabel('Second approver role');
+  expect(await approver.locator('option[value="guest"]').count()).toBe(0);
+  await editor.place('manager', 'MANAGER', -245, -90);
+  await editor.place('staff', 'STAFF', -245, 100);
+  await editor.place('cancel', 'CancelTickets', 130, 0);
+  await editor.connect('manager', 'cancel', /independently approves/);
+  await page.locator('archi-shell .tree .row[data-id="cancel"]').click();
+  expect(await approver.inputValue()).toBe('manager');
+  const command = (await editor.system()).useCases.find(uc => uc.id === 'cancel');
+  expect(command).toMatchObject({ aiOperationType: 'COMMAND', approvalRoleId: 'manager', allowedRoles: ['STAFF'] });
+  await approver.scrollIntoViewIfNeeded();
+  await editor.picture('second-approver', true);
+  await page.getByRole('button', { name: 'AI agent review' }).click();
+  const dialog = page.getByRole('dialog', { name: 'AI agent review' });
+  expect(await dialog.locator('[data-review-tool="cancel"]').textContent()).toContain('Second approver role · MANAGER');
   expect(errors).toEqual([]);
   await page.close();
 });

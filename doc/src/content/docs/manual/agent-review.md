@@ -18,6 +18,15 @@ Before publishing an agent, review what it can ask for and what may come back. F
 
 Select a use case and open **Main → AI operation type**. Choose **QUERY** for a read-only operation or **COMMAND** for an action with side effects. Choose **Unknown** to remove the declaration. Save and reopen the review to confirm the value. Changing this field leaves the agent's tool selection, exposure flags and access rules unchanged. Use a generator that supports `aiOperationType` before saving a classified operation.
 
+## Require a second approver
+
+1. Define authenticated actors such as STAFF and MANAGER. Grant the use case to STAFF. Give the designated reviewer both roles in your identity provider.
+2. Select a private REST use case in the visual editor. Under **Main**, choose **COMMAND** and set **Second approver role** to **MANAGER**. Alternatively, place both elements on the diagram, draw a **Magic connector** between MANAGER and the command and select **independently approves**. The resulting **approves** line reflects the policy. Clear the requirement from the inspector. The store saves the role id in `approvalRoleId`. This selection grants no execution rights.
+3. Reopen **AI agent review** to check the required approver alongside the execution roles. Save the project. Changing the operation type or deleting a referenced actor requires clearing the approval requirement first.
+4. Use a generator that supports independent review. Implement the trusted service's `independentReview` callback and deploy the migration. Share the review link with another authorized person. The requester cannot decide, even with both roles. Test the tenant and resource restrictions with different users.
+
+**No second approver required** restores the existing confirmation policy. Commands still require approval. Older generators cannot enforce this field. Upgrade the generator before enabling the inspector in a team.
+
 ## Read the data paths
 
 The input, result and structured answer sections show field paths marked `PII` or `SENSITIVE`. For example, `buyers[].contact.phone` identifies a nested field in a collection. The review follows model references, mixins, entities and value objects with a declared model. It flags unresolved and recursive paths as **Unknown** and bounds each traversal to keep the editor responsive.
