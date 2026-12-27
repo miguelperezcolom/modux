@@ -1,6 +1,6 @@
 # Modux Integration Hub
 
-A single-node operations service for Modux integrations. Requires Node 22.23.4 or newer with the built-in SQLite module. No package install. Run from this directory.
+Use [PostgreSQL for multiple replicas](postgres/README.md) or SQLite for one process. The demo below requires Node 22.23.4 or newer with built-in SQLite and no package install. Run from this directory.
 
 ```sh
 node --test *.test.mjs
@@ -73,12 +73,12 @@ Run `node --test connector.test.mjs` to exercise a synthetic booking with three 
 
 ## Threat model
 
-The browser, telemetry agents and control workers cross separate boundaries at the Hub. Its local SQLite database holds operational metadata and decisions. Only the connector may access the original payload or execute business effects. Treat all API data and model labels as untrusted. The loopback server and deployment configuration belong to the trusted operator.
+The browser, telemetry agents and control workers cross separate boundaries at the Hub. Its operational database holds operational metadata and decisions. Only the connector may access the original payload or execute business effects. Treat all API data and model labels as untrusted. The loopback server and deployment configuration belong to the trusted operator.
 
 | STRIDE | Exposure and mitigation | Operator responsibility |
 |---|---|---|
 | Spoofing | Unique role tokens select a server-side identity in server.mjs. | Protect tokens with TLS, rotate credentials and assign distinct people. |
-| Tampering | hub.mjs checks field sets, monotonic attempts, conflicting duplicates and leases. SQLite statements bind input as parameters. | Restrict access to configuration, database and backups. |
+| Tampering | hub.mjs checks field sets, monotonic attempts, conflicting duplicates and leases. SQL statements bind input as parameters. | Restrict access to configuration, database and backups. |
 | Repudiation | Each decision and lease writes an audit record in the same transaction. An identical decision by the same reviewer returns current state without a second event. | Export audit records to protected storage before any retention cleanup. Local administrators can alter a local database. |
 | Information disclosure | Only opaque IDs and bounded metadata enter the API. CLI exports an explicit field list. The console retains credentials in memory. | Keep PII out of identifiers and labels, protect logs and encrypt disks. |
 | Denial of service | Requests are limited to 8 KiB. State lists are capped, active faults are indexed, and telemetry sends use a bounded queue. | Limit traffic and database growth. Monitor dropped observations. |

@@ -1,0 +1,42 @@
+name: Integration Hub replicas
+on:
+  pull_request:
+    paths: ['integration-hub/**', '.github/workflows/hub-postgres.yml']
+  push:
+    branches: [main]
+    paths: ['integration-hub/**', '.github/workflows/hub-postgres.yml']
+permissions:
+  contents: read
+jobs:
+  replicas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_PASSWORD: local-ci
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 3s
+          --health-timeout 3s --health-retries 15
+    env:
+      PGHOST: 127.0.0.1
+      PGUSER: postgres
+      PGPASSWORD: local-ci
+      PGDATABASE: postgres
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '22.23'
+          package-manager-cache: false
+      - run: npm ci --prefix integration-hub/postgres --ignore-scripts --no-audit --no-fund
+      - run: node --test integration-hub/postgres/*.test.mjs
+        env:
+          PGPORT: ${{ job.services.postgres.ports['5432'] }}
+      - name: Rehearse routing and promote a physical standby
+        run: sh integration-hub/postgres/failover.sh
