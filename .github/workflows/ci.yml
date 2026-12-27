@@ -126,11 +126,17 @@ jobs:
           node-version: "22.23"
           cache: npm
           cache-dependency-path: editor/package-lock.json
+      - name: Install browser test dependencies
+        working-directory: editor
+        run: npm ci
+      - name: Exercise Integration Hub approvals in Chrome
+        if: hashFiles('integration-hub/browser/console.mjs') != ''
+        env:
+          HUB_PLAYWRIGHT: ${{ github.workspace }}/editor/node_modules/playwright-core/index.mjs
+        run: node --test integration-hub/browser/console.mjs
       - name: Draw them
         working-directory: editor
-        run: |
-          npm ci
-          npm run e2e
+        run: npm run e2e
 
   # The one check to require: green when the build passed, or when the pull request is docs-only
   # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.
