@@ -1,0 +1,10 @@
+{
+  "orders" : {
+    "v" : 1,
+    "bits" : [
+      "orders.view",
+      "orders.place",
+      "orders.cancel"
+    ]
+  }
+}

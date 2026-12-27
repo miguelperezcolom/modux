@@ -56,7 +56,7 @@ import org.springframework.stereotype.Service;
 </#if>
 <#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
 <#if (pageRoles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(pageRoles)}
 </#if>
 public class ${pageClassName!(page.name?cap_first?replace("[^a-zA-Z0-9]","",'r') + "Page")} {
 

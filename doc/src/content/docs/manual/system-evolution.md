@@ -27,6 +27,12 @@ After the baseline, Modux **diffs the desired schema against the previous genera
 A migration that has been applied is never rewritten — Flyway tracks its checksum. Both the baseline and each `V{n}` are therefore write-once; the next change always becomes the next `V{n}`.
 :::
 
+:::tip[Migrations of your own]
+Number yours from `V1000` on, away from the ones Modux writes. The generated service runs Flyway
+with `out-of-order: true`, so a later `V2__model_changes.sql` still runs in a database that already
+has your `V1000`. A migration of yours must therefore not count on every lower number having run.
+:::
+
 Choose the tool with the project's `dbMigrationTool` field: `Flyway` (default), `Liquibase` (not generated yet) or `None` (keep Hibernate `ddl-auto`).
 
 ## API versioning

@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.e2e;
 
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.uiadapter.vo.UiAppVariant;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
@@ -45,7 +46,20 @@ class UndeclaredAppPagesGenerationTest {
         assertThat(files(output, "Home.java")).anyMatch(java -> java.contains("WelcomePage"));
     }
 
+    @Test
+    void the_menu_goes_where_the_app_says(@TempDir Path tmp) throws Exception {
+        assertThat(files(generate(Files.createDirectory(tmp.resolve("a")), null, null), "Home.java")).noneMatch(java -> java.contains("AppVariant"));
+        assertThat(files(generate(Files.createDirectory(tmp.resolve("b")), null, UiAppVariant.MENU_ON_LEFT), "Home.java"))
+                .anyMatch(java -> java.contains("AppVariant.MENU_ON_LEFT)"));
+        assertThat(files(generate(Files.createDirectory(tmp.resolve("c")), null, UiAppVariant.HAMBURGUER_MENU), "Home.java"))
+                .anyMatch(java -> java.contains("AppVariant.HAMBURGER_MENU)"));
+    }
+
     private Path generate(Path tmp, String declaredApp) throws Exception {
+        return generate(tmp, declaredApp, null);
+    }
+
+    private Path generate(Path tmp, String declaredApp, UiAppVariant variant) throws Exception {
         var model = tmp.resolve("store.yaml");
         Files.copy(MODEL, model);
         repository.loadFrom(model.toAbsolutePath().toString());
@@ -54,7 +68,7 @@ class UndeclaredAppPagesGenerationTest {
         var context = repository.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.BoundedContextEntity.class).getFirst();
         repository.save(PageEntity.builder().id("welcome").name("Welcome").type("PAGE").content(List.of(
                 UiComponentNodeEntity.builder().id("b").kind("button").label("Go").useCaseId(useCase.id()).build())).build());
-        repository.save(UiAdapterEntity.builder().id("app").name("App").serviceId(service.id())
+        repository.save(UiAdapterEntity.builder().id("app").name("App").serviceId(service.id()).appVariant(variant)
                 .menuItems(List.of(entry())).build());
         if (declaredApp != null) {
             repository.save(UiEntity.builder().id("ui").name("Web").boundedContextId(context.id())

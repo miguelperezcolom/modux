@@ -347,6 +347,9 @@ public final class CatalogRules {
                     }
                     continue;
                 }
+                // a permission is called what it lets somebody do: orders.cancel
+                if ("name".equals(key) && value.isTextual() && path.matches("permissionCatalog\\.permissions\\[\\d+\\]\\.")
+                        && value.asText().matches(io.mateu.modux.modeldrivengenerator.application.usecases.project.permissions.PermissionModel.NAME)) continue;
                 if (!top && ("name".equals(key) || "id".equals(key)) && value.isTextual() && !isNestedNameSafe(value.asText())) {
                     return path + key + " '" + printable(value.asText()) + "' may only hold letters, digits, '_', '-' and spaces";
                 }

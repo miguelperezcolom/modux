@@ -60,7 +60,7 @@ import org.springframework.transaction.annotation.Transactional;
 <#if usecase.cacheable?? && usecase.cacheable>
 import org.springframework.cache.annotation.Cacheable;
 </#if>
-<#if usecase.allowedRoles?has_content>
+<#if usecase.allowedRoles?has_content && !localPermissions>
 import org.springframework.security.access.prepost.PreAuthorize;
 </#if>
 
@@ -146,8 +146,12 @@ public class ${usecase.className}UseCase {
 </#if>
 
 <#if usecase.allowedRoles?has_content>
+<#if localPermissions>
+    ${guard(usecase.allowedRoles, project.packageName)}
+<#else>
     @PreAuthorize("hasAnyRole(${jstr(usecase.allowedRoles?map(r -> "'" + r + "'")?join(", "))})")
     @org.springframework.security.authorization.method.HandleAuthorizationDenied(handlerClass = ${project.packageName}.application.Forbidden.class)
+</#if>
 </#if>
 <#if usecase.cacheable?? && usecase.cacheable>
     @Cacheable(value = "${jstr(usecase.name?lower_case)}", <#if usecase.cacheTtlSeconds??>/* ttlSeconds=${javaComment(usecase.cacheTtlSeconds)} */</#if>)

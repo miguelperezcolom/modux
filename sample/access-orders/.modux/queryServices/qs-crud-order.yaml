@@ -1,0 +1,5 @@
+id: qs-crud-order
+name: OrderQueries
+boundedContextId: bc-orders
+operations:
+  - {id: qs-crud-order-list, name: list, outputModelId: model-order, cardinality: Page}

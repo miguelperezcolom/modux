@@ -60,6 +60,12 @@ public class ${shellClassName}Home<#if idp??> implements WidgetSupplier</#if> {
     RemoteMenu tareas = new RemoteMenu("/_forms").withLabel("<#if uiEs>Tareas<#else>Tasks</#if>");
 
 </#if>
+<#if administrationApp?has_content>
+    /** Accounts, teams and what they may do: the Access service's own screens, through the gateway. */
+    @Menu
+    io.mateu.uidl.data.RemoteMenu ${administrationApp?replace("[^a-z0-9]","_",'r')}App = new io.mateu.uidl.data.RemoteMenu("/_${jstr(administrationApp)}").withLabel("<#if uiEs>Accesos<#else>Access</#if>").withPath("/${jstr(administrationApp)}");
+
+</#if>
 <#if catalogApp??>
     /** The IDP catalogue of the system (generated from the model, read-only), through the gateway. */
     @Menu
@@ -86,7 +92,7 @@ public class ${shellClassName}Home<#if idp??> implements WidgetSupplier</#if> {
         var who = org.springframework.security.core.context.SecurityContextHolder.getContext().getAuthentication();
         if (who != null && who.isAuthenticated() && !"anonymousUser".equals(who.getPrincipal())) {
             widgets.add(Popover.builder()
-                    .wrapped(Text.builder().text("Hola, " + who.getName())
+                    .wrapped(Text.builder().text("<#if uiEs>Hola<#else>Hello</#if>, " + who.getName())
                             .style("margin-right: 20px;")
                             .build())
                     .content(VerticalLayout.builder().content(List.of(

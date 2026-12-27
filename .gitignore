@@ -11,6 +11,9 @@ model-driven-generator/sample/
 !sample/portable/
 sample/portable/generated/
 sample/portable/model-driven-store-schema.json
+!sample/access-orders/
+sample/access-orders/generated/
+sample/access-orders/.local/
 sample/hla-booking/generated/
 model-driven-generator/src/test/resources/examples/model-driven-store-schema.json
 # local dev store — the model is read from repositories (~/.modux) now

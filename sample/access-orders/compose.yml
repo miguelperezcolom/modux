@@ -1,0 +1,12 @@
+name: ${SHOP_PROJECT:-modux-shop}
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: orders
+      POSTGRES_USER: user_app
+      POSTGRES_PASSWORD: ${SHOP_DB_PASSWORD:?}
+    ports: ["127.0.0.1:${SHOP_DB_PORT:-18654}:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+volumes:
+  data:

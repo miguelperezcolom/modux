@@ -130,6 +130,8 @@ public class AggregateFileRepository implements AggregateRepository {
                 .description(existing != null ? existing.description() : null)
                 .editable(existing != null ? existing.editable() : null)
                 .uniqueKeys(existing != null ? existing.uniqueKeys() : null)
+                .permissions(existing != null ? existing.permissions() : null)
+                .deletion(existing != null ? existing.deletion() : null)
                 .build());
         return entity;
     }

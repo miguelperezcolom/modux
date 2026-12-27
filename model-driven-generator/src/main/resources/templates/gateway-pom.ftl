@@ -52,6 +52,22 @@
             <groupId>org.springframework.cloud</groupId>
             <artifactId>spring-cloud-starter-gateway-server-webmvc</artifactId>
         </dependency>
+<#if localPermissions>
+        <!-- the exchange of the provider's token for the services' own -->
+        <dependency>
+            <groupId>io.mateu.modux</groupId>
+            <artifactId>modux-permissions</artifactId>
+            <version>${moduxPermissionsVersion}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-client</artifactId>
+        </dependency>
+</#if>
     </dependencies>
 
     <build>

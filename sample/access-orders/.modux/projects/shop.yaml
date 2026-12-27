@@ -1,0 +1,19 @@
+id: shop
+name: Shop
+packageName: com.example.shop
+outputPath: generated
+objective: Take the orders of several stores, each with its own staff.
+defaultLocale: en
+serviceIds: [svc-orders]
+tenancyStrategy: SHARED_SCHEMA
+scope:
+  field: store
+  label: Store
+  grantType: store
+authorization:
+  mode: LOCAL_PERMISSIONS
+  identityProviderId: people
+  externalAudience: shop
+  accessServiceUrl: http://localhost:18642
+  administrationUrl: /access
+  tokenIssuer: https://shop.example/gateway

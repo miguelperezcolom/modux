@@ -53,7 +53,11 @@ public class ${api.className}Controller {
 <#if read??>
     @GetMapping("${jstr(read.path)}")
 <#if read.roles?has_content>
+<#if localPermissions>
+    ${guard(read.roles, project.packageName)}
+<#else>
     @org.springframework.security.access.prepost.PreAuthorize("hasAnyRole(${read.roles?map(r -> "'" + r + "'")?join(", ")})")
+</#if>
 </#if>
     public ResponseEntity<io.mateu.uidl.data.ListingData<${read.rowType}>> ${read.method}(
             @RequestParam(required = false) String search,

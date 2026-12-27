@@ -38,7 +38,7 @@ import org.springframework.stereotype.Service;
 @Trigger(type = TriggerType.OnLoad, actionId = "search")
 <#-- who may open it: a second line of defence; each read and each use case checks its own roles -->
 <#if (pageRoles![])?has_content>
-@io.mateu.uidl.annotations.EyesOnly(roles = {<#list pageRoles as role>"${jstr(role)}"<#sep>, </#sep></#list>})
+${eyesOnly(pageRoles)}
 </#if>
 public class ${ucClass}Page extends SmartSearchPage<${ucClass}Page.Filtros, ${template.rowClass}><#if template.item??>
         implements Navigable<${template.item.pageFqn}, String></#if> {

@@ -1,0 +1,5 @@
+id: enum-order-status
+name: OrderStatus
+values:
+  - {id: PLACED, name: PLACED}
+  - {id: CANCELLED, name: CANCELLED}

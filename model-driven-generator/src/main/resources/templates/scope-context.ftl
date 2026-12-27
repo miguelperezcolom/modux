@@ -34,6 +34,13 @@ public interface ScopeContext {
     record Only(String scope) {
     }
 
+<#if localPermissions>
+    /** The same context for the rows one of these permissions reads, when no use case of its own is running. */
+    default ScopeContext reading(String... permissions) {
+        return this;
+    }
+
+</#if>
     /** Whether a row of {@code scope} is within reach: the selected scope, else any granted one. */
     default boolean canSee(String scope) {
         var selected = current();
