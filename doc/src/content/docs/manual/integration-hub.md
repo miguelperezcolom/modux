@@ -3,7 +3,7 @@ title: Integration Hub
 description: Monitor integration attempts, assign incidents and operate an approved retry.
 ---
 
-Integration Hub is a separate, single-node operations service. Generated integrations can run while the Hub is offline. The Hub stores delivery metadata. Business payloads stay at the connector.
+Integration Hub is an operations service that runs on SQLite for a single instance or [PostgreSQL for multiple replicas](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/postgres/README.md). Generated integrations can run while the Hub is offline. The Hub stores delivery metadata. Business payloads stay at the connector.
 
 ## Walk through an incident
 

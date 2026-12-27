@@ -58,6 +58,15 @@ export function server(hub, users) {
       res.writeHead(status, { 'Content-Type': 'application/json' });
       res.end(JSON.stringify(value));
     };
+    if (req.method === 'GET' && req.url === '/livez') return send({ ok: true });
+    if (req.method === 'GET' && req.url === '/readyz') {
+      try {
+        await hub.ready();
+        return send({ ok: true });
+      } catch {
+        return send({ ok: false }, 503);
+      }
+    }
     try {
       const path = req.url;
       if (req.method === 'GET' && !path.startsWith('/api/')) {
@@ -78,20 +87,21 @@ export function server(hub, users) {
       }
       const p = users.get(/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization)?.[1]);
       check(p, 401, 'Missing or invalid credential');
-      if (req.method === 'GET' && path === '/api/state') return send(hub.state(p));
+      if (req.method === 'GET' && path === '/api/state') return send(await hub.state(p));
       check(req.method === 'POST', 404, 'Not found');
       const data = await body(req);
-      if (path === '/api/events') return send(hub.ingest(p, data));
-      if (path === '/api/actions') return send(hub.request(p, data, req.headers['idempotency-key']), 202);
+      if (path === '/api/events') return send(await hub.ingest(p, data));
+      if (path === '/api/actions')
+        return send(await hub.request(p, data, req.headers['idempotency-key']), 202);
       if (path === '/api/claim') {
         fields(data, []);
-        return send(hub.claim(p));
+        return send(await hub.claim(p));
       }
       const match = /^\/api\/actions\/([a-f0-9-]+)\/(approve|reject|finish)$/.exec(path);
       check(match, 404, 'Not found');
-      if (match[2] === 'finish') return send(hub.finish(p, match[1], data));
+      if (match[2] === 'finish') return send(await hub.finish(p, match[1], data));
       fields(data, []);
-      return send(hub.decide(p, match[1], match[2] === 'approve'));
+      return send(await hub.decide(p, match[1], match[2] === 'approve'));
     } catch (e) {
       if (e instanceof Problem && e.status === 413) {
         req.resume();
@@ -163,7 +173,12 @@ if (
   process.umask(0o077);
   const sandbox = process.argv.includes('--demo');
   const port = Number(process.env.HUB_PORT || 8193);
-  const hub = openHub(sandbox ? ':memory:' : process.env.HUB_DB || 'hub.sqlite');
+  const driver = process.env.HUB_STORE ?? 'sqlite';
+  check(['sqlite', 'postgres'].includes(driver));
+  const hub =
+    sandbox || driver === 'sqlite'
+      ? openHub(sandbox ? ':memory:' : process.env.HUB_DB || 'hub.sqlite')
+      : await (await import('./postgres/store.mjs')).openPostgres();
   let users;
   if (sandbox) users = demo(hub);
   else {
@@ -173,9 +188,20 @@ if (
     const normalize = existsSync(policy) ? (await import(policy)).validatePolicy : manual;
     users = identities(config.tenants, process.env, normalize);
   }
-  server(hub, users).listen(port, '127.0.0.1', () =>
-    console.log('Modux Integration Hub http://127.0.0.1:' + port),
+  const app = server(hub, users);
+  app.listen(port, '127.0.0.1', () =>
+    console.log('Modux Integration Hub http://127.0.0.1:' + app.address().port),
   );
+  const stop = () => {
+    const timer = setTimeout(() => app.closeAllConnections(), 15000);
+    timer.unref();
+    app.close(async () => {
+      clearTimeout(timer);
+      await hub.close();
+    });
+  };
+  process.once('SIGTERM', stop);
+  process.once('SIGINT', stop);
 }
 
 function manual(input) {
