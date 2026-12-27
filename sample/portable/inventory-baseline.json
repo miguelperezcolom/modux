@@ -1342,6 +1342,7 @@
   "definition/ServiceEntity/gitRepository": {"type":"string"},
   "definition/ServiceEntity/id": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
   "definition/ServiceEntity/javaVersion": {"type":"string"},
+  "definition/ServiceEntity/kafkaEncryptionEnabled": {"type":"boolean"},
   "definition/ServiceEntity/kubernetesCpuLimit": {"type":"string"},
   "definition/ServiceEntity/kubernetesCpuRequest": {"type":"string"},
   "definition/ServiceEntity/kubernetesHpaCpuThreshold": {"type":"integer"},

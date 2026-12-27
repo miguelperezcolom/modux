@@ -87,11 +87,29 @@ services:
 </#list>
 <#if (svc.outboxEncryptionEnabled)!false>
       MODUX_OUTBOX_KEYRING: /run/modux/outbox-keyring.json
+</#if>
+<#if (svc.kafkaEncryptionEnabled)!false>
+      MODUX_WIRE_KEYRING: /run/modux/wire-keyring.json
+      # this machine's broker has no TLS: allowed here only, everywhere else the service refuses it
+      KAFKA_SECURITY_PROTOCOL: PLAINTEXT
+      MODUX_WIRE_ALLOW_PLAINTEXT: "true"
+</#if>
+<#if ((svc.outboxEncryptionEnabled)!false) || ((svc.kafkaEncryptionEnabled)!false)>
     volumes:
+</#if>
+<#if (svc.outboxEncryptionEnabled)!false>
       # the keys that encrypt its pending events: a file of this service only, kept out of the repository
       - type: bind
         source: ${r"${"}${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING:?${svc.name?upper_case?replace("[^A-Z0-9]","_",'r')}_OUTBOX_KEYRING is not set (absolute path of the outbox keyring of ${svc.name}, readable by user 10001)${r"}"}
         target: /run/modux/outbox-keyring.json
+        read_only: true
+        bind: {create_host_path: false}
+</#if>
+<#if (svc.kafkaEncryptionEnabled)!false>
+      # the keys of the Kafka values: the same file for every service that writes or reads them
+      - type: bind
+        source: ${r"${"}MODUX_WIRE_KEYRING:?MODUX_WIRE_KEYRING is not set (absolute path of the Kafka keyring, readable by user 10001)${r"}"}
+        target: /run/modux/wire-keyring.json
         read_only: true
         bind: {create_host_path: false}
 </#if>
