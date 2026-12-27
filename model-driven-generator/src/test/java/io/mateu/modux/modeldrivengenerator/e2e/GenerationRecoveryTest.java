@@ -40,6 +40,18 @@ class GenerationRecoveryTest {
         generator.handle(new GenerateCodeCommand("portal", work.resolve("out").toString(), null, true));
     }
 
+    @Test void atomicManifestUsesNormalCreationPermissionsAndPreservesPermissionsOnReplacement() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(Files.getFileStore(work).supportsFileAttributeView("posix"));
+        generate("First");
+        var manifest = work.resolve("out/.modux/generated-manifest.json");
+        var control = Files.createFile(manifest.resolveSibling("control"));
+        assertThat(Files.getPosixFilePermissions(manifest)).isEqualTo(Files.getPosixFilePermissions(control));
+        var mode = java.nio.file.attribute.PosixFilePermissions.fromString("rw-r-----");
+        Files.setPosixFilePermissions(manifest, mode);
+        generate("Second");
+        assertThat(Files.getPosixFilePermissions(manifest)).isEqualTo(mode);
+    }
+
     @Test void retryRecognizesCompletedWritesAndStillWarnsAboutRealEdits(CapturedOutput output) throws IOException {
         generate("First");
         var root = work.resolve("out");

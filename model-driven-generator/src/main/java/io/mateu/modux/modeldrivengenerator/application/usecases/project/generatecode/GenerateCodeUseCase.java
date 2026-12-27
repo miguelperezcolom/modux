@@ -11235,9 +11235,7 @@ public class GenerateCodeUseCase {
         // an existing generated file or leave behind a partial create-once custom file.
         var out = new StringWriter();
         t.process(model, out);
-        Files.writeString(file.toPath(), out.toString());
-
-        formatIfJava(file);
+        Files.writeString(file.toPath(), formatIfJava(file, out.toString()));
     }
 
     // ─── Generated-zone integrity (manifest) ───────────────────────────────────
@@ -11311,8 +11309,14 @@ public class GenerateCodeUseCase {
     private void writeManifest(Map<String, String> hashes) throws java.io.IOException {
         var path = generationRoot.resolve(".modux/generated-manifest.json");
         Files.createDirectories(path.getParent());
-        var temp = Files.createTempFile(path.getParent(), "generated-manifest-", ".tmp");
+        // Use the ordinary file creation mode (including umask) on first publication.
+        var temp = Files.createFile(path.resolveSibling("generated-manifest-" + java.util.UUID.randomUUID() + ".tmp"));
         try {
+            if (Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                var attrs = Files.getFileAttributeView(path, java.nio.file.attribute.PosixFileAttributeView.class,
+                        java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                if (attrs != null) Files.setPosixFilePermissions(temp, attrs.readAttributes().permissions());
+            }
             Files.writeString(temp, new com.fasterxml.jackson.databind.ObjectMapper()
                     .writerWithDefaultPrettyPrinter().writeValueAsString(new java.util.TreeMap<>(hashes)));
             try {
@@ -11364,21 +11368,14 @@ public class GenerateCodeUseCase {
      */
     private static volatile Boolean formatterAvailable;
 
-    private void formatIfJava(File file) {
-        if (!file.getName().endsWith(".java")) return;
+    private String formatIfJava(File file, String source) {
+        if (!file.getName().endsWith(".java")) return source;
+        var tidy = JavaTidy.tidy(source);
+        if (Boolean.FALSE.equals(formatterAvailable)) return tidy;
         try {
-            var source = Files.readString(file.toPath());
-            var tidy = JavaTidy.tidy(source);
-            if (!tidy.equals(source)) Files.writeString(file.toPath(), tidy);
-        } catch (java.io.IOException e) {
-            log.warn("Could not tidy generated file {}", file.getAbsolutePath(), e);
-        }
-        if (Boolean.FALSE.equals(formatterAvailable)) return;
-        try {
-            var source = Files.readString(file.toPath());
-            var formatted = new Formatter().formatSource(source);
-            Files.writeString(file.toPath(), formatted);
+            var formatted = new Formatter().formatSource(tidy);
             formatterAvailable = Boolean.TRUE;
+            return formatted;
         } catch (NoClassDefFoundError | IllegalAccessError e) {
             formatterAvailable = Boolean.FALSE;
             log.warn("""
@@ -11394,6 +11391,7 @@ public class GenerateCodeUseCase {
         } catch (Throwable e) {
             log.warn("Could not format generated file {}", file.getAbsolutePath(), e);
         }
+        return tidy;
     }
 
     private void createDir(String baseDir, String dir) {
