@@ -1,0 +1,3 @@
+{"Project":"demo","Service":"sales-api","State":"running","Health":"healthy","Image":"localhost:5000/sales:1.3"}
+{"Project":"demo","Service":"worker","State":"exited","Image":"worker:1.0"}
+{"Project":"other","Service":"worker","State":"running","Image":"worker:1.1"}

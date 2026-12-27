@@ -64,6 +64,20 @@ public class ModelFilesTest extends BasePlatformTestCase {
         assertEquals("id: rel-a", files.read("contextMapRelations/rel-a.yaml"));
     }
 
+    /** A diagram snapshot is three folders down, next to the records of the changes. */
+    public void testASnapshotOfADiagramIsWrittenListedAndReadInItsNestedFolder() throws IOException {
+        write("changes/customers.yaml", "why: agreed");
+        var folder = "changes/diagrams/3f2a";
+        assertEquals(List.of(), files.list(folder));
+
+        files.write(List.of(new ModelFiles.FileWrite(folder + "/v1.0.json", "{\"format\": 1}")), List.of());
+        files.write(List.of(new ModelFiles.FileWrite(folder + "/v1.1.json", "{\"format\": 1}")), List.of());
+
+        assertEquals(List.of("v1.0.json", "v1.1.json"), sorted(files.list(folder)));
+        assertEquals("{\"format\": 1}", files.read(folder + "/v1.0.json"));
+        assertEquals(List.of("customers.yaml"), sorted(files.list("changes")));
+    }
+
     public void testAWriteAndADeleteTravelInTheSameBatch() throws IOException {
         write("aggregates/old.yaml", "id: old");
 

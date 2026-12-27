@@ -75,7 +75,10 @@ def exercise(profile, service, implemented):
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     server = subprocess.Popen(command, cwd=service, env=dict(os.environ, PORT=str(port)))
+    checks = 0
+
     def check(route, data, status, expected=None):
+        nonlocal checks
         operation = paths[f"/v1/{route}"]["post"]
         if operation["security"] != [] or not operation["requestBody"]["required"]:
             raise AssertionError(operation)
@@ -92,6 +95,7 @@ def exercise(profile, service, implemented):
             raise AssertionError(("OpenAPI response mismatch", profile, route, body))
         if actual != status or (expected is not None and json.loads(body) != expected):
             raise AssertionError((profile, route, data, status, actual, body))
+        checks += 1
     try:
         for _ in range(300):
             if server.poll() is not None:
@@ -111,7 +115,21 @@ def exercise(profile, service, implemented):
         for invalid in [{"label": " "}, {"label": None}, {"count": "1"}, {"count": 2147483648},
                         {"count": -2147483649}, {"count": True}, {"active": 0}, {"unexpected": True}]:
             check("format", {**good, **invalid}, 400)
-        check("greet", {"name": "Ana"}, 200 if implemented else 501, {"message": "Hello Ana"} if implemented else None)
+        # Unicode White_Space, independent of the regex implementation used by matches().
+        whitespace = ("\t\n\v\f\r \u0085\u00a0\u1680" + "".join(map(chr, range(0x2000, 0x200b)))
+                      + "\u2028\u2029\u202f\u205f\u3000")
+        for blank in ("", *whitespace, whitespace):
+            check("format", {**good, "label": blank}, 400)
+            check("greet", {"name": blank}, 400)
+
+        # Java and Python treat these control separators as whitespace. JavaScript trims FEFF.
+        # Neither behavior should discard input or prevent a custom operation from running.
+        for value in ("Ana", "\x1c", "\x1d", "\x1e", "\x1f", "\u180e", "\u200b", "\ufeff", "\u00a0🌿\u202f"):
+            check("format", {**good, "label": value}, 200,
+                  {"title": ("New: " if implemented else "Item: ") + value + "!", "total": 0, "enabled": False})
+            check("greet", {"name": value}, 200 if implemented else 501,
+                  {"message": "Hello " + value} if implemented else None)
+        return checks
     finally:
         server.terminate()
         try:
@@ -146,7 +164,7 @@ def verify(profile, root):
         subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, env=env, check=True)
 
     generate()
-    exercise(profile, service, False)
+    checks = exercise(profile, service, False)
     if pending not in hook.read_text():
         raise AssertionError(f"Unexpected scaffold: {hook}")
     proposal = service / ".modux/proposals" / profile
@@ -173,8 +191,8 @@ def verify(profile, root):
             changed = sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k))
             raise AssertionError(f"Unstable regeneration for {profile}: {changed}")
         previous = current
-    exercise(profile, service, True)
-    print(f"PASS {profile}: 26 HTTP and OpenAPI checks, stable regeneration and owned files", flush=True)
+    checks += exercise(profile, service, True)
+    print(f"PASS {profile}: {checks} HTTP and OpenAPI checks, stable regeneration and owned files", flush=True)
 
 
 if __name__ == "__main__":

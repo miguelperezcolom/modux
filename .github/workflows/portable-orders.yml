@@ -1,0 +1,47 @@
+name: Portable orders on PostgreSQL
+
+on:
+  pull_request:
+    paths:
+      - 'model-driven-generator/**'
+      - 'plugin/**'
+      - 'sample/portable/pom.xml'
+      - 'sample/portable/orders/**'
+      - '.github/actions/maven/**'
+      - '.github/workflows/portable-orders.yml'
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: portable-orders-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  order-parity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: ./.github/actions/maven
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: '24'
+      - name: Install candidate generator and plugin
+        run: |
+          mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+          mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
+      - name: Exercise both HTTP runtimes against one disposable PostgreSQL database
+        run: sample/portable/orders/verify.sh

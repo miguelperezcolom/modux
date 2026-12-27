@@ -12,16 +12,24 @@ import '../modux-canvas.js';
 import { accessEditor } from './access-editor.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
+import './diagram-review.js';
+import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
+import './deployment-panel.js';
 import './all-fields.js';
+import './walkthrough-panel.js';
+import { walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
+import './impact-panel.js';
 import { whereUsed, type Use } from '../store/where-used.js';
+import { autoLayout } from '../autolayout.js';
+import { diagramChoices, isInfrastructure, savedKinds, viewpointPreference, viewpoints } from './system-diagram.js';
 import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -193,6 +201,7 @@ const KIND_LAYER: Record<string, LayerKey> = {
   'ai-agent': 'ai', 'mcp-gateway': 'ai', rag: 'ai',
   'ui-app': 'ui', page: 'ui', 'menu-item': 'ui', ui: 'ui', 'ui-shell': 'ui', mockup: 'ui', 'button-group': 'ui',
   transformation: 'behavior', 'custom-code': 'behavior', url: 'tech', 'dns-domain': 'tech',
+  database: 'tech', broker: 'tech', topic: 'tech',
   deployment: 'tech', module: 'tech', bff: 'tech', acl: 'tech', 'api-gateway': 'tech', adapter: 'tech', saga: 'tech', projector: 'tech', scheduler: 'tech', 'content-store': 'tech',
 };
 function kindLayer(kind: string): LayerKey {
@@ -301,6 +310,7 @@ const CATALOG_KIND_LABEL_KEY: Record<string, MessageKey> = {
   model: 'archi.kind.model', enum: 'archi.kind.enum', system: 'archi.kind.system', projector: 'archi.kind.projection', saga: 'archi.kind.saga',
   area: 'archi.element.group', gateway: 'archi.kind.gateway', subscription: 'archi.kind.subscription', notification: 'archi.kind.notification',
   process: 'archi.kind.process',
+  database: 'archi.diagram.database', topic: 'archi.diagram.topic', broker: 'archi.diagram.broker',
 };
 function catalogKindLabel(kind: string): string {
   if (conceptOfKind(kind)) return conceptLabel(kind, language());
@@ -520,6 +530,22 @@ export class ArchiShell extends LitElement {
       padding: 7px 10px; background: #eef1f5; border-bottom: 1px solid #d5dbe3; }
     .panel > .body { flex: 1; overflow: auto; }
 
+    [data-system-diagram] { margin: 0 8px 6px; padding: 6px; color: #1d4ed8; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 6px; cursor: pointer; font: inherit; }
+    #system-diagram { color: #172033; width: min(540px, 85vw); border: none; padding: 22px; border-radius: 12px; box-shadow: 0 16px 70px #0f172a40; }
+    #system-diagram::backdrop { background: #0f172a55; }
+    #system-diagram h2 { margin: 0; font-size: 18px; }
+    #system-diagram p { color: #475569; line-height: 1.5; margin: 8px 0 14px; grid-column: 1/-1; }
+    #system-diagram input[type=search] { width: 100%; padding: 8px 10px; border: 1px solid #94a3b8; border-radius: 6px; font: inherit; }
+    #system-diagram .choices { margin: 12px 0; display: grid; grid-template-columns: repeat(auto-fit,minmax(195px,1fr)); gap: 4px; max-height: 46vh; overflow: auto; }
+    #system-diagram label { display: flex; align-items: center; gap: 7px; padding: 8px; border-radius: 6px; cursor: pointer; }
+    #system-diagram label:hover, #system-diagram label:has(:checked) { background: #eff6ff; }
+    #system-diagram small { margin-left: auto; color: #475569; font-variant-numeric: tabular-nums; }
+    #system-diagram .presets { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 12px; }
+    #system-diagram .presets button { font-size: 12px; background: #e8eef8; color: #1e4075; padding: 6px 9px; }
+    #system-diagram footer { display: flex; justify-content: flex-end; gap: 10px; border-top: 1px solid #e2e8f0; padding-top: 14px; }
+    #system-diagram button { font: inherit; padding: 8px 14px; border-radius: 6px; border: none; cursor: pointer; }
+    #system-diagram [data-add-diagram] { background: #1d4ed8; color: white; }
+    #system-diagram button:disabled { opacity: .5; cursor: default; }
     .tree { grid-area: tree; border-right: 1px solid #cbd5e1; }
     .tree header { display: flex; align-items: center; justify-content: space-between; }
     .treetoggle { border: 0; background: none; color: #64748b; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
@@ -655,6 +681,7 @@ export class ArchiShell extends LitElement {
   private validator = (s: string, t: string, rel: string | null) => {
     // bound: the magic connector asks the model what a line means; an armed relation must fit
     // the ArchiMate matrix (and never start at an actor)
+    if (this.bound && (isInfrastructure(s) || isInfrastructure(t))) return false;
     if (this.bound) return rel === null || archiDirection(rel, s, t) !== null;
     return rel === null ? validRelations(s, t).length > 0 : canDraw(rel, s, t) !== null;
   };
@@ -696,6 +723,7 @@ export class ArchiShell extends LitElement {
     this.view = { members };
     this.emit('view-changed', { view: this.view });
   }
+  hostReview(id: string) { this.hostShow(id); this.openTab('all'); }
   hostShow(id: string) { this.select(id); this.revealSelected(); }
   hostRedo() { this.redo(); }
   /** Same story for Cmd/Ctrl+C/V — the IDE grabs the clipboard keys before the webview sees them. */
@@ -884,6 +912,7 @@ export class ArchiShell extends LitElement {
       // In bound mode the label is the model element's name — rename it there, not on the derived
       // scene (which the next projection would overwrite, so the edit would never persist).
       const n = this.node(d.id);
+      if (n && isInfrastructure(n.kind)) return this.flash(t('archi.diagram.derived'));
       if (n) this.emit('modux-command', { command: { kind: 'rename-element', type: this.modelType(n), id: d.id, name: d.name } });
       return;
     }
@@ -1230,6 +1259,10 @@ export class ArchiShell extends LitElement {
     const src = this.node(d.sourceId)!, tgt = this.node(d.targetId)!;
     if (this.bound) {
       const S = src.kind, T = tgt.kind;
+      if (isInfrastructure(S) || isInfrastructure(T)) {
+        this.afterConnect();
+        return this.flash(t('archi.diagram.derived'));
+      }
       const cmd = (command: unknown) => this.emit('modux-command', { command });
       // A relation armed in the palette is that ArchiMate relation, as drawn — documentation that
       // relates anything to anything the ArchiMate matrix allows.
@@ -1281,6 +1314,7 @@ export class ArchiShell extends LitElement {
   private onConnectEmpty = (e: Event) => {
     const d = (e as CustomEvent).detail as { sourceId: string; x: number; y: number; sceneX: number; sceneY: number };
     const src = this.node(d.sourceId); if (!src) return;
+    if (this.bound && isInfrastructure(src.kind)) return this.flash(t('archi.diagram.derived'));
     this.createMenu = { x: d.x, y: d.y, src, sx: d.sceneX, sy: d.sceneY };
   };
 
@@ -1463,6 +1497,101 @@ export class ArchiShell extends LitElement {
     this.tab = ['functionalAnalyses', 'requirements', 'hlas', 'workshops'].includes(type) ? 'main' : 'all';
     this.select(id);
   };
+  @state() private arranging = false;
+  @state() private diagramOpen = false;
+  @state() private diagramQuery = '';
+  @state() private diagramKinds = new Set<string>();
+
+  @state() private favorite = new Set<string>();
+  @state() private preferenceUnavailable = false;
+
+  private rememberSelection() {
+    try {
+      const selection = [...this.diagramKinds];
+      if (selection.length) localStorage.setItem(viewpointPreference, JSON.stringify(selection));
+      else localStorage.removeItem(viewpointPreference);
+      this.favorite = new Set(selection);
+    } catch { this.preferenceUnavailable = true; }
+  }
+
+  private async openDiagram() {
+    this.diagramQuery = '';
+    this.diagramKinds = new Set();
+    try { this.favorite = savedKinds(localStorage.getItem(viewpointPreference)); }
+    catch { this.preferenceUnavailable = true; }
+    this.diagramOpen = true;
+    await this.updateComplete;
+    this.renderRoot.querySelector<HTMLDialogElement>('#system-diagram')?.showModal();
+  }
+
+  private diagramPicker() {
+    if (!this.diagramOpen || !this.model) return nothing;
+    const existing = new Set(this.view.members.map(m => m.id));
+    const groups = diagramChoices(catalogEntries(this.model), existing, this.diagramQuery);
+    const chosen = groups.flatMap(g => this.diagramKinds.has(g.kind) ? g.items : []);
+    const close = () => this.renderRoot.querySelector<HTMLDialogElement>('#system-diagram')?.close();
+    const add = async () => {
+      if (this.arranging || !chosen.length) return;
+      const model = this.model!, view = this.view;
+      const picker = this.renderRoot.querySelector<HTMLDialogElement>('#system-diagram')!;
+      this.arranging = true;
+      // Only position the new boxes. Existing work and manually routed connections stay put.
+      const nodes = chosen.map(({ id, kind, label }) => ({ id, kind, label, x: 0, y: 0, ...defaultSize(kind) }));
+      const edges = viewEdges(model, new Map(nodes.map(n => [n.id, null])));
+      const layout = await autoLayout({ nodes, edges }).catch(() => null);
+      this.arranging = false;
+      if (!picker.open || this.view !== view || this.model !== model) return;
+      if (layout && nodes.every(n => layout.nodes[n.id])) {
+        const left = view.members.length ? Math.min(...view.members.map(m => m.x - m.w / 2)) : 0;
+        const top = view.members.length ? Math.max(...view.members.map(m => m.y + m.h / 2)) + 40 : 0;
+        const added = nodes.map(({ id, w, h }) => ({
+          id, w, h, x: snapValue(left + layout.nodes[id].x), y: snapValue(top + layout.nodes[id].y),
+        }));
+        this.view = { members: [...view.members, ...added] };
+        this.emit('view-changed', { view: this.view });
+      } else {
+        this.hostDraw(chosen);
+      }
+      close();
+      requestAnimationFrame(() => this.canvasEl?.fit());
+    };
+    return html`<dialog id="system-diagram" aria-labelledby="diagram-title"
+        @keydown=${(e: KeyboardEvent) => e.stopPropagation()} @close=${() => { this.diagramOpen = false; }}>
+      <h2 id="diagram-title">${t('archi.diagram.title')}</h2>
+      <p>${t('archi.diagram.help')}</p>
+      <div class="presets" ?inert=${this.arranging}>
+        ${(Object.keys(viewpoints) as (keyof typeof viewpoints)[]).map(key => html`
+          <button data-viewpoint=${key} @click=${() => { this.diagramKinds = new Set<string>(viewpoints[key]); }}>
+            ${t(`archi.diagram.${key}`)}
+          </button>`)}
+        ${this.favorite.size ? html`<button data-viewpoint="favorite" @click=${() => { this.diagramKinds = new Set(this.favorite); }}>${t('archi.diagram.favorite')}</button>` : nothing}
+        <button data-viewpoint="clear" @click=${() => { this.diagramKinds = new Set(); }}>${t('archi.diagram.clear')}</button>
+      </div>
+      <input type="search" ?disabled=${this.arranging} autofocus placeholder=${t('archi.diagram.filter')} aria-label=${t('archi.diagram.filter')}
+        .value=${this.diagramQuery} @input=${(e: Event) => { this.diagramQuery = (e.target as HTMLInputElement).value; }} />
+      <div class="choices" ?inert=${this.arranging}>
+        ${groups.length ? groups.map(({ kind, items }) => html`
+          <label title=${items.slice(0, 10).map(i => i.label).join(', ')}>
+            <input type="checkbox" .value=${kind} .checked=${this.diagramKinds.has(kind)}
+              @change=${(e: Event) => {
+                const next = new Set(this.diagramKinds);
+                if ((e.target as HTMLInputElement).checked) next.add(kind);
+                else next.delete(kind);
+                this.diagramKinds = next;
+              }} />
+            ${catalogKindLabel(kind)} <small>${items.length}</small>
+          </label>`) : html`<p>${t('archi.diagram.empty')}</p>`}
+      </div>
+      <footer>
+        ${this.preferenceUnavailable ? nothing : html`<button data-remember style="margin-right:auto"
+          ?disabled=${!this.favorite.size && !this.diagramKinds.size} @click=${this.rememberSelection}>
+          ${t(this.diagramKinds.size ? 'archi.diagram.remember' : 'archi.diagram.forget')}</button>`}
+        <button @click=${close}>${t('archi.diagram.cancel')}</button>
+        <button data-add-diagram ?disabled=${!chosen.length || this.arranging} @click=${add}>${t('archi.diagram.add', { count: chosen.length })}</button>
+      </footer>
+    </dialog>`;
+  }
+
   private catalogRow(e: CatalogEntry, inView: boolean): TemplateResult {
     const sw = LAYER[kindLayer(e.kind)];
     const sel = this.selectedIds.includes(e.id) || this.selectedId === e.id;
@@ -1847,7 +1976,9 @@ export class ArchiShell extends LitElement {
       ${shown ? list('archi.analysis.views', shown.map((v) => html`<button class="use" title=${v.path} @click=${() => this.emit('view-chosen', { path: v.path })}><b>${v.name}</b></button>`)) : nothing}
       ${hlas.length ? list('archi.analysis.hlas', hlas.map((h) => html`<button class="use" @click=${() => this.select(h.id)}><b>${h.name}</b></button>`)) : nothing}
       ${list('archi.analysis.usedBy', usedBy.map(use))}
-      ${list('archi.analysis.uses', uses.map(use))}</div>`;
+      ${list('archi.analysis.uses', uses.map(use))}
+      <modux-impact .model=${this.model} .selected=${id} .kindLabel=${catalogKindLabel}
+        .choose=${(target: string, scenarios?: boolean) => { if (scenarios) this.tab = 'main'; this.select(target); }}></modux-impact></div>`;
   }
   private openTab(tab: typeof this.tab) {
     this.tab = tab;
@@ -1904,7 +2035,12 @@ export class ArchiShell extends LitElement {
     }
     // Everything else in the catalog: its name, what it is and — when it can belong to one — its context.
     const entry = id ? this.catalogById().get(id) : undefined;
+    if (entry && isInfrastructure(entry.kind)) return html`<div class="form">
+      <label>${catalogKindLabel(entry.kind)}</label><div class="ro">${entry.label}</div>
+      <label></label><div class="hintx">${t('archi.diagram.derived')}</div></div>`;
     if (entry) {
+      const flow = entry.kind === 'process' ? m.processes?.find(x => x.id === id)
+        : entry.kind === 'workflow' ? m.workflows?.find(x => x.id === id) : undefined;
       const setContext = (e: Event) => this.emit('modux-command', { command: {
         kind: 'set-element-context', type: entry.contextType, id: entry.id,
         boundedContextId: (e.target as HTMLSelectElement).value || undefined } });
@@ -1928,6 +2064,8 @@ export class ArchiShell extends LitElement {
         ${entry.kind === 'deployment' ? html`<label>${t('archi.props.port')}</label>
           <input type="number" min="1" max="65535" placeholder="8080" .value=${String(m.services?.find((x) => x.id === entry.id)?.port ?? '')}
             @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
+        ${flow && this.store ? html`<modux-walkthrough .story=${walkthrough(flow, this.store)}
+          .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
         ${specificProps(this.propsHost(), entry.kind, entry.id)}
         ${entry.kind === 'person' ? html`<label>${t('archi.actor.login')}</label>
           <label class="check"><input type="checkbox" data-anonymous .checked=${this.model?.actors?.find((a) => a.id === entry.id)?.anonymous === true} @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'roles', id: entry.id, path: ['anonymous'], value: (e.target as HTMLInputElement).checked ? true : undefined })} /> ${t('archi.actor.anonymous')}</label>` : nothing}
@@ -2064,6 +2202,7 @@ export class ArchiShell extends LitElement {
           tool: tool.rel === null ? t('archi.tool.magicConnectorName') : t('archi.hint.relationTool', { relation: relLabel(tool.rel) }) })
       : '';
     return html`
+      ${this.diagramPicker()}
       <div class="toolbar">
         <span class="brand">modux <small>${t('archi.toolbar.brandView')}</small></span>
         ${hint ? html`<span class="hint">${t('archi.hint.escCancels', { hint })}</span>` : nothing}
@@ -2097,6 +2236,8 @@ export class ArchiShell extends LitElement {
         <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}<button class="treetoggle" aria-expanded="true" title=${t('archi.tree.minimize')} aria-label=${t('archi.tree.minimize')} @click=${() => this.toggleTree()}>«</button></header>
         <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
           @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
+        ${this.bound ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
+        ${this.bound ? html`<modux-deployments .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
           <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
@@ -2104,6 +2245,7 @@ export class ArchiShell extends LitElement {
         <div class="body">${this.renderTree()}</div>
       </div>`}
 
+      ${this.runnable && this.store ? html`<modux-diagram-review></modux-diagram-review>` : nothing}
       <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
@@ -2127,6 +2269,8 @@ export class ArchiShell extends LitElement {
           @connect-committed=${this.onCommitted}
           @connect-rejected=${this.onRejected}
           @connect-on-empty=${this.onConnectEmpty}></modux-canvas>
+        ${this.runnable && this.store ? html`<button data-review style="position:absolute;left:12px;top:12px;z-index:6;border:1px solid #cbd5e1;background:white;color:#1d4ed8;padding:6px 10px;border-radius:6px;cursor:pointer"
+          @click=${() => this.renderRoot.querySelector<DiagramReview>('modux-diagram-review')?.show(this.displayScene, this.store!)}>${t('archi.review.title')}</button>` : nothing}
         <div class="zoombar">
           <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
           <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>

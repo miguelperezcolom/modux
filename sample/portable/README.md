@@ -28,9 +28,9 @@ For a protected example on FastAPI and Fastify, see [local gateway permission ch
 | --- | --- | --- |
 | Service entry point, build files, `.modux/portable.json` and `.modux/scaffolds` | Generator | Rewritten from the model |
 | `demo-custom/{runtime}/` (Axum uses `rust/`) | Developer | Created once, including hooks later completed with AI assistance |
-| `.modux/proposals/{profile}/Greet.txt` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
+| `.modux/proposals/{profile}/Greet.txt` and `Greet.json` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
 
-Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. Review and remove outdated proposals before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
+Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. After regeneration run `mvn modux:ai-complete -Dmodux.ai.checkProposals=true` to detect stale proposals for the active profile without invoking AI. Review and archive the text and provenance together before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
 
 ## Repeat the live checks
 
@@ -73,7 +73,8 @@ Each service directory includes a generated `openapi.json` (OpenAPI 3.1). This s
 the public POST operations, closed JSON bodies, required properties, input string constraints, signed
 32-bit integers and response status codes. Only custom operations advertise 500 and 501. Treat
 `unreleased` as a development label. The file is independent of the framework's own documentation
-endpoints. Error representations and Unicode whitespace behavior can still vary by framework.
+endpoints. All six profiles share the [Unicode rules for required strings](UNICODE.md).
+Error representations can vary by framework.
 
 The generator test compares the file byte for byte across profile switches. The live runner checks
 the sample's request acceptance, actual status and successful response bodies against this subset
