@@ -158,6 +158,36 @@ class ScenarioTestsGenerationTest {
                 .contains(" * When " + useCase.name() + ": nombre = Ana\n * Then it answers: saludo = Hola, Ana\n"));
     }
 
+    @Test
+    void a_complete_example_runs_the_real_mapper_and_follows_the_model(@TempDir Path tmp) throws Exception {
+        var model = tmp.resolve("store.yaml");
+        Files.copy(MODEL, model);
+        repository.loadFrom(model.toString());
+        var useCase = repository.findAllOfType(UseCaseEntity.class).getFirst();
+        var output = tmp.resolve("out");
+        for (var name : List.of("Ana", "Pat")) {
+            var scenario = new UseCaseScenarioEntity("answer", "Greeting", null, null,
+                    Map.of("nombre", name), null, Map.of("mensaje", "¡Hola, " + name + "!"), null);
+            repository.save(useCase.toBuilder().scenarios(List.of(scenario)).build());
+            generate(output);
+            assertThat(tests(output)).isEmpty();
+            try (var files = Files.walk(output)) {
+                var test = files.filter(p -> p.endsWith("SaludarExample1Test.java")).findFirst().orElseThrow();
+                assertThat(Files.readString(test)).contains("modux-scenario:uc-saludar/answer", "SaludarASaludoMapper()",
+                        "useCase.handle(command)", "result.mensaje()", "¡Hola, " + name + "!").doesNotContain("Mockito");
+            }
+        }
+        // A renamed test takes precedence even after the example becomes executable.
+        var mine = output.resolve("hola/hola-custom/src/test/java/Mine.java");
+        Files.createDirectories(mine.getParent());
+        Files.writeString(mine, "// modux-scenario:uc-saludar/answer\n");
+        generate(output);
+        assertThat(Files.readString(mine)).isEqualTo("// modux-scenario:uc-saludar/answer\n");
+        try (var files = Files.walk(output)) {
+            assertThat(files.noneMatch(p -> p.endsWith("SaludarExample1Test.java"))).isTrue();
+        }
+    }
+
     private void say(String text) {
         var useCase = repository.findAllOfType(UseCaseEntity.class).getFirst();
         repository.save(useCase.toBuilder().scenarios(List.of(new UseCaseScenarioEntity("s1", "Con nombre", text))).build());

@@ -103,6 +103,63 @@ class CatalogDiffTest {
         assertThat(lines).contains("removed (DELETE /v1/pedidos)").noneMatch(l -> l.startsWith("request:"));
     }
 
+    private static JsonNode order(String transitions) throws Exception {
+        return catalog("""
+                {'aggregates':[{'name':'Order','commands':[{'name':'Pay'},{'name':'Cancel'}],
+                 'lifecycle':{'stateField':'status','initialState':'Open','states':['Open','Hold','Paid'],
+                              'transitions':[%s]}}]}
+                """.formatted(transitions));
+    }
+
+    private static final String PAY = "{'command':'Pay','from':'Open','to':'Paid','guard':'amount > 0'}";
+    private static final String HOLD = "{'command':'Pay','from':'Open','to':'Hold','guard':'amount < 100'}";
+    private static final String RETRY = "{'command':'Pay','from':'Hold','to':'Paid'}";
+
+    @Test
+    void firstMatchingGuardWinsOnlyWithinTheSameCommandAndSourceState() throws Exception {
+        var before = order(String.join(",", PAY, HOLD, RETRY));
+        assertThat(CatalogDiff.diff(before, order(String.join(",", RETRY, PAY, HOLD)))).isEmpty();
+        var reversed = order(String.join(",", HOLD, PAY, RETRY));
+        assertThat(CatalogDiff.diff(before, reversed)).containsExactly(new SystemCatalog.Change(
+                "BREAKING", "aggregate", "Order", "command Pay from Open changed from "
+                + "[Paid when amount > 0, Hold when amount < 100] to [Hold when amount < 100, Paid when amount > 0]"));
+    }
+
+    @Test
+    void changingOrLosingAnExistingRouteRequiresReviewButAddingANewSourceDoesNot() throws Exception {
+        for (var changed : List.of("", PAY.replace("Paid", "Hold"), PAY.replace("> 0", "> 1"))) {
+            assertThat(CatalogDiff.diff(order(PAY), order(changed))).extracting(SystemCatalog.Change::level)
+                    .containsExactly(CatalogDiff.BREAKING);
+        }
+        assertThat(CatalogDiff.diff(order(PAY), order(PAY + "," + RETRY))).extracting(SystemCatalog.Change::level)
+                .containsExactly(CatalogDiff.SAFE);
+        assertThat(CatalogDiff.diff(order(PAY), order(PAY + "," + RETRY.replace("Pay", "Cancel"))))
+                .extracting(SystemCatalog.Change::level).containsExactly(CatalogDiff.BREAKING);
+    }
+
+    @Test
+    void lifecycleMetadataAffectsTheStateOfExistingAndNewRecords() throws Exception {
+        var changed = order(PAY);
+        var lifecycle = (com.fasterxml.jackson.databind.node.ObjectNode) changed.at("/aggregates/0/lifecycle");
+        lifecycle.put("initialState", "Hold").put("stateField", "phase");
+        assertThat(CatalogDiff.diff(order(PAY), changed)).extracting(SystemCatalog.Change::change)
+                .containsExactlyInAnyOrder("initialState changed from Open to Hold", "stateField changed from status to phase");
+        lifecycle.remove(List.of("transitions", "initialState", "stateField"));
+        assertThat(CatalogDiff.diff(changed, order(PAY))).isEmpty();
+    }
+
+    @Test
+    void descriptionsAndEventOrderingDoNotChangeCommandBehavior() throws Exception {
+        var before = catalog("""
+                {'aggregates':[{'name':'Order','commands':[{'name':'Pay','emits':['Paid','Closed']}]}]}
+                """);
+        var after = catalog("""
+                {'aggregates':[{'name':'Order','commands':[{'name':'Pay','emits':['Closed','Paid'],'description':'Charge'}]}]}
+                """);
+        assertThat(CatalogDiff.diff(before, after)).isEmpty();
+        assertThat(CatalogDiff.diff(order(RETRY), order(RETRY.replace("}", ",'description':'Try again'}")))).isEmpty();
+    }
+
     @Test
     void theChangeLogAndTheScorecardsAreListingsAndSections() {
         var catalog = new SystemCatalog("tienda", List.of(), List.of(), List.of(), List.of(), null, null, null, null,

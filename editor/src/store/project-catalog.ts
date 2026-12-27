@@ -101,6 +101,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
       id: s.id,
       name: name(s),
       eventName: str(s.eventName),
+      topicName: str(s.topicName),
       consumerGroup: str(s.consumerGroup),
       inputModelId: str(s.inputModelId),
       externalTableId: str(s.externalTableId),

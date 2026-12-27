@@ -505,6 +505,7 @@ export class ModuxArchiIde extends LitElement {
         @modux-command=${this.onCommand}
         @workshop-closed=${() => (this.workshop = undefined)}
         @sketches-drawn=${(e: CustomEvent<Conversion[]>) => this.shell?.hostDraw(e.detail.map((c) => ({ id: c.elementId, kind: DRAWN_AS[c.type] ?? (c.policy ? 'policy' : 'usecase') })))}
+        @sketch-review=${(e: CustomEvent<string>) => this.shell?.hostReview(e.detail)}
         @sketch-element-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-workshop>` : nothing}
       ${this.findings === undefined || this.timeline ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
         @findings-closed=${() => (this.findings = undefined)}

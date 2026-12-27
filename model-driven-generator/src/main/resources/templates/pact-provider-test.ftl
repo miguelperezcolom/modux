@@ -3,9 +3,9 @@ package ${project.packageName}.pact;
 import au.com.dius.pact.provider.junit5.HttpTestTarget;
 import au.com.dius.pact.provider.junit5.PactVerificationContext;
 import au.com.dius.pact.provider.junit5.PactVerificationInvocationContextProvider;
-import au.com.dius.pact.provider.junitsupport.IgnoreNoPactsToVerify;
 import au.com.dius.pact.provider.junitsupport.Provider;
 <#if broker??>
+import au.com.dius.pact.provider.junitsupport.IgnoreNoPactsToVerify;
 import au.com.dius.pact.provider.junitsupport.loader.PactBroker;
 import au.com.dius.pact.provider.junitsupport.loader.PactBrokerAuth;
 <#else>
@@ -38,11 +38,11 @@ import org.springframework.test.context.ActiveProfiles;
 @ActiveProfiles("local")
 @Provider("${service.name?j_string}")
 <#if broker??>
+@IgnoreNoPactsToVerify
 @PactBroker(url = "${r"${PACT_BROKER_BASE_URL:"}${broker}${r"}"}", authentication = @PactBrokerAuth(token = "${r"${PACT_BROKER_TOKEN:}"}"))
 <#else>
 @PactFolder("pacts")
 </#if>
-@IgnoreNoPactsToVerify
 class PactProviderTest {
 
     @Value("${r"${local.server.port}"}")
@@ -53,7 +53,9 @@ class PactProviderTest {
 
     @BeforeEach
     void callTheService(PactVerificationContext verification) {
-        if (verification == null) return;   // no pact names this service yet
+<#if broker??>
+        if (verification == null) return;   // The broker may not have any pacts yet.
+</#if>
         verification.setTarget(new HttpTestTarget("localhost", port));
         verification.addStateChangeHandlers(new PactStates(context));
     }
@@ -61,7 +63,7 @@ class PactProviderTest {
     @TestTemplate
     @ExtendWith(PactVerificationInvocationContextProvider.class)
     void keepsItsPacts(PactVerificationContext verification) {
-        if (verification != null) verification.verifyInteraction();
+        <#if broker??>if (verification != null) </#if>verification.verifyInteraction();
     }
 
     /** What is checked is what they say to each other, not who may call: here everybody may do everything. */

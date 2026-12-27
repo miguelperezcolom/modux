@@ -162,6 +162,13 @@ deployments:
 Its user and password never go in the model. Create the Secret `{project}-schema-registry` with the
 keys `username` and `password`.
 
+For a domain event published directly as an integration event, the generated AsyncAPI 2.6
+document includes the Avro record from `docs/avro/<Event>.avsc`, its binary content type and
+`x-schema-registry-subject` (`<topic>-value`). An integration payload model takes precedence over
+the internal event model. A modeled subscription can reuse this schema when its topic and event
+name match the publisher. An explicit JSON override keeps the JSON schema reference. External
+publishers without a matching model are not discovered by querying the registry.
+
 Consumers read **both** formats: a payload that starts with the 0 byte is Avro (its schema fetched
 by id), anything else is JSON. So a consumer keeps working while its producer moves to Avro, and
 events from outside systems (JSON) still arrive.
