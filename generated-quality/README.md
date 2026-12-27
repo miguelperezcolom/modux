@@ -15,6 +15,7 @@ ruleset, with its reason next to it.
 | `generate-samples.sh [OUT]` | Generates the examples into `OUT` (default `target/generated-samples`) | — |
 | `lint-contracts.sh [OUT]` | Spectral on every generated OpenAPI and AsyncAPI with `spectral/modux.spectral.yaml` (`spectral:oas`, `spectral:asyncapi`, OWASP API Security Top 10 2023, modux's rules); then a contract that breaks the ruleset on purpose (`spectral/fixtures/`) must fail | errors fail; warnings are listed |
 | `oasdiff-check.sh [WORK]` | Generates the ipaas example and two edited versions of its model: a compatible edit must pass `oasdiff breaking`, a breaking one must be reported | both outcomes |
+| [`postgres/check.sh`](postgres/README.md) | Races two edits, retries the winner and rolls back a flushed update on PostgreSQL 17 | manual, requires Docker |
 | `client-roundtrip.sh [OUT]` | OpenAPI Generator writes a Java client from each generated OpenAPI, and Maven compiles it | any failure |
 | `sbom.sh [OUT]` | A CycloneDX SBOM (JSON) for every generated project, with the CycloneDX Maven plugin named on the command line | a missing or empty SBOM |
 | `security/scan.sh [OUT]` | gitleaks (`security/gitleaks-ci.toml`: the projects' `gitleaks.toml` plus the generated `.env`) on every generated tree, then a planted token it must catch; Trivy config (Dockerfiles, Compose, Kubernetes, Terraform) and Trivy fs (dependencies); scanners in containers pinned by digest; `ONLY=secrets\|config\|dependencies` | secrets: any; config: HIGH/CRITICAL; dependencies: fixable HIGH/CRITICAL |
