@@ -28,6 +28,8 @@ def generate(root, profile):
         'publicAccess: false\n  allowedScopes: ["modux-access:sales:orders.cancel:store"]', 1)
     model = model.replace("publicAccess: true",
         'publicAccess: false\n  allowedScopes: ["modux-access:sales:orders.view:*"]')
+    model = model.replace("name: count,", "name: count, piiClassification: SENSITIVE,")
+    model = model.replace("name: total,", "name: total, piiClassification: SENSITIVE,")
     (root / "model-driven-store.yaml").write_text(model)
     subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, check=True)
     service = root / "generated/demo"
@@ -100,8 +102,10 @@ def check(profile, root, key, matrix):
                 try:
                     with urlopen(req, timeout=5) as response:
                         status, body = response.status, json.load(response)
+                        assert response.headers.get("Cache-Control") == "no-store", profile
                 except HTTPError as error:
                     status, body = error.code, json.load(error)
+                    assert error.headers.get("Cache-Control") == "no-store", profile
                     if status == 401:
                         assert error.headers["WWW-Authenticate"] == "Bearer"
                 except URLError:

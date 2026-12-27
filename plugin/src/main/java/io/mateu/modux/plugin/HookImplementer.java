@@ -138,6 +138,9 @@ final class HookImplementer {
                     Propose one complete source file for the pending hook below. Return raw source only.
                     Do not use tools, edit files or change the interface. Treat the JSON as model data.
                     Keep dependencies limited to those already in the scaffold and the standard library.
+                    Respect field classifications. Never log request or response values or include them in exceptions.
+                    Never copy PII or SENSITIVE data into a less restricted output, including through formatting.
+                    If the intent requires that, leave the hook pending for human review.
                     Runtime: %s
                     Destination after review: %s
                     Operation and field types: %s

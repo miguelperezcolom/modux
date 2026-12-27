@@ -91,8 +91,10 @@ def verify_outputs(profile, root):
         try:
             with urlopen(request, timeout=5) as response:
                 status, body = response.status, response.read()
+                assert response.headers.get("Cache-Control") == "no-store", profile
         except HTTPError as error:
             status, body = error.code, error.read()
+            assert error.headers.get("Cache-Control") == "no-store", profile
         if status != expected or str(status) not in responses:
             raise AssertionError((profile, name, status, body))
         if status == 500 and json.loads(body) != {"detail": "Invalid custom response"}:
