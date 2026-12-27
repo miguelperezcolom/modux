@@ -81,6 +81,39 @@ endpoint you fold away **re-anchors to the nearest visible ancestor** rather tha
 vanishing. Flow colour reads live **coherence** — green OK, amber a missing relation,
 orange a reversed one.
 
+## Compare deployed versions in IntelliJ
+
+In **Catalog**, open **Deployment matrix**. Each row represents a model service,
+including services outside the current diagram. Columns combine model deployment
+environments with the labels in `.modux/changes/deployments.json`. Labels are
+case-sensitive. The editor reads this file whenever you open the dialog. Your
+delivery process supplies the snapshot. Check the observation time and source
+before acting on a version difference.
+
+```json
+{
+  "environments": ["DEV", "PROD"],
+  "deployments": [
+    {
+      "serviceId": "sales",
+      "environment": "PROD",
+      "desired": "1.3",
+      "versions": ["1.2", "1.3"],
+      "observedAt": "2026-12-01T10:00:00Z",
+      "source": "delivery"
+    }
+  ]
+}
+```
+
+The example shows **MIXED** in PROD and **UNKNOWN** in DEV. Omit `versions`
+when there is no observation. An empty array confirms **STOPPED**. Supply an
+ISO timestamp with a UTC offset whenever you include `versions`. A single
+version shows **RUNNING** without a desired version, **MATCH** for an exact
+match or **DRIFT** otherwise. List each version once and supply at most one
+record per service and environment. The editor rejects unknown targets and
+duplicate records. Closing the dialog leaves the diagram and snapshot unchanged.
+
 ## Add and wire elements
 
 This is the heart of the editor. A few gestures cover most editing:

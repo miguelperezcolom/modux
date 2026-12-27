@@ -75,21 +75,22 @@ final class AggregateSamples {
     private Optional<Samples> samples() {
         var candidates = new LinkedHashMap<String, List<Object>>();
         for (var f : fields) candidates.put(f.name(), candidatesOf(f));
+        if (candidates.values().stream().anyMatch(List::isEmpty)) return Optional.empty();
         var named = new LinkedHashSet<String>();
         for (var c : conditions) named.addAll(fieldsIn(c));
         var valid = new HashMap<String, Object>();
-        candidates.forEach((name, values) -> valid.put(name, values.isEmpty() ? null : values.get(0)));
+        candidates.forEach((name, values) -> valid.put(name, values.getFirst()));
         var found = search(List.copyOf(named), candidates, valid, v -> conditions.stream().allMatch(c -> holds(c, v)));
         if (found == null) return Optional.empty();
         var refusals = new ArrayList<Refusal>();
         var methods = new LinkedHashSet<String>();
         for (var f : fields) for (var rule : f.rules()) {
-            if (rule.refused() == null || f.type() == null || f.fixed() != null) continue;
+            if (f.type() == null || f.fixed() != null) continue;
             // refused by this validation and by no other
-            var refused = alike(rule.refused()).filter(v -> f.rules().stream().allMatch(o -> o.holds().test(v) != (o == rule))).findFirst();
+            var refused = alike(rule.refused()).filter(v -> f.rules().stream().allMatch(o -> o.holds().test(v) != (o == rule))).toList();
             if (refused.isEmpty()) continue;
             var values = new HashMap<>(found);
-            values.put(f.name(), refused.get());
+            values.put(f.name(), refused.getFirst());
             if (!conditions.stream().allMatch(c -> holds(c, values))) continue;
             refusals.add(new Refusal(method(rule.message(), methods), rule.message(), java(values)));
         }
@@ -169,7 +170,7 @@ final class AggregateSamples {
         }
         out.removeIf(v -> f.rules().stream().anyMatch(r -> !r.holds().test(v)));
         var list = new ArrayList<Object>(out);
-        list.add(null);
+        if (f.rules().stream().allMatch(rule -> rule.holds().test(null))) list.add(null);
         return list;
     }
 

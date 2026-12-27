@@ -93,6 +93,7 @@ export const WORKFLOW_COMMANDS: Record<string, Handler> = {
     store.patch('workflows', workflow.id, {
       steps: nested(workflow.steps)
         .filter((s) => s.id !== id)
+        .map((s) => s.timeoutStepId === id ? { ...s, timeoutStepId: null } : s)
         .map((s) => (asList(s.dependsOnStepIds).includes(id)
           ? { ...s, dependsOnStepIds: asList(s.dependsOnStepIds).filter((d) => d !== id) }
           : s)),
@@ -126,6 +127,7 @@ export const WORKFLOW_COMMANDS: Record<string, Handler> = {
         .filter((s) => s.id !== id)
         .map((s) => ({
           ...s,
+          ...(s.timeoutStepId === id && { timeoutStepId: null }),
           dependsOnStepIds: asList(s.dependsOnStepIds).filter((d) => d !== id),
         })),
     });
@@ -133,6 +135,7 @@ export const WORKFLOW_COMMANDS: Record<string, Handler> = {
     store.patch('workflows', to.id, {
       steps: [...nested(store.get('workflows', to.id)!.steps), {
         ...moving,
+        ...(!!moving.timeoutStepId && { timeoutStepId: null }),
         dependsOnStepIds: asList(moving.dependsOnStepIds).filter((d) => landing.has(d)),
       }],
     });
@@ -152,6 +155,7 @@ export const WORKFLOW_COMMANDS: Record<string, Handler> = {
     const dependsOn = String(command.dependsOnStepId);
     if (id === dependsOn) throw new CommandError(t('store.workflow.stepDependsOnSelf'));
     const steps = nested(workflow.steps);
+    if (steps.some((s) => s.timeoutStepId === id)) throw new CommandError(t('store.workflow.timeoutOnly'));
     if (!steps.some((s) => s.id === dependsOn)) {
       throw new CommandError(t('store.unknown.step', { id: dependsOn }));
     }
@@ -248,6 +252,9 @@ export const WORKFLOW_COMMANDS: Record<string, Handler> = {
     const targetWorkflow = targetIsWorkflow ? undefined : workflowOf(store, targetId);
     if (sourceWorkflow && targetWorkflow && sourceWorkflow !== targetWorkflow) {
       throw new CommandError(t('store.workflow.endpointsInDifferentWorkflows'));
+    }
+    if (targetWorkflow && nested(store.get('workflows', targetWorkflow)?.steps).some(s => s.timeoutStepId === targetId)) {
+      throw new CommandError(t('store.workflow.timeoutOnly'));
     }
     // a hand-off leaves this workflow (a sink) and cannot close a loop; every other link adds
     // one unconditioned edge, so check it before drawing
