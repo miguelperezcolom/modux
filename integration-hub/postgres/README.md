@@ -26,7 +26,17 @@ This is a new shared store. The migration command creates tables and indexes. It
 
 Writes serialize per tenant using transaction-scoped advisory locks. Reads use a consistent snapshot. Lock hash collisions only add contention. The database supplies the lease clock. Statement timeouts are ten seconds. A client timeout of twelve seconds bounds each query during network loss. Readiness uses a separate pool with a two-second query timeout. Both pools time out connection attempts after three seconds. The service fails closed when the writer is unavailable. After a lost reply repeat the same event, operation key or receipt. An expired lease can issue the same action ID again. The connector must deduplicate business effects at the destination.
 
-Set capacity limits from a load test using the busiest tenant. A single hot tenant can exhaust the pool. Monitor database latency and limit traffic at the proxy. This design does not provide active-active database writes. A partitioned former writer must be fenced by the database platform before promotion. After restoring to an earlier point, stop workers, compare receipts with the destination and reconcile missing actions before replay.
+Set capacity limits from a load test using the busiest tenant. Dashboard reads, maintenance, control operations and simultaneous traffic from many tenants can still saturate the pool. Monitor database latency and limit traffic at the proxy. This design does not provide active-active database writes. A partitioned former writer must be fenced by the database platform before promotion. After restoring to an earlier point, stop workers, compare receipts with the destination and reconcile missing actions before replay.
+
+### High-volume event ingestion
+
+Each Hub process allows one active event submission transaction per tenant. Other submissions wait in arrival order without reserving connections. The first request starts immediately. A subsequent transaction groups up to 32 waiting successful first attempts with distinct IDs. Repeated IDs, failures, pending messages and retries form boundaries so ordinary transitions remain ordered. The shared writer lock still serializes replicas. There is no global arrival order across replicas.
+
+The HTTP contract stays unchanged. Each request is validated separately and receives its own result after commit. A database failure can affect all requests in a group. On a lost response or HTTP 503, back off and submit the same event with the same ID, attempt and contents. Never replay a business operation to resend telemetry. Each tenant can have 256 queued requests per process. A full queue or a queue wait of three seconds returns HTTP 503. These limits exclude work already dispatched to the database. Memory queues hold unacknowledged observations only. Use durable sender storage when restarts must not lose reports.
+
+Compare the one-tenant and four-tenant stages of the [extended rehearsal](../preproduction/README.md) at the same concurrency. Watch p95 latency, rejected submissions and connections waiting for locks. The timed stages exercise successful first attempts. Test a representative mix of retries and errors before sizing a deployment.
+
+### Maintenance
 
 Schedule bounded retention per tenant using the maintenance role. Omit --apply for a preview. Run until the preview reports zero eligible attempts. [Retention safeguards](../retention.md) also apply here. Use the database platform for backups and recovery drills.
 
