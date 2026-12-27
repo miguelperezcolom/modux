@@ -188,19 +188,55 @@ export class ModuxArchiIde extends LitElement {
     this.model = project(this.store);
   }
 
-  /**
-   * Re-read the catalog from disk after another view changed it, and re-derive. The view document
-   * (members + geometry) is this view's own and is kept. Skipped while this view has unsaved work,
-   * so a live update never clobbers edits in progress; those views catch up on their next reload.
-   */
-  private async reloadFromDisk(): Promise<void> {
-    if (!this.fs || this.dirty) return;
-    try {
-      this.store = await loadTree(this.fs, ROOT);
-      this.refresh();
-    } catch (e) {
-      console.error(`modux archi: no se pudo recargar tras cambio externo: ${message(e)}`);
-    }
+  @state() private externalChange = false;
+  @state() private reloadFailure = '';
+  private notification = 0;
+  @state() private confirmDiscard = false;
+
+  private reportConflict() {
+    this.confirmDiscard = false;
+    const bridge = hostBridge();
+    if (bridge) void bridge({ op: 'setModified', modified: true, conflict: true });
+    this.requestUpdate();
+  }
+
+  /** Queue disk reads behind edits. Replacing the catalog never replaces this view's layout. */
+  private reloadFromDisk(discard = false): Promise<void> {
+    const revision = ++this.notification;
+    this.externalChange = true;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || revision !== this.notification) return;
+      if (this.fs.pending() && !discard) return this.reportConflict();
+      try {
+        // Keep the original queue intact until the replacement catalog has loaded.
+        const target = discard ? ideFileSystem(hostBridge()!) : this.fs;
+        const updated = await loadTree(target, ROOT);
+        if (revision !== this.notification) return;
+        if (discard) {
+          this.fs = target;
+          this.history.clear();
+          this.confirmDiscard = false;
+          void hostBridge()!({ op: 'setModified', modified: this.dirty, conflict: false });
+          this.markDirty(); // persist the view layout independently of the abandoned catalog edits
+        }
+        this.store = updated;
+        this.refresh();
+        this.externalChange = false;
+        this.reloadFailure = '';
+      } catch (e) {
+        this.reloadFailure = message(e);
+      }
+    });
+    return this.chain;
+  }
+
+  private async keepAndReload() {
+    this.chain = this.chain.then(async () => {
+      if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
+    });
+    await this.chain;
+    // A layout gesture during the save keeps the view dirty, but the catalog can reload.
+    if (this.fs && !this.fs.pending()) await this.reloadFromDisk();
   }
 
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
@@ -264,9 +300,11 @@ export class ModuxArchiIde extends LitElement {
 
   /** Unsaved work lives in memory (store buffer + this view) until save(). */
   private dirty = false;
+  private editVersion = 0;
   private autosaveTimer: number | undefined;
 
   private markDirty(): void {
+    this.editVersion++;
     if (!this.dirty) {
       this.dirty = true;
       const bridge = hostBridge();
@@ -301,14 +339,19 @@ export class ModuxArchiIde extends LitElement {
   private async save(asked = false): Promise<void> {
     window.clearTimeout(this.autosaveTimer);
     const bridge = hostBridge();
-    if (!this.fs || !bridge || !this.dirty && !asked) return;
-    await this.chain; // let any queued command land in the buffer first
-    if (this.dirty) await this.saveFiles(this.fs, bridge);
-    if (!this.dirty) await this.saveImage(bridge);
+    if (!bridge) return;
+    this.chain = this.chain.then(async () => {
+      if (!this.fs || (!this.dirty && !asked)) return;
+      if (this.externalChange && this.fs.pending()) return this.reportConflict();
+      if (this.dirty) await this.saveFiles(this.fs, bridge);
+      if (!this.dirty) await this.saveImage(bridge);
+    });
+    await this.chain;
   }
 
   private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
+      const version = this.editVersion;
       const nodes: ViewLayout['nodes'] = {};
       const sizes: NonNullable<ViewLayout['sizes']> = {};
       const fills: Record<string, string> = {};
@@ -330,8 +373,9 @@ export class ModuxArchiIde extends LitElement {
       };
       await writeView(bridge, stringify(this.doc));
       await fs.commit();
+      if (version !== this.editVersion) return; // more layout edits arrived during the write
       this.dirty = false;
-      void bridge({ op: 'setModified', modified: false });
+      void bridge({ op: 'setModified', modified: false, conflict: false });
     } catch (e) {
       this.error = t('hosts.ide.saveFailed', { message: message(e) });
     }
@@ -488,6 +532,16 @@ export class ModuxArchiIde extends LitElement {
       return html`<div class="banner">${this.error ?? t('hosts.loadingModel')}</div>`;
     }
     return html`
+      ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
+        <div class="banner" role="status">Catalog changed on disk.
+          ${this.fs?.pending() ? 'Save paused. Resolve before closing. Keeping local edits can replace external changes to the same files.' : ''}
+          ${this.reloadFailure}
+          <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
+          ${this.fs?.pending() ? html`<button @click=${() => {
+            if (this.confirmDiscard) void this.reloadFromDisk(true);
+            else this.confirmDiscard = true;
+          }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
+        </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <archi-shell
         .model=${this.model}
