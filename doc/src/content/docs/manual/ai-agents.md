@@ -211,16 +211,14 @@ steps:
 `modux:validate` refuses (`agent-step`) a step whose agent does not exist, is external, or has no
 output model.
 
-### Checked against a running Baton
+### Deployment checks
 
-The generated catalogue and an agent-only workflow were run on Baton's own stack (control plane with
-GitOps on `baton/catalogue/`, EventConductor, the workflow worker, Ollama `qwen2.5:3b`): the agent is
-published to EventConductor, the definition imports, and a process completes with the agent's JSON
-in its variable. Two things learnt there are now generated:
-
-- the agent's prompt ends by spelling out the answer's properties (a small model otherwise writes
-  `Categoria` for `categoria`, and the schema rejects it);
-- agents name the `mcp-<service>-for-<agent>` entry, not the API entry.
+An earlier agent-only workflow ran with Baton's control plane, EventConductor, the workflow
+worker and Ollama. That exercise informed prompt formatting and the use of MCP identifiers.
+Repeat it with the current catalogue before rollout. Check the effective tool list for each
+agent, remove one grant and verify the removal. Confirm that delegated calls retain the
+initiator's access restrictions. Supply approval headers through a trusted integration outside
+the model context. Keep command tools disabled if the runtime cannot inject them safely.
 
 ### On behalf of the person
 
