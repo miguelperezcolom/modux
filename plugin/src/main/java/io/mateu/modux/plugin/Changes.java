@@ -16,6 +16,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
 
@@ -34,7 +36,17 @@ final class Changes {
 
     /** Why a change was made, who agreed to it, and the breaking changes it answers for. */
     @JsonIgnoreProperties(ignoreUnknown = true)
-    record Entry(String title, String why, List<String> approvedBy, List<String> accepts) {
+    record Entry(String title, String why, List<String> approvedBy, List<String> accepts,
+                 String migration, String deployment, String rollback, String verificationEvidence) {
+        List<String> missingRollout() {
+            var missing = new ArrayList<String>();
+            if (migration == null || migration.isBlank()) missing.add("migration");
+            if (deployment == null || deployment.isBlank()) missing.add("deployment");
+            if (rollback == null || rollback.isBlank()) missing.add("rollback");
+            if (verificationEvidence == null || verificationEvidence.isBlank()) missing.add("verificationEvidence");
+            return missing;
+        }
+
         boolean complete() {
             return why != null && !why.isBlank() && approvedBy != null && approvedBy.stream().anyMatch(a -> a != null && !a.isBlank());
         }
@@ -55,7 +67,7 @@ final class Changes {
     private final Path system;
     private final String baseline;
     private final List<Item> items = new ArrayList<>();
-    private final java.util.Map<String, Entry> entries = new java.util.TreeMap<>();
+    private final Map<String, Entry> entries = new TreeMap<>();
 
     private Changes(Path modelDir, Path system, String baseline) {
         this.records = modelDir.resolve(DIR);
@@ -82,7 +94,9 @@ final class Changes {
                 var item = new Item(change, affects(change, released.get().catalog(), current), null);
                 var accepted = changes.entries.entrySet().stream()
                         .filter(e -> e.getValue().complete() && e.getValue().accepts() != null && e.getValue().accepts().contains(item.key()))
-                        .map(java.util.Map.Entry::getKey).findFirst().orElse(null);
+                        // A single approved record must cover the entire rollout. Never combine partial plans.
+                        .min(java.util.Comparator.comparing(e -> !e.getValue().missingRollout().isEmpty()))
+                        .map(Map.Entry::getKey).orElse(null);
                 changes.items.add(new Item(change, item.affects(), accepted));
             }
         }
@@ -134,11 +148,30 @@ final class Changes {
         return items.stream().filter(Item::pending).toList();
     }
 
+    private Map<String, Entry> plans() {
+        var plans = new TreeMap<String, Entry>();
+        for (var item : items) {
+            if (!CatalogDiff.SAFE.equals(item.change().level()) && item.acceptedIn() != null) {
+                plans.put(item.acceptedIn(), entries.get(item.acceptedIn()));
+            }
+        }
+        return plans;
+    }
+
+    List<String> rolloutIssues() {
+        var issues = new ArrayList<String>();
+        plans().forEach((file, plan) -> {
+            var missing = plan.missingRollout();
+            if (!missing.isEmpty()) issues.add(file + " needs " + String.join(", ", missing));
+        });
+        return issues;
+    }
+
     /** Starts the record of what is pending; somebody has to say why, and who agreed. */
     Path record(String name) throws IOException {
         var file = Files.createDirectories(records).resolve(valid(name) + ".yaml");
         if (Files.exists(file)) throw new FileAlreadyExistsException(file.toString());
-        YAML.writeValue(file.toFile(), new Entry(name.replace('-', ' '), "", List.of(), pending().stream().map(Item::key).toList()));
+        YAML.writeValue(file.toFile(), new Entry(name.replace('-', ' '), "", List.of(), pending().stream().map(Item::key).toList(), "", "", "", ""));
         return file;
     }
 
@@ -149,6 +182,7 @@ final class Changes {
         if (!pending().isEmpty()) throw new IllegalStateException("there are changes nobody accepted");
         Files.createDirectories(target);
         Files.writeString(target.resolve("changes.md"), markdown(version));
+        Files.writeString(target.resolve("changes.json"), json());
         for (var name : entries.keySet()) Files.move(records.resolve(name), target.resolve(name));
         var catalog = (com.fasterxml.jackson.databind.node.ObjectNode) JSON.readTree(system.resolve("docs/catalog.json").toFile());
         JSON.writerWithDefaultPrettyPrinter().writeValue(system.resolve(CatalogBaseline.FILE).toFile(), catalog.put("release", version));
@@ -173,12 +207,16 @@ final class Changes {
     String json() throws IOException {
         var out = new java.util.LinkedHashMap<String, Object>();
         out.put("baseline", baseline);
+        out.put("rolloutIssues", rolloutIssues());
         out.put("items", items.stream().map(i -> {
             var item = new java.util.LinkedHashMap<String, Object>();
             item.put("level", i.change().level());
             item.put("key", i.key());
             item.put("affects", i.affects());
             item.put("acceptedIn", i.acceptedIn());
+            if (!CatalogDiff.SAFE.equals(i.change().level()) && i.acceptedIn() != null) {
+                item.put("missingRollout", entries.get(i.acceptedIn()).missingRollout());
+            }
             return item;
         }).toList());
         return JSON.writerWithDefaultPrettyPrinter().writeValueAsString(out);
@@ -211,7 +249,19 @@ final class Changes {
                     .append(e.approvedBy() == null || e.approvedBy().isEmpty() ? "" : " (approved by " + e.approvedBy().stream()
                             .collect(Collectors.joining(", ")) + ")").append('\n'));
         }
+        var plans = plans();
+        if (!plans.isEmpty()) {
+            md.append("\n## Rollout\n\n| Record | Migration | Deployment | Rollback | Verification evidence |\n|---|---|---|---|---|\n");
+            plans.forEach((file, e) -> md.append("| ").append(cell(file)).append(" | ").append(planCell(e.migration()))
+                    .append(" | ").append(planCell(e.deployment())).append(" | ").append(planCell(e.rollback()))
+                    .append(" | ").append(planCell(e.verificationEvidence())).append(" |\n"));
+        }
         return md.toString();
+    }
+
+    private static String planCell(String value) {
+        return value == null || value.isBlank() ? "_missing_" : cell(value.strip().replaceAll("\\s+", " ")
+                .replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;"));
     }
 
     private static String cell(String text) {
