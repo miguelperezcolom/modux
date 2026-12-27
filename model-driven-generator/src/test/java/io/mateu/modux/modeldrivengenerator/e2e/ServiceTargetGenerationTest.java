@@ -59,7 +59,10 @@ class ServiceTargetGenerationTest {
             assertThat(api.path("openapi").asText()).isEqualTo("3.1.0");
             var format = api.at("/paths/~1v1~1format/post");
             assertThat(format.path("operationId").asText()).isEqualTo("FormatItem");
+            assertThat(format.path("responses").has("500")).isFalse();
             assertThat(format.path("responses").has("501")).isFalse();
+            assertThat(api.at("/paths/~1v1~1greet/post/responses/500/description").asText())
+                    .isEqualTo("Invalid custom response");
             assertThat(api.at("/paths/~1v1~1greet/post/responses/501").has("description")).isTrue();
             if (!hooks.containsKey(hook)) {
                 assertThat(Files.mismatch(root.resolve(".modux/scaffolds/Greet.txt"), hook)).isEqualTo(-1);

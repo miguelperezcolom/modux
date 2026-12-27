@@ -41,11 +41,36 @@ python3 verify.py rust-axum csharp-aspnetcore
 
 With no arguments the script tests all six. Each uses a temporary copy, edits a disposable hook, changes a mapping in the model, then regenerates twice in separate JVMs. The runner compares every manifest-tracked file and the manifest byte for byte. It also checks that the hook, developer notes and sample review files remain unchanged and outside generator ownership. The review files are synthetic fixtures. The test never invokes an AI provider. It builds and starts each service twice on ephemeral ports and compares HTTP results with fixed expectations. Use JDK 21, Maven 3.9+, Python 3.12 with venv, Node 22+ with npm, Cargo with stable Rust, and the .NET 10 SDK on PATH. An optional PORTABLE_PYTHON points to an interpreter with the sample requirements already installed.
 
+## Checking custom results
+
+Run `python3 verify_outputs.py` from this directory after installing the generator and plugin.
+Supply profile names to select a subset. The script generates a disposable version of Greet
+that returns the three fields of Summary, installs intentionally faulty hooks and checks the
+actual HTTP responses. The ordinary sample and its owned files are untouched.
+
+| Hook result | HTTP response |
+| --- | --- |
+| No implementation (the entire result is null or None) | 501 |
+| Exactly the declared fields, with the expected scalar types | 200 |
+| Malformed value or a hook exception | 500 with `{"detail":"Invalid custom response"}` |
+
+Every property is required. Strings can be empty in a response. An individual null field,
+a numeric string in an integer field, an integer outside the signed 32-bit range or an
+unexpected property violates the contract. TypeScript hooks are checked at runtime even
+when a type assertion bypasses the compiler. Python validates without coercing values or
+discarding extra keys. Java and C# records and Rust structs enforce most constraints at
+build time. Java and C# also check for null string properties at runtime.
+
+The fixed error body prevents clients from receiving the invalid result or exception text.
+This covers ordinary hook exceptions and Rust panics that unwind. A process abort cannot
+return an HTTP response. Server logs can still include diagnostics, including Rust panic
+messages. Avoid putting sensitive values in exceptions.
+
 ## Portable OpenAPI contract
 
 Each service directory includes a generated `openapi.json` (OpenAPI 3.1). This static file describes
 the public POST operations, closed JSON bodies, required properties, input string constraints, signed
-32-bit integers and response status codes. Only custom operations advertise a possible 501. Treat
+32-bit integers and response status codes. Only custom operations advertise 500 and 501. Treat
 `unreleased` as a development label. The file is independent of the framework's own documentation
 endpoints. Error representations and Unicode whitespace behavior can still vary by framework.
 

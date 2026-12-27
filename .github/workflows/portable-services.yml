@@ -51,3 +51,5 @@ jobs:
           mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
       - name: Exercise all profiles before and after a custom implementation
         run: python3 sample/portable/verify.py
+      - name: Reject malformed custom results on every profile
+        run: python3 sample/portable/verify_outputs.py
