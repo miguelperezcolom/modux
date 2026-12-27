@@ -1,0 +1,36 @@
+name: Integration Hub preproduction
+
+on:
+  pull_request:
+    paths:
+      - 'integration-hub/**'
+      - 'editor/package-lock.json'
+      - '.github/workflows/hub-preproduction.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'integration-hub/**'
+      - 'editor/package-lock.json'
+      - '.github/workflows/hub-preproduction.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  preproduction:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23.4"
+      - name: Install pinned dependencies
+        run: |
+          npm ci --prefix integration-hub/identity --ignore-scripts --no-audit --no-fund
+          npm ci --prefix editor --ignore-scripts --no-audit --no-fund
+          npm ci --prefix integration-hub/postgres --ignore-scripts --no-audit --no-fund
+      - name: Run Keycloak MFA, concurrent traffic and physical recovery
+        run: sh integration-hub/preproduction/start.sh
