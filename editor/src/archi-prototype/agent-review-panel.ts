@@ -79,6 +79,7 @@ export class AgentReviewPanel extends LitElement {
           <td>${tool.missing ? nothing : html`
             ${tool.publicAccess ? html`<span class="flag risk">${t('archi.agentReview.public')}</span>` : nothing}
             ${tool.anonymous.length ? html`<div class="flag">${t('archi.agentReview.anonymous')} · ${tool.anonymous.join(', ')}</div>` : nothing}
+            ${tool.approver ? html`<div>${t('archi.agentReview.approver')} · ${tool.approver.name}${tool.approver.missing ? ' ⚠' : ''}</div>` : nothing}
             ${tool.roles.length ? html`<div>${t('archi.agentReview.roles')} · ${tool.roles.join(', ')}</div>` : nothing}
             ${tool.permission ? html`<div>${t('archi.agentReview.permission')} · <code>${tool.permission}</code></div>` : nothing}
             ${tool.scopes.map(rule => html`<div><code>${rule}</code></div>`)}

@@ -64,6 +64,7 @@ function tool(store: ModelStore, id: string) {
     rest: uc?.exposedAsRest === true, mcp: uc?.exposedAsMcp === true,
     publicAccess: uc?.publicAccess === true,
     anonymous: links.filter(role => role.anonymous).map(label),
+    approver: text(uc?.approvalRoleId) ? reference(store, 'roles', text(uc?.approvalRoleId)) : undefined,
     roles: [...roles], scopes: ids(uc?.allowedScopes), permission: text(uc?.permissionId),
     input: reviewShape(store, text(uc?.inputModelId)),
     output: reviewShape(store, text(uc?.outputModelId)),

@@ -796,6 +796,7 @@ export type ModuxCommand =
       outputModelId?: string | null;
       exposedAsRest?: boolean;
       aiOperationType?: 'QUERY' | 'COMMAND' | null;
+      approvalRoleId?: string | null;
       exposedAsUi?: boolean;
     }
   | { kind: 'set-operation-intent'; id: string; intent?: string }

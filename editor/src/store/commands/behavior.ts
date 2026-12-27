@@ -334,6 +334,15 @@ export const BEHAVIOR_COMMANDS: Record<string, Handler> = {
       }
       patch.aiOperationType = kind;
     }
+    const roleId = 'approvalRoleId' in command ? command.approvalRoleId : useCase.approvalRoleId;
+    const intent = 'aiOperationType' in command ? command.aiOperationType : useCase.aiOperationType;
+    if (roleId != null) {
+      const role = typeof roleId === 'string' && roleId ? store.get('roles', roleId) : undefined;
+      if (intent !== 'COMMAND' || !role || role.anonymous || (role.projectId && useCase.projectId && role.projectId !== useCase.projectId)) {
+        throw new CommandError(t('store.error.valueNotValid', { field: 'approvalRoleId' }));
+      }
+    }
+    if ('approvalRoleId' in command) patch.approvalRoleId = roleId;
     store.patch('useCases', useCase.id, patch);
   },
 

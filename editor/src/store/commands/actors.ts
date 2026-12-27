@@ -34,7 +34,7 @@ export const ACTOR_COMMANDS: Record<string, Handler> = {
     }
     const inUseCase = store.all('useCases').some((uc) => {
       const allowed = asList(uc.allowedRoles);
-      return allowed.includes(id) || allowed.includes(String(store.get('roles', id)?.name ?? id));
+      return uc.approvalRoleId === id || allowed.includes(id) || allowed.includes(String(store.get('roles', id)?.name ?? id));
     });
     if (inUseCase) {
       throw new CommandError(t('store.actor.removeAllowedInUseCases', { id }));
