@@ -115,12 +115,11 @@ public final class EditorBridge implements Disposable {
         project.getMessageBus().connect(this).subscribe(CATALOG_CHANGED,
                 (CatalogChangeListener) (path, source) -> {
                     if (source != this && catalogRoot != null && catalogRoot.getPath().equals(path)) {
-                        browser.getCefBrowser().executeJavaScript(
-                                "window.__moduxReload && window.__moduxReload();",
-                                browser.getCefBrowser().getURL(), 0);
+                        requestReload();
                     }
                 });
 
+        if (catalogRoot != null) CatalogRefresh.watch(catalogRoot, this, this::requestReload);
         silenceGitAddPrompt();
         // On macOS IntelliJ's Undo (Cmd+Z) grabs the key before the webview ever sees it. Intercept
         // it at the event queue (which runs before action dispatch) while OUR editor holds focus, and
@@ -362,6 +361,12 @@ public final class EditorBridge implements Disposable {
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
         return JsonNull.INSTANCE;
+    }
+
+    /** The webview owns unsaved changes and view geometry, including when a refresh arrives. */
+    private void requestReload() {
+        browser.getCefBrowser().executeJavaScript("window.__moduxReload && window.__moduxReload();",
+                browser.getCefBrowser().getURL(), 0);
     }
 
     /** Ask the webview to flush its buffered edits to disk (native save routes here). */

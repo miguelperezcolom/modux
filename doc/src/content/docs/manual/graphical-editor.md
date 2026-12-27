@@ -387,11 +387,13 @@ element from the project:
 
 ## Live updates
 
-There is no push channel: the editor shows the model as it was when it loaded it. When
-the files change outside the editor — a hand edit, an AI agent, a `git checkout` of
-another branch — reopen the view (or reload the web host) to see them. Comparing two
-versions of the model is a `git diff` over its files: one file per element makes it
-readable element by element.
+IntelliJ reloads clean views when its virtual file system detects external catalog
+YAML changes or a text editor saves them. The view keeps its geometry. Save or
+reconcile pending edits before reloading a modified canvas. When a reference
+points at a new local checkout, resolving it refreshes the checkout and catalog
+markers without an IDE-wide sync. A relative path starts at the model directory.
+
+In the web host, reload the browser to see external changes.
 
 ## Language
 
