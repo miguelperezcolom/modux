@@ -1,5 +1,5 @@
 import { createServer } from 'node:http';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, realpathSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { openHub, Problem, check, identifier, fields } from './hub.mjs';
@@ -35,7 +35,7 @@ async function body(req) {
   let data = '',
     size = 0;
   req.setEncoding('utf8');
-  for await (const part of req) {
+  for await (const part of req.iterator({ destroyOnReturn: false })) {
     size += Buffer.byteLength(part);
     check(size <= 8192, 413, 'Message too large');
     data += part;
@@ -93,6 +93,10 @@ export function server(hub, users) {
       fields(data, []);
       return send(hub.decide(p, match[1], match[2] === 'approve'));
     } catch (e) {
+      if (e instanceof Problem && e.status === 413) {
+        req.resume();
+        res.setHeader('Connection', 'close');
+      }
       if (e instanceof Problem) return send({ error: e.message }, e.status);
       send({ error: 'Hub unavailable' }, 500);
     }
@@ -150,7 +154,12 @@ function demo(hub) {
   }, 1000).unref();
   return users;
 }
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (
+  import.meta.main ??
+  (process.argv[1] &&
+    existsSync(process.argv[1]) &&
+    import.meta.url === pathToFileURL(realpathSync(process.argv[1])).href)
+) {
   process.umask(0o077);
   const sandbox = process.argv.includes('--demo');
   const port = Number(process.env.HUB_PORT || 8193);

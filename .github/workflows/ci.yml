@@ -86,6 +86,10 @@ jobs:
       - name: Generador
         run: mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
 
+      - name: Verify generated Spring telemetry against the Hub
+        if: hashFiles('integration-hub/gateway-smoke.mjs') != ''
+        run: node integration-hub/gateway-smoke.mjs
+
       - name: Compare generated Baton offers (its tests)
         working-directory: generated-quality/baton-compat
         run: npm ci --ignore-scripts --no-audit --no-fund && npm test

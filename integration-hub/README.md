@@ -70,3 +70,18 @@ For a managed integration, a successful attempt on the same message is required.
 ## Reproduce the delivery boundary
 
 Run `node --test connector.test.mjs` to exercise a synthetic booking with three separate SQLite databases and two loopback HTTP servers. The connector sees a 503, the operator repeats the same proposal, and a distinct approver permits the retry. The destination commits the posting and drops the response. After lease expiry the same action returns, the destination deduplicates by the original message ID, and the Hub receives one successful result. The test checks the posting total and confirms the private reference stayed out of the console. This is an executable example of a retry adapter, not a production PMS client.
+
+## Threat model
+
+The browser, telemetry agents and control workers cross separate boundaries at the Hub. Its local SQLite database holds operational metadata and decisions. Only the connector may access the original payload or execute business effects. Treat all API data and model labels as untrusted. The loopback server and deployment configuration belong to the trusted operator.
+
+| STRIDE | Exposure and mitigation | Operator responsibility |
+|---|---|---|
+| Spoofing | Unique role tokens select a server-side identity in server.mjs. | Protect tokens with TLS, rotate credentials and assign distinct people. |
+| Tampering | hub.mjs checks field sets, monotonic attempts, conflicting duplicates and leases. SQLite statements bind input as parameters. | Restrict access to configuration, database and backups. |
+| Repudiation | Each decision and lease writes an audit record in the same transaction. An identical decision by the same reviewer returns current state without a second event. | Export audit records to protected storage before any retention cleanup. Local administrators can alter a local database. |
+| Information disclosure | Only opaque IDs and bounded metadata enter the API. CLI exports an explicit field list. The console retains credentials in memory. | Keep PII out of identifiers and labels, protect logs and encrypt disks. |
+| Denial of service | Requests are limited to 8 KiB. State lists are capped, active faults are indexed, and telemetry sends use a bounded queue. | Limit traffic and database growth. Monitor dropped observations. |
+| Elevation of privilege | Tenant and integration scopes come from credentials. Operator proposals require a distinct approver and a scoped worker. hub.test.mjs exercises these boundaries. | Keep execution privileges local to the connector. Enforce expected attempts, idempotency and authorization at the target. |
+
+While paused, new retry proposals and approvals are refused. A reviewer can approve an existing request after resume. Repeating the same decision as the same reviewer returns the current action. A conflicting decision is rejected.

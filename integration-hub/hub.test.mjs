@@ -84,6 +84,7 @@ test('HTTP through a scoped worker, duplicate proposals and receipts, operator a
     e2 = event();
   await api('viewer', 'events', e, 403);
   await api('agent', 'events', { ...e, payload: 'private' }, 400);
+  await api('agent', 'events', { ignore: 'x'.repeat(9000) }, 413);
   await api('agent', 'events', e);
   await api('agent', 'events', e2);
   assert.equal((await api('agent', 'events', e)).duplicate, true);
@@ -284,4 +285,21 @@ test('pending does not resolve a managed fault and stale retry leases are not re
   assert.equal(h.claim(worker), null);
   assert.equal(h.state(viewer).actions.find((x) => x.id === a.id).status, 'failed');
   assert.equal(h.state(viewer).incidents[0].status, 'resolved');
+});
+
+test('same reviewer can recover a lost decision response, but cannot reverse it or bypass pause', (t) => {
+  const h = start(t),
+    e = event();
+  h.ingest(agent, e);
+  const retry = h.request(operator, { type: 'retry', resourceId: e.id }, randomUUID());
+  const pause = h.request(operator, { type: 'pause', resourceId: 'erp' }, randomUUID());
+  const approved = h.decide(approver, pause.id, true);
+  assert.deepEqual(h.decide(approver, pause.id, true), approved);
+  rejects(409, () => h.decide(approver, pause.id, false));
+  const job = h.claim(worker);
+  h.finish(worker, job.id, receipt(job));
+  rejects(409, () => h.decide(approver, retry.id, true));
+  assert.equal(h.decide(approver, retry.id, false).status, 'rejected');
+  assert.equal(h.decide(approver, retry.id, false).status, 'rejected');
+  assert.equal(h.state(viewer).audit.filter((x) => x.actionId === retry.id).length, 2);
 });

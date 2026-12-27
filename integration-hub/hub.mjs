@@ -62,6 +62,7 @@ export function openHub(path) {
  CREATE INDEX IF NOT EXISTS by_gateway ON events(tenant,integrationId,occurredAt);
  CREATE TABLE IF NOT EXISTS latest(tenant TEXT,id TEXT,integrationId TEXT,status TEXT,errorCode TEXT,data TEXT,PRIMARY KEY(tenant,id));
  CREATE INDEX IF NOT EXISTS unresolved ON latest(tenant,integrationId,status,errorCode);
+ CREATE INDEX IF NOT EXISTS active_faults ON latest(tenant,integrationId,errorCode) WHERE errorCode!='';
  CREATE TABLE IF NOT EXISTS incidents(tenant TEXT,id TEXT,integrationId TEXT,errorCode TEXT,status TEXT,assignee TEXT,openedAt TEXT,PRIMARY KEY(tenant,id));
  CREATE UNIQUE INDEX IF NOT EXISTS open_issue ON incidents(tenant,integrationId,errorCode) WHERE status!='resolved';
  CREATE TABLE IF NOT EXISTS controls(tenant TEXT,id TEXT,paused INTEGER,PRIMARY KEY(tenant,id));
@@ -186,7 +187,7 @@ export function openHub(path) {
       run("INSERT OR IGNORE INTO incidents VALUES(?,?,?,?,'open','',?)", t, randomUUID(), g, fault, iso());
     run(
       `UPDATE incidents SET status='resolved' WHERE tenant=? AND integrationId=? AND status!='resolved'
-       AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.tenant=incidents.tenant AND l.integrationId=incidents.integrationId AND l.errorCode=incidents.errorCode)`,
+       AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.tenant=incidents.tenant AND l.integrationId=incidents.integrationId AND l.errorCode!='' AND l.errorCode=incidents.errorCode)`,
       t,
       g,
     );
@@ -262,7 +263,10 @@ export function openHub(path) {
     allowed(p, 'approver');
     const a = action(p.tenant, id);
     check(a.actor !== p.actor, 403, 'A second person must decide');
+    if (a.approver === p.actor && (a.status === 'rejected') === !approve) return visible(a);
     conflict(a.status === 'requested');
+    if (approve && a.type === 'retry')
+      conflict(!paused(p.tenant, a.integrationId), 'Resume before approving a retry');
     const status = !approve ? 'rejected' : current(p.tenant, a) ? 'approved' : 'failed';
     run('UPDATE actions SET status=?,approver=? WHERE tenant=? AND id=?', status, p.actor, p.tenant, id);
     return record(p, id);
@@ -394,7 +398,7 @@ export function openHub(path) {
     ).map((r) => JSON.parse(r.data));
     const incidents = all(
       `SELECT id,integrationId,errorCode,status,assignee,openedAt,
-   CASE WHEN i.status='resolved' THEN 0 ELSE (SELECT count(*) FROM latest l WHERE l.tenant=i.tenant AND l.integrationId=i.integrationId AND l.errorCode=i.errorCode) END AS count
+   CASE WHEN i.status='resolved' THEN 0 ELSE (SELECT count(*) FROM latest l WHERE l.tenant=i.tenant AND l.integrationId=i.integrationId AND l.errorCode!='' AND l.errorCode=i.errorCode) END AS count
    FROM incidents i WHERE tenant=? ORDER BY status='resolved',openedAt DESC LIMIT 500`,
       t,
     );
