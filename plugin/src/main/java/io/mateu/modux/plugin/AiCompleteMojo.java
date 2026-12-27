@@ -38,6 +38,10 @@ public class AiCompleteMojo extends AbstractMojo {
     @Parameter(property = "modux.ai.test", defaultValue = "mvn -q test -Dsurefire.failIfNoSpecifiedTests=false")
     private String testCommand;
 
+    /** Check portable proposal provenance without invoking the AI or writing any code. */
+    @Parameter(property = "modux.ai.checkProposals", defaultValue = "false")
+    private boolean checkProposals;
+
     @Parameter(property = "modux.ai.timeoutMinutes", defaultValue = "15")
     private long timeoutMinutes;
 
@@ -51,6 +55,11 @@ public class AiCompleteMojo extends AbstractMojo {
                     new HookImplementer.Settings(words(aiCommand), words(buildCommand), timeoutMinutes,
                             words(testBuildCommand), words(testCommand)),
                     getLog()::info);
+            if (checkProposals) {
+                implementer.checkProposals(Path.of(output).toAbsolutePath());
+                getLog().info("Modux: no stale proposals for the active portable profiles.");
+                return;
+            }
             var written = implementer.implementAll(Path.of(output).toAbsolutePath());
             getLog().info("Modux: " + written.size() + " custom file(s) or review proposals written. Review them before committing.");
         } catch (Exception e) {

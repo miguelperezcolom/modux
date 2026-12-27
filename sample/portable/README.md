@@ -27,9 +27,9 @@ See the [enterprise roadmap](ROADMAP.md) for the full capability inventory and p
 | --- | --- | --- |
 | Service entry point, build files, `.modux/portable.json` and `.modux/scaffolds` | Generator | Rewritten from the model |
 | `demo-custom/{runtime}/` (Axum uses `rust/`) | Developer | Created once, including hooks later completed with AI assistance |
-| `.modux/proposals/{profile}/Greet.txt` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
+| `.modux/proposals/{profile}/Greet.txt` and `Greet.json` | Reviewer | Written only by explicit `mvn modux:ai-complete` for an untouched hook. Never compiled automatically |
 
-Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. Review and remove outdated proposals before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
+Treat existing custom code as source of truth. If a contract changes, compare the new scaffold, reconcile owned code and rerun tests. After regeneration run `mvn modux:ai-complete -Dmodux.ai.checkProposals=true` to detect stale proposals for the active profile without invoking AI. Review and archive the text and provenance together before requesting replacements. Keep pending implementations out of production. This example does not provision infrastructure, a UI, a database or authentication.
 
 ## Repeat the live checks
 
