@@ -479,13 +479,10 @@ public final class ComponentTreeJava {
         var title = or(n.title(), or(n.label(), null));
 
         // A detail page turns rows into links: selection navigates to the ficha's route + key.
-        // Only composed fichas qualify — a plain page never gets the wildcard @Route, so
-        // navigating to route/key from here would land on a URL no generated class resolves.
+        // The wiring only answers with the pages that get a record's route: navigating to route/key
+        // for any other would land on a URL no generated class resolves.
         var detailPage = wiring.pageById() == null || n.detailPageId() == null
                 ? null : wiring.pageById().apply(n.detailPageId());
-        if (detailPage != null && (detailPage.content() == null || detailPage.content().isEmpty())) {
-            detailPage = null;
-        }
         var keyField = detailPage == null ? null : rowKeyField(outModel);
         var listingExtras = "";
         var detailHandler = "";
@@ -516,7 +513,9 @@ public final class ComponentTreeJava {
                                     return null;
                                 }
                                 var key = String.valueOf(selected.get(0).%s());
-                                return UICommand.navigateTo("%s/" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8));
+                                // inside the UI the listing is shown in, wherever it is mounted
+                                var mount = httpRequest.getBaseUrl() == null ? "" : httpRequest.getBaseUrl().replaceAll("/+$", "");
+                                return UICommand.navigateTo(mount + "%s/" + java.net.URLEncoder.encode(key, java.nio.charset.StandardCharsets.UTF_8));
                             }
                             return io.mateu.uidl.interfaces.Listing.super.handleAction(actionId, httpRequest);
                         }

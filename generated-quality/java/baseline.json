@@ -1,7 +1,6 @@
 {
   "checkstyle:InnerAssignment": 4,
   "pmd:UnusedPrivateMethod": 7,
-  "spotbugs:DM_STRING_TOSTRING": 1,
   "spotbugs:THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION": 2,
   "spotbugs:UPM_UNCALLED_PRIVATE_METHOD": 7,
   "spotbugs:URF_UNREAD_FIELD": 4,
