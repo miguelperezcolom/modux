@@ -1,0 +1,26 @@
+projects:
+- {id: portal, name: Portal, packageName: com.example.portal, outputPath: generated, serviceIds: [sales, support]}
+services:
+- {id: sales, name: Sales, moduleIds: [orders-module], port: 8181}
+- {id: support, name: Support, moduleIds: [cases-module], port: 8182}
+modules:
+- {id: orders-module, name: Orders, boundedContextId: orders, main: true}
+- {id: cases-module, name: Cases, boundedContextId: cases, main: true}
+boundedContexts:
+- {id: orders, name: Orders}
+- {id: cases, name: Cases}
+models:
+- id: order-view
+  name: OrderView
+  fields:
+  - {id: order-code, name: orderCode, type: string, basicType: true}
+- id: case-view
+  name: CaseView
+  fields:
+  - {id: case-number, name: caseNumber, type: integer, basicType: true}
+uis:
+- {id: shop, name: Shop, boundedContextId: orders, pageIds: [order-page]}
+- {id: help, name: Help, boundedContextId: cases, pageIds: [case-page]}
+pages:
+- {id: order-page, name: OrderDetails, modelId: order-view}
+- {id: case-page, name: CaseDetails, type: FORM, modelId: case-view}

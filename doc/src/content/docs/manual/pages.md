@@ -14,6 +14,21 @@ A **Page** is the fundamental unit of UI in Modux. In hexagonal architecture ter
 | **WIZARD** | A multi-step flow with completion actions |
 | **FORM** / **DASHBOARD** *(legacy)* | Older stores keep them and they still generate; new pages express both through PAGE + composition |
 
+When a page omits its type, an aggregate binding selects CRUD, a model alone selects FORM,
+and a page with neither uses PAGE. A drawn component tree takes precedence over the template.
+For example, the following page renders the fields of an existing view model.
+
+```yaml
+id: order-page
+name: OrderDetails
+modelId: order-view
+```
+
+Check reports `page-binding` for an unknown type or a CRUD template without an existing aggregate.
+Set `type: PAGE` or `type: FORM` for a model-backed form. To generate editable aggregate records,
+keep `type: CRUD` and supply `aggregateId`. A view model describes fields and does not provide
+persistence or a query to load a projection.
+
 ## Creating a page
 
 Add `modux/pages/{id}.yaml` with its name, route and type, the type-specific fields and the optional parts (toolbar, triggers, rules, validations, field configs). Or create it from the palette of the [graphical editor](/manual/graphical-editor-guide/). The fields are listed below and in the model's JSON schema — see [Editing the Model](/getting-started/yaml-editing/).

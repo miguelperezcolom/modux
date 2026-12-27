@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValue
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
+import io.mateu.modux.modeldrivengenerator.application.usecases.page.PageBinding;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
@@ -18,6 +19,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.LifecycleTransitionEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModuleEntity;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.operation.vo.OperationType;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.page.vo.PageType;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.project.vo.DbMigrationTool;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.AggregateEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DomainServiceEntity;
@@ -420,6 +422,10 @@ public class GenerateCodeUseCase {
         // and source-only builds must never silently get Spring code for a different runtime.
         var services = effectiveServices(project);
         ServiceTarget.requireSupported(services);
+        // Reject unrenderable pages before creating any files, even when called without validate.
+        services.stream().flatMap(service -> deployedUnits(service).stream())
+                .flatMap(context -> pagesOf(context).stream())
+                .forEach(page -> PageBinding.resolve(page, repository));
 
         var portable = new java.util.LinkedHashMap<String, PortableService>();
         var slugs = new HashSet<String>();
@@ -1302,7 +1308,7 @@ public class GenerateCodeUseCase {
         var boundedContextAggregateIds = boundedContext.aggregateIds() != null ? boundedContext.aggregateIds() : List.of();
         repository.findAllOfType(PageEntity.class).stream()
                 .filter(p -> p.aggregateId() != null && boundedContextAggregateIds.contains(p.aggregateId()))
-                .filter(p -> inScope(p.aggregateId()))
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         java.util.stream.Stream.concat(
                         repository.findAllOfType(UiEntity.class).stream()
@@ -1323,8 +1329,14 @@ public class GenerateCodeUseCase {
                 .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                 .filter(java.util.Objects::nonNull)
                 .filter(p -> p.aggregateId() == null || p.aggregateId().isBlank())
+                .filter(this::pageInScope)
                 .forEach(pages::add);
         return pages;
+    }
+
+    // Aggregate pages travel with their aggregate. Standalone pages must belong to the view closure.
+    private boolean pageInScope(PageEntity page) {
+        return inScope(blank(page.aggregateId()) ? page.id() : page.aggregateId());
     }
 
     /** Every page an app opens: from its menu, and the ones with a role (home, header, view, edit). */
@@ -1518,6 +1530,7 @@ public class GenerateCodeUseCase {
                     appModel.put("uiPages", u.pageIds().stream()
                             .map(pid -> repository.findById(pid, PageEntity.class).orElse(null))
                             .filter(java.util.Objects::nonNull)
+                            .filter(this::pageInScope)
                             .map(pg -> Map.of(
                                     "label", pg.title() != null && !pg.title().isBlank() ? pg.title() : pg.name(),
                                     "className", pageClassName(pg),
@@ -7243,18 +7256,18 @@ public class GenerateCodeUseCase {
             }
         }
 
-        var pageType = page.type() != null ? page.type().toUpperCase() : "CRUD";
+        var pageType = PageBinding.resolve(page, repository);
         var template = composed ? "page-composed.ftl" : switch (pageType) {
-            case "FORM" -> "page-form.ftl";
-            case "DASHBOARD" -> "page-dashboard.ftl";
-            case "WIZARD" -> "page-wizard.ftl";
+            case FORM -> "page-form.ftl";
+            case DASHBOARD -> "page-dashboard.ftl";
+            case WIZARD -> "page-wizard.ftl";
             // A generic page: the declaration decides — viewmodel => form, components => dashboard.
-            case "PAGE" -> page.modelId() != null && !page.modelId().isBlank()
+            case PAGE -> page.modelId() != null && !page.modelId().isBlank()
                     ? "page-form.ftl"
                     : (page.componentIds() != null && !page.componentIds().isEmpty())
                         ? "page-dashboard.ftl"
                         : "page-form.ftl";
-            default -> "page-crud.ftl";
+            case CRUD -> "page-crud.ftl";
         };
 
         createFile(boundedContextDir, model, template,
@@ -7262,7 +7275,7 @@ public class GenerateCodeUseCase {
                         + "/" + pageClassName(page) + ".java");
 
         // FORM and WIZARD pages also emit an EventConductor form definition (for USER_TASK steps)
-        if ((pageType.equals("FORM") || pageType.equals("PAGE") || pageType.equals("WIZARD")) && page.modelId() != null) {
+        if ((pageType == PageType.FORM || pageType == PageType.PAGE || pageType == PageType.WIZARD) && page.modelId() != null) {
             var pageModelEntity = repository.findById(page.modelId(), ModelEntity.class).orElse(null);
             if (pageModelEntity != null && pageModelEntity.fields() != null && !pageModelEntity.fields().isEmpty()) {
                 createFile(boundedContextDir, Map.of("definition", toPrettyJson(formDefinitionOf(page))),
@@ -7845,6 +7858,7 @@ public class GenerateCodeUseCase {
             // The app's declared home page opens on entry: first menu entry, selected.
             java.util.Optional.ofNullable(adapter.homePageId())
                     .flatMap(hid -> repository.findById(hid, PageEntity.class))
+                    .filter(this::pageInScope)
                     .ifPresent(pg -> model.put("homePage", Map.of(
                             "className", pageClassName(pg),
                             "field", fieldNameFromLabel(
@@ -7855,7 +7869,7 @@ public class GenerateCodeUseCase {
             model.put("menuPages", flattenMenu(adapter.menuItems()).stream()
                     .filter(it -> it.pageId() != null && !it.pageId().isBlank())
                     .map(it -> Map.entry(it, repository.findById(it.pageId(), PageEntity.class).orElse(null)))
-                    .filter(e -> e.getValue() != null)
+                    .filter(e -> e.getValue() != null && pageInScope(e.getValue()))
                     .map(e -> Map.of(
                             "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
                             "className", pageClassName(e.getValue()),
