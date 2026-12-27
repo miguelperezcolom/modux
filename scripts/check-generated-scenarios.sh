@@ -6,6 +6,7 @@ version=$(awk -F'[<>]' '/<version>/{print $3; exit}' plugin/pom.xml)
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 cp model-driven-generator/src/test/resources/examples/hello-mapping-store.yaml "$tmp/model.yaml"
+cp model-driven-generator/src/test/resources/examples/domain-event-example.yaml "$tmp/event.yaml"
 cp model-driven-generator/src/test/resources/stores/field-validations.yaml "$tmp/shop.yaml"
 cat > "$tmp/pom.xml" <<'XML'
 <project xmlns="http://maven.apache.org/POM/4.0.0">
@@ -31,6 +32,27 @@ modux() {
     mvn -B "io.mateu.modux:modux-maven-plugin:$version:$1" -Dmodux.modelPath="$PWD/model.yaml" \
         -Dmodux.outputPath="$PWD/out" -Dmodux.test.strict=true
 }
+# Capture a real event at the stream boundary. A wrong payload must turn this scenario red.
+(
+    mkdir events
+    cp pom.xml events/
+    mv event.yaml events/model.yaml
+    cd events
+    modux generate
+    modux test-report
+    grep -F 'Publish one notice]' out/docs/tests.md | grep -F 'passes'
+    sed 's/when: {recipient: "Ana"/when: {recipient: "Sam"/' model.yaml > changed.yaml
+    mv changed.yaml model.yaml
+    modux generate
+    if modux test-report > failure.log 2>&1; then
+        echo "The wrong event payload passed the release gate" >&2
+        exit 1
+    fi
+    grep -qF 'Strict test report failed' failure.log || { cat failure.log; exit 1; }
+    grep -F 'Publish one notice]' out/docs/tests.md | grep -F 'fails'
+    grep -F 'expected: <Ana> but was: <Sam>' out/notices/*/target/surefire-reports/*.txt
+)
+
 modux generate
 modux test-report
 grep -F 'Greeting]' out/docs/tests.md | grep -F 'passes'

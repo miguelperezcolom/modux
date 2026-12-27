@@ -777,6 +777,7 @@ export type ModuxCommand =
       id: string;
       cronExpression: string;
     }
+  | { kind: 'set-use-case-access'; id: string; context: string; permission: string; scopeField: string; revision: string }
   | { kind: 'set-use-case-step-intent'; useCaseId: string; stepId: string; intent?: string }
   | {
       /** Creates the scenario, or changes what is given: a list or some values replace the ones there were. */

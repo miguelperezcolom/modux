@@ -18,8 +18,33 @@ public class ${saga.name?cap_first}Saga {
 </#if>
     @Transactional
     public void execute(String payload) {
+<#if saga.hasCompensation>
+        // Local recovery only. Register an undo action after its forward call returns.
+        // Exception and not RuntimeException: a hook may let a checked one through (@SneakyThrows).
+        var compensations = new java.util.ArrayDeque<Runnable>();
+        try {
+<#list saga.steps as step>
+<#if !step.compensator>
+            steps.${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(payload);
+<#if step.undoName??>
+            compensations.push(() -> steps.${step.undoName?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(payload));
+</#if>
+</#if>
+</#list>
+        } catch (Exception failure) {
+            while (!compensations.isEmpty()) {
+                try {
+                    compensations.pop().run();
+                } catch (Exception undoFailure) {
+                    if (undoFailure != failure) failure.addSuppressed(undoFailure);
+                }
+            }
+            throw failure;
+        }
+<#else>
 <#list saga.steps![] as step>
         steps.${step.name?uncap_first?replace("[^a-zA-Z0-9]","",'r')}(payload);
 </#list>
+</#if>
     }
 }

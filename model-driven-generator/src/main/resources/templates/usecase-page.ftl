@@ -1,3 +1,4 @@
+<#include "input-requirements.ftl">
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 <#macro lookup field><#if lookups?? && lookups[field.name]??><#assign sup = lookups[field.name].suppliers>@io.mateu.uidl.annotations.Lookup(search = ${sup}IdOptionsSupplier.class, label = ${sup}IdLabelSupplier.class)</#if></#macro>
 <#assign ucSlug = usecase.name?lower_case?replace("[^a-z0-9]","",'r')>
@@ -34,15 +35,6 @@ import io.mateu.uidl.annotations.InlineEditing;
 </#if>
 import io.mateu.uidl.annotations.Label;
 <#if outputModel??>import io.mateu.uidl.annotations.Notice;
-</#if><#assign hayReq = false>
-<#if inputModel?? && inputModel.fields?has_content>
-<#list inputModel.fields as field>
-<#if field.validations?? && field.validations?has_content><#assign hayReq = true></#if>
-</#list>
-</#if>
-<#if hayReq>
-import jakarta.validation.constraints.NotEmpty;
-import jakarta.validation.constraints.NotNull;
 </#if>
 import io.mateu.uidl.annotations.Stereotype;
 import io.mateu.uidl.annotations.Style;
@@ -103,15 +95,10 @@ public class ${ucClass}Page {
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
 <#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '")\n    ', '')>
-<#-- required indicator: the model's validations become jakarta annotations Mateu reads
-     (NotNull/NotEmpty → FormFieldDto.required → the vaadin required marker) -->
 <#assign req = ''>
-<#if field.validations?? && field.validations?has_content>
-<#list field.validations as v>
-<#if v.type == "NotNull"><#assign req = req + '    @NotNull\n'></#if>
-<#if v.type == "NotEmpty" || v.type == "NotBlank"><#assign req = req + '    @NotEmpty\n'></#if>
-</#list>
-</#if>
+<#assign kind = inputRequirement(field, textInput(field) && !(enumOptions?? && enumOptions[field.name]??))>
+<#if isGrid(field) && kind == "NotBlank"><#assign kind = "NotEmpty"></#if>
+<#if kind?has_content><#assign req = '    @jakarta.validation.constraints.' + kind + '\n'></#if>
 <#-- validations beyond required (X-13): length, range, pattern… Mateu validates the form with them -->
 <#list field.constraints![] as constraint><#assign req = req + '    ' + constraint + '\n'></#list>
 <#if field.basicType?? && field.basicType>
@@ -202,29 +189,13 @@ ${req}    ${lbl}String ${field.name}<#if !(field.holds!false)>Id</#if>;
 </#if>
     public Object ${usecase.className?uncap_first}() {
 <#if inputModel?? && inputModel.fields?has_content>
-<#assign hayValidaciones = false>
-<#list inputModel.fields as field>
-<#if field.basicType?? && field.basicType && field.validations?? && field.validations?has_content>
-<#assign hayValidaciones = true>
-</#if>
-</#list>
-<#if hayValidaciones>
-        // Model-declared validations (NotNull / NotBlank / NotEmpty) — fail legibly before
-        // touching the use case.
+<#assign required = inputModel.fields?filter(f -> (f.basicType!false) && inputRequirement(f, textInput(f))?has_content)>
+<#if required?has_content>
+        // Report each missing scalar once, before the use case sees the command.
         var missing = new java.util.ArrayList<String>();
-<#list inputModel.fields as field>
-<#if field.basicType?? && field.basicType && field.validations?? && field.validations?has_content>
-<#list field.validations as v>
-<#assign lbl = ((field.label?? && field.label?has_content)?then(field.label, field.name))?j_string>
-<#if v.type == "NotNull">
-        if (${field.name} == null) missing.add("${jstr(lbl)}");
-<#elseif v.type == "NotBlank" || v.type == "NotEmpty">
-<#if !(field.type?? && (field.type == "integer" || field.type == "number" || field.type == "money" || field.type == "bool" || field.type == "date" || field.type == "time" || field.type == "dateTime"))>
-        if (${field.name} == null || ${field.name}.isBlank()) missing.add("${jstr(lbl)}");
-</#if>
-</#if>
-</#list>
-</#if>
+<#list required as field>
+<#assign lbl = (field.label?? && field.label?has_content)?then(field.label, field.name)>
+        if (this.${field.name} == null<#if inputRequirement(field, textInput(field)) == "NotBlank"> || this.${field.name}.isBlank()</#if>) missing.add("${jstr(lbl)}");
 </#list>
         if (!missing.isEmpty()) {
             throw new IllegalArgumentException("<#if uiEs>Faltan datos obligatorios<#else>Missing required fields</#if>: " + String.join(", ", missing));

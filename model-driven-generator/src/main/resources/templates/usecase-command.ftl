@@ -1,3 +1,4 @@
+<#include "input-requirements.ftl">
 package ${project.packageName}.${module.slug}.application.usecases.${usecase.name?lower_case?replace("[^a-z0-9]","",'r')};
 <#assign hasDate = false><#assign hasTime = false><#assign hasDateTime = false><#assign hasBigDecimal = false>
 <#if inputModel?? && inputModel.fields?has_content>
@@ -26,14 +27,8 @@ import java.math.BigDecimal;
 <#-- the model's validations, enforced wherever the command comes in: REST (@Valid) and every other
      entry through the use case (@Validated) answer a missing or malformed field before it runs -->
 <#function validations field text>
-<#local out = []>
-<#list field.validations![] as v>
-<#if v.type == "NotNull" || ((v.type == "NotEmpty" || v.type == "NotBlank") && !text)>
-<#if !out?seq_contains("@jakarta.validation.constraints.NotNull")><#local out = out + ["@jakarta.validation.constraints.NotNull"]></#if>
-<#elseif v.type == "NotEmpty" || v.type == "NotBlank">
-<#if !out?seq_contains("@jakarta.validation.constraints.NotBlank")><#local out = out + ["@jakarta.validation.constraints.NotBlank"]></#if>
-</#if>
-</#list>
+<#local kind = inputRequirement(field, text)>
+<#local out = kind?has_content?then(["@jakarta.validation.constraints." + kind], [])>
 <#if field.basicType?? && field.basicType><#local out = out + (field.constraints![])></#if>
 <#return out?join(" ")?has_content?then(out?join(" ") + " ", "")>
 </#function>
@@ -41,7 +36,7 @@ public record ${usecase.className}Command(
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields as field>
 <#if field.basicType?? && field.basicType>
-    <#assign text = !(["integer", "number", "money", "bool", "date", "time", "dateTime"]?seq_contains(field.type!""))>
+    <#assign text = textInput(field)>
     <#if field.type == "integer">
     ${validations(field, text)}Integer ${field.name}<#sep>,</#sep>
     <#elseif field.type == "number" || field.type == "money">

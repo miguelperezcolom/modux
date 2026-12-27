@@ -19,6 +19,38 @@ migrates into `diagrams` on the first change made in the editor. The editor carr
 header of its own: the title lives discreetly in its toolbar (its tooltip carries the
 subtitle) and the canvas takes the space.
 
+## System diagrams in IntelliJ
+
+Open a free-form view and choose **Catalog → + System diagram**. Filter by element name,
+then select the kinds to add. The counts include only matching elements missing from the
+current view. **Add to view** arranges the new boxes together below the existing drawing.
+Previously placed elements keep their positions. The selection applies once. Use the catalog
+to add a single element later, or remove a box from the view to narrow the diagram.
+
+Start with **User journey**, **Domain**, **Integration** or **Operations** to select a set
+of types, then adjust the checkboxes. A preset replaces the selection. The name filter
+still limits which elements get added. **Remember types** saves one personal preset
+in local browser storage for this editor origin. It stores only type names, including
+preset types currently filtered out. Use **My selection** to reuse it across views or
+**Clear** and **Forget types** to remove it. Only the resulting diagram is shared in Git.
+
+For an order flow, choose the UI app, use case, API and API operation, aggregate, process,
+event, topic, subscription, projection and read model. Include services, modules and bounded
+contexts to show deployment and ownership. Only relationships present in the model appear,
+and both endpoints must be visible.
+
+- A service's `database` supplies its database box. Services with `outboxEnabled` share a
+  generic message broker in this view.
+- A published domain event, integration event or non-CDC subscription with an explicit
+  `topicName` supplies a topic. Names are trimmed and case-sensitive. Equal names share
+  a box within each resource kind.
+- Edit these resources on the declaring model elements. The boxes describe configuration
+  and do not provision resources. A renamed resource gets a new identity, so remove the old
+  box before renaming it and add the new one afterwards.
+
+The free-form view stores member IDs and geometry. Use several views over the same elements
+for different audiences without copying the model.
+
 ## Views
 
 | View | Shows | Extra semantics |
@@ -432,3 +464,25 @@ a pure *scene* from a projection of the model and emits commands; the host appli
 them — the IntelliJ plugin on the files, the web host through the REST API. The canvas
 engine is semantics-free — each view is a pure *model → scene* adapter, so new diagram
 kinds are small additions.
+
+## Compare a diagram across revisions
+
+In an IntelliJ free-form view, select **Compare diagram**. Save a snapshot with a unique
+name such as `v1.0` before making changes. The editor records the view as currently drawn,
+including unsaved edits. Commit the snapshot with the baseline revision to share it.
+Reopen the comparison after editing and select the snapshot to review.
+
+- **Before** uses the saved boxes. **After** uses the current boxes.
+- **Changes** highlights additions in green, changes in amber and removals in red.
+  The list includes both elements and relationships. A replacement in the same position
+  moves the removed box below the comparison for visibility.
+- Removing a box from a view counts as removal from that view. It need not mean that
+  the element was deleted from the catalog. Moving a box alone does not count as a
+  change. A relationship with a new label appears as a removal and an addition.
+
+Snapshots are JSON files in `.modux/changes/diagrams/<view-path-digest>/`. Their identity
+follows the view file path. They include visible labels, links, positions and digests of
+model records, so review what is visible before sharing them. Keep the same editor locale
+to avoid differences in translated link labels. Comparison uses simplified connectors and
+does not reproduce manual bends. Snapshot names are never reused through the picker.
+This review is independent of [release approval](/manual/change-management/).

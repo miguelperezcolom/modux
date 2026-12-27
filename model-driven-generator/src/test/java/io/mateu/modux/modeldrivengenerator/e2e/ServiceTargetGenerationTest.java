@@ -41,6 +41,7 @@ class ServiceTargetGenerationTest {
         var output = temp.resolve("out");
         var command = new GenerateCodeCommand("showcase", output.toString(), null, false);
         var service = store.findById("demo", ServiceEntity.class).orElseThrow();
+        String contract = null;
         var hooks = new java.util.LinkedHashMap<Path, String>();
         for (var profile : List.of("java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum",
                 "python-fastapi", "typescript-fastify", "java-quarkus")) {
@@ -51,6 +52,18 @@ class ServiceTargetGenerationTest {
             var hook = root.resolve(backend.hook("demo", profile, "Greet"));
             for (var path : backend.files().values()) assertThat(root.resolve(path)).isRegularFile();
             assertThat(Files.readString(root.resolve(".modux/portable.json"))).contains(profile, "Greet", "/v1/format");
+            var document = Files.readString(root.resolve("openapi.json"));
+            if (contract == null) contract = document;
+            assertThat(document).isEqualTo(contract);
+            var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(document);
+            assertThat(api.path("openapi").asText()).isEqualTo("3.1.0");
+            var format = api.at("/paths/~1v1~1format/post");
+            assertThat(format.path("operationId").asText()).isEqualTo("FormatItem");
+            assertThat(format.path("responses").has("500")).isFalse();
+            assertThat(format.path("responses").has("501")).isFalse();
+            assertThat(api.at("/paths/~1v1~1greet/post/responses/500/description").asText())
+                    .isEqualTo("Invalid custom response");
+            assertThat(api.at("/paths/~1v1~1greet/post/responses/501").has("description")).isTrue();
             if (!hooks.containsKey(hook)) {
                 assertThat(Files.mismatch(root.resolve(".modux/scaffolds/Greet.txt"), hook)).isEqualTo(-1);
                 hooks.put(hook, "Reviewed " + profile);
@@ -61,11 +74,65 @@ class ServiceTargetGenerationTest {
                 hooks.put(proposal, "candidate");
             }
             var manifest = Files.readString(output.resolve(".modux/generated-manifest.json"));
-            assertThat(manifest).doesNotContain("demo-custom/", "proposals/");
+            assertThat(manifest).contains("demo/openapi.json").doesNotContain("demo-custom/", "proposals/");
             for (var entry : hooks.entrySet()) assertThat(Files.readString(entry.getKey())).isEqualTo(entry.getValue());
         }
         assertThat(hooks).hasSize(12);
         assertThat(output.resolve("demo/main.ts")).doesNotExist();
+    }
+
+    @Test
+    void portableAccessIsExplicitAndRejectsUnsupportedProfilesBeforeWriting(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var scoped = original.replaceFirst("publicAccess: true",
+                "publicAccess: false\n  allowedScopes: [\"modux-access:sales:orders.view:label\"]");
+        var model = temp.resolve("spec.yaml");
+        var out = temp.resolve("out");
+        var command = new GenerateCodeCommand("showcase", out.toString(), null, false);
+        var python = scoped.replace("java-quarkus", "python-fastapi");
+        for (var invalid : List.of(scoped, scoped.replace("java-quarkus", "java-spring-boot"),
+                python.replace("view:label", "view:count"), python.replace("view:label", "view:unknown"),
+                python.replace("publicAccess: false", "publicAccess: true"),
+                python.replace("modux-access:sales:orders.view:label", "unmapped"))) {
+            store.loadFrom(Files.writeString(model, invalid).toString());
+            assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining("Portable service");
+            assertThat(out).doesNotExist();
+        }
+        store.loadFrom(Files.writeString(model, python).toString());
+        assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("no-authorization-declared"));
+        generator.handle(command);
+        var root = out.resolve("demo");
+        assertThat(root.resolve("modux_access.py")).isRegularFile();
+        var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(root.resolve("openapi.json").toFile());
+        assertThat(api.at("/paths/~1v1~1format/post/security/0/gateway").isArray()).isTrue();
+        assertThat(api.at("/paths/~1v1~1greet/post/security").toString()).isEqualTo("[]");
+        store.loadFrom(Files.writeString(model, original.replace("java-quarkus", "python-fastapi")).toString());
+        generator.handle(command);
+        assertThat(root.resolve("modux_access.py")).doesNotExist();
+        assertThat(Files.readString(root.resolve("requirements.txt"))).doesNotContain("PyJWT");
+    }
+
+    @Test
+    void visualTemplatesResolveExactlyOneInputWithoutAnExplicitSource(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var visual = original.replace("sourceFieldId: label, ", "");
+        var command = new GenerateCodeCommand("showcase", temp.resolve("out").toString(), null, false);
+        var model = temp.resolve("spec.yaml");
+        for (var invalid : List.of(visual.replace("{label}", "{missing}"), visual.replace("{label}", "{label}{active}"),
+                visual.replace("{label}", "{label}{label}"), visual.replace("sourceFieldId: count, ", ""),
+                original.replace("sourceFieldId: label", "sourceFieldId: missing"))) {
+            store.loadFrom(Files.writeString(model, invalid).toString());
+            assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(temp.resolve("out")).doesNotExist();
+        }
+        var plan = temp.resolve("out/demo/.modux/portable.json");
+        store.loadFrom(Files.writeString(model, original).toString());
+        generator.handle(command);
+        var expected = Files.readString(plan);
+        store.loadFrom(Files.writeString(model, visual).toString());
+        generator.handle(command);
+        assertThat(Files.readString(plan)).isEqualTo(expected);
     }
 
     @Test

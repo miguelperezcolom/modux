@@ -1,6 +1,7 @@
 """Generate each runtime in a fresh copy. Only disposable custom files are edited."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -48,21 +49,53 @@ def build(profile, service):
     return ["node", "dist/main.js"]
 
 
+def matches(body, definition):
+    """Check the closed scalar subset emitted for this sample."""
+    schema = definition["content"]["application/json"]["schema"]
+    properties = schema["properties"]
+    if schema["type"] != "object" or schema["additionalProperties"] or set(schema["required"]) != set(properties):
+        raise AssertionError(schema)
+    if type(body) is not dict or body.keys() != properties.keys():
+        return False
+    for name, field in properties.items():
+        value = body[name]
+        if type(value) is not {"string": str, "integer": int, "boolean": bool}[field["type"]]:
+            return False
+        if type(value) is int and not field["minimum"] <= value <= field["maximum"]:
+            return False
+        if "pattern" in field and not re.search(field["pattern"], value):
+            return False
+    return True
+
+
 def exercise(profile, service, implemented):
+    paths = json.loads((service / "openapi.json").read_text())["paths"]
     command = build(profile, service)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     server = subprocess.Popen(command, cwd=service, env=dict(os.environ, PORT=str(port)))
+    checks = 0
+
     def check(route, data, status, expected=None):
+        nonlocal checks
+        operation = paths[f"/v1/{route}"]["post"]
+        if operation["security"] != [] or not operation["requestBody"]["required"]:
+            raise AssertionError(operation)
+        if matches(data, operation["requestBody"]) != (status != 400):
+            raise AssertionError(("OpenAPI request mismatch", profile, route, data))
         request = Request(f"http://127.0.0.1:{port}/v1/{route}", json.dumps(data).encode(), {"Content-Type": "application/json"})
         try:
             with urlopen(request, timeout=5) as response:
                 actual, body = response.status, response.read()
         except HTTPError as error:
             actual, body = error.code, error.read()
+        response_spec = operation["responses"][str(actual)]
+        if actual == 200 and not matches(json.loads(body), response_spec):
+            raise AssertionError(("OpenAPI response mismatch", profile, route, body))
         if actual != status or (expected is not None and json.loads(body) != expected):
             raise AssertionError((profile, route, data, status, actual, body))
+        checks += 1
     try:
         for _ in range(300):
             if server.poll() is not None:
@@ -76,10 +109,27 @@ def exercise(profile, service, implemented):
             raise TimeoutError(profile)
         good = {"label": "Café", "count": 0, "active": False}
         check("format", good, 200, {"title": ("New: " if implemented else "Item: ") + "Café!", "total": 0, "enabled": False})
+        for bound in (-2147483648, 2147483647):
+            check("format", {**good, "count": bound, "active": True}, 200,
+                  {"title": ("New: " if implemented else "Item: ") + "Café!", "total": bound, "enabled": True})
         for invalid in [{"label": " "}, {"label": None}, {"count": "1"}, {"count": 2147483648},
-                        {"count": True}, {"active": 0}, {"unexpected": True}]:
+                        {"count": -2147483649}, {"count": True}, {"active": 0}, {"unexpected": True}]:
             check("format", {**good, **invalid}, 400)
-        check("greet", {"name": "Ana"}, 200 if implemented else 501, {"message": "Hello Ana"} if implemented else None)
+        # Unicode White_Space, independent of the regex implementation used by matches().
+        whitespace = ("\t\n\v\f\r \u0085\u00a0\u1680" + "".join(map(chr, range(0x2000, 0x200b)))
+                      + "\u2028\u2029\u202f\u205f\u3000")
+        for blank in ("", *whitespace, whitespace):
+            check("format", {**good, "label": blank}, 400)
+            check("greet", {"name": blank}, 400)
+
+        # Java and Python treat these control separators as whitespace. JavaScript trims FEFF.
+        # Neither behavior should discard input or prevent a custom operation from running.
+        for value in ("Ana", "\x1c", "\x1d", "\x1e", "\x1f", "\u180e", "\u200b", "\ufeff", "\u00a0🌿\u202f"):
+            check("format", {**good, "label": value}, 200,
+                  {"title": ("New: " if implemented else "Item: ") + value + "!", "total": 0, "enabled": False})
+            check("greet", {"name": value}, 200 if implemented else 501,
+                  {"message": "Hello " + value} if implemented else None)
+        return checks
     finally:
         server.terminate()
         try:
@@ -87,6 +137,17 @@ def exercise(profile, service, implemented):
         except subprocess.TimeoutExpired:
             server.kill()
             server.wait()
+
+
+def generated_files(output):
+    """Snapshot tracked files, excluding runtime build products and package caches."""
+    manifest = output / ".modux/generated-manifest.json"
+    files = json.loads(manifest.read_bytes())
+    if "demo/.modux/portable.json" not in files or "demo/openapi.json" not in files:
+        raise AssertionError("Incomplete portable manifest")
+    return {name: (output / name).read_bytes() for name in files} | {
+        ".modux/generated-manifest.json": manifest.read_bytes()
+    }
 
 
 def verify(profile, root):
@@ -99,18 +160,39 @@ def verify(profile, root):
     env = os.environ.copy()
     for package in ("api", "code", "file", "main", "parser", "tree", "util"):
         env["MAVEN_OPTS"] = env.get("MAVEN_OPTS", "") + f" --add-exports=jdk.compiler/com.sun.tools.javac.{package}=ALL-UNNAMED"
-    for implemented in (False, True):
+    def generate():
         subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, env=env, check=True)
-        if implemented and hook.read_bytes() != edited:
-            raise AssertionError(f"Lost custom implementation: {profile}")
-        exercise(profile, service, implemented)
-        if not implemented:
-            if pending not in hook.read_text():
-                raise AssertionError(f"Unexpected scaffold: {hook}")
-            hook.write_text(hook.read_text().replace(pending, code))
-            edited = hook.read_bytes()
-            model.write_text(model.read_text().replace("Item: {label}", "New: {label}"))
-    print(f"PASS {profile}: 20 HTTP checks and custom source preservation", flush=True)
+
+    generate()
+    checks = exercise(profile, service, False)
+    if pending not in hook.read_text():
+        raise AssertionError(f"Unexpected scaffold: {hook}")
+    proposal = service / ".modux/proposals" / profile
+    proposal.mkdir(parents=True, exist_ok=True)
+    owned = {
+        hook: hook.read_text().replace(pending, code).encode(),
+        hook.parent / "review.md": b"Manual implementation notes\n",
+        proposal / "Greet.txt": b"Pending reviewer decision\n",
+        proposal / "Greet.json": json.dumps({"profile": profile, "fixture": True}).encode(),
+    }
+    for path, content in owned.items():
+        path.write_bytes(content)
+    model.write_text(model.read_text().replace("Item: {label}", "New: {label}"))
+
+    # Two distinct JVMs expose accidental ordering differences in immutable maps.
+    previous = None
+    for _ in range(2):
+        generate()
+        current = generated_files(service.parent)
+        for path, content in owned.items():
+            if path.relative_to(service.parent).as_posix() in current or path.read_bytes() != content:
+                raise AssertionError(f"Ownership lost for {profile}: {path}")
+        if previous is not None and current != previous:
+            changed = sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k))
+            raise AssertionError(f"Unstable regeneration for {profile}: {changed}")
+        previous = current
+    checks += exercise(profile, service, True)
+    print(f"PASS {profile}: {checks} HTTP and OpenAPI checks, stable regeneration and owned files", flush=True)
 
 
 if __name__ == "__main__":

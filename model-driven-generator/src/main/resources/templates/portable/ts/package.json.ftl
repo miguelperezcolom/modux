@@ -9,6 +9,9 @@
     "start": "node dist/main.js"
   },
   "dependencies": {
+<#if protectedApi>
+    "jose": "6.3.1",
+</#if>
     "fastify": "5.12.10"
   },
   "devDependencies": {

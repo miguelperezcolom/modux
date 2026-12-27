@@ -109,7 +109,7 @@ strings, integers, decimals, booleans or ISO local dates, times and date-times.
 This exercises the mapping logic directly. Test HTTP, role checks and persistence separately.
 
 The test lives with generated code and changes on regeneration. If a custom test already
-carries the same `modux-scenario:` marker, it retains ownership. Text, `given`, `then`,
+carries the same `modux-scenario:` marker, it retains ownership. Text, `given`, most `then` facts,
 unknown fields, custom steps and unsupported examples still need a custom test.
 When upgrading, review existing pending tests before removing any that you want to
 replace with generated examples.
@@ -117,6 +117,28 @@ replace with generated examples.
 Aggregate checks now enforce required scalar fields on domain changes. `NotNull` rejects
 null, `NotEmpty` also rejects empty text and `NotBlank` also rejects whitespace-only text.
 Review callers and existing data that may supply missing values before deploying.
+
+## Executable domain event examples
+
+A use case with one unconditional `PublishDomainEvent` step can specify a single
+`then` event instead of a return value. Use the event ID from the step and name
+at least one field from its payload model.
+
+```yaml
+scenarios:
+  - id: sent-once
+    name: Publish one notice
+    when: {recipient: "Ana", count: "3"}
+    then:
+      - eventId: sent
+        values: {recipient: "Ana", count: "3"}
+```
+
+The generated test calls the real use case and captures the event at the Spring
+Cloud Stream boundary. It checks the destination, event type, exactly one send and
+all named payload values. It cannot establish broker delivery. Conditional sends,
+integration publishers, multiple steps, combined result and event expectations,
+and examples requiring stored state still need developer-owned tests.
 
 ## The report
 

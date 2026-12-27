@@ -11,10 +11,10 @@ ${service.command}
 ```
 
 <#list service.ops as operation>
-- POST `${operation.route}` — ${operation.name}<#if operation.custom> (custom hook)</#if>
+- POST `${operation.route}` — ${operation.name}<#if operation.access?has_content> (JWT, `${operation.access.context}:${operation.access.permission}`, scope `${operation.access.scopeField}`)</#if><#if operation.custom> (custom hook)</#if>
 </#list>
 
 </#list>
-Review the service's `.modux/portable.json` for field contracts. Pending hooks return HTTP 501.
+Review each service’s `openapi.json` for its public contract and `.modux/portable.json` for the generation plan. Pending hooks return HTTP 501.
 Edit only the active hook files under the service's `-custom` directory. Generated sources and
 pristine scaffold copies are replaced on regeneration. AI proposals are plain text for review.

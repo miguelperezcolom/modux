@@ -82,7 +82,7 @@ public class ${className} {
             refresh.executeWithoutResult(tx -> replace(rows));
             lastSuccess = java.time.LocalDateTime.now();
             lastError = null;
-        } catch (Exception failure) {
+        } catch (<#if poll.kind != "api">java.sql.SQLException | </#if>RuntimeException failure) {
             // Do not copy external responses, SQL or row values into status or logs.
             lastError = "Refresh failed (" + failure.getClass().getSimpleName() + ")";
             log.warn("${jstr(className)}: {}", lastError);

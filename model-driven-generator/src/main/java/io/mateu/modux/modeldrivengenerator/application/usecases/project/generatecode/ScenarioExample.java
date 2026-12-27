@@ -18,23 +18,51 @@ final class ScenarioExample {
 
     static Optional<Map<String, Object>> of(UseCaseScenarioEntity scenario, Map<String, Object> useCase,
                                             List<ModelFieldEntity> input, List<ModelFieldEntity> output) {
+        return of(scenario, useCase, input, output, id -> List.of());
+    }
+
+    static Optional<Map<String, Object>> of(UseCaseScenarioEntity scenario, Map<String, Object> useCase,
+                                            List<ModelFieldEntity> input, List<ModelFieldEntity> output,
+                                            java.util.function.Function<String, List<ModelFieldEntity>> payload) {
         if (scenario.text() != null && !scenario.text().isBlank()
-                || !scenario.given().isEmpty() || !scenario.then().isEmpty()
-                || input.isEmpty() || scenario.when().isEmpty() || scenario.result().isEmpty()) return Optional.empty();
+                || !scenario.given().isEmpty() || input.isEmpty() || scenario.when().isEmpty()) return Optional.empty();
         if (!(useCase.get("steps") instanceof List<?> steps) || steps.isEmpty()
-                || Boolean.TRUE.equals(useCase.get("usesSequences")) || Boolean.TRUE.equals(useCase.get("usesCurrentUser"))
-                || Boolean.TRUE.equals(useCase.get("needsStreamBridge")) || !useCase.containsKey("resultArgs")) return Optional.empty();
-        var mappers = new LinkedHashSet<String>();
-        for (var raw : steps) {
-            if (!(raw instanceof Map<?, ?> step) || !"ApplyModelMapping".equals(String.valueOf(step.get("type")))
-                    || !(step.get("mapper") instanceof Map<?, ?> mapper)
-                    || Boolean.TRUE.equals(mapper.get("hasCustomPart"))
-                    || !(mapper.get("mapperClass") instanceof String name)) return Optional.empty();
-            mappers.add(name);
+                || Boolean.TRUE.equals(useCase.get("usesSequences")) || Boolean.TRUE.equals(useCase.get("usesCurrentUser")))
+            return Optional.empty();
+        var plan = new java.util.HashMap<String, Object>();
+        var expectedValues = scenario.result();
+        if (Boolean.TRUE.equals(useCase.get("needsStreamBridge"))) {
+            // A single, unconditional domain event, with no other behavior to stub or silently ignore.
+            if (steps.size() != 1 || scenario.then().size() != 1 || !expectedValues.isEmpty()
+                    || !(steps.getFirst() instanceof Map<?, ?> step)
+                    || !"PublishDomainEvent".equals(String.valueOf(step.get("type")))
+                    || step.containsKey("integrationClass") || step.containsKey("onlyIf")
+                    || !(step.get("domainEvent") instanceof Map<?, ?> event)
+                    || !(event.get("className") instanceof String name)
+                    || !(step.get("topic") instanceof String topic)) return Optional.empty();
+            var fact = scenario.then().getFirst();
+            if (fact.eventId() == null || !fact.eventId().equals(event.get("id")) || fact.aggregateId() != null
+                    || fact.invariantId() != null || fact.values().isEmpty()) return Optional.empty();
+            plan.put("event", name);
+            plan.put("topic", topic);
+            output = payload.apply(fact.eventId());
+            expectedValues = fact.values();
+        } else {
+            if (!scenario.then().isEmpty() || expectedValues.isEmpty() || !useCase.containsKey("resultArgs"))
+                return Optional.empty();
+            var mappers = new LinkedHashSet<String>();
+            for (var raw : steps) {
+                if (!(raw instanceof Map<?, ?> step) || !"ApplyModelMapping".equals(String.valueOf(step.get("type")))
+                        || !(step.get("mapper") instanceof Map<?, ?> mapper)
+                        || Boolean.TRUE.equals(mapper.get("hasCustomPart"))
+                        || !(mapper.get("mapperClass") instanceof String name)) return Optional.empty();
+                mappers.add(name);
+            }
+            plan.put("mappers", mappers);
         }
         // Never drop a misspelled field or a nested path and still claim the example passed.
         if (!names(input).containsAll(scenario.when().keySet())
-                || !names(output).containsAll(scenario.result().keySet())) return Optional.empty();
+                || !names(output).containsAll(expectedValues.keySet())) return Optional.empty();
 
         var arguments = new ArrayList<String>();
         var assertions = new ArrayList<Map<String, String>>();
@@ -50,12 +78,14 @@ final class ScenarioExample {
             }
         }
         for (var field : output) {
-            if (!scenario.result().containsKey(field.name())) continue;
-            var expected = literal(field, scenario.result().get(field.name()));
+            if (!expectedValues.containsKey(field.name())) continue;
+            var expected = literal(field, expectedValues.get(field.name()));
             if (expected == null) return Optional.empty();
             assertions.add(Map.of("field", field.name(), "expected", expected, "type", field.type().name()));
         }
-        return Optional.of(Map.of("arguments", arguments, "assertions", assertions, "mappers", mappers));
+        plan.put("arguments", arguments);
+        plan.put("assertions", assertions);
+        return Optional.of(plan);
     }
 
     private static Set<String> names(List<ModelFieldEntity> fields) {
