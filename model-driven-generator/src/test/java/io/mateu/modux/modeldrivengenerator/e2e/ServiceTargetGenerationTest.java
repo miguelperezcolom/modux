@@ -114,6 +114,28 @@ class ServiceTargetGenerationTest {
     }
 
     @Test
+    void visualTemplatesResolveExactlyOneInputWithoutAnExplicitSource(@TempDir Path temp) throws Exception {
+        var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
+        var visual = original.replace("sourceFieldId: label, ", "");
+        var command = new GenerateCodeCommand("showcase", temp.resolve("out").toString(), null, false);
+        var model = temp.resolve("spec.yaml");
+        for (var invalid : List.of(visual.replace("{label}", "{missing}"), visual.replace("{label}", "{label}{active}"),
+                visual.replace("{label}", "{label}{label}"), visual.replace("sourceFieldId: count, ", ""),
+                original.replace("sourceFieldId: label", "sourceFieldId: missing"))) {
+            store.loadFrom(Files.writeString(model, invalid).toString());
+            assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(temp.resolve("out")).doesNotExist();
+        }
+        var plan = temp.resolve("out/demo/.modux/portable.json");
+        store.loadFrom(Files.writeString(model, original).toString());
+        generator.handle(command);
+        var expected = Files.readString(plan);
+        store.loadFrom(Files.writeString(model, visual).toString());
+        generator.handle(command);
+        assertThat(Files.readString(plan)).isEqualTo(expected);
+    }
+
+    @Test
     void portableProfilesNeverDropPoliciesOrExpressions(@TempDir Path temp) throws Exception {
         var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
         var out = temp.resolve("out");

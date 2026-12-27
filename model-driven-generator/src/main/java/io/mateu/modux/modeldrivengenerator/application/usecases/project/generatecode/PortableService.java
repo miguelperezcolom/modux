@@ -165,8 +165,9 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         for (var target : out) {
             var rule = mapping.rules().stream().filter(r -> target.id().equals(r.targetFieldId())).findFirst()
                     .orElseThrow(() -> new IllegalArgumentException("Missing binding for " + target.name()));
-            var source = in.stream().filter(f -> f.id().equals(rule.sourceFieldId())).findFirst()
-                    .orElseThrow(() -> new IllegalArgumentException("Missing input for " + target.name()));
+            // The visual editor stores a template's source in the placeholder. A direct
+            // mapping still requires an explicit source, and an explicit ID always wins.
+            var source = bindingSource(id, in, rule, target.name());
             require(source.type() == target.type() && !text(rule.sourcePath()) && !text(rule.targetPath()), id, "expected matching scalar fields");
             String prefix = "", suffix = "";
             if (present(rule.expressions())) {
@@ -185,5 +186,23 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     "prefix", prefix, "suffix", suffix));
         }
         return result;
+    }
+
+    private static ModelFieldEntity bindingSource(String owner, List<ModelFieldEntity> inputs,
+                                                   ModelMappingRuleEntity rule, String target) {
+        if (text(rule.sourceFieldId())) {
+            return inputs.stream().filter(f -> f.id().equals(rule.sourceFieldId())).findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Unknown source field for " + target));
+        }
+        require(present(rule.expressions()) && rule.expressions().size() == 1
+                && rule.expressions().getFirst().transform() == MappingTransform.TEMPLATE,
+                owner, "missing input for " + target);
+        var template = rule.expressions().getFirst().argument();
+        if (template != null) {
+            for (var field : inputs) {
+                if (template.contains("{" + field.name() + "}")) return field;
+            }
+        }
+        throw new IllegalArgumentException("Portable service " + owner + ": no matching placeholder for " + target);
     }
 }
