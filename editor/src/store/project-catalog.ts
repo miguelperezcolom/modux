@@ -9,6 +9,7 @@
  * Ported from `EditorModelProjection`.
  */
 
+import type { GatewayPolicy } from '../../../integration-hub/policy-contract.mjs';
 import type { ModuxModel } from '../model.js';
 import { asList, nested, type Element, type ModelStore } from './store.js';
 
@@ -161,6 +162,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     })),
     gateways: store.all('gateways').map((g) => ({
       id: g.id, name: name(g),
+      integrationPolicy: g.integrationPolicy as GatewayPolicy | undefined,
       operations: nested(g.operations).map((o) => ({ id: o.id, name: name(o as Element), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId) })),
     })),
 

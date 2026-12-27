@@ -2657,6 +2657,9 @@
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "integrationPolicy" : {
+          "$ref" : "#/$defs/IntegrationPolicyEntity"
+        },
         "name" : {
           "type" : "string"
         },
@@ -3001,6 +3004,46 @@
     "IntegrationEventSerializationFormat" : {
       "type" : "string",
       "enum" : [ "JSON", "AVRO", "PROTOBUF" ]
+    },
+    "IntegrationPolicyEntity" : {
+      "type" : "object",
+      "properties" : {
+        "integrationId" : {
+          "type" : "string",
+          "description" : "Stable Integration Hub identifier shared with the telemetry agent.",
+          "pattern" : "^[A-Za-z][A-Za-z0-9_.-]{0,119}$"
+        },
+        "owner" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
+        },
+        "runbook" : {
+          "type" : "string",
+          "maxLength" : 160
+        },
+        "sloMs" : {
+          "type" : "integer",
+          "minimum" : 1,
+          "maximum" : 86400000
+        },
+        "source" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
+        },
+        "target" : {
+          "type" : "string",
+          "minLength" : 1,
+          "maxLength" : 120
+        },
+        "version" : {
+          "type" : "string",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$"
+        }
+      },
+      "required" : [ "integrationId", "owner", "sloMs", "source", "target", "version" ],
+      "additionalProperties" : false
     },
     "InteractionEntity" : {
       "type" : "object",

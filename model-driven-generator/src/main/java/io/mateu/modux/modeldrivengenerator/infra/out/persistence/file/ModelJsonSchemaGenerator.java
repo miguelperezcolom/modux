@@ -37,20 +37,37 @@ public class ModelJsonSchemaGenerator {
         // id is required exactly where the element is addressable (Identifiable); field-like
         // records (e.g. ModelFieldEntity) are name-identified and legitimately omit it
         configBuilder.forFields()
-                .withRequiredCheck(field -> !field.isFakeContainerItemScope()
-                        && "id".equals(field.getName())
-                        && io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable.class
-                                .isAssignableFrom(field.getDeclaringType().getErasedType()))
+                .withRequiredCheck(field -> {
+                    if (field.isFakeContainerItemScope()) return false;
+                    var declaring = field.getDeclaringType().getErasedType();
+                    if (declaring.equals(IntegrationPolicyEntity.class)) return !"runbook".equals(field.getName());
+                    return "id".equals(field.getName())
+                            && io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable.class.isAssignableFrom(declaring);
+                })
                 .withStringPatternResolver(field -> {
                     if (!field.getType().getErasedType().equals(String.class)) {
                         return null;
                     }
                     var name = field.getName();
+                    if (field.getDeclaringType().getErasedType().equals(IntegrationPolicyEntity.class)) {
+                        return switch (name) {
+                            case "integrationId" -> "^[A-Za-z][A-Za-z0-9_.-]{0,119}$";
+                            case "version" -> "^[A-Za-z0-9][A-Za-z0-9._+-]{0,63}$";
+                            default -> null;
+                        };
+                    }
                     return "id".equals(name) || name.endsWith("Id") || name.endsWith("Ids")
                             ? ID_PATTERN : null;
                 })
                 .withDescriptionResolver(ModelJsonSchemaGenerator::describe)
                 .withInstanceAttributeOverride((node, field, context) -> {
+                    if (field.getDeclaringType().getErasedType().equals(IntegrationPolicyEntity.class)) {
+                        switch (field.getName()) {
+                            case "sloMs" -> node.put("minimum", 1).put("maximum", 86_400_000);
+                            case "owner", "source", "target" -> node.put("minLength", 1).put("maxLength", 120);
+                            case "runbook" -> node.put("maxLength", 160);
+                        }
+                    }
                     var values = field.isFakeContainerItemScope() ? null : KNOWN_VALUES.get(
                             field.getDeclaringType().getErasedType().getSimpleName() + "." + field.getName());
                     if (values != null) {
@@ -91,6 +108,10 @@ public class ModelJsonSchemaGenerator {
         if ("id".equals(name)) {
             return "Unique id of this element in the model; other elements reference it via *Id fields. "
                     + "No spaces (kebab-case recommended).";
+        }
+        if (field.getDeclaringType().getErasedType().equals(IntegrationPolicyEntity.class)
+                && "integrationId".equals(name)) {
+            return "Stable Integration Hub identifier shared with the telemetry agent.";
         }
         if (LEGACY_FIELDS.containsKey(name)) {
             return LEGACY_FIELDS.get(name);
