@@ -4757,6 +4757,10 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, model, "gateway.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/application/out/"
                         + capitalize(gateway.name()) + "Gateway.java");
+        var telemetryPath = "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway/GatewayHubTelemetry.java";
+        if (!currentManifest.containsKey(relPath(new File(boundedContextDir, telemetryPath)))) {
+            createFile(boundedContextDir, model, "gateway-hub-telemetry.ftl", telemetryPath);
+        }
         createFile(boundedContextDir, model, "gateway-impl.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/out/gateway/"
                         + capitalize(gateway.name()) + "GatewayImpl.java");

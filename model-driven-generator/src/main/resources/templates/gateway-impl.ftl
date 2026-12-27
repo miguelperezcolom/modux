@@ -45,6 +45,18 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
         return environment.getProperty("modux.gateway.${jstr(__gw)}." + key, defaultValue);
     }
 
+    private GatewayHubTelemetry hub;
+
+    @jakarta.annotation.PostConstruct
+    void configureHub() {
+        hub = GatewayHubTelemetry.open(key -> setting("hub." + key, ""));
+    }
+
+    @jakarta.annotation.PreDestroy
+    void stopHub() {
+        if (hub != null) hub.close();
+    }
+
     /** Fixed headers every call carries (an application key, a tenant id): modux.gateway.${javaComment(__gw)}.headers.{name}. */
     private java.util.Map<String, String> fixedHeaders(String group) {
         return org.springframework.boot.context.properties.bind.Binder.get(environment)
@@ -153,9 +165,9 @@ public class ${gateway.name?cap_first}GatewayImpl implements ${gateway.name?cap_
 </#if>
         var uri = uriBuilder.buildAndExpand(uriVariables).encode().toUri();   // as RestTemplate did: only what is illegal in each part
 <#if op.outputClass??>
-        return restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, ${dtoPackage}.${op.outputClass}.class).getBody();
+        return GatewayHubTelemetry.observe(this.hub, "${jstr(op.name)}", () -> restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, ${dtoPackage}.${op.outputClass}.class)).getBody();
 <#else>
-        restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, Void.class);
+        GatewayHubTelemetry.observe(this.hub, "${jstr(op.name)}", () -> restTemplate.exchange(uri, org.springframework.http.HttpMethod.${__m}, requestEntity, Void.class));
 </#if>
     }
 
