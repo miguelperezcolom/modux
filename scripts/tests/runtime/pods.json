@@ -1,0 +1,75 @@
+{
+  "kind": "PodList",
+  "items": [
+    {
+      "metadata": {
+        "namespace": "shop",
+        "labels": {
+          "app.kubernetes.io/name": "sales-api"
+        }
+      },
+      "status": {
+        "phase": "Running",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "name": "sidecar",
+            "ready": true,
+            "state": {
+              "running": {}
+            },
+            "image": "sidecar:9"
+          },
+          {
+            "name": "server",
+            "ready": true,
+            "state": {
+              "running": {}
+            },
+            "image": "server:1.3"
+          }
+        ]
+      }
+    },
+    {
+      "metadata": {
+        "namespace": "shop",
+        "labels": {
+          "app.kubernetes.io/name": "sales-api"
+        }
+      },
+      "status": {
+        "phase": "Running",
+        "conditions": [
+          {
+            "type": "Ready",
+            "status": "True"
+          }
+        ],
+        "containerStatuses": [
+          {
+            "name": "sidecar",
+            "ready": true,
+            "state": {
+              "running": {}
+            },
+            "image": "sidecar:9"
+          },
+          {
+            "name": "server",
+            "ready": true,
+            "state": {
+              "running": {}
+            },
+            "image": "server:1.2"
+          }
+        ]
+      }
+    }
+  ]
+}
