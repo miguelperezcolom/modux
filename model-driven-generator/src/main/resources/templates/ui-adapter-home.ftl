@@ -70,6 +70,11 @@ import ${project.packageName}.${m.slug}.infra.in.ui.pages.${aggSlug}.${agg.name}
 @UI("${jstr(adapter.path!'')}")
 @Title("${jstr(adapter.title!service.name)}")
 </#if>
+<#-- where the menu goes; without it, or with AUTO, Mateu decides -->
+<#assign variant = adapter.appVariant!"AUTO">
+<#if variant != "AUTO">
+@io.mateu.uidl.annotations.App(io.mateu.uidl.fluent.AppVariant.${(variant == "HAMBURGUER_MENU")?then("HAMBURGER_MENU", variant)})
+</#if>
 public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.className}</#if><#if idp?? || localPermissions> implements WidgetSupplier</#if> {
 <#if scopeSelector??>
 
