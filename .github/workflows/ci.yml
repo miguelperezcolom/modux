@@ -77,6 +77,9 @@ jobs:
           npm ci
           npm run copy
 
+      - name: Check offline Baton usage attribution
+        run: python3 -B -m unittest discover -s generated-quality/baton-usage
+
       - name: Generador
         run: mvn -B -Dgpg.skip=true -f model-driven-generator/pom.xml org.jacoco:jacoco-maven-plugin:0.8.16:prepare-agent install org.jacoco:jacoco-maven-plugin:0.8.16:report
 
