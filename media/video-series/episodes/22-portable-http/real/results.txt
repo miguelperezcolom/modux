@@ -1,0 +1,6 @@
+PASS java-quarkus: 168 HTTP and OpenAPI checks, stable regeneration and owned files
+PASS java-micronaut: 168 HTTP and OpenAPI checks, stable regeneration and owned files
+PASS csharp-aspnetcore: 168 HTTP and OpenAPI checks, stable regeneration and owned files
+PASS rust-axum: 168 HTTP and OpenAPI checks, stable regeneration and owned files
+PASS python-fastapi: 168 HTTP and OpenAPI checks, stable regeneration and owned files
+PASS typescript-fastify: 168 HTTP and OpenAPI checks, stable regeneration and owned files

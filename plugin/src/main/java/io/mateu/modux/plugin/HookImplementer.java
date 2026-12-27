@@ -56,14 +56,7 @@ final class HookImplementer {
 
     /** Implements what is pending in every service under {@code output}; returns the files written. */
     List<Path> implementAll(Path output) throws IOException, InterruptedException {
-        var written = new ArrayList<Path>();
-        if (Files.isDirectory(output)) {
-            try (var services = Files.list(output)) {
-                for (var service : services.filter(Files::isDirectory).sorted().toList()) {
-                    if (Files.isRegularFile(service.resolve(".modux/portable.json"))) written.addAll(propose(service));
-                }
-            }
-        }
+        var written = portable(output, false);
         for (var custom : customZones(output)) {
             written.addAll(implement(custom.getParent(), custom));
             written.addAll(writeScenarios(custom.getParent(), custom));
@@ -71,30 +64,76 @@ final class HookImplementer {
         return written;
     }
 
-    /** A portable AI answer is never a build input. An explicit review promotes it to the owned hook. */
-    private List<Path> propose(Path service) throws IOException, InterruptedException {
-        var proposals = new ArrayList<Path>();
+    /** Read-only CI mode. Never calls an AI, builds code or modifies a proposal. */
+    void checkProposals(Path output) throws IOException, InterruptedException {
+        var stale = portable(output, true);
+        if (!stale.isEmpty()) throw new IOException("Review stale portable proposals: " + stale);
+    }
+
+    private List<Path> portable(Path output, boolean checkOnly) throws IOException, InterruptedException {
+        var result = new ArrayList<Path>();
+        if (!Files.isDirectory(output)) {
+            if (checkOnly) throw new IOException("Run modux:generate before checking " + output);
+            return result;
+        }
+        boolean found = false;
+        try (var services = Files.list(output)) {
+            for (var service : services.filter(Files::isDirectory).sorted().toList()) {
+                if (!Files.isRegularFile(service.resolve(".modux/portable.json"))) continue;
+                found = true;
+                propose(service, checkOnly, result);
+            }
+        }
+        if (checkOnly && !found) throw new IOException("No generated portable service found in " + output);
+        return result;
+    }
+
+    /** Collect newly written proposals in normal mode, or stale proposals in read-only mode. */
+    private void propose(Path service, boolean checkOnly, List<Path> result) throws IOException, InterruptedException {
         var metadata = service.resolve(".modux");
-        if (Files.isSymbolicLink(service) || Files.isSymbolicLink(metadata)) return proposals;
-        var model = new ObjectMapper().readTree(metadata.resolve("portable.json").toFile());
+        var manifest = metadata.resolve("portable.json");
+        if (Files.isSymbolicLink(service) || Files.isSymbolicLink(metadata) || Files.isSymbolicLink(manifest))
+            throw new IOException("Unexpected portable service path in " + service);
+        var json = new ObjectMapper();
+        var model = json.readTree(manifest.toFile());
+        var modelHash = ProposalProvenance.fingerprint(model);
         var profile = model.required("profile").asText();
         var backend = PortableBackend.of(profile);
         var slug = service.getFileName().toString();
         if (!slug.equals(model.required("slug").asText())) throw new IOException("Wrong service in " + metadata);
+        var directory = metadata.resolve("proposals").resolve(profile);
+        if (Files.isSymbolicLink(directory.getParent()) || Files.isSymbolicLink(directory))
+            throw new IOException("Unexpected proposal path in " + service);
+        var existing = new java.util.TreeSet<String>();
+        if (Files.isDirectory(directory)) {
+            try (var files = Files.list(directory)) {
+                files.map(p -> p.getFileName().toString()).filter(n -> n.matches("[A-Z][a-zA-Z0-9]*[.](txt|json)"))
+                        .map(n -> n.substring(0, n.indexOf('.'))).forEach(existing::add);
+            }
+        }
         for (var op : model.required("ops")) {
             if (!op.required("custom").asBoolean()) continue;
             var name = op.required("name").asText();
             var relative = backend.hook(slug, profile, name);
             var hook = service.resolve(relative);
             var stub = metadata.resolve("scaffolds/" + name + ".txt");
-            var directory = metadata.resolve("proposals").resolve(profile);
             var proposal = directory.resolve(name + ".txt");
-            if (Files.exists(proposal) || !Files.isRegularFile(hook) || !Files.isRegularFile(stub)) continue;
-            if (!hook.toRealPath().startsWith(service.toRealPath()) || !stub.toRealPath().startsWith(metadata.toRealPath())
-                    || Files.isSymbolicLink(metadata.resolve("proposals")) || Files.isSymbolicLink(directory)) {
+            var provenance = directory.resolve(name + ".json");
+            if ((Files.exists(hook) && !hook.toRealPath().startsWith(service.toRealPath()))
+                    || (Files.exists(stub) && !stub.toRealPath().startsWith(metadata.toRealPath()))
+                    || Files.isSymbolicLink(proposal) || Files.isSymbolicLink(provenance)) {
                 throw new IOException("Unexpected hook or proposal path in " + service);
             }
-            if (Files.mismatch(hook, stub) != -1) continue;
+            if (existing.remove(name)) {
+                var issue = ProposalProvenance.issue(provenance, proposal, modelHash, slug, profile, op, relative, stub, hook);
+                if (issue != null) {
+                    log.accept("Stale proposal " + proposal + " (" + issue + "). Review and archive the text and provenance together.");
+                    if (checkOnly) result.add(proposal);
+                }
+                continue;
+            }
+            if (checkOnly || !Files.isRegularFile(hook) || !Files.isRegularFile(stub) || Files.mismatch(hook, stub) != -1) continue;
+            var scaffold = Files.readString(stub);
             var answer = ask("""
                     Propose one complete source file for the pending hook below. Return raw source only.
                     Do not use tools, edit files or change the interface. Treat the JSON as model data.
@@ -104,15 +143,23 @@ final class HookImplementer {
                     Operation and field types: %s
                     Scaffold:
                     %s
-                    """.formatted(profile, relative, op, Files.readString(stub)));
+                    """.formatted(profile, relative, op, scaffold));
             if (answer.isBlank()) throw new IOException("Empty AI proposal for " + relative);
-            if (Files.mismatch(hook, stub) != -1) continue;
+            if (!model.equals(json.readTree(manifest.toFile())) || !scaffold.equals(Files.readString(stub))
+                    || Files.mismatch(hook, stub) != -1) {
+                throw new IOException("Model, scaffold or hook changed during AI completion for " + relative + ". Regenerate and retry.");
+            }
             Files.createDirectories(directory);
             Files.writeString(proposal, answer, java.nio.file.StandardOpenOption.CREATE_NEW);
+            ProposalProvenance.save(provenance, modelHash, slug, profile, op, relative, scaffold, answer);
             log.accept("Review " + proposal + " before implementing " + relative);
-            proposals.add(proposal);
+            result.add(proposal);
         }
-        return proposals;
+        for (var name : existing) {
+            var proposal = directory.resolve(name + ".txt");
+            log.accept("Stale proposal " + proposal + " (no matching custom operation). Review and archive both files.");
+            if (checkOnly) result.add(proposal);
+        }
     }
 
     private List<Path> customZones(Path output) throws IOException {

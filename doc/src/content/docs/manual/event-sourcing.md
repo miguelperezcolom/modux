@@ -60,9 +60,37 @@ public interface AccountEventSourcing {
 `replay` receives the events **already decoded to their domain types** (via the codec), so you fold with
 `instanceof` over real events instead of parsing JSON. Returning `null` falls back to the snapshot.
 
+## Replay and recovery
+
+The generated appender validates the complete per-aggregate history before replay and before
+either kind of append. A nonempty stream must start at sequence 1 and advance one number
+at a time. A gap, duplicate or missing number raises an `IllegalStateException` containing
+the expected and observed sequence. Invalid JSON also stops replay before the fold is called.
+The repository never substitutes the current-state snapshot for these failures.
+
+Before upgrading, check imported streams for zero-based numbering, duplicate positions and
+missing prefixes. On failure, pause writes for that stream and compare its history with an
+authoritative backup. Restore the original entries and try the read again. Renumbering events
+to conceal a missing change would alter the meaning of the history.
+
+Run `mvn test` from the generated service. Each event-sourced aggregate has nested replay tests.
+They run the generated repository, appender and JSON codec against an in-memory mock store and
+a test double for the developer's fold. They check the ordered input to the fold across fresh
+repository instances and after recovery from unreadable data. Add a custom test with your
+historical domain events and expected business state to verify your own fold.
+
 ## Status and limits
 
-The write side (events as the source of truth) and folded reconstitution are generated and verified end
-to end. The current-state **snapshot is kept as the read side** rather than going "pure" (no state table),
-because dropping it would force removing the auto-CRUD UI and query service for the aggregate. A pure
-projection-backed read side and periodic snapshots are on the roadmap — see the RFC.
+The current-state snapshot still serves the CRUD UI and queries. Replay reads the entire stream.
+Periodic snapshots and replay of a suffix after a checkpoint remain future work.
+
+The sequence check inspects existing rows. It cannot detect a missing tail or a totally missing stream.
+Two concurrent writers may read the same last sequence. A unique index on the aggregate and its
+sequence makes the later one fail when it commits, so its change is rolled back and can be retried.
+A service that already runs gets the index in its next migration, which fails if a stream already
+holds a duplicate. Look for them before upgrading:
+
+```sql
+SELECT aggregate_id, sequence_number, count(*) FROM account_event
+GROUP BY aggregate_id, sequence_number HAVING count(*) > 1;
+```

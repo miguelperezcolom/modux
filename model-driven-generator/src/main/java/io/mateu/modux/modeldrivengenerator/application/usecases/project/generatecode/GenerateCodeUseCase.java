@@ -1,5 +1,7 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.WireEvent;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.avro.AvroSchemas;
 import com.google.googlejavaformat.java.Formatter;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.FieldValueSettingDto;
 import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationDto;
@@ -1313,20 +1315,47 @@ public class GenerateCodeUseCase {
             if (!Files.isDirectory(folder) && folder.getParent() != null && Files.isDirectory(store) && store.toAbsolutePath().getParent() != null)
                 folder = store.toAbsolutePath().getParent().resolve(from.trim());   // next to modux/, not inside it
             if (!Files.isDirectory(folder)) throw new IllegalArgumentException("Service " + service.name() + ": there is no folder '" + from + "' with the pacts of its consumers");
+            var json = new com.fasterxml.jackson.databind.ObjectMapper();
+            var matched = new java.util.LinkedHashMap<String, String>();
             try (var files = Files.list(folder)) {
                 for (var file : files.filter(f -> f.toString().endsWith(".json")).sorted().toList()) {
-                    var pact = new com.fasterxml.jackson.databind.ObjectMapper().readTree(file.toFile());
-                    if (!service.name().equals(pact.at("/provider/name").asText())) continue;
-                    for (var call : pact.path("interactions")) {
+                    var definition = Files.readString(file);
+                    var pact = json.readTree(definition);
+                    if (!service.name().equals(pact.at("/provider/name").textValue())) continue;
+                    var source = "Service " + service.name() + ", pact " + file.getFileName();
+                    if (onlyMessages(pact)) {
+                        log.warn("{}: it holds messages, which the HTTP verification does not cover; left out", source);
+                        continue;
+                    }
+                    var consumer = pact.at("/consumer/name");
+                    if (!consumer.isTextual() || consumer.textValue().isBlank())
+                        throw new IllegalArgumentException(source + ": expected a consumer name");
+                    var interactions = pact.path("interactions");
+                    if (!interactions.isArray() || interactions.isEmpty())
+                        throw new IllegalArgumentException(source + ": expected at least one HTTP interaction");
+                    for (int i = 0; i < interactions.size(); i++) {
+                        var call = interactions.get(i);
+                        var method = call.at("/request/method");
+                        var path = call.at("/request/path");
+                        var status = call.at("/response/status");
+                        if (!method.isTextual() || method.textValue().isBlank() || !path.isTextual() || path.textValue().isBlank()
+                                || !status.isIntegralNumber() || !status.canConvertToInt() || status.intValue() < 100 || status.intValue() > 599)
+                            throw new IllegalArgumentException(source + ", interaction " + (i + 1)
+                                    + ": expected HTTP request method, path and response status (100–599)");
                         for (var state : call.path("providerStates")) states.add(state.path("name").asText());
                         if (call.hasNonNull("providerState")) states.add(call.get("providerState").asText());
                     }
-                    createDir(appDir, "src/test/resources/pacts");
-                    createFile(appDir, new HashMap<>(Map.of("definition", Files.readString(file))), "workflow-definition-json.ftl", "src/test/resources/pacts/" + file.getFileName());
+                    matched.put(file.getFileName().toString(), definition);
                 }
             } catch (java.io.IOException e) {
                 throw new java.io.UncheckedIOException(e);
             }
+            if (matched.isEmpty()) throw new IllegalArgumentException("Service " + service.name()
+                    + ": no consumer pacts in '" + from + "' name this provider");
+            // Copy only after every matching pact has passed the structural checks.
+            createDir(appDir, "src/test/resources/pacts");
+            matched.forEach((name, definition) -> createFile(appDir, new HashMap<>(Map.of("definition", definition)),
+                    "workflow-definition-json.ftl", "src/test/resources/pacts/" + name));
         }
         var methods = new HashSet<String>();
         model.put("states", states.stream().filter(s -> !s.isBlank()).map(s -> {
@@ -1338,6 +1367,14 @@ public class GenerateCodeUseCase {
         createDir(appDir, dir);
         createFile(appDir, model, "pact-provider-test.ftl", dir + "/PactProviderTest.java");
         createCustomFile(appDir, model, "pact-states.ftl", dir + "/PactStates.java");
+        return true;
+    }
+
+    /** A pact of messages and no HTTP call: "messages" up to version 3, interactions of a message type in version 4. */
+    private static boolean onlyMessages(com.fasterxml.jackson.databind.JsonNode pact) {
+        var interactions = pact.path("interactions");
+        if (interactions.isEmpty()) return pact.path("messages").isArray() && !pact.path("messages").isEmpty();
+        for (var call : interactions) if (!call.path("type").asText().endsWith("/Messages")) return false;
         return true;
     }
 
@@ -2045,11 +2082,34 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
-        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+        if (useCase.scenarios() == null || useCase.scenarios().isEmpty()) return;
+        var testRoot = customTestRoot(project, service);
+        var exampleIndex = 0;
+        for (var scenario : useCase.scenarios()) {
+            if (scenario.id() == null || scenario.id().isBlank()) continue;
+            var key = useCase.id() + "/" + scenario.id();
+            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()),
+                    id -> repository.findById(id, DomainEventEntity.class).map(e -> fieldsOf(payloadModelOf(e))).orElse(List.of()));
+            // The marker is the contract with test-report and af. An existing developer test always wins.
+            if (example.isPresent() && ScenarioTests.find(testRoot, key).isEmpty()) {
+                var exampleClass = ucClass + "Example" + ++exampleIndex + "Test";
+                var data = new HashMap<>(testModel);
+                data.put("exampleClass", exampleClass);
+                data.put("example", example.get());
+                data.put("key", key);
+                data.put("title", scenario.name() == null || scenario.name().isBlank() ? scenario.id() : scenario.name());
+                createFile(boundedContextDir, data, "scenario-example.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug + "/" + exampleClass + ".java");
+                continue;
+            }
             generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(),
                     new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ScenarioElements(repository.allElements())
                             .text(useCase, scenario));
         }
+    }
+
+    private java.nio.file.Path customTestRoot(ProjectEntity project, ServiceEntity service) {
+        return java.nio.file.Path.of(project.outputPath(), serviceName(service), serviceName(service) + "-custom", "src", "test", "java");
     }
 
     /**
@@ -2060,7 +2120,7 @@ public class GenerateCodeUseCase {
                                       String id, String name, String text) {
         if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
         var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var testRoot = customTestRoot(project, service);
         var title = name == null || name.isBlank() ? id : name;
         var key = ownerId + "/" + id;
         var written = ScenarioTests.find(testRoot, key);
@@ -5477,15 +5537,37 @@ public class GenerateCodeUseCase {
         map.putAll(fromJson(toJson(saga)));
 
         var enrichedSteps = new java.util.ArrayList<>();
+        var compensators = new java.util.HashSet<String>();
         if (saga.steps() != null) {
+            var byId = new HashMap<String, SagaStepEntity>();
+            for (var step : saga.steps()) {
+                if (byId.put(step.id(), step) != null) {
+                    throw new IllegalArgumentException("Duplicate step " + step.id() + " in saga " + saga.id());
+                }
+            }
+            for (var step : saga.steps()) {
+                var target = step.compensatingStepId();
+                if (target == null || target.isBlank()) continue;
+                var undo = byId.get(target);
+                if (undo == null || (undo.compensatingStepId() != null && !undo.compensatingStepId().isBlank())) {
+                    throw new IllegalArgumentException("Invalid compensation " + target + " for step " + step.id()
+                            + " in saga " + saga.id() + ". Expected a dedicated compensation step.");
+                }
+                // shared by two steps it would run once per step: a payment refunded twice
+                if (!compensators.add(target)) {
+                    throw new IllegalArgumentException("Compensation " + target + " of step " + step.id() + " in saga " + saga.id()
+                            + " already undoes another step. Give each step its own.");
+                }
+            }
             for (var step : saga.steps()) {
                 var stepMap = enrichStep(step.id(), step.name(),
                         step.type() != null ? step.type().name() : "Custom",
                         step.aggregateId(), step.operationId(),
                         step.gatewayId(), step.gatewayOperationId(),
                         step.domainEventId(), step.useCaseId(), step.modelMappingId());
-                if (step.compensatingStepId() != null) {
-                    stepMap.put("compensatingStepId", step.compensatingStepId());
+                stepMap.put("compensator", compensators.contains(step.id()));
+                if (step.compensatingStepId() != null && !step.compensatingStepId().isBlank()) {
+                    stepMap.put("undoName", byId.get(step.compensatingStepId()).name());
                 }
                 if (step.maxSuccessfulExecutions() != null) {
                     stepMap.put("maxSuccessfulExecutions", step.maxSuccessfulExecutions());
@@ -5494,6 +5576,7 @@ public class GenerateCodeUseCase {
             }
         }
         map.put("steps", enrichedSteps);
+        map.put("hasCompensation", !compensators.isEmpty());
         return map;
     }
 
@@ -6555,6 +6638,11 @@ public class GenerateCodeUseCase {
         var table = new HashMap<String, Object>();
         table.put("name", aggregate.name().toLowerCase() + "_event");
         table.put("columns", columns);
+        // two saves at once read the same last number: the second must fail, or its duplicate leaves
+        // a history that replay refuses for ever
+        var index = "ux_" + aggregate.name().toLowerCase() + "_event_sequence";
+        table.put("indexes", List.of(Map.of("name", index, "sql", "CREATE UNIQUE INDEX IF NOT EXISTS " + index
+                + " ON " + aggregate.name().toLowerCase() + "_event (aggregate_id, sequence_number)")));
         table.put("sequence", aggregate.name().toLowerCase() + "_event_sequence");
         return table;
     }
@@ -7508,6 +7596,7 @@ public class GenerateCodeUseCase {
     @lombok.SneakyThrows
     private void generateCatalog(ProjectEntity project, List<ServiceEntity> services) {
         var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
+        var avroMessages = new HashMap<WireEvent, Map<String, Object>>();
         var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
         var consumed = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
         var descriptions = new java.util.HashMap<String, String>();
@@ -7543,8 +7632,15 @@ public class GenerateCodeUseCase {
                     var event = repository.findById(eventId, DomainEventEntity.class).orElse(null);
                     if (event == null) continue;
                     var topic = topicWrittenFor(event);
+                    var payloadId = payloadModelOf(event);
+                    if (publishesItself(event) && !blank(payloadId)
+                            && AvroSchemas.AVRO.equals(AvroSchemas.formatOf(event, project))) {
+                        avroMessages.put(new WireEvent(topic, event.name()),
+                                AvroSchemas.schemaOf(toTypeName(event.name()), project.packageName() + ".events",
+                                        payloadId, id -> repository.findById(id, ModelEntity.class).orElse(null)));
+                    }
                     published.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published(
-                            service.name(), event.name(), topic, event.modelId(), event.description()));
+                            service.name(), event.name(), topic, payloadId, event.description()));
                 }
                 for (var subscriptionId : bc.subscriptionIds() == null ? List.<String>of() : bc.subscriptionIds()) {
                     var subscription = repository.findById(subscriptionId, SubscriptionEntity.class).orElse(null);
@@ -7606,7 +7702,7 @@ public class GenerateCodeUseCase {
         for (var service : withEvents) {
             createFile(project.outputPath(), Map.of("definition", yaml.writeValueAsString(
                             io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog
-                                    .asyncApi(inventory, service, models))),
+                                    .asyncApi(inventory, service, models, avroMessages))),
                     "workflow-definition-json.ftl", "docs/asyncapi/" + service + ".asyncapi.yaml");
         }
         // an OpenAPI document per service with REST use cases, and the Backstage entities (idp-catalog.md §4.3)
@@ -8522,7 +8618,7 @@ public class GenerateCodeUseCase {
     }
 
     /** The button caption Mateu shows for a use case: its name humanized (camelCase → spaces). */
-    private String humanizeUcName(String name) {
+    static String humanizeUcName(String name) {
         if (name == null || name.isBlank()) return name;
         var spaced = name.replaceAll("([a-záéíóúñ0-9])([A-ZÁÉÍÓÚÑ])", "$1 $2");
         return spaced.substring(0, 1).toUpperCase() + spaced.substring(1);
@@ -11222,7 +11318,8 @@ public class GenerateCodeUseCase {
     }
 
     /** Converts "booking service" or "booking-service" to "booking-service" (kebab-case slug) */
-    private String serviceName(ServiceEntity service) {
+    /** The folder of a service, under the output of its project. */
+    public static String serviceName(ServiceEntity service) {
         return service.name().toLowerCase().replaceAll("[\\s_]+", "-");
     }
 
