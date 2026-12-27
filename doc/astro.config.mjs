@@ -64,6 +64,7 @@ export default defineConfig({
 						{ label: 'Projections & Read Models', slug: 'manual/projections' },
 						{ label: 'Gateways', slug: 'manual/gateways' },
 						{ label: 'Subscriptions', slug: 'manual/subscriptions' },
+						{ label: 'Protect ordered inboxes', slug: 'manual/inbox-protection' },
 						{ label: 'Event Aggregations', slug: 'manual/event-aggregations' },
 						{ label: 'Scheduled Triggers', slug: 'manual/scheduled-triggers' },
 						{ label: 'Roles & Security', slug: 'manual/roles' },

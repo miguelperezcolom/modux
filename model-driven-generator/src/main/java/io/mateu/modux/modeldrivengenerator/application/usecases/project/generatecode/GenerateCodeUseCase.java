@@ -1099,6 +1099,11 @@ public class GenerateCodeUseCase {
                 createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox");
                 createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox.ftl",
                         "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/Inbox.java");
+                createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox-protection.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxProtection.java");
+                createDir(boundedContextDir, "src/test/java/" + boundedContextPackageDir + "/infra/out/inbox");
+                createFile(boundedContextDir, buildBaseModel(project, service, boundedContext), "inbox-protection-test.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/infra/out/inbox/InboxProtectionTest.java");
             }
         }
 

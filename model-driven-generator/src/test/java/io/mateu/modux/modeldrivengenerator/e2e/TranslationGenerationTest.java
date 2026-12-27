@@ -196,6 +196,51 @@ class TranslationGenerationTest {
     }
 
     @Test
+    void protected_rows_survive_key_rotation_and_invalid_rows_never_age_out(@TempDir Path out) throws Exception {
+        var classes = compile(out);
+        var inbox = new Inbox(classes, file(out, "V1__baseline.sql"));
+        var random = new java.security.SecureRandom();
+        java.util.function.Supplier<String> secret = () -> java.util.Base64.getEncoder().encodeToString(random.generateSeed(32));
+        String old = secret.get();
+        String index = Files.writeString(out.resolve("index"), secret.get()).toString();
+        var ring = out.resolve("ring.json").toFile();
+        var json = new com.fasterxml.jackson.databind.ObjectMapper();
+        json.writeValue(ring, Map.of("active", "old", "keys", Map.of("old", old)));
+        inbox.restart(classes, ring.toString(), index);
+        inbox.inOrder(1L, 1, "private", 2);
+        String stored = inbox.jdbc.queryForObject("select payload from modux_inbox_held", String.class);
+        assertThat(stored).startsWith("modux:v1:old:").doesNotContain("private");
+        for (String table : List.of("modux_inbox_held", "modux_inbox_order")) {
+            assertThat(inbox.jdbc.queryForObject("select order_key from " + table, String.class))
+                    .startsWith("modux:order:v1:").doesNotContain("private");
+        }
+        inbox.restart(classes, "disabled", "disabled");
+        assertThatThrownBy(() -> inbox.inOrder(1L, 1, "private", 1)).hasMessage("Inbox index does not match stored cursors");
+        inbox.restart(classes, ring.toString(), Files.writeString(out.resolve("changed"), secret.get()).toString());
+        assertThatThrownBy(() -> inbox.onTime(1L, 1)).hasMessage("Inbox index does not match stored cursors");
+        json.writeValue(ring, Map.of("active", "new", "keys", Map.of("old", old, "new", secret.get())));
+        inbox.restart(classes, ring.toString(), index);
+        inbox.jdbc.update("update modux_inbox_held set payload = 'bad'");
+        inbox.jdbc.update("update modux_inbox_held set held_at = dateadd('SECOND', -30, held_at)");
+        inbox.onTime(1L, 1);
+        assertThat(inbox.jdbc.queryForObject("select last_number from modux_inbox_order", Long.class)).isZero();
+        assertThatThrownBy(() -> inbox.inOrder(1L, 1, "private", 1))
+                .hasMessage("Cannot authenticate held inbox message");
+        assertThatThrownBy(() -> inbox.inOrder(1L, 1, "private", 2))
+                .hasMessage("Cannot authenticate held inbox message");
+        inbox.onTime(1L, 1);
+        inbox.jdbc.update("update modux_inbox_held set failed_at = dateadd('SECOND', -30, failed_at)");
+        inbox.onTime(1L, 1);
+        assertThat(inbox.effects()).isOne();
+        assertThat(inbox.jdbc.queryForObject("select last_number from modux_inbox_order", Long.class)).isOne();
+        assertThat(inbox.jdbc.queryForObject("select count(*) from modux_inbox_held where error is null and failed_at is null", Integer.class)).isOne();
+        inbox.jdbc.update("update modux_inbox_held set payload = ?", stored);
+        inbox.onTime(1L, 1);
+        assertThat(inbox.done).containsExactly("private-1", "private-2");
+        assertThat(inbox.waiting()).isZero();
+    }
+
+    @Test
     void one_that_fails_does_not_let_the_next_ones_through(@TempDir Path out) throws Exception {
         var inbox = new Inbox(compile(out), file(out, "V1__baseline.sql"));
         inbox.inOrder(1L, null, "k", 2);
@@ -208,9 +253,16 @@ class TranslationGenerationTest {
         assertThat(inbox.effects()).isEqualTo(2);
     }
 
-    @Test
-    void one_that_keeps_failing_is_put_aside_when_its_time_is_over(@TempDir Path out) throws Exception {
-        var inbox = new Inbox(compile(out), file(out, "V1__baseline.sql"));
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(booleans = {false, true})
+    void one_that_keeps_failing_is_put_aside_when_its_time_is_over(boolean encrypted, @TempDir Path out) throws Exception {
+        var classes = compile(out);
+        var inbox = new Inbox(classes, file(out, "V1__baseline.sql"));
+        if (encrypted) {
+            var key = java.util.Base64.getEncoder().encodeToString(new java.security.SecureRandom().generateSeed(32));
+            inbox.restart(classes, Files.writeString(out.resolve("ring.json"),
+                    "{\"active\":\"one\",\"keys\":{\"one\":\"" + key + "\"}}").toString(), Files.writeString(out.resolve("index"), key).toString());
+        }
         for (var n : List.of(2, 3)) inbox.inOrder(1L, 20, "k", n);
         inbox.bad = "k-2";
         assertThatThrownBy(() -> inbox.inOrder(1L, 20, "k", 1)).isInstanceOf(IllegalStateException.class);
@@ -223,7 +275,11 @@ class TranslationGenerationTest {
         inbox.onTime(1L, 20);
         inbox.onTime(1L, 20);
         assertThat(inbox.done).containsExactly("k-1", "k-3");
-        assertThat(inbox.jdbc.queryForList("select sequence_number || error from modux_inbox_held", String.class)).singleElement().asString().startsWith("2").contains("it failed");
+        var error = inbox.jdbc.queryForObject("select sequence_number || error from modux_inbox_held", String.class);
+        assertThat(error).startsWith("2").contains("IllegalStateException");
+        // the message of an exception may quote the payload: it is kept only where the payload is in the clear too
+        if (encrypted) assertThat(error).doesNotContain("it failed");
+        else assertThat(error).contains("it failed");
     }
 
     @Test
@@ -297,7 +353,7 @@ class TranslationGenerationTest {
     private static class Inbox {
         final List<String> done = Collections.synchronizedList(new ArrayList<>());
         final JdbcTemplate jdbc;
-        final Object inbox;
+        Object inbox;
         final Class<?> order;
         volatile boolean fails;
         volatile String bad;
@@ -310,14 +366,18 @@ class TranslationGenerationTest {
             jdbc = new JdbcTemplate(database);
             jdbc.execute(migration);
             jdbc.execute("create table effect (what varchar(50))");
-            var type = classes.loadClass(PACKAGE + "infra.out.inbox.Inbox");
-            inbox = type.getConstructors()[0].newInstance(jdbc, new DataSourceTransactionManager(database));
+            restart(classes, "disabled", "disabled");
             order = classes.loadClass(PACKAGE + "infra.out.inbox.Inbox$Order");
             work = what -> {
                 jdbc.update("insert into effect values (?)", what);
                 if (fails || what.equals(bad)) throw new IllegalStateException("it failed");
                 done.add(what);
             };
+        }
+
+        void restart(ClassLoader classes, String ring, String index) throws Exception {
+            var type = classes.loadClass(PACKAGE + "infra.out.inbox.Inbox");
+            inbox = type.getConstructors()[0].newInstance(jdbc, new DataSourceTransactionManager(jdbc.getDataSource()), ring, index);
         }
 
         int effects() {
@@ -376,7 +436,7 @@ class TranslationGenerationTest {
         var classes = Files.createDirectories(out.resolve("classes"));
         var args = new ArrayList<>(List.of("-proc:none", "-d", classes.toString()));
         try (var files = Files.walk(out)) {
-            files.map(Path::toString).filter(f -> f.endsWith("/Inbox.java") || f.contains("/application/mappers/") && f.endsWith(".java") || f.endsWith("/BusinessRuleException.java")).forEach(args::add);
+            files.map(Path::toString).filter(f -> f.endsWith("/Inbox.java") || f.endsWith("/InboxProtection.java") || f.contains("/application/mappers/") && f.endsWith(".java") || f.endsWith("/BusinessRuleException.java")).forEach(args::add);
         }
         // the two things of the generated project's own dependencies they name
         args.add(stub(out, "io.mateu.uidl", "public class UserFacingException extends RuntimeException { public UserFacingException(String m) { super(m); } }"));
