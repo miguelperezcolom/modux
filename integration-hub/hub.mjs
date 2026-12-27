@@ -1,0 +1,394 @@
+import { DatabaseSync } from 'node:sqlite';
+import { randomUUID } from 'node:crypto';
+
+export class Problem extends Error {
+  constructor(status, text) {
+    super(text);
+    this.status = status;
+  }
+}
+export function check(value, status = 400, message = 'Invalid request') {
+  if (!value) throw new Problem(status, message);
+}
+export function fields(input, keys) {
+  check(input && typeof input === 'object' && !Array.isArray(input));
+  check(Object.keys(input).length === keys.length && keys.every((k) => Object.hasOwn(input, k)));
+}
+export const identifier = (v) => typeof v === 'string' && /^[A-Za-z][A-Za-z0-9_.-]{0,119}$/.test(v);
+const opaque = (v) =>
+  typeof v === 'string' && /^(?:[0-9a-f]{16,64}|[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12})$/.test(v);
+const codes = ['TIMEOUT', 'UPSTREAM_5XX', 'UPSTREAM_4XX', 'TRANSPORT', 'REJECTED', 'UNKNOWN'];
+const failed = (e) => ['failed', 'dead'].includes(e.status);
+const allowed = (p, role) => check(p.role === role, 403, 'Role required: ' + role);
+const conflict = (ok, reason = 'Operation no longer applicable') => check(ok, 409, reason);
+const found = (row) => {
+  check(row, 404, 'Not found');
+  return row;
+};
+const iso = () => new Date().toISOString();
+
+function validate(e) {
+  fields(e, [
+    'id',
+    'integrationId',
+    'operation',
+    'correlationId',
+    'traceId',
+    'status',
+    'attempt',
+    'durationMs',
+    'errorCode',
+    'occurredAt',
+  ]);
+  check([e.id, e.correlationId, e.traceId].every(opaque) && identifier(e.operation));
+  check(['delivered', 'failed', 'pending', 'dead'].includes(e.status));
+  check(failed(e) ? codes.includes(e.errorCode) : e.errorCode === '');
+  check(Number.isInteger(e.attempt) && e.attempt >= 1 && e.attempt <= 1000000);
+  check(Number.isInteger(e.durationMs) && e.durationMs >= 0 && e.durationMs <= 86400000);
+  check(
+    typeof e.occurredAt === 'string' &&
+      /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,9})?Z$/.test(e.occurredAt) &&
+      Date.parse(e.occurredAt) <= Date.now() + 60000,
+  );
+}
+
+export function openHub(path) {
+  const db = new DatabaseSync(path);
+  db.exec(`
+ PRAGMA busy_timeout=3000;
+ PRAGMA journal_mode=WAL;
+ CREATE TABLE IF NOT EXISTS events(tenant TEXT,id TEXT,attempt INTEGER,integrationId TEXT,occurredAt TEXT,data TEXT,PRIMARY KEY(tenant,id,attempt));
+ CREATE INDEX IF NOT EXISTS recent ON events(tenant,occurredAt);
+ CREATE INDEX IF NOT EXISTS by_gateway ON events(tenant,integrationId,occurredAt);
+ CREATE TABLE IF NOT EXISTS latest(tenant TEXT,id TEXT,integrationId TEXT,status TEXT,errorCode TEXT,data TEXT,PRIMARY KEY(tenant,id));
+ CREATE INDEX IF NOT EXISTS unresolved ON latest(tenant,integrationId,status,errorCode);
+ CREATE TABLE IF NOT EXISTS incidents(tenant TEXT,id TEXT,integrationId TEXT,errorCode TEXT,status TEXT,assignee TEXT,openedAt TEXT,PRIMARY KEY(tenant,id));
+ CREATE UNIQUE INDEX IF NOT EXISTS open_issue ON incidents(tenant,integrationId,errorCode) WHERE status!='resolved';
+ CREATE TABLE IF NOT EXISTS controls(tenant TEXT,id TEXT,paused INTEGER,PRIMARY KEY(tenant,id));
+ CREATE TABLE IF NOT EXISTS actions(tenant TEXT,id TEXT,integrationId TEXT,type TEXT,resourceId TEXT,attempt INTEGER,status TEXT,actor TEXT,approver TEXT,createdAt TEXT,requestKey TEXT,lease TEXT DEFAULT '',expires INTEGER DEFAULT 0,receipt TEXT DEFAULT '',PRIMARY KEY(tenant,id),UNIQUE(tenant,actor,requestKey));
+ CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY,tenant TEXT,actionId TEXT,status TEXT,actor TEXT,at TEXT);
+ `);
+  const run = (sql, ...args) => db.prepare(sql).run(...args);
+  const one = (sql, ...args) => db.prepare(sql).get(...args);
+  const all = (sql, ...args) => db.prepare(sql).all(...args);
+  function atomic(fn) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const result = fn();
+      db.exec('COMMIT');
+      return result;
+    } catch (e) {
+      db.exec('ROLLBACK');
+      throw e;
+    }
+  }
+  const last = (t, id) =>
+    JSON.parse(found(one('SELECT data FROM latest WHERE tenant=? AND id=?', t, id)).data);
+  const paused = (t, id) => !!one('SELECT paused FROM controls WHERE tenant=? AND id=?', t, id)?.paused;
+  const action = (t, id) => found(one('SELECT * FROM actions WHERE tenant=? AND id=?', t, id));
+  const visible = ({ id, type, resourceId, status, actor, approver, createdAt, integrationId }) => ({
+    id,
+    type,
+    resourceId,
+    status,
+    actor,
+    approver,
+    createdAt,
+    integrationId,
+  });
+  function record(p, id) {
+    const a = action(p.tenant, id);
+    run(
+      'INSERT INTO audit(tenant,actionId,status,actor,at) VALUES(?,?,?,?,?)',
+      p.tenant,
+      id,
+      a.status,
+      p.actor,
+      iso(),
+    );
+    return visible(a);
+  }
+  function ingest(p, input) {
+    allowed(p, 'agent');
+    validate(input);
+    const t = p.tenant,
+      g = p.integrationId;
+    check(input.integrationId === g, 403, 'Wrong integration');
+    const e = Object.fromEntries(
+      Object.keys(input)
+        .sort()
+        .map((k) => [k, input[k]]),
+    );
+    const data = JSON.stringify(e);
+    const existing = one('SELECT data FROM events WHERE tenant=? AND id=? AND attempt=?', t, e.id, e.attempt);
+    if (existing) {
+      conflict(existing.data === data, 'Different event for this attempt');
+      return { duplicate: true };
+    }
+    const previous = one('SELECT data FROM latest WHERE tenant=? AND id=?', t, e.id);
+    const prev = previous && JSON.parse(previous.data);
+    if (prev)
+      conflict(
+        prev.integrationId === g &&
+          prev.operation === e.operation &&
+          prev.correlationId === e.correlationId &&
+          e.attempt === prev.attempt + 1 &&
+          prev.status !== 'delivered',
+        'Unexpected attempt',
+      );
+    else conflict(e.attempt === 1, 'First attempt must be 1');
+    run(
+      'INSERT INTO events VALUES(?,?,?,?,?,?)',
+      t,
+      e.id,
+      e.attempt,
+      g,
+      new Date(e.occurredAt).toISOString(),
+      data,
+    );
+    run('INSERT OR REPLACE INTO latest VALUES(?,?,?,?,?,?)', t, e.id, g, e.status, e.errorCode, data);
+    if (failed(e))
+      run(
+        "INSERT OR IGNORE INTO incidents VALUES(?,?,?,?,'open','',?)",
+        t,
+        randomUUID(),
+        g,
+        e.errorCode,
+        iso(),
+      );
+    if (prev && failed(prev))
+      run(
+        "UPDATE incidents SET status='resolved' WHERE tenant=? AND integrationId=? AND errorCode=? AND status!='resolved' AND NOT EXISTS (SELECT 1 FROM latest WHERE tenant=? AND integrationId=? AND errorCode=?)",
+        t,
+        g,
+        prev.errorCode,
+        t,
+        g,
+        prev.errorCode,
+      );
+    return { duplicate: false };
+  }
+  function current(t, a) {
+    if (a.type === 'retry') {
+      const e = last(t, a.resourceId);
+      return failed(e) && e.attempt < 1000000 && a.attempt === e.attempt && !paused(t, a.integrationId);
+    }
+    return paused(t, a.integrationId) === (a.type === 'resume');
+  }
+  function request(p, input, key) {
+    allowed(p, 'operator');
+    fields(input, ['type', 'resourceId']);
+    check(opaque(key));
+    const { tenant: t, actor } = p,
+      { type, resourceId: r } = input;
+    check(['retry', 'pause', 'resume', 'acknowledge'].includes(type) && (opaque(r) || identifier(r)));
+    const old = one('SELECT * FROM actions WHERE tenant=? AND actor=? AND requestKey=?', t, actor, key);
+    if (old) {
+      conflict(old.resourceId === r && old.type === type, 'Key already used');
+      return visible(old);
+    }
+    const id = randomUUID(),
+      ack = type === 'acknowledge';
+    let g = r,
+      attempt = 0;
+    if (ack) {
+      g = found(one('SELECT integrationId FROM incidents WHERE tenant=? AND id=?', t, r)).integrationId;
+      conflict(
+        run(
+          "UPDATE incidents SET status='acknowledged',assignee=? WHERE tenant=? AND id=? AND status='open'",
+          actor,
+          t,
+          r,
+        ).changes,
+      );
+    } else {
+      if (type === 'retry') {
+        const e = last(t, r);
+        g = e.integrationId;
+        attempt = e.attempt;
+      }
+      check(p.managed.includes(g), 409, 'No control worker configured');
+      conflict(current(t, { type, resourceId: r, attempt, integrationId: g }));
+      const pending = one(
+        "SELECT id FROM actions WHERE tenant=? AND integrationId=? AND status IN ('requested','approved','running') AND (resourceId=? OR type!='retry' OR ?!='retry')",
+        t,
+        g,
+        r,
+        type,
+      );
+      conflict(!pending, 'Conflicting operation already queued');
+    }
+    run(
+      'INSERT INTO actions(tenant,id,integrationId,type,resourceId,attempt,status,actor,approver,createdAt,requestKey) VALUES(?,?,?,?,?,?,?,?,?,?,?)',
+      t,
+      id,
+      g,
+      type,
+      r,
+      attempt,
+      ack ? 'completed' : 'requested',
+      actor,
+      '',
+      iso(),
+      key,
+    );
+    return record(p, id);
+  }
+  function decide(p, id, approve) {
+    allowed(p, 'approver');
+    const a = action(p.tenant, id);
+    check(a.actor !== p.actor, 403, 'A second person must decide');
+    conflict(a.status === 'requested');
+    const status = !approve ? 'rejected' : current(p.tenant, a) ? 'approved' : 'failed';
+    run('UPDATE actions SET status=?,approver=? WHERE tenant=? AND id=?', status, p.actor, p.tenant, id);
+    return record(p, id);
+  }
+  function claim(p) {
+    allowed(p, 'worker');
+    const t = p.tenant;
+    const a = one(
+      "SELECT * FROM actions WHERE tenant=? AND integrationId=? AND (status='approved' OR (status='running' AND expires<=?)) ORDER BY createdAt LIMIT 1",
+      t,
+      p.integrationId,
+      Date.now(),
+    );
+    if (!a) return null;
+    // Re-deliver expired leases with the same action id. The adapter must deduplicate effects.
+    if (a.status === 'approved' && !current(t, a)) {
+      run("UPDATE actions SET status='failed' WHERE tenant=? AND id=?", t, a.id);
+      record(p, a.id);
+      return null;
+    }
+    const lease = randomUUID();
+    run(
+      "UPDATE actions SET status='running',lease=?,expires=? WHERE tenant=? AND id=?",
+      lease,
+      Date.now() + 60000,
+      t,
+      a.id,
+    );
+    return { ...record(p, a.id), lease, attempt: a.attempt };
+  }
+  function finish(p, id, body) {
+    allowed(p, 'worker');
+    fields(body, ['lease', 'ok', 'durationMs', 'errorCode']);
+    const { lease, ok, durationMs, errorCode } = body;
+    check(
+      opaque(lease) &&
+        typeof ok === 'boolean' &&
+        Number.isInteger(durationMs) &&
+        durationMs >= 0 &&
+        durationMs <= 86400000 &&
+        (ok ? errorCode === '' : codes.includes(errorCode)),
+    );
+    const t = p.tenant,
+      a = action(t, id);
+    check(a.integrationId === p.integrationId, 403, 'Wrong integration');
+    const receipt = JSON.stringify([lease, ok, durationMs, errorCode]);
+    if (a.receipt === receipt) return visible(a);
+    conflict(a.status === 'running' && a.lease === lease, 'Stale lease');
+    if (a.type === 'retry') {
+      const e = last(t, a.resourceId);
+      // A newer independent observation always wins.
+      if (e.attempt === a.attempt)
+        ingest(
+          { ...p, role: 'agent' },
+          {
+            ...e,
+            attempt: e.attempt + 1,
+            occurredAt: iso(),
+            durationMs,
+            errorCode,
+            status: ok ? 'delivered' : 'dead',
+          },
+        );
+    } else if (ok)
+      run('INSERT OR REPLACE INTO controls VALUES(?,?,?)', t, a.integrationId, Number(a.type === 'pause'));
+    run(
+      'UPDATE actions SET status=?,receipt=? WHERE tenant=? AND id=?',
+      ok ? 'completed' : 'failed',
+      receipt,
+      t,
+      id,
+    );
+    return record(p, id);
+  }
+  function state(p) {
+    check(['viewer', 'operator', 'approver'].includes(p.role), 403, 'Console role required');
+    const { tenant: t, role, actor } = p;
+    const now = iso(),
+      since = new Date(Date.now() - 3600000).toISOString();
+    const integrations = p.integrations.map((policy) => {
+      const g = policy.id;
+      const { volume, errors } = one(
+        "SELECT count(*) volume,sum(json_extract(data,'$.status') IN ('dead','failed')) errors FROM events WHERE tenant=? AND integrationId=? AND occurredAt>=?",
+        t,
+        g,
+        since,
+      );
+      const errorRate = volume ? errors / volume : 0;
+      const { pending, failures } = one(
+        "SELECT count(*) pending,sum(status IN ('dead','failed')) failures FROM latest WHERE tenant=? AND integrationId=? AND status!='delivered'",
+        t,
+        g,
+      );
+      const p95Ms = volume
+        ? one(
+            "SELECT json_extract(data,'$.durationMs') ms FROM events WHERE tenant=? AND integrationId=? AND occurredAt>=? ORDER BY ms LIMIT 1 OFFSET ?",
+            t,
+            g,
+            since,
+            Math.ceil(volume * 0.95) - 1,
+          ).ms
+        : 0;
+      const stopped = paused(t, g);
+      const status = stopped
+        ? 'paused'
+        : failures && (!volume || errorRate >= 0.5)
+          ? 'critical'
+          : failures || p95Ms > policy.sloMs || errorRate > 0.05
+            ? 'degraded'
+            : volume || pending
+              ? 'healthy'
+              : 'idle';
+      return {
+        ...policy,
+        managed: p.managed.includes(g),
+        paused: stopped,
+        p95Ms,
+        errorRate,
+        volume,
+        pending,
+        status,
+      };
+    });
+    const messages = all(
+      'SELECT data FROM events WHERE tenant=? ORDER BY occurredAt DESC,rowid DESC LIMIT 500',
+      t,
+    ).map((r) => JSON.parse(r.data));
+    const incidents = all(
+      `SELECT id,integrationId,errorCode,status,assignee,openedAt,
+   CASE WHEN i.status='resolved' THEN 0 ELSE (SELECT count(*) FROM latest l WHERE l.tenant=i.tenant AND l.integrationId=i.integrationId AND l.errorCode=i.errorCode) END AS count
+   FROM incidents i WHERE tenant=? ORDER BY status='resolved',openedAt DESC LIMIT 500`,
+      t,
+    );
+    const actions = all(
+      "SELECT * FROM actions WHERE tenant=? ORDER BY status IN ('completed','rejected','failed'),createdAt DESC LIMIT 500",
+      t,
+    ).map(visible);
+    const audit = all(
+      'SELECT seq,actionId,status,actor,at FROM audit WHERE tenant=? ORDER BY seq DESC LIMIT 500',
+      t,
+    );
+    return { tenant: t, role, actor, now, integrations, messages, incidents, actions, audit };
+  }
+  return {
+    close: () => db.close(),
+    state: (p) => atomic(() => state(p)),
+    ingest: (...args) => atomic(() => ingest(...args)),
+    request: (...args) => atomic(() => request(...args)),
+    decide: (...args) => atomic(() => decide(...args)),
+    claim: (p) => atomic(() => claim(p)),
+    finish: (...args) => atomic(() => finish(...args)),
+  };
+}
