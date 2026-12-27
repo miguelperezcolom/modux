@@ -1,0 +1,12 @@
+id: usecase-1798317480012
+name: CheckLoanApproval
+inputModelId: model-usecase-1798317480012-in
+outputModelId: model-usecase-1798317480012-out
+steps:
+  - id: step-1798317483959
+    name: CheckLoanApprovalInputToCheckLoanApprovalResult
+    type: ApplyModelMapping
+    modelMappingId: mapping-1798317483958
+exposedAsRest: true
+allowedScopes:
+  - modux-access:lending:loans.approve:branch

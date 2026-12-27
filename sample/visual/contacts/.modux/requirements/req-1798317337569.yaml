@@ -1,0 +1,5 @@
+id: req-1798317337569
+name: Require a name and a phone or email
+projectId: contacts
+resolvedByIds:
+  - aggregate-1798317341715

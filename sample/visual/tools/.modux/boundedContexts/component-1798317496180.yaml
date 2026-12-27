@@ -1,0 +1,9 @@
+id: component-1798317496180
+name: Loans
+subdomainType: GENERIC
+useCaseIds:
+  - usecase-1798317497944
+  - usecase-1798317499795
+  - usecase-1798317500844
+domainEventIds:
+  - event-1798317498813

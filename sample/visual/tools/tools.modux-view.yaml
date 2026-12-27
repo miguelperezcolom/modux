@@ -1,0 +1,104 @@
+viewId: tools
+memberIds:
+  - component-1798317496180
+  - usecase-1798317497944
+  - event-1798317498813
+  - usecase-1798317499795
+  - usecase-1798317500844
+  - deployment-1798317501834
+  - person-1798317502764
+  - workflow-1798317503678
+  - workflow-step-1798317504996
+  - workflow-step-1798317505944
+  - workflow-step-1798317506844
+  - model-1798317507778
+  - model-field-1798317508712
+  - page-1798317509561
+geometry:
+  nodes:
+    component-1798317496180:
+      x: 42
+      y: 375.5
+    usecase-1798317497944:
+      x: -108
+      y: 312
+    event-1798317498813:
+      x: 168
+      y: 312
+    usecase-1798317499795:
+      x: -108
+      y: 456
+    usecase-1798317500844:
+      x: 168
+      y: 456
+    deployment-1798317501834:
+      x: 12
+      y: 684
+    person-1798317502764:
+      x: 912
+      y: 120
+    workflow-1798317503678:
+      x: 696
+      y: 417.5
+    workflow-step-1798317504996:
+      x: 552
+      y: 420
+    workflow-step-1798317505944:
+      x: 828
+      y: 348
+    workflow-step-1798317506844:
+      x: 828
+      y: 492
+    model-1798317507778:
+      x: 948
+      y: 774.5
+    model-field-1798317508712:
+      x: 948
+      y: 787.5
+    page-1798317509561:
+      x: 552
+      y: 768
+  edges: {}
+  sizes:
+    component-1798317496180:
+      w: 636
+      h: 305
+    usecase-1798317497944:
+      w: 120
+      h: 55
+    event-1798317498813:
+      w: 120
+      h: 55
+    usecase-1798317499795:
+      w: 120
+      h: 55
+    usecase-1798317500844:
+      w: 120
+      h: 55
+    deployment-1798317501834:
+      w: 280
+      h: 170
+    person-1798317502764:
+      w: 120
+      h: 55
+    workflow-1798317503678:
+      w: 624
+      h: 365
+    workflow-step-1798317504996:
+      w: 120
+      h: 55
+    workflow-step-1798317505944:
+      w: 120
+      h: 55
+    workflow-step-1798317506844:
+      w: 120
+      h: 55
+    model-1798317507778:
+      w: 120
+      h: 68
+    model-field-1798317508712:
+      w: 104
+      h: 26
+    page-1798317509561:
+      w: 120
+      h: 55

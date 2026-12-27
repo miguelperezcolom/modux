@@ -1,0 +1,8 @@
+id: ui-app-1798317345215
+name: Directory
+title: Directory
+appType: APP
+menuItems:
+  - id: mi-1798317346051
+    label: Contact
+    aggregateId: aggregate-1798317341715

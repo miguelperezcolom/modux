@@ -1,0 +1,5 @@
+id: req-1798317337462
+name: Create, view, edit and delete contacts
+projectId: contacts
+resolvedByIds:
+  - aggregate-1798317341715

@@ -1,0 +1,10 @@
+id: model-uc-1798317206616-in
+name: GreetInput
+fields:
+  - id: f-1798317232081
+    name: name
+    basicType: true
+    type: string
+    validations:
+      - id: f-1798317232081-required
+        type: NotNull

@@ -1,0 +1,7 @@
+id: contacts
+name: contacts
+packageName: com.example.contacts
+outputPath: generated
+defaultLocale: en
+serviceIds:
+  - deployment-1798317344133

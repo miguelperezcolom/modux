@@ -1,0 +1,5 @@
+id: component-1798317478598
+name: Lending
+subdomainType: GENERIC
+useCaseIds:
+  - usecase-1798317480012
