@@ -278,3 +278,18 @@ creates a versioned contract per context. Configure producers and projections se
 Use **All fields** to change existing contracts or complex access policies. Apply records
 a single undo step through the editor's regular save mechanism. Add the new catalog
 elements to the views where you want them shown.
+
+### Compare analyses and revise architecture
+
+Choose **Design review → Compare** and enter a reference project path. The other catalog
+is read-only. Filter the list by origin, analysis title or requirement code. Select **Compare**
+beside a reference. Review the codes, acceptance criteria and any conflicts. **Apply** imports
+the functional analysis, requirements and case identities with local IDs. It leaves service
+wiring and role grants in the source project. A repeated comparison reports zero changes.
+Resolve conflicting codes, names and external resolvers explicitly before importing.
+
+In **Architecture**, start a design or select an earlier HLA. Use **Refresh views**, enter
+a new revision title and summary, then select analyses and view files. Review the additions,
+retained paths and removals. Check unavailable paths before saving. Applying creates a
+separate HLA preserving retained view comments, order and linked decisions. The comparison
+is by file path. It does not snapshot the contents of diagrams that share the same path.
