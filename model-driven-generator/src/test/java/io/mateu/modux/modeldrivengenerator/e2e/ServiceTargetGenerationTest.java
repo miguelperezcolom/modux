@@ -41,6 +41,7 @@ class ServiceTargetGenerationTest {
         var output = temp.resolve("out");
         var command = new GenerateCodeCommand("showcase", output.toString(), null, false);
         var service = store.findById("demo", ServiceEntity.class).orElseThrow();
+        String contract = null;
         var hooks = new java.util.LinkedHashMap<Path, String>();
         for (var profile : List.of("java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum",
                 "python-fastapi", "typescript-fastify", "java-quarkus")) {
@@ -51,6 +52,15 @@ class ServiceTargetGenerationTest {
             var hook = root.resolve(backend.hook("demo", profile, "Greet"));
             for (var path : backend.files().values()) assertThat(root.resolve(path)).isRegularFile();
             assertThat(Files.readString(root.resolve(".modux/portable.json"))).contains(profile, "Greet", "/v1/format");
+            var document = Files.readString(root.resolve("openapi.json"));
+            if (contract == null) contract = document;
+            assertThat(document).isEqualTo(contract);
+            var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(document);
+            assertThat(api.path("openapi").asText()).isEqualTo("3.1.0");
+            var format = api.at("/paths/~1v1~1format/post");
+            assertThat(format.path("operationId").asText()).isEqualTo("FormatItem");
+            assertThat(format.path("responses").has("501")).isFalse();
+            assertThat(api.at("/paths/~1v1~1greet/post/responses/501").has("description")).isTrue();
             if (!hooks.containsKey(hook)) {
                 assertThat(Files.mismatch(root.resolve(".modux/scaffolds/Greet.txt"), hook)).isEqualTo(-1);
                 hooks.put(hook, "Reviewed " + profile);
@@ -61,7 +71,7 @@ class ServiceTargetGenerationTest {
                 hooks.put(proposal, "candidate");
             }
             var manifest = Files.readString(output.resolve(".modux/generated-manifest.json"));
-            assertThat(manifest).doesNotContain("demo-custom/", "proposals/");
+            assertThat(manifest).contains("demo/openapi.json").doesNotContain("demo-custom/", "proposals/");
             for (var entry : hooks.entrySet()) assertThat(Files.readString(entry.getKey())).isEqualTo(entry.getValue());
         }
         assertThat(hooks).hasSize(12);

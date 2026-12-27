@@ -1,6 +1,7 @@
 """Generate each runtime in a fresh copy. Only disposable custom files are edited."""
 import json
 import os
+import re
 from pathlib import Path
 import shutil
 import socket
@@ -48,19 +49,47 @@ def build(profile, service):
     return ["node", "dist/main.js"]
 
 
+def matches(body, definition):
+    """Check the closed scalar subset emitted for this sample."""
+    schema = definition["content"]["application/json"]["schema"]
+    properties = schema["properties"]
+    if schema["type"] != "object" or schema["additionalProperties"] or set(schema["required"]) != set(properties):
+        raise AssertionError(schema)
+    if type(body) is not dict or body.keys() != properties.keys():
+        return False
+    for name, field in properties.items():
+        value = body[name]
+        if type(value) is not {"string": str, "integer": int, "boolean": bool}[field["type"]]:
+            return False
+        if type(value) is int and not field["minimum"] <= value <= field["maximum"]:
+            return False
+        if "pattern" in field and not re.search(field["pattern"], value):
+            return False
+    return True
+
+
 def exercise(profile, service, implemented):
+    paths = json.loads((service / "openapi.json").read_text())["paths"]
     command = build(profile, service)
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         port = sock.getsockname()[1]
     server = subprocess.Popen(command, cwd=service, env=dict(os.environ, PORT=str(port)))
     def check(route, data, status, expected=None):
+        operation = paths[f"/v1/{route}"]["post"]
+        if operation["security"] != [] or not operation["requestBody"]["required"]:
+            raise AssertionError(operation)
+        if matches(data, operation["requestBody"]) != (status != 400):
+            raise AssertionError(("OpenAPI request mismatch", profile, route, data))
         request = Request(f"http://127.0.0.1:{port}/v1/{route}", json.dumps(data).encode(), {"Content-Type": "application/json"})
         try:
             with urlopen(request, timeout=5) as response:
                 actual, body = response.status, response.read()
         except HTTPError as error:
             actual, body = error.code, error.read()
+        response_spec = operation["responses"][str(actual)]
+        if actual == 200 and not matches(json.loads(body), response_spec):
+            raise AssertionError(("OpenAPI response mismatch", profile, route, body))
         if actual != status or (expected is not None and json.loads(body) != expected):
             raise AssertionError((profile, route, data, status, actual, body))
     try:
@@ -76,8 +105,11 @@ def exercise(profile, service, implemented):
             raise TimeoutError(profile)
         good = {"label": "Café", "count": 0, "active": False}
         check("format", good, 200, {"title": ("New: " if implemented else "Item: ") + "Café!", "total": 0, "enabled": False})
+        for bound in (-2147483648, 2147483647):
+            check("format", {**good, "count": bound, "active": True}, 200,
+                  {"title": ("New: " if implemented else "Item: ") + "Café!", "total": bound, "enabled": True})
         for invalid in [{"label": " "}, {"label": None}, {"count": "1"}, {"count": 2147483648},
-                        {"count": True}, {"active": 0}, {"unexpected": True}]:
+                        {"count": -2147483649}, {"count": True}, {"active": 0}, {"unexpected": True}]:
             check("format", {**good, **invalid}, 400)
         check("greet", {"name": "Ana"}, 200 if implemented else 501, {"message": "Hello Ana"} if implemented else None)
     finally:
@@ -110,7 +142,7 @@ def verify(profile, root):
             hook.write_text(hook.read_text().replace(pending, code))
             edited = hook.read_bytes()
             model.write_text(model.read_text().replace("Item: {label}", "New: {label}"))
-    print(f"PASS {profile}: 20 HTTP checks and custom source preservation", flush=True)
+    print(f"PASS {profile}: 26 HTTP and OpenAPI checks and custom source preservation", flush=True)
 
 
 if __name__ == "__main__":
