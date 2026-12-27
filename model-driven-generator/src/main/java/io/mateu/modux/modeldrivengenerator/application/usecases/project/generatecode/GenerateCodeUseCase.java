@@ -6,6 +6,7 @@ import io.mateu.modux.modeldrivengenerator.application.out.query.dtos.OperationD
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.AggregateStateProjections;
 import io.mateu.modux.modeldrivengenerator.application.usecases.flow.expand.FlowStoreMaterializer;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProxyApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DeploymentEntity;
@@ -404,6 +405,11 @@ public class GenerateCodeUseCase {
                     + " — " + unsafeNames.get(0).message());
         }
 
+        // Resolve every target before the first write, including the root pom. Direct callers
+        // and source-only builds must never silently get Spring code for a different runtime.
+        var services = effectiveServices(project);
+        ServiceTarget.requireSupported(services);
+
         // integrity: load the previous run's manifest, start a fresh one for this run
         generationRoot = Path.of(project.outputPath()).toAbsolutePath().normalize();
         previousManifest = loadManifest();
@@ -412,10 +418,6 @@ public class GenerateCodeUseCase {
         if (project.gitRepository() != null && !project.gitRepository().isBlank()) {
             generateRootPom(project);
         }
-
-        // Declared services, or the synthesized default when the project has content
-        // but no deployment yet — shared with the deploy pipeline.
-        var services = effectiveServices(project);
 
         // The README and the .gitignore are what EVERY project gets — an empty project generates
         // its folder with just these files (plus the manifest); the .gitignore keeps the build
@@ -484,13 +486,7 @@ public class GenerateCodeUseCase {
      * or the synthesized default when the project has content but no deployment yet.
      */
     public List<ServiceEntity> effectiveServices(ProjectEntity project) {
-        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
-                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
-                .filter(java.util.Objects::nonNull)
-                .toList();
-        var services = !declared.isEmpty()
-                ? declared
-                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
+        var services = projectServices(project);
         // The RESOLVED registry lands ON the service (project default, instance property
         // or the detected local registry), so the generated manifests reference the same
         // image the deploy pipeline pushes.
@@ -501,6 +497,23 @@ public class GenerateCodeUseCase {
                                 .orElse(sv)
                         : sv)
                 .toList();
+    }
+
+    /** Same deployments as generation, without looking up image registries or writing project files. */
+    public List<ServiceTarget> targetPlan(String projectId) {
+        var project = repository.findById(projectId, ProjectEntity.class)
+                .orElseThrow(() -> new IllegalArgumentException("Unknown project " + projectId));
+        return projectServices(project).stream().map(ServiceTarget::of).toList();
+    }
+
+    private List<ServiceEntity> projectServices(ProjectEntity project) {
+        var declared = (project.serviceIds() == null ? List.<String>of() : project.serviceIds()).stream()
+                .map(id -> repository.findById(id, ServiceEntity.class).orElse(null))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+        return !declared.isEmpty()
+                ? declared
+                : java.util.stream.Stream.ofNullable(defaultServiceFor(project)).toList();
     }
 
     /**
@@ -1957,11 +1970,33 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, testModel, "usecase-test.ftl",
                 "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug
                         + "/" + ucClass + "UseCaseTest.java");
-        for (var scenario : useCase.scenarios() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.UseCaseScenarioEntity>of() : useCase.scenarios()) {
+        if (useCase.scenarios() == null || useCase.scenarios().isEmpty()) return;
+        var testRoot = customTestRoot(project, service);
+        var exampleIndex = 0;
+        for (var scenario : useCase.scenarios()) {
+            if (scenario.id() == null || scenario.id().isBlank()) continue;
+            var key = useCase.id() + "/" + scenario.id();
+            var example = ScenarioExample.of(scenario, usecaseMap, fieldsOf(useCase.inputModelId()), fieldsOf(useCase.outputModelId()));
+            // The marker is the contract with test-report and af. An existing developer test always wins.
+            if (example.isPresent() && ScenarioTests.find(testRoot, key).isEmpty()) {
+                var exampleClass = ucClass + "Example" + ++exampleIndex + "Test";
+                var data = new HashMap<>(testModel);
+                data.put("exampleClass", exampleClass);
+                data.put("example", example.get());
+                data.put("key", key);
+                data.put("title", scenario.name() == null || scenario.name().isBlank() ? scenario.id() : scenario.name());
+                createFile(boundedContextDir, data, "scenario-example.ftl",
+                        "src/test/java/" + boundedContextPackageDir + "/application/usecases/" + ucSlug + "/" + exampleClass + ".java");
+                continue;
+            }
             generateScenarioTest(project, service, useCase.id(), useCase.name(), ucClass, scenario.id(), scenario.name(),
                     new io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ScenarioElements(repository.allElements())
                             .text(useCase, scenario));
         }
+    }
+
+    private java.nio.file.Path customTestRoot(ProjectEntity project, ServiceEntity service) {
+        return java.nio.file.Path.of(project.outputPath(), serviceName(service), serviceName(service) + "-custom", "src", "test", "java");
     }
 
     /**
@@ -1972,7 +2007,7 @@ public class GenerateCodeUseCase {
                                       String id, String name, String text) {
         if (id == null || id.isBlank() || text == null || text.isBlank()) return; // modux:validate says so
         var customDir = project.outputPath() + "/" + serviceName(service) + "/" + serviceName(service) + "-custom";
-        var testRoot = java.nio.file.Path.of(customDir, "src", "test", "java");
+        var testRoot = customTestRoot(project, service);
         var title = name == null || name.isBlank() ? id : name;
         var key = ownerId + "/" + id;
         var written = ScenarioTests.find(testRoot, key);
@@ -8434,7 +8469,7 @@ public class GenerateCodeUseCase {
     }
 
     /** The button caption Mateu shows for a use case: its name humanized (camelCase → spaces). */
-    private String humanizeUcName(String name) {
+    static String humanizeUcName(String name) {
         if (name == null || name.isBlank()) return name;
         var spaced = name.replaceAll("([a-záéíóúñ0-9])([A-ZÁÉÍÓÚÑ])", "$1 $2");
         return spaced.substring(0, 1).toUpperCase() + spaced.substring(1);
@@ -11134,7 +11169,8 @@ public class GenerateCodeUseCase {
     }
 
     /** Converts "booking service" or "booking-service" to "booking-service" (kebab-case slug) */
-    private String serviceName(ServiceEntity service) {
+    /** The folder of a service, under the output of its project. */
+    public static String serviceName(ServiceEntity service) {
         return service.name().toLowerCase().replaceAll("[\\s_]+", "-");
     }
 

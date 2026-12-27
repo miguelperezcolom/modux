@@ -39,6 +39,8 @@ public record ServiceEntity(
         String owner,
         List<String> gatewayIds,
         List<EnvVarEntity> envVars,
+        /** Language and framework for this service and every module it deploys. Absent means java-spring-boot. */
+        String targetProfile,
         String javaVersion,
         boolean outboxEnabled,
         String outboxTableName,

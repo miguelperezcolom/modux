@@ -63,6 +63,8 @@ final class ModelGate {
 
     static String summary(List<LintFinding> errors) {
         return errors.size() + " error(s) in the model: fix them before generating"
-                + " (or -Dmodux.skipChecks=true to generate anyway)";
+                + (errors.stream().anyMatch(e -> e.ruleId().equals("service-target"))
+                    ? " (a missing runtime generator cannot be skipped)"
+                    : " (or -Dmodux.skipChecks=true to generate anyway)");
     }
 }
