@@ -186,6 +186,64 @@ record. See [Change Management](/manual/change-management/).
 | `fail` | `modux.changes.fail` | `true` | Report only when false. Releases always enforce the configured checks. |
 | `strict` | `modux.changes.strict` | `false` | Require migration, deployment, rollback and verification evidence on each approved breaking or data-default change. See [Change Management](/manual/change-management/). |
 
+## Goal: `deployments`
+
+Run `mvn modux:deployments` to compare observed versions with delivery targets.
+The goal reads the model and a JSON snapshot produced by your delivery system.
+It writes `docs/deployments.md` and `docs/deployments.json` under the output directory.
+It requires no prior generation, cluster access or deployment credentials.
+
+| Parameter | Property | Default |
+|---|---|---|
+| `modelPath` | `modux.modelPath` | The repository's model directory |
+| `outputPath` | `modux.outputPath` | Project output path, falling back to `generated` |
+| `snapshot` | `modux.deployments.snapshot` | `changes/deployments.json` inside the model directory or beside a single model file |
+| `check` | `modux.deployments.check` | `false` |
+
+For example, the following observation captures a rolling update of Sales in production.
+
+```json
+{
+  "environments": ["DEV", "PROD"],
+  "deployments": [
+    {
+      "serviceId": "sales",
+      "environment": "PROD",
+      "desired": "1.3",
+      "versions": ["1.2", "1.3"],
+      "observedAt": "2026-12-01T10:00:00Z",
+      "source": "delivery"
+    }
+  ]
+}
+```
+
+Include one entry per observed service and environment pair. Use distinct version strings,
+an ISO 8601 observation time with UTC offset, and an optional public source label.
+Leave out `versions` if observation failed. Supply an empty array only when the service
+was confirmed stopped. Both populated and empty arrays require `observedAt`.
+Each environment must appear in the model's deployment settings or the snapshot's
+`environments` array. Labels and version strings match exactly. Duplicate entries,
+undeclared services and invalid snapshots fail the goal.
+
+The matrix includes every modeled service and the union of modeled and snapshot environments.
+A missing default file leaves observations unknown. A missing explicit snapshot fails the goal.
+
+| Status | Meaning |
+|---|---|
+| `UNKNOWN` | No observation |
+| `STOPPED` | No running versions observed |
+| `MIXED` | Multiple versions observed, including a rollout in progress |
+| `RUNNING` | A single observed version without a desired target |
+| `MATCH` | The only observed version equals the desired target |
+| `DRIFT` | The only observed version differs from the desired target |
+
+For CI, run `mvn modux:deployments -Dmodux.deployments.snapshot=delivery.json -Dmodux.deployments.check=true`.
+After writing both reports, the check requires at least one desired version, a match
+for every declared target and no mixed rollout anywhere. Other cells without targets
+are informational. The report describes the snapshot at the indicated times. Have the
+delivery pipeline refresh it before each check, as the goal does not enforce freshness.
+
 ## Goal: `deploy`
 
 **Default phase:** none (run explicitly, after `generate`)
