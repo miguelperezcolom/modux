@@ -12,6 +12,26 @@ The four parts are the reserved prefix, a permission context, an active permissi
 
 The field must identify the actual target of the operation. For existing orders, constrain the lookup and update to the authorized store in the same transaction. The generated guard cannot establish that an arbitrary order ID belongs to a caller-supplied store.
 
+## Set a rule in the IntelliJ editor
+
+1. In the service's **All fields** tab, set **Target profile** to `python-fastapi` or `typescript-fastify`.
+2. Select a use case and open **Main**. Enable **REST**. The **Modux Access** section appears under the endpoint.
+3. Enter a **Permission context** such as `sales` and a **Permission** such as `orders.create`. Suggestions come from rules in this model. Use names from your deployed gateway catalog. The editor does not connect to it.
+4. Choose **Global grant only** or a **Scope** input field. To offer `store` in the list, open the input model and give that string field the **NotBlank** validation. Leave the separate **Required** checkbox alone because it adds `NotNull`, which this profile rejects on strings.
+5. Click **Require permission**, or **Replace permission rule** to change an existing one. Save the project. Verify the operation's `x-modux-access` and gateway security entry in the generated OpenAPI file.
+
+The editor protects the operation in one command. It never automatically switches a missing field to global or makes the endpoint public. A rule change can alter who has access. Review the current rule before replacing it. Existing role policies, unrelated scopes, multiple rules and conflicting public settings stay intact and are read-only here.
+
+### Reproduce the visual test
+
+After installing this branch's Maven artifacts, run in `editor/` with Chrome available:
+
+```sh
+MODUX_VERIFY_GENERATOR=1 npm run e2e -- access.e2e.ts
+```
+
+The test starts with an empty IDE harness. It creates a project, context, service, use case, fields and rules using editor controls. It exports the two saved models to `e2e/.out/access-global` and `e2e/.out/access`. With the flag set, Maven generates both services and the test checks their OpenAPI documents. The sample POM supplies the Maven plugin. No sample model is loaded.
+
 ## Runtime configuration
 
 Set the following environment variables before starting the generated service. Both implementations load the public key and permission catalog locally at startup.

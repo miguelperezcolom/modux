@@ -9,6 +9,7 @@
 import { LitElement, html, css, nothing, svg, type TemplateResult, type PropertyValues } from 'lit';
 import { customElement, state, property } from 'lit/decorators.js';
 import '../modux-canvas.js';
+import { accessEditor } from './access-editor.js';
 import { SYMBOLS, type CanvasTool, type ModuxCanvas } from '../modux-canvas.js';
 import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import './diagram-review.js';
@@ -1915,6 +1916,7 @@ export class ArchiShell extends LitElement {
       <label class="check"><input type="checkbox" data-expose="ui" .checked=${uc.exposedAsUi === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsUi: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.screenHint')}</label>
       <label>REST</label>
       <label class="check"><input type="checkbox" .checked=${uc.exposedAsRest === true} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, exposedAsRest: (e.target as HTMLInputElement).checked })} /> ${t('archi.useCase.exposed', { path: uc.name.toLowerCase() })}</label>
+      ${this.store ? accessEditor(this.store, id, command => this.cmd(command)) : nothing}
       <div class="sec"><span>${t('archi.useCase.steps')}</span><button @click=${() => this.cmd({ kind: 'add-use-case-step', useCaseId: id, id: `step-${Date.now()}`, name: t('archi.default.stepN', { n: steps.length + 1 }) })}>${t('archi.useCase.addCustomStep')}</button></div>
       ${steps.map((st, i) => html`<div class="rowx step">
         <div class="ro">${st.name ?? st.id}<span class="kind">${st.type ?? ''}</span></div>
