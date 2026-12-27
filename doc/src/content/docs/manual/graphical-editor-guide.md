@@ -34,6 +34,15 @@ Choose a diagram using the [view selector](#pick-a-view). Try dropping **Context
 and **Service (deployment)** onto the canvas. Save the view and reopen it to
 check both the catalog and layout.
 
+## Try a saved project
+
+Open one of the [four IntelliJ projects](https://github.com/miguelperezcolom/modux/tree/main/sample/visual)
+in a local checkout. In **greetings** open `greeting.modux-view.yaml` and select Greet.
+Change the greeting in its mapping and check the result after generation. In **contacts**
+follow the connection from the Directory app to Contact and inspect the phone or email
+invariant. In **branches** compare the REST permission with the scope field. In **tools**
+follow Review to Approved, then locate the separate timeout route to Expired.
+
 ## Find your way around
 
 - **Zoom** with the mouse wheel; **pan** by holding **space** and dragging (or drag

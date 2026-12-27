@@ -1,0 +1,27 @@
+viewId: greeting
+memberIds:
+  - component-1798317207285
+  - uc-1798317206616
+  - deployment-1798317231419
+geometry:
+  nodes:
+    component-1798317207285:
+      x: 504
+      y: 255.5
+    uc-1798317206616:
+      x: 504
+      y: 252
+    deployment-1798317231419:
+      x: 780
+      y: 168
+  edges: {}
+  sizes:
+    component-1798317207285:
+      w: 360
+      h: 185
+    uc-1798317206616:
+      w: 120
+      h: 55
+    deployment-1798317231419:
+      w: 280
+      h: 170

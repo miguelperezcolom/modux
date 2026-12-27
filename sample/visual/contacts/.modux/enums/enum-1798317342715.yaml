@@ -1,0 +1,10 @@
+id: enum-1798317342715
+name: Category
+projectId: contacts
+values:
+  - id: NEIGHBOUR
+    name: NEIGHBOUR
+  - id: SUPPLIER
+    name: SUPPLIER
+  - id: COUNCIL
+    name: COUNCIL

@@ -1,0 +1,5 @@
+id: deployment-1798317481513
+name: Permissions
+moduleIds:
+  - component-1798317478598-main
+targetProfile: typescript-fastify

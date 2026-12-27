@@ -1,0 +1,19 @@
+id: workflow-1798317503678
+name: LoanReview
+steps:
+  - id: workflow-step-1798317504996
+    name: Review
+    roleId: person-1798317502764
+    formPageId: page-1798317509561
+    deadline: PT4H
+    timeoutStepId: workflow-step-1798317506844
+  - id: workflow-step-1798317505944
+    name: Approved
+    dependsOnStepIds:
+      - workflow-step-1798317504996
+    targetUseCaseId: usecase-1798317499795
+  - id: workflow-step-1798317506844
+    name: Expired
+    targetUseCaseId: usecase-1798317500844
+triggerUseCaseId: usecase-1798317497944
+triggerEvent: LoanRequested

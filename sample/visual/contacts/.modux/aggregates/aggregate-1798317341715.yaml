@@ -1,0 +1,12 @@
+id: aggregate-1798317341715
+name: Contact
+modelId: model-aggregate-1798317341715
+uniqueKeys:
+  - - email
+invariants:
+  - id: inv-1798317348322
+    name: Phone or email
+    conditions:
+      - id: inv-1798317348322-cond
+        expression: phone is not empty or email is not empty
+        errorMessage: Enter a phone number or an email address

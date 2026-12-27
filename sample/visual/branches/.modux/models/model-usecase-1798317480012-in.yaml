@@ -1,0 +1,10 @@
+id: model-usecase-1798317480012-in
+name: CheckLoanApprovalInput
+fields:
+  - id: f-1798317482826
+    name: branch
+    basicType: true
+    type: string
+    validations:
+      - id: f-1798317482826-notblank
+        type: NotBlank

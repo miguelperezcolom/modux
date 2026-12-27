@@ -1,0 +1,5 @@
+id: req-1798317337870
+name: Keep email addresses unique
+projectId: contacts
+resolvedByIds:
+  - aggregate-1798317341715

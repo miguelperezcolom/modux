@@ -1,0 +1,11 @@
+id: mapping-1798317233276
+name: GreetInputToGreetResult
+sourceModelId: model-uc-1798317206616-in
+targetModelId: model-uc-1798317206616-out
+rules:
+  - id: mr-1
+    targetFieldId: f-1798317232901
+    expressions:
+      - id: x-mr-1
+        transform: TEMPLATE
+        argument: Hello, {name}

@@ -1,0 +1,7 @@
+id: model-usecase-1798317480012-out
+name: CheckLoanApprovalResult
+fields:
+  - id: f-1798317483467
+    name: message
+    basicType: true
+    type: string

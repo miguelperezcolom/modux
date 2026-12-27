@@ -1,0 +1,7 @@
+id: model-1798317507778
+name: ReviewDetails
+fields:
+  - id: model-field-1798317508712
+    name: comment
+    basicType: true
+    type: string

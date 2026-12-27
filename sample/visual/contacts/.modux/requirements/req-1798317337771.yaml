@@ -1,0 +1,5 @@
+id: req-1798317337771
+name: Find contacts by name and category
+projectId: contacts
+resolvedByIds:
+  - aggregate-1798317341715

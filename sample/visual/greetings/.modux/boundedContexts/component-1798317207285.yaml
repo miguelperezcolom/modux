@@ -1,0 +1,5 @@
+id: component-1798317207285
+name: Greetings
+subdomainType: GENERIC
+useCaseIds:
+  - uc-1798317206616

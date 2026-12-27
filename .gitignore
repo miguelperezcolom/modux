@@ -9,6 +9,9 @@ model-driven-generator/sample/
 !sample/patterns/
 !sample/biblioteca/
 !sample/portable/
+!sample/visual/
+sample/visual/*/generated/
+sample/visual/*/.modux/model-driven-store-schema.json
 sample/portable/generated/
 sample/portable/model-driven-store-schema.json
 sample/hla-booking/generated/
