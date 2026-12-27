@@ -86,3 +86,24 @@ The generator copies the configuration files here into every project it generate
 the project's own CI workflow runs them through `.modux/quality/check.sh` (template `ci-workflow.ftl`). The two copies
 must stay equal: `GeneratedCiTest` fails until both are changed. A model leaves a check out with `ciChecksOff` in its
 deployment. User documentation: `doc/src/content/docs/reference/generated-app-security.md`.
+
+## Access reference application
+
+The [reference workflow](../.github/workflows/reference-access.yml) checks a pinned public revision
+of [modux-access](https://github.com/miguelperezcolom/modux-access) on an isolated GitHub-hosted runner.
+It installs this branch's Maven artifacts, validates the application, generates twice, compares
+all custom source bytes after each pass and builds the service and Spring integration.
+It requires the eight custom test classes and the offline gateway tests to run. The optional
+live gateway test needs an identity provider and is the only allowed skip.
+
+To repeat locally with JDK 21, use an isolated Maven repository for all three commands
+and a clean application checkout at the workflow's pinned revision.
+
+```sh
+mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true
+mvn -B -f plugin install -DskipTests -Dgpg.skip=true
+bash scripts/check-reference-access.sh /path/to/modux-access
+```
+
+The check uses a temporary copy. When updating the pin, review the application changes
+and the expected test classes together. The check does not start a database or IdP.
