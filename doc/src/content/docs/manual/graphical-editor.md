@@ -19,6 +19,31 @@ migrates into `diagrams` on the first change made in the editor. The editor carr
 header of its own: the title lives discreetly in its toolbar (its tooltip carries the
 subtitle) and the canvas takes the space.
 
+## System diagrams in IntelliJ
+
+Open a free-form view and choose **Catalog → + System diagram**. Filter by element name,
+then select the kinds to add. The counts include only matching elements missing from the
+current view. **Add to view** arranges the new boxes together below the existing drawing.
+Previously placed elements keep their positions. The selection applies once. Use the catalog
+to add a single element later, or remove a box from the view to narrow the diagram.
+
+For an order flow, choose the UI app, use case, API and API operation, aggregate, process,
+event, topic, subscription, projection and read model. Include services, modules and bounded
+contexts to show deployment and ownership. Only relationships present in the model appear,
+and both endpoints must be visible.
+
+- A service's `database` supplies its database box. Services with `outboxEnabled` share a
+  generic message broker in this view.
+- A published domain event, integration event or non-CDC subscription with an explicit
+  `topicName` supplies a topic. Names are trimmed and case-sensitive. Equal names share
+  a box within each resource kind.
+- Edit these resources on the declaring model elements. The boxes describe configuration
+  and do not provision resources. A renamed resource gets a new identity, so remove the old
+  box before renaming it and add the new one afterwards.
+
+The free-form view stores member IDs and geometry. Use several views over the same elements
+for different audiences without copying the model.
+
 ## Views
 
 | View | Shows | Extra semantics |

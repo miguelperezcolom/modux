@@ -12,6 +12,7 @@ import { migrate } from '../../store/legacy.js';
 import { project } from '../../store/project.js';
 import { apply } from '../../store/apply.js';
 import { ModelStore, type Element } from '../../store/store.js';
+import { isInfrastructure } from '../system-diagram.js';
 import { catalogEntries, type CatalogEntry } from '../catalog.js';
 
 const CQRS = fileURLToPath(new URL('../../../../sample/patterns/cqrs/model-driven-store.yaml', import.meta.url));
@@ -104,14 +105,18 @@ describe.each(PATTERNS)('the catalog a view can show (%s pattern)', (pattern) =>
     expect(missing).toEqual([]);
   });
 
-  it('renames every element it offers, through the real command', () => {
+  it('renames every authored element and preserves derived infrastructure labels', () => {
     const store = load(fileURLToPath(new URL(`../../../../sample/patterns/${pattern}/model-driven-store.yaml`, import.meta.url)));
     const entries = catalogEntries(project(store));
     for (const e of entries) {
+      if (isInfrastructure(e.kind)) {
+        expect(e.renameType).toBeUndefined();
+        continue;
+      }
       apply(store, { kind: 'rename-element', type: e.renameType, id: e.id, name: `renamed-${e.id}` } as never);
     }
     const after = new Map(catalogEntries(project(store)).map((e) => [e.id, e.label]));
-    const notRenamed = entries.filter((e) => after.get(e.id) !== `renamed-${e.id}`).map((e) => `${e.renameType}/${e.id}`);
+    const notRenamed = entries.filter((e) => after.get(e.id) !== (isInfrastructure(e.kind) ? e.label : `renamed-${e.id}`)).map((e) => `${e.renameType}/${e.id}`);
     expect(notRenamed).toEqual([]);
   });
 });

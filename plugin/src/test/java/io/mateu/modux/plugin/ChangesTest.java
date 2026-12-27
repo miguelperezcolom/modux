@@ -81,6 +81,121 @@ class ChangesTest {
     }
 
     @Test
+    void losingOneEmissionRequiresReviewEvenIfTheEventAndItsTopicStillExist() throws Exception {
+        var before = CATALOG.replace("\"aggregates\":[]", """
+                "aggregates":[{"name":"Order","commands":[{"name":"Sell","emits":["Sold"]},
+                                                           {"name":"Resell","emits":["Sold"]}]}]""");
+        catalog(before);
+        changes().release("1.0");
+        catalog(before.replace("\"Sell\",\"emits\":[\"Sold\"]", "\"Sell\",\"emits\":[]"));
+
+        var pending = changes().pending();
+        assertEquals(List.of("event Sold: aggregate Order command Sell no longer emits it"),
+                pending.stream().map(Changes.Item::key).toList());
+        assertEquals(List.of("Billing (Team B)"), pending.getFirst().affects());
+        assertThrows(IllegalStateException.class, () -> changes().release("2.0"));
+
+        var record = changes().record("replace-sale-notification");
+        Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: Billing uses a separate feed")
+                .replace("approvedBy: []", "approvedBy: [Team B]"));
+        changes().release("2.0");
+        assertEquals(List.of(), changes().items());
+    }
+
+    @Test
+    void changingAGuardAgainInvalidatesTheEarlierApproval() throws Exception {
+        var before = CATALOG.replace("\"aggregates\":[]", """
+                "aggregates":[{"name":"Order","lifecycle":{"states":["Open","Paid"],"transitions":[
+                  {"command":"Pay","from":"Open","to":"Paid","guard":"amount > 0"}]}}]""");
+        catalog(before);
+        changes().release("1.0");
+        catalog(before.replace("amount > 0", "amount > 1"));
+        assertEquals(1, changes().pending().size());
+        var record = changes().record("minimum-amount");
+        Files.writeString(record, Files.readString(record).replace("why: \"\"", "why: Minimum payment is one unit")
+                .replace("approvedBy: []", "approvedBy: [Team A]"));
+        assertEquals(List.of(), changes().pending());
+
+        catalog(before.replace("amount > 0", "amount > 2"));
+        assertEquals(List.of("aggregate Order: command Pay from Open changed from [Paid when amount > 0] to [Paid when amount > 2]"),
+                changes().pending().stream().map(Changes.Item::key).toList());
+        assertThrows(IllegalStateException.class, () -> changes().release("2.0"));
+    }
+
+    private void run(boolean strict, boolean fail, String release) throws Exception {
+        var mojo = new ChangesMojo();
+        var input = Files.writeString(model.resolve("model.yaml"), "projects: [{id: p, name: Shop}]");
+        for (var setting : java.util.Map.of("modelPath", input.toString(), "outputPath", system.toString(),
+                "strict", strict, "fail", fail, "release", release).entrySet()) {
+            var field = ChangesMojo.class.getDeclaredField(setting.getKey());
+            field.setAccessible(true);
+            field.set(mojo, setting.getValue());
+        }
+        mojo.execute();
+    }
+
+    private String approved(Path file) throws Exception {
+        return Files.readString(file).replace("why: \"\"", "why: Replace the old API")
+                .replace("approvedBy: []", "approvedBy: [Billing]");
+    }
+
+    @Test
+    void strictChecksAndReleasesRequireOneCompletePlanAndLeaveTheBaselineIntactOnFailure() throws Exception {
+        run(true, true, "1.0");
+        catalog(CATALOG.replace("/v1/sell", "/v2/sell"));
+        var file = changes().record("switch");
+        var partial = approved(file).replace("migration: \"\"", "migration: Backfill in batches")
+                .replace("deployment: \"\"", "deployment: Update Billing first")
+                .replace("rollback: \"\"", "rollback: Keep v1 available")
+                .replace("verificationEvidence: \"\"", "verificationEvidence: \"   \"");
+        Files.writeString(file, partial);
+        run(false, true, "");
+        run(true, false, "");
+        var refusal = assertThrows(org.apache.maven.plugin.MojoExecutionException.class, () -> run(true, true, ""));
+        assertTrue(refusal.getMessage().contains("switch.yaml needs verificationEvidence"));
+        assertThrows(org.apache.maven.plugin.MojoExecutionException.class, () -> run(true, false, "2.0"));
+        assertFalse(Files.exists(model.resolve("changes/released/2.0")));
+        assertTrue(Files.exists(file));
+        assertEquals("1.0", changes().baseline());
+        var report = new com.fasterxml.jackson.databind.ObjectMapper().readTree(system.resolve("docs/changes.json").toFile());
+        assertEquals("verificationEvidence", report.at("/items/0/missingRollout/0").asText());
+
+        Files.writeString(file, partial.replace("verificationEvidence: \"   \"", "verificationEvidence: staging/run-42"));
+        run(true, true, "2.0");
+        var archived = model.resolve("changes/released/2.0");
+        assertTrue(Files.readString(archived.resolve("switch.yaml")).contains("staging/run-42"));
+        var markdown = Files.readString(archived.resolve("changes.md"));
+        for (var text : List.of("Backfill in batches", "Update Billing first", "Keep v1 available", "staging/run-42")) {
+            assertTrue(markdown.contains(text));
+        }
+        assertTrue(Files.readString(archived.resolve("changes.json")).contains("switch.yaml"));
+        assertEquals("2.0", changes().baseline());
+    }
+
+    @Test
+    void plansAreCheckedForRequiredDataButNotSafeChangesAndCannotBeSplicedTogether() throws Exception {
+        var before = CATALOG.replace("\"aggregates\":[]", "\"aggregates\":[{\"name\":\"Order\",\"fields\":[]}]");
+        catalog(before);
+        changes().release("1.0");
+        var optional = before.replace("\"fields\":[]", "\"fields\":[{\"name\":\"note\",\"required\":false}]");
+        catalog(optional);
+        run(true, true, "");
+        catalog(optional.replace("false", "true"));
+        var draft = changes().record("a");
+        var accepted = approved(draft);
+        Files.writeString(draft, accepted.replace("migration: \"\"", "migration: Backfill"));
+        var other = draft.resolveSibling("b.yaml");
+        var almost = accepted.replace("deployment: \"\"", "deployment: Start readers")
+                .replace("rollback: \"\"", "rollback: Restore backup")
+                .replace("verificationEvidence: \"\"", "verificationEvidence: test-42");
+        Files.writeString(other, almost);
+        assertThrows(org.apache.maven.plugin.MojoExecutionException.class, () -> run(true, true, ""));
+        Files.writeString(other, almost.replace("migration: \"\"", "migration: Backfill"));
+        run(true, true, "");
+        assertEquals("b.yaml", changes().items().getFirst().acceptedIn());
+    }
+
+    @Test
     void aNameCannotLeaveItsFolder() {
         assertThrows(IllegalArgumentException.class, () -> changes().release("../x"));
         assertThrows(IllegalArgumentException.class, () -> changes().record("a/b"));

@@ -78,6 +78,33 @@ The report contains `projectId` and a `targets` array. Each entry gives `service
 Inspection succeeds even for unsupported profiles so you can inventory a planned migration.
 Run `mvn modux:validate` to check profile names and model references. Generation checks operation support.
 
+## Goal: `grpc-check`
+
+Keep each released application's generated `docs/grpc/` directory as an immutable release artifact.
+After generating the candidate in a clean workspace, run this optional release check on two separate
+directories. Both paths are required and both must contain generated `.proto` files.
+
+```bash
+mvn modux:grpc-check -Dmodux.grpc.baseline=releases/v1/docs/grpc -Dmodux.grpc.current=generated/docs/grpc
+```
+
+The same comparison runs directly from a Modux checkout with JDK 21.
+
+```bash
+java plugin/src/main/java/io/mateu/modux/plugin/GrpcCompatibility.java releases/v1/docs/grpc generated/docs/grpc
+```
+
+The gate preserves file names, proto and Java packages, service names, RPC names and signatures,
+message names and every field's name, number, type and cardinality. It permits new contracts,
+RPCs and messages and adding fields at the end. Reordering two model fields changes their wire
+numbers even when both hold the same type. Restore their order or publish a separately versioned
+contract alongside the old one.
+
+This intentionally conservative policy covers the unary proto3 format emitted by Modux.
+The reader rejects unsupported layouts and syntax. Use the normal protobuf build to check
+compilation and test consumer behavior separately. The CLI exits 0 for compatibility, 1 for
+breaking changes and 2 for an unusable comparison. Maven fails for either nonzero outcome.
+
 ## Goal: `generate`
 
 **Default phase:** `generate-sources`
@@ -155,7 +182,8 @@ record. See [Change Management](/manual/change-management/).
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
 | `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
 | `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
-| `fail` | `modux.changes.fail` | `true` | `false`: only tell |
+| `fail` | `modux.changes.fail` | `true` | Report only when false. Releases always enforce the configured checks. |
+| `strict` | `modux.changes.strict` | `false` | Require migration, deployment, rollback and verification evidence on each approved breaking or data-default change. See [Change Management](/manual/change-management/). |
 
 ## Goal: `deploy`
 
