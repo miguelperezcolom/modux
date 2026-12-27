@@ -10,14 +10,14 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * A field's validations beyond «required» (X-13) — length, range, pattern, sign, digits, dates in
+ * A field's validations (X-13) — length, range, pattern, sign, digits, dates in
  * the past or the future — as the two things the generator emits from them: the jakarta annotations
  * Mateu reads to validate the form, and the checks the domain runs on every change (answering 400).
  *
  * <p>{@code params} is short and forgiving: {@code Size} takes {@code max=20}, {@code min=2,max=20},
  * {@code 2..20} or a bare maximum; {@code Min}/{@code Max}/{@code DecimalMin}/{@code DecimalMax} a
  * number; {@code Pattern} the regular expression; {@code Digits} {@code integer=5,fraction=2} or
- * {@code 5,2}. The required ones (NotNull, NotEmpty, NotBlank) are not here: they mark the form.
+ * {@code 5,2}.
  */
 public final class FieldConstraints {
 
@@ -71,7 +71,7 @@ public final class FieldConstraints {
 
     /**
      * The domain's checks: each a Java condition over {@code this.<field>} that holds when the value is
-     * valid (an empty value always is: whether it is required is another validation), and its message.
+     * valid, and its message. Only a required check rejects null.
      * {@code primitive} is the field's resolved type (string, integer, decimal, date, datetime, time…).
      */
     public static List<Map<String, Object>> checks(ModelFieldEntity field, String primitive) {
@@ -86,7 +86,7 @@ public final class FieldConstraints {
 
     /**
      * One check of a field: its Java, what it says when it does not hold, whether it holds for a value,
-     * and a value it refuses (null when there is none to give): what the generated tests are made of.
+     * and a value it refuses (null is a counterexample only if the rule rejects it): what the generated tests are made of.
      */
     record Rule(String java, String message, java.util.function.Predicate<Object> holds, Object refused) {}
 
@@ -98,6 +98,19 @@ public final class FieldConstraints {
         var integer = "integer".equals(primitive);
         var decimal = "decimal".equals(primitive);
         var temporal = List.of("date", "datetime", "time").contains(primitive);
+        if (required(field) && !Boolean.TRUE.equals(field.collection())) {
+            var kinds = validationsOf(field).stream().map(v -> v.type().name()).toList();
+            var present = x + " != null";
+            if (text && !field.isEnum() && kinds.contains("NotBlank")) {
+                out.add(new Rule(present + " && !" + x + ".isBlank()", label + " must not be blank",
+                        value -> value instanceof String s && !s.isBlank(), " "));
+            } else if (text && !field.isEnum() && kinds.contains("NotEmpty")) {
+                out.add(new Rule(present + " && !" + x + ".isEmpty()", label + " must not be empty",
+                        value -> value instanceof String s && !s.isEmpty(), ""));
+            } else {
+                out.add(new Rule(present, label + " is required", java.util.Objects::nonNull, null));
+            }
+        }
         for (var v : validationsOf(field)) {
             var p = v.params() == null ? "" : v.params().trim();
             var type = String.valueOf(v.type());

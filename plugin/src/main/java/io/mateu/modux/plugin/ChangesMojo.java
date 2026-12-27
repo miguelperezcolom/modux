@@ -30,6 +30,10 @@ public class ChangesMojo extends AbstractMojo {
     @Parameter(property = "modux.changes.release")
     private String release;
 
+    /** Require a rollout plan and verification evidence for changes that need approval. */
+    @Parameter(property = "modux.changes.strict", defaultValue = "false")
+    private boolean strict;
+
     /** False: only tell. */
     @Parameter(property = "modux.changes.fail", defaultValue = "true")
     private boolean fail;
@@ -59,13 +63,22 @@ public class ChangesMojo extends AbstractMojo {
                 else getLog().info("Modux: " + changes.record(record) + ": say why, and who approved it");
                 return;
             }
-            if (pending > 0 && (fail || release != null && !release.isBlank())) {
+            var closing = release != null && !release.isBlank();
+            if (pending > 0 && (fail || closing)) {
                 throw new IllegalStateException(pending + " change" + (pending == 1 ? "" : "s") + " that nobody accepted. Undo, or run"
                         + " modux:changes -Dmodux.changes.record=<name> and fill in why and approvedBy");
             }
-            if (release != null && !release.isBlank()) getLog().info("Modux: released " + release + ": " + changes.release(release));
+            if (strict) {
+                var issues = changes.rolloutIssues();
+                if (!issues.isEmpty()) {
+                    var message = "Incomplete rollout records: " + String.join("; ", issues);
+                    if (fail || closing) throw new IllegalStateException(message);
+                    getLog().warn("Modux: " + message);
+                }
+            }
+            if (closing) getLog().info("Modux: released " + release + ": " + changes.release(release));
             // compared with what was just released, nothing has changed
-            if (release != null && !release.isBlank())
+            if (closing)
                 Files.writeString(output.resolve("docs/changes.json"), Changes.of(Files.isDirectory(located) ? located : located.getParent(), output).json());
         } catch (Exception e) {
             throw new MojoExecutionException("Changes: " + e.getMessage(), e);
