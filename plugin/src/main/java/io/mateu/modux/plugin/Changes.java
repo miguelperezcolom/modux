@@ -76,6 +76,10 @@ final class Changes {
     }
 
     static Changes of(Path modelDir, Path system) throws IOException {
+        return of(modelDir, system, false);
+    }
+
+    static Changes of(Path modelDir, Path system, boolean bindingRelease) throws IOException {
         var file = system.resolve("docs/catalog.json");
         if (!Files.isRegularFile(file)) throw new IllegalStateException("No " + file + ": run modux:generate first");
         var current = JSON.readTree(file.toFile());
@@ -84,7 +88,7 @@ final class Changes {
         if (Files.isDirectory(changes.records)) {
             try (var files = Files.list(changes.records)) {
                 for (var f : files.filter(f -> f.toString().endsWith(".yaml")).sorted().toList()) {
-                    var entry = YAML.readValue(f.toFile(), Entry.class);
+                    var entry = bindingRelease ? ReleaseEvidence.readRecord(f) : YAML.readValue(f.toFile(), Entry.class);
                     if (entry != null) changes.entries.put(f.getFileName().toString(), entry);
                 }
             }
@@ -177,6 +181,15 @@ final class Changes {
 
     /** What is there becomes what the next changes are compared with; the records move with their version. */
     Path release(String version) throws IOException {
+        return release(version, null);
+    }
+
+    ReleaseEvidence bind(Path bindings, ModuxModel model, String version) throws IOException {
+        return ReleaseEvidence.bind(bindings, model, valid(version), items, entries);
+    }
+
+    Path release(String version, ReleaseEvidence evidence) throws IOException {
+        if (evidence != null && !version.equals(evidence.release())) throw new IllegalArgumentException("Release mismatch");
         var target = records.resolve("released").resolve(valid(version));
         if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
         if (!pending().isEmpty()) throw new IllegalStateException("there are changes nobody accepted");
@@ -195,6 +208,11 @@ final class Changes {
                     Files.copy(f, avro.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
                 }
             }
+        }
+        if (evidence != null) {
+            var staged = target.resolve("release.json.tmp");
+            JSON.writerWithDefaultPrettyPrinter().writeValue(staged.toFile(), evidence);
+            Files.move(staged, target.resolve("release.json"));
         }
         return target;
     }
