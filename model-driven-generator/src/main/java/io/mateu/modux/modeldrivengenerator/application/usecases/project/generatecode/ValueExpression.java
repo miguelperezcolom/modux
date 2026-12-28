@@ -40,6 +40,9 @@ public final class ValueExpression {
         try {
             if (type.equals("bool")) {
                 if (text.equalsIgnoreCase("true") || text.equalsIgnoreCase("false")) return Optional.of(text.toLowerCase(Locale.ROOT));
+                // copied as it is: what nobody said stays unsaid, it does not become a no
+                var copied = operands.get(text.trim());
+                if (copied != null && copied.startsWith("bool|")) return Optional.of(copied.substring("bool|".length()));
                 return InvariantExpression.decisionToJava(text, operands, todayCode);
             }
             if (type.startsWith("enum:") && !operands.containsKey(text)) {

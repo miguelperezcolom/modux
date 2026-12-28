@@ -89,6 +89,9 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
 <#if (pg.roles![])?has_content>
     ${eyesOnly(pg.roles)}
 </#if>
+<#if pg.relabel!false>
+    @io.mateu.uidl.annotations.Label("${jstr(pg.label)}")
+</#if>
     ${pg.className} ${pg.field};
 
 </#list>
@@ -98,6 +101,9 @@ public class ${homeClassName!"Home"}<#if homePage??> extends ${homePage.classNam
     @Menu
 <#if pg.roles?has_content>
     ${eyesOnly(pg.roles)}
+</#if>
+<#if pg.relabel!false>
+    @io.mateu.uidl.annotations.Label("${jstr(pg.label)}")
 </#if>
     ${pg.className} ${pg.field};
 

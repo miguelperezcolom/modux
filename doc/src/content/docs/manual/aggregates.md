@@ -286,8 +286,10 @@ transitions:
 
 Guards read the aggregate after the operation ran, so an operation can decide its own outcome
 (*pay* → `PAID` or `PARTIALLY_PAID`). As in invariants, a comparison with an empty side holds. To
-require a value, write `paid is not empty and paid >= total`. A guard outside that language, such
-as one with a sum, stops the generation and is named in the error.
+require a value, write `paid is not empty and paid >= total`. A guard can also ask what the
+operation receives, as `input.<field>`: with `guard: "input.broken"`, a tool that comes back broken goes to one state and
+any other to the next. A guard outside that language, such as one with a sum, is an error of `modux:validate`
+(`transition-guard`).
 
 #### States and moves as configuration data
 

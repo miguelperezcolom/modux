@@ -56,4 +56,11 @@ class ValueExpressionTest {
     void what_it_does_not_is_left_to_the_developer(String expression, String type) {
         assertThat(java(expression, type)).isNull();
     }
+
+    @Test
+    void a_yes_or_no_that_nobody_said_is_copied_and_not_taken_for_a_no() {
+        var operands = java.util.Map.of("input.broken", "bool|input.broken()", "input.urgent", "bool|input.urgent()");
+        assertThat(ValueExpression.toJava("input.broken", "bool", operands, "today()").orElseThrow()).isEqualTo("input.broken()");
+        assertThat(ValueExpression.toJava("input.broken or input.urgent", "bool", operands, "today()").orElseThrow()).isEqualTo("Boolean.TRUE.equals(input.broken()) || Boolean.TRUE.equals(input.urgent())");
+    }
 }

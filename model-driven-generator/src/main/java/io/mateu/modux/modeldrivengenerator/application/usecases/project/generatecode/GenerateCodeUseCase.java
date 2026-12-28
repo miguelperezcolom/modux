@@ -171,14 +171,38 @@ public class GenerateCodeUseCase {
      * its own finding) is left out.
      */
     public List<FieldGap> fieldGaps() {
-        if (derived) return collectFieldGaps();
+        return resolved(this::collectFieldGaps);
+    }
+
+    /** A guard that is not in the language of comparisons: its transition would always be taken. */
+    public record UnreadableGuard(String aggregateId, String aggregateName, String transitionId, String guard) {}
+
+    public List<UnreadableGuard> unreadableGuards() {
+        return resolved(() -> {
+            var out = new ArrayList<UnreadableGuard>();
+            for (var a : repository.findAllOfType(AggregateEntity.class)) {
+                if (a.lifecycle() == null) continue;
+                for (var t : a.lifecycle().transitions()) {
+                    if (blank(t.guard()) || blank(t.operationId())) continue;
+                    if (InvariantExpression.toJava(t.guard().trim(), guardTypesOf(a, t.operationId())).isEmpty()) {
+                        out.add(new UnreadableGuard(a.id(), a.name(), t.id(), t.guard()));
+                    }
+                }
+            }
+            return out;
+        });
+    }
+
+    /** With the flows and the sugar derived into the store, and taken out again. */
+    private <T> List<T> resolved(java.util.function.Supplier<List<T>> what) {
+        if (derived) return what.get();
         var project = currentProject;
         try {
             flowStoreMaterializer.materialize();
             modelSugar.materialize();
             materializeWorkflowEvents();
             currentProject = repository.findAllOfType(ProjectEntity.class).stream().findFirst().orElse(null);
-            return currentProject == null ? List.of() : collectFieldGaps();
+            return currentProject == null ? List.of() : what.get();
         } finally {
             currentProject = project;
             flowStoreMaterializer.restore();
@@ -2940,7 +2964,12 @@ public class GenerateCodeUseCase {
                             }
                         }
                     }
-                    if ((stepMap.containsKey("idField") || stepMap.containsKey("keyField")) && step.aggregateId() != null) {
+                    if (!stepMap.containsKey("idField") && !stepMap.containsKey("keyField") && step.aggregateId() != null) {
+                        // the command does not say which, but something already loaded refers to it (a loan's tool)
+                        var held = heldReference(values, loadedAggregates, step.aggregateId(), ref, at.equals(kind));
+                        if (held != null) stepMap.put("idExpr", held);
+                    }
+                    if ((stepMap.containsKey("idField") || stepMap.containsKey("keyField") || stepMap.containsKey("idExpr")) && step.aggregateId() != null) {
                         // what it holds is at hand for the steps after it and for the result
                         repository.findById(step.aggregateId(), AggregateEntity.class)
                                 .ifPresent(a -> values.add(aggregateValue(a, uncapitalize(at))));
@@ -3342,7 +3371,7 @@ public class GenerateCodeUseCase {
             }
             case "SaveAggregate" -> loadedAggregates.contains((String) stepMap.get("at")) ? null
                     : "Construye " + agg + " a partir del comando y guárdalo";
-            case "ReadAggregate" -> stepMap.containsKey("idField") || stepMap.containsKey("keyField") ? null
+            case "ReadAggregate" -> stepMap.containsKey("idField") || stepMap.containsKey("keyField") || stepMap.containsKey("idExpr") ? null
                     : "Carga " + agg + " a partir de los datos del comando";
             default -> null;
         };
@@ -3648,6 +3677,19 @@ public class GenerateCodeUseCase {
         return withStateAttributes(aggregate, types);
     }
 
+    /** What a guard can name: the aggregate's fields, and what the operation receives ({@code input.<field>}). */
+    private Map<String, String> guardTypesOf(AggregateEntity aggregate, String operationId) {
+        var types = new HashMap<>(expressionTypesOf(aggregate));
+        operationOf(aggregate.id(), operationId).ifPresent(op -> {
+            var received = new HashMap<String, String>();
+            inputScope(op, received, new HashMap<>(), new HashMap<>());
+            received.forEach((name, type) -> {
+                if (name.startsWith("input.")) types.put(name, type);
+            });
+        });
+        return types;
+    }
+
     /** {@code state.<field>} for every extra field of the code table the states come from (X-15). */
     private Map<String, String> withStateAttributes(AggregateEntity aggregate, Map<String, String> types) {
         var withFeatures = withFeatures(aggregate, types);
@@ -3740,7 +3782,7 @@ public class GenerateCodeUseCase {
             byOrigin.computeIfAbsent(t.fromState(), k -> new ArrayList<>()).add(t);
         }
         if (byOrigin.isEmpty()) return List.of();
-        var types = expressionTypesOf(aggregate);
+        var types = guardTypesOf(aggregate, operationId);
         String today;
         try {
             today = businessDateCall(contextOfAggregate(aggregate.id()), "today");
@@ -4380,16 +4422,23 @@ public class GenerateCodeUseCase {
      * How a new aggregate is built from what the pipeline has at hand: its factory's arguments, in
      * the order of its model's fields. Null when a field is not at hand (the lifecycle's state field
      * may be: the factory sets it) or is not a plain value (value objects, lists): a hook builds it.
-     * What its CREATE operation sets to a plain number, true or false is how it is born (nothing paid
-     * yet), whatever is at hand; a value it cannot write here is for the hook, never left out.
+     * What its CREATE operation sets is how it is born (nothing paid yet, due {@code today + 7}),
+     * whatever is at hand; a value it cannot write here is for the hook, never left out. A read-only
+     * field nobody gives and nobody asks for is born empty ({@code returnedOn}).
      */
     private Map<String, Object> aggregateCreation(AggregateEntity aggregate, String operationId, List<PipelineValue> values) {
         if (aggregate == null) return null;
+        var birth = operationId == null ? null : operationOf(aggregate.id(), operationId).orElse(null);
         var born = new HashMap<String, String>();
-        for (var step : operationId == null ? List.<OperationStepEntity>of() : operationOf(aggregate.id(), operationId).map(OperationEntity::steps).orElse(List.of())) {
+        var asked = new HashSet<String>();
+        for (var step : birth == null || birth.steps() == null ? List.<OperationStepEntity>of() : birth.steps()) {
             if (step.type() != UseCaseStepType.SetField) continue;
             var field = fieldsOf(aggregate.modelId()).stream().filter(f -> f.name().equals(step.fieldName())).findFirst().orElse(null);
-            var literal = field == null ? null : literalOf(field, step.value());
+            if (field == null) return null;
+            asked.add(field.name());
+            if (blank(step.value())) continue; // as it comes: it has to be at hand
+            var literal = literalOf(field, step.value());
+            if (literal == null) literal = workedOut(aggregate, birth, field, step.value().trim(), values);
             if (literal == null) return null;
             born.put(field.name(), literal);
         }
@@ -4401,6 +4450,7 @@ public class GenerateCodeUseCase {
             var expr = f.basicType() || enumerated ? exprFor(values, null, f.name()) : same(aggregate, f, values);
             if (enumerated && expr != null) expr = oneOf(aggregate, f, expr);
             if (born.containsKey(f.name())) expr = born.get(f.name());
+            if (expr == null && birth != null && f.basicType() && Boolean.TRUE.equals(f.readOnly()) && !mandatory(f) && !asked.contains(f.name())) expr = "null";
             if (f.workedOut() || f.numbered() || expr == null && f.name().equals(stateField)) expr = "null";
             if (expr == null) return null;
             args.add(expr);
@@ -4429,6 +4479,23 @@ public class GenerateCodeUseCase {
         // the template knows the packages
         return "{package}.application.BusinessRuleException.oneOf({context}.domain.aggregates." + aggregate.name().toLowerCase() + ".vo." + capitalize(f.name())
                 + ".class, \"" + f.name() + "\", " + expr + ")";
+    }
+
+    /** What a CREATE operation works out for a field ({@code today + 7}, {@code input.amount * 2}); null when it cannot be written. */
+    private String workedOut(AggregateEntity aggregate, OperationEntity birth, ModelFieldEntity field, String value, List<PipelineValue> values) {
+        if (!field.basicType() || field.type() == null || field.type() == FieldDataType.array) return null;
+        var operands = new HashMap<String, String>();
+        for (var f : fieldsOf(birth.inputModelId())) {
+            var expr = f.basicType() && f.type() != FieldDataType.array ? exprFor(values, null, f.name()) : null;
+            if (expr != null) operands.put("input." + f.name(), mapFieldDataType(f.type()) + "|" + expr);
+        }
+        String today;
+        try {
+            today = businessDateCall(contextOfAggregate(aggregate.id()), "today");
+        } catch (IllegalStateException e) {
+            today = "java.time.LocalDate.now()";
+        }
+        return ValueExpression.toJava(value, mapFieldDataType(field.type()), operands, today).orElse(null);
     }
 
     /** A list of the same things, or the same thing held, in the command, when the aggregate keeps it as it comes (as JSON, not as rows of its own). */
@@ -4560,6 +4627,24 @@ public class GenerateCodeUseCase {
             exprs.put(f.name(), var + ".get" + capitalize(f.name()) + "()");
         }
         return new PipelineValue(var, aggregate.modelId(), names, exprs);
+    }
+
+    /**
+     * How the id of an aggregate is read from one the use case has already loaded: its field called
+     * {@code ref} ({@code toolId}) or, when there is only one of the kind, the one that refers to it.
+     * Newest first; null when none does.
+     */
+    private String heldReference(List<PipelineValue> values, Set<String> loaded, String aggregateId, String ref, boolean only) {
+        for (int i = values.size() - 1; i >= 0; i--) {
+            var v = values.get(i);
+            if (!loaded.contains(capitalize(v.var()))) continue;
+            if (v.fields().contains(ref)) return v.read(ref);
+            if (!only) continue;
+            var referring = fieldsOf(v.modelId()).stream().filter(f -> aggregateId.equals(f.referenceAggregateId())
+                    && v.fields().contains(f.name())).findFirst();
+            if (referring.isPresent()) return v.read(referring.get().name());
+        }
+        return null;
     }
 
     private String eventNameOf(String eventId) {
@@ -7947,7 +8032,14 @@ public class GenerateCodeUseCase {
             sb.append(parts[i].substring(0, 1).toUpperCase()).append(parts[i].substring(1).toLowerCase());
         }
         var name = sb.toString();
+        // «Return», «New», «Import»: a word of Java cannot name a field
+        if (JavaNames.KEYWORDS.contains(name)) return name + "Page";
         return Character.isJavaIdentifierStart(name.charAt(0)) ? name : "m" + name;
+    }
+
+    /** Whether the label cannot be read back from the field's name, so the entry has to say it. */
+    private static boolean lostInTheName(String label) {
+        return label != null && !label.isBlank() && (!stripAccents(label).equals(label) || JavaNames.KEYWORDS.contains(label.trim().toLowerCase()));
     }
 
     /**
@@ -8074,6 +8166,7 @@ public class GenerateCodeUseCase {
                             "label", e.getKey().label() != null ? e.getKey().label() : e.getValue().name(),
                             "className", pageClassName(e.getValue()),
                             "field", fieldNameFromLabel(e.getKey().label(), pageSlug(e.getValue()) + "Page"),
+                            "relabel", lostInTheName(e.getKey().label()),
                             "moduleSlug", moduleSlug,
                             "pageSlug", pageSlug(e.getValue()),
                             // only in the menu of whoever could do something on the page
@@ -8125,6 +8218,7 @@ public class GenerateCodeUseCase {
                             "className", toTypeName(uc.name()) + "Page",
                             "roles", effectiveAllowedRoles(uc),
                             "field", fieldNameFromLabel(item.label(), ucSlug + "Page"),
+                            "relabel", lostInTheName(item.label()),
                             "moduleSlug", moduleSlug,
                             "pageSlug", ucSlug);
                 })
