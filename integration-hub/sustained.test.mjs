@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { measuredSender } from './preproduction/sustained.mjs';
+import { measuredSender, mixSeconds } from './preproduction/sustained.mjs';
 
 test('lost acknowledgements preserve the body and count towards the retry budget', async () => {
   const submitted = [];
@@ -37,4 +37,11 @@ test('reject unexpected duplicates, permanent errors and exhausted retries', asy
     await assert.rejects(sender.submit(0, {}), { message });
     assert.equal(sender.stats.transportRetries, retries);
   }
+});
+
+test('validate duration before starting the browser or sending events', () => {
+  assert.equal(mixSeconds(), 5);
+  assert.equal(mixSeconds('1'), 1);
+  assert.equal(mixSeconds('300'), 300);
+  for (const value of ['', '0', '1.2', '301', 'NaN']) assert.throws(() => mixSeconds(value), /HUB_LAB/);
 });

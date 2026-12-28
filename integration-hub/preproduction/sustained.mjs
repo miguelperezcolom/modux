@@ -11,7 +11,11 @@ export function measuredSender(machine) {
         response = await machine('agent', i, 'events', e);
         break;
       } catch (error) {
-        if (error.message !== 'unavailable' || retries === 3) throw error;
+        if (error.message !== 'unavailable') throw error;
+        if (retries === 3) {
+          console.error('HTTP 503 retry limit reached', JSON.stringify(stats));
+          throw error;
+        }
         stats.transportRetries++;
         if (error.proxy) stats.proxyRetries++;
         else stats.hubRetries++;
@@ -29,10 +33,6 @@ export function measuredSender(machine) {
 }
 
 export async function sustained({ machine, event, events, seconds }) {
-  assert.ok(
-    Number.isInteger(seconds) && seconds >= 1 && seconds <= 300,
-    'HUB_LAB_MIX_SECONDS must be an integer from 1 to 300',
-  );
   const expected = new Map();
   let requests = 0;
   const { submit, stats, check } = measuredSender(machine);
@@ -105,4 +105,13 @@ export async function sustained({ machine, event, events, seconds }) {
   );
   check(requests);
   return expected;
+}
+
+export function mixSeconds(value) {
+  const seconds = Number(value ?? 5);
+  assert.ok(
+    Number.isInteger(seconds) && seconds >= 1 && seconds <= 300,
+    'HUB_LAB_MIX_SECONDS must be an integer from 1 to 300',
+  );
+  return seconds;
 }

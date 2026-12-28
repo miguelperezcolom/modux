@@ -1,7 +1,9 @@
-import { measuredSender, sustained } from './sustained.mjs';
+import { measuredSender, mixSeconds, sustained } from './sustained.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+const seconds = mixSeconds(process.env.HUB_LAB_MIX_SECONDS);
+
 export async function exercise({ operator, approver, machine, replace, promote, verify }) {
   const events = new Map();
   async function human(page, path, body, status = 200, key = randomUUID()) {
@@ -88,7 +90,7 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     machine,
     event,
     events,
-    seconds: Number(process.env.HUB_LAB_MIX_SECONDS ?? 5),
+    seconds,
   });
   const input = { type: 'pause', resourceId: 'erp' },
     key = randomUUID();
