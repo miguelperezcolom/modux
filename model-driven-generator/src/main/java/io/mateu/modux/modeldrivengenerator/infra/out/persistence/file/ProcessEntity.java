@@ -24,8 +24,18 @@ public record ProcessEntity(
         List<String> decisionIds
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public ProcessEntity(String id, String name, String description, String triggerAggregateId, String triggerEvent,
+            String ownerBoundedContextId, List<ProcessStepEntity> steps, String onCompletionEventName,
+            String sla, List<String> decisionIds, String projectId) {
+        this(id, name, description, triggerAggregateId, triggerEvent, ownerBoundedContextId, steps,
+                onCompletionEventName, sla, decisionIds, projectId, null);
+    }
 
     public ProcessEntity {
         if (steps == null) steps = List.of();

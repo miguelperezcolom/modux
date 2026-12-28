@@ -54,6 +54,8 @@ public class FlowStoreMaterializer {
 
     public void materialize() {
         repository.beginDerived();
+        // what is planned is not there yet: everything below works on the model of today
+        repository.hideFuture();
         // an aggregate drawn into a read model: its state travels as events (see AggregateStateProjections)
         stateProjections.materialize();
         var flows = repository.findAllOfType(FlowEntity.class).stream()

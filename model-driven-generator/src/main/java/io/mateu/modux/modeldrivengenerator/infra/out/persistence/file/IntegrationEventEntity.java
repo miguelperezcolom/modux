@@ -24,6 +24,21 @@ public record IntegrationEventEntity(
         boolean replayable
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public IntegrationEventEntity(String id, String name, String boundedContextId, String description, String sourceDomainEventId,
+            String payloadModelId, String topicName, Integer partitions, Long retentionMs,
+            IntegrationEventSerializationFormat serializationFormat,
+            IntegrationEventCompressionType compressionType, boolean deadLetterQueueEnabled,
+            String deadLetterQueueName, Integer maxDeliveryAttempts, String schemaVersion,
+            String routingKeyField, boolean replayable, String projectId) {
+        this(id, name, boundedContextId, description, sourceDomainEventId, payloadModelId, topicName,
+                partitions, retentionMs, serializationFormat, compressionType, deadLetterQueueEnabled,
+                deadLetterQueueName, maxDeliveryAttempts, schemaVersion, routingKeyField, replayable,
+                projectId, null);
+    }
 }

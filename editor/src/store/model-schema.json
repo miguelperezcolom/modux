@@ -153,6 +153,9 @@
         "snapshotFrequency" : {
           "type" : "integer"
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "tableName" : {
           "type" : "string"
         },
@@ -360,6 +363,9 @@
           "description" : "Reference to an existing 'publishedByExternalSystem' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "sunsetDate" : {
           "type" : "string"
         },
@@ -467,6 +473,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         }
       },
       "required" : [ "id" ],
@@ -858,6 +867,9 @@
             "type" : "string",
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         },
         "subdomainType" : {
           "$ref" : "#/$defs/SubdomainType"
@@ -1847,6 +1859,9 @@
         "serializationFormat" : {
           "type" : "string"
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "topicName" : {
           "type" : "string"
         }
@@ -1909,6 +1924,10 @@
       },
       "required" : [ "id" ],
       "additionalProperties" : false
+    },
+    "ElementState" : {
+      "type" : "string",
+      "const" : "FUTURE"
     },
     "EmailProvider" : {
       "type" : "string",
@@ -2333,6 +2352,9 @@
           "type" : "string",
           "description" : "LEGACY: the id this reference had in ~/.modux/repositories.yaml, before coordinates were versioned with the model. Do not write it — use 'referencedProject'. It is migrated away on load when that registry is still around.",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         },
         "tables" : {
           "type" : "array",
@@ -3069,6 +3091,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'sourceDomainEvent' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         },
         "topicName" : {
           "type" : "string"
@@ -4240,6 +4265,9 @@
             "$ref" : "#/$defs/PageRuleEntity"
           }
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "style" : {
           "type" : "string"
         },
@@ -4495,6 +4523,9 @@
         },
         "sla" : {
           "type" : "string"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         },
         "steps" : {
           "type" : "array",
@@ -5795,6 +5826,9 @@
         "startupProbe" : {
           "type" : "string"
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "targetProfile" : {
           "type" : "string"
         },
@@ -6147,6 +6181,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         }
       },
       "required" : [ "id" ],
@@ -6765,6 +6802,9 @@
             "$ref" : "#/$defs/UseCaseScenarioEntity"
           }
         },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
+        },
         "steps" : {
           "type" : "array",
           "items" : {
@@ -7071,6 +7111,9 @@
           "type" : "string",
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "state" : {
+          "$ref" : "#/$defs/ElementState"
         },
         "steps" : {
           "type" : "array",

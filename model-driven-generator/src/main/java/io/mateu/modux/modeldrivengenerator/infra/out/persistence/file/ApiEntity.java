@@ -31,8 +31,19 @@ public record ApiEntity(
          */
         String version,
         /** The day this version stops being served (ISO date): callers are told in every answer. */
-        String sunsetDate
+        String sunsetDate,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public ApiEntity(String id, String name, String description, List<ApiOperationEntity> operations,
+            String publishedByExternalSystemId, List<String> implementedByBoundedContextIds,
+            List<ApiOperationImplementationEntity> operationImplementations, String projectId, String version,
+            String sunsetDate) {
+        this(id, name, description, operations, publishedByExternalSystemId, implementedByBoundedContextIds,
+                operationImplementations, projectId, version, sunsetDate, null);
+    }
 
     /** Backward-compatible constructor (pre-publishedByExternalSystemId callers and stores). */
     public ApiEntity(String id, String name, String description,

@@ -58,8 +58,24 @@ public record AggregateEntity(
         /** False: it is born only in the use cases that create it, never typed on its screen; null = true. */
         Boolean creatable,
         /** False: nobody deletes it, neither on its screen nor through its delete use case; null = true. */
-        Boolean deletable
+        Boolean deletable,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public AggregateEntity(String id, String name, String modelId, AggregatePersistenceType persistenceType,
+            AggregateIdType idType, String tableName, String tableSchema, boolean optimisticLockingEnabled,
+            boolean eventSourcingEnabled, Integer snapshotFrequency, List<OperationEntity> operations,
+            List<InvariantEntity> invariants, List<String> valueObjectIds, LifecycleEntity lifecycle,
+            boolean audited, List<String> decisionIds, String title, String projectId, String dataAccess,
+            String description, Boolean editable, List<List<String>> uniqueKeys,
+            CrudPermissionsEntity permissions, DeletionEntity deletion, Boolean creatable, Boolean deletable) {
+        this(id, name, modelId, persistenceType, idType, tableName, tableSchema, optimisticLockingEnabled,
+                eventSourcingEnabled, snapshotFrequency, operations, invariants, valueObjectIds, lifecycle,
+                audited, decisionIds, title, projectId, dataAccess, description, editable, uniqueKeys,
+                permissions, deletion, creatable, deletable, null);
+    }
 
     /** Backward-compatible constructor (pre-permissions callers). */
     public AggregateEntity(String id, String name, String modelId, AggregatePersistenceType persistenceType, AggregateIdType

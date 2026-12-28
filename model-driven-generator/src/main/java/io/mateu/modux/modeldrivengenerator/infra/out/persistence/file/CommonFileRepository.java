@@ -64,6 +64,8 @@ public class CommonFileRepository implements io.mateu.modux.modeldrivengenerator
         return Optional.ofNullable((T) store.get(storeKey(id, type)));
     }
     public synchronized void save(Identifiable o) {
+        // the state is written in the files: who saves an element without knowing it does not lose it
+        o = ProjectScope.keptState(o, store.get(storeKey(o.id(), o.getClass())));
         o = ProjectScope.stamped(o, currentProjectId);
         store.put(storeKey(o.id(), o.getClass()), o);
         // a bounded context is born with its main module, whoever saves it
@@ -182,6 +184,12 @@ public class CommonFileRepository implements io.mateu.modux.modeldrivengenerator
     @Override
     public synchronized void endDerived() {
         deriving--;
+    }
+
+    @Override
+    public synchronized void hideFuture() {
+        if (!new io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements(store.values()).any()) return;
+        loadIntoStore(io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements.today(snapshot()));
     }
 
     /** Re-reads the catalog unless a generation is using it: that would take away what it derived. False: not now. */

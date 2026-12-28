@@ -40,6 +40,29 @@ public final class ProjectScope {
         });
     }
 
+    /** The element with the state the stored one had, when it brings none. */
+    @SuppressWarnings("unchecked")
+    static <T> T keptState(T element, Object stored) {
+        if (stored == null || stored.getClass() != element.getClass()) return element;
+        try {
+            var components = element.getClass().getRecordComponents();
+            var values = new Object[components.length];
+            var types = new Class<?>[components.length];
+            var kept = false;
+            for (var i = 0; i < components.length; i++) {
+                types[i] = components[i].getType();
+                values[i] = components[i].getAccessor().invoke(element);
+                if (types[i] == ElementState.class && values[i] == null) {
+                    values[i] = components[i].getAccessor().invoke(stored);
+                    kept = values[i] != null;
+                }
+            }
+            return kept ? (T) element.getClass().getDeclaredConstructor(types).newInstance(values) : element;
+        } catch (ReflectiveOperationException e) {
+            throw new IllegalStateException("Could not keep the state of " + element.getClass().getSimpleName(), e);
+        }
+    }
+
     /** Does the element belong to the project? No component or no stamp yet = visible everywhere. */
     public static boolean inProject(Object element, String projectId) {
         if (element == null || projectId == null || projectId.isBlank()) return true;

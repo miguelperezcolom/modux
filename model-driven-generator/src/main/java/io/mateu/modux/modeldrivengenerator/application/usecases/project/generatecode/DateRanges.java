@@ -117,6 +117,7 @@ public final class DateRanges {
             @Override public void reload() { store.get().reload(); }
             @Override public void beginDerived() { store.get().beginDerived(); }
             @Override public void endDerived() { store.get().endDerived(); }
+            @Override public void hideFuture() { store.get().hideFuture(); }
         };
     }
 }

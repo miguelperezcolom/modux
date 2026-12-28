@@ -53,8 +53,14 @@ final class ModuxModel {
         this.data = data;
     }
 
-    /** Read the model at {@code path}, granular or monolithic. */
+    /** The model of today at {@code path}: without what is planned, which nothing is made from yet. */
     static ModuxModel read(Path path) throws Exception {
+        var all = readAll(path);
+        return new ModuxModel(path, io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements.today(all.data));
+    }
+
+    /** Read the model at {@code path}, granular or monolithic, with what is planned too. */
+    static ModuxModel readAll(Path path) throws Exception {
         if (!Files.exists(path)) {
             throw new IllegalStateException(
                     "No model at " + path.toAbsolutePath()

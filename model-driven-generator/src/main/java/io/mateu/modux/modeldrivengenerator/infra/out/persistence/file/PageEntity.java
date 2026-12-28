@@ -57,8 +57,28 @@ public record PageEntity(
          * (created by the first generation, never overwritten). The content keeps saying what the
          * page shows and fires. None: modux draws it from the content.
          */
-        String layoutFile
+        String layoutFile,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public PageEntity(String id, String name, String route, String type, String aggregateId, String modelId,
+            List<String> componentIds, String listingDataSourceType, String listingGatewayId,
+            List<PageButtonEntity> toolbar, List<PageButtonEntity> bottomBar, List<PageTriggerEntity> triggers,
+            List<PageRuleEntity> rules, List<PageValidationEntity> validations,
+            List<PageFieldConfigEntity> fieldConfigs, List<PageWizardStepEntity> wizardSteps,
+            List<PageButtonEntity> completionActions, String listingQueryServiceId,
+            List<UiComponentNodeEntity> content, String crudDetailPageId, String crudDetailAppId,
+            String crudCreatePageId, String crudCreateAppId, String customCodeId, List<String> toolbarGroupIds,
+            List<String> bottomBarGroupIds, String favicon, String title, String style, String projectId,
+            String description, String layoutFile) {
+        this(id, name, route, type, aggregateId, modelId, componentIds, listingDataSourceType,
+                listingGatewayId, toolbar, bottomBar, triggers, rules, validations, fieldConfigs, wizardSteps,
+                completionActions, listingQueryServiceId, content, crudDetailPageId, crudDetailAppId,
+                crudCreatePageId, crudCreateAppId, customCodeId, toolbarGroupIds, bottomBarGroupIds, favicon,
+                title, style, projectId, description, layoutFile, null);
+    }
 
     /** Backward-compatible constructor (pre-buttonGroups callers and stores). */
     public PageEntity(String id, String name, String route, String type, String aggregateId,

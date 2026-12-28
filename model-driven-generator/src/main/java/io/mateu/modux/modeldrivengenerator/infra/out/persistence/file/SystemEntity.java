@@ -16,6 +16,8 @@ public record SystemEntity(
         /** The system it is a part of; null for the outermost. */
         String parentSystemId,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
-        String projectId
+        String projectId,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
 }

@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
@@ -31,7 +32,37 @@ public class ModelLintService {
     /** Asked late: the generator uses this lint for its catalogue. */
     private final ObjectProvider<GenerateCodeUseCase> generator;
 
+    /**
+     * What is wrong in the model of today, and what is missing in what is planned: that one is still
+     * being thought about, so its errors are warnings.
+     */
     public List<LintFinding> lint() {
+        var future = new FutureElements(repository.allElements());
+        if (!future.any()) return lintAll();
+        var needs = future.needs();
+        List<LintFinding> today;
+        repository.beginDerived();
+        try {
+            repository.hideFuture();
+            today = new ArrayList<>(lintAll());
+        } finally {
+            repository.reload();
+            repository.endDerived();
+        }
+        // said below, and better than as a reference to something that does not exist
+        today.removeIf(f -> "referential-integrity".equals(f.ruleId()) && needs.stream()
+                .anyMatch(n -> n.elementId().equals(f.elementId()) && f.message().contains("'" + n.futureId() + "'")));
+        needs.forEach(n -> today.add(new LintFinding("needs-future", LintSeverity.ERROR, n.elementType(), n.elementId(), n.elementName(),
+                "It needs '" + n.futureName() + "' (" + n.field() + "), which is planned and not there yet. Mark this one as FUTURE too,"
+                        + " or take the state out of '" + n.futureName() + "'.")));
+        lintAll().stream().filter(f -> f.elementId() != null && future.isFutureId(f.elementId()))
+                .map(f -> f.severity() != LintSeverity.ERROR ? f : new LintFinding(f.ruleId(), LintSeverity.WARNING, f.elementType(),
+                        f.elementId(), f.elementName(), f.message(), f.fixes(), f.declares()))
+                .forEach(today::add);
+        return sorted(today);
+    }
+
+    private List<LintFinding> lintAll() {
         var findings = new ArrayList<LintFinding>();
 
         // 1. referential integrity — dangling ids are always errors
@@ -145,6 +176,10 @@ public class ModelLintService {
             log.debug("The origin of the fields is not checked: the model cannot be resolved ({})", e.toString());
         }
 
+        return sorted(findings);
+    }
+
+    private static List<LintFinding> sorted(List<LintFinding> findings) {
         findings.sort(Comparator
                 .comparing((LintFinding f) -> f.severity().ordinal())
                 .thenComparing(LintFinding::ruleId)

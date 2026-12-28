@@ -34,7 +34,7 @@ export interface Field {
 }
 
 interface Prop {
-  type?: string; $ref?: string; items?: Prop; enum?: string[]; examples?: string[];
+  type?: string; $ref?: string; items?: Prop; enum?: string[]; const?: string; examples?: string[];
   description?: string; additionalProperties?: unknown; properties?: Record<string, Prop>;
 }
 const DEFS = (schema as unknown as { $defs: Record<string, Prop> }).$defs;
@@ -53,7 +53,9 @@ function read(name: string, p: Prop): Field {
   const base = { name, ...(p.description ? { doc: p.description } : {}) };
   if (p.$ref) {
     const of = defOf(p.$ref), def = DEFS[of];
-    if (def?.enum) return { ...base, kind: 'enum', values: def.enum };
+    // an enumeration of one value is written as that value
+    const values = def?.enum ?? (def?.const === undefined ? undefined : [def.const]);
+    if (values) return { ...base, kind: 'enum', values };
     return def?.properties ? { ...base, kind: 'object', of } : { ...base, kind: 'map' };
   }
   if (p.enum) return { ...base, kind: 'enum', values: p.enum };
