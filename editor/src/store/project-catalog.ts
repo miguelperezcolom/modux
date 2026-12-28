@@ -27,6 +27,21 @@ const CALL_EDGES: { types: string[]; field: string; edge: string }[] = [
 
 export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
   const edges = callEdges(store);
+  // These links use the first listing context, even when a model is mid-edit
+  // and lists the same child twice. Keep the three namespaces separate.
+  const contexts = store.all('boundedContexts');
+  const firstOwner = (field: string) => {
+    const owners = new Map<string, string>();
+    for (const context of contexts) {
+      for (const member of asList(context[field])) {
+        if (!owners.has(member)) owners.set(member, context.id);
+      }
+    }
+    return owners;
+  };
+  const projectionOwners = firstOwner('projectionIds');
+  const subscriptionOwners = firstOwner('subscriptionIds');
+  const sagaOwners = firstOwner('sagaIds');
 
   return {
     ...edges,
@@ -91,14 +106,14 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
         .map((h) => str(h.domainEventId))
         .filter((id): id is string => Boolean(id)))],
       sourceAggregateId: str(p.sourceAggregateId ?? p.aggregateId),
-      boundedContextId: store.findByListMember('boundedContexts', 'projectionIds', p.id)?.id,
+      boundedContextId: projectionOwners.get(p.id),
       sourceExternalUseCaseId: str(p.sourceExternalUseCaseId ?? p.externalUseCaseId),
       sourceExternalTableId: str(p.sourceExternalTableId ?? p.externalTableId),
       modelMappingId: str(p.modelMappingId),
     })),
 
     subscriptions: store.all('subscriptions').map((s) => ({
-      boundedContextId: store.findByListMember('boundedContexts', 'subscriptionIds', s.id)?.id,
+      boundedContextId: subscriptionOwners.get(s.id),
       id: s.id,
       name: name(s),
       eventName: str(s.eventName),
@@ -154,7 +169,7 @@ export function projectCatalog(store: ModelStore): Partial<ModuxModel> {
     })),
 
     /** Legacy sagas awaiting their fusion into workflows — the migrate button counts them. */
-    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s), boundedContextId: store.findByListMember('boundedContexts', 'sagaIds', s.id)?.id })),
+    sagas: store.all('sagas').map((s) => ({ id: s.id, name: name(s), boundedContextId: sagaOwners.get(s.id) })),
 
     // Data types and outbound gateways: nothing draws them as edges, but a view can show them.
     enums: store.all('enums').map((e) => ({

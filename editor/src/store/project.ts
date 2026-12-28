@@ -66,7 +66,7 @@ export function project(store: ModelStore): ModuxModel {
   const owner = ownerIndex(store);
 
   return {
-    boundedContexts: store.all('boundedContexts').map((bc) => boundedContext(store, bc, owner)),
+    boundedContexts: store.all('boundedContexts').map((bc) => boundedContext(bc, owner)),
     relations: store.all('contextMapRelations').map(relation),
     aggregates: store.all('aggregates').map((a) => aggregate(a, owner)),
     // Use cases with no owning context: they only nest under a context, so they'd vanish. Surface
@@ -257,7 +257,7 @@ const isDrawable = (f: FlowRef) => Boolean(f.sourceId && f.targetId);
  */
 /** Types whose elements belong to a bounded context — listed by it, or naming it themselves. */
 const CONTEXT_SCOPED_TYPES = ['useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
-  'readModels', 'queryServices', 'projections', 'scheduledTriggers'];
+  'readModels', 'queryServices', 'projections', 'scheduledTriggers'] as const;
 
 /**
  * The context-scoped types that are reachable ONLY through their owning context in the projection
@@ -266,7 +266,13 @@ const CONTEXT_SCOPED_TYPES = ['useCases', 'domainEvents', 'applicationEvents', '
 const NESTED_ONLY = new Set(['domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
   'readModels', 'queryServices', 'scheduledTriggers']);
 
+type ContextChildren = Partial<Record<typeof CONTEXT_SCOPED_TYPES[number], Element[]>>;
+
 interface OwnerIndex {
+  /** Nested buckets in store order. Rebuilt on each projection, including undo and reload. */
+  children: Map<string, ContextChildren>;
+  /** First service deploying a module from each context. */
+  service: Map<string | number, string>;
   /** element id → bounded context id */
   of: Map<string, string>;
   /** value object id → aggregate id (a VO lives in an aggregate's valueObjectIds, not a context's). */
@@ -294,41 +300,61 @@ function ownerIndex(store: ModelStore): OwnerIndex {
   for (const agg of store.all('aggregates')) {
     for (const voId of asList(agg.valueObjectIds)) voAgg.set(voId, agg.id);
   }
-  return { of, voAgg };
+  // Resolve both ownership directions before grouping. Filtering each bucket for each
+  // context used to rescan the entire model on a single rename.
+  const children = new Map<string, ContextChildren>();
+  for (const type of CONTEXT_SCOPED_TYPES) {
+    if (type !== 'useCases' && !NESTED_ONLY.has(type)) continue;
+    for (const element of store.all(type)) {
+      const id = of.get(element.id);
+      if (id === undefined) continue;
+      let group = children.get(id);
+      if (!group) {
+        group = {};
+        children.set(id, group);
+      }
+      (group[type] ??= []).push(element);
+    }
+  }
+  const service = new Map<string | number, string>();
+  for (const s of store.all('services')) {
+    for (const moduleId of asList(s.moduleIds)) {
+      const id = store.get('modules', moduleId)?.boundedContextId;
+      if ((typeof id === 'string' || typeof id === 'number') && !service.has(id)) service.set(id, s.id);
+    }
+  }
+  return { of, voAgg, children, service };
 }
 
-function boundedContext(store: ModelStore, bc: Element, owner: OwnerIndex): BoundedContextRef {
-  const owns = (element: Element) => owner.of.get(element.id) === bc.id;
-  const service = store.all('services').find((s) =>
-    asList(s.moduleIds).some((moduleId) => store.get('modules', moduleId)?.boundedContextId === bc.id));
-
+function boundedContext(bc: Element, owner: OwnerIndex): BoundedContextRef {
+  const members = owner.children.get(bc.id);
   return {
     id: bc.id,
     name: name(bc),
     subdomainType: bc.subdomainType as BoundedContextRef['subdomainType'],
     parentSystemId: str(bc.parentSystemId),
-    serviceId: service?.id,
+    serviceId: owner.service.get(bc.id),
     identityProviderId: str(bc.identityProviderId),
     uiAppIds: asList(bc.uiAdapterIds),
-    useCases: store.all('useCases').filter(owns).map(useCase),
-    domainEvents: store.all('domainEvents').filter(owns).map(domainEvent),
-    applicationEvents: store.all('applicationEvents').filter(owns).map(named) as ApplicationEventRef[],
-    integrationEvents: store.all('integrationEvents').filter(owns).map(integrationEvent),
-    domainServices: store.all('domainServices').filter(owns).map((d): DomainServiceRef => ({ ...named(d), operations: operations(d) })),
-    readModels: store.all('readModels').filter(owns).map((rm) => ({
+    useCases: (members?.useCases ?? []).map(useCase),
+    domainEvents: (members?.domainEvents ?? []).map(domainEvent),
+    applicationEvents: (members?.applicationEvents ?? []).map(named) as ApplicationEventRef[],
+    integrationEvents: (members?.integrationEvents ?? []).map(integrationEvent),
+    domainServices: (members?.domainServices ?? []).map((d): DomainServiceRef => ({ ...named(d), operations: operations(d) })),
+    readModels: (members?.readModels ?? []).map((rm) => ({
       id: rm.id,
       name: name(rm),
       aggregateId: str(rm.aggregateId),
       modelId: str(rm.modelId),
     })) as ReadModelRef[],
-    queryServices: store.all('queryServices').filter(owns).map((qs) => ({
+    queryServices: (members?.queryServices ?? []).map((qs) => ({
       id: qs.id,
       name: name(qs),
       operations: (Array.isArray(qs.operations) ? (qs.operations as Element[]) : [])
         .map((o) => ({ id: o.id, name: name(o), inputModelId: str(o.inputModelId), outputModelId: str(o.outputModelId),
           ...(Array.isArray(o.searchFields) ? { searchFields: o.searchFields as { field: string; weight?: 'HIGH' | 'MEDIUM' | 'LOW' }[] } : {}) })),
     })),
-    scheduledTriggers: store.all('scheduledTriggers').filter(owns).map((t) => ({
+    scheduledTriggers: (members?.scheduledTriggers ?? []).map((t) => ({
       id: t.id,
       name: name(t),
       cronExpression: str(t.cronExpression),

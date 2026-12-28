@@ -149,12 +149,12 @@ function viewmodelFields(store: ModelStore, page: Element): ModuxModel['pages'] 
     const key = String(config.fieldId);
     if (!configByKey.has(key)) configByKey.set(key, config);
   }
-  const order = [
-    ...configs.map((c) => String(c.fieldId)).filter((k) => byKey.has(k)),
-    ...[...byKey.keys()],
-  ].filter((key, index, all) => all.indexOf(key) === index);
+  // First configuration wins. Append unconfigured fields in model order.
+  const order = new Set<string>();
+  for (const key of configByKey.keys()) if (byKey.has(key)) order.add(key);
+  for (const key of byKey.keys()) order.add(key);
 
-  return order.map((key) => {
+  return Array.from(order, (key) => {
     const field = byKey.get(key)!;
     const config = configByKey.get(key);
     return {
