@@ -9,6 +9,12 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
 <#-- what names a row: its first text of its own, and only failing that the id of something else -->
 <#assign ownTexts = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))>
 <#assign firstStringField = ownTexts?filter(f -> !(rowLookups!{})[f.name]??)?first!(ownTexts?first!"")>
+<#-- a code or a number says little to whoever chooses: when there is a name too, both are shown -->
+<#assign nameWords = ["name", "nombre", "title", "titulo"]>
+<#assign nameField = "">
+<#if firstStringField?is_hash && !nameWords?seq_contains(firstStringField.name?lower_case)>
+    <#assign nameField = ownTexts?filter(f -> nameWords?seq_contains(f.name?lower_case) && !f.seenKey??)?first!"">
+</#if>
 <#-- the listing search matches any text column (a status, a name…), not just the first one -->
 <#assign searchFields = safeFields?filter(f -> f.type == "Wrapper" && (f.primitiveType == "string" || f.primitiveType == "email" || f.primitiveType == "url"))>
 <#function selectColumns fields>
@@ -98,7 +104,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     public String getLabel(String id) {
         return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>
 <#if firstStringField?is_hash>
-                .map(e -> e.get${firstStringField.name?cap_first}())
+                .map(e -> <#if nameField?is_hash>both(e.get${firstStringField.name?cap_first}(), e.get${nameField.name?cap_first}())<#else>e.get${firstStringField.name?cap_first}()</#if>)
 <#elseif namingFields?has_content>
                 .map(e -> String.valueOf(e.get${namingFields?first.name?cap_first}()))
 <#else>
@@ -106,6 +112,13 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
 </#if>
                 .orElse("Unknown");
     }
+<#if nameField?is_hash>
+
+    /** Its code and its name, as people tell one from another. */
+    private static String both(String code, String name) {
+        return code == null || code.isBlank() ? name : name == null || name.isBlank() ? code : code + " · " + name;
+    }
+</#if>
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
@@ -279,10 +292,17 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (namingFields?has_content)?then(namingFields?first.columnName, "id")))} AS varchar) FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
-                (rs, n) -> rs.getString(1), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
+                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (namingFields?has_content)?then(namingFields?first.columnName, "id")))} AS varchar)<#if nameField?is_hash>, ${jstr(nameField.columnName)}</#if> FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                (rs, n) -> <#if nameField?is_hash>both(rs.getString(1), rs.getString(2))<#else>rs.getString(1)</#if>, <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst().orElse("Unknown");
     }
+<#if nameField?is_hash>
+
+    /** Its code and its name, as people tell one from another. */
+    private static String both(String code, String name) {
+        return code == null || code.isBlank() ? name : name == null || name.isBlank() ? code : code + " · " + name;
+    }
+</#if>
 
     @Override
     public Optional<${aggregate.name}Dto> getById(String id) {
