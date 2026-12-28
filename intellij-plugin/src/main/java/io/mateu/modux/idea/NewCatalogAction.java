@@ -37,21 +37,10 @@ public final class NewCatalogAction extends AnAction {
             return;
         }
         try {
-            var open = tr("Open first view", "Abrir primera vista");
-            var later = tr("Later", "Más tarde");
-            var hasPom = dir.findChild("pom.xml") != null;
-            var options = hasPom ? new String[]{open, later}
-                    : new String[]{open, tr("Add pom.xml and open", "Añadir pom.xml y abrir"), later};
-            int choice = Messages.showDialog(project, hasPom
-                            ? tr("Open a blank view after creation?", "¿Abrir una vista en blanco al crear el modelo?")
-                            : tr("Add a Maven project to enable Check and Run, or open just the view.",
-                                 "Puedes añadir el proyecto Maven para comprobar y ejecutar o abrir solo la vista."),
-                    "Modux", options, 0, Messages.getQuestionIcon());
-            if (choice < 0) return;
-            boolean addPom = !hasPom && choice == 1;
-            var optionsDialog = new StarterDialog(project, dir.getName(), addPom,
+            var optionsDialog = new StarterDialog(project, dir.getName(), dir.findChild("pom.xml") == null,
                     canAddFormatter(dir.findChild(".mvn")));
             if (!optionsDialog.showAndGet()) return;
+            boolean addPom = optionsDialog.addPom();
             var name = optionsDialog.projectName();
             var slug = ModuxActionSupport.slug(name);
             var yaml = projectYaml(slug, name, optionsDialog.packageName());
@@ -72,7 +61,7 @@ public final class NewCatalogAction extends AnAction {
                     }
                 }
             });
-            if (choice == 0 || addPom) NewViewAction.create(project, dir, slug);
+            if (optionsDialog.openView()) NewViewAction.create(project, dir, slug);
         } catch (IOException e) {
             Messages.showErrorDialog(project, tr("Could not create the model. ", "No se pudo crear el modelo. ")
                     + e.getMessage(), "Modux");

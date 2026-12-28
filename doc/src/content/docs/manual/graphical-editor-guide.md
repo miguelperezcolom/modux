@@ -23,12 +23,12 @@ gesture emits a command that changes the model files, so everything is validated
 
 With the [IntelliJ plugin](/getting-started/installation/#the-intellij-plugin)
 installed, select an empty project folder and choose **New → Modux Model**.
-Choose **Open first view** to start
-drawing immediately. If the folder has no Maven project, **Add pom.xml and open**
-also sets up the Modux Maven plugin for Check and Run. Review the project name
-and Java package before creating `.modux/`. The project name determines the catalog ID
-and Maven artifact ID. For a new POM you can also edit the Maven group and enable
-Java formatting. This optional setting writes the JDK 21 compiler exports for
+One dialog asks for everything before any file is written. As it comes, it creates a
+model that can be checked and run, and opens a first view to start drawing.
+Review the project name and Java package. The project name determines the catalog ID
+and Maven artifact ID. If the folder has no Maven project, **Add a Maven project** sets up
+the Modux Maven plugin for Check and Run; there you can also edit the Maven group and enable
+Java formatting. Clear it, or **Open a first view**, to do without. This optional setting writes the JDK 21 compiler exports for
 Google Java Format to `.mvn/jvm.config`. Existing POM and JVM configuration files are preserved. Use JDK 21 and Maven with the matching plugin version available
 in your repositories or installed locally.
 

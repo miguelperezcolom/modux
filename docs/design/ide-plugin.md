@@ -570,7 +570,8 @@ abre es el YAML. Por orden de lo que ahorra a quien lo usa:
    en «Project Errors», con el nombre del elemento, y doble clic lo selecciona en una vista. Van todos bajo el fichero
    del proyecto porque la ventana no pinta lo que no tiene fichero, y porque el de un elemento suele llamarse
    `req-1798….yaml`. Una pestaña propia pide API interna de la plataforma. La lista es la de la última comprobación.
-4. **Crear un modelo con un solo diálogo**: hoy pregunta por la vista y después por el nombre.
+4. **Crear un modelo con un solo diálogo. Hecho el 2026-12-28** (`StarterDialog`): aceptarlo tal cual da un modelo que
+   se puede comprobar y ejecutar, con su primera vista abierta.
 
 **VS Code** después de 1 y 2, para llevar los dos la misma lista. El editor habla con el IDE por 18 operaciones
 (`EditorBridge.handle`, y ahora `ready`): la extensión atiende esas mismas, sin otro editor. Sin empezar.
