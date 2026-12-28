@@ -42,6 +42,11 @@ public final class ModuxFileEditor extends UserDataHolderBase implements FileEdi
         Disposer.register(this, bridge);
     }
 
+    /** Selects an element of the model and brings it into sight, as soon as the page can. */
+    void show(String elementId) {
+        bridge.show(elementId);
+    }
+
     /** The webview says its buffer is (un)saved: reflect it so the tab marks modified and Ctrl+S/close prompt. */
     private void setModified(boolean value) {
         if (value == modified) return;

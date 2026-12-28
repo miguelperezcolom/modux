@@ -1,4 +1,4 @@
-/** The IDE keeps Ctrl+C and Ctrl+V for a text field only if the editor says that one has the focus. */
+/** What the IDE and the page tell each other. The IDE keeps Ctrl+C and Ctrl+V for a text field only if the editor says that one has the focus. */
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Browsing } from './editor.js';
 
@@ -22,5 +22,11 @@ it('the IDE knows that a text field has the focus, also when it comes from somet
   await use.press('Shift+Tab'); await page.waitForTimeout(50); expect(await told()).toBe(true);
   await page.locator('select.newany').focus(); await page.keyboard.press('Shift');
   await expect.poll(told).toBe(false);
+  // Search Everywhere of the IDE asks for an element by its id
+  const row = page.locator('archi-shell .tree .row[data-id]', { hasText: 'Tool library' }).first(), id = (await row.getAttribute('data-id'))!;
+  await page.locator('select.newany').selectOption('workshops');
+  await expect.poll(() => row.getAttribute('class')).not.toContain('sel');
+  await page.evaluate((e) => (window as unknown as { __moduxShow(id: string): void }).__moduxShow(e), id);
+  await expect.poll(() => row.getAttribute('class')).toContain('sel');
   expect(editor.errors).toEqual([]);
 });
