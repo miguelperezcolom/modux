@@ -14,7 +14,8 @@ The first two are for projects with [permissions of their own](/manual/own-permi
 - **A field only some may see.** `permissions.fieldPermissions` on an aggregate: whoever reads the row without that
   permission does not get the value, on the screens or the REST API. Nothing changes until you ask for it.
 - **The generated `docker-compose.yml` can be read again.** With the catalogue or the workflow forms, the gateway's
-  variables ended up in the wrong place and Compose refused the file.
+  variables ended up in the wrong place and Compose refused the file. The gateway of a system without a shell also
+  gets its `Dockerfile`, which that file asked for.
 - **The editor** traces requirements, analyses and designs through their life cycle, says what is missing in large
   matrices, and stays quick with large catalogues.
 

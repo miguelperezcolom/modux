@@ -146,6 +146,7 @@ class LocalPermissionsGenerationTest {
         var gateway = new com.fasterxml.jackson.databind.ObjectMapper(new com.fasterxml.jackson.dataformat.yaml.YAMLFactory()).readTree(out.resolve("docker-compose.yml").toFile()).at("/services/gateway");
         assertThat(gateway.at("/environment/IDP_CATALOG_URL").asText()).isEqualTo("http://idp-catalog:8099");
         assertThat(gateway.at("/extra_hosts/0").asText()).contains("host-gateway");
+        assertThat(out.resolve("gateway/Dockerfile")).exists();
 
         var keys = "http://gateway:8088/.well-known/permissions/jwks.json";
         assertThat(Files.readString(out.resolve("orders/k8s/orders.yaml"))).contains("- name: MODUX_PERMISSIONS_JWKS\n              value: \"" + keys + "\"");
