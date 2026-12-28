@@ -53,6 +53,7 @@ There is **no root Maven aggregator POM**; each module is built separately.
 | `editor/` | `@modux/editor` — standalone Lit/TypeScript graphical model editor (Vite + Vitest). Bundled into the IntelliJ plugin and into the server's static `/modux-editor`. |
 | `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`. |
 | `intellij-plugin/` | IntelliJ plugin (Gradle) hosting the editor over the repo's model files. See `docs/design/ide-plugin.md`. |
+| `vscode-extension/` | VS Code extension (TypeScript) hosting the same editor. Its file rules mirror those of `intellij-plugin/`: change both. |
 | `figma-maven-plugin/` | Maven plugin generating Mateu views (Java/C#/Python) from Figma files. |
 | `sample/hla-booking/` | Hand-authored example spec (`model-driven-store.yaml` + JSON schema). Versioned. |
 | `sample/patterns/` | Hand-authored didactic pattern stores (BFF, ACL, CQRS, event-driven, saga, event sourcing, human process, integrations). Versioned; seeded to `~/.modux/examples` by `install.sh`. |

@@ -574,7 +574,15 @@ abre es el YAML. Por orden de lo que ahorra a quien lo usa:
    se puede comprobar y ejecutar, con su primera vista abierta.
 
 **VS Code** después de 1 y 2, para llevar los dos la misma lista. El editor habla con el IDE por 18 operaciones
-(`EditorBridge.handle`, y ahora `ready`): la extensión atiende esas mismas, sin otro editor. Sin empezar.
+(`EditorBridge.handle`, y ahora `ready`): la extensión (`vscode-extension/`) atiende esas mismas, sin otro editor. **Escrita el 2026-12-28, sin probar todavía
+dentro de VS Code**: su lógica tiene pruebas y su página se ha probado en Chrome (`editor/e2e/vscode.e2e.ts`).
+
+- `model.ts` y `session.ts` no conocen VS Code; siguen las reglas de `ModuxProject`, `ViewFiles`, `ModelElements` y
+  `ElementCode`. Son dos copias de esas reglas: si cambia una, hay que cambiar la otra.
+- Buscar es una orden propia («Modux: Find an Element»): la búsqueda de símbolos de VS Code solo sabe abrir un fichero.
+- Los avisos van en el YAML de su elemento, y no todos en el del proyecto como en IntelliJ.
+- Crear un modelo son tres preguntas seguidas: VS Code no tiene diálogos de varios campos.
+- Maven se lanza en una terminal, así que las direcciones del despliegue se leen allí.
 
 ## 8. Estado de la implementación
 
