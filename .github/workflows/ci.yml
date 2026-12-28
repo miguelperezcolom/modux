@@ -80,6 +80,9 @@ jobs:
       - name: Integration Hub control plane
         run: node --test integration-hub/*.test.mjs
 
+      - name: Check offline deployment and change evidence
+        run: python3 -B -m unittest discover -s scripts/tests
+
       - name: Check offline Baton usage attribution
         run: python3 -B -m unittest discover -s generated-quality/baton-usage
 
