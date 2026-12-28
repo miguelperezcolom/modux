@@ -20,6 +20,8 @@ import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Locale;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReviewProfile;
 
 /**
  * Generates the project's design document (HLA) from the loaded model — the human deliverable for
@@ -54,14 +56,25 @@ public class GenerateHlaUseCase {
         if (hlas.isEmpty()) return List.of();
         var elements = repository.allElements();
         var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
-        var document = new HlaDocument(new Traceability(elements, es, outcomes), ModelSnapshot.from(repository), es);
+        var trace = new Traceability(elements, es, outcomes);
+        var model = ModelSnapshot.from(repository);
+        var document = new HlaDocument(trace, model, es);
         var projectFolder = ViewDocument.projectFolder(repository.storePath());
         Files.createDirectories(folder);
         var written = new ArrayList<Path>();
         var names = new HashSet<String>();
         for (var hla : hlas) {
             var file = folder.resolve(GenerateFunctionalAnalysesUseCase.fileName(hla.name(), hla.id(), names));
-            written.add(Files.writeString(file, document.markdown(hla, new HlaScope(hla, elements, projectFolder), projectFolder, folder)));
+            var scope = new HlaScope(hla, elements, projectFolder);
+            written.add(Files.writeString(file, document.markdown(hla, scope, projectFolder, folder)));
+            var profiles = hla.reviewProfiles() == null || hla.reviewProfiles().isEmpty()
+                    ? List.of(ReviewProfile.TOGAF) : hla.reviewProfiles();
+            for (var profile : profiles.stream().distinct().toList()) {
+                var base = file.getFileName().toString().replaceFirst("\\.md$", "");
+                var target = folder.resolve(base + "." + profile.name().toLowerCase(Locale.ROOT) + ".html");
+                var review = new PrintReview(trace, model, es, hla, scope, projectFolder, new StringBuilder());
+                written.add(Files.writeString(target, review.render(profile)));
+            }
         }
         return written;
     }

@@ -117,6 +117,20 @@ export interface FunctionalAnalysisRef {
 }
 
 export interface HlaRef {
+  reviewProfiles?: string[];
+  acceptance?: string;
+  maintenance?: string;
+  retirement?: string;
+  revision?: string;
+  stakeholders?: string;
+  constraints?: string;
+  baseline?: string;
+  target?: string;
+  gaps?: string;
+  roadmap?: string;
+  risks?: string;
+  governance?: string;
+  runtimeNotes?: string;
   id: string;
   name: string;
   summary?: string;

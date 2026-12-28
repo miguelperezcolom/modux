@@ -22,6 +22,21 @@ public record HlaEntity(
         List<HlaViewEntity> views,
         /** The decisions behind it. */
         List<String> decisionIds,
+        /** Printable review documents. The default is the architecture review. */
+        List<ReviewProfile> reviewProfiles,
+        String acceptance,
+        String maintenance,
+        String retirement,
+        String revision,
+        String stakeholders,
+        String constraints,
+        String baseline,
+        String target,
+        String gaps,
+        String roadmap,
+        String risks,
+        String governance,
+        String runtimeNotes,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId
 ) implements Identifiable {
