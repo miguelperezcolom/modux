@@ -120,7 +120,7 @@ export class Evolve extends LitElement {
           throw Error(tr('Target changed. Copy your draft before discarding it.', 'El destino cambió. Copia el borrador antes de descartarlo.'));
         const plan = evolvePlan(this.store, this.target, this.intent);
         const field = this.field();
-        if (this.stale && field !== this.editing) throw Error('Target type changed.');
+        if (this.stale && field !== this.editing) throw Error(tr('Target type changed.', 'El tipo de elemento ha cambiado.'));
         this.entries = entries;
         this.editing = field;
         this.baseline = field ? this.original(field) : '';
@@ -196,7 +196,9 @@ export class Evolve extends LitElement {
         </details>
       </section>
       <section @input=${(e:Event) => {
-        this.draft[(e.target as HTMLInputElement).name] = value(e);
+        const key = (e.target as HTMLInputElement).name;
+        if (key === 'edit' && value(e) === this.baseline) delete this.draft.edit;
+        else this.draft[key] = value(e);
         this.preview = undefined;
         if (!this.stale) this.error = '';
       }}>
@@ -226,7 +228,14 @@ export class Evolve extends LitElement {
     const selected = this.entries.find(e => e.id === this.target);
     if (selected && !visible.includes(selected)) visible.unshift(selected);
     return html`<dialog aria-label="Evolve" @close=${() => { this.active = false; this.entries = []; this.revision = ''; this.reset(); }}
-      @keydown=${(e:KeyboardEvent) => e.stopPropagation()}
+      @keydown=${(e:KeyboardEvent) => {
+        e.stopPropagation();
+        // Chromium can force a second close request despite cancel.preventDefault().
+        if (e.key === 'Escape' && !e.isComposing) {
+          e.preventDefault();
+          this.requestClose();
+        }
+      }}
       @cancel=${(e:Event) => { e.preventDefault(); this.requestClose(); }}>
       <header><h2>Evolve</h2><button ?disabled=${this.busy} @click=${this.requestClose}>${tr('Close','Cerrar')}</button></header>
       <form @submit=${(e:Event) => e.preventDefault()}><fieldset ?disabled=${this.busy}>

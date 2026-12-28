@@ -78,6 +78,9 @@ it('analyzes a filtered requirement, invalidates a preview and stages a proposal
     expect(diff).toContain('Stale proposal');
     expect(diff).toContain('Lost response');
     await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await dialog.isVisible()).toBe(true);
+    expect(await field('edit').inputValue()).toBe('Stale proposal');
     await click('Keep editing');
     expect(await field('edit').inputValue()).toBe('Stale proposal');
     await click('Close');
