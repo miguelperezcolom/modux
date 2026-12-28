@@ -29,7 +29,7 @@ final class ElementCodeActions {
 
     private ElementCodeActions() {}
 
-    /** On a class: shows the element it comes from, in a view. */
+    /** On a class, or on the YAML of an element: shows the element in a view. */
     public static final class ShowElement extends AnAction {
 
         @Override
@@ -57,7 +57,7 @@ final class ElementCodeActions {
 
         private static List<ModelElements.Element> found(AnActionEvent event) {
             var file = event.getData(CommonDataKeys.VIRTUAL_FILE);
-            return !ElementCode.isSource(file) || DumbService.isDumb(event.getProject()) ? List.of() : ElementCode.elementsOf(event.getProject(), file);
+            return file == null || file.isDirectory() || DumbService.isDumb(event.getProject()) ? List.of() : ElementCode.elementsOf(event.getProject(), file);
         }
     }
 

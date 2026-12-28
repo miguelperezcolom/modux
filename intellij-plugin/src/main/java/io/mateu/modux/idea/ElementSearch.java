@@ -86,13 +86,18 @@ public final class ElementSearch implements ChooseByNameContributorEx {
 
     /** Opens the view and selects the element; without a view, or without a browser for it, its YAML. */
     static void show(Project project, ModelElements.Element element, boolean focus) {
+        show(project, element, element.id(), focus);
+    }
+
+    /** The same, for something inside the element: {@code id} is what is selected. */
+    static void show(Project project, ModelElements.Element element, String id, boolean focus) {
         var manager = FileEditorManager.getInstance(project);
         var view = ModelElements.viewOf(element, List.of(manager.getSelectedFiles().length > 0 ? manager.getSelectedFiles() : manager.getOpenFiles()));
         var target = view == null ? element.file() : view;
         for (var editor : manager.openFile(target, focus)) {
             if (!(editor instanceof ModuxFileEditor modux)) continue;
             manager.setSelectedEditor(target, ModuxFileEditorProvider.TYPE);
-            modux.show(element.id());
+            modux.show(id);
             return;
         }
         if (view != null) manager.openFile(element.file(), focus);

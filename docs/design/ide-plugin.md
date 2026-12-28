@@ -566,7 +566,10 @@ abre es el YAML. Por orden de lo que ahorra a quien lo usa:
    deduce de los nombres y las carpetas que pone el generador (`usecases/lendtool`, `aggregates/member`), sin escribir
    nada en el código; un hook se sitúa por la carpeta de lo que implementa. Si algún día no basta, el sitio para
    escribirla es el manifiesto (`.modux/generated-manifest.json`). Solo Java.
-3. **Los avisos de `modux:validate` en la ventana Problems**, con salto al elemento.
+3. **Los avisos de `modux:validate` en la ventana Problems. Hecho el 2026-12-28** (`ModelProblems`, `CheckModelAction`):
+   en «Project Errors», con el nombre del elemento, y doble clic lo selecciona en una vista. Van todos bajo el fichero
+   del proyecto porque la ventana no pinta lo que no tiene fichero, y porque el de un elemento suele llamarse
+   `req-1798….yaml`. Una pestaña propia pide API interna de la plataforma. La lista es la de la última comprobación.
 4. **Crear un modelo con un solo diálogo**: hoy pregunta por la vista y después por el nombre.
 
 **VS Code** después de 1 y 2, para llevar los dos la misma lista. El editor habla con el IDE por 18 operaciones
