@@ -191,7 +191,8 @@ python3 scripts/delivery-trace.py --changes "$changes" --max-age-seconds 900 --c
 
 The last command atomically replaces `changes/delivery-trace.json` with the current comparison.
 It exits unsuccessfully if the selected release is unknown, any bound target lacks a unique fresh
-match, or any linked rollout plan is incomplete. Omit `--check` to report without gating.
+match, or any linked rollout plan is incomplete. For a staged rollout, add `--environment TEST` to check only that environment while retaining
+the full report. An empty release or unbound environment fails the check. Omit `--check` to report without gating.
 On malformed input it leaves the previous report untouched. Always check the exit code and timestamps.
 Archive timestamped input and output artifacts in CI for a history of rollouts and rollbacks.
 A snapshot cannot establish when a deployment happened or who executed it.
@@ -214,7 +215,8 @@ change record to inspect the revision, reviewers and observations for each affec
 
 `approvedBy` records what the model says. To require GitHub review evidence as well, generate
 a fresh receipt with `scripts/review-receipts.py` from trusted PR and review exports for the
-exact reviewed head. Supply it to the same comparison job.
+exact reviewed head. A different squash or merge commit will not match. The check currently
+supports one pull request per release. Supply it to the same comparison job.
 
 ```sh
 python3 scripts/delivery-trace.py --changes "$changes" --check 2026.12 \

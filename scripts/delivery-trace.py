@@ -165,9 +165,10 @@ def trace(snapshot, releases, now, max_age, reviews=(), repository=None):
             "maxAgeSeconds": max_age, "entries": sorted(entries, key=lambda e: (pair(e), e["release"]))}
 
 
-def check(report, release, require_review):
-    targets = [row for row in report["entries"] if row["release"] == release]
-    require(targets, "Unknown release")
+def check(report, release, require_review, environment=None):
+    targets = [row for row in report["entries"] if row["release"] == release
+               and (environment is None or row["environment"] == environment)]
+    require(targets, "Unknown release or unbound environment")
     for row in targets:
         require(row["status"] == "OBSERVED", "Release not uniquely observed: " + row["status"])
         require(all(c["rolloutComplete"] for c in row["changes"]), "Incomplete rollout record")
@@ -184,10 +185,13 @@ def main():
     parser.add_argument("--review", type=Path, action="append", default=[])
     parser.add_argument("--repository", help="Expected owner/repo for review receipts")
     parser.add_argument("--check", metavar="RELEASE", help="Fail unless all bound targets match and rollout plans are complete")
+    parser.add_argument("--environment", help="Limit the check, not the report, to one bound environment")
     parser.add_argument("--require-review", action="store_true")
     args = parser.parse_args()
-    if args.require_review and not args.check or args.review and not args.repository:
-        parser.error("--require-review needs --check; --review needs --repository")
+    if (args.require_review or args.environment is not None) and args.check is None:
+        parser.error("--require-review and --environment need --check")
+    if args.review and not args.repository:
+        parser.error("--review needs --repository")
     root = args.changes
     try:
         # Do not silently skip an unreadable release directory.
@@ -209,8 +213,8 @@ def main():
             staged.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
             staged.replace(target)
         print(target)
-        if args.check:
-            check(report, args.check, args.require_review)
+        if args.check is not None:
+            check(report, args.check, args.require_review, args.environment)
     except (ValueError, KeyError, TypeError, OSError, OverflowError) as exc:
         print("Delivery trace:", exc, file=sys.stderr)
         return 1

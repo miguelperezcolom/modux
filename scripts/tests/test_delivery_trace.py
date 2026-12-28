@@ -66,6 +66,10 @@ class DeliveryTest(unittest.TestCase):
         doc["targets"].append(dict(doc["targets"][0], environment="TEST"))
         with self.assertRaisesRegex(ValueError, "UNKNOWN"):
             API["check"](self.report([doc]), "2026.12", False)
+        API["check"](self.report([doc]), "2026.12", False, "PROD")
+        for environment in ("", "QA", "TEST"):
+            with self.assertRaises(ValueError):
+                API["check"](self.report([doc]), "2026.12", False, environment)
         doc["targets"][0]["changes"][0]["rolloutComplete"] = False
         with self.assertRaisesRegex(ValueError, "Incomplete"):
             API["check"](self.report([doc]), "2026.12", False)
@@ -107,6 +111,9 @@ class DeliveryTest(unittest.TestCase):
                 "--observed-at", datetime.now(timezone.utc).isoformat()], input=pods)
             (root / "deployments.json").write_bytes(snapshot)
             self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
+            empty = subprocess.run(cmd[:-1] + [""], capture_output=True)
+            self.assertNotEqual(empty.returncode, 0)
+            self.assertIn(b"Unknown release", empty.stderr)
             report = root / "delivery-trace.json"
             original = report.read_bytes()
             self.assertEqual(json.loads(original)["entries"][0]["status"], "MIXED")
