@@ -145,27 +145,58 @@ jobs:
         working-directory: editor
         run: npm run e2e
 
+  # The IntelliJ plugin: tested, and packaged as it is released.
+  intellij:
+    name: IntelliJ plugin
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+          cache: npm
+          cache-dependency-path: editor/package-lock.json
+      - name: Editor dependencies
+        working-directory: editor
+        run: npm ci
+      # the committed gradle-wrapper.jar must match one of Gradle's published checksums before it runs
+      - uses: gradle/actions/wrapper-validation@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+      - name: Tests and both packages
+        working-directory: intellij-plugin
+        run: |
+          ./gradlew --no-daemon test buildPlugin
+          ./gradlew --no-daemon -PmodularJcef=true buildPlugin
+          python3 e2e/check-distributions.py "$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)"
+
   # The one check to require: green when the build passed, or when the pull request is docs-only
   # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, build]
+    needs: [changes, build, intellij]
     runs-on: ${{ vars.SELF_HOSTED == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && fromJSON('["self-hosted","hetzner"]') || 'ubuntu-latest' }}
     timeout-minutes: 5
     steps:
       - name: The build passed (or the pull request is docs-only)
         env:
           RESULT: ${{ needs.build.result }}
+          PLUGIN: ${{ needs.intellij.result }}
           FILTER: ${{ needs.changes.result }}
           CODE: ${{ needs.changes.outputs.code }}
         run: |
-          echo "build: $RESULT (filter: $FILTER, code changed: $CODE)"
-          [ "$RESULT" = success ] && exit 0
-          if [ "$RESULT" = skipped ] && [ "$FILTER" = success ] && [ "$CODE" = false ]; then
+          echo "build: $RESULT, IntelliJ plugin: $PLUGIN (filter: $FILTER, code changed: $CODE)"
+          [ "$RESULT" = success ] && [ "$PLUGIN" = success ] && exit 0
+          if [ "$RESULT" = skipped ] && [ "$PLUGIN" = skipped ] && [ "$FILTER" = success ] && [ "$CODE" = false ]; then
             echo "skipped: docs-only pull request"; exit 0
           fi
-          echo "::error::build failed, was cancelled or was skipped unexpectedly ($RESULT)"; exit 1
+          echo "::error::build failed, was cancelled or was skipped unexpectedly ($RESULT, IntelliJ plugin $PLUGIN)"; exit 1
 
   # The report of the last green build, in the branch `test-report`: GitHub shows its README.md, and the
   # badges of the main README are its images. One commit, replaced each time.

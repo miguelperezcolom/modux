@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.5"
+version = "0.8.6"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -28,6 +28,7 @@ dependencies {
         val local = providers.gradleProperty("moduxIdeaLocalPath").orNull
         if (!local.isNullOrBlank()) local(local) else intellijIdeaCommunity("2025.2")
         testFramework(TestFrameworkType.Platform)
+        pluginVerifier()
     }
     testImplementation("junit:junit:4.13.2")
 }
@@ -62,10 +63,14 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
-            <h4>0.8.5</h4>
+            <h4>0.8.6</h4>
             <ul>
-              <li>A field can ask for a permission of its own (fieldPermissions).</li>
-              <li>The editor traces requirements, analyses and designs, and finds coverage gaps in large matrices.</li>
+                <li>Search Everywhere (double Shift) finds the elements of the model by name.</li>
+                <li>Go from an element to its generated classes, and from a class to its element.</li>
+                <li>What <code>modux:validate</code> finds is listed in the Problems window.</li>
+                <li>A new model is a single dialog, and comes ready to check and run.</li>
+                <li>Copy and paste work in the text fields of the editor's panels.</li>
+                <li>Domain stories, workshops as a timeline, and systems drawn from the outside in.</li>
             </ul>
             <h4>0.8.4</h4>
             <ul>
@@ -177,8 +182,15 @@ intellijPlatform {
      */
     pluginVerification {
         ides {
-            create(IntelliJPlatformType.IntellijIdeaCommunity, "2025.1")
-            create(IntelliJPlatformType.IntellijIdeaCommunity, "2025.2")
+            // An installed IDE instead, without downloading any: -PmoduxVerifyIde=/path/to/the/IDE,
+            // with -PmodularJcef=true when it is 2026.2 or later.
+            val installed = providers.gradleProperty("moduxVerifyIde").orNull
+            if (installed != null) {
+                local(installed)
+            } else {
+                create(IntelliJPlatformType.IntellijIdeaCommunity, "2025.1")
+                create(IntelliJPlatformType.IntellijIdeaCommunity, "2025.2")
+            }
         }
     }
 }
@@ -255,6 +267,10 @@ if (modularJcef) {
 
 tasks.processResources {
     dependsOn(editorBundle)
+    // The POM of a new model asks for the Maven plugin of this same version.
+    val pluginVersion = project.version.toString()
+    inputs.property("pluginVersion", pluginVersion)
+    filesMatching("modux-plugin-version.txt") { filter { it.replace("@version@", pluginVersion) } }
 }
 
 /**

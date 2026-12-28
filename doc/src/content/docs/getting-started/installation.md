@@ -29,7 +29,7 @@ version you want:
 ```bash
 git clone https://github.com/miguelperezcolom/modux.git
 cd modux
-git checkout v0.8.5          # or stay on main for the latest
+git checkout v0.8.6          # or stay on main for the latest
 mvn -f model-driven-generator/pom.xml install -DskipTests
 mvn -f plugin/pom.xml install
 ```
@@ -41,7 +41,7 @@ Then declare it in the `pom.xml` of the project that holds the model — see the
 <plugin>
   <groupId>io.mateu.modux</groupId>
   <artifactId>modux-maven-plugin</artifactId>
-  <version>0.8.5</version>
+  <version>0.8.6</version>
 </plugin>
 ```
 
