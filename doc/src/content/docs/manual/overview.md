@@ -3,6 +3,8 @@ title: User Manual Overview
 description: Overview of the Modux domain model and how to use the generator
 ---
 
+Use [Modux as an iPaaS](/manual/ipaas/) to connect services, legacy systems and long-running business processes.
+
 ## The Modux domain model
 
 Modux organises your system as a hierarchy of concepts:

@@ -3,6 +3,8 @@ title: Integration Hub
 description: Monitor integration attempts, assign incidents and operate an approved retry.
 ---
 
+For the complete route, see [Using Modux as an iPaaS](/manual/ipaas/) and [integration observability](/manual/ipaas-observability/).
+
 Integration Hub is an operations service that runs on SQLite for a single instance or [PostgreSQL for multiple replicas](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/postgres/README.md). Generated integrations can run while the Hub is offline. The Hub stores delivery metadata. Business payloads stay at the connector.
 
 ## Walk through an incident
