@@ -1,0 +1,24 @@
+{
+  "schema": "modux.itil/v1",
+  "changes": [
+    {
+      "changeId": "CHG-24",
+      "record": "CHG-1.yaml",
+      "release": "r1",
+      "revision": "0123456789abcdef0123456789abcdef01234567",
+      "serviceId": "sales",
+      "environment": "PROD",
+      "version": "1.3",
+      "type": "NORMAL",
+      "risk": "HIGH",
+      "authorization": {
+        "decision": "APPROVED",
+        "by": "operator",
+        "at": "2026-12-01T10:00:00Z",
+        "reference": "CAB-13"
+      },
+      "activation": "PLANNED",
+      "incidents": []
+    }
+  ]
+}

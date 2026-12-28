@@ -142,3 +142,4 @@ lift: the messages already in the topic would be unreadable. Publish a new event
 ## See also
 
 - [System Evolution](/manual/system-evolution/): migrations, API versions and event versions
+- [ITIL change control](/manual/itil-change-control/) for environment decisions, activation, incidents and rollback.
