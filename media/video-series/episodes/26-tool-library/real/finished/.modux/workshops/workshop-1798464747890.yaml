@@ -1,0 +1,45 @@
+id: workshop-1798464747890
+name: Lending a tool
+projectId: tool-library
+notes:
+  - id: nmy7bh4tw
+    kind: ACTOR
+    text: Manager
+    elementId: role-manager
+  - id: nmy7bh4tx
+    kind: COMMAND
+    text: Lend tool
+    together: true
+    elementId: uc-lend-tool
+  - id: nmy7bh4ty
+    kind: AGGREGATE
+    text: Tool
+    together: true
+    elementId: agg-tool
+  - id: nmy7bh4tz
+    kind: AGGREGATE
+    text: Loan
+    elementId: agg-loan
+  - id: nmy7bh4u0
+    kind: AGGREGATE
+    text: Member
+    together: true
+    elementId: agg-member
+  - id: nmy7bh4u1
+    kind: HOTSPOT
+    text: Can a loan be extended? How many times?
+    together: true
+    elementId: adr-can-a-loan-be-extended-how-many-times
+  - id: nmy7bh4u2
+    kind: COMMAND
+    text: Return tool
+    elementId: uc-return-tool
+  - id: nmy7bh4u3
+    kind: COMMAND
+    text: Repair tool
+    elementId: uc-repair-tool
+  - id: nmy7bh4u4
+    kind: COMMAND
+    text: Retire tool
+    together: true
+    elementId: uc-retire-tool

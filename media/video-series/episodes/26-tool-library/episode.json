@@ -1,0 +1,165 @@
+{
+ "number": 26,
+ "slug": "tool-library",
+ "languages": [
+  "en"
+ ],
+ "series": "modux in N minutes",
+ "title": {
+  "en": "A tool library: from one page of text to a running system"
+ },
+ "thumbnail": {
+  "scene": "use",
+  "at": 10
+ },
+ "scenes": [
+  {
+   "id": "open",
+   "kind": "title",
+   "min": 3.6,
+   "title": "A tool library",
+   "subtitle": "From one page of text to a running system."
+  },
+  {
+   "id": "asked",
+   "kind": "statement",
+   "lines": [
+    "A shared workshop lends its tools",
+    "and writes it on a <span class=\"accent\">blackboard</span>."
+   ],
+   "lead": "Things get lost. They have told us, in one page, how it should work.",
+   "narration": {
+    "en": "A shared workshop lends its tools, and writes it on a blackboard. Things get lost. They have told us, in one page, how it should work."
+   }
+  },
+  {
+   "id": "analysis",
+   "kind": "live",
+   "script": "live/analysis.mjs",
+   "narration": {
+    "en": "This is what they ask for, in IntelliJ. We copy it, and paste it into a functional analysis. Nine requirements, each one with its code."
+   }
+  },
+  {
+   "id": "workshop",
+   "kind": "live",
+   "script": "live/workshop.mjs",
+   "narration": {
+    "en": "Then, what happens. A tool is lent. It comes back. It is repaired, or retired. We write it as notes on a timeline, with a question that nobody has answered: can a loan be extended?"
+   }
+  },
+  {
+   "id": "convert",
+   "kind": "live",
+   "script": "live/convert.mjs",
+   "narration": {
+    "en": "The notes become the model: an actor, the use cases, and what they work with. And the question becomes a decision, still to be taken."
+   }
+  },
+  {
+   "id": "story",
+   "kind": "live",
+   "script": "live/story.mjs",
+   "narration": {
+    "en": "We also tell it as a story, to check that we understood. A member asks for a tool. The manager lends it. That is a use case that we already have, so we choose it, and nothing is repeated."
+   }
+  },
+  {
+   "id": "design",
+   "kind": "live",
+   "script": "live/design.mjs",
+   "narration": {
+    "en": "Now we draw it, from the outside in. The system, the manager who uses it, a context inside, and the service that runs it."
+   }
+  },
+  {
+   "id": "rule",
+   "kind": "live",
+   "script": "live/rule.mjs",
+   "narration": {
+    "en": "Some time later, the fields and the screens are in. One rule is missing: no more than three tools at once. We write the condition, and what to answer when it is broken."
+   }
+  },
+  {
+   "id": "validate",
+   "kind": "live",
+   "script": "live/validate.mjs",
+   "narration": {
+    "en": "The check finds no errors. The warnings are fair: we have not said yet what resolves each requirement."
+   }
+  },
+  {
+   "id": "generate",
+   "kind": "live",
+   "script": "live/generate.mjs",
+   "narration": {
+    "en": "One command writes the system."
+   }
+  },
+  {
+   "id": "code",
+   "kind": "live",
+   "script": "live/code.mjs",
+   "narration": {
+    "en": "This is our rule, in plain Java, inside the member. It is checked every time that the member changes."
+   }
+  },
+  {
+   "id": "tests",
+   "kind": "live",
+   "script": "live/tests.mjs",
+   "narration": {
+    "en": "And this is its test. It breaks that rule, and only that one, and checks the answer."
+   }
+  },
+  {
+   "id": "run-tests",
+   "kind": "live",
+   "script": "live/run-tests.mjs",
+   "narration": {
+    "en": "We run them all, and they pass."
+   }
+  },
+  {
+   "id": "use",
+   "kind": "live",
+   "script": "live/use.mjs",
+   "faster": 1.45,
+   "scale": 1.5,
+   "narration": {
+    "en": "And here it is, running in Docker. The manager lends the drill to Luis, for seven days. Then to Marta: no, it is already lent. Luis has three tools, and wants one more: no again. And each time, it says why."
+   }
+  },
+  {
+   "id": "back",
+   "kind": "live",
+   "script": "live/back.mjs",
+   "scale": 1.5,
+   "narration": {
+    "en": "The drill comes back, with its cable cut. Now it is broken, and nobody can take it until it is repaired."
+   }
+  },
+  {
+   "id": "mine",
+   "kind": "live",
+   "script": "live/mine.mjs",
+   "scale": 1.5,
+   "narration": {
+    "en": "And this is what Marta sees when she signs in: her own loan, and nobody else's."
+   }
+  },
+  {
+   "id": "close",
+   "kind": "close",
+   "title": "One page of text. A running system. No code by hand.",
+   "min": 6,
+   "lines": [
+    "Next: the classes of a gym.",
+    "modux.mateu.io"
+   ],
+   "narration": {
+    "en": "One page of text, a running system that keeps its rules, and no code written by hand. Next: the classes of a gym."
+   }
+  }
+ ]
+}

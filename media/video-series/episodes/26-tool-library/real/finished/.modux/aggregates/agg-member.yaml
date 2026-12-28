@@ -1,0 +1,41 @@
+id: agg-member
+name: Member
+modelId: model-member
+editable: true
+operations:
+  - id: operation-1798464751540
+    name: takeTool
+    type: CUSTOM
+    steps:
+      - id: operation-step-1798464751606
+        name: The member is not up to date with the payments
+        type: CheckPrecondition
+        condition: upToDate
+      - id: operation-step-1798464751772
+        name: first
+        type: If
+        condition: toolsOut is empty
+        else:
+          - id: operation-step-1798464751857
+            name: set toolsOut
+            type: SetField
+            fieldName: toolsOut
+            value: toolsOut + 1
+        then:
+          - id: operation-step-1798464751956
+            name: set toolsOut
+            type: SetField
+            fieldName: toolsOut
+            value: "1"
+  - id: operation-1798464752073
+    name: giveBack
+    type: CUSTOM
+    steps:
+      - id: operation-step-1798464752174
+        name: set toolsOut
+        type: SetField
+        fieldName: toolsOut
+        value: toolsOut - 1
+uniqueKeys:
+  - - number
+  - - username

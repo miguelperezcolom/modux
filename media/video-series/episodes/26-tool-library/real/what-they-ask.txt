@@ -1,0 +1,18 @@
+TOOL LIBRARY
+
+A shared workshop lends tools to its members.
+It is written on a blackboard, and things get lost.
+
+Open question: can a loan be extended? How many times?
+
+What it has to do
+
+RF-01. The manager adds and changes tools, categories and members
+RF-02. The manager lends a tool to a member, for 7 days
+RF-03. Only what is available is lent, and only to members up to date with the payments
+RF-04. A member cannot have more than 3 tools at once
+RF-05. The manager writes down the return; if it comes back broken, it stays broken with a note
+RF-06. A broken tool is repaired or retired; what is retired is never lent again
+RF-07. Each member sees their loans, and not those of the others
+RNF-01. One has to sign in to enter
+RNF-02. When something is refused, the message says why in words the manager understands

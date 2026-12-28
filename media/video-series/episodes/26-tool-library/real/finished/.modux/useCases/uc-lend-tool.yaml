@@ -1,0 +1,41 @@
+id: uc-lend-tool
+name: LendTool
+title: Lend tool
+exposedAsUi: true
+steps:
+  - id: use-case-step-1798464761937
+    name: read tool
+    type: ReadAggregate
+    aggregateId: agg-tool
+  - id: use-case-step-1798464762057
+    name: read member
+    type: ReadAggregate
+    aggregateId: agg-member
+  - id: use-case-step-1798464762153
+    name: o-lend
+    type: CallAggregateOperation
+    aggregateId: agg-tool
+    operationId: operation-1798464753573
+  - id: use-case-step-1798464762252
+    name: o-take
+    type: CallAggregateOperation
+    aggregateId: agg-member
+    operationId: operation-1798464751540
+  - id: use-case-step-1798464762335
+    name: o-born
+    type: CallAggregateOperation
+    aggregateId: agg-loan
+    operationId: operation-1798464750750
+  - id: use-case-step-1798464762439
+    name: save tool
+    type: SaveAggregate
+    aggregateId: agg-tool
+  - id: use-case-step-1798464762553
+    name: save member
+    type: SaveAggregate
+    aggregateId: agg-member
+  - id: use-case-step-1798464762669
+    name: save loan
+    type: SaveAggregate
+    aggregateId: agg-loan
+inputModelId: model-1798464756746

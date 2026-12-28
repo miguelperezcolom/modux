@@ -1,0 +1,45 @@
+id: uc-return-tool
+name: ReturnTool
+title: Return tool
+exposedAsUi: true
+steps:
+  - id: use-case-step-1798464763701
+    name: read loan
+    type: ReadAggregate
+    aggregateId: agg-loan
+  - id: use-case-step-1798464763784
+    name: read tool
+    type: ReadAggregate
+    aggregateId: agg-tool
+  - id: use-case-step-1798464763868
+    name: read member
+    type: ReadAggregate
+    aggregateId: agg-member
+  - id: use-case-step-1798464763968
+    name: o-close
+    type: CallAggregateOperation
+    aggregateId: agg-loan
+    operationId: operation-1798464751225
+  - id: use-case-step-1798464764068
+    name: o-back
+    type: CallAggregateOperation
+    aggregateId: agg-tool
+    operationId: operation-1798464753745
+  - id: use-case-step-1798464764168
+    name: o-give
+    type: CallAggregateOperation
+    aggregateId: agg-member
+    operationId: operation-1798464752073
+  - id: use-case-step-1798464764268
+    name: save loan
+    type: SaveAggregate
+    aggregateId: agg-loan
+  - id: use-case-step-1798464764368
+    name: save tool
+    type: SaveAggregate
+    aggregateId: agg-tool
+  - id: use-case-step-1798464764468
+    name: save member
+    type: SaveAggregate
+    aggregateId: agg-member
+inputModelId: model-1798464759618

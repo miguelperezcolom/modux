@@ -1,0 +1,34 @@
+viewId: inside
+name: Inside
+memberIds:
+  - agg-tool
+  - agg-loan
+  - agg-member
+  - uc-lend-tool
+  - uc-return-tool
+  - uc-repair-tool
+  - uc-retire-tool
+geometry:
+  nodes:
+    agg-tool:
+      x: 330
+      y: 60
+    agg-loan:
+      x: 330
+      y: 220
+    agg-member:
+      x: 330
+      y: 380
+    uc-lend-tool:
+      x: 60
+      y: 120
+    uc-return-tool:
+      x: 60
+      y: 300
+    uc-repair-tool:
+      x: 600
+      y: 30
+    uc-retire-tool:
+      x: 600
+      y: 130
+  edges: {}

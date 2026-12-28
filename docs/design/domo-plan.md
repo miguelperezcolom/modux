@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** grabar el escalón 3 del ensayo (8b) en IntelliJ, y lo apuntado en él. Luego, la pieza 9.
+> **Siguiente paso:** más integración con el IDE ([nota](ide-plugin.md), §7.1), si Miguel lo confirma, y la pieza 9.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -93,14 +93,16 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
     generaba (una guarda que pregunta por lo que recibe la operación); los requisitos no se podían pegar como lista ni
     guardaban aparte su código; una frase de la historia creaba un caso de uso repetido; un campo no podía referirse a
     una tabla de códigos; y al devolver se elegía entre «luis, luis, luis».
-    El rechazo por estado decía «Cannot lend in state LENT» y ahora «Cannot lend: the tool is lent» (RNF-02).
-    Apuntado, sin hacer: la devolución ofrece también los préstamos ya devueltos; el listado dice «Tool id» y no «Tool»; el socio
+    Rodando el vídeo se arregló que se eligiera entre «T1» y «T2» en «Tool id» (ahora, «T1 · Drill» en «Tool»), y que
+    copiar y pegar no llegara a los campos dentro de IntelliJ. El rechazo por estado decía «Cannot lend in state LENT» y ahora «Cannot lend: the tool is lent» (RNF-02).
+    Apuntado, sin hacer: la devolución ofrece también los préstamos ya devueltos; el socio
     ve el menú de socios y el botón «New» si el modelo no dice quién puede, y nadie avisa. Las reglas, las operaciones y
     los pasos se escriben casi todos en «Todos los campos»: es donde más se nota que falta un camino guiado.
   - **Vídeos (lo pidió Miguel el 2026-12-26).** Cada escalón se cuenta por niveles C4, de fuera adentro: contexto,
     contenedores y lo de dentro. Después de generar se enseñan el código y los tests, y se pasan. El hola mundo tiene
     dos versiones: la corta va directa al modelo; la larga llega al mismo sistema empezando por el storytelling y el
-    eventstorming, y espera a las piezas 7 y 8.
+    eventstorming, y espera a las piezas 7 y 8. El del escalón 3 es el episodio 26, rodado entero en IntelliJ y en el
+    sistema desplegado (sin subir). El 21 está por regrabar en IntelliJ.
 
 ## Fase 3. Explicar el sistema
 

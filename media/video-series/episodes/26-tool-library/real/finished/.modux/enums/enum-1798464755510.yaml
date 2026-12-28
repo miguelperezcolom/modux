@@ -1,0 +1,12 @@
+id: enum-1798464755510
+name: ToolStatus
+projectId: tool-library
+values:
+  - id: AVAILABLE
+    name: AVAILABLE
+  - id: LENT
+    name: LENT
+  - id: BROKEN
+    name: BROKEN
+  - id: RETIRED
+    name: RETIRED

@@ -1,0 +1,5 @@
+id: req-1798464747837
+name: When something is refused, the message says why in words the manager understands
+projectId: tool-library
+code: RNF-02
+kind: NON_FUNCTIONAL

@@ -63,6 +63,26 @@ harness page: `cd editor && npx vite --port 5299`.
   `lib/narrate.py` `SAY_AS` respells them for the voice only (the subtitles keep the real spelling).
   Opt-in is said opt-in; nothing unreleased is shown as available; no customer names.
 
+### In IntelliJ
+
+The scenes that happen in the IDE are filmed in a real IntelliJ with the plugin, on the virtual screen of a
+container (Docker; a Linux IDE unpacked in `intellij-plugin/build/ide-linux/idea`, or `IDE=…`):
+
+```bash
+MAVEN=<Maven 3.9 home> M2=<Maven repository with modux in it> ide/run.sh build/20-ide hello   # build/20-ide/hello: a pom.xml
+node ide/stage.mjs                                       # once it is up: closes what it says the first time
+node ide/rehearse.mjs episodes/20-hello-world scene,scene   # does them without the camera; a picture of the end of each
+node ide/film.mjs episodes/20-hello-world                # real mouse and keyboard, each scene cut to its narration
+node lib/episode.mjs episodes/20-hello-world --assemble
+docker rm -f modux-ide-film
+```
+
+The shots are in the episode's `ide.mjs`; `ide/hand.mjs` is the mouse, the keyboard and the camera. The editor's
+page is only asked where things are. The menus of the IDE are clicked by position (1920×1080, scale 1.25).
+
+Film with the machine quiet: a build beside it and the page stops answering in time. The scenes go in order, each from
+where the one before ended. `M2_TAILS="dir dir"` gives more Maven repositories to read from.
+
 ### Live shots
 
 A live module gets `{ film, hand, page }`:

@@ -1,0 +1,7 @@
+id: tool-library
+name: Tool library
+packageName: com.example.tools
+outputPath: system
+serviceIds:
+  - deployment-1798464750095
+dbMigrationTool: Flyway

@@ -1,0 +1,19 @@
+id: model-1798464759618
+name: ReturnInput
+projectId: tool-library
+fields:
+  - id: model-field-1798464759670
+    name: loanId
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464759770
+        type: NotEmpty
+  - id: model-field-1798464759819
+    name: broken
+    type: bool
+    basicType: true
+  - id: model-field-1798464759919
+    name: note
+    type: string
+    basicType: true

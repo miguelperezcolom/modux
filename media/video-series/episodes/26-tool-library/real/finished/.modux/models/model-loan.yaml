@@ -1,0 +1,35 @@
+id: model-loan
+name: Loan
+fields:
+  - id: model-field-1798464757223
+    name: toolId
+    type: string
+    basicType: true
+  - id: model-field-1798464757321
+    name: memberId
+    type: string
+    basicType: true
+  - id: model-field-1798464757420
+    name: username
+    type: string
+    basicType: true
+    readOnly: true
+  - id: model-field-1798464757588
+    name: lentOn
+    type: date
+    basicType: true
+    readOnly: true
+  - id: model-field-1798464757753
+    name: dueOn
+    type: date
+    basicType: true
+    readOnly: true
+  - id: model-field-1798464757903
+    name: returnedOn
+    type: date
+    basicType: true
+    readOnly: true
+  - id: model-field-1798464758104
+    name: status
+    readOnly: true
+    enumId: enum-1798464754887
