@@ -1,0 +1,39 @@
+id: agg-loan
+name: Loan
+modelId: model-loan
+lifecycle:
+  initialState: OPEN
+  stateField: status
+  states:
+    - OPEN
+    - RETURNED
+  transitions:
+    - id: lifecycle-transition-1798464750559
+      fromState: OPEN
+      toState: RETURNED
+      operationId: operation-1798464751225
+operations:
+  - id: operation-1798464750750
+    name: open
+    type: CREATE
+    steps:
+      - id: operation-step-1798464750861
+        name: set lentOn
+        type: SetField
+        fieldName: lentOn
+        value: today
+      - id: operation-step-1798464751043
+        name: set dueOn
+        type: SetField
+        fieldName: dueOn
+        value: today + 7
+    inputModelId: model-1798464756365
+  - id: operation-1798464751225
+    name: close
+    type: CUSTOM
+    steps:
+      - id: operation-step-1798464751309
+        name: set returnedOn
+        type: SetField
+        fieldName: returnedOn
+        value: today

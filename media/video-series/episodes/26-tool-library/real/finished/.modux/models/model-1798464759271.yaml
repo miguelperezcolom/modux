@@ -1,0 +1,12 @@
+id: model-1798464759271
+name: NoteInput
+projectId: tool-library
+fields:
+  - id: model-field-1798464759390
+    name: broken
+    type: bool
+    basicType: true
+  - id: model-field-1798464759537
+    name: note
+    type: string
+    basicType: true

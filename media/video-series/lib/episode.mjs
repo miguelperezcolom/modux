@@ -15,7 +15,7 @@
 //   modux-<nn>-<slug>-en.mp4 / -es.mp4   1920x1080, 30 fps, H.264, voice only
 //   modux-<nn>-<slug>-en.srt / -es.srt   subtitles (each track times its own language's voice)
 //   thumbnail.jpg
-import { readFileSync, writeFileSync, existsSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, existsSync, mkdirSync, renameSync, unlinkSync } from 'node:fs';
 import { resolve, dirname, basename, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -87,7 +87,13 @@ async function renderScene(scene, seconds, still) {
     await film.padTo(Math.max(seconds, film.seconds));
     const s = await film.end();
     await shot.context.close();
-    return s;
+    // "faster": how much quicker it may be shown so that it does not go on in silence after the voice
+    const speed = Math.min(scene.faster ?? 1, s / seconds);
+    if (speed <= 1.01) return s;
+    const slow = out.replace(/\.mp4$/, '-slow.mp4'); renameSync(out, slow);
+    execFileSync('ffmpeg', ['-y', '-loglevel', 'error', '-i', slow, '-vf', `setpts=PTS/${speed},fps=${FPS}`, '-c:v', 'libx264', '-preset', 'medium', '-crf', '14', '-pix_fmt', 'yuv420p', '-profile:v', 'high', out]);
+    unlinkSync(slow);
+    return s / speed;
   }
   const shot = await open({ init: { fn: (d) => { window.SCENE = d; }, arg: { ...data(scene), logo, series: ep.series ?? 'modux in N minutes', number: ep.number } } });
   await shot.page.goto(pathToFileURL(resolve(here, 'scenes/scene.html')).href);

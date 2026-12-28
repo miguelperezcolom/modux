@@ -1,0 +1,11 @@
+id: model-1798464760758
+name: ToolInput
+projectId: tool-library
+fields:
+  - id: model-field-1798464760821
+    name: toolId
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464760919
+        type: NotEmpty

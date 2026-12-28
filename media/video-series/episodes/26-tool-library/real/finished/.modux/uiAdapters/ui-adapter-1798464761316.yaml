@@ -1,0 +1,24 @@
+id: ui-adapter-1798464761316
+name: Tools
+projectId: tool-library
+title: Tool library
+appType: APP
+menuItems:
+  - id: ui-menu-item-1798464761401
+    label: Tools
+    aggregateId: agg-tool
+  - id: ui-menu-item-1798464761469
+    label: Members
+    aggregateId: agg-member
+  - id: ui-menu-item-1798464761538
+    label: Loans
+    aggregateId: agg-loan
+  - id: ui-menu-item-1798464761618
+    label: Categories
+    aggregateId: code-table-1798464754821
+  - id: ui-menu-item-1798464761686
+    label: Lend
+    useCaseId: uc-lend-tool
+  - id: ui-menu-item-1798464761768
+    label: Return
+    useCaseId: uc-return-tool

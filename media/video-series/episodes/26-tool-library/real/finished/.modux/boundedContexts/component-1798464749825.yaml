@@ -1,0 +1,20 @@
+id: component-1798464749825
+name: Lending
+subdomainType: GENERIC
+parentSystemId: system-1798464749327
+accessPolicies:
+  - id: access-policy-1798464754710
+    name: OwnLoans
+    expression: resource.username == subject.username or subject.hasRole('Manager')
+    appliesToId: agg-loan
+aggregateIds:
+  - agg-tool
+  - agg-member
+  - agg-loan
+uiAdapterIds:
+  - ui-adapter-1798464761316
+useCaseIds:
+  - uc-lend-tool
+  - uc-return-tool
+  - uc-repair-tool
+  - uc-retire-tool

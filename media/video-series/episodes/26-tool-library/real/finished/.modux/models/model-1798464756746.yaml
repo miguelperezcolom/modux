@@ -1,0 +1,18 @@
+id: model-1798464756746
+name: LendInput
+projectId: tool-library
+fields:
+  - id: model-field-1798464756805
+    name: toolId
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464756903
+        type: NotEmpty
+  - id: model-field-1798464756970
+    name: memberId
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464757072
+        type: NotEmpty

@@ -1,0 +1,5 @@
+id: deployment-1798464750095
+name: Lending
+moduleIds:
+  - component-1798464749825-main
+port: 8080

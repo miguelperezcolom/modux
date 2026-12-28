@@ -1,0 +1,16 @@
+id: model-1798464756365
+name: LoanBorn
+projectId: tool-library
+fields:
+  - id: model-field-1798464756422
+    name: toolId
+    type: string
+    basicType: true
+  - id: model-field-1798464756538
+    name: memberId
+    type: string
+    basicType: true
+  - id: model-field-1798464756638
+    name: username
+    type: string
+    basicType: true

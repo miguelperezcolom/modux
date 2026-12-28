@@ -1,0 +1,31 @@
+id: model-tool
+name: Tool
+fields:
+  - id: model-field-1798464760102
+    name: code
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464760203
+        type: NotEmpty
+  - id: model-field-1798464760269
+    name: name
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464760369
+        type: NotEmpty
+  - id: model-field-1798464760418
+    name: category
+    type: string
+    basicType: true
+    referenceAggregateId: code-table-1798464754821
+  - id: model-field-1798464760519
+    name: status
+    readOnly: true
+    enumId: enum-1798464755510
+  - id: model-field-1798464760619
+    name: note
+    type: string
+    basicType: true
+    readOnly: true

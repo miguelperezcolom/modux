@@ -1,0 +1,58 @@
+id: agg-tool
+name: Tool
+modelId: model-tool
+editable: true
+lifecycle:
+  editableStates:
+    - AVAILABLE
+    - BROKEN
+  initialState: AVAILABLE
+  stateField: status
+  states:
+    - AVAILABLE
+    - LENT
+    - BROKEN
+    - RETIRED
+  transitions:
+    - id: lifecycle-transition-1798464752616
+      fromState: AVAILABLE
+      toState: LENT
+      operationId: operation-1798464753573
+    - id: lifecycle-transition-1798464752730
+      fromState: LENT
+      guard: input.broken
+      toState: BROKEN
+      operationId: operation-1798464753745
+    - id: lifecycle-transition-1798464752891
+      fromState: LENT
+      toState: AVAILABLE
+      operationId: operation-1798464753745
+    - id: lifecycle-transition-1798464753247
+      fromState: BROKEN
+      toState: AVAILABLE
+      operationId: operation-1798464754143
+    - id: lifecycle-transition-1798464753420
+      fromState: BROKEN
+      toState: RETIRED
+      operationId: operation-1798464754277
+operations:
+  - id: operation-1798464753573
+    name: lend
+    type: CUSTOM
+  - id: operation-1798464753745
+    name: comeBack
+    type: CUSTOM
+    steps:
+      - id: operation-step-1798464753976
+        name: set note
+        type: SetField
+        fieldName: note
+    inputModelId: model-1798464759271
+  - id: operation-1798464754143
+    name: repair
+    type: CUSTOM
+  - id: operation-1798464754277
+    name: retire
+    type: CUSTOM
+uniqueKeys:
+  - - code

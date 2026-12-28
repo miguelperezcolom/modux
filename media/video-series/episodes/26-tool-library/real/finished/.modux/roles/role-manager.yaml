@@ -1,0 +1,7 @@
+id: role-manager
+name: Manager
+allowedUseCaseIds:
+  - uc-lend-tool
+  - uc-return-tool
+  - uc-repair-tool
+  - uc-retire-tool

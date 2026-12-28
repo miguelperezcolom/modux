@@ -1,0 +1,40 @@
+id: model-member
+name: Member
+fields:
+  - id: model-field-1798464758304
+    name: number
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464758419
+        type: NotEmpty
+  - id: model-field-1798464758472
+    name: name
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464758570
+        type: NotEmpty
+  - id: model-field-1798464758637
+    name: email
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464758737
+        type: Email
+  - id: model-field-1798464758803
+    name: username
+    type: string
+    basicType: true
+    validations:
+      - id: model-field-validation-1798464758903
+        type: NotEmpty
+  - id: model-field-1798464758970
+    name: upToDate
+    type: bool
+    basicType: true
+  - id: model-field-1798464759086
+    name: toolsOut
+    type: integer
+    basicType: true
+    readOnly: true

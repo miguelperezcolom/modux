@@ -1,0 +1,41 @@
+id: story-1798464748235
+name: A member takes a drill
+projectId: tool-library
+notes:
+  - id: smy7bh549
+    kind: ACTOR
+    text: Member
+  - id: smy7bh54a
+    kind: WORK_OBJECT
+    text: tool
+  - id: smy7bh54b
+    kind: ACTOR
+    text: Manager
+sentences:
+  - id: smy7bh54c
+    actorNoteId: smy7bh549
+    activity: asks for
+    objectNoteId: smy7bh54a
+    then:
+      - activity: to the
+        noteId: smy7bh54b
+  - id: smy7bh5fn
+    actorNoteId: smy7bh54b
+    activity: lends
+    objectNoteId: smy7bh54a
+    then:
+      - activity: to the
+        noteId: smy7bh549
+    elementId: uc-lend-tool
+  - id: smy7bh5ir
+    actorNoteId: smy7bh549
+    activity: brings back
+    objectNoteId: smy7bh54a
+    then:
+      - activity: to the
+        noteId: smy7bh54b
+  - id: smy7bh5kh
+    actorNoteId: smy7bh54b
+    activity: returns
+    objectNoteId: smy7bh54a
+    elementId: uc-return-tool

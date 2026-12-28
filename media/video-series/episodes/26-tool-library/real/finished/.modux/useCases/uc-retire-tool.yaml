@@ -1,0 +1,19 @@
+id: uc-retire-tool
+name: RetireTool
+title: Retire tool
+exposedAsUi: true
+steps:
+  - id: use-case-step-1798464763318
+    name: read tool
+    type: ReadAggregate
+    aggregateId: agg-tool
+  - id: use-case-step-1798464763400
+    name: o-retire
+    type: CallAggregateOperation
+    aggregateId: agg-tool
+    operationId: operation-1798464754277
+  - id: use-case-step-1798464763502
+    name: save tool
+    type: SaveAggregate
+    aggregateId: agg-tool
+inputModelId: model-1798464760758
