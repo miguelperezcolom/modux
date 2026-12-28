@@ -1,0 +1,18 @@
+{
+ "id": "m-toolid",
+ "name": "ToolInput",
+ "fields": [
+  {
+   "id": "f-toolId",
+   "name": "toolId",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-toolId-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  }
+ ]
+}

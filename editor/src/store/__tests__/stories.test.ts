@@ -40,6 +40,13 @@ describe('stories', () => {
     expect(s.get('roles', 'role-bibliotecario')!.allowedUseCaseIds ?? []).toEqual([]);
   });
 
+  it('a sentence said to be a use case that is already there makes no other', () => {
+    const s = store({ useCases: [{ id: 'uc-lend', name: 'LendTool' }] }, { sentences: [{ ...SENTENCES[0], elementId: 'uc-lend' }] });
+    apply(s, { kind: 'convert-story', id: 'st' });
+    expect(s.all('useCases').map((u) => u.id)).toEqual(['uc-lend']);
+    expect(sentencesOf(story(s))[0].elementId).toBe('uc-lend');
+  });
+
   it('chosen sentences take with them only who and what they name', () => {
     const s = store();
     apply(s, { kind: 'convert-story', id: 'st', sentenceIds: ['s2'] });

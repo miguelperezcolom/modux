@@ -1,0 +1,10 @@
+{
+ "id": "manager",
+ "name": "Manager",
+ "allowedUseCaseIds": [
+  "lend",
+  "return",
+  "repair",
+  "retire"
+ ]
+}

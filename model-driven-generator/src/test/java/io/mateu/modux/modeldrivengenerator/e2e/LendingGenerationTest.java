@@ -41,6 +41,9 @@ class LendingGenerationTest {
         assertThat(read(out, "Tool.java")).as("what the caller says decides where it goes; not said is not a yes")
                 .contains("if (Boolean.TRUE.equals(input.broken())) {", "this.status = Status.BROKEN; } else { this.status = Status.AVAILABLE;");
         assertThat(read(out, "TakeToolMemberOperation.java")).as("nobody said it: not a yes, and not a failure").contains("if (!(Boolean.TRUE.equals(context.upToDate())))");
+        assertThat(read(out, "LoanIdOptionsSupplier.java")).as("three loans of the same member are told apart")
+                .contains("row.toolId(), row.memberId(), row.username(), row.lentOn())").doesNotContain("getLabel");
+        assertThat(read(out, "ToolIdOptionsSupplier.java")).as("a tool has a name").contains("queryService::getLabel");
         assertThat(read(out, "Home.java")).as("«Return» is a word of Java").contains("@io.mateu.uidl.annotations.Label(\"Return\") ReturnToolPage returnPage;");
     }
 

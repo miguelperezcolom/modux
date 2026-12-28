@@ -20,7 +20,9 @@ chosen in the catalog.
 2. **See it drawn.** People appear once, and things once per sentence. Nobody has to place anything: the same story
    always gives the same drawing.
 3. **Play** it, to tell it back sentence by sentence and hear what is missing. What has not been told yet is not shown.
-4. **Convert** all of it, or only the sentences chosen, with who and what they name. Undo takes everything back at once.
+4. **Say what is already there.** People say *lends the tool* and the model has `LendTool`. Choose it next to the
+   sentence, and converting uses that one instead of making another.
+5. **Convert** all of it, or only the sentences chosen, with who and what they name. Undo takes everything back at once.
 
 | In the story | Becomes |
 |---|---|

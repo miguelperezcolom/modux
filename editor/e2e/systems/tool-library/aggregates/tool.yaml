@@ -1,0 +1,89 @@
+{
+ "id": "tool",
+ "name": "Tool",
+ "modelId": "m-tool",
+ "uniqueKeys": [
+  [
+   "code"
+  ]
+ ],
+ "editable": true,
+ "operations": [
+  {
+   "id": "o-lend",
+   "name": "lend",
+   "type": "CUSTOM"
+  },
+  {
+   "id": "o-back",
+   "name": "comeBack",
+   "type": "CUSTOM",
+   "inputModelId": "m-note",
+   "steps": [
+    {
+     "id": "n1",
+     "name": "set note",
+     "type": "SetField",
+     "fieldName": "note"
+    }
+   ]
+  },
+  {
+   "id": "o-repair",
+   "name": "repair",
+   "type": "CUSTOM"
+  },
+  {
+   "id": "o-retire",
+   "name": "retire",
+   "type": "CUSTOM"
+  }
+ ],
+ "lifecycle": {
+  "stateField": "status",
+  "initialState": "AVAILABLE",
+  "states": [
+   "AVAILABLE",
+   "LENT",
+   "BROKEN",
+   "RETIRED"
+  ],
+  "editableStates": [
+   "AVAILABLE",
+   "BROKEN"
+  ],
+  "transitions": [
+   {
+    "id": "t1",
+    "fromState": "AVAILABLE",
+    "toState": "LENT",
+    "operationId": "o-lend"
+   },
+   {
+    "id": "t2",
+    "fromState": "LENT",
+    "toState": "BROKEN",
+    "operationId": "o-back",
+    "guard": "input.broken"
+   },
+   {
+    "id": "t3",
+    "fromState": "LENT",
+    "toState": "AVAILABLE",
+    "operationId": "o-back"
+   },
+   {
+    "id": "t4",
+    "fromState": "BROKEN",
+    "toState": "AVAILABLE",
+    "operationId": "o-repair"
+   },
+   {
+    "id": "t5",
+    "fromState": "BROKEN",
+    "toState": "RETIRED",
+    "operationId": "o-retire"
+   }
+  ]
+ }
+}

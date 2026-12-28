@@ -1,0 +1,24 @@
+{
+ "id": "m-born",
+ "name": "LoanBorn",
+ "fields": [
+  {
+   "id": "f-toolId",
+   "name": "toolId",
+   "basicType": true,
+   "type": "string"
+  },
+  {
+   "id": "f-memberId",
+   "name": "memberId",
+   "basicType": true,
+   "type": "string"
+  },
+  {
+   "id": "f-username",
+   "name": "username",
+   "basicType": true,
+   "type": "string"
+  }
+ ]
+}

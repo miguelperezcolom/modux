@@ -1,0 +1,27 @@
+{
+ "id": "retire",
+ "name": "RetireTool",
+ "inputModelId": "m-toolid",
+ "exposedAsUi": true,
+ "steps": [
+  {
+   "id": "r-tool",
+   "name": "read tool",
+   "type": "ReadAggregate",
+   "aggregateId": "tool"
+  },
+  {
+   "id": "c-o-retire",
+   "name": "o-retire",
+   "type": "CallAggregateOperation",
+   "aggregateId": "tool",
+   "operationId": "o-retire"
+  },
+  {
+   "id": "s-tool",
+   "name": "save tool",
+   "type": "SaveAggregate",
+   "aggregateId": "tool"
+  }
+ ]
+}

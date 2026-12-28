@@ -67,6 +67,15 @@ export function requirementPanel({ model: m, run, select, kindLabel }: PropsHost
     <div class="hintx">${t(proofs.length ? 'archi.req.provenHint' : 'archi.req.unproven')}</div>`;
 }
 
+/** What a document asks for, a requirement per line: `RF-01. The manager lends a tool` has its code apart, and says its kind. */
+export function requirementsIn(text: string): { name: string; code?: string; kind?: 'NON_FUNCTIONAL' }[] {
+  return text.split('\n').map((line) => line.replace(/^\s*(?:[-*•]\s+)?/, '').replace(/\*\*/g, '').trim()).filter(Boolean).map((line) => {
+    const [, code, name] = /^([A-Z]{1,6}[-_ ]?\d+(?:\.\d+)*)\s*[.:)–—-]+\s+(.+)$/.exec(line) ?? [];
+    return code ? { name, code, ...(/^(RNF|NFR)/.test(code) ? { kind: 'NON_FUNCTIONAL' as const } : {}) } : { name: line };
+  });
+}
+let last = 0;
+
 export function analysisPanel({ model: m, run, select }: PropsHost, a: FunctionalAnalysisRef): TemplateResult {
   const prose = (field: 'objective' | 'outOfScope' | 'source') => html`<label>${t(`archi.af.${field}`)}</label>
     <textarea aria-label=${t(`archi.af.${field}`)} .value=${a[field] ?? ''} @keydown=${quiet}
@@ -79,6 +88,15 @@ export function analysisPanel({ model: m, run, select }: PropsHost, a: Functiona
     if (!name) return;
     run({ kind: 'add-element', type, id, name });
     refer(field, id);
+  };
+  const ask = (text: string) => {
+    for (const { name, code, kind } of requirementsIn(text)) {
+      const id = `req-${(last = Math.max(Date.now(), last + 1))}`;
+      run({ kind: 'add-element', type: 'requirements', id, name });
+      if (code) run({ kind: 'set-element-field', type: 'requirements', id, path: ['code'], value: code });
+      if (kind) run({ kind: 'set-element-field', type: 'requirements', id, path: ['kind'], value: kind });
+      refer('requirementIds', id);
+    }
   };
   const adder = (label: string, on: (e: Event) => void) => html`<input aria-label=${label} placeholder=${label} style="grid-column:1/-1" @keydown=${quiet} @change=${on} />`;
   const requirements = m.requirements ?? [], useCases = allUseCases(m);
@@ -105,7 +123,9 @@ export function analysisPanel({ model: m, run, select }: PropsHost, a: Functiona
       const { said, drawn, proving } = resolversOf(m, r), n = said.length + drawn.length + proving.length;
       return { name: requirementTitle(r), note: `${t(`archi.req.${r.kind}`)} · ${n ? t('archi.af.resolvedBy', { n }) : t('archi.af.unresolved')}` };
     })}
-    ${adder(t('archi.af.newRequirement'), create('requirements', 'requirementIds', 'req'))}
+    <input aria-label=${t('archi.af.newRequirement')} placeholder=${t('archi.af.newRequirement')} title=${t('archi.af.pasteHint')} style="grid-column:1/-1" @keydown=${quiet}
+      @change=${(e: Event) => { ask(value(e)); (e.target as HTMLInputElement).value = ''; }}
+      @paste=${(e: ClipboardEvent) => { const list = e.clipboardData?.getData('text') ?? ''; if (list.trim().includes('\n')) { e.preventDefault(); ask(list); } }} />
     ${freeRequirements.length
       ? chooser(`reqs-${a.id}`, t('archi.af.addRequirement'), freeRequirements, (id) => refer('requirementIds', id)) : nothing}
     <div class="sec"><span>${t('archi.af.useCases')}</span></div>

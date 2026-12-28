@@ -1,3 +1,13 @@
+<#-- something that refers to others and has no identifier of its own (a loan) is told apart by what it refers to and when -->
+<#assign shownFields = aggregate.fields?filter(f -> (f.searchable || f.visible) && f.name != "id" && f.type == "Wrapper")>
+<#assign named = aggregate.fields?filter(f -> f.identifier!false)?has_content || aggregate.fields?filter(f -> ["name", "nombre", "title", "titulo", "code", "codigo", "number", "numero"]?seq_contains(f.name?lower_case))?has_content>
+<#assign references = shownFields?filter(f -> (rowLookups!{})[f.name]??)>
+<#assign tellingFields = []>
+<#if !named && references?has_content>
+    <#assign texts = shownFields?filter(f -> !(rowLookups!{})[f.name]?? && !(f.isEnum!false) && f.primitiveType == "string")>
+    <#assign dates = shownFields?filter(f -> f.primitiveType == "date" || f.primitiveType == "datetime")>
+    <#assign tellingFields = references + texts[0..*1] + dates[0..*1]>
+</#if>
 package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'r')}.infra.in.ui.suppliers;
 
 import io.mateu.uidl.data.ListingData;
@@ -29,7 +39,13 @@ public class ${aggregate.name}IdOptionsSupplier implements LookupOptionsSupplier
                 found.page().pageNumber(),
                 found.page().totalElements(),
                 found.page().content().stream()
+                        <#if tellingFields?has_content>
+                        .map(row -> new Option(row.id(), String.join(" · ", java.util.stream.Stream.of(
+                                <#list tellingFields as f>row.${f.name}()<#sep>, </#sep></#list>)
+                                .filter(text -> text != null && !text.isBlank()).toList())))
+<#else>
                         .map(row -> new Option(row.id(), ${project.packageName}.application.RowNames.nameOf(row.id(), queryService::getLabel)))
+</#if>
                         .toList()));
     }
 

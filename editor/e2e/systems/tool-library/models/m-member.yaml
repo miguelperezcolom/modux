@@ -1,0 +1,67 @@
+{
+ "id": "m-member",
+ "name": "Member",
+ "fields": [
+  {
+   "id": "f-number",
+   "name": "number",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-number-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-name",
+   "name": "name",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-name-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-email",
+   "name": "email",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-email-Email",
+     "type": "Email"
+    }
+   ]
+  },
+  {
+   "id": "f-username",
+   "name": "username",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-username-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-upToDate",
+   "name": "upToDate",
+   "basicType": true,
+   "type": "bool"
+  },
+  {
+   "id": "f-toolsOut",
+   "name": "toolsOut",
+   "basicType": true,
+   "type": "integer",
+   "readOnly": true
+  }
+ ]
+}

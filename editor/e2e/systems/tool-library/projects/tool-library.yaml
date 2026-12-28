@@ -1,0 +1,10 @@
+{
+ "id": "tool-library",
+ "name": "Tool library",
+ "packageName": "com.example.tools",
+ "outputPath": "system",
+ "serviceIds": [
+  "svc"
+ ],
+ "dbMigrationTool": "Flyway"
+}

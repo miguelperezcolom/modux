@@ -122,8 +122,14 @@ const SHARED = new Set(['Operation', 'Event', 'Step', 'Field', 'Site']);
 /** Words that say which end of something it is, not what it is: never those of a type that ends in one (EventAggregationSource). */
 const ROLE = new Set(['Source', 'Target']);
 
+/** A code table is kept and listed like an aggregate, and is referred to in the same places. */
+const ALSO: Record<string, DefName[]> = { 'ModelFieldEntity.referenceAggregateId': ['CodeTableEntity'], 'UiMenuItemEntity.aggregateId': ['CodeTableEntity'] };
+
 /** What a reference may point at; empty when its name does not say. `from`: the type that has the field. */
 export function targetsOf(field: string, from: DefName): DefName[] {
+  return [...named(field, from), ...(ALSO[`${from}.${field}`] ?? [])];
+}
+function named(field: string, from: DefName): DefName[] {
   const base = field.replace(/Ids?$/, '');
   const words = (base[0].toUpperCase() + base.slice(1)).match(/[A-Z][a-z0-9]*|[A-Z]+(?![a-z])/g) ?? [];
   const names = Object.keys(DEFS).filter((d) => d.endsWith('Entity') && DEFS[d].properties?.id);

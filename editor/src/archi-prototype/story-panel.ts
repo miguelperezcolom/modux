@@ -121,6 +121,13 @@ export class ModuxStory extends LitElement {
     if (!role || !may.length || may.some((r) => r.id === roleId)) return nothing;
     return html`<small>${t('archi.story.mayNot', { name: String(role.name ?? role.id) })} <button @click=${() => this.run({ kind: 'add-actor-use', sourceId: role.id, targetId: s.elementId } as ModuxCommand)}>${t('archi.story.allow')}</button></small>`;
   }
+  /** The same act told with other words: nobody guesses it, it is chosen. */
+  private alreadyThere(s: Sentence, n: number) {
+    const useCases = this.store.all('useCases').map((u) => ({ id: u.id, name: String(u.title || u.name || u.id) })).sort((a, b) => a.name.localeCompare(b.name));
+    if (!useCases.length) return nothing;
+    return html`<small><select aria-label=${t('archi.story.isAlready', { n })} @change=${(e: Event) => this.set(['sentences', s.id, 'elementId'], target(e).value || undefined)}>
+      <option value="" selected>${t('archi.story.newUseCase')}</option>${useCases.map((u) => html`<option value=${u.id}>${u.name}</option>`)}</select></small>`;
+  }
   private sentence(s: Sentence, i: number, all: Sentence[], notes: SketchNote[]) {
     const n = i + 1, then = s.then ?? [], useCase = s.elementId ? this.store.get('useCases', s.elementId) : undefined;
     const steps = (next: StoryStep[]) => this.set(['sentences', s.id, 'then'], next.length ? next : undefined);
@@ -136,7 +143,7 @@ export class ModuxStory extends LitElement {
       <button title=${t('archi.story.moreThen', { n })} @click=${() => steps([...then, { noteId: notes[0].id }])}>+</button><span class="grow"></span>
       <button title=${t('archi.story.before', { n })} ?disabled=${!i} @click=${() => move(-1)}>↑</button><button title=${t('archi.story.after', { n })} ?disabled=${i === all.length - 1} @click=${() => move(1)}>↓</button>
       <button title=${t('archi.story.remove', { n })} @click=${() => this.run({ kind: 'remove-piece', type: 'stories', id: this.storyId, list: 'sentences', pieceId: s.id })}>✕</button>
-      ${useCase ? html`<small>✓ <button @click=${() => this.tell('sketch-element-chosen', s.elementId)}>${useCase.title || useCase.name || useCase.id}</button></small>${this.mayNot(s, notes)}` : isElsewhere(s, notes) ? html`<small>${t('archi.story.elsewhere')}</small>` : nothing}</li>`;
+      ${useCase ? html`<small>✓ <button @click=${() => this.tell('sketch-element-chosen', s.elementId)}>${useCase.title || useCase.name || useCase.id}</button></small>${this.mayNot(s, notes)}` : isElsewhere(s, notes) ? html`<small>${t('archi.story.elsewhere')}</small>` : this.alreadyThere(s, n)}</li>`;
   }
   private who(n: SketchNote, sentences: Sentence[], element: string | undefined) {
     const used = sentences.some((s) => s.actorNoteId === n.id || s.objectNoteId === n.id || s.then?.some((x) => x.noteId === n.id));
