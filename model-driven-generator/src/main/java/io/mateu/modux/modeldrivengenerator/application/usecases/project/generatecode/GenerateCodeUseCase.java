@@ -4458,10 +4458,14 @@ public class GenerateCodeUseCase {
      * each field with its Java type and column, and the unique index. A key naming a field that is
      * not a plain value of the model (a list, a value object) is left out; an event-sourced aggregate
      * has none (its snapshot is not the source of truth).
+     *
+     * <p>The rows of a scoped aggregate are unique within their scope: the index starts with the scope's
+     * column, whether or not the key names it, so one tenant's values neither stop nor reveal another's.
      */
     private List<Map<String, Object>> uniqueKeysOf(AggregateEntity aggregate) {
         if (aggregate == null || isEventSourced(aggregate)) return List.of();
         var fields = fieldsOf(aggregate.modelId());
+        var scopeField = isScoped(aggregate) && !foundByKeyInATakeover(aggregate) ? scopeOf(currentProject).fieldOrDefault() : null;
         var keys = new ArrayList<Map<String, Object>>();
         for (var key : aggregate.uniqueKeys()) {
             if (key == null || key.isEmpty()) continue;
@@ -4488,14 +4492,39 @@ public class GenerateCodeUseCase {
             k.put("fields", keyFields);
             k.put("method", "findBy" + suffix);
             k.put("entityMethod", "findFirstBy" + suffix);
-            k.put("indexName", "ux_" + table + "_" + String.join("_", key.stream().map(this::snakeCase).toList()));
-            k.put("columns", keyFields.stream().map(x -> String.valueOf(x.get("columnName"))).toList());
+            var perScope = scopeField != null && !key.contains(scopeField);
+            var name = "ux_" + table + "_" + String.join("_", key.stream().map(this::snakeCase).toList());
+            var columns = new ArrayList<>(keyFields.stream().map(x -> String.valueOf(x.get("columnName"))).toList());
+            if (perScope) {
+                columns.add(0, snakeCase("col_" + scopeField));
+                name = indexName("ux_" + table + "_" + snakeCase(scopeField) + "_" + String.join("_", key.stream().map(this::snakeCase).toList()));
+            }
+            k.put("perScope", perScope);
+            k.put("entityMethodAll", "findAllBy" + suffix);
+            k.put("indexName", name);
+            k.put("columns", columns);
             // a one-field key on an identifier already has its finder (naturalKeysOf): not declared twice
             k.put("declareFinder", !(key.size() == 1 && naturalKeysOf(aggregate).stream()
                     .anyMatch(n -> key.get(0).equals(n.get("name")))));
             keys.add(k);
         }
         return keys;
+    }
+
+    /** A name Postgres keeps whole (63 characters): a longer one ends in its hash, so that two do not become the same. */
+    public static String indexName(String name) {
+        return name.length() <= 63 ? name : name.substring(0, 54) + "_" + String.format("%08x", name.hashCode());
+    }
+
+    /**
+     * Whether a takeover finds these rows by their key: it is the copy another system's rows are kept in, or that copy
+     * points to it. What arrives is looked up by the key alone, so the key has to name one row in the whole table.
+     */
+    private boolean foundByKeyInATakeover(AggregateEntity aggregate) {
+        return repository.findAllOfType(BoundedContextEntity.class).stream().flatMap(c -> keeping(c).stream())
+                .map(e -> e.getValue().aggregateId())
+                .anyMatch(kept -> aggregate.id().equals(kept) || repository.findById(kept, AggregateEntity.class).stream()
+                        .flatMap(k -> fieldsOf(k.modelId()).stream()).anyMatch(f -> aggregate.id().equals(f.referenceAggregateId())));
     }
 
     /**
@@ -6753,6 +6782,7 @@ public class GenerateCodeUseCase {
         var widenedColumns = asList(diff.get("widenedColumns"));
         var review = asList(diff.get("review"));
         var addedIndexes = asList(diff.get("addedIndexes"));
+        var replacedIndexes = asList(diff.get("replacedIndexes"));
         if (newTables.isEmpty() && addedColumns.isEmpty() && widenedColumns.isEmpty() && review.isEmpty()
                 && addedIndexes.isEmpty()) {
             return;   // no schema change → no new migration
@@ -6767,6 +6797,7 @@ public class GenerateCodeUseCase {
         model.put("addedColumns", addedColumns);
         model.put("widenedColumns", widenedColumns);
         model.put("addedIndexes", addedIndexes);
+        model.put("replacedIndexes", replacedIndexes);
         model.put("review", review);
         // each incremental migration is immutable once applied
         createCustomFile(appDir, model, "flyway-migration.ftl",
@@ -6836,6 +6867,7 @@ public class GenerateCodeUseCase {
         var addedColumns = new ArrayList<Object>();
         var widenedColumns = new ArrayList<Object>();
         var addedIndexes = new ArrayList<Object>();
+        var replacedIndexes = new ArrayList<Object>();
         var review = new ArrayList<Object>();
 
         for (var curTable : current) {
@@ -6880,6 +6912,14 @@ public class GenerateCodeUseCase {
             for (var i : asList(curTable.get("indexes"))) {
                 if (i instanceof Map<?, ?> im && !prevIndexes.contains(String.valueOf(im.get("name")))) addedIndexes.add(im);
             }
+            // a unique key that now also counts its scope: the old index would go on refusing what the new one allows
+            var curIndexes = asList(curTable.get("indexes")).stream().filter(Map.class::isInstance).map(i -> (Map<?, ?>) i).toList();
+            for (var i : asList(prevTable.get("indexes"))) {
+                if (i instanceof Map<?, ?> was && curIndexes.stream().noneMatch(now -> was.get("name").equals(now.get("name")))
+                        && curIndexes.stream().anyMatch(now -> looser(was, now) && !prevIndexes.contains(String.valueOf(now.get("name"))))) {
+                    replacedIndexes.add(String.valueOf(was.get("name")));
+                }
+            }
         }
         for (var prevName : prevByName.keySet()) {
             if (!curByName.containsKey(prevName)) {
@@ -6892,8 +6932,17 @@ public class GenerateCodeUseCase {
         diff.put("addedColumns", addedColumns);
         diff.put("widenedColumns", widenedColumns);
         diff.put("addedIndexes", addedIndexes);
+        diff.put("replacedIndexes", replacedIndexes);
         diff.put("review", review);
         return diff;
+    }
+
+    /** Whether both are unique indexes and the second is the first with one more column before it: it lets through all the first did. */
+    private static boolean looser(Map<?, ?> was, Map<?, ?> now) {
+        var unique = java.util.regex.Pattern.compile("CREATE UNIQUE INDEX .* \\((.*)\\)");
+        var before = unique.matcher(String.valueOf(was.get("sql")));
+        var after = unique.matcher(String.valueOf(now.get("sql")));
+        return before.matches() && after.matches() && after.group(1).matches("\\w+, " + java.util.regex.Pattern.quote(before.group(1)));
     }
 
     /** A column type change that keeps every value: varchar(n) to text, or to a longer varchar. */

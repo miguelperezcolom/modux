@@ -130,6 +130,12 @@ do not count: two contacts without an e-mail are not a repeated one. A use case 
 plain values of the model is skipped with a warning. A single text field marked `identifier: true`
 is still a natural key of its own (`findBy{Field}`, and use cases load the aggregate by it).
 
+With [scopes](/manual/scopes/), a key is unique **within each scope**: two tenants may use the same bank reference,
+and neither learns that the other has it. There is nothing to add to the key. Its index starts with the scope's
+column, and a service generated before gets a migration that creates it and drops the old one. Two cases stay
+unique in the whole table: the aggregates in `globalAggregateIds`, and those a
+[takeover](/manual/taking-over/) finds by their key.
+
 ### What its listing can be narrowed to
 
 The CRUD listing searches in the text fields, and offers a filter for each field that takes its

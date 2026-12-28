@@ -27,6 +27,11 @@ public interface ${aggregate.name}EntityRepository extends JpaRepository<${aggre
 </#if>
 <#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>
 
+<#if key.perScope>
+    /** Every row with that key: each scope may have one, the caller sees its own. */
+    java.util.List<${aggregate.name}Entity> ${key.entityMethodAll}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);
+<#else>
     java.util.Optional<${aggregate.name}Entity> ${key.entityMethod}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>);
+</#if>
 </#list>
 }
