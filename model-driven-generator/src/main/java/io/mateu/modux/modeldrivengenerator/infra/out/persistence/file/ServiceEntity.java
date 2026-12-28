@@ -61,7 +61,7 @@ public record ServiceEntity(
          * service as its provider.
          */
         String consumerPactsFrom,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

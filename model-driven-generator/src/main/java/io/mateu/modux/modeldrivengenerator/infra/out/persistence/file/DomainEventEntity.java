@@ -24,7 +24,7 @@ public record DomainEventEntity(
         String projectId,
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
         String description,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

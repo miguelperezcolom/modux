@@ -94,7 +94,7 @@ public record UseCaseEntity(
         AiOperationType aiOperationType,
         /** Optional second-person approval. References an authenticated role in the same project. */
         String approvalRoleId,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

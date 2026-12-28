@@ -1927,7 +1927,7 @@
     },
     "ElementState" : {
       "type" : "string",
-      "const" : "FUTURE"
+      "enum" : [ "FUTURE", "DEPRECATED" ]
     },
     "EmailProvider" : {
       "type" : "string",

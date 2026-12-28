@@ -21,9 +21,9 @@ import java.util.TreeMap;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** {@code state: FUTURE} (docs/design/element-state.md): what is planned is drawn and checked, and nothing is made from it. */
+/** {@code state} (docs/design/element-state.md): nothing is made from what is planned; what is on its way out is made and marked. */
 @SpringBootTest
-class FutureElementsTest {
+class ElementStateTest {
 
     private static final Path MODEL = Path.of("../sample/patterns/pedidos/model-driven-store.yaml");
 
@@ -82,6 +82,39 @@ class FutureElementsTest {
         var later = repository.findById("cancel-later", UseCaseEntity.class).orElseThrow();
         repository.save(later.toBuilder().state(null).name("CancelMuchLater").build());
         assertThat(Files.readString(tmp.resolve("model/useCases/cancel-later.yaml"))).contains("CancelMuchLater").contains("FUTURE");
+    }
+
+    @Test
+    void whatIsOnItsWayOutIsGeneratedAndMarked(@TempDir Path tmp) throws Exception {
+        open();
+        var useCase = repository.findAllOfType(UseCaseEntity.class).stream().filter(u -> u.name().equals("PrepararLinea")).findFirst().orElseThrow();
+        edit(tmp.resolve("published"), useCase.toBuilder().exposedAsRest(true).build());
+        var before = generated(tmp.resolve("before"));
+        var context = repository.findAllOfType(BoundedContextEntity.class).stream().filter(c -> c.useCaseIds() != null && !c.useCaseIds().isEmpty()).findFirst().orElseThrow();
+        edit(tmp.resolve("model"), context.toBuilder().state(ElementState.DEPRECATED).build());
+        var after = generated(tmp.resolve("after"));
+
+        assertThat(after.keySet()).isEqualTo(before.keySet());
+        // the mark is all that changes in the code
+        before.forEach((file, content) -> {
+            if (file.endsWith(".java")) assertThat(after.get(file).replaceAll("@Deprecated\\s+", "")).as(file).isEqualTo(content);
+        });
+        var marked = after.entrySet().stream().filter(e -> e.getValue().contains("@Deprecated")).map(e -> e.getKey().substring(e.getKey().lastIndexOf('/') + 1)).toList();
+        assertThat(marked).contains("PrepararLineaUseCase.java", "PrepararLineaController.java", "Preparacion.java");
+        assertThat(after.entrySet().stream().filter(e -> e.getKey().endsWith(".openapi.yaml")).map(Map.Entry::getValue).toList())
+                .isNotEmpty().allMatch(y -> y.contains("deprecated: true"));
+        assertThat(hla.render()).contains("**PrepararLinea** (use case)");
+        assertThat(errors()).isEmpty();
+    }
+
+    @Test
+    void whatStaysAndUsesItIsTold(@TempDir Path tmp) throws Exception {
+        open();
+        var aggregate = repository.findAllOfType(AggregateEntity.class).getFirst();
+        edit(tmp.resolve("model"), aggregate.toBuilder().state(ElementState.DEPRECATED).build());
+        assertThat(lint.lint()).filteredOn(f -> f.ruleId().equals("uses-deprecated"))
+                .isNotEmpty().allMatch(f -> f.severity() == LintSeverity.WARNING && f.message().contains("'" + aggregate.name() + "'"))
+                .noneMatch(f -> f.elementType().equals("BoundedContextEntity") || f.elementType().equals("ModuleEntity"));
     }
 
     /** A copy: opening a model writes its schema next to it. */

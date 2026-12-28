@@ -495,7 +495,7 @@
   "definition/DomainServiceEntity/name": {"type":"string"},
   "definition/DomainServiceEntity/operations": {"items":{"$ref":"#/$defs/OperationEntity"},"type":"array"},
   "definition/DomainServiceEntity/projectId": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
-  "definition/ElementState": {"owners":["Architecture and editor","Channels","Domain and persistence","Event history","Long-running work","Operations and ownership","Packaging","Requirements and design","User experience"],"schema":{"const":"FUTURE","type":"string"}},
+  "definition/ElementState": {"owners":["Architecture and editor","Channels","Domain and persistence","Event history","Long-running work","Operations and ownership","Packaging","Requirements and design","User experience"],"schema":{"enum":["DEPRECATED","FUTURE"],"type":"string"}},
   "definition/EmailProvider": {"owners":["Architecture and editor","Deployment"],"schema":{"enum":["AWSSes","Custom","Mailgun","SMTP","SendGrid"],"type":"string"}},
   "definition/EntityEntity": {"owners":["Domain and persistence"],"schema":{"additionalProperties":false,"required":["id"],"type":"object"}},
   "definition/EntityEntity/description": {"type":"string"},

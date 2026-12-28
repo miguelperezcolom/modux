@@ -2238,7 +2238,7 @@ export class ModuxCanvas extends LitElement {
                 font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)" pointer-events="none">${childLabel}</text>`
             : isContainer && this.archimate
               ? svg`<text x="0" y=${amLabelY} text-anchor="middle" font-size="12" font-weight="400"
-                  font-family="ui-sans-serif, system-ui" style="fill: #000000">${this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')}</text>`
+                  font-family="ui-sans-serif, system-ui" style="fill: #000000" text-decoration=${node.struck ? 'line-through' : 'none'}>${this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')}</text>`
             : isContainer
               ? svg`<text x=${-hw + 12} y=${-hh + 21} text-anchor="start" font-size="13"
                   font-weight="700" font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${node.label}</text>`
@@ -2246,7 +2246,7 @@ export class ModuxCanvas extends LitElement {
                 ? '' // a bare rectangle: its name only shows as tooltip (F2 still edits it)
                 : this.archimate
                   ? svg`<text text-anchor="middle" font-size="12" font-weight="400"
-                      font-family="ui-sans-serif, system-ui" style="fill: #000000">${(node.details?.length ? [this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')] : this.wrapLabel(node.label, rw - 40, rh - 8)).map(
+                      font-family="ui-sans-serif, system-ui" style="fill: #000000" text-decoration=${node.struck ? 'line-through' : 'none'}>${(node.details?.length ? [this.fitLabel(node.label, rw - 40, '400 12px ui-sans-serif, system-ui')] : this.wrapLabel(node.label, rw - 40, rh - 8)).map(
                         (line, i) => svg`<tspan x="0" y=${amLabelY + i * 15}>${line}</tspan>`)}</text>`
                   : svg`<text x="0" y="4" text-anchor="middle" font-size="13" font-weight="600"
                       font-family="ui-sans-serif, system-ui" style="fill: var(--modux-text, #1e293b)">${this.fitLabel(node.label, rw - 22)}</text>`}

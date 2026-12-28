@@ -59,7 +59,7 @@ public record AggregateEntity(
         Boolean creatable,
         /** False: nobody deletes it, neither on its screen nor through its delete use case; null = true. */
         Boolean deletable,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

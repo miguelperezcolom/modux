@@ -52,7 +52,7 @@ export default defineConfig({
 						{ label: 'Entities & Value Objects', slug: 'manual/entities-and-value-objects' },
 						{ label: 'Code Tables & Shared Fields', slug: 'manual/code-tables' },
 						{ label: 'Feature Switches', slug: 'manual/feature-switches' },
-						{ label: 'Planned Elements', slug: 'manual/planned-elements' },
+						{ label: 'Planned and Deprecated', slug: 'manual/element-state' },
 						{ label: 'Operations', slug: 'manual/operations' },
 						{ label: 'Use Cases', slug: 'manual/use-cases' },
 						{ label: 'Model Mappings', slug: 'manual/model-mappings' },

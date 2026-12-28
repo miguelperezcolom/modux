@@ -64,7 +64,7 @@ public record BoundedContextEntity(
         String projectId,
         /** The permissions it owns, with locally managed permissions. */
         PermissionCatalogEntity permissionCatalog,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 
