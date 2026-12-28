@@ -9,6 +9,8 @@ node server.mjs --demo
 
 With the companion console installed, open http://127.0.0.1:8193/ and use a temporary token printed on startup. Otherwise use the HTTP API. The sandbox uses an in-memory database, synthetic deliveries and an explicitly simulated worker. Restart to reset. Never use demo credentials for real data.
 
+See [OpenTelemetry Collector, Prometheus and Grafana](observability/README.md) for the optional metrics role and dashboard.
+
 ## Connect a service
 
 Supply a private JSON file via HUB_CONFIG. Put the normalized policy array exported by the Modux editor in integrations. The server reads it on startup. Each credential is unique across tenants and references an environment variable with a randomly generated 32–256 character base64url value, without padding. Assign a stable actor per person across all their roles. The server cannot tell if one person holds credentials for two different actors.

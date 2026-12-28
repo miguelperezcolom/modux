@@ -169,7 +169,7 @@ export async function openPostgres({
     return step.value;
   }
   const hub = operations((method, args) =>
-    scoped(args[0].tenant, method === 'state', (client, now) =>
+    scoped(args[0].tenant, method === 'state' || method === 'metrics', (client, now) =>
       drive(client, transactions(now)[method](...args)),
     ),
   );

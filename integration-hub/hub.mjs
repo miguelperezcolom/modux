@@ -1,3 +1,4 @@
+import { exposition } from './metrics.mjs';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 
@@ -115,7 +116,7 @@ export function openHub(path) {
 // machine synchronously that a PostgreSQL connection drives asynchronously.
 export function operations(execute) {
   return Object.fromEntries(
-    ['state', 'ingest', 'request', 'decide', 'claim', 'finish'].map((method) => [
+    ['state', 'metrics', 'ingest', 'request', 'decide', 'claim', 'finish'].map((method) => [
       method,
       (...args) => execute(method, args),
     ]),
@@ -429,9 +430,8 @@ export function transactions(nowMs) {
     );
     return yield* record(p, id);
   }
-  function* state(p) {
-    check(['viewer', 'operator', 'approver'].includes(p.role), 403, 'Console role required');
-    const { tenant: t, role, actor } = p;
+  function* snapshot(p, scrape) {
+    const t = p.tenant;
     const now = new Date(nowMs).toISOString(),
       since = new Date(nowMs - 3600000).toISOString();
     const integrations = [];
@@ -471,6 +471,7 @@ export function transactions(nowMs) {
               : 'idle';
       integrations.push({
         ...policy,
+        ...(scrape ? { failures } : {}),
         managed: p.managed.includes(g),
         paused: stopped,
         p95Ms,
@@ -480,6 +481,16 @@ export function transactions(nowMs) {
         status,
       });
     }
+    return { integrations, now };
+  }
+  function* metrics(p) {
+    allowed(p, 'metrics');
+    return exposition((yield* snapshot(p, true)).integrations);
+  }
+  function* state(p) {
+    check(['viewer', 'operator', 'approver'].includes(p.role), 403, 'Console role required');
+    const { tenant: t, role, actor } = p;
+    const { integrations, now } = yield* snapshot(p, false);
     const messages = (yield all(
       'SELECT data FROM events WHERE tenant=? ORDER BY occurredAt DESC,rowid DESC LIMIT 500',
       t,
@@ -500,5 +511,5 @@ export function transactions(nowMs) {
     );
     return { tenant: t, role, actor, now, integrations, messages, incidents, actions, audit };
   }
-  return { state, ingest, request, decide, claim, finish, recover, resolveIncidents };
+  return { state, metrics, ingest, request, decide, claim, finish, recover, resolveIncidents };
 }
