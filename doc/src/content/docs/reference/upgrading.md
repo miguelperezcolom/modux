@@ -6,6 +6,24 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.6
+
+Change the plugin version to `0.8.6` and regenerate over the code you already have. It writes no migration, and no
+API, column or stored value changes. **Some screens and texts do:**
+
+- **A row is chosen by its code and its name**: `T1 · Drill` where it said `T1`, in the pickers and in the listings
+  that show a reference. Something with no name of its own shows what it refers to and its first date.
+- **A reference is called as what it refers to**: `toolId` is «Tool», not «Tool id», unless the field has a `label`.
+- **A refusal is said in words**: «Cannot lend: the tool is lent», not «Cannot lend in state LENT». The status code is
+  the same; change whatever compares the text.
+- **A yes/no field nobody filled in is not a yes** in a condition, and no longer fails there.
+- **More is generated instead of left to write**: guards that ask what the operation receives (`input.<field>`), and
+  values worked out when something is created (`dueOn: today + 7`). A guard that cannot be read is now an error of
+  `modux:validate`; before, it appeared only when generating.
+- **The editor** tells domain stories, runs workshops as a timeline and draws a system from the outside in.
+- **The IntelliJ plugin** finds the elements of the model by name (double Shift), goes from an element to its classes
+  and back, lists what `modux:validate` finds in the Problems window, and creates a model with a single dialog.
+
 ## 0.8.5
 
 Change the plugin version to `0.8.5` and regenerate over the code you already have. It writes no migration.

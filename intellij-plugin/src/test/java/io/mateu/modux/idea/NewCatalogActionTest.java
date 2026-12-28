@@ -52,4 +52,8 @@ public class NewCatalogActionTest extends TestCase {
         assertEquals(7L, NewCatalogAction.formatterOptions().lines().distinct().count());
         assertTrue(NewCatalogAction.formatterOptions().contains("--add-exports=jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED"));
     }
+
+    public void testANewModelAsksForTheMavenPluginOfThisVersion() throws Exception {
+        assertTrue(NewCatalogAction.generatorVersion(NewCatalogAction.pluginVersion()).matches("[0-9]+[.][0-9]+[.][0-9]+"));
+    }
 }

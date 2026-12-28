@@ -7,8 +7,6 @@ import com.intellij.openapi.ui.Messages;
 import com.intellij.openapi.vfs.VFileProperty;
 import com.intellij.openapi.vfs.VirtualFile;
 import com.google.gson.Gson;
-import com.intellij.ide.plugins.PluginManagerCore;
-import com.intellij.openapi.extensions.PluginId;
 import javax.lang.model.SourceVersion;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,9 +42,7 @@ public final class NewCatalogAction extends AnAction {
             var name = optionsDialog.projectName();
             var slug = ModuxActionSupport.slug(name);
             var yaml = projectYaml(slug, name, optionsDialog.packageName());
-            var descriptor = PluginManagerCore.getPlugin(PluginId.getId("io.mateu.modux"));
-            if (addPom && descriptor == null) throw new IOException("Missing Modux plugin descriptor");
-            var pom = addPom ? starterPom(slug, generatorVersion(descriptor.getVersion()), optionsDialog.groupId()) : null;
+            var pom = addPom ? starterPom(slug, generatorVersion(pluginVersion()), optionsDialog.groupId()) : null;
             WriteCommandAction.writeCommandAction(project).withName("Init Modux Catalog").<IOException>run(() -> {
                 var root = dir.createChildDirectory(this, ModuxProject.CATALOG_DIR);
                 var file = root.createChildDirectory(this, "projects").createChildData(this, slug + ".yaml");
@@ -65,6 +61,14 @@ public final class NewCatalogAction extends AnAction {
         } catch (IOException e) {
             Messages.showErrorDialog(project, tr("Could not create the model. ", "No se pudo crear el modelo. ")
                     + e.getMessage(), "Modux");
+        }
+    }
+
+    /** The version this plugin was built as. Asking the IDE for it takes an internal API. */
+    static String pluginVersion() throws IOException {
+        try (var in = NewCatalogAction.class.getResourceAsStream("/modux-plugin-version.txt")) {
+            if (in == null) throw new IOException("Missing Modux plugin version");
+            return new String(in.readAllBytes(), StandardCharsets.UTF_8).strip();
         }
     }
 
