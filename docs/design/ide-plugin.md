@@ -557,14 +557,16 @@ materializó: lo que dibuja el modelo entero es `infra/in/rest` + el editor web,
 Comprobado en IntelliJ 2025.2: doble Mayúsculas encuentra los elementos solo como texto dentro de su YAML, y lo que
 abre es el YAML. Por orden de lo que ahorra a quien lo usa:
 
-1. **Buscar un elemento por su nombre** (doble Mayúsculas): «Lend tool · caso de uso · Lending», y Enter lo abre
-   seleccionado en una vista que lo tenga.
+1. **Buscar un elemento por su nombre** (doble Mayúsculas). **Hecho el 2026-12-28** (`ElementSearch`, `ModelElements`):
+   sale «Lend tool · Use case», y Enter lo abre seleccionado en una vista que lo tenga; si ninguna lo tiene, en una del
+   modelo, con su panel; si no hay vistas, su YAML. Solo los elementos con fichero propio: los campos, las reglas y las
+   operaciones, no.
 2. **Ir y volver entre el modelo y el código**: del elemento a su clase generada o a su hook, y de la clase al elemento.
 3. **Los avisos de `modux:validate` en la ventana Problems**, con salto al elemento.
 4. **Crear un modelo con un solo diálogo**: hoy pregunta por la vista y después por el nombre.
 
 **VS Code** después de 1 y 2, para llevar los dos la misma lista. El editor habla con el IDE por 18 operaciones
-(`EditorBridge.handle`): la extensión atiende esas mismas, sin otro editor. Sin empezar.
+(`EditorBridge.handle`, y ahora `ready`): la extensión atiende esas mismas, sin otro editor. Sin empezar.
 
 ## 8. Estado de la implementación
 

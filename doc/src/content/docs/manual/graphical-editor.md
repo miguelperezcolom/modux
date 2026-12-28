@@ -51,6 +51,13 @@ and both endpoints must be visible.
 The free-form view stores member IDs and geometry. Use several views over the same elements
 for different audiences without copying the model.
 
+## Finding an element from anywhere in IntelliJ
+
+Press Shift twice and type the name of an element: «Lend tool · Use case». Enter opens a view that shows it, with the
+element selected and its properties below; the view you are in comes first. If no view shows it, a view of its model
+opens with its properties. It finds what has a file of its own in the model: aggregates, use cases, requirements,
+decisions… Fields, rules and operations are found in the editor, with the search of the catalog.
+
 ## Views
 
 | View | Shows | Extra semantics |

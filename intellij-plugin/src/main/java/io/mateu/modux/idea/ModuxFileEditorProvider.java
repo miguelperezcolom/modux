@@ -24,6 +24,7 @@ import org.jetbrains.annotations.NotNull;
  */
 public final class ModuxFileEditorProvider implements FileEditorProvider, DumbAware {
 
+    static final String TYPE = "modux-model-editor";
     private static final Key<Boolean> JCEF_WARNING = Key.create("modux.jcef.unsupported");
 
     static boolean browserAvailable(java.util.function.BooleanSupplier supported) {
@@ -58,7 +59,7 @@ public final class ModuxFileEditorProvider implements FileEditorProvider, DumbAw
 
     @Override
     public @NotNull String getEditorTypeId() {
-        return "modux-model-editor";
+        return TYPE;
     }
 
     @Override

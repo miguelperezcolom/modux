@@ -157,12 +157,18 @@ export class ModuxArchiIde extends LitElement {
       // instead of routing the clipboard keys to the canvas.
       for (const type of FOCUS_MOVES) document.addEventListener(type, this.onFocusMove, true);
       this.refresh();
+      // what the IDE was asked to show (Search Everywhere), now or while this view was opening
+      (window as { __moduxShow?: unknown }).__moduxShow = this.show;
+      const asked = await bridge({ op: 'ready' }) as string | null;
+      if (asked) { await this.updateComplete; this.show(asked); }
       console.info(`modux archi: vista abierta — corte=${this.doc.viewId ?? '(todo)'} — ${summary(this.store)}`);
     } catch (e) {
       this.error = t('hosts.ide.openViewFailed', { message: message(e) });
       console.error(`modux archi: no se pudo abrir la vista: ${message(e)}`);
     }
   }
+
+  private readonly show = (id: string) => this.shell?.hostShow(id);
 
   /** The document's members with their geometry folded back in, for the shell. */
   private async membersFromDoc(): Promise<ViewMember[]> {
@@ -561,6 +567,7 @@ export class ModuxArchiIde extends LitElement {
       delete w.__moduxCopy;
       delete w.__moduxPaste;
       delete w.__moduxReload;
+      delete (window as { __moduxShow?: unknown }).__moduxShow;
     }
     super.disconnectedCallback();
   }

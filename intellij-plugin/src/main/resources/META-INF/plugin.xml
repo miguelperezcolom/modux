@@ -19,6 +19,7 @@
         <notificationGroup id="Modux" displayType="BALLOON"/>
         <virtualFilePreCloseCheck implementation="io.mateu.modux.idea.ConflictCloseCheck"/>
         <projectCloseHandler implementation="io.mateu.modux.idea.ConflictCloseCheck"/>
+        <gotoSymbolContributor implementation="io.mateu.modux.idea.ElementSearch"/>
         <fileEditorProvider implementation="io.mateu.modux.idea.ModuxFileEditorProvider"/>
     </extensions>
 

@@ -103,6 +103,7 @@ let view = (open === MAIN ? localStorage.getItem(VK) : others()[open])
         return null;
       }
       case 'setModified': return null;
+      case 'ready': return new URLSearchParams(location.search).get('show'); // the IDE: what Search Everywhere was asked for
       case 'setTextFocus': return null; // the IDE uses it to route copy/paste keys; nothing to do here
       default: throw new Error(`unknown op: ${op}`);
     }

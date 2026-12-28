@@ -358,6 +358,24 @@ public final class EditorBridge implements Disposable {
         return JsonNull.INSTANCE;
     }
 
+    /** The element to show once the page has its model: it may be asked for while the view opens. */
+    private String toShow;
+    private boolean ready;
+
+    synchronized void show(String elementId) {
+        if (ready) browser.getCefBrowser().executeJavaScript("window.__moduxShow && window.__moduxShow(" + GSON.toJson(elementId) + ");",
+                browser.getCefBrowser().getURL(), 0);
+        else toShow = elementId;
+    }
+
+    /** The page has its model: it is told what to show, if anything. */
+    private synchronized com.google.gson.JsonElement ready() {
+        ready = true;
+        var id = toShow;
+        toShow = null;
+        return GSON.toJsonTree(id);
+    }
+
     /** The webview reports whether a text field is focused, so the clipboard keys stay native there. */
     private com.google.gson.JsonElement setTextFocus(JsonObject request) {
         this.textFieldFocused = request.has("value") && request.get("value").getAsBoolean();
@@ -410,6 +428,7 @@ public final class EditorBridge implements Disposable {
                 case "run" -> run(request);
                 case "changes" -> changes(request);
                 case "check" -> check();
+                case "ready" -> ready();
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();
