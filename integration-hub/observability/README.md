@@ -23,6 +23,8 @@ scrape_configs:
       - targets: ["127.0.0.1:9464"]
 ```
 
+For file provisioning, replace `${DS_PROMETHEUS}` in the dashboard with the provisioned datasource UID. Use a distinct job name per logical store and environment.
+
 ## Read the signals
 
 GET /api/metrics accepts the metrics bearer credential and returns Prometheus text 0.0.4. The only application label is the configured integration ID. Use opaque IDs. No actor, payload, tenant, trace ID or message ID is exported. Each series is a gauge.

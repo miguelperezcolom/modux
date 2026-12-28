@@ -66,6 +66,10 @@ test('login and requests cross replicas, two people decide and machine scope rem
   const approved = await a('/api/actions/' + action.id + '/approve', approver, {});
   assert.equal(approved.status, 200);
   assert.equal((await b('/api/claim', operator, {})).status, 403);
+  const machine = { authorization: 'Bearer ' + env.HUB_TOKEN_METRICS };
+  assert.equal((await a('/api/metrics', reader)).status, 403);
+  assert.equal((await a('/api/state', machine)).status, 403);
+  assert.match(await (await b('/api/metrics', machine)).text(), /modux_hub_pending/);
   const work = await b('/api/claim', { authorization: 'Bearer ' + env.HUB_TOKEN_WORKER }, {});
   assert.equal((await work.json()).id, action.id);
   const result = await b('/auth/logout', operator, {});

@@ -59,6 +59,9 @@ test('a scrape reads only its tenant gauges, including when human users use OIDC
   assert.match(empty, /modux_hub_attempts_1h\{integration="erp"\} 0/);
   assert.doesNotMatch(empty, /^modux_hub_duration/m);
   assert.throws(() => hub.ingest(users.get(env.HUB_TOKEN_METRICS), event), { status: 403 });
+  for (const method of ['request', 'decide', 'claim', 'finish']) {
+    assert.throws(() => hub[method](users.get(env.HUB_TOKEN_METRICS)), { status: 403 });
+  }
   hub.ingest(agent, event);
   const response = await get(env.HUB_TOKEN_METRICS);
   assert.equal(response.status, 200);
