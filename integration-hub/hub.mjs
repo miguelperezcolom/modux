@@ -161,28 +161,29 @@ export function transactions(nowMs) {
   }
   function* ingest(p, input) {
     const { t, g, e, data, at } = prepareEvent(p, input, nowMs);
-    const existing = yield one(
-      'SELECT data FROM events WHERE tenant=? AND id=? AND attempt=?',
+    // Look up immutable retry evidence and the previous attempt together.
+    const { existing, expired, previous } = yield one(
+      `SELECT
+        (SELECT data FROM events WHERE tenant=? AND id=? AND attempt=?) AS existing,
+        (SELECT digest FROM event_fingerprints WHERE tenant=? AND id=? AND attempt=?) AS expired,
+        (SELECT data FROM latest WHERE tenant=? AND id=?) AS previous`,
       t,
       e.id,
       e.attempt,
-    );
-    if (existing) {
-      conflict(existing.data === data, 'Different event for this attempt');
-      return { duplicate: true };
-    }
-    const expired = yield one(
-      'SELECT digest FROM event_fingerprints WHERE tenant=? AND id=? AND attempt=?',
       t,
       e.id,
       e.attempt,
+      t,
+      e.id,
     );
-    if (expired) {
-      conflict(expired.digest === fingerprint(data), 'Different event for this attempt');
+    if (existing != null || expired != null) {
+      conflict(
+        existing != null ? existing === data : expired === fingerprint(data),
+        'Different event for this attempt',
+      );
       return { duplicate: true };
     }
-    const previous = yield one('SELECT data FROM latest WHERE tenant=? AND id=?', t, e.id);
-    const prev = previous && JSON.parse(previous.data);
+    const prev = previous && JSON.parse(previous);
     if (prev)
       conflict(
         prev.integrationId === g &&
