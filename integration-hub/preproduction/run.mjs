@@ -1,3 +1,4 @@
+import { soak, audit, duration } from './soak.mjs';
 import { exercise } from './workload.mjs';
 import assert from 'node:assert/strict';
 import { spawn, execFileSync } from 'node:child_process';
@@ -9,6 +10,7 @@ import * as net from 'node:net';
 import { setTimeout as wait } from 'node:timers/promises';
 import { realm, people, code, config, random } from './realm.mjs';
 import { createRequire } from 'node:module';
+const seconds = duration(process.env.HUB_LAB_SOAK_SECONDS);
 const { Client } = createRequire(new URL('../postgres/store.mjs', import.meta.url))('pg');
 const { chromium } = await import('../../editor/node_modules/playwright-core/index.mjs');
 const dir = process.env.HUB_LAB_DIR,
@@ -223,7 +225,16 @@ async function run() {
     approver = await login(people[1]);
   await login(people[2]);
   console.log('Keycloak MFA verified for both roles and denied an unassigned account');
-  await exercise({
+  const lab = {
+    async verifySoak(workers) {
+      const db = new Client({ port: writer });
+      await db.connect();
+      try {
+        await audit(db, workers);
+      } finally {
+        await db.end();
+      }
+    },
     operator,
     approver,
     async machine(role, i, path, body, drop = false) {
@@ -337,7 +348,9 @@ async function run() {
         await db.end();
       }
     },
-  });
+  };
+  if (seconds) await soak(lab, seconds);
+  else await exercise(lab);
 }
 try {
   await run();

@@ -39,3 +39,18 @@ The mixed rate counts all eight HTTP submissions per cycle. Six distinct attempt
 The load is closed-loop. It measures the complete test path including the local proxy, Docker, the client and synchronous replication. The TLS proxy reuses upstream HTTP connections to avoid consuming a new local port per request. The loopback proxies and Keycloak development mode are test fixtures. Chrome trusts a temporary certificate in its isolated test contexts and the Hub trusts it through NODE_EXTRA_CA_CERTS. The test includes no production users, external API calls or financial effects.
 
 Do not use these figures as a throughput commitment. Record the deployment's peak mix, latency objectives, maximum acceptable loss and recovery time before sizing. Repeat under sustained traffic with the actual issuer policy, production proxy, certificate chain, volume size, backup restoration and managed writer routing. Test an overloaded tenant alongside latency-sensitive tenants. The exercise switches the writer explicitly and uses a small recovery stream after the timed stages. It does not measure autonomous failover at peak load.
+
+## Test uneven traffic and promote under load
+
+Run this profile on a disposable host with Docker, the normal lab dependencies and enough space for two databases and WAL. From the repository root:
+
+```sh
+HUB_LAB_SOAK_SECONDS=7200 sh integration-hub/preproduction/start.sh
+```
+
+This opt-in profile replaces the normal exercise. It keeps the MFA sign-in check, then uses machine publishers. It does not keep a human session alive for hours or repeat the approval scenario. Duration is 10–14400 seconds. The peak and recovery windows are additional. Use 10 seconds for a smoke run.
+
+1. Four tenants produce one logical message at intervals of at least 33, 100, 333 and 1000 ms respectively. Every fifth message reports TIMEOUT, repeats it, reports success on attempt two and repeats that success. A slow destination reduces actual throughput. Each tenant has a 1% transport retry budget in this phase.
+2. After draining paced cycles, run 32, 8, 3 and 1 concurrent publishers without pacing. After 60 seconds, kill the primary and promote the synchronous replica while all 44 publishers keep working. Switch the writer route explicitly and continue for another 60 seconds after readiness. Both windows shrink to five seconds for profiles below 600 seconds. Peak means maximum configured concurrency in this closed-loop profile. It is not a measured saturation point or automatic failover.
+3. Inspect the JSON lines. Tenant order is lab0 through lab3. Progress is cumulative within a stage. Requests include deliberate replays and exclude additional transport retries. Latencies in milliseconds include retry waits. Compare the pre-cut snapshot to the whole peak. The test requires an observed interruption and a fresh non-duplicate acknowledgement per tenant within 30 seconds from the promotion request. The peak includes time spent without a writer and a period with only the promoted writer.
+4. After draining, PostgreSQL checks every sequence range, tenant, attempt, outcome and latest state against per-producer counts. The existing primary keys prevent duplicate rows. Every incident must be resolved. A zero exit and a final verifiedAttempts record are required. The test covers Hub metadata, not downstream business effects.

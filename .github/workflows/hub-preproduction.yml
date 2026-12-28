@@ -36,3 +36,5 @@ jobs:
         run: node --test integration-hub/sustained.test.mjs
       - name: Run Keycloak MFA, concurrent traffic and physical recovery
         run: sh integration-hub/preproduction/start.sh
+      - name: Promote under mixed tenant traffic
+        run: HUB_LAB_SOAK_SECONDS=10 sh integration-hub/preproduction/start.sh
