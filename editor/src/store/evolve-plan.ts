@@ -32,8 +32,17 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
     if (piece.id === id && ++matches > 1) throw Error('Ambiguous evolution target');
   }
   const impact = impactOf(model, id)!;
+  // An acceptance change also needs review by each declared implementation.
+  const implementations = asList(store.get('requirements', id)?.resolvedByIds);
   const affected = impact.affected.map(({ element: { id, label, kind }, possible, distance }) =>
-    ({ id, label, kind, possible, distance })).sort((a, b) =>
+    ({ id, label, kind, possible: possible && !implementations.includes(id), distance }));
+  for (const ref of new Set(implementations)) {
+    const entry = catalog.get(ref);
+    if (entry && ref !== id && !affected.some(a => a.id === ref)) {
+      affected.push({ id: ref, label: entry.label, kind: entry.kind, possible: false, distance: 1 });
+    }
+  }
+  affected.sort((a, b) =>
       Number(a.possible) - Number(b.possible) || a.distance - b.distance || byId(a, b));
   const scenarios = impact.checks.map(({ useCase, scenario }) =>
     ({ id: scenario.id, name: scenario.name || scenario.id, ownerId: useCase.id }))
@@ -81,7 +90,6 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   }
   const ids = new Set(certain.map(e => e.id));
   for (const check of impact.checks) ids.add(check.useCase.id);
-  for (const ref of asList(store.get('requirements', id)?.resolvedByIds)) ids.add(ref);
   const cases = [...ids].flatMap(ref => store.get('useCases', ref) ?? []);
   const external = intent === 'contract' || includes(contracts) || cases.some(u =>
     [u.exposedAsRest, u.exposedAsGrpc, u.exposedAsAsync, u.exposedAsSoap, u.exposedAsMcp].includes(true));
@@ -90,7 +98,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   const shapes = new Set(certain.filter(e => e.kind === 'model').map(e => e.id));
   // Check schema-declared payload links on both roots and nested operations.
   for (const piece of everything(store)) {
-    if (!ids.has(piece.id)) continue;
+    if (!ids.has(piece.id) && !ids.has(piece.rootId)) continue;
     if (piece.type === 'models') shapes.add(piece.rootId);
     const item = valueAt(store.get(piece.type, piece.rootId), piece.path) as Record<string, unknown>;
     for (const field of fieldsOf(piece.def)) {
@@ -118,7 +126,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   const architecture = intent === 'architecture' || scope || kinds.has('deployment') || kinds.has('component');
   const critical = external || sensitive || intent === 'architecture';
   // Mere context membership is a reminder, unlike an explicit but unconfirmed relation.
-  const speculative = impact.affected.some(e => e.possible && !(e.element.kind === 'component' && e.via?.reason === 'owner'));
+  const speculative = impact.affected.some(e => e.possible && !implementations.includes(e.element.id) && !(e.element.kind === 'component' && e.via?.reason === 'owner'));
   const level: 'LOCAL' | 'COORDINATED' | 'CRITICAL' = critical ? 'CRITICAL'
     : stored || architecture || speculative ? 'COORDINATED' : 'LOCAL';
 

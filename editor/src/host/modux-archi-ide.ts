@@ -12,6 +12,8 @@
 import { DesignReview } from './design-review.js';
 import { applyReview, type Review } from '../store/design-review.js';
 import './design-review.js';
+import { Evolve } from './evolve.js';
+import './evolve.js';
 import { parse, stringify } from 'yaml';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, state } from 'lit/decorators.js';
@@ -134,7 +136,7 @@ export class ModuxArchiIde extends LitElement {
         __moduxSave?: () => void; __moduxUndo?: () => void; __moduxRedo?: () => void;
         __moduxCopy?: () => void; __moduxPaste?: () => void; __moduxReload?: () => void;
       };
-      const shell = () => this.shell;
+      const shell = () => this.renderRoot.querySelector<Evolve>('modux-evolve')?.isOpen ? null : this.shell;
       w.__moduxSave = this.boundSave;
       w.__moduxUndo = () => shell()?.hostUndo();
       w.__moduxRedo = () => shell()?.hostRedo();
@@ -600,8 +602,10 @@ export class ModuxArchiIde extends LitElement {
           }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
         </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
+      <modux-evolve @check-requested=${() => this.askCheck()} .store=${this.store} .commit=${this.commitReview}></modux-evolve>
       <modux-design-review .store=${this.store} .commit=${this.commitReview}></modux-design-review>
       <archi-shell
+        @evolve-requested=${(e: CustomEvent<string>) => this.renderRoot.querySelector<Evolve>('modux-evolve')?.open(e.detail)}
         @design-requested=${() => this.renderRoot.querySelector<DesignReview>('modux-design-review')?.open()}
         .model=${this.model}
         .store=${this.store}

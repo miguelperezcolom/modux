@@ -40,9 +40,19 @@ describe('evolution planning', () => {
       apis: [{ id: 'api', operations: [{ id: 'op', requestModelId: 'm' }] }],
       requirements: [{ id: 'r', resolvedByIds: ['send'] }], useCases: [{ id: 'send', inputModelId: 'm' }],
     });
-    for (const id of ['e', 'vo', 'rm', 'p', 'op', 'r']) {
+    for (const id of ['e', 'vo', 'rm', 'p', 'op', 'api', 'r']) {
       expect(evolvePlan(s, id, 'rule').checks, id).toContain('permissions');
     }
+  });
+
+  it('lists every implementation of a requirement and detects shared ownership', () => {
+    const s = ModelStore.from({
+      boundedContexts: [{ id: 'one', useCaseIds: ['a'] }, { id: 'two', useCaseIds: ['b'] }],
+      requirements: [{ id: 'r', resolvedByIds: ['a', 'b'] }], useCases: [{ id: 'a' }, { id: 'b' }],
+    });
+    const plan = evolvePlan(s, 'r', 'rule');
+    expect(plan.affected.map(a => a.id)).toEqual(['a', 'b']);
+    expect(plan.reasons).toContain('scope');
   });
 
   it('escalates declared intent without claiming a deployed change', () => {
