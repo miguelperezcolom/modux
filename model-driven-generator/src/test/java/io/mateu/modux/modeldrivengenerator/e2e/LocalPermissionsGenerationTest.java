@@ -45,6 +45,8 @@ class LocalPermissionsGenerationTest {
         // and the screen does not offer what would be refused
         assertThat(file(out, "OrderCrudOrchestrator.java")).contains("boolean canCreate() { var who", "permissions.grants(who, \"orders:orders.place\")",
                 "boolean canDelete() { return false;", "boolean canEdit() { return false; }");
+        // the token says who with an id: the name to show travels apart
+        assertThat(file(out, "SpringSecurityCurrentUser.java")).contains("String displayName()", "getClaimAsString(\"name\")");
         // the services trust the gateway, never the provider
         assertThat(Files.readString(out.resolve("orders/orders-app/src/main/java/com/example/shop/infra/in/security/SecurityConfig.java")))
                 .contains("InternalTokenDecoder.of(", "https://shop.example/gateway").doesNotContain("realm_access", "18643");
@@ -143,6 +145,7 @@ class LocalPermissionsGenerationTest {
     @Test
     void a_project_that_goes_by_the_providers_roles_gets_none_of_it(@TempDir Path out) throws Exception {
         generate(WITHOUT, "cqrs", out);
+        assertThat(file(out, "SpringSecurityCurrentUser.java")).doesNotContain("JwtAuthenticationToken");
 
         assertThat(out.resolve("permissions.json")).doesNotExist();
         assertThat(out.resolve("publish-permissions.sh")).doesNotExist();

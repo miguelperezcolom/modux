@@ -36,7 +36,7 @@ When the model is that of an **aggregate**, the field is a reference to it inste
 
 ### What the system says, not the caller
 
-A field of the input with `systemValue` is filled by the use case: `CURRENT_USER` (who runs it), `NOW`,
+A field of the input with `systemValue` is filled by the use case: `CURRENT_USER` (who runs it), `CURRENT_USER_NAME`, `NOW`,
 `TODAY` / `BUSINESS_DATE` or `BUSINESS_NOW` (the [business date](/manual/business-date/)). The form does not
 ask for it and a value that comes in a call is ignored, so a rule such as «somebody else approves it» can
 rely on it.

@@ -2965,6 +2965,7 @@ public class GenerateCodeUseCase {
                             if (systemValue != null) {
                                 switch (systemValue) {
                                     case "CURRENT_USER" -> { inputArgs.add("currentUser.username()"); usesCurrentUser = true; }
+                                    case "CURRENT_USER_NAME" -> { inputArgs.add("currentUser.displayName()"); usesCurrentUser = true; }
                                     case "NOW" -> inputArgs.add("java.time.LocalDateTime.now()");
                                     case "TODAY", "BUSINESS_DATE" -> inputArgs.add(businessDateCall(contextOfAggregate(step.aggregateId()), "today"));
                                     case "BUSINESS_NOW" -> inputArgs.add(businessDateCall(contextOfAggregate(step.aggregateId()), "now"));
@@ -3285,7 +3286,7 @@ public class GenerateCodeUseCase {
         map.put("needsStreamBridge", needsStreamBridge);
         var systemInputs = systemInputsOf(useCase);
         map.put("systemInputs", systemInputs);
-        map.put("usesCurrentUser", usesCurrentUser || systemInputs.containsValue("currentUser.username()"));
+        map.put("usesCurrentUser", usesCurrentUser || systemInputs.values().stream().anyMatch(v -> v.startsWith("currentUser.")));
         map.put("usesSequences", usesSequences);
         return map;
     }
@@ -3299,6 +3300,7 @@ public class GenerateCodeUseCase {
                     .filter(b -> b.useCaseIds() != null && b.useCaseIds().contains(useCase.id())).findFirst();
             switch (f.systemValue()) {
                 case "CURRENT_USER" -> out.put(f.name(), "currentUser.username()");
+                case "CURRENT_USER_NAME" -> out.put(f.name(), "currentUser.displayName()");
                 case "NOW" -> out.put(f.name(), "java.time.LocalDateTime.now()");
                 case "TODAY", "BUSINESS_DATE" -> context.ifPresent(b -> out.put(f.name(), businessDateCall(b, "today")));
                 case "BUSINESS_NOW" -> context.ifPresent(b -> out.put(f.name(), businessDateCall(b, "now")));

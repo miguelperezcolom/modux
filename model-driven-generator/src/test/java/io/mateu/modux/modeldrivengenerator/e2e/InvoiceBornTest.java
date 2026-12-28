@@ -71,11 +71,12 @@ class InvoiceBornTest {
                 .replace("name: \"total\", basicType: true, type: \"money\"}]}", """
                 name: "total", basicType: true, type: "money"},
                     {id: "f-by", name: "issuedBy", basicType: true, type: "string", systemValue: "CURRENT_USER", validations: [{id: "v", type: "NotNull"}]},
+                    {id: "f-who", name: "issuedByName", basicType: true, type: "string", systemValue: "CURRENT_USER_NAME"},
                     {id: "f-on", name: "issuedOn", basicType: true, type: "date", systemValue: "TODAY"}]}"""));
         assertThat(java("IssueInvoiceUseCase.java")).contains("IssueInvoiceCommandgiven)",
-                "varcommand=newIssueInvoiceCommand(given.total(),currentUser.username(),com.example.billing.billing.domain.shared.BusinessDate.today());");
+                "varcommand=newIssueInvoiceCommand(given.total(),currentUser.username(),currentUser.displayName(),com.example.billing.billing.domain.shared.BusinessDate.today());");
         assertThat(java("IssueInvoiceCommand.java")).doesNotContain("@jakarta");
-        assertThat(java("IssueInvoicePage.java")).contains("newIssueInvoiceCommand(total,null,null)").doesNotContain("StringissuedBy", "LocalDateissuedOn");
+        assertThat(java("IssueInvoicePage.java")).contains("newIssueInvoiceCommand(total,null,null,null)").doesNotContain("StringissuedBy", "LocalDateissuedOn");
     }
 
     @Test

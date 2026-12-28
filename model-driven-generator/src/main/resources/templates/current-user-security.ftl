@@ -19,6 +19,17 @@ public class SpringSecurityCurrentUser implements CurrentUser {
         return auth.getName();
     }
 
+<#if localPermissions>
+    /** The gateway's token identifies the person with the provider's id, and says their name apart. */
+    @Override
+    public String displayName() {
+        var auth = SecurityContextHolder.getContext().getAuthentication();
+        var name = auth instanceof org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken jwt
+                ? jwt.getToken().getClaimAsString("name") : null;
+        return name == null || name.isBlank() ? username() : name;
+    }
+
+</#if>
     @Override
     public Set<String> roles() {
         var auth = SecurityContextHolder.getContext().getAuthentication();
