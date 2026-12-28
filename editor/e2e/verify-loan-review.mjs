@@ -8,7 +8,7 @@ const editor = resolve(import.meta.dirname, '..');
 const out = resolve(editor, 'e2e/.out/loan-review');
 execFileSync('npm', ['run', 'e2e', '--', 'e2e/loan-review.e2e.ts'], { cwd: editor, stdio: 'inherit' });
 execFileSync('mvn', [
-  '-B', '-f', 'plugin', 'io.mateu.modux:modux-maven-plugin:0.8.1:generate',
+  '-B', '-f', 'plugin', 'io.mateu.modux:modux-maven-plugin:0.8.2:generate',
   '-Dmodux.modelPath=' + resolve(out, '.modux'), '-Dmodux.outputPath=' + resolve(out, 'generated'),
 ], { cwd: resolve(editor, '..'), env: { ...process.env, MODUX_HOME: resolve(out, 'home') }, stdio: 'inherit' });
 

@@ -200,7 +200,12 @@ public class ${aggregate.name}DBRepository implements ${aggregate.name}Repositor
 <#list (aggregate.uniqueKeyFinders![])?filter(k -> k.declareFinder) as key>
     @Override
     public Optional<${aggregate.name}> ${key.method}(<#list key.fields as f>${f.javaType} ${f.name}<#sep>, </#sep></#list>) {
+<#if key.perScope>
+        // each scope may have one with that key: the caller's own
+        return repository.${key.entityMethodAll}(<#list key.fields as f>${f.name}<#sep>, </#sep></#list>).stream().filter(access::visible).findFirst().map(this::toDomain);
+<#else>
         return repository.${key.entityMethod}(<#list key.fields as f>${f.name}<#sep>, </#sep></#list>).map(this::toDomain);
+</#if>
     }
 
 </#list>

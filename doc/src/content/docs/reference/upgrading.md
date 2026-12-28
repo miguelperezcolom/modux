@@ -6,6 +6,20 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.2
+
+Back up your databases, change the plugin version to `0.8.2` and regenerate **over the code you already have**,
+so that Modux writes the next migration.
+
+- **With scopes, a unique key counts within each scope.** It used to count for the whole table: two tenants could not
+  use the same bank reference, and the refusal told one that the other had it. The finder of the key also returned
+  another tenant's row. The next generation writes a migration that creates each new index and drops the old one.
+  If a value has to be unique among all the tenants, put its aggregate in `globalAggregateIds`. See
+  [Unique keys](/manual/aggregates/#unique-keys).
+- **A REST gateway can keep its Integration Hub reports across restarts.** It is optional, and needs a private volume
+  for each gateway and replica. See
+  [the gateway guide](https://github.com/miguelperezcolom/modux/blob/v0.8.2/integration-hub/gateway.md#keep-reports-across-restarts).
+
 ## 0.8.1
 
 Back up your databases, change the plugin version to `0.8.1`, regenerate and review the diff before you

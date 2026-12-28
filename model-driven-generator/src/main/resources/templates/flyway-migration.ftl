@@ -42,6 +42,13 @@ ALTER TABLE ${col.table} ALTER COLUMN ${col.name} TYPE ${col.type};  -- was ${co
 ${index.sql};
 </#list>
 </#if>
+<#if (replacedIndexes![])?has_content>
+
+-- Unique keys that now count within each scope: the index above takes the place of this one
+<#list replacedIndexes as name>
+DROP INDEX IF EXISTS ${name};
+</#list>
+</#if>
 <#if review?has_content>
 
 -- ⚠ Destructive / ambiguous changes — NOT applied automatically. Review against live data first:

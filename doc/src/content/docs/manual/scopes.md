@@ -111,6 +111,5 @@ predicate, even when the aggregate's data access is JDBC.
 
 ## Not covered yet
 
-Policies that apply to a read model or a use case (`appliesToId`) generate nothing. Uniqueness per
-scope is the job of the aggregate's unique keys. Long-running (streamed) actions do not see the
+Policies that apply to a read model or a use case (`appliesToId`) generate nothing. Long-running (streamed) actions do not see the
 selector on the app's header: they get the request's header or cookie.
