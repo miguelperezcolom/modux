@@ -31,7 +31,12 @@ public record AuthorizationEntity(
          */
         String externalGatewayJwksUrl,
         /** permissions.json files of contexts deployed elsewhere, relative to the model's folder: they join this system's catalog. */
-        List<String> importedCatalogs
+        List<String> importedCatalogs,
+        /**
+         * Nobody signs in with a password alone: whoever has no second factor sets one up before coming in.
+         * It goes in the realm modux generates, so only the project that has the Access service says it.
+         */
+        Boolean secondFactor
 ) {
     public AuthorizationEntity {
         if (importedCatalogs == null) importedCatalogs = List.of();

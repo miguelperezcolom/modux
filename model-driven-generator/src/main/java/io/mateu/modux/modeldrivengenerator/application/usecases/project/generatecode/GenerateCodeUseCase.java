@@ -9730,6 +9730,9 @@ public class GenerateCodeUseCase {
             model.put("idp", i);
             model.put("gatewayClient", gatewayClientOf(project));
             model.put("authorization", authorizationMap(project));
+            model.put("secondFactor", Boolean.TRUE.equals(project.authorization().secondFactor()));
+            // the invitations' language, until whoever runs it says another; the sign-in page follows the browser's
+            model.put("realmLocale", blank(project.defaultLocale()) ? "en" : java.util.Locale.forLanguageTag(project.defaultLocale().trim()).getLanguage());
             createDir(project.outputPath(), "keycloak");
             createFile(project.outputPath(), model, "keycloak-realm-local-permissions.ftl", "keycloak/" + i.get("realm") + "-realm.json");
         });

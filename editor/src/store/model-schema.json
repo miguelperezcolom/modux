@@ -585,6 +585,9 @@
         "mode" : {
           "$ref" : "#/$defs/AuthorizationMode"
         },
+        "secondFactor" : {
+          "type" : "boolean"
+        },
         "tokenIssuer" : {
           "type" : "string"
         }

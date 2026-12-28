@@ -68,6 +68,12 @@ class AuthorizationRulesTest {
     }
 
     @Test
+    void aSecondFactorSaidWhereNobodySignsInIsTold() {
+        assertThat(rules(project(LOCAL.toBuilder().secondFactor(true).build()), idp().build())).containsExactly("WARNING second-factor-elsewhere");
+        assertThat(rules(project(LOCAL.toBuilder().secondFactor(false).build()), idp().build())).isEmpty();
+    }
+
+    @Test
     void whatIsExposedAsksForAPermission() {
         var sales = context("Sales", null, "orders.view", "orders.cancel");
         assertThat(rules(project(LOCAL), idp().build(), sales, useCase("Cancel").build())).containsExactly("ERROR permission-missing");

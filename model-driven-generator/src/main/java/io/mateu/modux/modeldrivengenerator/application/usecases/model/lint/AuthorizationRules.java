@@ -77,6 +77,10 @@ public final class AuthorizationRules {
         if (!blank(a.accessServiceId()) && !blank(a.accessServiceUrl())) {
             findings.add(finding("local-permissions-incomplete", LintSeverity.ERROR, project, "The Access service is one of the model or one already deployed, not both."));
         }
+        if (Boolean.TRUE.equals(a.secondFactor()) && blank(a.accessServiceId())) {
+            findings.add(finding("second-factor-elsewhere", LintSeverity.WARNING, project,
+                    "secondFactor does nothing here: people sign in at the realm of the Access service, so it is said in the project that has that service (accessServiceId)."));
+        }
         if (!blank(a.accessServiceId()) && all(elements, ServiceEntity.class).stream().noneMatch(s -> s.id().equals(a.accessServiceId()))) {
             findings.add(finding("local-permissions-incomplete", LintSeverity.ERROR, project, "accessServiceId names no service of the model."));
         }
