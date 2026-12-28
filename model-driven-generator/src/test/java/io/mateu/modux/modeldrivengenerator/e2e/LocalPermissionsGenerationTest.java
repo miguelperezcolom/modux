@@ -45,6 +45,8 @@ class LocalPermissionsGenerationTest {
         // and the screen does not offer what would be refused
         assertThat(file(out, "OrderCrudOrchestrator.java")).contains("boolean canCreate() { var who", "permissions.grants(who, \"orders:orders.place\")",
                 "boolean canDelete() { return false;", "boolean canEdit() { return false; }");
+        // the token says who with an id: the name to show travels apart
+        assertThat(file(out, "SpringSecurityCurrentUser.java")).contains("String displayName()", "getClaimAsString(\"name\")");
         // the services trust the gateway, never the provider
         assertThat(Files.readString(out.resolve("orders/orders-app/src/main/java/com/example/shop/infra/in/security/SecurityConfig.java")))
                 .contains("InternalTokenDecoder.of(", "https://shop.example/gateway").doesNotContain("realm_access", "18643");
@@ -129,6 +131,26 @@ class LocalPermissionsGenerationTest {
     }
 
     @Test
+    void the_realm_asks_for_a_second_factor_when_the_project_says_so(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        var project = model.resolve("projects/shop.yaml");
+        Files.writeString(project, Files.readString(project).replace("accessServiceUrl: http://localhost:18642", "accessServiceId: svc-orders"));
+        generate(model, "shop", out);
+        var realm = new ObjectMapper().readTree(out.resolve("keycloak/access-realm.json").toFile());
+        assertThat(realm.has("browserFlow")).isFalse();
+        assertThat(realm.at("/defaultLocale").asText()).isEqualTo("${MODUX_ACCOUNTS_LOCALE:en}");
+
+        Files.writeString(project, Files.readString(project) + "  secondFactor: true\n");
+        generate(model, "shop", out);
+        realm = new ObjectMapper().readTree(out.resolve("keycloak/access-realm.json").toFile());
+        assertThat(realm.at("/browserFlow").asText()).isEqualTo(realm.at("/authenticationFlows/0/alias").asText());
+        // a password never comes alone: neither step is optional
+        var steps = realm.at("/authenticationFlows/1/authenticationExecutions");
+        assertThat(steps.findValuesAsText("authenticator")).containsExactly("auth-username-password-form", "auth-otp-form");
+        assertThat(steps.findValuesAsText("requirement")).containsOnly("REQUIRED");
+    }
+
+    @Test
     void a_permission_that_goes_leaves_its_bit_empty_and_a_new_one_takes_the_next(@TempDir Path out, @TempDir Path dir) throws Exception {
         var model = copy(dir);
         var context = model.resolve("boundedContexts/bc-orders.yaml");
@@ -143,6 +165,7 @@ class LocalPermissionsGenerationTest {
     @Test
     void a_project_that_goes_by_the_providers_roles_gets_none_of_it(@TempDir Path out) throws Exception {
         generate(WITHOUT, "cqrs", out);
+        assertThat(file(out, "SpringSecurityCurrentUser.java")).doesNotContain("JwtAuthenticationToken");
 
         assertThat(out.resolve("permissions.json")).doesNotExist();
         assertThat(out.resolve("publish-permissions.sh")).doesNotExist();

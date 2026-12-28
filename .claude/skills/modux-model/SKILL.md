@@ -243,7 +243,7 @@ The schema guards shape. These are the ones that break a model while still valid
     `deletable: false`. If an operation adds to what it read (`paid + input.amount`), also set
     `optimisticLockingEnabled: true`, or one of two at the same time is lost.
 11. **What the caller must not give, the system supplies.** An operation's input field with
-    `systemValue` (`CURRENT_USER`, `NOW`, `TODAY`/`BUSINESS_DATE`, `BUSINESS_NOW`, `SEQUENCE`) is filled
+    `systemValue` (`CURRENT_USER`, `CURRENT_USER_NAME` to show who, `NOW`, `TODAY`/`BUSINESS_DATE`, `BUSINESS_NOW`, `SEQUENCE`) is filled
     by the use case, never taken from the command (`TODAY` is the business date of the caller's scope,
     rolled by the night audit; `today` in an invariant or precondition too): «approved by», «requested at», an issue number without gaps. A «whoever asked
     cannot approve» rule is then an invariant over two such fields — invariants are checked after

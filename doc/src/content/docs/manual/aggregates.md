@@ -50,7 +50,7 @@ Fields define the data held by the aggregate. Each field has:
 | **Money** (`type: money`, `currencyField`) | An amount. With `currencyField` it has a currency, in a field of the model or one the generator adds. It is rounded to its currency's scale on every change, and an empty currency takes the caller's default. Read it as a `Money` value with `getPriceMoney()`. See [Money & Currencies](/manual/money/) |
 | **Shown / required by a switch** (`visibleWhen`, `requiredWhen`) | A condition over [feature switches](/manual/feature-switches/) (`feature('deposits')`). The CRUD form shows or requires the field for the caller, and `requiredWhen` is also checked by the domain |
 | **Read-only** (`readOnly`) | Kept by the system, not typed by a person — a state, a number assigned on publishing, who asked for it. The form shows it read-only and the generic edit keeps the stored value whatever the command says |
-| **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `NOW`, `TODAY` / `BUSINESS_DATE` (the [business date](/manual/business-date/)), `BUSINESS_NOW` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
+| **System value** (`systemValue`) | On an operation's input: the value comes from the system, not from the caller — `CURRENT_USER` (who runs the use case), `CURRENT_USER_NAME` (their name), `NOW`, `TODAY` / `BUSINESS_DATE` (the [business date](/manual/business-date/)), `BUSINESS_NOW` or `SEQUENCE` (the next correlative number of that field, without gaps). See [Operations](/manual/operations/#values-the-system-supplies) |
 
 ### Validations
 

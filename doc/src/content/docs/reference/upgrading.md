@@ -6,6 +6,19 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.4
+
+Change the plugin version to `0.8.4` and regenerate over the code you already have. It writes no migration.
+Nothing changes until you ask for it. Both additions are for projects with [permissions of their own](/manual/own-permissions/).
+
+- **Who did it, by name.** `systemValue: CURRENT_USER_NAME` gives a field the person's name. Keep `CURRENT_USER`, the
+  provider's id, next to it: the rules compare that one. The new field does write a migration, with nothing in
+  the rows you already had.
+- **A second factor for everybody.** `authorization.secondFactor: true`, in the project that has the Access service.
+  Keycloak imports the realm only once: one that is already running is changed by hand, as the guide says.
+- **The sign-in page follows the browser's language.** In a new realm, `MODUX_ACCOUNTS_LOCALE` chooses the language of
+  the invitations.
+
 ## 0.8.3
 
 Change the plugin version to `0.8.3` and regenerate over the code you already have. It writes no migration.

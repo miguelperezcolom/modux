@@ -5,6 +5,36 @@
   "sslRequired": "external",
   "registrationAllowed": false,
   "bruteForceProtected": true,
+  "internationalizationEnabled": true,
+  "supportedLocales": ["ca", "de", "en", "es", "fr", "it", "nl", "pt"],
+  "defaultLocale": "${r"${MODUX_ACCOUNTS_LOCALE:"}${realmLocale}${r"}"}",
+<#if secondFactor>
+  "browserFlow": "browser with second factor",
+  "authenticationFlows": [
+    {
+      "alias": "browser with second factor",
+      "description": "Password and code, always: whoever has no second factor sets one up before coming in",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false },
+        { "flowAlias": "password and code", "requirement": "ALTERNATIVE", "priority": 20, "authenticatorFlow": true, "userSetupAllowed": false }
+      ]
+    },
+    {
+      "alias": "password and code",
+      "description": "Both, in this order",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        { "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 10, "authenticatorFlow": false, "userSetupAllowed": false },
+        { "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20, "authenticatorFlow": false, "userSetupAllowed": false }
+      ]
+    }
+  ],
+</#if>
   "smtpServer": { "host": "${r"${MODUX_SMTP_HOST:localhost}"}", "port": "${r"${MODUX_SMTP_PORT:1025}"}", "from": "${r"${MODUX_SMTP_FROM:access@example.com}"}",
     "auth": "${r"${MODUX_SMTP_AUTH:false}"}", "user": "${r"${MODUX_SMTP_USER:}"}", "password": "${r"${MODUX_SMTP_PASSWORD:}"}", "starttls": "${r"${MODUX_SMTP_STARTTLS:false}"}" },
   "users": [

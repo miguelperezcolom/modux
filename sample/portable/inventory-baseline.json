@@ -194,6 +194,7 @@
   "definition/AuthorizationEntity/identityProviderId": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
   "definition/AuthorizationEntity/importedCatalogs": {"items":{"type":"string"},"type":"array"},
   "definition/AuthorizationEntity/mode": {"$ref":"#/$defs/AuthorizationMode"},
+  "definition/AuthorizationEntity/secondFactor": {"type":"boolean"},
   "definition/AuthorizationEntity/tokenIssuer": {"type":"string"},
   "definition/AuthorizationMode": {"owners":["Architecture and editor"],"schema":{"enum":["LOCAL_PERMISSIONS","PROVIDER_ROLES"],"type":"string"}},
   "definition/BackupEntity": {"owners":["Architecture and editor","Deployment"],"schema":{"additionalProperties":false,"type":"object"}},

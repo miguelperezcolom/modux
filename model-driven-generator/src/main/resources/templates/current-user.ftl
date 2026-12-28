@@ -13,6 +13,14 @@ public interface CurrentUser {
     /** The signed-in user's name (the identity provider's preferred_username), or null when nobody is. */
     String username();
 
+    /**
+     * What to call them on a screen: their full name when it is known, else {@link #username()}. Names are
+     * repeated and change: no rule compares them. Null when nobody is signed in.
+     */
+    default String displayName() {
+        return username();
+    }
+
     /** The user's roles, without the ROLE_ prefix (e.g. EDITOR). Empty when nobody is signed in. */
     Set<String> roles();
 

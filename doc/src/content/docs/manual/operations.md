@@ -232,6 +232,7 @@ An input field with a `systemValue` is not taken from the command: the use case 
 | `systemValue` | The use case passes |
 |---|---|
 | `CURRENT_USER` | `currentUser.username()` — who signed in (the identity provider's `preferred_username`), through the generated `CurrentUser` port |
+| `CURRENT_USER_NAME` | `currentUser.displayName()`: their name, to show it. With [permissions of your own](/manual/own-permissions/) `CURRENT_USER` is an id of the identity provider, which nobody recognises; keep both, and write the rules («whoever approved it cannot pay it») over `CURRENT_USER`, since names repeat and change |
 | `NOW` | `LocalDateTime.now()`: the clock, for «recorded at» |
 | `TODAY` / `BUSINESS_DATE` | `BusinessDate.today()`: the [business date](/manual/business-date/) of the caller's scope (the server's date until one is set) |
 | `BUSINESS_NOW` | `BusinessDate.now()`: that date with the time of day in the scope's zone |

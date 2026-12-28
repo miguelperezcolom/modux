@@ -52,7 +52,7 @@ public record ModelFieldEntity(
          */
         Boolean readOnly,
         /**
-         * A value the system supplies instead of the caller: CURRENT_USER (who runs the use case),
+         * A value the system supplies instead of the caller: CURRENT_USER (who runs the use case), CURRENT_USER_NAME (their name, to show it),
          * NOW (date and time of the clock), TODAY or BUSINESS_DATE (the date the business is on in the
          * caller's scope: rolled by the night audit, not the server's clock), BUSINESS_NOW (that date
          * with the time of day in the scope's zone) or SEQUENCE (the next correlative number of that field). An operation's input field with one is filled by the use case
@@ -208,7 +208,7 @@ public record ModelFieldEntity(
     }
 
     /** The values a field can take from the system. */
-    public static final java.util.Set<String> SYSTEM_VALUES = java.util.Set.of("CURRENT_USER", "NOW", "TODAY", "SEQUENCE",
+    public static final java.util.Set<String> SYSTEM_VALUES = java.util.Set.of("CURRENT_USER", "CURRENT_USER_NAME", "NOW", "TODAY", "SEQUENCE",
             "BUSINESS_DATE", "BUSINESS_NOW", "CHANGE_KIND", "CHANGED_AT");
 
     /** Backward-compatible constructor (pre-systemValue callers and stores). */
