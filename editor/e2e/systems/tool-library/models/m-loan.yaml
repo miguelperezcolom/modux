@@ -1,0 +1,53 @@
+{
+ "id": "m-loan",
+ "name": "Loan",
+ "fields": [
+  {
+   "id": "f-toolId",
+   "name": "toolId",
+   "basicType": true,
+   "type": "string"
+  },
+  {
+   "id": "f-memberId",
+   "name": "memberId",
+   "basicType": true,
+   "type": "string"
+  },
+  {
+   "id": "f-username",
+   "name": "username",
+   "basicType": true,
+   "type": "string",
+   "readOnly": true
+  },
+  {
+   "id": "f-lentOn",
+   "name": "lentOn",
+   "basicType": true,
+   "type": "date",
+   "readOnly": true
+  },
+  {
+   "id": "f-dueOn",
+   "name": "dueOn",
+   "basicType": true,
+   "type": "date",
+   "readOnly": true
+  },
+  {
+   "id": "f-returnedOn",
+   "name": "returnedOn",
+   "basicType": true,
+   "type": "date",
+   "readOnly": true
+  },
+  {
+   "id": "f-status",
+   "name": "status",
+   "basicType": false,
+   "enumId": "loan-status",
+   "readOnly": true
+  }
+ ]
+}

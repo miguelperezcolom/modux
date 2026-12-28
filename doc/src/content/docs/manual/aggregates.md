@@ -133,6 +133,10 @@ and a `ReadAggregate` step loads the aggregate a command field references. A ref
 not resolve is reported by `modux:validate`. It is stored as the target's id; no foreign key is
 written.
 
+In the list where one is chosen, a row shows its name. Something with no `identifier` and no name, code, title or
+number of its own that refers to others, such as a loan, shows what it refers to and its first date: `T1 · luis ·
+2026-12-28`.
+
 ### Unique keys
 
 A field no two of them share (an e-mail, a tax number) is ticked **Not repeated** in the editor, next
@@ -264,7 +268,7 @@ lifecycle:
 
 - A new aggregate starts in `initialState`.
 - Each operation runs only from the states its transitions leave — from any other it answers
-  `409 Conflict` («No se puede aprobar en estado BORRADOR») — and, once it has run, the aggregate is
+  `409 Conflict` (*Cannot approve: the order is draft*) — and, once it has run, the aggregate is
   in the transition's `toState`. The operation's own code never moves the state.
 - Mark the state field `readOnly`: nobody types it.
 - An operation that only moves the state (`type: CUSTOM` with no input, body, sets, preconditions,

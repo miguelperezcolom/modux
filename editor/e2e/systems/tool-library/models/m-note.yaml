@@ -1,0 +1,18 @@
+{
+ "id": "m-note",
+ "name": "NoteInput",
+ "fields": [
+  {
+   "id": "f-broken",
+   "name": "broken",
+   "basicType": true,
+   "type": "bool"
+  },
+  {
+   "id": "f-note",
+   "name": "note",
+   "basicType": true,
+   "type": "string"
+  }
+ ]
+}

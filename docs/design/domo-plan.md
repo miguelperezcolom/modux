@@ -2,8 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** el ensayo de punta a punta (8b), todo desde el editor: de un documento inventado a un sistema
-> desplegado, primero sin grabar.
+> **Siguiente paso:** grabar el escalón 3 del ensayo (8b) en IntelliJ, y lo apuntado en él. Luego, la pieza 9.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -88,6 +87,16 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
     en él; y con un agregado y su modelo del mismo nombre no se podía decir cuál resuelve un requisito.
     Apuntado, sin hacer: el idioma del proyecto solo se pone en Todos los campos; «New Contacto» y «Item saved
     successfully» salen en inglés (son de Mateu); la etiqueta de un campo es su nombre, sin acentos.
+  - **Escalón 3, préstamo de herramientas (2026-12-28):** hecho desde el editor (`editor/e2e/tools.e2e.ts`): análisis
+    funcional, taller, historia, sistema, contexto y el resto en «Todos los campos». Sin código a mano: genera, se
+    despliega y pasa las cinco comprobaciones de la spec en el navegador. Arreglado: el modelo validaba sin errores y no
+    generaba (una guarda que pregunta por lo que recibe la operación); los requisitos no se podían pegar como lista ni
+    guardaban aparte su código; una frase de la historia creaba un caso de uso repetido; un campo no podía referirse a
+    una tabla de códigos; y al devolver se elegía entre «luis, luis, luis».
+    El rechazo por estado decía «Cannot lend in state LENT» y ahora «Cannot lend: the tool is lent» (RNF-02).
+    Apuntado, sin hacer: la devolución ofrece también los préstamos ya devueltos; el listado dice «Tool id» y no «Tool»; el socio
+    ve el menú de socios y el botón «New» si el modelo no dice quién puede, y nadie avisa. Las reglas, las operaciones y
+    los pasos se escriben casi todos en «Todos los campos»: es donde más se nota que falta un camino guiado.
   - **Vídeos (lo pidió Miguel el 2026-12-26).** Cada escalón se cuenta por niveles C4, de fuera adentro: contexto,
     contenedores y lo de dentro. Después de generar se enseñan el código y los tests, y se pasan. El hola mundo tiene
     dos versiones: la corta va directa al modelo; la larga llega al mismo sistema empezando por el storytelling y el

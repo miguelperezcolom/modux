@@ -1,0 +1,38 @@
+{
+ "id": "app",
+ "name": "Tools",
+ "title": "Tool library",
+ "appType": "APP",
+ "menuItems": [
+  {
+   "id": "i1",
+   "label": "Tools",
+   "aggregateId": "tool"
+  },
+  {
+   "id": "i2",
+   "label": "Members",
+   "aggregateId": "member"
+  },
+  {
+   "id": "i3",
+   "label": "Loans",
+   "aggregateId": "loan"
+  },
+  {
+   "id": "i4",
+   "label": "Categories",
+   "aggregateId": "category"
+  },
+  {
+   "id": "i5",
+   "label": "Lend",
+   "useCaseId": "lend"
+  },
+  {
+   "id": "i6",
+   "label": "Return",
+   "useCaseId": "return"
+  }
+ ]
+}

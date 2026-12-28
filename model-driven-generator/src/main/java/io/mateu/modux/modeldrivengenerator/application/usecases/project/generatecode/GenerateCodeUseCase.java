@@ -2058,7 +2058,7 @@ public class GenerateCodeUseCase {
         createFile(boundedContextDir, viewModel, "crud-viewmodel.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/pages/" + aggregatePackageName
                         + "/" + aggregate.name() + "ViewModel.java");
-        createFile(boundedContextDir, project, service, boundedContext, aggregate, "options-supplier.ftl",
+        createFile(boundedContextDir, queryModel, "options-supplier.ftl",
                 "src/main/java/" + boundedContextPackageDir + "/infra/in/ui/suppliers/"
                         + aggregate.name() + "IdOptionsSupplier.java");
         createFile(boundedContextDir, project, service, boundedContext, aggregate, "label-supplier.ftl",

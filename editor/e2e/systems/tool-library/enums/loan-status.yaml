@@ -1,0 +1,14 @@
+{
+ "id": "loan-status",
+ "name": "LoanStatus",
+ "values": [
+  {
+   "id": "OPEN",
+   "name": "OPEN"
+  },
+  {
+   "id": "RETURNED",
+   "name": "RETURNED"
+  }
+ ]
+}

@@ -1,0 +1,51 @@
+{
+ "id": "m-tool",
+ "name": "Tool",
+ "fields": [
+  {
+   "id": "f-code",
+   "name": "code",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-code-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-name",
+   "name": "name",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-name-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-category",
+   "name": "category",
+   "basicType": true,
+   "type": "string",
+   "referenceAggregateId": "category"
+  },
+  {
+   "id": "f-status",
+   "name": "status",
+   "basicType": false,
+   "enumId": "tool-status",
+   "readOnly": true
+  },
+  {
+   "id": "f-note",
+   "name": "note",
+   "basicType": true,
+   "type": "string",
+   "readOnly": true
+  }
+ ]
+}

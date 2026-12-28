@@ -1,0 +1,59 @@
+{
+ "id": "loan",
+ "name": "Loan",
+ "modelId": "m-loan",
+ "operations": [
+  {
+   "id": "o-born",
+   "name": "open",
+   "type": "CREATE",
+   "inputModelId": "m-born",
+   "steps": [
+    {
+     "id": "b1",
+     "name": "set lentOn",
+     "type": "SetField",
+     "fieldName": "lentOn",
+     "value": "today"
+    },
+    {
+     "id": "b2",
+     "name": "set dueOn",
+     "type": "SetField",
+     "fieldName": "dueOn",
+     "value": "today + 7"
+    }
+   ]
+  },
+  {
+   "id": "o-close",
+   "name": "close",
+   "type": "CUSTOM",
+   "steps": [
+    {
+     "id": "b3",
+     "name": "set returnedOn",
+     "type": "SetField",
+     "fieldName": "returnedOn",
+     "value": "today"
+    }
+   ]
+  }
+ ],
+ "lifecycle": {
+  "stateField": "status",
+  "initialState": "OPEN",
+  "states": [
+   "OPEN",
+   "RETURNED"
+  ],
+  "transitions": [
+   {
+    "id": "l1",
+    "fromState": "OPEN",
+    "toState": "RETURNED",
+    "operationId": "o-close"
+   }
+  ]
+ }
+}

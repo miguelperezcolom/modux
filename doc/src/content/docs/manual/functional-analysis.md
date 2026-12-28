@@ -34,6 +34,9 @@ requirements:
     evidence: https://acme.test/load-test-march
 ```
 
+- **Requirements can be pasted.** Copy the list from the document into *+ new requirement* and there is one per
+  line. A code at the start (`RF-01. Lend a tool`) goes to `code`, and one that starts with `RNF` or `NFR` is
+  non-functional.
 - **The use cases are those of the model**, not copies. While no bounded context lists one, it is still to
   be designed and generates nothing.
 - **`resolvedByIds` takes any element**: a use case, a rule, a service, a gateway, a decision. An ArchiMate

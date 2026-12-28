@@ -1,0 +1,73 @@
+{
+ "id": "member",
+ "name": "Member",
+ "modelId": "m-member",
+ "uniqueKeys": [
+  [
+   "number"
+  ],
+  [
+   "username"
+  ]
+ ],
+ "editable": true,
+ "operations": [
+  {
+   "id": "o-take",
+   "name": "takeTool",
+   "type": "CUSTOM",
+   "steps": [
+    {
+     "id": "c1",
+     "name": "The member is not up to date with the payments",
+     "type": "CheckPrecondition",
+     "condition": "upToDate"
+    },
+    {
+     "id": "c2",
+     "name": "The member already has 3 tools",
+     "type": "CheckPrecondition",
+     "condition": "toolsOut is empty or toolsOut < 3"
+    },
+    {
+     "id": "i1",
+     "name": "first",
+     "type": "If",
+     "condition": "toolsOut is empty",
+     "then": [
+      {
+       "id": "s1",
+       "name": "set toolsOut",
+       "type": "SetField",
+       "fieldName": "toolsOut",
+       "value": "1"
+      }
+     ],
+     "else": [
+      {
+       "id": "s2",
+       "name": "set toolsOut",
+       "type": "SetField",
+       "fieldName": "toolsOut",
+       "value": "toolsOut + 1"
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "o-give",
+   "name": "giveBack",
+   "type": "CUSTOM",
+   "steps": [
+    {
+     "id": "s3",
+     "name": "set toolsOut",
+     "type": "SetField",
+     "fieldName": "toolsOut",
+     "value": "toolsOut - 1"
+    }
+   ]
+  }
+ ]
+}

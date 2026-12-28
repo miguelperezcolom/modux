@@ -1,0 +1,30 @@
+{
+ "id": "m-lend",
+ "name": "LendInput",
+ "fields": [
+  {
+   "id": "f-toolId",
+   "name": "toolId",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-toolId-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-memberId",
+   "name": "memberId",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-memberId-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  }
+ ]
+}

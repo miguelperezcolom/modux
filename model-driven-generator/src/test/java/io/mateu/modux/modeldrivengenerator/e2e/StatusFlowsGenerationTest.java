@@ -41,7 +41,7 @@ class StatusFlowsGenerationTest {
                 "this.status = \"CONFIRMED\";",
                 "} else if ((this.paid == null || this.paid.compareTo(java.math.BigDecimal.ZERO) > 0)) { // guard: paid > 0",
                 "this.status = \"ON_HOLD\";",
-                "BusinessRuleException.conflict(\"Cannot confirm in state NEW (requires paid in full, or partly paid)\")",
+                "BusinessRuleException.conflict(\"Cannot confirm: the order is new (requires paid in full, or partly paid)\")",
                 // a state's attribute in a guard and in an invariant
                 "if (OrderStatusFlow.flag(this.status, \"allowShipping\")) {",
                 "!(OrderStatusFlow.flag(this.status, \"reservesStock\"))",

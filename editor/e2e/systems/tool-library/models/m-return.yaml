@@ -1,0 +1,30 @@
+{
+ "id": "m-return",
+ "name": "ReturnInput",
+ "fields": [
+  {
+   "id": "f-loanId",
+   "name": "loanId",
+   "basicType": true,
+   "type": "string",
+   "validations": [
+    {
+     "id": "v-loanId-NotEmpty",
+     "type": "NotEmpty"
+    }
+   ]
+  },
+  {
+   "id": "f-broken",
+   "name": "broken",
+   "basicType": true,
+   "type": "bool"
+  },
+  {
+   "id": "f-note",
+   "name": "note",
+   "basicType": true,
+   "type": "string"
+  }
+ ]
+}

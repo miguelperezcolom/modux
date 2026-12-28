@@ -73,6 +73,12 @@ const ROOT = '';
 const DEFAULT_W = 120;
 const DEFAULT_H = 55;
 
+/**
+ * When the focus may have moved. Between two fields of one shadow root the document gets no focus event
+ * at all, so the click or the key that moved it is what tells; and while it moves nothing has it yet.
+ */
+const FOCUS_MOVES = ['focusin', 'focusout', 'pointerup', 'keyup'] as const;
+
 @customElement('modux-archi-ide')
 export class ModuxArchiIde extends LitElement {
   static styles = css`
@@ -149,8 +155,7 @@ export class ModuxArchiIde extends LitElement {
       (window as { __moduxFindings?: unknown }).__moduxFindings = (report: FindingsReport | null) => { this.findings = report ?? undefined; };
       // Tell the host when a text field is focused so it lets native copy/paste through there
       // instead of routing the clipboard keys to the canvas.
-      document.addEventListener('focusin', this.onFocusChange, true);
-      document.addEventListener('focusout', this.onFocusChange, true);
+      for (const type of FOCUS_MOVES) document.addEventListener(type, this.onFocusMove, true);
       this.refresh();
       console.info(`modux archi: vista abierta — corte=${this.doc.viewId ?? '(todo)'} — ${summary(this.store)}`);
     } catch (e) {
@@ -544,8 +549,7 @@ export class ModuxArchiIde extends LitElement {
   override disconnectedCallback(): void {
     window.clearTimeout(this.autosaveTimer);
     if (this.dirty) void this.save();
-    document.removeEventListener('focusin', this.onFocusChange, true);
-    document.removeEventListener('focusout', this.onFocusChange, true);
+    for (const type of FOCUS_MOVES) document.removeEventListener(type, this.onFocusMove, true);
     const w = window as unknown as {
       __moduxSave?: unknown; __moduxUndo?: unknown; __moduxRedo?: unknown; __moduxCopy?: unknown;
       __moduxPaste?: unknown; __moduxReload?: unknown;
@@ -571,7 +575,8 @@ export class ModuxArchiIde extends LitElement {
    * shadow roots. The plugin reads this to decide whether Cmd/Ctrl+C·V is a text edit (leave native)
    * or a canvas clipboard action (route to the shell).
    */
-  private readonly onFocusChange = () => {
+  private readonly onFocusMove = () => { setTimeout(this.reportFocus); };
+  private readonly reportFocus = () => {
     const path = (document as unknown as { activeElement: Element | null });
     let el: Element | null = path.activeElement;
     // Walk into shadow roots to the real focus.

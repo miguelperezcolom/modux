@@ -1,0 +1,26 @@
+{
+ "id": "bc",
+ "name": "Lending",
+ "aggregateIds": [
+  "tool",
+  "member",
+  "loan"
+ ],
+ "useCaseIds": [
+  "lend",
+  "return",
+  "repair",
+  "retire"
+ ],
+ "uiAdapterIds": [
+  "app"
+ ],
+ "accessPolicies": [
+  {
+   "id": "own-loans",
+   "name": "OwnLoans",
+   "appliesToId": "loan",
+   "expression": "resource.username == subject.username or subject.hasRole('Manager')"
+  }
+ ]
+}

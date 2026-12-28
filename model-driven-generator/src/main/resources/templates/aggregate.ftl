@@ -7,6 +7,9 @@
 <#assign lcField = "">
 <#if aggregate.lifecycle??><#list safeFields as f><#if f.name == aggregate.lifecycle.stateField><#assign lcField = f></#if></#list></#if>
 <#function stateLiteral st><#if lcField?is_hash && lcField.type == "ValueObject"><#if lcField.isEnum><#return lcField.name?cap_first + "." + st><#else><#return "new " + lcField.name?cap_first + "(\"" + st + "\")"></#if><#else><#return "\"" + st + "\""></#if></#function>
+<#-- «comeBack» and «IN_REPAIR», as somebody would say them: what is refused is read by people -->
+<#function words name><#return name?replace("([a-z0-9])([A-Z])", "$1 $2", "r")?replace("_", " ")?lower_case></#function>
+<#function stateWords state><#return "String.valueOf(" + state + ").toLowerCase(java.util.Locale.ROOT).replace('_', ' ')"></#function>
 <#function stateText target><#if lcField?is_hash && lcField.type == "ValueObject"><#if lcField.isEnum><#return "(" + target + "." + lcField.name + " == null ? null : " + target + "." + lcField.name + ".name())"><#else><#return "(" + target + "." + lcField.name + " == null ? null : String.valueOf(" + target + "." + lcField.name + "))"></#if><#else><#return target + "." + lcField.name></#if></#function>
 <#-- a status flow defined by data (X-15): the states and/or the allowed moves come from code tables -->
 <#assign flow = (aggregate.lifecycle?? && aggregate.lifecycle.flow??)?then(aggregate.lifecycle.flow, "")>
@@ -149,7 +152,7 @@ public void update(
 // only editable while <#list aggregate.lifecycle.editableStates as st>${javaComment(st)}<#sep> or </#sep></#list>: after that, only its operations change it
 if (!java.util.Set.of(<#list aggregate.lifecycle.editableStates as st>"${jstr(st)}"<#sep>, </#sep></#list>).contains(String.valueOf(${stateText("this")}))) {
     throw ${project.packageName}.application.BusinessRuleException.conflict(
-            "${jstr(aggregate.name)} <#if uiEs>no se puede modificar en estado<#else>cannot be changed in state</#if> " + ${stateText("this")});
+            "<#if uiEs>No se puede modificar: ${jstr(words(aggregate.name))} en estado «<#else>Cannot change it: the ${jstr(words(aggregate.name))} is </#if>" + ${stateWords(stateText("this"))}<#if uiEs> + "»"</#if>);
 }
 </#if>
 <#if flowMoves>
@@ -472,7 +475,7 @@ ${aggregate.name}.this.id = id;
         var stateBefore = ${stateText("this")};
         if (!java.util.Set.of(<#list operation.transitions as t>"${jstr(t.from)}"<#sep>, </#sep></#list>).contains(stateBefore)) {
             throw ${project.packageName}.application.BusinessRuleException.conflict(
-                    "<#if uiEs>No se puede ${jstr(operation.name?uncap_first)} en estado<#else>Cannot ${jstr(operation.name?uncap_first)} in state</#if> " + stateBefore);
+                    "<#if uiEs>No se puede ${jstr(words(operation.name))}: ${jstr(words(aggregate.name))} en estado «<#else>Cannot ${jstr(words(operation.name))}: the ${jstr(words(aggregate.name))} is </#if>" + ${stateWords("stateBefore")}<#if uiEs> + "»"</#if>);
         }
 </#if>
 </#macro>
@@ -497,7 +500,7 @@ ${aggregate.name}.this.id = id;
 <#if !t.open>
                 } else {
                     throw ${project.packageName}.application.BusinessRuleException.conflict(
-                            "<#if uiEs>No se puede ${operation.name?uncap_first} en estado ${t.from} (requiere ${t.message?replace("; ", ", o ")})<#else>Cannot ${operation.name?uncap_first} in state ${t.from} (requires ${t.message?replace("; ", ", or ")})</#if>");
+                            "<#if uiEs>No se puede ${words(operation.name)}: ${words(aggregate.name)} en estado «${words(t.from)}» (requiere ${t.message?replace("; ", ", o ")})<#else>Cannot ${words(operation.name)}: the ${words(aggregate.name)} is ${words(t.from)} (requires ${t.message?replace("; ", ", or ")})</#if>");
 </#if>
                 }
             }

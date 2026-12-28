@@ -1,0 +1,65 @@
+{
+ "id": "return",
+ "name": "ReturnTool",
+ "inputModelId": "m-return",
+ "exposedAsUi": true,
+ "steps": [
+  {
+   "id": "r-loan",
+   "name": "read loan",
+   "type": "ReadAggregate",
+   "aggregateId": "loan"
+  },
+  {
+   "id": "r-tool",
+   "name": "read tool",
+   "type": "ReadAggregate",
+   "aggregateId": "tool"
+  },
+  {
+   "id": "r-member",
+   "name": "read member",
+   "type": "ReadAggregate",
+   "aggregateId": "member"
+  },
+  {
+   "id": "c-o-close",
+   "name": "o-close",
+   "type": "CallAggregateOperation",
+   "aggregateId": "loan",
+   "operationId": "o-close"
+  },
+  {
+   "id": "c-o-back",
+   "name": "o-back",
+   "type": "CallAggregateOperation",
+   "aggregateId": "tool",
+   "operationId": "o-back"
+  },
+  {
+   "id": "c-o-give",
+   "name": "o-give",
+   "type": "CallAggregateOperation",
+   "aggregateId": "member",
+   "operationId": "o-give"
+  },
+  {
+   "id": "s-loan",
+   "name": "save loan",
+   "type": "SaveAggregate",
+   "aggregateId": "loan"
+  },
+  {
+   "id": "s-tool",
+   "name": "save tool",
+   "type": "SaveAggregate",
+   "aggregateId": "tool"
+  },
+  {
+   "id": "s-member",
+   "name": "save member",
+   "type": "SaveAggregate",
+   "aggregateId": "member"
+  }
+ ]
+}

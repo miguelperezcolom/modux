@@ -1,0 +1,26 @@
+/** The IDE keeps Ctrl+C and Ctrl+V for a text field only if the editor says that one has the focus. */
+import { afterAll, beforeAll, expect, it } from 'vitest';
+import { Browsing } from './editor.js';
+
+let browsing: Browsing;
+beforeAll(async () => { browsing = await Browsing.start(); });
+afterAll(async () => { await browsing?.stop(); });
+
+it('the IDE knows that a text field has the focus, also when it comes from something else in the same panel', async () => {
+  const editor = await browsing.open({ width: 1500, height: 950 }), { page } = editor;
+  await page.evaluate(() => {
+    const w = window as unknown as { moduxBridge(r: { op: string; value?: unknown }): unknown; told?: unknown }, bridge = w.moduxBridge;
+    w.moduxBridge = (r) => { if (r.op === 'setTextFocus') w.told = r.value; return bridge(r); };
+  });
+  const told = () => page.evaluate(() => (window as unknown as { told?: unknown }).told);
+  await page.locator('select.newany').selectOption('functionalAnalyses');
+  const panel = page.locator('archi-shell .props'), name = panel.locator('.form input').first(), use = panel.getByLabel('+ new use case: its name', { exact: true });
+  await name.fill('Tool library'); await name.press('Enter');
+  // the list of types is in the same shadow root: going from it to a field, the document hears of no focus
+  await page.locator('select.newany').focus(); await expect.poll(told).toBe(false);
+  for (const field of [use, name, use]) { await field.click(); await expect.poll(told).toBe(true); }
+  await use.press('Shift+Tab'); await page.waitForTimeout(50); expect(await told()).toBe(true);
+  await page.locator('select.newany').focus(); await page.keyboard.press('Shift');
+  await expect.poll(told).toBe(false);
+  expect(editor.errors).toEqual([]);
+});

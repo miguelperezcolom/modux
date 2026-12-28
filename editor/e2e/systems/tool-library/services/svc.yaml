@@ -1,0 +1,8 @@
+{
+ "id": "svc",
+ "name": "Lending",
+ "port": 8080,
+ "moduleIds": [
+  "mod"
+ ]
+}

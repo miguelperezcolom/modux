@@ -1,0 +1,22 @@
+{
+ "id": "tool-status",
+ "name": "ToolStatus",
+ "values": [
+  {
+   "id": "AVAILABLE",
+   "name": "AVAILABLE"
+  },
+  {
+   "id": "LENT",
+   "name": "LENT"
+  },
+  {
+   "id": "BROKEN",
+   "name": "BROKEN"
+  },
+  {
+   "id": "RETIRED",
+   "name": "RETIRED"
+  }
+ ]
+}
