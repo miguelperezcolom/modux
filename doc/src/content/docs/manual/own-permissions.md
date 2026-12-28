@@ -73,6 +73,10 @@ A use case with `publicAccess: true` needs none.
 **The row decides the scope.** A grant to cancel in Palma does not cancel an order of Ibiza, even
 for somebody who may see it: it is *not found*. A grant in `*` reaches every scope.
 
+A step written by hand (`Custom`) says which aggregates it changes with `changesAggregateIds`, and what it
+reads with `readsIds`. When all of those aggregates have a scope, a grant in one scope is enough. A use case
+that says nothing about its rows asks for a grant in `*`. SQL of your own must filter by scope itself.
+
 ## Bits that never change owner
 
 Permissions travel as bits. The first generation gives each one its bit and writes it in
