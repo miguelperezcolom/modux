@@ -63,8 +63,31 @@ public record BoundedContextEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** The permissions it owns, with locally managed permissions. */
-        PermissionCatalogEntity permissionCatalog
+        PermissionCatalogEntity permissionCatalog,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public BoundedContextEntity(String id, String name, String gitRepository, List<String> aggregateIds, List<String> entityIds,
+            List<String> valueObjectIds, List<String> useCaseIds, List<String> domainEventIds,
+            List<String> projectionIds, List<String> readModelIds, List<String> subscriptionIds,
+            List<String> sagaIds, List<String> scheduledTriggerIds, List<BddScenarioEntity> bddScenarios,
+            String llmSystemPrompt, String tableNamePrefix, boolean autoTableNamePrefix, String version,
+            List<BffEntity> bffs, List<AclEntity> acls, List<DomainPolicyEntity> domainPolicies,
+            List<InvariantEntity> invariants, SubdomainType subdomainType,
+            List<AccessPolicyEntity> accessPolicies, List<KpiEntity> kpis, List<String> decisionIds,
+            String description, String readSideBoundedContextId, String readSideExternalSystemId,
+            String readSideVia, List<String> domainServiceIds, List<String> applicationEventIds,
+            String identityProviderId, List<String> uiAdapterIds, String projectId,
+            PermissionCatalogEntity permissionCatalog) {
+        this(id, name, gitRepository, aggregateIds, entityIds, valueObjectIds, useCaseIds, domainEventIds,
+                projectionIds, readModelIds, subscriptionIds, sagaIds, scheduledTriggerIds, bddScenarios,
+                llmSystemPrompt, tableNamePrefix, autoTableNamePrefix, version, bffs, acls, domainPolicies,
+                invariants, subdomainType, accessPolicies, kpis, decisionIds, description,
+                readSideBoundedContextId, readSideExternalSystemId, readSideVia, domainServiceIds,
+                applicationEventIds, identityProviderId, uiAdapterIds, projectId, permissionCatalog, null);
+    }
 
     /** Backward-compatible constructor (pre-permissionCatalog callers). */
     public BoundedContextEntity(String id, String name, String gitRepository, List<String> aggregateIds, List<String> entityIds,

@@ -115,6 +115,14 @@ are drawn and they generate no code. Reach for them only when no modux concept f
 external system or a use case still says more than its ArchiMate equivalent. An actor is never
 a relation's source: it is only ever served.
 
+### What is planned and not there yet
+
+`state: FUTURE` on a system, external system, context, service, aggregate, use case, event, API, workflow, process or
+page: it is drawn and checked, and the system is generated as if it were not in the model. What is inside it, the links
+to it and the data only it uses follow without a mark. Something of today that needs it is an error (`needs-future`):
+mark that one too, or take the state out. Building it is deleting the line. Never leave something half-modelled as
+present to «finish later»: mark it.
+
 ## The rules the schema cannot express
 
 The schema guards shape. These are the ones that break a model while still validating:

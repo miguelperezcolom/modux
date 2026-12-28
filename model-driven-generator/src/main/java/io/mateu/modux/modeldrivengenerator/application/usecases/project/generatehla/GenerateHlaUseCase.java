@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.GenerateFunctionalAnalysesUseCase;
@@ -44,7 +45,30 @@ public class GenerateHlaUseCase {
      * and it does not need modux to be running. See {@code docs/design/ide-plugin.md} §4.8.
      */
     public String render() {
-        return HlaDocumentRenderer.render(ModelSnapshot.from(repository));
+        var future = new FutureElements(repository.allElements());
+        if (!future.any()) return HlaDocumentRenderer.render(ModelSnapshot.from(repository));
+        var planned = planned(future, id -> true, spanish());
+        repository.beginDerived();
+        try {
+            repository.hideFuture();
+            return HlaDocumentRenderer.render(ModelSnapshot.from(repository)) + planned;
+        } finally {
+            repository.reload();
+            repository.endDerived();
+        }
+    }
+
+    private boolean spanish() {
+        return repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
+    }
+
+    /** What is planned, apart: nobody should read it as something that is there. */
+    private String planned(FutureElements future, java.util.function.Predicate<String> shown, boolean es) {
+        var names = future.planned().stream().filter(e -> shown.test(e.id()))
+                .map(e -> "- **" + e.name() + "** (" + e.type() + ")" + (e.description() == null ? "" : ": " + e.description().strip().replaceAll("\\s+", " ")))
+                .toList();
+        return names.isEmpty() ? "" : "\n## " + (es ? "Previsto\n\nTodavía no está: se dibuja y se comprueba, y no se genera.\n\n"
+                : "Planned\n\nNot there yet: it is drawn and checked, and nothing is generated for it.\n\n") + String.join("\n", names) + "\n";
     }
 
     /**
@@ -56,7 +80,8 @@ public class GenerateHlaUseCase {
         var hlas = repository.findAllOfType(HlaEntity.class);
         if (hlas.isEmpty()) return List.of();
         var elements = repository.allElements();
-        var es = repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
+        var future = new FutureElements(elements);
+        var es = spanish();
         var trace = new Traceability(elements, es, outcomes);
         var model = ModelSnapshot.from(repository);
         var document = new HlaDocument(trace, model, es);
@@ -67,7 +92,8 @@ public class GenerateHlaUseCase {
         for (var hla : hlas) {
             var file = folder.resolve(GenerateFunctionalAnalysesUseCase.fileName(hla.name(), hla.id(), names));
             var scope = new HlaScope(hla, elements, projectFolder);
-            written.add(Files.writeString(file, document.markdown(hla, scope, projectFolder, folder)));
+            written.add(Files.writeString(file, document.markdown(hla, scope, projectFolder, folder)
+                    + planned(future, scope::shows, es)));
             var profiles = hla.reviewProfiles() == null || hla.reviewProfiles().isEmpty()
                     ? List.of(ReviewProfile.TOGAF) : hla.reviewProfiles();
             if (profiles.stream().anyMatch(java.util.Objects::isNull)) {

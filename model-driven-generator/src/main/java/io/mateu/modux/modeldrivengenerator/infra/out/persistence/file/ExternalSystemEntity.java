@@ -57,8 +57,24 @@ public record ExternalSystemEntity(
          * Where it answers (its use cases are POSTed under it). The local default: each environment
          * overrides it with {@code {NAME}_URL}, the way a service reaches its siblings.
          */
-        String baseUrl
+        String baseUrl,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-state callers). */
+    public ExternalSystemEntity(String id, String name, String description, ExternalSystemProtocol protocol,
+            ExternalSystemDirection direction, String gatewayId, String owner, List<String> decisionIds,
+            List<ExternalSystemUseCaseEntity> useCases, List<ExternalSystemTableEntity> tables,
+            List<String> dependsOnExternalSystemIds, List<String> dependsOnApiIds,
+            List<String> cqrsExternalSystemIds, List<McpServerEntity> mcpServers,
+            List<ExternalApiOperationUseEntity> apiOperationUses, String referencedRepositoryId,
+            String parentExternalSystemId, ReferencedProjectEntity referencedProject, String baseUrl) {
+        this(id, name, description, protocol, direction, gatewayId, owner, decisionIds, useCases, tables,
+                dependsOnExternalSystemIds, dependsOnApiIds, cqrsExternalSystemIds, mcpServers,
+                apiOperationUses, referencedRepositoryId, parentExternalSystemId, referencedProject, baseUrl,
+                null);
+    }
 
     /** Backward-compatible constructor (pre-baseUrl callers and stores). */
     @SuppressWarnings("deprecation")

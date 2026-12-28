@@ -1,6 +1,7 @@
 # Estado de un elemento: lo que todavía no está y lo que se va
 
-> **Estado: propuesta del 2026-12-28, sin aprobar.** Pieza 9 de [domo-plan.md](domo-plan.md). Nada programado.
+> **Estado: aprobada el 2026-12-28.** Pieza 9 de [domo-plan.md](domo-plan.md). Hecho el paso 1 (futuro); falta el 2 (se va).
+> Las etiquetas esperan a que alguien las eche en falta.
 
 ## Qué debe poder hacerse
 
@@ -29,12 +30,15 @@ tags: [fase-2, web]
 | En el código | nada | `@Deprecated` en su clase; `deprecated: true` en su OpenAPI |
 | `modux:validate` | error si algo de hoy lo necesita | aviso si algo que no se va lo usa |
 | En el diagrama | borde discontinuo y claro | nombre tachado |
-| En el catálogo y el HLA | en su propio apartado, «Previsto» | con su marca |
+| En el HLA | en su propio apartado, «Previsto» | con su marca |
+| En el catálogo del sistema | nada: se genera, y es el de hoy | con su marca |
 
 **¿Un elemento futuro genera código? No.** Si generase, sería de hoy. Pasar a hoy es borrar una línea, y
 `modux:changes` lo cuenta como algo nuevo.
 
 - **Lo de dentro sigue a lo de fuera:** lo que está en un contexto futuro es futuro.
+- **También lo que solo une**: una relación o un disparador con un extremo futuro, y los datos que solo usa lo futuro. Ante
+  la duda, un elemento es de hoy: si no puede vivir sin lo futuro es un error que alguien lee, no algo que desaparece.
 - **Lo futuro puede apoyarse en lo de hoy; al revés, no.** El error dice los dos caminos: marcar también quien lo usa, o
   quitar la marca. Sin esa regla se generaría código que llama a algo que no existe.
 - **Lo futuro se comprueba con lo futuro puesto**, pero sus faltas son avisos: todavía se está pensando.
@@ -65,8 +69,8 @@ workflows, procesos y pantallas. Un campo o una operación sueltos, no: el estad
 
 **La prueba que tiene que pasar la primera:** un sistema con un caso de uso futuro genera, byte a byte, lo mismo que sin él.
 
-## Qué hay que decidir
+## Qué se decidió
 
 1. Que `FUTURE` no genera.
 2. Que `REMOVED` no existe.
-3. Si las etiquetas se hacen ahora o esperan a que alguien las eche en falta. Propuesta: esperar, y hacer 1 y 2.
+3. Que las etiquetas esperan; se hacen los pasos 1 y 2.

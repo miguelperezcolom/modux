@@ -60,7 +60,9 @@ public record ServiceEntity(
          * folder next to the model ({@code pacts}) or the address of a Pact Broker. Each pact names this
          * service as its provider.
          */
-        String consumerPactsFrom
+        String consumerPactsFrom,
+        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        ElementState state
 ) implements Identifiable {
 
     public ServiceEntity {

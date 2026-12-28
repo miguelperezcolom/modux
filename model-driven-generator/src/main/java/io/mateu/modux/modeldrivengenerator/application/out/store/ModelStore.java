@@ -54,4 +54,7 @@ public interface ModelStore {
     default void beginDerived() {}
 
     default void endDerived() {}
+
+    /** Takes what is planned ({@code state: FUTURE}) out of the in-memory catalog; {@link #reload()} brings it back. */
+    default void hideFuture() {}
 }

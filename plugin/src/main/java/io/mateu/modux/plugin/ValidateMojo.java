@@ -1,5 +1,6 @@
 package io.mateu.modux.plugin;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.LifecyclePhase;
@@ -50,20 +51,25 @@ public class ValidateMojo extends AbstractMojo {
     @Override
     public void execute() throws MojoFailureException {
         try {
-            var model = ModuxModel.read(ModuxModel.locate(modelPath));
+            var model = ModuxModel.readAll(ModuxModel.locate(modelPath));
+            var future = new FutureElements(model.elements().stream().map(ModuxModel.Element::value).toList());
             var known = collectIds(model);
             var problems = new ArrayList<String>();
 
             for (var element : model.elements()) {
                 var ownerId = idOf(element.value());
-                walk(element.value(), element.type(), ownerId, known, problems, new IdentityHashMap<>());
+                var found = new ArrayList<String>();
+                walk(element.value(), element.type(), ownerId, known, found, new IdentityHashMap<>());
+                // what is planned is still being thought about: it does not stop anybody
+                if (future.isFuture(element.value())) found.forEach(p -> getLog().warn("Modux: " + p));
+                else problems.addAll(found);
             }
             report(problems);
             // the dangling references are already reported above, with the ignores applied
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
                 var errors = ModelGate.check(ctx, getLog(), java.util.Set.of("referential-integrity"),
-                        CustomCode.check(model, TestReport.outputOf(model, outputPath)),
+                        CustomCode.check(ModuxModel.read(ModuxModel.locate(modelPath)), TestReport.outputOf(model, outputPath)),
                         reportFile == null || reportFile.isBlank() ? null : Path.of(reportFile));
                 if (!errors.isEmpty() && !reportOnly) throw new MojoFailureException(errors.size() + " error(s) in the model");
             }
