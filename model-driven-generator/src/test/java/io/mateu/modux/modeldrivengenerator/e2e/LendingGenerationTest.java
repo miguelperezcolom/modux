@@ -46,6 +46,10 @@ class LendingGenerationTest {
         assertThat(read(out, "LoanIdOptionsSupplier.java")).as("three loans of the same member are told apart")
                 .contains("row.toolId(), row.memberId(), row.username(), row.lentOn())").doesNotContain("getLabel");
         assertThat(read(out, "ToolIdOptionsSupplier.java")).as("a tool has a name").contains("queryService::getLabel");
+        assertThat(read(out, "ToolDBQueryService.java")).as("its code says little to whoever chooses")
+                .contains("SELECT CAST(col_code AS varchar), col_name FROM", "both(rs.getString(1), rs.getString(2))");
+        assertThat(read(out, "LendToolPage.java")).as("a reference is called as what it refers to").contains("@Label(\"Tool\")", "@Label(\"Member\")");
+        assertThat(read(out, "LoanRow.java")).contains("@Label(\"Tool\") String toolId");
         assertThat(read(out, "Home.java")).as("«Return» is a word of Java").contains("@io.mateu.uidl.annotations.Label(\"Return\") ReturnToolPage returnPage;");
     }
 

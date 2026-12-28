@@ -133,7 +133,10 @@ and a `ReadAggregate` step loads the aggregate a command field references. A ref
 not resolve is reported by `modux:validate`. It is stored as the target's id; no foreign key is
 written.
 
-In the list where one is chosen, a row shows its name. Something with no `identifier` and no name, code, title or
+The screens call it as what it refers to (`toolId` is «Tool»), unless the field has a `label`.
+
+In the list where one is chosen, and where a reference is shown, a row shows its first text; when that is a code or a
+number and there is a `name` or a `title` too, both: `T1 · Drill`. Something with no `identifier` and no name, code, title or
 number of its own that refers to others, such as a loan, shows what it refers to and its first date: `T1 · luis ·
 2026-12-28`.
 

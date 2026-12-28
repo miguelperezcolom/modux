@@ -2514,6 +2514,15 @@ public class GenerateCodeUseCase {
         return lookups;
     }
 
+    /** What the screens call it: a reference is called as what it refers to ({@code toolId} is «Tool»), unless the model says. */
+    private String labelOf(ModelFieldEntity f) {
+        if (f.label() != null && !f.label().isBlank() || f.name() == null || !f.name().matches(".+Id")) return f.label();
+        var other = f.name().substring(0, f.name().length() - 2);
+        var refers = f.referenceAggregateId() != null && !f.referenceAggregateId().isBlank()
+                || repository.findAllOfType(AggregateEntity.class).stream().anyMatch(a -> other.equalsIgnoreCase(a.name()));
+        return refers ? humanize(other) : f.label();
+    }
+
     /**
      * The fields of an aggregate's listing that name another aggregate of its context
      * ({@code salaId} is a Sala): the listing shows that one's label, not its id. Field name →
@@ -11235,7 +11244,7 @@ public class GenerateCodeUseCase {
                             // kept by the system (a state, a number, who asked): read-only in the form,
                             // and the generic update keeps what is stored
                             fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut() || f.numbered());
-                            fieldMap.put("label", f.label());
+                            fieldMap.put("label", labelOf(f));
                             permissionToSee(aggregate, f).ifPresent(id -> {
                                 fieldMap.put("seenWith", asks(id, isScoped(aggregate)));
                                 fieldMap.put("seenKey", scopeKeys(asks(id, isScoped(aggregate))).getFirst());

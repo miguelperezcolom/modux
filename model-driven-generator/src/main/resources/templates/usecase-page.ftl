@@ -1,5 +1,7 @@
 <#include "input-requirements.ftl">
 <#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
+<#-- a reference is called as what it refers to («toolId» is «Tool»), unless the model says -->
+<#function saysOf field><#if field.label?? && field.label?has_content><#return field.label></#if><#if ((field.referenceAggregateId!"")?has_content || (lookups!{})[field.name]??) && field.name?matches(".+Id")><#return field.name[0..<field.name?length - 2]?replace("([a-z0-9])([A-Z])", "$1 $2", "r")?lower_case?cap_first></#if><#return ""></#function>
 <#macro lookup field><#if lookups?? && lookups[field.name]??><#assign sup = lookups[field.name].suppliers>@io.mateu.uidl.annotations.Lookup(search = ${sup}IdOptionsSupplier.class, label = ${sup}IdLabelSupplier.class)</#if></#macro>
 <#assign ucSlug = usecase.name?lower_case?replace("[^a-z0-9]","",'r')>
 <#assign ucClass = usecase.className>
@@ -94,7 +96,7 @@ public class ${ucClass}Page {
 
 <#if inputModel?? && inputModel.fields?has_content>
 <#list inputModel.fields?filter(f -> !(usecase.systemInputs!{})[f.name]??) as field>
-<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '")\n    ', '')>
+<#assign lbl = saysOf(field)?has_content?then('@Label("' + jstr(saysOf(field)) + '")\n    ', '')>
 <#assign req = ''>
 <#assign kind = inputRequirement(field, textInput(field) && !(enumOptions?? && enumOptions[field.name]??))>
 <#if isGrid(field) && kind == "NotBlank"><#assign kind = "NotEmpty"></#if>

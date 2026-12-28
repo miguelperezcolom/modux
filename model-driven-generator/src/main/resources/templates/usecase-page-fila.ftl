@@ -1,3 +1,5 @@
+<#-- a reference is called as what it refers to («toolId» is «Tool»), unless the model says -->
+<#function saysOf field><#if field.label?? && field.label?has_content><#return field.label></#if><#if ((field.referenceAggregateId!"")?has_content || (lookups!{})[field.name]??) && field.name?matches(".+Id")><#return field.name[0..<field.name?length - 2]?replace("([a-z0-9])([A-Z])", "$1 $2", "r")?lower_case?cap_first></#if><#return ""></#function>
 <#if rowPackage??>
 package ${rowPackage};
 <#else>
@@ -41,7 +43,7 @@ ${eyesOnly(pageRoles)}
 public class ${gridClassName} {
 
 <#list gridModel.fields![] as field>
-<#assign lbl = (field.label?? && field.label?has_content)?then('@Label("' + jstr(field.label) + '") ', '')>
+<#assign lbl = saysOf(field)?has_content?then('@Label("' + jstr(saysOf(field)) + '") ', '')>
 <#if field.basicType?? && field.basicType>
     <#if field.type == "integer">
     ${lbl}Integer ${field.name};
