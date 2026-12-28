@@ -616,14 +616,25 @@ export class ArchiShell extends LitElement {
     .palette { grid-area: palette; border-left: 1px solid #cbd5e1; position: relative; }
     .presize { position: absolute; left: -3px; top: 0; bottom: 0; width: 7px; cursor: col-resize; z-index: 8; }
     .presize:hover, .presize.drag { background: rgba(37,99,235,.18); }
-    .pgroup { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #94a3b8; padding: 8px 10px 3px; }
+    .palette :where(button) { font: inherit; background: transparent; border: 0; text-align: left; }
+    .palette button:focus-visible { outline: 2px solid #2563eb; outline-offset: -2px; }
+    .palette .pfold { width: 100%; flex-wrap: wrap; }
+    .palette .pgrid .pitem { box-sizing: border-box; }
+    .palette .pgrid .pitem:has(.prel) { flex-basis: 152px; }
+    .palette .pband { color: #1e4075; background: #e2ebfb; }
+    .palette nav { display: flex; flex-wrap: wrap; gap: 3px; margin: 6px 6px 0; }
+    .palette nav button { flex: auto; font-size: 12px; color: #1e4075; text-align: center;
+      padding: 4px; background: #e2ebfb; border-radius: 4px; cursor: pointer; }
+    .palette nav button:hover { background: #cbdffd; }
+    .palette .pempty { overflow-wrap: anywhere; }
+    .pgroup { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #475569; padding: 8px 10px 3px; }
     .pgroup.pfold { cursor: pointer; display: flex; align-items: center; gap: 4px; user-select: none; }
     .pgroup.pfold:hover { color: #64748b; }
-    .pgroup .ptw { font-size: 8px; color: #94a3b8; }
-    .pgroup .pnote { text-transform: none; font-weight: 400; margin-left: auto; color: #cbd5e1; font-size: 9px; padding-right: 4px; }
+    .pgroup .ptw { font-size: 8px; color: #475569; }
+    .pgroup .pnote { text-transform: none; font-weight: 400; margin-left: auto; color: #52637a; font-size: 10px; padding-right: 4px; }
     .pitem { display: flex; align-items: center; gap: 7px; padding: 4px 10px; cursor: pointer; }
-    .pgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 2px 4px; padding: 2px 6px 6px; }
-    .pgrid .pitem { padding: 3px 5px; gap: 5px; border-radius: 5px; overflow: hidden; min-width: 0; }
+    .pgrid { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 2px 6px 6px; }
+    .pgrid .pitem { padding: 4px 5px; gap: 5px; border-radius: 5px; flex: 1 1 max-content; min-width: min(100%, 98px); max-width: 100%; }
     .pgrid .pitem .lbl { min-width: 0; font-size: 12px; }
     .pitem:hover { background: #e7edf5; }
     .pitem.on { background: #dbeafe; box-shadow: inset 2px 0 0 #2563eb; }
@@ -632,7 +643,7 @@ export class ArchiShell extends LitElement {
     .pico { flex: none; }
     .prel { flex: none; }
     .menu .mi .pico, .menu .mi .prel, .menu .subl .prel { flex: none; vertical-align: middle; }
-    .pitem .lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #334155; }
+    .pitem .lbl { overflow-wrap: anywhere; white-space: normal; color: #334155; }
 
     .props { grid-area: props; border-top: 1px solid #cbd5e1; border-left: 1px solid #d5dbe3; }
     .tabs { display: flex; gap: 2px; background: #eef1f5; border-bottom: 1px solid #d5dbe3; padding: 4px 8px 0; }
@@ -1787,13 +1798,44 @@ export class ArchiShell extends LitElement {
       ${startM}${endM}</svg>`;
   }
   /** A collapsible palette section (click the header to fold), like Archi's palette. */
+  private jumpToPalette(section: string) {
+    const body = this.renderRoot.querySelector<HTMLElement>('.palette .body');
+    const heading = body?.querySelector<HTMLElement>(`[data-section="${section}"]`);
+    if (!body || !heading) return;
+    body.scrollTop += heading.getBoundingClientRect().top - body.getBoundingClientRect().top;
+    heading.focus({ preventScroll: true });
+  }
+  // Preserve the host IDE's shortcuts. Within the palette, arrows follow the visible
+  // results in reading order, independent of wrapping and the current panel width.
+  private paletteKeys(e: KeyboardEvent) {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    const panel = e.currentTarget as HTMLElement;
+    const search = panel.querySelector('input')!;
+    const items = Array.from(panel.querySelectorAll<HTMLButtonElement>('.pitem'));
+    const target = e.target as HTMLElement;
+    if (e.key === 'Escape' && this.paletteQuery) {
+      this.paletteQuery = '';
+      panel.querySelector('.body')?.scrollTo(0, 0);
+      search.focus();
+    } else if (target === search && e.key === 'Enter' && items.length === 1) {
+      items[0].focus();
+      items[0].click();
+    } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && items.length) {
+      const current = items.findIndex(item => item === target);
+      if (current < 0 && target !== search) return;
+      const next = current < 0 && e.key === 'ArrowUp' ? items.length - 1 : current + (e.key === 'ArrowDown' ? 1 : -1);
+      (items[next] ?? search).focus();
+    } else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
   private palGroup(key: string, label: string, body: unknown, extra = '') {
     // a search looks inside the folded groups too
     const collapsed = !this.paletteQuery.trim() && this.collapsed.has('pal:' + key);
     return html`
-      <div class="pgroup pfold" @click=${() => this.toggle('pal:' + key)}>
+      <button type="button" class="pgroup pfold" data-section=${key} aria-expanded=${!collapsed} @click=${() => this.toggle('pal:' + key)}>
         <span class="ptw">${collapsed ? '▶' : '▼'}</span>${label}${extra ? html`<span class="pnote">${extra}</span>` : nothing}
-      </div>
+      </button>
       ${collapsed ? nothing : html`<div class="pgrid">${body}</div>`}`;
   }
   private elItem(el: ElementTool) {
@@ -1802,8 +1844,9 @@ export class ArchiShell extends LitElement {
     // (the drag grabs the pointer and never releases, freezing the view). A tap arms the place
     // tool (click-on-canvas to drop); a real drag drops the element where the pointer is released.
     const label = toolLabel(el);
-    return html`<div class="pitem ${on ? 'on' : ''}" title=${label}
-      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span></div>`;
+    return html`<button type="button" aria-pressed=${on} class="pitem ${on ? 'on' : ''}" title=${label}
+      @click=${(e: MouseEvent) => { if (!e.detail) this.pickTool({ kind: 'place', el }, e); }}
+      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span></button>`;
   }
   private beginPaletteDrag(el: ElementTool, e: PointerEvent) {
     if (e.button !== 0) return;
@@ -1858,25 +1901,25 @@ export class ArchiShell extends LitElement {
       ${q ? nothing : html`
       <div class="pgroup">${t('archi.palette.tools')}</div>
       <div class="pgrid">
-        <div class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">${t('archi.tool.select')}</span></div>
-        <div class="pitem ${magicOn ? 'on' : ''}" @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel: null }, e)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">${t('archi.tool.magicConnector')}</span></div>
+        <button type="button" aria-pressed=${this.tool.kind === 'select'} class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">${t('archi.tool.select')}</span></button>
+        <button type="button" aria-pressed=${magicOn} class="pitem ${magicOn ? 'on' : ''}" @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel: null }, e)}><span class="sw" style="background:#7c3aed"></span><span class="lbl">${t('archi.tool.magicConnector')}</span></button>
       </div>`}
 
       ${rels.length ? this.palGroup('rel', relGroup, rels.map((rel) => {
         const on = this.tool.kind === 'connect' && this.tool.rel === rel;
         const label = relLabel(rel);
-        return html`<div class="pitem ${on ? 'on' : ''}" title=${label} @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel }, e)}>${this.relPreview(rel)}<span class="lbl">${label}</span></div>`;
+        return html`<button type="button" aria-pressed=${on} class="pitem ${on ? 'on' : ''}" title=${label} @click=${(e: MouseEvent) => this.pickTool({ kind: 'connect', rel }, e)}>${this.relPreview(rel)}<span class="lbl">${label}</span></button>`;
       })) : nothing}
 
-      ${build.length ? html`<div class="pband" title=${t('archi.palette.buildHint')}>${t('archi.palette.build')}</div>` : nothing}
+      ${build.length ? html`<div class="pband" data-section="build" tabindex="-1" title=${t('archi.palette.buildHint')}>${t('archi.palette.build')}</div>` : nothing}
       ${build.map(({ g, label, items }, i) =>
         this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)), i === 0 && !q ? t('archi.palette.stickyHint') : ''))}
 
-      ${common.length || documents.length || !q ? html`<div class="pband" title=${t('archi.palette.documentHint')}>${t('archi.palette.document')}</div>` : nothing}
+      ${common.length || documents.length || !q ? html`<div class="pband" data-section="document" tabindex="-1" title=${t('archi.palette.documentHint')}>${t('archi.palette.document')}</div>` : nothing}
       ${common.length ? html`<div class="pgrid">${common.map((el) => this.elItem(el))}</div>` : nothing}
-      ${q ? nothing : html`<div class="pgroup pfold" @click=${() => (this.allArchimate = !this.allArchimate)}>
+      ${q ? nothing : html`<button type="button" class="pgroup pfold" aria-expanded=${this.allArchimate} @click=${() => (this.allArchimate = !this.allArchimate)}>
         <span class="ptw">${this.allArchimate ? '▼' : '▶'}</span>${t('archi.palette.allArchimate')}
-      </div>`}
+      </button>`}
       ${q || this.allArchimate ? documents.map(({ g, label, items }) => this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)))) : nothing}
     `;
   }
@@ -2404,11 +2447,18 @@ export class ArchiShell extends LitElement {
         })()}</div>
       </div>
 
-      <div class="panel palette">
+      <div class="panel palette" @keydown=${this.paletteKeys}>
         <div class="presize" title=${t('archi.palette.resizeHint')} @pointerdown=${this.startPaletteResize}></div>
         <header>${t('archi.palette.title')}</header>
-        <input class="treesearch" type="search" placeholder=${t('archi.palette.searchPlaceholder')} .value=${this.paletteQuery}
-          @input=${(e: Event) => (this.paletteQuery = (e.target as HTMLInputElement).value)} />
+        <input class="treesearch" type="search" aria-label=${t('archi.palette.searchLabel')} placeholder=${t('archi.palette.searchPlaceholder')} .value=${this.paletteQuery}
+          @input=${(e: Event) => {
+            this.paletteQuery = (e.target as HTMLInputElement).value;
+            this.renderRoot.querySelector('.palette .body')?.scrollTo(0, 0);
+          }} />
+        ${this.paletteQuery.trim() ? nothing : html`<nav aria-label=${t('archi.palette.title')}>
+          ${([['rel', t('archi.palette.relations')], ['build', t('archi.palette.build')], ['document', t('archi.palette.document')]]).map(([section, label]) =>
+            html`<button type="button" @click=${() => this.jumpToPalette(section)}>${label}</button>`)}
+        </nav>`}
         <div class="body">${this.renderPalette()}</div>
       </div>
 
