@@ -561,7 +561,11 @@ abre es el YAML. Por orden de lo que ahorra a quien lo usa:
    sale «Lend tool · Use case», y Enter lo abre seleccionado en una vista que lo tenga; si ninguna lo tiene, en una del
    modelo, con su panel; si no hay vistas, su YAML. Solo los elementos con fichero propio: los campos, las reglas y las
    operaciones, no.
-2. **Ir y volver entre el modelo y el código**: del elemento a su clase generada o a su hook, y de la clase al elemento.
+2. **Ir y volver entre el modelo y el código. Hecho el 2026-12-28** (`ElementCode`, `ElementCodeActions`): «Go to its
+   code» en las propiedades y en el menú del elemento, y «Show in Modux Diagram» en el menú de una clase. La relación se
+   deduce de los nombres y las carpetas que pone el generador (`usecases/lendtool`, `aggregates/member`), sin escribir
+   nada en el código; un hook se sitúa por la carpeta de lo que implementa. Si algún día no basta, el sitio para
+   escribirla es el manifiesto (`.modux/generated-manifest.json`). Solo Java.
 3. **Los avisos de `modux:validate` en la ventana Problems**, con salto al elemento.
 4. **Crear un modelo con un solo diálogo**: hoy pregunta por la vista y después por el nombre.
 

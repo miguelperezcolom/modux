@@ -538,6 +538,21 @@ export class ModuxArchiIde extends LitElement {
   }
 
   /** ▶: what runs is what is on disk, so save first; the IDE asks where and does the rest. */
+  /** The classes of an element: the IDE finds them by the names in the files, so those go first. */
+  private async openCode(element: { type: string; id: string }): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return; // it could not be saved, and the banner says why
+    try {
+      await bridge({ op: 'openCode', ...element });
+      this.error = null;
+    } catch (e) {
+      this.error = message(e);
+    }
+  }
+
   private async onRun(): Promise<void> {
     const bridge = hostBridge();
     if (!bridge) return;
@@ -642,6 +657,7 @@ export class ModuxArchiIde extends LitElement {
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void this.openView(e.detail.path)}
         @view-wanted=${(e: CustomEvent<{ viewId: string; name: string; members: ViewMember[] }>) => void this.createView(e.detail)}
         @run-requested=${this.onRun}
+        @code-requested=${(e: CustomEvent<{ type: string; id: string }>) => void this.openCode(e.detail)}
         @changes-requested=${() => this.askChanges()}
         @check-requested=${() => { this.timeline = false; this.workshop = undefined; void this.askCheck(); }}
         @matrix-requested=${() => { this.matrix = !this.matrix; this.timeline = false; this.workshop = undefined; this.findings = this.changes = undefined; }}

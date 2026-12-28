@@ -36,5 +36,12 @@
                 description="Create a modux view document (*.modux-view.yaml) here">
             <add-to-group group-id="NewGroup" anchor="last"/>
         </action>
+        <action id="io.mateu.modux.ShowElement"
+                class="io.mateu.modux.idea.ElementCodeActions$ShowElement"
+                text="Show in Modux Diagram"
+                description="Select the element of the model this class comes from">
+            <add-to-group group-id="EditorPopupMenu" anchor="last"/>
+            <add-to-group group-id="ProjectViewPopupMenu" anchor="last"/>
+        </action>
     </actions>
 </idea-plugin>
