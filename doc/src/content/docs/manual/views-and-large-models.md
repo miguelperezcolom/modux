@@ -12,6 +12,26 @@ there is a single source of truth.
 For the design rationale see the
 [catalog-and-views RFC](https://github.com/miguelperezcolom/modux/blob/main/docs/design/catalog-and-views.md).
 
+## Find an element without changing your view
+
+Open a project view and use **Find by name, ID, type or owner** in the **Catalog**.
+Try a requirement code such as `RF-07`, paste an element ID, or combine a name with
+its immediate owner, such as `CancelRoom Sales`. If two contexts have a use case
+with that name, check the owner and ID under each result. Owner names appear
+where the catalog records ownership. Search ignores accents and case.
+
+- The search covers the loaded catalog, including collapsed folders and rows beyond
+  **Show more**. Exact IDs and requirement codes rank ahead of name matches.
+  Relationships from the current view follow catalog matches.
+- Use **↑** and **↓** to move between results, or **Page Up** and **Page Down**
+  to move through pages of 40. Press **Enter** to inspect the highlighted result
+  (the first one by default). For an element already in the diagram the editor
+  brings it into view. Focus stays in the search box.
+- **Outside this view** means you can inspect the element without changing diagram
+  membership. To add it, double-click the result or drag it to the canvas.
+- Press **Esc** in the search box to clear the query and return to your folders.
+  Large folders initially show 120 rows plus the selection if needed.
+
 ## Referential integrity
 
 Whatever the size, a dangling reference (an `…Id` pointing at an element that no longer exists) is easy

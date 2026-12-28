@@ -33,6 +33,7 @@ import { whereUsed, type Use } from '../store/where-used.js';
 import { freeFormRoutes } from '../edge-routing.js';
 import { autoLayout } from '../autolayout.js';
 import { diagramChoices, isInfrastructure, savedKinds, viewpointPreference, viewpoints } from './system-diagram.js';
+import { catalogSearch, searchPage, SEARCH_PAGE, type CatalogRow } from './catalog-search.js';
 import { catalogEntries, holdsSteps, retypeKey, type CatalogEntry } from './catalog.js';
 import { detailRows, freeInColumn, openBox, relatedTo, resizeFromCorner, viewEdges } from './view-edges.js';
 import { RETYPES, retypeTargets } from '../store/commands/retype.js';
@@ -588,6 +589,18 @@ export class ArchiShell extends LitElement {
     .palette .pempty { padding: 14px 10px; color: #64748b; }
     .tree .treesearch, .palette .treesearch { flex: none; }
     .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
+    .tree .treesearch:focus-visible { outline: 2px solid #2563eb; }
+    .catalog-more { margin: 3px 8px 6px 26px; padding: 3px 8px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; color: #155e75; cursor: pointer; }
+    .matchbar { display: flex; align-items: center; gap: 4px; padding: 2px 9px; color: #334155; font-size: 12px; }
+    .matchbar [role=status] { flex: 1; }
+    .matchbar button { padding: 0 8px; border: 1px solid #cbd5e1; border-radius: 4px; background: white; font-size: 17px; }
+    #catalog-hint { font-size: 11px; color: #475569; margin: 4px 9px 8px; }
+    .row.match { display: grid; gap: 3px; white-space: normal; overflow-wrap: anywhere; padding: 8px 10px;
+      border-top: 1px solid #d5dbe3; }
+    .match .lbl { font-weight: 600; }
+    .match small { color: #475569; font-size: 11px; }
+    .match .where { color: #1d4ed8; }
+    .match[aria-selected=true] { outline: 2px solid #2563eb; outline-offset: -2px; }
     .newany { margin: 0 8px 6px; font: inherit; font-size: 12px; color: #2563eb; border: 1px dashed #94a3b8; border-radius: 6px; background: none; padding: 4px 6px; }
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
@@ -1494,40 +1507,177 @@ export class ArchiShell extends LitElement {
       ${collapsed ? nothing : rows}`;
   }
 
-  /**
-   * Bound mode: the tree is the whole CATALOG, not just this view. Elements already in the view
-   * read normally (click selects them on the canvas); the rest are dimmed, and are brought in by
-   * dragging them onto the canvas (or double-clicking: dropped at the centre of what is visible).
-   */
-  private renderCatalogTree(): TemplateResult {
-    const q = this.treeQuery.trim().toLowerCase();
-    const here = new Set(this.view.members.map((x) => x.id));
-    const entries = catalogEntries(this.model!).filter((e) => !q || e.label.toLowerCase().includes(q));
-    return html`${this.renderDocuments(q, 'analyses', 'archi.tree.analyses', this.model!.functionalAnalyses)}${this.renderDocuments(q, 'hlas', 'archi.tree.hlas', this.model!.hlas)}${this.renderDocuments(q, 'workshops', 'archi.tree.workshops', this.model!.workshops)}${(Object.keys(LAYER) as LayerKey[]).map((fk) => {
-      const items = entries.filter((e) => kindLayer(e.kind) === fk).sort((a, b) => a.label.localeCompare(b.label));
-      if (!items.length) return nothing;
-      const shown = items.filter((e) => here.has(e.id)).length;
-      return this.folder(fk, layerName(fk), items.map((e) => this.catalogRow(e, here.has(e.id))), `${shown}/${items.length}`);
-    })}${this.renderOtherElements(q)}${this.renderTreeRelations(q)}`;
-  }
-  /** What is asked for goes before what is designed. */
-  private renderDocuments(q: string, key: string, title: MessageKey, all: { id: string; name: string }[] = []) {
-    const found = all.filter((a) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => a.name.localeCompare(b.name));
-    return found.length ? this.folder(key, t(title), found.map((a) => html`
-      <div class="row child ${this.selectedId === a.id ? 'sel' : ''}" data-id=${a.id} title=${a.name} @click=${() => { this.select(a.id); if (key === 'workshops') this.emit('workshop-chosen', a.id); }}>
-        <span class="twisty"></span><span class="lbl">${a.name}</span></div>`), found.length) : nothing;
-  }
-  /** What the model has and no view draws (mappings, rules, scenarios, projects…), by type. */
-  private renderOtherElements(q: string) {
-    if (!this.store) return nothing;
+  // Geometry changes replace the scene but keep the projected catalog intact.
+  private catalogGroups?: {
+    model: ModuxModel; store: ModelStore | null; lang: string;
+    groups: Map<string, { label: string; rows: CatalogRow[] }>;
+    search: ReturnType<typeof catalogSearch>;
+  };
+
+  private groups() {
+    const model = this.model!, store = this.store, lang = language();
+    const cache = this.catalogGroups;
+    if (cache?.model === model && cache.store === store && cache.lang === lang) return cache;
+    const groups = new Map<string, { label: string; rows: CatalogRow[] }>();
+    const documents = (key: string, label: string, all: { name: string; id: string }[] = []) =>
+      groups.set(key, { label, rows: all.map(x => ({ id: x.id, label: x.name, kind: label })) });
+    documents('analyses', t('archi.tree.analyses'), model.functionalAnalyses);
+    documents('hlas', t('archi.tree.hlas'), model.hlas);
+    documents('workshops', t('archi.tree.workshops'), model.workshops);
+    for (const key of Object.keys(LAYER) as LayerKey[]) groups.set(key, { label: layerName(key), rows: [] });
+    const codes = new Map(model.requirements?.map(r => [r.id, r.code]));
     const drawn = this.catalogById();
-    const others = [...everything(this.store)].filter((x) => !x.path.length && !drawn.has(x.id) && x.type !== 'archimateRelations' && x.type !== 'functionalAnalyses' && x.type !== 'hlas' && x.type !== 'workshops'
-      && (!q || x.name.toLowerCase().includes(q))).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name));
-    if (!others.length) return nothing;
-    return this.folder('others', t('archi.tree.others'), others.map((x) => html`
-      <div class="row child ${this.selectedId === x.id ? 'sel' : ''}" data-id=${x.id} title=${x.name} @click=${() => this.select(x.id)}>
-        <span class="twisty"></span><span class="lbl">${x.name}</span><span class="kindtag">${typeLabel(x.def)}</span></div>`), others.length);
+    for (const entry of drawn.values()) {
+      const { id, label, kind, ownerId } = entry;
+      groups.get(kindLayer(kind))!.rows.push({
+        id, label, entry, kind: catalogKindLabel(kind), code: codes.get(id),
+        owner: ownerId ? drawn.get(ownerId)?.label : undefined,
+      });
+    }
+    for (const { rows } of groups.values()) rows.sort((a, b) => a.label.localeCompare(b.label));
+    if (store) {
+      const rows: CatalogRow[] = [];
+      for (const x of everything(store)) {
+        if (x.path.length || drawn.has(x.id) || ['archimateRelations', 'functionalAnalyses', 'hlas', 'workshops'].includes(x.type)) continue;
+        rows.push({ id: x.id, label: x.name, kind: typeLabel(x.def) });
+      }
+      rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
+      groups.set('others', { label: t('archi.tree.others'), rows });
+    }
+    const search = catalogSearch([...groups.values()].flatMap(group => group.rows));
+    return this.catalogGroups = { model, store, lang, groups, search };
   }
+
+  private relationIndex?: { scene: Scene; lang: string; rows: CatalogRow[]; search: ReturnType<typeof catalogSearch> };
+  private relations() {
+    const scene = this.scene, lang = language();
+    if (this.relationIndex?.scene === scene && this.relationIndex.lang === lang) return this.relationIndex;
+    const nodes = new Map(scene.nodes.map(n => [n.id, n.label]));
+    const rows: CatalogRow[] = [];
+    for (const e of scene.edges) {
+      if (!nodes.has(e.sourceId) || !nodes.has(e.targetId)) continue;
+      const kind = relLabel(e.kind);
+      const label = `${nodes.get(e.sourceId)} — ${kind} → ${nodes.get(e.targetId)}`;
+      rows.push({ id: e.id, label, kind, relation: true });
+    }
+    return this.relationIndex = { scene, lang, rows, search: catalogSearch(rows) };
+  }
+
+  private openRow(row: CatalogRow) {
+    if (row.relation) { this.selectedId = row.id; this.selectedIds = []; }
+    else {
+      this.hostShow(row.id);
+      // A closed workshop can still be selected. A new selection is handled in updated().
+      if (this.workshopShown === row.id) this.emit('workshop-chosen', row.id);
+    }
+  }
+
+  private catalogLimits = new Map<string, number>();
+  private renderCatalogTree(): TemplateResult {
+    const here = new Set(this.view.members.map(m => m.id));
+    const groups = [...this.groups().groups, ['rel', { label: t('archi.tree.relations'), rows: this.relations().rows }] as const];
+    return html`${groups.map(([key, { label, rows }]) => {
+      if (!rows.length && key !== 'rel') return nothing;
+      const count = rows[0]?.entry ? `${rows.filter(x => here.has(x.id)).length}/${rows.length}` : rows.length;
+      const batch = 120;
+      const limit = this.catalogLimits.get(key) ?? batch;
+      const page = this.collapsed.has('f:' + key) ? [] : rows.slice(0, limit);
+      if (page.length && rows.length > limit && this.selectedId) {
+        const selected = rows.find(row => row.id === this.selectedId);
+        if (selected && !page.includes(selected)) page.push(selected);
+      }
+      const visible = page.map(row => row.entry
+        ? this.catalogRow(row.entry, here.has(row.id))
+        : html`<div class="row child ${this.selectedId === row.id ? 'sel' : ''}" data-id=${row.id}
+            title=${row.label} @click=${() => this.openRow(row)}>
+          <span class="twisty"></span>${row.relation ? html`<span class="rel-ic">╱</span>` : nothing}
+          <span class="lbl">${row.label}</span>${key === 'others' ? html`<span class="kindtag">${row.kind}</span>` : nothing}</div>`);
+      if (page.length && page.length < rows.length) {
+        visible.push(html`<button class="catalog-more" @click=${() => {
+          this.catalogLimits.set(key, limit + batch);
+          this.requestUpdate();
+        }}>${t('archi.tree.more', { remaining: rows.length - page.length })}</button>`);
+      }
+      return this.folder(key, label, visible, count);
+    })}`;
+  }
+
+  @state() private cursor = -1;
+  private matchCache?: { catalog: ReturnType<typeof catalogSearch>; relations: ReturnType<typeof catalogSearch>; query: string; results: CatalogRow[] };
+  private searchResults() {
+    const catalog = this.groups().search, relations = this.relations().search, query = this.treeQuery;
+    const cache = this.matchCache;
+    if (cache?.catalog !== catalog || cache.relations !== relations || cache.query !== query) {
+      this.matchCache = { catalog, relations, query, results: [...catalog(query), ...relations(query)] };
+    }
+    return searchPage(this.matchCache!.results, this.cursor);
+  }
+
+  private updateSearch(value: string) {
+    this.treeQuery = value;
+    this.matchCache = undefined;
+    this.cursor = -1;
+    this.renderRoot.querySelector('.tree .body')?.scrollTo(0, 0);
+  }
+
+  private async moveCursor(index: number) {
+    this.cursor = index;
+    await this.updateComplete;
+    this.renderRoot.querySelector('.tree [aria-selected=true]')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  private searchKeys(e: KeyboardEvent) {
+    if (!this.bound || e.isComposing || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !this.treeQuery.trim()) return;
+    const { rows, start, total, active } = this.searchResults();
+    if (e.key === 'Escape') this.updateSearch('');
+    else if (!total) return;
+    else if (e.key === 'Enter') this.openRow(rows[Math.max(0, active - start)]);
+    else if (e.key === 'ArrowDown') void this.moveCursor(Math.min(total - 1, active + 1));
+    else if (e.key === 'ArrowUp') void this.moveCursor(active === -1 ? total - 1 : Math.max(0, active - 1));
+    else if (e.key === 'PageDown') void this.moveCursor(Math.min(total - 1, start + SEARCH_PAGE));
+    else if (e.key === 'PageUp') void this.moveCursor(Math.max(0, start - SEARCH_PAGE));
+    else return;
+    e.preventDefault();
+    e.stopPropagation();
+  }
+
+  private renderMatches(matches: ReturnType<typeof searchPage>) {
+    const { rows, active, total, start } = matches;
+    const here = new Set(this.view.members.map(m => m.id));
+    const move = (offset: number) => {
+      this.renderRoot.querySelector<HTMLInputElement>('.tree .treesearch')?.focus();
+      void this.moveCursor(start + offset);
+    };
+    return html`<div class="matchbar">
+      <span role="status">${!total ? t('archi.tree.noMatches') :
+        t('archi.tree.range', { first: start + 1, last: start + rows.length, total })}</span>
+      ${total > SEARCH_PAGE ? html`
+        <button aria-label=${t('archi.tree.previous')} ?disabled=${!start} @click=${() => move(-SEARCH_PAGE)}>‹</button>
+        <button aria-label=${t('archi.tree.next')} ?disabled=${start + rows.length >= total} @click=${() => move(SEARCH_PAGE)}>›</button>` : nothing}
+    </div>
+    <div id="catalog-hint">${t('archi.tree.keys')}</div>
+    <div class="body" id="catalog-results" role="listbox" aria-label=${t('archi.tree.catalog')}>
+      ${rows.map((row, i) => {
+        const { entry, label, kind, id } = row, index = start + i;
+        const shown = here.has(id);
+        const info = [kind, row.owner, row.code, id].filter(Boolean).join(' · ');
+        return html`<div class="row match child ${this.selectedId === id ? 'sel' : ''}" role="option"
+            id="match-${index}" aria-selected=${active === index} aria-posinset=${index + 1} aria-setsize=${total}
+            data-id=${id} title=${entry && !shown ? t('archi.tree.addToViewHint', { name: label }) : label}
+            @pointerdown=${(ev: PointerEvent) => {
+              this.cursor = index;
+              if (entry) this.beginCatalogDrag(entry, shown, ev);
+            }}
+            @click=${(ev: MouseEvent) => { if (!entry || !ev.detail) this.openRow(row); }}
+            @dblclick=${() => { if (entry && !shown) this.addCatalogMember(entry); }}>
+          <span class="lbl">${label}</span>
+          <small>${info}</small>
+          ${entry ? html`<small class="where">${t(shown ? 'archi.tree.inView' : 'archi.tree.outside')}</small>` : nothing}
+        </div>`;
+      })}
+    </div>`;
+  }
+
   /** Creates an element of any type of the model, also the ones the palette does not have. */
   private createAny = (e: Event) => {
     const select = e.target as HTMLSelectElement, type = select.value;
@@ -1694,7 +1844,7 @@ export class ArchiShell extends LitElement {
   private beginCatalogDrag(entry: CatalogEntry, inView: boolean, e: PointerEvent) {
     if (e.button !== 0) return;
     if (inView) {
-      if (e.ctrlKey || e.metaKey) this.toggleSel(entry.id); else this.select(entry.id);
+      if (e.ctrlKey || e.metaKey) this.toggleSel(entry.id); else this.hostShow(entry.id);
       return;
     }
     e.preventDefault();
@@ -2337,6 +2487,7 @@ export class ArchiShell extends LitElement {
   }
 
   render() {
+    const matches = this.bound && this.treeQuery.trim() && !this.treeMin ? this.searchResults() : undefined;
     const tool = this.tool;
     const hint = this.painter !== null ? t('archi.hint.formatPainter')
       : tool.kind === 'place' ? t('archi.hint.place', { element: toolLabel(tool.el) })
@@ -2380,17 +2531,23 @@ export class ArchiShell extends LitElement {
         <span @click=${() => this.toggleTree()}>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}</span>
       </div>` : html`<div class="panel tree">
         <header>${this.bound ? t('archi.tree.catalog') : t('archi.tree.model')}<button class="treetoggle" aria-expanded="true" title=${t('archi.tree.minimize')} aria-label=${t('archi.tree.minimize')} @click=${() => this.toggleTree()}>«</button></header>
-        <input class="treesearch" type="search" placeholder=${t('archi.tree.searchPlaceholder')} .value=${this.treeQuery}
-          @input=${(e: Event) => (this.treeQuery = (e.target as HTMLInputElement).value)} />
-        ${this.bound ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
-        ${this.bound ? html`<modux-deployments .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
-        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review .store=${this.store}
+        <input class="treesearch" type="search" placeholder=${t(this.bound ? 'archi.tree.searchCatalog' : 'archi.tree.searchPlaceholder')}
+          aria-label=${t(this.bound ? 'archi.tree.searchCatalog' : 'archi.tree.searchPlaceholder')}
+          role=${this.bound ? 'combobox' : nothing} aria-expanded=${this.bound ? !!matches : nothing}
+          aria-controls=${matches ? 'catalog-results' : nothing} aria-describedby=${matches ? 'catalog-hint' : nothing}
+          aria-activedescendant=${matches && matches.active >= 0 ? `match-${matches.active}` : nothing}
+          .value=${this.treeQuery} @keydown=${this.searchKeys}
+          @input=${(e: Event) => this.updateSearch((e.target as HTMLInputElement).value)} />
+        ${this.bound && !matches ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
+        ${this.bound ? html`<modux-deployments ?hidden=${!!matches} .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
+        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review ?hidden=${!!matches} .store=${this.store}
           .agents=${this.model.aiAgents} .openElement=${(id: string) => this.hostReview(id)}></modux-agent-review>` : nothing}
+        ${matches ? this.renderMatches(matches) : html`
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
           <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))
             .map(({ type, name }) => html`<option value=${type}>${name}</option>`)}</select>` : nothing}
-        <div class="body">${this.renderTree()}</div>
+        <div class="body">${this.renderTree()}</div>`}
       </div>`}
 
       ${this.runnable && this.store ? html`<modux-diagram-review></modux-diagram-review>` : nothing}
