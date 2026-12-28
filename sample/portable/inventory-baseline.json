@@ -1406,6 +1406,7 @@
   "definition/SketchNoteEntity/id": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
   "definition/SketchNoteEntity/kind": {"$ref":"#/$defs/SketchKind"},
   "definition/SketchNoteEntity/text": {"type":"string"},
+  "definition/SketchNoteEntity/together": {"type":"boolean"},
   "definition/SolutionEntity": {"owners":["Requirements and design"],"schema":{"additionalProperties":false,"required":["id"],"type":"object"}},
   "definition/SolutionEntity/decisionIds": {"items":{"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},"type":"array"},
   "definition/SolutionEntity/description": {"type":"string"},

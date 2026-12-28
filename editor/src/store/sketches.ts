@@ -9,12 +9,35 @@ export const SKETCH_KINDS = ['EVENT', 'COMMAND', 'POLICY', 'ACTOR', 'AGGREGATE',
 export const STORY_KINDS = ['ACTOR', 'EXTERNAL_SYSTEM', 'WORK_OBJECT', 'AGGREGATE'] as const;
 type BoardKind = (typeof SKETCH_KINDS)[number];
 export type SketchKind = BoardKind | 'WORK_OBJECT';
-export interface SketchNote { id: string; kind: SketchKind; text: string; elementId?: string }
+export interface SketchNote { id: string; kind: SketchKind; text: string; elementId?: string; /** At the same moment as the one before. */ together?: boolean }
 /** What a question may end in. */
 export type Settles = 'requirements' | 'decisions';
 
 export const notesOf = (workshop: Record<string, unknown> | undefined): SketchNote[] =>
   (Array.isArray(workshop?.notes) ? workshop.notes as SketchNote[] : []);
+
+/** The timeline: each moment, with what happens in it. */
+export function momentsOf(notes: SketchNote[]): SketchNote[][] {
+  const moments: SketchNote[][] = [];
+  for (const n of notes) if (n.together && moments.length) moments[moments.length - 1].push(n); else moments.push([n]);
+  return moments;
+}
+const inOrder = (moments: SketchNote[][]): SketchNote[] =>
+  moments.flatMap((m) => m.map((n, i) => { const { together: _, ...note } = n; return i ? { ...note, together: true } : note; }));
+
+/**
+ * The notes with one of them elsewhere: in the moment `at`, or in one of its own just before it
+ * (`at` one past the last: at the end). Moments are counted as they are now, with the note still there.
+ */
+export function placed(notes: SketchNote[], id: string, at: number, into: boolean): SketchNote[] {
+  const note = notes.find((n) => n.id === id);
+  if (!note) return notes;
+  const moments = momentsOf(notes).map((m) => m.filter((n) => n.id !== id));
+  if (into && moments[at]) moments[at].push(note); else moments.splice(at, 0, [note]);
+  return inOrder(moments.filter((m) => m.length));
+}
+/** Without one: what shared its moment stays in it. */
+export const without = (notes: SketchNote[], id: string): SketchNote[] => inOrder(momentsOf(notes).map((m) => m.filter((n) => n.id !== id)).filter((m) => m.length));
 
 interface Target {
   type: string;
@@ -101,12 +124,15 @@ const SAID: Record<BoardKind, string[]> = {
 };
 const CALLED = new Map(SKETCH_KINDS.flatMap((kind) => SAID[kind].map((name) => [key(name), kind] as const)));
 
-/** One note per line. `Event: Book lent` says its kind; a line that does not say it is of `kind`. */
-export function notesIn(text: string, kind: SketchKind): { kind: SketchKind; text: string }[] {
-  return text.split('\n').map((line) => line.replace(/^\s*(?:[-*•]|\d+[.)])\s+/, '').trim()).filter(Boolean).map((line) => {
+/** One note per line. `Event: Book lent` says its kind; a line that does not say it is of `kind`. With `+`, it goes with the one before. */
+export function notesIn(text: string, kind: SketchKind): { kind: SketchKind; text: string; together?: true }[] {
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).flatMap((written) => {
+    const together = /^\+\s/.test(written) ? { together: true as const } : {};
+    const line = written.replace(/^(?:[-*•+]|\d+[.)])\s+/, '').trim();
+    if (!line) return [];
     const at = line.indexOf(':');
     const said = at > 0 ? CALLED.get(key(line.slice(0, at))) : undefined;
     const rest = line.slice(at + 1).trim();
-    return said && rest ? { kind: said, text: rest } : { kind, text: line };
+    return [{ ...(said && rest ? { kind: said, text: rest } : { kind, text: line }), ...together }];
   });
 }

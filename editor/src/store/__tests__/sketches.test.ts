@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { apply, applyAll } from '../apply.js';
-import { conversions, notesIn, notesOf } from '../sketches.js';
+import { conversions, momentsOf, notesIn, notesOf, placed, without, type SketchNote } from '../sketches.js';
 import { ModelStore } from '../store.js';
 
 const store = (notes: unknown[], more: Record<string, unknown[]> = {}, w: object = {}) => {
@@ -77,5 +77,26 @@ describe('sketches', () => {
       { kind: 'EVENT', text: 'Book lent' }, { kind: 'COMMAND', text: 'Lend book' }, { kind: 'EXTERNAL_SYSTEM', text: 'Mail' }, { kind: 'EVENT', text: 'At 10:30 it closes' },
       { kind: 'HOTSPOT', text: '¿y si tiene tres?' }, { kind: 'POLICY', text: 'Avisar' },
     ]);
+  });
+
+  it('a line with + goes with the one before', () => {
+    expect(notesIn('Book lent\n+ Hotspot: And with three?\n+', 'EVENT')).toEqual([{ kind: 'EVENT', text: 'Book lent' }, { kind: 'HOTSPOT', text: 'And with three?', together: true }, { kind: 'EVENT', text: '+' }]);
+  });
+
+  it('a note goes to another moment, to one of its own, or away, and the others stay together', () => {
+    const line = (text: string) => text.split(' ').flatMap((m) => [...m].map((id, i) => ({ id, kind: 'EVENT', text: id, ...(i ? { together: true } : {}) }))) as SketchNote[];
+    const say = (list: SketchNote[]) => momentsOf(list).map((m) => m.map((n) => n.id).join('')).join(' ');
+    const now = line('ab c d');
+    expect(say(now)).toBe('ab c d');
+    expect(say(placed(now, 'd', 0, true))).toBe('abd c');
+    expect(say(placed(now, 'd', 0, false))).toBe('d ab c');
+    expect(say(placed(now, 'a', 3, false))).toBe('b c d a');
+    expect(say(placed(now, 'a', 1, true))).toBe('b ca d');
+    expect(say(placed(now, 'b', 1, false))).toBe('a b c d');
+    expect(say(placed(now, 'c', 1, true))).toBe('ab c d');
+    expect(placed(now, 'c', 2, false)).toEqual(now);
+    // the first of a moment goes: the next one does not fall into the moment before
+    expect(say(without(line('c ab'), 'a'))).toBe('c b');
+    expect(without(line('c ab'), 'a')[1]).not.toHaveProperty('together');
   });
 });

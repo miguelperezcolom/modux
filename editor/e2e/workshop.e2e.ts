@@ -71,3 +71,47 @@ it('shows missing implementation details and opens the linked use case', async (
   await page.locator('archi-shell .props .tabs .on', { hasText: 'All fields' }).waitFor({ timeout: 5000 });
   expect(await page.locator('modux-workshop').count()).toBe(0);
 });
+
+it('notes go along the timeline with the mouse and the keyboard, and questions stay where they were asked', async () => {
+  const { page, errors } = await browsing.open({ width: 1600, height: 1000 });
+  await page.evaluate(() => localStorage.setItem('archi-harness-catalog', JSON.stringify({ 'workshops/loans.yaml': 'id: loans\nname: Loans\n' })));
+  await page.reload();
+  await page.locator('archi-shell .row.child', { hasText: 'Loans' }).click();
+  const board = page.locator('modux-workshop .box'), fresh = board.getByLabel('New note', { exact: true });
+  await fresh.fill('Command: Lend book\nBook lent\n+ Policy: Tell the member\nBook returned\nActor: Librarian');
+  await fresh.press('Enter');
+  const line = () => board.locator('.moment').evaluateAll((all) => all.map((m) => [...m.querySelectorAll('textarea')].map((x) => (x as HTMLTextAreaElement).value)));
+  await expect.poll(line).toEqual([['Lend book'], ['Book lent', 'Tell the member'], ['Book returned'], ['Librarian']]);
+
+  const drag = async (name: string, moment: number, side: number, drop = true) => {
+    const from = (await board.locator('.note').filter({ has: page.getByLabel(`Text of ${name}`, { exact: true }) }).locator('.top').boundingBox())!, to = (await board.locator('.moment').nth(moment).boundingBox())!;
+    await page.mouse.move(from.x + 1, from.y + 1);
+    await page.mouse.down();
+    await page.mouse.move(to.x + to.width * side, to.y + 30, { steps: 6 });
+    if (drop) await page.mouse.up();
+  };
+  await drag('Librarian', 0, .5);
+  await expect.poll(line).toEqual([['Lend book', 'Librarian'], ['Book lent', 'Tell the member'], ['Book returned']]);
+  await drag('Tell the member', 1, 1);
+  await expect.poll(line).toEqual([['Lend book', 'Librarian'], ['Book lent'], ['Tell the member'], ['Book returned']]);
+  // Escape leaves everything as it was
+  await drag('Book returned', 0, .5, false);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  expect((await line()).length).toBe(4);
+
+  await board.getByTitle('Put Tell the member at the same moment as what is before').click();
+  await board.getByTitle('Move Book returned before').click();
+  await expect.poll(line).toEqual([['Lend book', 'Librarian'], ['Book returned'], ['Book lent', 'Tell the member']]);
+
+  await board.getByTitle('Ask something about Lend book').click();
+  await expect.poll(() => page.evaluate(() => (document.querySelector('modux-archi-ide')!.shadowRoot!.querySelector('modux-workshop')!.shadowRoot!.activeElement as HTMLTextAreaElement | null)?.value)).toBe('What do we not know?');
+  await page.keyboard.type('And with three already?');
+  await page.keyboard.press('Enter');
+  await expect.poll(async () => (await line())[0]).toEqual(['Lend book', 'Librarian', 'And with three already?']);
+  expect(await board.getByRole('button', { name: 'Open questions: 1' }).count()).toBe(1);
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
+  await board.getByTitle('Remove the note Lend book').click();
+  await expect.poll(async () => (await line())[0]).toEqual(['Librarian', 'And with three already?']);
+  expect(errors).toEqual([]);
+});

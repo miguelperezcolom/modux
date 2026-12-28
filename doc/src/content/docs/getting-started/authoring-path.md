@@ -17,7 +17,7 @@ There is a natural order for defining an information system, and Modux is built 
 | One person knows how the work is done, and it is not you | [Domain Storytelling](/manual/stories/): they tell a real case, you write it sentence by sentence |
 | Several people each know a part, or disagree | EventStorming: everybody puts what happens on a timeline |
 
-A [story](/manual/stories/) is told in the editor and converted there. For EventStorming there is a [board of notes](/manual/workshops/), without a timeline yet; if you hold it elsewhere, paste its notes. This is what each thing becomes:
+Both are done in the editor and converted there: a [story](/manual/stories/) and a [workshop](/manual/workshops/). If you hold the workshop elsewhere, paste its notes. This is what each thing becomes:
 
 | In the workshop | In Modux |
 |---|---|

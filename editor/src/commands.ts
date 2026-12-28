@@ -945,7 +945,7 @@ export type ModuxCommand =
     }
   /** An ArchiMate element drawn as a requirement becomes one: same id, so the views and relations that have it keep it. */
   | { kind: 'make-requirement'; id: string }
-  | { kind: 'add-sketches'; id: string; notes: { id: string; kind: string; text: string }[] }
+  | { kind: 'add-sketches'; id: string; notes: { id: string; kind: string; text: string; together?: boolean }[] }
   /** Each note becomes an element, or points at the one there was. `settles`: what a hotspot ends in. */
   | { kind: 'convert-sketches'; id: string; noteIds: string[]; settles?: 'requirements' | 'decisions' }
   | { kind: 'set-sketches-context'; id: string; boundedContextId?: string }
