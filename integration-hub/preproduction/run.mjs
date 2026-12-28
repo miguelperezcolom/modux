@@ -84,8 +84,7 @@ async function edge(port) {
       );
       target.on('error', () => {
         if (res.headersSent) return res.destroy();
-        console.warn('Rehearsal proxy upstream connection failed');
-        res.writeHead(503);
+        res.writeHead(503, { 'x-lab-proxy-error': '1' });
         res.end();
       });
       req.pipe(target);
@@ -240,7 +239,7 @@ async function run() {
       });
       if (r.status === 503) {
         await r.text();
-        throw Error('unavailable');
+        throw Object.assign(Error('unavailable'), { proxy: r.headers.has('x-lab-proxy-error') });
       }
       assert.equal(r.status, 200);
       return r.json();
@@ -305,15 +304,30 @@ async function run() {
         assert.equal(seen.size, events.size);
         assert.equal(result.rowCount, events.size - mixedIds.size + expected.size);
         assert.equal(
-          (await db.query("SELECT count(*)::int AS n FROM latest WHERE status!='delivered' OR errorcode!=''"))
-            .rows[0].n,
+          (
+            await db.query(
+              "SELECT count(*)::int AS n FROM latest WHERE status IS DISTINCT FROM 'delivered' OR errorcode IS DISTINCT FROM ''",
+            )
+          ).rows[0].n,
           0,
         );
         assert.equal(
-          (await db.query("SELECT count(*)::int AS n FROM incidents WHERE status!='resolved'")).rows[0].n,
+          (
+            await db.query(
+              "SELECT count(*)::int AS n FROM incidents WHERE status IS DISTINCT FROM 'resolved'",
+            )
+          ).rows[0].n,
           0,
         );
-        console.log(JSON.stringify({ verifiedAttempts: result.rowCount, outstandingFaults: 0 }));
+        const resolvedTimeouts = (
+          await db.query(
+            "SELECT count(*)::int AS n FROM incidents WHERE tenant='lab0' AND integrationid='erp' AND errorcode='TIMEOUT' AND status='resolved'",
+          )
+        ).rows[0].n;
+        assert.ok(resolvedTimeouts > 0);
+        console.log(
+          JSON.stringify({ verifiedAttempts: result.rowCount, resolvedTimeouts, outstandingFaults: 0 }),
+        );
         assert.equal((await db.query('SELECT * FROM actions')).rowCount, 1);
         assert.deepEqual(
           (await db.query('SELECT status FROM audit ORDER BY seq')).rows.map((r) => r.status),

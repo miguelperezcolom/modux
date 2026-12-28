@@ -1,4 +1,4 @@
-import { sustained } from './sustained.mjs';
+import { measuredSender, sustained } from './sustained.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -46,6 +46,7 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     [4, 12, 600 * scale],
     [4, 24, 1600 * scale],
   ]) {
+    const { submit, stats, check } = measuredSender(machine);
     const samples = [];
     let next = 0;
     const start = performance.now();
@@ -55,7 +56,8 @@ export async function exercise({ operator, approver, machine, replace, promote, 
           const i = next++ % tenants,
             e = event(),
             sent = performance.now();
-          assert.equal((await post(i, e)).duplicate, false);
+          await submit(i, e);
+          events.set(e.id, 'lab' + i);
           samples.push(performance.now() - sent);
         }
       }),
@@ -69,12 +71,14 @@ export async function exercise({ operator, approver, machine, replace, promote, 
         concurrency,
         count,
         perSecond,
+        ...stats,
         p50: pct(0.5),
         p95: pct(0.95),
         p99: pct(0.99),
       }),
     );
     assert.equal(samples.length, count);
+    check(count);
     const view = await human(operator, 'state');
     assert.ok(view.messages.length > 0);
     assert.ok(view.messages.every((m) => events.get(m.id) === 'lab0'));

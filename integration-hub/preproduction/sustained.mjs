@@ -1,32 +1,45 @@
 import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
+export function measuredSender(machine) {
+  const stats = { transportRetries: 0, proxyRetries: 0, hubRetries: 0, recoveredAcknowledgements: 0 };
+  async function submit(i, e, duplicate = false) {
+    let response,
+      retries = 0;
+    for (;;) {
+      try {
+        response = await machine('agent', i, 'events', e);
+        break;
+      } catch (error) {
+        if (error.message !== 'unavailable' || retries === 3) throw error;
+        stats.transportRetries++;
+        if (error.proxy) stats.proxyRetries++;
+        else stats.hubRetries++;
+        await wait(100 * 2 ** retries++);
+      }
+    }
+    if (!duplicate && retries > 0 && response.duplicate === true) stats.recoveredAcknowledgements++;
+    else assert.equal(response.duplicate, duplicate);
+    return response;
+  }
+  function check(count) {
+    assert.ok(stats.transportRetries <= count * 0.01, 'HTTP 503 retries exceeded 1% of submissions');
+  }
+  return { submit, stats, check };
+}
+
 export async function sustained({ machine, event, events, seconds }) {
   assert.ok(
     Number.isInteger(seconds) && seconds >= 1 && seconds <= 300,
     'HUB_LAB_MIX_SECONDS must be an integer from 1 to 300',
   );
   const expected = new Map();
-  let requests = 0,
-    transportRetries = 0,
-    recoveredAcknowledgements = 0;
+  let requests = 0;
+  const { submit, stats, check } = measuredSender(machine);
   async function send(e, duplicate = false) {
     const start = performance.now();
-    let response,
-      retries = 0;
-    for (;;) {
-      try {
-        response = await machine('agent', 0, 'events', e);
-        break;
-      } catch (error) {
-        if (error.message !== 'unavailable' || retries === 3) throw error;
-        transportRetries++;
-        await wait(100 * 2 ** retries++);
-      }
-    }
+    await submit(0, e, duplicate);
     const ms = performance.now() - start;
-    if (!duplicate && retries > 0 && response.duplicate === true) recoveredAcknowledgements++;
-    else assert.equal(response.duplicate, duplicate);
     if (!duplicate) {
       events.set(e.id, 'lab0');
       expected.set(e.id + ':' + e.attempt, e.status);
@@ -83,13 +96,13 @@ export async function sustained({ machine, event, events, seconds }) {
   console.log(
     JSON.stringify({
       cycles,
-      transportRetries,
-      recoveredAcknowledgements,
+      ...stats,
       failed: cycles,
       retries: cycles,
       duplicates: cycles * 2,
       uniqueAttempts: expected.size,
     }),
   );
+  check(requests);
   return expected;
 }
