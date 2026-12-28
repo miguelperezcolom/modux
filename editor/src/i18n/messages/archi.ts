@@ -386,6 +386,7 @@ export const en = {
   'archi.tree.addToViewHint': '{name} — drag onto the canvas (or double-click) to add it to the view',
 
   // Palette
+  'archi.palette.searchLabel': 'Search palette',
   'archi.palette.title': 'Palette',
   'archi.palette.searchPlaceholder': 'Search…',
   'archi.palette.noMatches': 'Nothing in the palette matches “{query}”',
@@ -1242,6 +1243,7 @@ export const es: Record<keyof typeof en, string> = {
   'archi.all.attachFirst': 'Aún no forma parte del modelo: conéctalo con el elemento al que pertenece.',
   'archi.tree.addToViewHint': '{name} — arrastra al lienzo (o doble click) para añadirlo a la vista',
 
+  'archi.palette.searchLabel': 'Buscar en la paleta',
   'archi.palette.title': 'Paleta',
   'archi.palette.searchPlaceholder': 'Buscar…',
   'archi.palette.noMatches': 'Nada en la paleta coincide con «{query}»',
