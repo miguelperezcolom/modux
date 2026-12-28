@@ -17,6 +17,7 @@ import com.intellij.notification.NotificationAction;
 import com.intellij.notification.NotificationGroupManager;
 import com.intellij.notification.NotificationType;
 import com.intellij.openapi.application.ApplicationManager;
+import com.intellij.openapi.application.ReadAction;
 import com.intellij.openapi.fileEditor.FileDocumentManager;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.ui.Messages;
@@ -134,6 +135,7 @@ final class ModuxRunner {
                         ? NotificationType.ERROR : result.state() != CheckResult.State.READY || result.warnings() > 0
                         ? NotificationType.WARNING : NotificationType.INFORMATION;
                 tell(project, summary(result), level, Set.of());
+                if (catalog != null) ReadAction.run(() -> ModelProblems.of(project).replace(catalog, result.report()));
                 done.accept(result.report());
             }, () -> done.accept(null));
         }, project.getDisposed());

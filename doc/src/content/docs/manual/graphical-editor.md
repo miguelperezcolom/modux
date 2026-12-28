@@ -70,6 +70,15 @@ comes from. It is missing on the classes that come from none in particular.
 Both work by the names and the folders the generator gives, so a class you rename or write from scratch may not be
 found. When two elements have the same name, you are asked which one. Code generated in other languages is not listed.
 
+## What is wrong in the model, in the Problems window
+
+**Check** in the editor, or **Tools → Check Modux Model** without opening a view, runs `modux:validate`. The errors and
+warnings are listed in the Problems window of IntelliJ (Project Errors, under the file of the project), each with the
+name of its element. Double-click one to select the element in a view. Advice is only in the panel of the editor. The
+list is the one of the last check: it does not change as you edit.
+
+**Show in Modux Diagram** also works on the YAML of an element.
+
 ## Views
 
 | View | Shows | Extra semantics |

@@ -35,7 +35,12 @@ final class ElementCode {
 
     /** The model whose code {@code file} is part of. The generated code has a {@code .modux} too, without a model. */
     static @Nullable VirtualFile modelOf(VirtualFile file) {
-        for (var dir = file.getParent(); dir != null; dir = dir.getParent()) {
+        return modelIn(file.getParent());
+    }
+
+    /** The model of what is in {@code folder}. */
+    static @Nullable VirtualFile modelIn(@Nullable VirtualFile folder) {
+        for (var dir = folder; dir != null; dir = dir.getParent()) {
             var catalog = ModuxProject.catalogIn(dir);
             if (catalog != null && catalog.findChild(ModuxProject.PROJECTS_DIR) != null) return catalog;
         }
@@ -46,8 +51,9 @@ final class ElementCode {
         return file != null && !file.isDirectory() && "java".equals(file.getExtension());
     }
 
-    /** The elements {@code file} comes from: none, one, or several that fit equally well. */
+    /** The elements {@code file} comes from: none, one, or several that fit equally well. The YAML of one is that one. */
     static List<ModelElements.Element> elementsOf(Project project, VirtualFile file) {
+        if (file != null && ModelElements.of(file) != null) return List.of(ModelElements.of(file)); // its own YAML
         var catalog = isSource(file) ? modelOf(file) : null;
         return catalog == null ? List.of() : elementsOf(project, file, elements(catalog));
     }
