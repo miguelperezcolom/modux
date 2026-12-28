@@ -2,6 +2,7 @@
  * What changed in the system since its last release: what breaks and for whom. Accepting says why and
  * who agreed, in a record next to the model; a version is closed when nothing is left to accept.
  */
+import './itil-panel.js';
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { LanguageController, t, type MessageKey } from '../i18n/index.js';
@@ -68,6 +69,7 @@ export class ModuxChanges extends LitElement {
     return html`<div class="box" role="dialog" aria-label=${t('archi.changes.title')}>
       <header><h3>${t('archi.changes.title')}</h3>${r?.baseline ? html`<span class="soft">${t('archi.changes.since', { version: r.baseline })}</span>` : nothing}
         <button @click=${() => this.tell('changes-closed')}>${t('archi.changes.close')}</button></header>
+      <modux-itil></modux-itil>
       ${!r ? html`<p>${t('archi.changes.working')}</p>` : html`
         ${!r.baseline ? html`<p>${t('archi.changes.nothingReleased')}</p>` : !r.items.length ? html`<p>${t('archi.changes.none')}</p>` : nothing}
         ${LEVELS.map(([level, title]) => { const of = r.items.filter((i) => i.level === level); return of.length ? html`<h4 class=${level}>${t(title)}</h4>${of.map((i) => this.row(i))}` : nothing; })}
