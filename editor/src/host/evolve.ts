@@ -89,18 +89,23 @@ export class Evolve extends LitElement {
     this.active = true;
     await this.updateComplete;
     this.dialog.showModal();
-    window.addEventListener('keydown', this.escape, true);
+    window.addEventListener('keydown', this.guardKeys, true);
   }
   // Lit can remove the focused footer button. A subsequent Escape then targets
   // the document, and Chromium may force a repeated native close despite cancel.
-  private readonly escape = (e: KeyboardEvent) => {
-    if (e.key !== 'Escape' || !this.dialog?.open || e.isComposing) return;
-    e.preventDefault();
-    e.stopPropagation();
-    this.requestClose();
+  private readonly guardKeys = (e: KeyboardEvent) => {
+    if (!this.dialog?.open) return;
+    if (e.key === 'Escape' && !e.isComposing) {
+      e.preventDefault();
+      e.stopPropagation();
+      this.requestClose();
+    } else if (!e.composedPath().includes(this.dialog)) {
+      // The shell handles Delete, paste and undo on window, even with no focused node.
+      e.stopPropagation();
+    }
   };
   disconnectedCallback() {
-    window.removeEventListener('keydown', this.escape, true);
+    window.removeEventListener('keydown', this.guardKeys, true);
     super.disconnectedCallback();
   }
   private requestClose() {
@@ -241,7 +246,7 @@ export class Evolve extends LitElement {
     const selected = this.entries.find(e => e.id === this.target);
     if (selected && !visible.includes(selected)) visible.unshift(selected);
     return html`<dialog aria-label="Evolve" @close=${() => {
-        window.removeEventListener('keydown', this.escape, true);
+        window.removeEventListener('keydown', this.guardKeys, true);
         this.active = false; this.entries = []; this.revision = ''; this.reset(); }}
       @keydown=${(e:KeyboardEvent) => e.stopPropagation()}
       @cancel=${(e:Event) => { e.preventDefault(); this.requestClose(); }}>

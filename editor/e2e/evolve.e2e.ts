@@ -92,6 +92,16 @@ it('analyzes a filtered requirement, invalidates a preview and stages a proposal
     expect(await dialog.isVisible()).toBe(true);
     await click('Keep editing');
     expect(await field('edit').inputValue()).toBe('Stale proposal');
+    // The disappearing Keep editing button can return focus to the document.
+    // None of these keys may reach the canvas shortcuts on window.
+    const leaked = await page.evaluateHandle(() => {
+      const keys: string[] = [];
+      window.addEventListener('keydown', e => keys.push(e.key));
+      return keys;
+    });
+    for (const key of ['Delete', 'Backspace', 'Control+z', 'Control+y']) await page.keyboard.press(key);
+    expect(await leaked.jsonValue()).toEqual([]);
+    expect(await criterion()).toBe('One receipt');
     await click('Close');
     await click('Discard and close');
     await dialog.waitFor({ state:'hidden' });
