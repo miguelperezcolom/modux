@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 public final class Traceability {
 
-    private record Proof(String name, ScenarioOutcome outcome) {}
+    public record Proof(String key, String name, ScenarioOutcome outcome) {}
 
     private final Map<String, Object> byId = new HashMap<>();
     private final Map<String, Set<String>> resolvers;
@@ -40,7 +40,7 @@ public final class Traceability {
             if (element instanceof Identifiable i && i.id() != null) byId.putIfAbsent(i.id(), element);
             if (element instanceof UseCaseEntity u && u.scenarios() != null) {
                 for (var s : u.scenarios()) {
-                    var proof = new Proof(u.name() + ": " + (blank(s.name()) ? s.id() : s.name()), outcomes.getOrDefault(u.id() + "/" + s.id(), ScenarioOutcome.PENDING));
+                    var proof = new Proof(u.id() + "/" + s.id(), u.name() + ": " + (blank(s.name()) ? s.id() : s.name()), outcomes.getOrDefault(u.id() + "/" + s.id(), ScenarioOutcome.PENDING));
                     s.requirementIds().stream().distinct().forEach(id -> scenarios.computeIfAbsent(id, k -> new ArrayList<>()).add(proof));
                 }
             }
@@ -64,6 +64,11 @@ public final class Traceability {
 
     public Set<String> resolvers(String requirementId) {
         return resolvers.getOrDefault(requirementId, Set.of());
+    }
+
+    /** Identical evidence to the analysis report, including unexecuted scenarios. */
+    public List<Proof> proofs(String requirementId) {
+        return List.copyOf(scenarios.getOrDefault(requirementId, List.of()));
     }
 
     public RequirementState state(RequirementEntity r) {

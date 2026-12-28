@@ -82,6 +82,7 @@ own words, `criterion` with its figures. When reading a newer version, match by 
   Optional `reviewProfiles` selects printable HTML reviews per HLA (default `[TOGAF]`, also `ISO_42010`, `ISO_21502`,
   `ISO_29148`, `ARC42`, `LIFECYCLE`). Capture known facts only in `revision`, `stakeholders`, `constraints`, `baseline`,
   `target`, `gaps`, `roadmap`, `risks`, `governance`, `runtimeNotes`, `acceptance`, `maintenance` and `retirement`.
+  LIFECYCLE also writes a scoped `*.lifecycle.json` with stable IDs, scenario results and review gaps.
   Leave unknowns blank. These are tailored review aids. Never infer approval or standards compliance from a rendered file.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 

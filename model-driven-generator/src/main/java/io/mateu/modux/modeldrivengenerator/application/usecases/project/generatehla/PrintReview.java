@@ -126,6 +126,11 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
                     else if (r.nonFunctional()) field(t("Característica de calidad", "Quality characteristic"), null);
                     field(t("Criterio", "Criterion"), r.criterion());
                     field(t("Referencia de evidencia", "Evidence reference"), r.evidence());
+                    if (profile == ReviewProfile.LIFECYCLE) {
+                        for (var proof : trace.proofs(rid)) {
+                            field(proof.key(), proof.name() + " · " + proof.outcome().name());
+                        }
+                    }
                 }
                 out.append("</article>");
             }

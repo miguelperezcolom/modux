@@ -207,3 +207,39 @@ These original, partial outlines take inspiration from
 [ISO/IEC 25010](https://www.iso.org/standard/78176.html).
 They are review aids. They do not reproduce the standards, implement all clauses,
 evaluate conformance or approve a release.
+
+## Trace a lifecycle review across revisions
+
+Select **LIFECYCLE** in the HLA print profiles, record the revision and run
+`mvn modux:hla` after testing the generated system. Next to the printable
+review, `<design>.lifecycle.json` contains a `modux.lifecycle/v1` index.
+Other profiles keep their original outputs. Use a fresh output directory for
+each revision and archive both the report and the underlying test results.
+
+* Use `designId` and requirement `id` to compare revisions even after renames.
+  A requirement shared by several linked analyses appears once with every
+  `analysisIds` entry. The report lists each declared resolver, whether it
+  exists and is in scope, and which saved view paths contain it or its owner.
+  A decision can be in scope without appearing on a diagram.
+* Check `scenarios[].key` (use-case ID / scenario ID) against the test run.
+  Results are PASSES, FAILS or PENDING. The state comes from the same
+  trace as the AF. An evidence reference alone never proves a scenario.
+  The state is global to the requirement. A passing scenario can coexist
+  with a NOT_IN_DESIGN gap in a particular HLA.
+* Review `gaps` by kind and subject. Missing design references, criteria,
+  proof, pending or failed scenarios and absent lifecycle records remain
+  separate. The index omits free-text evidence, acceptance and plan contents.
+  Treat IDs, revision, codes and paths as project data when sharing reports.
+
+For example, list concrete work for the review meeting with jq:
+
+```sh
+jq -r '.gaps[] | [.kind, .subject] | @tsv' docs/hla/payments.lifecycle.json
+```
+
+Compare `serviceIds` with the delivery snapshot used by **Deployment matrix**.
+This is the set of services in the design scope, not a per-requirement
+deployment claim. Inspect environment, source, observation time and versions.
+For a release decision also consult the archived change records and the
+approver. The index never assumes that the revision was deployed, that
+a recorded plan was executed, or that a document constitutes approval.
