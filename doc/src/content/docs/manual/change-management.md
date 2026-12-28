@@ -139,6 +139,95 @@ lift: the messages already in the topic would be unreadable. Publish a new event
 - run: mvn modux:generate modux:changes
 ```
 
+## Trace a release into a running environment
+
+A release closes a comparison. It does not show that a particular artifact is running.
+Keep the change archive, the build's service-to-artifact mapping and a timestamped observation
+from the environment. The join uses exact service IDs, environment labels and artifact versions.
+It never uses a display name, the desired version or the latest release as a substitute.
+
+### Bind decisions to artifacts
+
+In a trusted build, write a bindings file outside the model. Use the actual source revision
+and the version emitted by the build for each target. For example, a sales API and its background
+worker can implement the same change with different versions.
+
+```json
+{
+  "revision": "0123456789abcdef0123456789abcdef01234567",
+  "targets": [
+    {"serviceId":"sales","environment":"PROD","version":"1.3","records":["CHG-1.yaml"]},
+    {"serviceId":"jobs","environment":"PROD","version":"2.1","records":["CHG-1.yaml"]}
+  ]
+}
+```
+
+```sh
+mvn modux:changes -Dmodux.changes.strict=true \
+  -Dmodux.changes.release=2026.12 -Dmodux.changes.bindings=bindings.json
+```
+
+Retain `changes/released/2026.12/release.json` alongside the accepted records.
+Keep previous archives available. A legacy release without this file has no automatic attribution.
+Use immutable artifact digests when available. A mutable tag can be reassigned without a visible
+version change. The mapping is a build assertion, not a proof of artifact provenance.
+
+### Reconcile after rollout and periodically
+
+Use the scripts from your pinned Modux checkout. Set `changes` to the directory beside your model.
+Collect a complete export using the [snapshot instructions](https://github.com/miguelperezcolom/modux/blob/main/scripts/deployment-report.md).
+For example, after exporting a Kubernetes PodList, use the actual collection time in `OBSERVED_AT`.
+Merge all monitored environments before publishing the snapshot. Run the following in a single
+writer job with a private working directory.
+
+```sh
+set -eu
+changes=.modux/changes
+python3 scripts/deployment-report.py --mapping mapping.json --environment PROD \
+  --observed-at "$OBSERVED_AT" < pods.json > "$changes/deployments.json.tmp"
+mv "$changes/deployments.json.tmp" "$changes/deployments.json"
+python3 scripts/delivery-trace.py --changes "$changes" --max-age-seconds 900 --check 2026.12
+```
+
+The last command atomically replaces `changes/delivery-trace.json` with the current comparison.
+It exits unsuccessfully if the selected release is unknown, any bound target lacks a unique fresh
+match, or any linked rollout plan is incomplete. Omit `--check` to report without gating.
+On malformed input it leaves the previous report untouched. Always check the exit code and timestamps.
+Archive timestamped input and output artifacts in CI for a history of rollouts and rollbacks.
+A snapshot cannot establish when a deployment happened or who executed it.
+
+| Status | Meaning |
+| --- | --- |
+| UNKNOWN | No complete observation for this service and environment |
+| STALE | Observation older than the limit (default 24 hours) |
+| STOPPED | A fresh export explicitly reports zero running versions |
+| MIXED | More than one version observed |
+| DRIFT | One version observed, different from this release |
+| AMBIGUOUS | Several archived releases bind the same observed version to this target |
+| OBSERVED | Exactly one archived binding matches a fresh, single observed version |
+
+After a rollback the earlier release can be OBSERVED while the newer one shows DRIFT.
+This does not change either approval. In the editor, open the deployment matrix and search by
+change record to inspect the revision, reviewers and observations for each affected service.
+
+### Corroborate a recorded decision
+
+`approvedBy` records what the model says. To require GitHub review evidence as well, generate
+a fresh receipt with `scripts/review-receipts.py` from trusted PR and review exports for the
+exact reviewed head. Supply it to the same comparison job.
+
+```sh
+python3 scripts/delivery-trace.py --changes "$changes" --check 2026.12 \
+  --max-age-seconds 900 --repository example/demo --review review.json --require-review
+```
+
+Repeat `--review` for other archived releases if needed. The stricter check requires the named
+reviewers for that release and an observation at or after their reviews. A later observation
+cannot prove that approval preceded the deployment. Code review and permission to deploy are
+separate decisions. Keep environment approval and artifact integrity checks in your delivery
+platform. These local reports are unsigned. Protect the inputs, the scripts and their provenance
+in CI, restrict access to reviewer identities and use a fresh checkout for each job.
+
 ## See also
 
 - [System Evolution](/manual/system-evolution/): migrations, API versions and event versions

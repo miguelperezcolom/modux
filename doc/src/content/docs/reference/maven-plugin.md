@@ -183,6 +183,7 @@ record. See [Change Management](/manual/change-management/).
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system |
 | `record` | `modux.changes.record` | — | Starts `changes/<name>.yaml` with what is not accepted yet |
 | `release` | `modux.changes.release` | — | Closes a version: the next changes are compared with it |
+| `bindings` | `modux.changes.bindings` | — | Bind release records to service versions for [delivery tracing](/manual/change-management/#trace-a-release-into-a-running-environment). |
 | `fail` | `modux.changes.fail` | `true` | Report only when false. Releases always enforce the configured checks. |
 | `strict` | `modux.changes.strict` | `false` | Require migration, deployment, rollback and verification evidence on each approved breaking or data-default change. See [Change Management](/manual/change-management/). |
 
