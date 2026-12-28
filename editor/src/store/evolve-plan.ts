@@ -2,7 +2,7 @@ import { catalogEntries } from '../archi-prototype/catalog.js';
 import { impactOf } from '../archi-prototype/impact.js';
 import { infrastructure } from '../archi-prototype/infrastructure.js';
 import { project } from './project.js';
-import { everything } from './schema.js';
+import { everything, fieldsOf, valueAt } from './schema.js';
 import { asList, nested, type ModelStore } from './store.js';
 
 export type Intent = 'presentation' | 'rule' | 'data' | 'contract' | 'architecture' | 'sensitive';
@@ -79,20 +79,27 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
       at = at.ownerId ? catalog.get(at.ownerId) : undefined;
     }
   }
-  const cases = certain.flatMap(e => store.get('useCases', e.id) ?? []);
+  const ids = new Set(certain.map(e => e.id));
+  for (const check of impact.checks) ids.add(check.useCase.id);
+  for (const ref of asList(store.get('requirements', id)?.resolvedByIds)) ids.add(ref);
+  const cases = [...ids].flatMap(ref => store.get('useCases', ref) ?? []);
   const external = intent === 'contract' || includes(contracts) || cases.some(u =>
     [u.exposedAsRest, u.exposedAsGrpc, u.exposedAsAsync, u.exposedAsSoap, u.exposedAsMcp].includes(true));
   const stored = intent === 'data' || includes(data);
   // A use case consumes its request/response even though impact travels *from* a model to its consumers.
   const shapes = new Set(certain.filter(e => e.kind === 'model').map(e => e.id));
-  for (const u of cases) for (const shape of [u.inputModelId, u.outputModelId]) {
-    if (typeof shape === 'string') shapes.add(shape);
-  }
-  for (const e of certain) {
-    if (e.kind === 'model-field' && catalog.get(e.id)?.ownerId) shapes.add(catalog.get(e.id)!.ownerId!);
-    if (e.kind === 'aggregate') {
-      const shape = store.get('aggregates', e.id)?.modelId;
-      if (typeof shape === 'string') shapes.add(shape);
+  // Check schema-declared payload links on both roots and nested operations.
+  for (const piece of everything(store)) {
+    if (!ids.has(piece.id)) continue;
+    if (piece.type === 'models') shapes.add(piece.rootId);
+    const item = valueAt(store.get(piece.type, piece.rootId), piece.path) as Record<string, unknown>;
+    for (const field of fieldsOf(piece.def)) {
+      if (!/(?:^model|Model)Ids?$/.test(field.name)) continue;
+      const link = item[field.name];
+      for (const ref of typeof link === 'string' ? [link] : asList(link)) {
+        const shape = /[rR]eadModel/.test(field.name) ? store.get('readModels', ref)?.modelId : ref;
+        if (typeof shape === 'string') shapes.add(shape);
+      }
     }
   }
   // Iterating a Set visits new entries once, even with recursive references.

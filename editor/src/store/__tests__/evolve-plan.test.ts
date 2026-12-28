@@ -32,6 +32,19 @@ describe('evolution planning', () => {
     expect(evolvePlan(s, 'account', 'rule').checks).toContain('migration');
   });
 
+  it('checks personal data on entities, value objects, read models and request payloads', () => {
+    const s = ModelStore.from({
+      models: [{ id: 'm', fields: [{ id: 'email', piiClassification: 'PII' }] }],
+      entities: [{ id: 'e', modelId: 'm' }], valueObjects: [{ id: 'vo', modelId: 'm' }],
+      readModels: [{ id: 'rm', modelId: 'm' }], projections: [{ id: 'p', readModelId: 'rm' }],
+      apis: [{ id: 'api', operations: [{ id: 'op', requestModelId: 'm' }] }],
+      requirements: [{ id: 'r', resolvedByIds: ['send'] }], useCases: [{ id: 'send', inputModelId: 'm' }],
+    });
+    for (const id of ['e', 'vo', 'rm', 'p', 'op', 'r']) {
+      expect(evolvePlan(s, id, 'rule').checks, id).toContain('permissions');
+    }
+  });
+
   it('escalates declared intent without claiming a deployed change', () => {
     const s = ModelStore.from({ useCases: [{ id: 'work' }] });
     expect(evolvePlan(s, 'work', 'data')).toMatchObject({ level: 'COORDINATED', reasons: ['intent', 'data'] });
