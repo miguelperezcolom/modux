@@ -154,7 +154,7 @@ class HlaOverViewsTest {
         repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), source).toString());
         var folder = tmp.resolve("docs/hla");
         var files = hla.writeEach(folder, Map.of());
-        assertThat(files).hasSize(7);
+        assertThat(files).hasSize(8);
         var html = Files.readString(files.get(2));
         assertThat(html).contains("Pay &lt;now&gt; &amp; go", "Baseline", "Counter", "Target", "Web",
                         "To be documented", "Missing or stale image", "size:A4", "Answer first")
@@ -165,6 +165,8 @@ class HlaOverViewsTest {
         assertThat(Files.readString(files.get(4))).contains("42010", "Viewpoint and concern").doesNotContain("Delivery plan");
         assertThat(Files.readString(files.get(5))).contains("arc42", "Runtime and recovery");
         assertThat(Files.readString(files.get(6))).contains("12207", "Archive receipts", "500 ms");
+        assertThat(Files.readString(files.get(6))).contains("uc-pay/s", "PENDING");
+        assertThat(files.get(7).getFileName().toString()).endsWith(".lifecycle.json");
         var first = new java.util.ArrayList<String>();
         for (var file : files) first.add(Files.readString(file));
         var again = hla.writeEach(folder, Map.of());
@@ -191,5 +193,61 @@ class HlaOverViewsTest {
         } finally {
             Files.deleteIfExists(outside);
         }
+    }
+
+    @Test
+    void lifecycleDistinguishesScenarioResultsFromDesignScopeAndHumanEvidence() throws Exception {
+        load("");
+        var source = MODEL.formatted("").replace("Paying is synchronous.", """
+                Paying is synchronous.
+                  revision: release-2
+                  reviewProfiles: [LIFECYCLE]""")
+                .replace("name: There is a receipt", "name: There is a receipt, evidence: private-location")
+                .replace("analysisIds: [af]", "analysisIds: [af, second]")
+                .replace("requirements:\n", "- {id: second, name: Checkout, requirementIds: [once]}\nrequirements:\n")
+                .replace("aggregates:\n", "services:\n- {id: billing, name: Billing}\n- {id: unrelated, name: Other}\naggregates:\n");
+        Files.writeString(tmp.resolve("views/pay.modux-view.yaml"),
+                "viewId: pay\nname: Paying\nmemberIds: [uc-pay, order, billing]\n");
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), source).toString());
+        var mapper = new com.fasterxml.jackson.databind.ObjectMapper();
+        for (var outcome : ScenarioOutcome.values()) {
+            var files = hla.writeEach(tmp.resolve("docs/hla"), Map.of("uc-pay/s", outcome));
+            var json = Files.readString(files.getLast());
+            assertThat(json).doesNotContain("private-location", "unrelated", "Archive receipts");
+            var report = mapper.readTree(json);
+            assertThat(report.path("schema").asText()).isEqualTo("modux.lifecycle/v1");
+            assertThat(report.path("revision").asText()).isEqualTo("release-2");
+            assertThat(report.path("serviceIds").toString()).isEqualTo("[\"billing\"]");
+            assertThat(report.at("/decisions/0/status").asText()).isEqualTo("ACCEPTED");
+            var rows = report.path("requirements");
+            assertThat(rows.size()).isEqualTo(4);
+            var once = rows.get(1);
+            assertThat(once.get("analysisIds").toString()).isEqualTo("[\"af\",\"second\"]");
+            assertThat(once.at("/scenarios/0/key").asText()).isEqualTo("uc-pay/s");
+            assertThat(once.at("/scenarios/0/outcome").asText()).isEqualTo(outcome.name());
+            assertThat(once.path("state").asText()).isEqualTo(outcome == ScenarioOutcome.PASSES ? "PROVEN" : outcome.name());
+            assertThat(once.at("/resolvers/0/id").asText()).isEqualTo("inv");
+            assertThat(once.at("/resolvers/0/views/0").asText()).isEqualTo("views/pay.modux-view.yaml");
+            assertThat(rows.at("/2/evidenceRecorded").asBoolean()).isTrue();
+            assertThat(rows.at("/3/resolvers/0/inDesign").asBoolean(true)).isFalse();
+            var gaps = report.path("gaps").toString();
+            assertThat(gaps).contains("NOT_IN_DESIGN", "NO_ACCEPTANCE_RECORD", "NO_RESOLVER", "NO_CRITERION");
+            if (outcome == ScenarioOutcome.PASSES) assertThat(gaps).doesNotContain("SCENARIO_");
+            else assertThat(gaps).contains("SCENARIO_" + outcome.name(), "once:uc-pay/s");
+        }
+    }
+
+    @Test
+    void lifecycleRetainsBrokenReferencesAsGaps() throws Exception {
+        load("");
+        var source = MODEL.formatted(", {view: views/missing.modux-view.yaml}")
+                .replace("Paying is synchronous.", "Test\n  reviewProfiles: [LIFECYCLE]")
+                .replace("analysisIds: [af]", "analysisIds: [af, unknown]")
+                .replace("receipt]","receipt, missing]")
+                .replace("resolvedByIds: [inv]", "resolvedByIds: [lost]");
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), source).toString());
+        var files = hla.writeEach(tmp.resolve("docs/hla"), Map.of());
+        assertThat(Files.readString(files.getLast())).contains("MISSING_VIEW", "MISSING_ANALYSIS",
+                "MISSING_RESOLVER", "MISSING_REQUIREMENT", "NO_REVISION");
     }
 }

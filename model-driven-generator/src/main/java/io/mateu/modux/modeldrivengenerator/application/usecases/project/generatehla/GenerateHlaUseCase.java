@@ -9,6 +9,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.HlaEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ViewDocument;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReviewProfile;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
@@ -19,9 +20,9 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Locale;
-import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ReviewProfile;
+import java.util.Map;
+
 
 /**
  * Generates the project's design document (HLA) from the loaded model — the human deliverable for
@@ -69,11 +70,18 @@ public class GenerateHlaUseCase {
             written.add(Files.writeString(file, document.markdown(hla, scope, projectFolder, folder)));
             var profiles = hla.reviewProfiles() == null || hla.reviewProfiles().isEmpty()
                     ? List.of(ReviewProfile.TOGAF) : hla.reviewProfiles();
+            if (profiles.stream().anyMatch(java.util.Objects::isNull)) {
+                throw new IllegalArgumentException("Empty review profile for HLA " + hla.id());
+            }
             for (var profile : profiles.stream().distinct().toList()) {
                 var base = file.getFileName().toString().replaceFirst("\\.md$", "");
                 var target = folder.resolve(base + "." + profile.name().toLowerCase(Locale.ROOT) + ".html");
                 var review = new PrintReview(trace, model, es, hla, scope, projectFolder, new StringBuilder());
                 written.add(Files.writeString(target, review.render(profile)));
+                if (profile == ReviewProfile.LIFECYCLE) {
+                    written.add(Files.writeString(folder.resolve(base + ".lifecycle.json"),
+                            LifecycleTrace.json(trace, model, hla, scope)));
+                }
             }
         }
         return written;
