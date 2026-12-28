@@ -11,7 +11,7 @@ export interface CatalogRow {
   relation?: boolean;
 }
 
-const fold = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const fold = (s: string) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
 /** Normalize once per projection and language. Buckets keep ties in catalog order. */
 export function catalogSearch(rows: CatalogRow[]) {

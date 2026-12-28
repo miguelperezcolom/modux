@@ -2538,11 +2538,11 @@ export class ArchiShell extends LitElement {
           aria-activedescendant=${matches && matches.active >= 0 ? `match-${matches.active}` : nothing}
           .value=${this.treeQuery} @keydown=${this.searchKeys}
           @input=${(e: Event) => this.updateSearch((e.target as HTMLInputElement).value)} />
-        ${matches ? this.renderMatches(matches) : html`
-        ${this.bound ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
-        ${this.bound ? html`<modux-deployments .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
-        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review .store=${this.store}
+        ${this.bound && !matches ? html`<button data-system-diagram @click=${this.openDiagram}>+ ${t('archi.diagram.title')}</button>` : nothing}
+        ${this.bound ? html`<modux-deployments ?hidden=${!!matches} .store=${this.store} .services=${this.model?.services ?? []}></modux-deployments>` : nothing}
+        ${this.store && this.model?.aiAgents?.length ? html`<modux-agent-review ?hidden=${!!matches} .store=${this.store}
           .agents=${this.model.aiAgents} .openElement=${(id: string) => this.hostReview(id)}></modux-agent-review>` : nothing}
+        ${matches ? this.renderMatches(matches) : html`
         ${this.bound && this.store ? html`<select class="newany" aria-label=${t('archi.tree.newElement')} @change=${this.createAny}>
           <option value="">+ ${t('archi.tree.newElement')}</option>
           ${ROOT_TYPES.map((type) => ({ type, name: typeLabel(rootDef(type)!) })).sort((a, b) => a.name.localeCompare(b.name))

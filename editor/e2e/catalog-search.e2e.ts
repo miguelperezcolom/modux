@@ -16,6 +16,8 @@ it('finds folded elements by owner, ID and code, inspecting without adding', asy
       'useCases/other.yaml': 'id: other\nname: CancelRoom\n',
       'requirements/r.yaml': 'id: r\nname: Refund once\ncode: RF-07\n',
       'functionalAnalyses/a.yaml': 'id: a\nname: Front office\n',
+      'aiAgents/helper.yaml': 'id: helper\nname: Helper\n',
+      'requirements/n.yaml': 'id: numeric\ncode: 101\n',
       'hlas/h.yaml': 'id: h\nname: Arrival design\n',
     }));
     localStorage.setItem('archi-harness-view',
@@ -24,6 +26,14 @@ it('finds folded elements by owner, ID and code, inspecting without adding', asy
   await page.reload();
   const panel = page.locator('archi-shell .tree');
   const search = panel.getByRole('combobox', { name: /Find by name/ });
+  const panels = panel.locator('modux-deployments, modux-agent-review');
+  const original = await panels.elementHandles();
+  expect(original.length).toBe(2);
+  await search.fill('numeric');
+  expect(await panel.getByRole('option').count()).toBe(1);
+  for (const el of original) expect(await el.evaluate(x => x.isConnected && (x as HTMLElement).hidden)).toBe(true);
+  await search.press('Escape');
+  for (const el of original) expect(await el.evaluate(x => x.isConnected && !(x as HTMLElement).hidden)).toBe(true);
   const fold = panel.locator('.row.folder', { hasText: 'Behavior' });
   await fold.click();
   await search.fill('recepcion cancel');
