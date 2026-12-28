@@ -2232,7 +2232,7 @@ export class ArchiShell extends LitElement {
     const label = toolLabel(el);
     const about = toolAbout(el.kind) ?? (conceptOfKind(el.kind) ? t('archi.palette.onlyDrawn', { layer: t(PALETTE_GROUP_KEY[el.group]) }) : '');
     return html`<button type="button" aria-pressed=${on} class="pitem ${on ? 'on' : ''}" data-kind=${el.kind} title=${about ? `${label}: ${about}` : label}
-      @click=${(e: MouseEvent) => { if (!e.detail) this.placeByKeyboard(el); }}
+      @click=${(e: MouseEvent) => { if (!e.detail) { if (this.selectedId) this.placeByKeyboard(el); else this.pickTool({ kind: 'place', el }, e); } }}
       @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span>${lined && about ? html`<small>${about}</small>` : nothing}</button>`;
   }
   /** What usually comes next where one is: first of all, and the rest stays where it was. */

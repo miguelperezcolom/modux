@@ -449,7 +449,7 @@ shown as the server sends them. Keyboard shortcuts are the same in both language
   one; the row above the canvas says where you are and how to go back. **Del** takes an element off
   the view only; *Delete from the model…*, in its context menu, asks first and is refused while
   something uses it. The palette starts with what usually comes next, and works with the keyboard:
-  arrows to move, Enter to create inside what is selected.
+  arrows to move, Enter to create inside what is selected, or to pick the tool when nothing is.
 
   **The palette tells building from documenting.** *Build* has what modux generates something from.
   *Document* has what is only drawn, to explain or to communicate: notes, groups and the usual
