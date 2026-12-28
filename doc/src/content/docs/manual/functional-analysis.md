@@ -152,6 +152,19 @@ says it. The rows and columns with nothing are highlighted: a requirement no use
 A use case counts as related to the event emitted by an operation it calls. The matrix is only to be read: change the
 relations in the elements or on the canvas.
 
+### Explore a large matrix
+
+Search either axis by name or ID. The arrows page through up to 40 rows and 32
+columns at a time. **Linked matches only** narrows both axes to elements with
+a partner anywhere in the opposite search results. For example, find a single
+requirement and enable this option to see the use cases linked to it without
+paging through the full catalog. Related elements can land on different pages.
+
+Use **Unlinked only** on either axis to investigate missing coverage. The
+highlight and totals always refer to the entire selected pair of types.
+Filtering a linked use case out of sight never turns its requirement into a gap.
+**Clear filters** returns to the first page without changing the types or model.
+
 ## Print a review from a design
 
 Select the HLA in the catalog. In **Main → Print profiles**, select one or more
