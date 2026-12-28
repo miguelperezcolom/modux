@@ -9,14 +9,26 @@
 import { stringify } from 'yaml';
 import '../host/modux-archi-ide.js';
 
+// `?lang=es`: the plugin writes the language of the IDE in the page
+const lang = new URLSearchParams(location.search).get('lang');
+if (lang) document.documentElement.lang = lang;
+
 const CK = 'archi-harness-catalog';   // path → yaml content (the .modux/ tree)
 const VK = 'archi-harness-view';      // the view document text
+const OTHERS = 'archi-harness-views'; // path → text of the other views
+const OPEN = 'archi-harness-open';    // the one that is open, when it is one of those
+const MAIN = 'views/this.modux-view.yaml';
 
 type Catalog = Record<string, string>;
 const loadCat = (): Catalog => { try { return JSON.parse(localStorage.getItem(CK) ?? '{}'); } catch { return {}; } };
 const saveCat = (c: Catalog) => localStorage.setItem(CK, JSON.stringify(c));
 
-let view = localStorage.getItem(VK)
+const others = (): Record<string, string> => { try { return JSON.parse(localStorage.getItem(OTHERS) ?? '{}'); } catch { return {}; } };
+const open = localStorage.getItem(OPEN) ?? MAIN;
+/** The IDE opens a tab; here the page goes to it. */
+const goTo = (path: string) => { if (path === MAIN) localStorage.removeItem(OPEN); else localStorage.setItem(OPEN, path); setTimeout(() => location.reload()); };
+
+let view = (open === MAIN ? localStorage.getItem(VK) : others()[open])
   ?? stringify({ viewId: 'sistema', name: 'Sistema', memberIds: [], geometry: { nodes: {}, edges: {} } });
 
 (globalThis as unknown as { moduxBridge: (r: Record<string, unknown>) => Promise<unknown> }).moduxBridge =
@@ -51,10 +63,20 @@ let view = localStorage.getItem(VK)
         return (req.writes as unknown[]).length + (req.deletes as unknown[]).length;
       }
       case 'readView': return view;
-      case 'listViews': return [{ path: '/harness/views/this.modux-view.yaml', file: 'views/this.modux-view.yaml', content: view }];
-      case 'openView': console.info(`harness: open ${String(req.path)}`); return null;
-      case 'writeView': view = req.content as string; localStorage.setItem(VK, view); return true;
-      case 'viewFile': return 'views/this.modux-view.yaml';
+      case 'listViews': return Object.entries({ [MAIN]: open === MAIN ? view : localStorage.getItem(VK) ?? '', ...others(), [open]: view })
+        .filter(([, content]) => content).map(([file, content]) => ({ path: `/harness/${file}`, file, content }));
+      case 'openView': goTo(String(req.path).replace('/harness/', '')); return null;
+      case 'createView': {
+        const file = `views/${String(req.viewId)}.modux-view.yaml`;
+        if (!others()[file]) localStorage.setItem(OTHERS, JSON.stringify({ ...others(), [file]: req.content }));
+        goTo(file);
+        return `/harness/${file}`;
+      }
+      case 'writeView':
+        view = req.content as string;
+        if (open === MAIN) localStorage.setItem(VK, view); else localStorage.setItem(OTHERS, JSON.stringify({ ...others(), [open]: view }));
+        return true;
+      case 'viewFile': return open;
       case 'writeViewImage': localStorage.setItem('archi-harness-image', req.content as string); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'changes': {
@@ -87,11 +109,16 @@ let view = localStorage.getItem(VK)
   };
 
 const el = document.createElement('modux-archi-ide');
-document.body.appendChild(el);
+el.style.cssText = 'flex:1;min-height:0';
+document.body.style.cssText = 'display:flex;flex-direction:column';
 
-// A small reset so a harness session can start clean.
+// Above the editor, not over it: what this page is, and a reset to start clean.
+const bar = document.createElement('div');
+bar.style.cssText = 'flex:none;display:flex;align-items:center;gap:12px;font:11px ui-sans-serif;background:#1e293b;color:#e2e8f0;padding:2px 10px';
+bar.innerHTML = '<span style="flex:1">Test page, no IDE. <b>Check</b> and <b>Changes</b> answer with made-up data: Maven says what is true.</span>';
 const reset = document.createElement('button');
 reset.textContent = 'Reset';
-reset.style.cssText = 'position:fixed;top:6px;right:8px;z-index:999;font:11px ui-sans-serif;border:1px solid #334155;background:#1e293b;color:#cbd5e1;border-radius:5px;padding:2px 8px;cursor:pointer';
-reset.onclick = () => { localStorage.removeItem(CK); localStorage.removeItem(VK); location.reload(); };
-document.body.appendChild(reset);
+reset.style.cssText = 'font:inherit;border:1px solid #94a3b8;background:none;color:inherit;border-radius:4px;padding:0 8px;cursor:pointer';
+reset.onclick = () => { for (const k of [CK, VK, OTHERS, OPEN]) localStorage.removeItem(k); location.reload(); };
+bar.appendChild(reset);
+document.body.append(bar, el);

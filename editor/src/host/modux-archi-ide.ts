@@ -422,6 +422,42 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
+  /** Another view opens from what is on disk: this one is saved first. */
+  private async openView(path: string): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return; // it could not be saved, and the banner says why
+    await bridge({ op: 'openView', path });
+  }
+
+  /** The view of a level, which nobody had yet: a document like any other, with something already in it. */
+  private async createView({ viewId, name, members }: { viewId: string; name: string; members: ViewMember[] }): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    await this.chain;
+    await this.save();
+    if (this.dirty) return;
+    const nodes = Object.fromEntries(members.map((m) => [m.id, { x: m.x, y: m.y }])), sizes = Object.fromEntries(members.map((m) => [m.id, { w: m.w, h: m.h }]));
+    const memberIds = members.map((m) => m.id);
+    try {
+      await bridge({ op: 'createView', viewId, name, memberIds, content: stringify({ viewId, name, memberIds, geometry: { nodes, edges: {}, sizes } }) });
+    } catch (e) { this.error = message(e); }
+  }
+
+  /** How much of the bottom the matrix takes: the drawing stays above it. */
+  @state() private docked = 0;
+  private readonly dockSize = new ResizeObserver(([entry]) => { this.docked = Math.ceil((entry.target as HTMLElement).offsetHeight); });
+  private dock: Element | null = null;
+  protected override updated(): void {
+    const dock = this.renderRoot.querySelector('modux-matrix');
+    if (dock === this.dock) return;
+    if (this.dock) this.dockSize.unobserve(this.dock);
+    this.dock = dock;
+    if (dock) this.dockSize.observe(dock); else this.docked = 0;
+  }
+
   private readonly loadViews = async () => { const bridge = hostBridge(); return bridge ? listViews(bridge) : []; };
 
   /** What changed since the last release, or the release of a version: Maven's work, in the Run window. It answers in `__moduxChanges`. */
@@ -571,6 +607,9 @@ export class ModuxArchiIde extends LitElement {
         .view=${{ members: this.members }}
         .viewId=${this.doc.viewId}
         .bends=${this.initialBends}
+        .viewName=${this.doc.name}
+        .docked=${this.matrix}
+        style=${this.docked ? `height: calc(100% - ${this.docked}px)` : ''}
         @modux-command=${this.onCommand}
         @view-changed=${this.onViewChanged}
         @bends-changing=${this.onBendsChanging}
@@ -583,7 +622,8 @@ export class ModuxArchiIde extends LitElement {
           if (!bridge) throw new Error(t('hosts.ide.noBridge'));
           await bridge({ op: 'createView', viewId: crypto.randomUUID(), name, memberIds: [] });
         }}
-        @view-chosen=${(e: CustomEvent<{ path: string }>) => void hostBridge()?.({ op: 'openView', path: e.detail.path })}
+        @view-chosen=${(e: CustomEvent<{ path: string }>) => void this.openView(e.detail.path)}
+        @view-wanted=${(e: CustomEvent<{ viewId: string; name: string; members: ViewMember[] }>) => void this.createView(e.detail)}
         @run-requested=${this.onRun}
         @changes-requested=${() => this.askChanges()}
         @check-requested=${() => { this.timeline = false; this.workshop = undefined; void this.askCheck(); }}

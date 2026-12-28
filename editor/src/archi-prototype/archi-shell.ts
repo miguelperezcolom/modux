@@ -24,6 +24,11 @@ import './workflow-trace-panel.js';
 import { walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
+import { rawType } from './all-fields.js';
+import { toolAbout } from './tool-about.js';
+import { effectOf, type Effect } from './connect-effect.js';
+import { HOLDERS, besideOthers, growDown, heldBy, landing, makeRoom, onlyDrawnIn, spotInside, type Dropped, type Landing, type Where } from './placement.js';
+import { LEVELS, levelBoxes, levelViewId, nextPieces, outerViews, pathOf, subjectOf, viewsOf } from './levels.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
 import type { ModelStore } from '../store/store.js';
@@ -52,7 +57,7 @@ import { LanguageController, language, t, type MessageKey } from '../i18n/index.
 import { ARCHIMATE_CONCEPTS, COMMON_CONCEPTS, archimateConcept, archimateKind, conceptLabel, conceptOfKind } from './archimate-concepts.js';
 
 /** A meaning the traced line can take in the model (from the editor's gesture vocabulary). */
-interface ConnectOption { id: string; label: string; hint: string; apply(): void }
+interface ConnectOption { id: string; label: string; hint: string; apply(): void; effect?: Effect }
 
 /**
  * A palette tool. A freshly minted model element is named after `toolLabel()`, in the UI language;
@@ -376,6 +381,9 @@ function readClip(): ClipData | null {
   try { const raw = localStorage.getItem(CLIP_KEY); if (raw) return JSON.parse(raw) as ClipData; } catch { /* ignore */ }
   return clipFallback;
 }
+/** The types with a removal of their own, which also takes them out of what holds them. */
+const OWN_REMOVAL = new Set(['boundedContext', 'aggregate', 'entity', 'value-object', 'actor', 'use-case', 'workflow', 'api', 'external-system', 'system', 'service', 'domain-event', 'query-service', 'read-model', 'note', 'area']);
+
 /** Distinguishes views that have no id yet, so same-webview paste still duplicates. */
 let viewSeq = 0;
 
@@ -414,6 +422,10 @@ export class ArchiShell extends LitElement {
   @state() private viewFilter = '';
   @state() private viewError = '';
   @state() private creatingView = false;
+  /** What this view is called. */
+  @property() viewName?: string;
+  /** Something of the host takes the place of the properties (the matrix): what is selected stays in sight. */
+  @property({ type: Boolean, reflect: true }) docked = false;
   private _viewKey = `v-${++viewSeq}-${Date.now()}`;
   /** Stable per-view key: the document's id when it has one, else a per-instance fallback. */
   private get vk() { return this.viewId ?? this._viewKey; }
@@ -442,7 +454,7 @@ export class ArchiShell extends LitElement {
   /** Escena = miembros de la vista (resueltos contra el modelo) + relaciones entre ellos. */
   private buildViewScene(): Scene {
     const m = this.model!;
-    const nodes: SceneNode[] = [];
+    const nodes: SceneNode[] = [], where = this.where();
     for (const mem of this.view.members) {
       const el = this.resolveElement(mem.id); if (!el) continue;
       nodes.push({
@@ -450,17 +462,18 @@ export class ArchiShell extends LitElement {
         x: mem.x, y: mem.y, w: mem.w, h: mem.h,
         fill: mem.fill ?? (el.kind === 'note' ? '#FEF9C3' : el.kind === 'area' ? '#F8FAFC' : LAYER[kindLayer(el.kind)].fill), stroke: '#5C5C5C',
         ...(mem.open ? { details: detailRows(m, mem.id) } : {}),
+        ...((only) => (only ? { dashed: true, tooltip: t('archi.level.onlyDrawn', { name: only.label }) } : {}))(onlyDrawnIn(where, { ...this.dropped(el.kind, mem.id), id: mem.id })),
       });
     }
-    // an area is a rectangle behind what it groups
-    nodes.sort((a, b) => Number(b.kind === 'area') - Number(a.kind === 'area'));
+    // what holds others goes behind, the largest first: nothing disappears under a box that came later
+    const back = (n: SceneNode) => (n.kind === 'area' ? 2 : HOLDERS.includes(n.kind) ? 1 : 0);
+    nodes.sort((a, b) => back(b) - back(a) || (back(a) ? b.w * b.h - a.w * a.h : 0));
     const edges = viewEdges(m, new Map(this.view.members.map((x) => [x.id, x])));
     return { nodes, edges };
   }
   @state() private selectedId: string | null = null;
   @state() private selectedIds: string[] = [];
   @state() private edgePoints: Record<string, Point[]> = {};
-  @state() private hideMinimap = false;
   private routed?: { scene: Scene; manual: Record<string, Point[]>; points: Record<string, Point[]> };
 
   private get displayedBends() {
@@ -489,6 +502,16 @@ export class ArchiShell extends LitElement {
   @state() private connectMenu: { x: number; y: number; src: SceneNode; tgt: SceneNode; options: ConnectOption[] } | null = null;
   @state() private createMenu: { x: number; y: number; src: SceneNode; sx: number; sy: number } | null = null;
   @state() private createExpand: string | null = null;
+  /** Which view to enter a level by: the ones there are, or a new one. Without `id`, the views of the whole. */
+  @state() private levelMenu: { x: number; y: number; id?: string; views: ViewDocument[] } | null = null;
+  /** What dropping here would mean, next to the pointer. */
+  @state() private dropHint: { x: number; y: number; text: string; soft: boolean; box?: string } | null = null;
+  /** The element whose deletion from the model waits for a second click. */
+  @state() private confirming: string | null = null;
+  /** The map and the legend, when somebody has chosen; otherwise they are there when there is room. */
+  @state() private overlays: boolean | null = null;
+  @state() private roomy = true;
+  @state() private narrow = false;
   @state() private toast: string | null = null;
   @state() private ctx: { x: number; y: number; id: string; isEdge: boolean } | null = null;
   /** Side store for editable properties the SceneNode type doesn't carry (docs, key-value props). */
@@ -506,14 +529,34 @@ export class ArchiShell extends LitElement {
   private toastTimer = 0;
 
   connectedCallback() { super.connectedCallback(); window.addEventListener('keydown', this.onKey);
-    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, this.onPress, true); }
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.addEventListener(type, this.onPress, true);
+    this.watch.observe(this); }
   disconnectedCallback() { super.disconnectedCallback(); window.removeEventListener('keydown', this.onKey);
-    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, this.onPress, true); }
+    for (const type of ['pointerdown', 'pointerup', 'pointercancel'] as const) window.removeEventListener(type, this.onPress, true);
+    this.watch.disconnect(); this.stage = null; }
+  /** The canvas and the whole: what floats over the drawing depends on the room there is. */
+  private stage: { el: Element; w: number; h: number } | null = null;
+  private watch = new ResizeObserver(() => {
+    this.narrow = this.clientWidth < 1100;
+    const el = this.stage?.el; if (!el) return;
+    const { clientWidth: w, clientHeight: h } = el, shrank = w < this.stage!.w || h < this.stage!.h;
+    this.stage = { el, w, h };
+    this.roomy = w >= 620 && h >= 360;
+    if (shrank && this.selectedId && !this.pressing) this.revealSelected();
+  });
+  protected firstUpdated() {
+    const el = this.renderRoot.querySelector('.stage')!;
+    this.stage = { el, w: el.clientWidth, h: el.clientHeight };
+    this.watch.observe(el);
+    this.readViews();
+  }
   private onKey = (e: KeyboardEvent) => {
     if (e.key === 'Escape') { this.resetTool(); return; }
+    if (this.menuOpen && ['ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); this.walk('.menu .mi', e.key === 'ArrowDown' ? 1 : -1); return; }
     const path = e.composedPath();
     const tag = (path[0] as HTMLElement | undefined)?.tagName;
     if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+    if (e.key === 'Enter' && tag === 'MODUX-CANVAS' && this.selectedId && this.canEnter(this.selectedId)) { e.preventDefault(); void this.enter(this.selectedId); return; }
     // Copy/paste: the canvas doesn't handle these, so act regardless of focus.
     if ((e.metaKey || e.ctrlKey) && (e.key === 'c' || e.key === 'C')) { this.copy(); return; }
     if ((e.metaKey || e.ctrlKey) && (e.key === 'v' || e.key === 'V')) { e.preventDefault(); this.paste(); return; }
@@ -533,10 +576,11 @@ export class ArchiShell extends LitElement {
     .toolbar { grid-area: toolbar; display: flex; align-items: center; gap: 12px; padding: 0 14px;
       background: linear-gradient(#fbfcfe, #eef1f5); border-bottom: 1px solid #cbd5e1; }
     .toolbar .brand { font-weight: 700; color: #0f172a; }
-    .toolbar .brand small { font-weight: 500; color: #64748b; margin-left: 6px; }
-    .toolbar .hint { font-size: 12px; color: #2563eb; }
+    .toolbar .brand small { font-weight: 500; color: #526079; margin-left: 6px; }
+    .toolbar .hint { font-size: 12px; color: #1d4ed8; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
     .toolbar .spacer { flex: 1; }
-    .toolbar button { font: inherit; border: 1px solid #cbd5e1; background: #fff; color: #334155; padding: 4px 10px; border-radius: 6px; cursor: pointer; }
+    .toolbar button { font: inherit; border: 1px solid #cbd5e1; background: #fff; color: #334155; padding: 4px 10px; border-radius: 6px; cursor: pointer; white-space: nowrap; flex: none; }
+    @media (max-width: 1099px) { .toolbar { gap: 6px; padding: 0 8px; } .toolbar button { padding: 4px 8px; font-size: 12px; } }
     .toolbar button.on { background: #2563eb; border-color: #2563eb; color: #fff; }
     .aligngrp { display: inline-flex; align-items: center; gap: 2px; padding: 0 6px; }
     .aligngrp button { padding: 3px 7px; font-size: 14px; line-height: 1; }
@@ -546,7 +590,7 @@ export class ArchiShell extends LitElement {
     .zoombar button:hover { background: #f1f5f9; }
 
     .panel { background: #f7f8fa; border: 1px solid #d5dbe3; overflow: hidden; display: flex; flex-direction: column; }
-    .panel > header { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #64748b;
+    .panel > header { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; color: #526079;
       padding: 7px 10px; background: #eef1f5; border-bottom: 1px solid #d5dbe3; }
     .panel > .body { flex: 1; overflow: auto; }
 
@@ -580,13 +624,13 @@ export class ArchiShell extends LitElement {
     #system-diagram button:disabled { opacity: .5; cursor: default; }
     .tree { grid-area: tree; border-right: 1px solid #cbd5e1; }
     .tree header { display: flex; align-items: center; justify-content: space-between; }
-    .treetoggle { border: 0; background: none; color: #64748b; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
+    .treetoggle { border: 0; background: none; color: #526079; font-size: 13px; line-height: 1; padding: 2px 6px; border-radius: 4px; cursor: pointer; }
     .treetoggle:hover { background: #dbe3ee; color: #0f172a; }
     .treetoggle:focus-visible { outline: 2px solid #2563eb; }
     .tree.min { align-items: center; padding-top: 6px; gap: 8px; }
-    .tree.min span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #64748b; cursor: pointer; }
+    .tree.min span { writing-mode: vertical-rl; font-size: 11px; font-weight: 700; letter-spacing: .05em; text-transform: uppercase; color: #526079; cursor: pointer; }
     .palette .treesearch { margin: 6px 8px 0; }
-    .palette .pempty { padding: 14px 10px; color: #64748b; }
+    .palette .pempty { padding: 14px 10px; color: #526079; }
     .tree .treesearch, .palette .treesearch { flex: none; }
     .treesearch { margin: 6px 8px; padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font: inherit; font-size: 12px; }
     .tree .treesearch:focus-visible { outline: 2px solid #2563eb; }
@@ -605,21 +649,37 @@ export class ArchiShell extends LitElement {
     .row { display: flex; align-items: center; gap: 6px; padding: 3px 8px; cursor: pointer; white-space: nowrap; user-select: none; }
     .row:hover { background: #e7edf5; }
     .row.sel { background: #d6e4ff; box-shadow: inset 2px 0 0 #3b82f6; }
-    .row .twisty { width: 12px; color: #94a3b8; font-size: 10px; }
+    .row .twisty { width: 12px; color: #5b6880; font-size: 10px; }
     .row .swatch { width: 13px; height: 13px; border-radius: 3px; border: 1px solid rgba(0,0,0,.25); flex: none; }
     .row .lbl { overflow: hidden; text-overflow: ellipsis; }
     .child { padding-left: 16px; }
     .row.folder { font-weight: 600; color: #334155; }
-    .row.absent .lbl { color: #94a3b8; }
-    .row .kindtag { color: #94a3b8; font-size: 10.5px; flex: none; }
+    .row.absent .lbl { color: #55627a; font-style: italic; }
+    .row .out { margin-left: auto; font-size: 10px; color: #55627a; border: 1px solid #b6c2d2; border-radius: 4px; padding: 0 4px; flex: none; }
+    .row.absent:hover .out { display: none; }
+    .row .kindtag { color: #5b6880; font-size: 10.5px; flex: none; }
     .row.absent .swatch { opacity: .45; }
-    .row .add { margin-left: auto; color: #94a3b8; font-size: 12px; padding-right: 6px; visibility: hidden; }
+    .row .add { margin-left: auto; color: #5b6880; font-size: 12px; padding-right: 6px; visibility: hidden; }
     .row.absent:hover .add { visibility: visible; }
-    .row.folder .fic { color: #94a3b8; margin-right: 2px; }
-    .row .count { margin-left: auto; color: #94a3b8; font-size: 11px; font-weight: 400; padding-right: 6px; }
-    .row .rel-ic { color: #94a3b8; width: 13px; text-align: center; }
+    .row.folder .fic { color: #5b6880; margin-right: 2px; }
+    .row .count { margin-left: auto; color: #5b6880; font-size: 11px; font-weight: 400; padding-right: 6px; }
+    .row .rel-ic { color: #5b6880; width: 13px; text-align: center; }
 
-    .canvas-wrap { grid-area: canvas; position: relative; overflow: hidden; background: #fff; border-left: 1px solid #d5dbe3; }
+    .canvas-wrap { grid-area: canvas; display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; background: #fff; border-left: 1px solid #d5dbe3; }
+    .stage { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+    .route { flex: none; display: flex; align-items: center; gap: 4px; height: 30px; padding: 0 8px; background: #f7f8fa; border-bottom: 1px solid #d5dbe3; color: #526079; font-size: 12px; white-space: nowrap; overflow: hidden; }
+    .route button { font: inherit; border: 0; background: none; color: #1d4ed8; padding: 3px 6px; border-radius: 4px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; }
+    .route button:hover:not(:disabled) { background: #dbeafe; } .route button:disabled { color: #526079; cursor: default; }
+    .route b { color: #0f172a; padding: 0 4px; overflow: hidden; text-overflow: ellipsis; } .route .spacer { flex: 1; }
+    .route .back, .route .in { border: 1px solid #b6c2d2; background: #fff; flex: none; } .route .in { background: #1d4ed8; border-color: #1d4ed8; color: #fff; max-width: 60%; } .route .in:hover { background: #1e40af !important; }
+    .start { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 16px; pointer-events: none; text-align: center; color: #526079; }
+    .start h2 { margin: 0; font-size: 18px; font-weight: 600; color: #0f172a; } .start p { margin: 0; }
+    .start .ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+    .start button { pointer-events: auto; font: inherit; cursor: pointer; border: 1px solid #b6c2d2; border-radius: 8px; background: #fff; color: #1d4ed8; padding: 4px 10px; }
+    .start .ways button { width: 168px; padding: 14px 12px; display: flex; flex-direction: column; align-items: center; gap: 6px; color: #0f172a; box-shadow: 0 1px 3px rgba(15,23,42,.08); }
+    .start .ways .pico { width: 26px; height: 26px; } .start .ways small { color: #526079; font-size: 12px; line-height: 1.35; }
+    .start button:hover { border-color: #2563eb; background: #f5f9ff; }
+    :host :focus-visible { outline: 2px solid #1d4ed8; outline-offset: 1px; }
     modux-canvas { position: absolute; inset: 0; }
     .legend { position: absolute; left: 10px; bottom: 10px; z-index: 5; background: rgba(255,255,255,.92);
       border: 1px solid #d5dbe3; border-radius: 8px; padding: 8px 10px; display: flex; gap: 14px; font-size: 11px; box-shadow: 0 2px 8px rgba(0,0,0,.08); }
@@ -649,6 +709,9 @@ export class ArchiShell extends LitElement {
     .pgrid { display: flex; flex-wrap: wrap; gap: 2px 4px; padding: 2px 6px 6px; }
     .pgrid .pitem { padding: 4px 5px; gap: 5px; border-radius: 5px; flex: 1 1 max-content; min-width: min(100%, 98px); max-width: 100%; }
     .pgrid .pitem .lbl { min-width: 0; font-size: 12px; }
+    .pgrid.lined .pitem { flex: 1 1 100%; display: grid; grid-template-columns: 17px 1fr; column-gap: 8px; padding: 5px 6px; align-items: start; }
+    .pgrid.lined .pitem .lbl { white-space: normal; font-weight: 600; color: #0f172a; } .pitem small { grid-column: 2; color: #526079; font-size: 11.5px; line-height: 1.3; }
+    .next { background: #eaf1fd; border-bottom: 1px solid #c9d8f0; padding-bottom: 4px; margin-top: 6px; } .next .pgroup { color: #1e40af; text-transform: none; letter-spacing: 0; font-size: 12px; }
     .pitem:hover { background: #e7edf5; }
     .pitem.on { background: #dbeafe; box-shadow: inset 2px 0 0 #2563eb; }
     .pitem .sw { width: 13px; height: 13px; border-radius: 3px; flex: none; border: 1px solid rgba(0,0,0,.25); }
@@ -658,39 +721,45 @@ export class ArchiShell extends LitElement {
     .menu .mi .pico, .menu .mi .prel, .menu .subl .prel { flex: none; vertical-align: middle; }
     .pitem .lbl { overflow-wrap: anywhere; white-space: normal; color: #334155; }
 
-    .props { grid-area: props; border-top: 1px solid #cbd5e1; border-left: 1px solid #d5dbe3; }
+    .glance { flex: none; display: flex; gap: 4px; padding: 6px 10px; border-bottom: 1px solid #d5dbe3; background: #fff; overflow-x: auto; }
+    .glance button { font: inherit; font-size: 12px; text-align: left; border: 1px dashed #b6c2d2; border-radius: 6px; background: none; color: #526079; padding: 3px 8px; cursor: pointer; white-space: nowrap; flex: 1 0 auto; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
+    .glance button.has { border-style: solid; background: #f5f9ff; color: #0f172a; } .glance small { display: block; font-size: 10.5px; color: #526079; } .glance button:hover { border-color: #2563eb; }
+    .whereabouts { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; padding: 5px 12px 0; font-size: 12px; color: #526079; } .whereabouts > button:not(.addprop) { font: inherit; border: 0; background: none; color: #1d4ed8; cursor: pointer; padding: 1px 3px; border-radius: 3px; }
+    .whereabouts b { color: #0f172a; } .whereabouts .stray { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 1px 6px; margin-left: 8px; } .whereabouts .addprop { padding: 1px 8px; }
+    .props { grid-area: props; min-height: 0; border-top: 1px solid #cbd5e1; border-left: 1px solid #d5dbe3; }
     .tabs { display: flex; gap: 2px; background: #eef1f5; border-bottom: 1px solid #d5dbe3; padding: 4px 8px 0; }
-    .tabs button { font: inherit; font-size: 12px; border: 1px solid transparent; border-bottom: none; background: none; color: #64748b;
+    .tabs button { font: inherit; font-size: 12px; border: 1px solid transparent; border-bottom: none; background: none; color: #526079;
       padding: 5px 12px; border-radius: 6px 6px 0 0; cursor: pointer; }
     .tabs button.on { background: #f7f8fa; border-color: #d5dbe3; color: #0f172a; font-weight: 600; }
     .form { padding: 12px 14px; display: grid; grid-template-columns: 96px 1fr; gap: 9px 12px; align-items: center; max-width: 640px; }
-    .form label { color: #64748b; font-size: 12px; }
+    @media (max-width: 1099px) { .form { grid-template-columns: 84px minmax(0, 1fr); padding: 10px; } .tabs button { padding: 5px 7px; white-space: nowrap; } }
+    .form label { color: #526079; font-size: 12px; }
     .form input, .form textarea, .form .ro, .form select { font: inherit; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 8px; background: #fff; color: #1e293b; }
     .form .ro { background: #f1f5f9; color: #475569; }
     .form textarea { resize: vertical; min-height: 46px; }
-    .form .sec { grid-column: 1 / -1; margin-top: 6px; padding-top: 8px; border-top: 1px solid #e2e8f0; color: #64748b; font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
+    .form .sec { grid-column: 1 / -1; margin-top: 6px; padding-top: 8px; border-top: 1px solid #e2e8f0; color: #526079; font-size: 12px; font-weight: 600; display: flex; justify-content: space-between; align-items: center; }
     .form .sec button, .form .rowx button { border: 1px solid #cbd5e1; background: #fff; border-radius: 5px; font: inherit; font-size: 12px; padding: 1px 7px; cursor: pointer; color: #475569; }
     .form .rowx { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr 110px auto; gap: 6px; align-items: center; }
     .form .rowx.step { grid-template-columns: 1fr auto auto auto; }
     .form .rowx.fact { grid-template-columns: 1fr auto; padding-left: 12px; }
     .pband { margin: 10px 0 2px; padding: 5px 8px; background: #e2e8f0; border-radius: 5px; color: #334155; font-size: 12px; font-weight: 600; }
-    .form .fieldrow .flags { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; color: #64748b; font-size: 12px; padding-bottom: 4px; }
+    .form .fieldrow .flags { grid-column: 1 / -1; display: flex; gap: 10px; align-items: center; color: #526079; font-size: 12px; padding-bottom: 4px; }
     .form .fieldrow .flags label { display: inline-flex; gap: 4px; align-items: center; }
     .form .fieldrow .flags select { flex: 1; min-width: 0; }
     .form .rowx textarea { grid-column: 1 / -1; min-height: 34px; }
-    .form .rowx .kind { color: #94a3b8; font-size: 11px; margin-left: 6px; }
-    .analysis h4 { margin: 10px 0 4px; font-size: 12px; } .analysis .ro { color: #64748b; font-weight: normal; }
+    .form .rowx .kind { color: #5b6880; font-size: 11px; margin-left: 6px; }
+    .analysis h4 { margin: 10px 0 4px; font-size: 12px; } .analysis .ro { color: #526079; font-weight: normal; }
     .analysis .use { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 3px 4px; font: inherit; color: inherit; cursor: pointer; border-radius: 4px; }
     .analysis .use:hover { background: #e2e8f0; }
-    .form .hintx { grid-column: 1 / -1; color: #94a3b8; font-size: 12px; }
+    .form .hintx { grid-column: 1 / -1; color: #5b6880; font-size: 12px; }
     .form .check { display: flex; align-items: center; gap: 6px; color: #1e293b; }
-    .empty { padding: 22px; color: #94a3b8; }
+    .empty { padding: 22px; color: #5b6880; }
     .colorrow { display: flex; align-items: center; gap: 8px; }
     .colorrow input[type=color] { width: 34px; height: 26px; padding: 0; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; }
     .proptable { padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; max-width: 520px; }
     .proprow { display: grid; grid-template-columns: 1fr 1fr 28px; gap: 6px; }
     .proprow input { font: inherit; border: 1px solid #cbd5e1; border-radius: 6px; padding: 5px 8px; }
-    .proprow .del { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; color: #64748b; }
+    .proprow .del { border: 1px solid #cbd5e1; background: #fff; border-radius: 6px; cursor: pointer; color: #526079; }
     .addprop { align-self: start; font: inherit; font-size: 12px; border: 1px dashed #94a3b8; background: none; color: #2563eb; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
     .ctxback { position: fixed; inset: 0; z-index: 59; }
     .menu .mi.sub { padding-left: 8px; color: #475569; }
@@ -698,13 +767,18 @@ export class ArchiShell extends LitElement {
 
     .menu { position: fixed; z-index: 60; background: #fff; border: 1px solid #cbd5e1; border-radius: 8px;
       box-shadow: 0 8px 28px rgba(0,0,0,.18); padding: 4px; min-width: 190px; font-size: 13px; }
-    .menu .mhead { font-size: 11px; color: #94a3b8; padding: 4px 8px; }
+    .menu .mhead { font-size: 11px; color: #5b6880; padding: 4px 8px; }
     .menu .mi { display: flex; align-items: center; gap: 8px; padding: 5px 8px; border-radius: 5px; cursor: pointer; }
-    .menu .mi:hover { background: #dbeafe; }
-    .menu .mi .rev { font-size: 10px; color: #94a3b8; margin-left: auto; }
+    .menu button.mi { width: 100%; font: inherit; color: inherit; text-align: left; border: 0; background: none; }
+    .menu .mi.two { flex-direction: column; align-items: flex-start; gap: 1px; } .menu .mi small { font-size: 11px; color: #526079; } .menu .mi small.access { color: #92400e; font-weight: 600; } .menu .mi.danger { color: #b91c1c; border-top: 1px solid #e2e8f0; border-radius: 0 0 5px 5px; }
+    .menu .mnote { padding: 5px 8px; font-size: 11.5px; color: #526079; border-top: 1px solid #e2e8f0; max-width: 260px; }
+    .menu .mi:hover, .menu .mi:focus-visible { background: #dbeafe; }
+    .menu .mi .rev { font-size: 10px; color: #5b6880; margin-left: auto; }
     .toast[data-refused] { background: #7f1d1d; }
-    .toast { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 70; background: #1f2937; color: #fff;
+    .toast { position: fixed; top: 92px; left: 50%; transform: translateX(-50%); z-index: 70; background: #1f2937; color: #fff;
       padding: 8px 14px; border-radius: 8px; font-size: 13px; box-shadow: 0 6px 20px rgba(0,0,0,.2); }
+    .drop-hint { position: fixed; transform: translateX(-50%); z-index: 81; pointer-events: none; background: #1d4ed8; color: #fff; padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 600; box-shadow: 0 4px 14px rgba(0,0,0,.25); white-space: nowrap; }
+    .drop-hint.soft { background: #92400e; }
     .drag-ghost { position: fixed; transform: translate(-50%, -50%); z-index: 80; pointer-events: none;
       background: #1e293b; color: #fff; padding: 3px 9px; border-radius: 6px; font-size: 11px; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
   `;
@@ -722,16 +796,16 @@ export class ArchiShell extends LitElement {
   private onMultiToggle = (e: Event) => this.toggleSel((e as CustomEvent).detail.id);
   private onBoxed = (e: Event) => { const ids = (e as CustomEvent).detail.ids as string[]; this.selectedIds = ids; this.selectedId = ids[0] ?? null; };
   private onSelCleared = () => { this.selectedIds = []; this.selectedId = null; };
-  private resetTool() { this.tool = { kind: 'select' }; this.menu = null; this.connectMenu = null; this.createMenu = null; this.createExpand = null; this.sticky = false; this.ctx = null; this.painter = null; }
+  private resetTool() { this.tool = { kind: 'select' }; this.menu = null; this.connectMenu = null; this.createMenu = null; this.createExpand = null; this.sticky = false; this.ctx = null; this.painter = null; this.levelMenu = null; this.dropHint = null; this.confirming = null; }
   /** Select a palette tool; Shift-click makes it sticky (stays active after one use). */
   private pickTool(t: Tool, e: MouseEvent) { this.sticky = e.shiftKey; this.tool = t; this.menu = null; this.createMenu = null; }
   private metaOf(id: string) { return this.meta[id] ?? { doc: '', props: [] }; }
   private patchMeta(id: string, patch: Partial<{ doc: string; props: { k: string; v: string }[] }>) {
     this.meta = { ...this.meta, [id]: { ...this.metaOf(id), ...patch } };
   }
-  private flash(msg: string, refused = false) {
+  private flash(msg: string, refused = false, ms = 2600) {
     this.toast = msg; this.refused = refused; clearTimeout(this.toastTimer);
-    this.toastTimer = window.setTimeout(() => (this.toast = null), 2600);
+    this.toastTimer = window.setTimeout(() => (this.toast = null), ms);
   }
   private validator = (s: string, t: string, rel: string | null) => {
     // bound: the magic connector asks the model what a line means; an armed relation must fit
@@ -818,13 +892,10 @@ export class ArchiShell extends LitElement {
       // its aggregates behind, still owned but drawn outside.
       for (const mv of moves) {
         const box = this.view.members.find((mem) => mem.id === mv.id);
-        if (!box || !['component', 'area'].includes(this.node(mv.id)?.kind ?? '')) continue;
+        if (!box || ![...HOLDERS, 'area'].includes(this.node(mv.id)?.kind ?? '')) continue;
         const dx = mv.x - box.x, dy = mv.y - box.y;
         if (!dx && !dy) continue;
-        for (const mem of this.view.members) {
-          if (byId.has(mem.id) || mem.id === box.id) continue;
-          if (Math.abs(mem.x - box.x) < box.w / 2 && Math.abs(mem.y - box.y) < box.h / 2) byId.set(mem.id, { x: mem.x + dx, y: mem.y + dy });
-        }
+        for (const mem of heldBy(this.view.members, box.id)) if (!byId.has(mem.id)) byId.set(mem.id, { x: mem.x + dx, y: mem.y + dy });
       }
       this.view = { members: this.view.members.map((mem) => byId.has(mem.id) ? { ...mem, ...byId.get(mem.id)! } : mem) };
       this.emit('view-changed', { view: this.view });
@@ -859,52 +930,184 @@ export class ArchiShell extends LitElement {
   }
   private onNodeMoved = (e: Event) => {
     const d = (e as CustomEvent).detail; this.moveNodes([d]);
-    if (this.bound) this.adoptIntoContext(d.id, d.x, d.y); else this.maybeNest(d.id);
+    if (this.bound) this.settle(d.id); else this.maybeNest(d.id);
   };
   private onNodesMoved = (e: Event) => {
-    const moves = (e as CustomEvent).detail.moves as { id: string; x: number; y: number }[];
+    const { moves, grabbed } = (e as CustomEvent).detail as { moves: { id: string; x: number; y: number }[]; grabbed?: string[] };
     this.moveNodes(moves);
-    if (this.bound) for (const mv of moves) this.adoptIntoContext(mv.id, mv.x, mv.y);
+    if (this.bound) for (const id of grabbed ?? moves.map((m) => m.id)) this.settle(id);
   };
 
+  // ---- what a drop means ---------------------------------------------------
+  private where(boxes = this.view.members): Where {
+    return { model: this.model!, boxes, kindOf: (id) => this.catalogById().get(id)?.kind ?? this.pendingKinds.get(id),
+      labelOf: (id) => this.catalogById().get(id)?.label ?? id };
+  }
+  private dropped(kind: string, id?: string): Dropped {
+    const entry = id ? this.catalogById().get(id) : undefined;
+    return { id, kind, ownerId: entry?.ownerId, scoped: !!(entry ? entry.contextType : BOUND_CONTEXT_TYPE[kind] ?? BOUND_CREATE_IN_CONTEXT[kind]),
+      // what exists already is a piece of what it is a piece of: moving its box does not change that
+      ...(id ? {} : { pieceOf: BOUND_NEST[kind]?.in }) };
+  }
   /**
-   * Bound mode: an element dropped inside a bounded context BELONGS to it — the drop is the
-   * modelling gesture, not just placement (like Archi's nest-to-relate). The model moves (the
-   * composition edge then derives); dropping it outside again does not detach, which keeps an
-   * accidental drag from orphaning it. Only context-scoped elements nest; for anything else, or
-   * when it already belongs there, this is a no-op.
+   * An element dropped inside a context belongs to it; a context or a system inside a system is part of
+   * it; a module, or the one of a context, inside a service is deployed there. The drop is the
+   * modelling gesture, not just placement. Dropping it outside again does not detach it, which keeps
+   * an accidental drag from orphaning anything. The hint shown while dragging comes from the same rule.
    */
-  private adoptIntoContext(id: string, x: number, y: number, label?: string) {
-    const entry = this.catalogById().get(id);
-    if ((entry?.kind ?? this.pendingKinds.get(id)) === 'module') { this.deployInto(id, x, y, entry?.label); return; }
-    if (['component', 'system'].includes(entry?.kind ?? this.pendingKinds.get(id) ?? '')) { this.groupInto(id, x, y, entry?.label ?? label); return; }
-    const contextType = entry?.contextType ?? BOUND_CONTEXT_TYPE[this.pendingKinds.get(id) ?? ''];
-    if (!contextType) return;
-    const ctx = this.contextAt(x, y, id);
-    if (!ctx || entry?.ownerId === ctx.id) return;
-    this.emit('modux-command', { command: { kind: 'set-element-context', type: contextType, id, boundedContextId: ctx.id } });
-    this.flash(t('archi.toast.movedToContext', { element: entry?.label ?? label ?? this.node(id)?.label ?? id, context: ctx.label }));
+  private settle(id: string, name?: string, fresh = false) {
+    const kind = this.where().kindOf(id), box = this.view.members.find((m) => m.id === id);
+    if (!kind || !box) return;
+    const entry = this.catalogById().get(id), land = landing(this.where(), this.dropped(kind, id), box.x, box.y);
+    const said: string[] = [];
+    for (const tie of land.ties) {
+      if (tie.now) continue;
+      if (tie.how === 'part') this.cmd({ kind: kind === 'system' ? 'set-system-parent' : 'set-context-system', id, parentSystemId: tie.id });
+      else if (tie.how === 'deployed') { if (!tie.moduleId) continue; this.cmd({ kind: 'add-service-module', id: tie.id, targetId: tie.moduleId }); }
+      else if (tie.how === 'belongs') {
+        const type = entry?.contextType ?? BOUND_CONTEXT_TYPE[kind];
+        if (!type) continue; // it was created in it
+        this.cmd({ kind: 'set-element-context', type, id, boundedContextId: tie.id });
+      } else continue;
+      const element = entry?.label ?? name ?? id;
+      said.push(tie.how === 'deployed' ? t('archi.toast.deployedIn', { module: element, service: tie.label }) : t('archi.toast.movedToContext', { element, context: tie.label }));
+    }
+    if (said.length) this.flash(said.join(' · '), false, said.length > 1 ? 4000 : undefined);
+    if (land.over && HOLDERS.includes(land.over.kind) && (fresh || said.length)) {
+      const members = makeRoom(fresh && HOLDERS.includes(kind) ? besideOthers(this.view.members, id, land.over.id, this.where().kindOf) : this.view.members, id, land.over.id, this.where().kindOf);
+      if (members.some((m, i) => m.x !== this.view.members[i].x || m.y !== this.view.members[i].y || m.w !== this.view.members[i].w || m.h !== this.view.members[i].h)) {
+        this.view = { members };
+        this.emit('view-changed', { view: this.view });
+      }
+    }
   }
-  /** A context, or a system, dropped inside a system is part of it: the innermost one, and never one of its own parts. */
-  private groupInto(id: string, x: number, y: number, label?: string) {
-    const systems = this.model?.systems ?? [], context = this.model?.boundedContexts.find((c) => c.id === id);
-    const isSystem = !context && (systems.some((s) => s.id === id) || this.pendingKinds.get(id) === 'system');
-    const above = (of?: string): string[] => { const up = systems.find((s) => s.id === of)?.parentSystemId; return of ? [of, ...above(up)] : []; };
-    const box = this.scene.nodes.filter((c) => c.kind === 'system' && c.id !== id && Math.abs(x - c.x) < c.w / 2 && Math.abs(y - c.y) < c.h / 2 && !above(c.id).includes(id))
-      .sort((a, b) => a.w * a.h - b.w * b.h)[0];
-    if (!box || (context ?? systems.find((s) => s.id === id))?.parentSystemId === box.id) return;
-    this.emit('modux-command', { command: { kind: isSystem ? 'set-system-parent' : 'set-context-system', id, parentSystemId: box.id } });
-    this.flash(t('archi.toast.movedToContext', { element: label ?? this.node(id)?.label ?? id, context: box.label }));
+  /** What the hint says of a drop. `soft`: it would only be drawn there. */
+  private tellLanding(what: Dropped, land: Landing): { text: string; soft: boolean; box?: string } | null {
+    const fresh = land.ties.filter((x) => !x.now), kept = land.ties.filter((x) => x.now);
+    const box = land.ties.at(-1)?.id ?? land.over?.id;
+    if (fresh.length) return { box, soft: false, text: fresh.map((x) => t(`archi.drop.${x.how}`, { name: x.label })).join(' · ') };
+    if (kept.length) return { box, soft: false, text: t('archi.drop.still', { name: kept.at(-1)!.label }) };
+    const inside = what.pieceOf ?? (BOUND_CREATE_IN_CONTEXT[what.kind] ? ['component'] : []);
+    if (!what.id && inside.length && !BOUND_CREATE[what.kind]) return { soft: true, text: t('archi.drop.needs', { kinds: inside.map(catalogKindLabel).join(', ') }) };
+    const owner = what.ownerId && this.catalogById().get(what.ownerId)?.label;
+    if (owner) return { box, soft: true, text: t('archi.drop.still', { name: owner }) };
+    if (land.over) return { box, soft: true, text: t(what.kind === 'deployment' && land.over.kind === 'system' ? 'archi.drop.serviceInSystem' : 'archi.drop.onlyDrawn', { name: land.over.label }) };
+    return what.id ? null : { soft: false, text: t('archi.drop.loose') };
   }
-  /** A module dropped inside a service (deployment) box is deployed by it — and only by it. */
-  private deployInto(id: string, x: number, y: number, label?: string) {
-    const svc = this.scene.nodes.find((c) => c.kind === 'deployment' && c.id !== id
-      && Math.abs(x - c.x) < c.w / 2 && Math.abs(y - c.y) < c.h / 2);
-    if (!svc) return;
-    const deployer = this.model?.services?.find((s) => (s.moduleIds ?? []).includes(id));
-    if (deployer?.id === svc.id) return;
-    this.emit('modux-command', { command: { kind: 'add-service-module', id: svc.id, targetId: id } });
-    this.flash(t('archi.toast.deployedIn', { module: label ?? id, service: svc.label }));
+  private hintAt(what: Dropped, at: { x: number; y: number }, client: { x: number; y: number }) {
+    if (!this.bound) return;
+    const told = this.tellLanding(what, landing(this.where(), what, at.x, at.y));
+    this.dropHint = told && { ...told, x: client.x, y: client.y };
+  }
+  /** Over the canvas, what would receive it; anywhere else, nothing. */
+  private hintUnder(what: Dropped, e: PointerEvent) {
+    const c = this.canvasEl, r = c?.getBoundingClientRect();
+    if (!c || !r || e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) { this.dropHint = null; return; }
+    this.hintAt(what, c.sceneFromClient(e.clientX, e.clientY), { x: e.clientX, y: e.clientY });
+  }
+  private onNodeDragging = (e: Event) => {
+    const d = (e as CustomEvent).detail as { id: string; x: number; y: number; clientX: number; clientY: number };
+    const kind = this.node(d.id)?.kind;
+    if (kind) this.hintAt(this.dropped(kind, d.id), d, { x: d.clientX, y: d.clientY });
+  };
+  private onPlacing = (e: Event) => {
+    const d = (e as CustomEvent).detail as { x: number; y: number; clientX: number; clientY: number };
+    if (this.tool.kind === 'place') this.hintAt(this.dropped(this.tool.el.kind), d, { x: d.clientX, y: d.clientY });
+  };
+  private readonly cargoOf = (id: string): string[] => (this.bound && HOLDERS.includes(this.node(id)?.kind ?? '') ? heldBy(this.view.members, id).map((b) => b.id) : []);
+
+  // ---- levels ----------------------------------------------------------------
+  private canEnter(id: string): boolean { return !!this.loadViews && LEVELS.includes(this.catalogById().get(id)?.kind ?? '') && levelViewId(id) !== this.viewId; }
+  /** Goes inside a system, a service or a context: by its view, by one that already draws it, or by a new one. */
+  private async enter(id: string, at?: { x: number; y: number }) {
+    this.ctx = null;
+    const views = await this.freshViews(), { own, others } = viewsOf(this.model!, id, views, this.viewId);
+    if (own) { this.emit('view-chosen', { path: own.path }); return; }
+    const r = this.canvasEl!.getBoundingClientRect();
+    this.levelMenu = { id, views: others, x: at?.x ?? r.left + 12, y: at?.y ?? r.top + 8 };
+    void this.focusMenu();
+  }
+  private async openOuter(e: MouseEvent) {
+    const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+    const views = outerViews(this.model!, await this.freshViews()).filter((v) => !this.viewId || v.viewId !== this.viewId);
+    if (views.length === 1) { this.emit('view-chosen', { path: views[0].path }); return; }
+    this.levelMenu = { views, x: r.left, y: r.bottom + 4 };
+    void this.focusMenu();
+  }
+  private async freshViews(): Promise<ViewDocument[]> {
+    try { this.views = await this.loadViews?.() ?? null; } catch { this.views = null; }
+    return this.views ?? [];
+  }
+  private createLevel(id: string) {
+    this.levelMenu = null;
+    const kindOf = (x: string) => this.catalogById().get(x)?.kind ?? '';
+    this.emit('view-wanted', { viewId: levelViewId(id), name: t('archi.level.viewName', { name: this.catalogById().get(id)?.label ?? id }),
+      members: levelBoxes(this.model!, id, (x) => defaultSize(kindOf(x)), kindOf(id) !== 'system' ? []
+        : heldBy(this.view.members, id).map((b) => b.id).filter((x) => kindOf(x) === 'deployment' && !pathOf(this.model!, x).slice(0, -1).length)) });
+  }
+  private get menuOpen() { return !!(this.levelMenu || this.connectMenu || this.menu || this.ctx || this.createMenu); }
+  private async focusMenu() { await this.updateComplete; (this.renderRoot.querySelector('.menu .mi') as HTMLElement | null)?.focus(); }
+  /** Moves the focus through a list of things, round and round. */
+  private walk(selector: string, by: number) {
+    const all = [...this.renderRoot.querySelectorAll<HTMLElement>(selector)]; if (!all.length) return;
+    const at = all.indexOf((this.renderRoot as ShadowRoot).activeElement as HTMLElement);
+    all[at < 0 ? (by > 0 ? 0 : all.length - 1) : (at + by + all.length) % all.length].focus();
+  }
+
+  // ---- the keyboard, and what one starts with ---------------------------------
+  /** Creates an element where it makes sense from what is selected, and leaves its name ready to be written. */
+  private placeByKeyboard(el: ElementTool) {
+    if (!this.bound) { this.pickTool({ kind: 'place', el }, new MouseEvent('click')); return; }
+    const { w, h } = el, where = this.where(), from = this.view.members.find((m) => m.id === this.selectedId);
+    const around = from ? [from, ...this.view.members.filter((b) => heldBy(this.view.members, b.id).some((x) => x.id === from.id)).sort((a, b) => a.w * a.h - b.w * b.h)] : [];
+    const nest = BOUND_NEST[el.kind]?.in;
+    const piece = around.find((b) => nest?.includes(where.kindOf(b.id) ?? ''));
+    let at = piece && { x: piece.x, y: piece.y };
+    for (const b of at ? [] : around) {
+      const kind = where.kindOf(b.id) ?? '';
+      if (!HOLDERS.includes(kind)) continue;
+      const spot = spotInside(this.view.members, b.id, w, h);
+      const members = growDown(this.view.members, b.id, spot.y + h / 2);
+      const holds = landing(this.where(members), this.dropped(el.kind), spot.x, spot.y).ties.length || el.kind === 'deployment' && kind === 'system';
+      if (!holds) continue;
+      this.view = { members };
+      at = spot;
+      break;
+    }
+    if (!at) {
+      const c = this.canvasEl!, r = c.getBoundingClientRect(), centre = c.sceneFromClient(r.left + r.width / 2, r.top + r.height / 2);
+      at = this.freeSpot(snapValue(centre.x), snapValue(centre.y), w, h);
+    }
+    const n = this.addNodeAt(el, at.x, at.y);
+    if (this.selectedId === n.id) void this.nameIt();
+  }
+  private async nameIt() {
+    this.tab = 'main';
+    // the host answers with the new model first
+    for (let i = 0; i < 20 && !this.catalogById().has(this.selectedId ?? ''); i++) await new Promise((done) => setTimeout(done, 15));
+    await this.updateComplete;
+    const input = this.renderRoot.querySelector('.props .form input') as HTMLInputElement | null;
+    input?.focus(); input?.select();
+    this.revealSelected();
+  }
+  private startWith(kind: string) { const el = ELEMENT_TOOLS.find((x) => x.kind === kind); if (el) this.placeByKeyboard(el); }
+
+  // ---- out of the model --------------------------------------------------------
+  /** What still names it, besides what lets go of it on its own: then it cannot be deleted. */
+  private holding(id: string): string[] {
+    if (!this.store) return [];
+    const owner = this.catalogById().get(id)?.ownerId;
+    return whereUsed(this.store, id).usedBy.filter((u) => u.id !== owner && !['archimateRelations', 'roles', 'workshops'].includes(u.type)).map((u) => u.name);
+  }
+  private deleteFromModel(id: string) {
+    const type = this.catalogById().get(id)?.renameType, at = this.stored(id);
+    this.ctx = null; this.confirming = null;
+    for (const line of this.model?.archimateRelations ?? []) if (line.sourceId === id || line.targetId === id) this.cmd({ kind: 'remove-archimate-relation', id: line.id });
+    if (type && OWN_REMOVAL.has(type)) this.cmd({ kind: `remove-${type}`, id });
+    else if (at) this.cmd({ kind: 'remove-element', type: at.type, id });
+    this.view = { members: this.view.members.filter((m) => m.id !== id) };
+    this.emit('view-changed', { view: this.view });
+    this.select(null);
   }
   /** The innermost bounded context of this view whose box holds the point. */
   private contextAt(x: number, y: number, excludeId?: string): SceneNode | undefined {
@@ -1089,6 +1292,7 @@ export class ArchiShell extends LitElement {
     if (this.bound) return this.catalogById().has(this.selectedId) || !!this.stored(this.selectedId);
     return !!this.selectedNode() || !!this.selectedEdge();
   }
+  private get showsProps(): boolean { return this.hasProps && !this.docked; }
   /** The HLA whose panel has asked for the views; one just created is selected before the model has it. */
   private viewsReadFor?: string;
   private workshopShown?: string;
@@ -1097,20 +1301,30 @@ export class ArchiShell extends LitElement {
     if (workshop !== this.workshopShown) { this.workshopShown = workshop; if (workshop) this.emit('workshop-chosen', workshop); }
     const hla = this.model?.hlas?.find((h) => h.id === this.selectedId)?.id;
     if (hla !== this.viewsReadFor) { this.viewsReadFor = hla; if (hla) this.readViews(); }
-    this.style.setProperty('--pal-w', this.paletteWidth + 'px');
-    this.style.setProperty('--tree-w', this.treeMin ? '30px' : '264px');
-    const appeared = this.hasProps && this.hasAttribute('noprops');
-    this.toggleAttribute('noprops', !this.hasProps);
+    this.style.setProperty('--pal-w', (this.narrow ? Math.min(this.paletteWidth, 208) : this.paletteWidth) + 'px');
+    this.style.setProperty('--tree-w', this.treeMin ? '30px' : this.narrow ? '204px' : '264px');
+    const appeared = this.showsProps && this.hasAttribute('noprops');
+    // something is being dragged: the canvas does not change its size under it
+    if (appeared && this.pressing) { this.panelWaits = true; return; }
+    this.toggleAttribute('noprops', !this.showsProps);
     if (appeared) this.revealSelected();
   }
   /** The panel takes its room from the canvas: do not let it cover what was just selected. */
   private revealSelected() {
-    const reveal = () => requestAnimationFrame(() => { if (this.selectedId) this.canvasEl?.reveal(this.selectedId); });
+    const reveal = () => requestAnimationFrame(() => { if (this.selectedId) this.canvasEl?.reveal(this.selectedId, 16, this.floating()); });
     // selecting starts with the button down, maybe a drag: moving the canvas then would drag the node
     if (this.pressing) window.addEventListener('pointerup', reveal, { once: true }); else reveal();
   }
+  /** What floats over the drawing, for what is selected not to stay under it. */
+  private floating(): DOMRect[] {
+    return [this.renderRoot.querySelector('.legend'), this.canvasEl?.renderRoot.querySelector('.minimap')].flatMap((x) => (x ? [x.getBoundingClientRect()] : []));
+  }
   private pressing = false;
-  private onPress = (e: PointerEvent) => { this.pressing = e.type === 'pointerdown'; };
+  private panelWaits = false;
+  private onPress = (e: PointerEvent) => {
+    this.pressing = e.type === 'pointerdown';
+    if (!this.pressing && this.panelWaits) { this.panelWaits = false; this.requestUpdate(); }
+  };
   private startPaletteResize = (e: PointerEvent) => {
     e.preventDefault();
     const startX = e.clientX, startW = this.paletteWidth;
@@ -1128,7 +1342,8 @@ export class ArchiShell extends LitElement {
     if (!id) { this.ctx = null; return; }
     e.preventDefault();
     this.select(id);
-    this.ctx = { x: e.clientX, y: e.clientY, id, isEdge: false };
+    this.ctx = { x: Math.min(e.clientX, innerWidth - 260), y: Math.min(e.clientY, innerHeight - 240), id, isEdge: false };
+    this.confirming = null;
   };
   private ctxRename() {
     const id = this.ctx?.id; this.ctx = null; if (!id) return;
@@ -1196,8 +1411,16 @@ export class ArchiShell extends LitElement {
     const count = sources.length + targets.length;
     const open = this.view.members.find((m) => m.id === id)?.open;
     return html`
-      ${count ? html`<div class="mi" @click=${() => this.ctxAddRelated()}>${t('archi.context.addRelated', { count })}</div>` : nothing}
-      ${open || detailRows(this.model, id).length ? html`<div class="mi" @click=${() => this.ctxToggleDetail()}>${t(open ? 'archi.context.hideDetail' : 'archi.context.showDetail')}</div>` : nothing}`;
+      ${count ? html`<button class="mi" @click=${() => this.ctxAddRelated()}>${t('archi.context.addRelated', { count })}</button>` : nothing}
+      ${open || detailRows(this.model, id).length ? html`<button class="mi" @click=${() => this.ctxToggleDetail()}>${t(open ? 'archi.context.hideDetail' : 'archi.context.showDetail')}</button>` : nothing}`;
+  }
+  /** Deleting for good is another thing: it is asked twice, and refused while something needs it. */
+  private renderDeletion(id: string) {
+    const name = this.node(id)?.label ?? '', users = this.holding(id);
+    if (users.length) return html`<div class="mnote">${t('archi.context.cannotDelete', { users: users.slice(0, 3).join(', ') + (users.length > 3 ? '…' : '') })}</div>`;
+    return this.confirming === id
+      ? html`<button class="mi danger" data-confirm @click=${() => this.deleteFromModel(id)}>${t('archi.context.deleteSure', { name })}</button>`
+      : html`<button class="mi danger" @click=${() => (this.confirming = id)}>${t('archi.context.deleteFromModel')}</button>`;
   }
   private ctxDelete() { const id = this.ctx?.id; this.ctx = null; if (id) this.removeElements([id]); }
   private ctxUnnest() { const id = this.ctx?.id; this.ctx = null; if (!id) return; this.commit(); this.setParentId(id, undefined); }
@@ -1219,7 +1442,7 @@ export class ArchiShell extends LitElement {
   private onCanvasSelected(e: Event) {
     const d = (e as CustomEvent).detail;
     if (d?.elementType === 'node') {
-      if (this.painter !== null) { this.paintFill(d.id, this.painter); return; }
+      if (this.painter !== null && !d.dragging) { this.paintFill(d.id, this.painter); return; }
       this.select(d.id);
     } else if (d?.elementType === 'edge') { this.selectedId = d.id; this.selectedIds = []; this.ctx = null; }
   }
@@ -1304,6 +1527,7 @@ export class ArchiShell extends LitElement {
       ?? EXTRA_TOOLS.find((x) => x.kind === d.nodeKind)
       ?? { kind: d.nodeKind, defaultName: d.nodeKind, layer: 'domain', w: d.w, h: d.h } as ElementTool;
     this.commit();
+    this.dropHint = null;
     this.addNodeAt(el, d.x, d.y);
     if (!this.sticky) this.tool = { kind: 'select' };
   };
@@ -1341,11 +1565,11 @@ export class ArchiShell extends LitElement {
         // rules the classic canvas applies (CRUD API, use case → aggregate, emissions, flows…).
         // Past modux's own meanings, any ArchiMate relation the matrix allows: what has no meaning
         // for the generator can still be documented, so any system can be described.
-        const typed = [...viewConnections(this.model!, src, tgt, (c) => this.cmdHere(c, [src.id, tgt.id])), ...connectionOptions(this.gestureHost(), src.id, tgt.id)] as ConnectOption[];
+        const typed = this.meanings(src, tgt);
         const options = typed.length === 1 ? typed : [...typed, ...this.archimateConnectOptions(src, tgt)];
         if (!options.length) this.flash(t('archi.toast.cannotConnect', { source: src.label, target: tgt.label }), true);
         else if (options.length === 1) this.applyConnect(options[0], src, tgt);
-        else { this.connectMenu = { x: d.x, y: d.y, src, tgt, options }; return; }
+        else { this.connectMenu = { x: Math.min(d.x, innerWidth - 340), y: Math.max(8, Math.min(d.y, innerHeight - 60 - options.length * 46)), src, tgt, options }; void this.focusMenu(); return; }
       }
       this.afterConnect();
       return;
@@ -1360,6 +1584,16 @@ export class ArchiShell extends LitElement {
       this.afterConnect();
     }
   };
+  /** What modux itself understands by the line, and what each meaning does: it is asked twice, once only to read the commands. */
+  private meanings(src: SceneNode, tgt: SceneNode): ConnectOption[] {
+    const ask = (run: (c: ModuxCommand) => void, host: GestureHost) => [...viewConnections(this.model!, src, tgt, run), ...connectionOptions(host, src.id, tgt.id)] as ConnectOption[];
+    let said: ModuxCommand[] = [];
+    const dry = ask((c) => said.push(c), this.gestureHost((c) => said.push(c as ModuxCommand)));
+    const notice = this.gestureNotice;
+    const effects = dry.map((o) => { said = []; try { o.apply(); } catch { return undefined; } return effectOf(said); });
+    this.gestureNotice = notice;
+    return ask((c) => this.cmdHere(c, [src.id, tgt.id]), this.gestureHost()).map((o, i) => ({ ...o, effect: effects[i] }));
+  }
   private onRejected = (e: Event) => {
     const d = (e as CustomEvent).detail as { sourceId: string; targetId: string; rel: string };
     const src = this.node(d.sourceId), tgt = this.node(d.targetId);
@@ -1436,7 +1670,7 @@ export class ArchiShell extends LitElement {
         this.emit('view-changed', { view: this.view });
         this.pendingKinds.set(id, el.kind);
         // just minted: not in the projected model yet, so name it by what was dropped
-        this.adoptIntoContext(id, x, y, name);
+        this.settle(id, name, true);
         this.select(id);
       } else {
         this.flash(t('archi.toast.cannotCreateStandalone', { element: toolLabel(el) }), true);
@@ -1683,7 +1917,7 @@ export class ArchiShell extends LitElement {
     const select = e.target as HTMLSelectElement, type = select.value;
     select.value = '';
     if (!type) return;
-    const name = typeLabel(rootDef(type)!), id = `${name.toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
+    const name = typeLabel(rootDef(type)!), id = `${rawType(rootDef(type)!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
     this.cmd({ kind: 'add-element', type, id, name });
     this.treeQuery = '';
     this.tab = ['functionalAnalyses', 'requirements', 'hlas', 'workshops'].includes(type) ? 'main' : 'all';
@@ -1838,7 +2072,7 @@ export class ArchiShell extends LitElement {
       <span class="twisty"></span>
       <span class="swatch" style="background:${sw.fill};border-color:${sw.stroke}"></span>
       <span class="lbl">${e.label}</span><span class="kindtag">${catalogKindLabel(e.kind)}</span>
-      ${inView ? nothing : html`<span class="add">+</span>`}</div>`;
+      ${inView ? nothing : html`<span class="out" title=${t('archi.tree.notInView')}>${t('archi.tree.out')}</span><span class="add">+</span>`}</div>`;
   }
   /** Pointer-based, like the palette drag — native DnD hangs inside JCEF. */
   private beginCatalogDrag(entry: CatalogEntry, inView: boolean, e: PointerEvent) {
@@ -1856,11 +2090,12 @@ export class ArchiShell extends LitElement {
     const d = this._catalogDrag; if (!d) return;
     const moved = d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 5;
     this._catalogDrag = { ...d, x: e.clientX, y: e.clientY, moved };
+    if (moved) this.hintUnder(this.dropped(d.entry.kind, d.entry.id), e);
   };
   private onCatalogDragUp = (e: PointerEvent) => {
     window.removeEventListener('pointermove', this.onCatalogDragMove);
     window.removeEventListener('pointerup', this.onCatalogDragUp);
-    const d = this._catalogDrag; this._catalogDrag = null;
+    const d = this._catalogDrag; this._catalogDrag = null; this.dropHint = null;
     if (!d) return;
     // A tap on an absent row selects it — the properties panel then shows THAT element. Doing
     // nothing left the previous selection in the panel, and typing renamed the wrong thing.
@@ -1889,7 +2124,7 @@ export class ArchiShell extends LitElement {
     const at = { x: snapValue(x!), y: snapValue(y!) };
     this.view = { members: [...this.view.members, { id: entry.id, ...at, w, h }] };
     this.emit('view-changed', { view: this.view });
-    if (dropped) this.adoptIntoContext(entry.id, at.x, at.y);
+    if (dropped) this.settle(entry.id, undefined, true);
     this.select(entry.id);
   }
 
@@ -1980,23 +2215,34 @@ export class ArchiShell extends LitElement {
     e.stopPropagation();
   }
   private palGroup(key: string, label: string, body: unknown, extra = '') {
+    const lined = !!this.paletteQuery.trim() && key !== 'rel';
     // a search looks inside the folded groups too
     const collapsed = !this.paletteQuery.trim() && this.collapsed.has('pal:' + key);
     return html`
       <button type="button" class="pgroup pfold" data-section=${key} aria-expanded=${!collapsed} @click=${() => this.toggle('pal:' + key)}>
         <span class="ptw">${collapsed ? '▶' : '▼'}</span>${label}${extra ? html`<span class="pnote">${extra}</span>` : nothing}
       </button>
-      ${collapsed ? nothing : html`<div class="pgrid">${body}</div>`}`;
+      ${collapsed ? nothing : html`<div class="pgrid ${lined ? 'lined' : ''}">${body}</div>`}`;
   }
-  private elItem(el: ElementTool) {
+  private elItem(el: ElementTool, lined = false) {
     const on = this.tool.kind === 'place' && this.tool.el.kind === el.kind;
     // Pointer-based drag, NOT the HTML5 draggable API: native drag-and-drop hangs inside JCEF
     // (the drag grabs the pointer and never releases, freezing the view). A tap arms the place
     // tool (click-on-canvas to drop); a real drag drops the element where the pointer is released.
     const label = toolLabel(el);
-    return html`<button type="button" aria-pressed=${on} class="pitem ${on ? 'on' : ''}" title=${label}
-      @click=${(e: MouseEvent) => { if (!e.detail) this.pickTool({ kind: 'place', el }, e); }}
-      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span></button>`;
+    const about = toolAbout(el.kind) ?? (conceptOfKind(el.kind) ? t('archi.palette.onlyDrawn', { layer: t(PALETTE_GROUP_KEY[el.group]) }) : '');
+    return html`<button type="button" aria-pressed=${on} class="pitem ${on ? 'on' : ''}" data-kind=${el.kind} title=${about ? `${label}: ${about}` : label}
+      @click=${(e: MouseEvent) => { if (!e.detail) { if (this.selectedId) this.placeByKeyboard(el); else this.pickTool({ kind: 'place', el }, e); } }}
+      @pointerdown=${(e: PointerEvent) => this.beginPaletteDrag(el, e)}>${this.elIcon(el.kind === 'group' ? 'area' : el.kind)}<span class="lbl">${label}</span>${lined && about ? html`<small>${about}</small>` : nothing}</button>`;
+  }
+  /** What usually comes next where one is: first of all, and the rest stays where it was. */
+  private renderNextPieces() {
+    if (!this.bound) return nothing;
+    const kindOf = (id?: string | null) => (id ? this.catalogById().get(id)?.kind : undefined);
+    const { at, kinds } = nextPieces(kindOf(this.selectedId), kindOf(subjectOf(this.model!, this.viewId)), this.scene.nodes.map((n) => n.kind));
+    const tools = kinds.flatMap((k) => ELEMENT_TOOLS.find((x) => x.kind === k) ?? []);
+    return html`<div class="next"><div class="pgroup">${at ? t('archi.palette.nextIn', { kind: catalogKindLabel(at) }) : t('archi.palette.nextOutside')}</div>
+      <div class="pgrid">${tools.map((el) => this.elItem(el))}</div></div>`;
   }
   private beginPaletteDrag(el: ElementTool, e: PointerEvent) {
     if (e.button !== 0) return;
@@ -2009,11 +2255,12 @@ export class ArchiShell extends LitElement {
     const d = this._paletteDrag; if (!d) return;
     const moved = d.moved || Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 5;
     this._paletteDrag = { ...d, x: e.clientX, y: e.clientY, moved };
+    if (moved) this.hintUnder(this.dropped(d.el.kind), e);
   };
   private onPaletteDragUp = (e: PointerEvent) => {
     window.removeEventListener('pointermove', this.onPaletteDragMove);
     window.removeEventListener('pointerup', this.onPaletteDragUp);
-    const d = this._paletteDrag; this._paletteDrag = null;
+    const d = this._paletteDrag; this._paletteDrag = null; this.dropHint = null;
     if (!d) return;
     if (!d.moved) { this.pickTool({ kind: 'place', el: d.el }, e); return; } // a tap: arm the place tool
     const c = this.canvasEl; if (!c) return;                                 // a drag: drop on the canvas
@@ -2048,7 +2295,7 @@ export class ArchiShell extends LitElement {
     if (q && !rels.length && !build.length && !common.length && !documents.length)
       return html`<div class="pempty">${t('archi.palette.noMatches', { query: this.paletteQuery.trim() })}</div>`;
     return html`
-      ${q ? nothing : html`
+      ${q ? nothing : html`${this.renderNextPieces()}
       <div class="pgroup">${t('archi.palette.tools')}</div>
       <div class="pgrid">
         <button type="button" aria-pressed=${this.tool.kind === 'select'} class="pitem ${this.tool.kind === 'select' ? 'on' : ''}" @click=${() => this.resetTool()}><span class="sw" style="background:#94a3b8"></span><span class="lbl">${t('archi.tool.select')}</span></button>
@@ -2063,14 +2310,14 @@ export class ArchiShell extends LitElement {
 
       ${build.length ? html`<div class="pband" data-section="build" tabindex="-1" title=${t('archi.palette.buildHint')}>${t('archi.palette.build')}</div>` : nothing}
       ${build.map(({ g, label, items }, i) =>
-        this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)), i === 0 && !q ? t('archi.palette.stickyHint') : ''))}
+        this.palGroup('el:' + g, label, items.map((el) => this.elItem(el, !!q)), i === 0 && !q ? t('archi.palette.stickyHint') : ''))}
 
       ${common.length || documents.length || !q ? html`<div class="pband" data-section="document" tabindex="-1" title=${t('archi.palette.documentHint')}>${t('archi.palette.document')}</div>` : nothing}
-      ${common.length ? html`<div class="pgrid">${common.map((el) => this.elItem(el))}</div>` : nothing}
+      ${common.length ? html`<div class="pgrid ${q ? 'lined' : ''}">${common.map((el) => this.elItem(el, !!q))}</div>` : nothing}
       ${q ? nothing : html`<button type="button" class="pgroup pfold" aria-expanded=${this.allArchimate} @click=${() => (this.allArchimate = !this.allArchimate)}>
         <span class="ptw">${this.allArchimate ? '▼' : '▶'}</span>${t('archi.palette.allArchimate')}
       </button>`}
-      ${q || this.allArchimate ? documents.map(({ g, label, items }) => this.palGroup('el:' + g, label, items.map((el) => this.elItem(el)))) : nothing}
+      ${q || this.allArchimate ? documents.map(({ g, label, items }) => this.palGroup('el:' + g, label, items.map((el) => this.elItem(el, !!q)))) : nothing}
     `;
   }
 
@@ -2165,7 +2412,7 @@ export class ArchiShell extends LitElement {
     const models = m.models ?? [];
     const pick = (key: 'inputModelId' | 'outputModelId', current: string | undefined, suffix: string, label: string) => html`
       <label>${label}</label>
-      <span class="colorrow"><select style="flex:1" @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, [key]: (e.target as HTMLSelectElement).value || null })}>
+      <span class="colorrow"><select style="flex:1" data-part=${suffix} aria-label=${label} @change=${(e: Event) => this.cmd({ kind: 'set-use-case-contract', id, [key]: (e.target as HTMLSelectElement).value || null })}>
         <option value="" ?selected=${!current}>${t('archi.props.none')}</option>
         ${models.map((x) => html`<option value=${x.id} ?selected=${x.id === current}>${x.name}</option>`)}
       </select>
@@ -2220,7 +2467,39 @@ export class ArchiShell extends LitElement {
       </div>`)}
       ${steps.length ? nothing : html`<div class="hintx">${t('archi.useCase.noSteps')}</div>`}
       ${resultMapping(this.propsHost(), uc)}
-      ${scenariosPanel(this.propsHost(), uc)}`;
+      <span data-part="scenarios" tabindex="-1" style="grid-column:1/-1"></span>${scenariosPanel(this.propsHost(), uc)}`;
+  }
+  private useCase(id: string | null) {
+    const m = this.model!;
+    return [...m.boundedContexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => u.id === id);
+  }
+  /** What a use case is, in one look: each part takes to where it is written. */
+  private renderGlance() {
+    const m = this.model!, uc = this.useCase(this.selectedId);
+    if (!uc || this.tab !== 'main') return nothing;
+    const fields = (id?: string) => m.models?.find((x) => x.id === id)?.fields ?? [];
+    const list = (id?: string) => { const all = fields(id).map((f) => f.name); return id ? all.slice(0, 3).join(', ') + (all.length > 3 ? '…' : '') || t('archi.glance.noFields') : t('archi.glance.none'); };
+    const rules = fields(uc.inputModelId).reduce((n, f) => n + (f.required ? 1 : 0) + (f.validations?.length ?? 0), 0);
+    const scenarios = uc.scenarios?.length ?? 0, who = (m.actorUses ?? []).filter((u) => u.targetId === uc.id).map((u) => this.catalogById().get(u.actorId)?.label ?? u.actorId);
+    const go = (selector: string) => () => { const at = this.renderRoot.querySelector(`.props ${selector}`) as HTMLElement | null; at?.scrollIntoView({ block: 'center' }); at?.focus(); };
+    const part = (label: string, says: string, on: boolean, act: () => void, hint = '') => html`<button class=${on ? 'has' : ''} title=${hint || `${label}: ${says}`} @click=${act}><small>${label}</small>${says}</button>`;
+    return html`<div class="glance" role="group" aria-label=${uc.name}>
+      ${part(t('archi.useCase.input'), list(uc.inputModelId), !!uc.inputModelId, go('[data-part=in]'))}
+      ${part(t('archi.useCase.result'), list(uc.outputModelId), !!uc.outputModelId, go('[data-part=out]'))}
+      ${part(t('archi.useCase.screen'), t(uc.exposedAsUi ? 'archi.glance.yes' : 'archi.glance.no'), uc.exposedAsUi === true, go('[data-expose=ui]'))}
+      ${part(t('archi.glance.rules'), rules ? String(rules) : t('archi.glance.none'), rules > 0, () => { if (uc.inputModelId) this.select(uc.inputModelId); else go('[data-part=in]')(); }, t('archi.glance.rulesHint'))}
+      ${part(t('archi.glance.access'), who.join(', ') || t('archi.glance.nobody'), who.length > 0, () => this.openTab('analysis'), t('archi.glance.accessHint'))}
+      ${part(t('archi.glance.tests'), scenarios ? t('archi.glance.pending', { n: scenarios }) : t('archi.glance.noTests'), scenarios > 0, go('[data-part=scenarios]'), t('archi.glance.testsHint'))}</div>`;
+  }
+  /** What holds the selected element, from the outside in; and when it only looks as if something did. */
+  private renderWhereabouts() {
+    const id = this.selectedId, entry = id ? this.catalogById().get(id) : undefined;
+    if (!id || !entry || this.tab !== 'main') return nothing;
+    const path = pathOf(this.model!, id).slice(0, -1), drawn = this.view.members.some((m) => m.id === id) ? onlyDrawnIn(this.where(), { ...this.dropped(entry.kind, id), id }) : undefined;
+    if (!path.length && !drawn && !this.canEnter(id)) return nothing;
+    return html`<div class="whereabouts">
+      ${path.map((x) => html`<button title=${t('archi.level.select', { name: this.catalogById().get(x)?.label ?? x })} @click=${() => this.select(x)}>${this.catalogById().get(x)?.label ?? x}</button><span aria-hidden="true">›</span>`)}<b>${entry.label}</b>
+      ${drawn ? html`<span class="stray">${t('archi.level.onlyDrawn', { name: drawn.label })}</span><button class="addprop" @click=${() => this.settle(id)}>${t('archi.level.makeReal')}</button>` : nothing}</div>`;
   }
   /** Bound mode, Appearance: the fill this view gives the element (presentation only). */
   private renderBoundAppearance(id: string | null) {
@@ -2408,14 +2687,18 @@ export class ArchiShell extends LitElement {
     const m = this.connectMenu;
     return html`<div class="menu" style="left:${m.x}px;top:${m.y}px">
       <div class="mhead">${m.src.label} → ${m.tgt.label}</div>
-      ${m.options.map((o) => html`<div class="mi" title=${o.hint} @click=${() => { this.connectMenu = null; this.applyConnect(o, m.src, m.tgt); this.afterConnect(); }}><span>${o.label}</span></div>`)}
+      ${m.options.map((o) => html`<button class="mi two" title=${o.hint} @click=${() => { this.connectMenu = null; this.applyConnect(o, m.src, m.tgt); this.afterConnect(); this.canvasEl?.focus(); }}><span>${o.label}</span>
+        ${o.effect ? html`<small class=${o.effect}>${t(`archi.effect.${o.effect}`)}</small>` : nothing}</button>`)}
     </div>`;
   }
   private applyConnect(o: ConnectOption, src: SceneNode, tgt: SceneNode) {
     this.gestureNotice = null;
     o.apply();
     // a gesture that could not go ahead says why (e.g. a flow needs to know who emits the event)
-    this.flash(this.gestureNotice ?? t('archi.toast.connected', { action: o.label, source: src.label, target: tgt.label }), this.gestureNotice !== null);
+    const done = t('archi.toast.connected', { action: o.label, source: src.label, target: tgt.label });
+    // who may do what is not to be changed in passing
+    if (this.gestureNotice === null && o.effect === 'access') this.flash(`${done} · ${t('archi.effect.access')}`, false, 6000);
+    else this.flash(this.gestureNotice ?? done, this.gestureNotice !== null);
   }
   private gestureNotice: string | null = null;
   /** Whether the toast says that something was not done. */
@@ -2435,7 +2718,7 @@ export class ArchiShell extends LitElement {
       if (!dir) return [];
       const [a, b] = dir === 'forward' ? [src, tgt] : [tgt, src];
       const label = `${relLabel(rel)} — ${a.label} → ${b.label}`;
-      return [{ id: `archimate:${rel}`, label, hint: label, apply: () => this.addArchimateRelation(rel, a, b) }];
+      return [{ id: `archimate:${rel}`, label, hint: label, apply: () => this.addArchimateRelation(rel, a, b), effect: 'drawing' as const }];
     });
   }
   /**
@@ -2443,12 +2726,12 @@ export class ArchiShell extends LitElement {
    * to issue commands. The pickers and view plumbing it can also ask for have no counterpart in
    * this canvas, so they are inert.
    */
-  private gestureHost(): GestureHost {
+  private gestureHost(run = (c: unknown) => this.cmd(c)): GestureHost {
     const self = this;
     const none = () => undefined;
     return {
       get model() { return self.model!; },
-      command: (c: unknown) => self.emit('modux-command', { command: c }),
+      command: run,
       emit: (name: string, detail?: { message?: string }) => { if (name === 'modux-notice' && detail?.message) self.gestureNotice = detail.message; },
       sceneFor: () => self.scene, owningProcessOf: none, owningUseCaseOf: none,
       owningWorkflowOf: none, owningApiOf: none, menuEntryIn: () => null, newMenuItemId: (l: string) => l,
@@ -2486,9 +2769,42 @@ export class ArchiShell extends LitElement {
     </div>`;
   }
 
+  /** Where this view is, how to go back, and how to go further in. */
+  private renderRoute() {
+    if (!this.bound || !this.loadViews) return nothing;
+    const m = this.model!, subject = subjectOf(m, this.viewId), path = subject ? pathOf(m, subject) : [], name = (id: string) => this.catalogById().get(id)?.label ?? id;
+    const above = path.at(-2), chosen = this.selectedId && this.canEnter(this.selectedId) ? this.selectedId : undefined;
+    const project = this.store?.all('projects')[0]?.name, outer = outerViews(m, this.views ?? []).some((v) => v.viewId !== this.viewId);
+    return html`<nav class="route" aria-label=${t('archi.level.route')}>
+      ${subject ? html`<button class="back" title=${above ? t('archi.level.backTo', { name: name(above) }) : t('archi.level.backOut')} @click=${(e: MouseEvent) => (above ? void this.enter(above) : void this.openOuter(e))}>‹ ${t('archi.level.back')}</button>` : nothing}
+      <button data-outer ?disabled=${!outer} title=${t('archi.level.outer')} @click=${(e: MouseEvent) => void this.openOuter(e)}>${project ? String(project) : t('archi.level.project')}</button>
+      ${path.slice(0, -1).map((x) => html`<span aria-hidden="true">›</span><button @click=${() => void this.enter(x)}>${name(x)}</button>`)}
+      <span aria-hidden="true">›</span><b aria-current="page">${subject ? name(subject) : this.viewName || t('archi.level.thisView')}</b>${subject ? html`<small>${catalogKindLabel(this.catalogById().get(subject)!.kind)}</small>` : nothing}
+      <span class="spacer"></span>
+      ${chosen ? html`<button class="in" data-enter=${chosen} @click=${() => void this.enter(chosen)}>${t('archi.level.enter', { name: name(chosen) })} ›</button>` : nothing}</nav>`;
+  }
+  private renderLevelMenu() {
+    const l = this.levelMenu; if (!l) return nothing;
+    const name = l.id && (this.catalogById().get(l.id)?.label ?? l.id);
+    return html`<div class="ctxback" @pointerdown=${() => (this.levelMenu = null)}></div><div class="menu" data-levels style="left:${Math.min(l.x, innerWidth - 300)}px;top:${l.y}px">
+      <div class="mhead">${name ? t('archi.level.inside', { name }) : t('archi.level.outer')}</div>
+      ${l.views.map((v) => html`<button class="mi" @click=${() => { this.levelMenu = null; this.emit('view-chosen', { path: v.path }); }}>${t('archi.level.open', { name: v.name })}</button>`)}
+      ${l.id ? html`<button class="mi two" @click=${() => this.createLevel(l.id!)}><span>${t('archi.level.create', { name: name! })}</span><small>${t('archi.level.createHint')}</small></button>` : nothing}</div>`;
+  }
+  /** An empty view says what to begin with. Everything else goes on working around it. */
+  private renderStart() {
+    if (!this.bound || this.scene.nodes.length) return nothing;
+    const others = (this.views ?? []).filter((v) => !this.viewId || v.viewId !== this.viewId), some = this.catalogById().size > 0;
+    const start = (kind: string, title: MessageKey, about: MessageKey) => html`<button data-start=${kind} @click=${() => this.startWith(kind)}>${this.elIcon(ARCHIMATE_SYMBOL[kind] ?? kind)}<b>${t(title)}</b><small>${t(about)}</small></button>`;
+    return html`<div class="start"><h2>${t('archi.start.title')}</h2>
+      <div class="ways">${start('system', 'archi.start.system', 'archi.start.systemAbout')}${start('person', 'archi.start.person', 'archi.start.personAbout')}${start('am:Requirement', 'archi.start.requirement', 'archi.start.requirementAbout')}</div>
+      <p>${t(some ? 'archi.start.orCatalog' : 'archi.start.orPalette')}</p>
+      ${others.length ? html`<p class="open">${t('archi.start.openView')} ${others.slice(0, 4).map((v) => html`<button @click=${() => this.emit('view-chosen', { path: v.path })}>${v.name}</button>`)}</p>` : nothing}</div>`;
+  }
+
   render() {
     const matches = this.bound && this.treeQuery.trim() && !this.treeMin ? this.searchResults() : undefined;
-    const tool = this.tool;
+    const tool = this.tool, floats = this.overlays ?? (this.roomy && !this.docked);
     const hint = this.painter !== null ? t('archi.hint.formatPainter')
       : tool.kind === 'place' ? t('archi.hint.place', { element: toolLabel(tool.el) })
       : tool.kind === 'connect' ? t('archi.hint.connect', {
@@ -2518,11 +2834,11 @@ export class ArchiShell extends LitElement {
           <button title=${t('archi.toolbar.matrixHint')} @click=${() => this.emit('matrix-requested', null)}>${t('archi.toolbar.matrix')}</button>
           <button title=${t('archi.toolbar.timelineHint')} @click=${() => this.emit('timeline-requested', null)}>${t('archi.toolbar.timeline')}</button>
           <button title=${t('archi.toolbar.changesHint')} @click=${() => this.emit('changes-requested', null)}>${t('archi.toolbar.changes')}</button>` : nothing}
-        <button class=${tool.kind === 'select' ? 'on' : ''} @click=${() => this.resetTool()}>${t('archi.tool.select')}</button>
-        <button title=${t('archi.tool.formatPainterHint')}
+        <button class=${tool.kind === 'select' ? 'on' : ''} aria-label=${t('archi.tool.select')} title=${t('archi.tool.select')} @click=${() => this.resetTool()}>${this.narrow ? '⬚' : t('archi.tool.select')}</button>
+        <button aria-label=${t('archi.tool.formatPainter')} title=${t('archi.tool.formatPainterHint')}
           class=${this.painter !== null ? 'on' : ''} @click=${() => this.toggleFormatPainter()}>${this.painter !== null
             ? html`<span class="swatch" style="background:${this.painter};display:inline-block;width:12px;height:12px;border:1px solid #5C5C5C;margin-right:6px;vertical-align:-1px"></span>`
-            : nothing}${t('archi.tool.formatPainter')}</button>
+            : nothing}${this.narrow ? '🖌' : t('archi.tool.formatPainter')}</button>
         <button class=${tool.kind === 'connect' && tool.rel === null ? 'on' : ''} @click=${() => (this.tool = { kind: 'connect', rel: null })}>${t('archi.tool.magicConnector')}</button>
       </div>
 
@@ -2551,11 +2867,17 @@ export class ArchiShell extends LitElement {
       </div>`}
 
       ${this.runnable && this.store ? html`<modux-diagram-review></modux-diagram-review>` : nothing}
-      <div class="canvas-wrap" @contextmenu=${this.onContextMenu}>
+      <div class="canvas-wrap">${this.renderRoute()}<div class="stage" @contextmenu=${this.onContextMenu}>
         <modux-canvas archimate
+          .cargoOf=${this.cargoOf} .quietWhenEmpty=${this.bound}
+          .landing=${this.dropHint?.box ? { id: this.dropHint.box, soft: this.dropHint.soft } : null}
+          @node-dragging=${this.onNodeDragging}
+          @dragging-ended=${() => (this.dropHint = null)}
+          @placing=${this.onPlacing}
+          @element-activated=${(e: Event) => { const d = (e as CustomEvent).detail; if (this.bound && this.canEnter(d.id)) void this.enter(d.id); }}
           .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
           .edgePoints=${this.displayedBends}
-          .hideMinimap=${this.hideMinimap}
+          .hideMinimap=${!floats}
           .fitInsets=${{ top: this.runnable ? 48 : 0, right: 48, bottom: 48 }}
           .tool=${this.canvasTool} .connectValidator=${this.validator}
           @edge-points-changed=${(e: CustomEvent<{ id: string; points: Point[]; auto?: boolean }>) => {
@@ -2590,19 +2912,20 @@ export class ArchiShell extends LitElement {
           <button title=${t('archi.zoom.in')} @click=${() => this.canvasEl?.zoomBy(1.2)}>+</button>
           <button title=${t('archi.zoom.out')} @click=${() => this.canvasEl?.zoomBy(0.8)}>−</button>
           <button title=${t('archi.zoom.fit')} @click=${() => this.canvasEl?.fit()}>⤢</button>
-          <button title=${t(this.hideMinimap ? 'canvas.minimap.show' : 'canvas.minimap.hide')}
-            aria-pressed=${String(!this.hideMinimap)} @click=${async () => {
-              this.hideMinimap = !this.hideMinimap;
+          <button data-overlays title=${t(floats ? 'canvas.minimap.hide' : 'canvas.minimap.show')} aria-label=${t(floats ? 'canvas.minimap.hide' : 'canvas.minimap.show')}
+            aria-pressed=${String(floats)} @click=${async () => {
+              this.overlays = !floats;
               await this.updateComplete;
               await this.canvasEl?.updateComplete;
               this.canvasEl?.fit();
             }}>▧</button>
         </div>
-        <div class="legend">${(() => {
+        ${this.renderStart()}
+        ${floats && this.scene.nodes.length ? html`<div class="legend">${(() => {
           const used = new Set(this.scene.nodes.map((n) => kindLayer(n.kind)));
           return (Object.keys(LAYER) as LayerKey[]).filter((k) => used.has(k)).map((k) => html`<span class="k"><span class="sw" style="background:${LAYER[k].fill};border-color:${LAYER[k].stroke}"></span>${layerName(k)}</span>`);
-        })()}</div>
-      </div>
+        })()}</div>` : nothing}
+      </div></div>
 
       <div class="panel palette" @keydown=${this.paletteKeys}>
         <div class="presize" title=${t('archi.palette.resizeHint')} @pointerdown=${this.startPaletteResize}></div>
@@ -2619,22 +2942,26 @@ export class ArchiShell extends LitElement {
         <div class="body">${this.renderPalette()}</div>
       </div>
 
-      ${this.hasProps ? html`<div class="panel props">
+      ${this.showsProps ? html`<div class="panel props">
         <div class="tabs">${(this.bound ? (this.store ? ['main', 'all', 'analysis', 'appearance'] as const : ['main', 'appearance'] as const) : ['main', 'appearance', 'properties'] as const).map((tb) => html`
           <button class=${this.tab === tb ? 'on' : ''} @click=${() => this.openTab(tb)}>${tb === 'main' ? t('archi.tab.main') : tb === 'all' ? t('archi.tab.all') : tb === 'analysis' ? t('archi.tab.analysis') : tb === 'appearance' ? t('archi.tab.appearance') : t('archi.tab.properties')}</button>`)}</div>
-        <div class="body">${this.renderProps()}</div>
+        ${this.bound ? html`${this.renderWhereabouts()}${this.renderGlance()}` : nothing}
+        <div class="body" @keydown=${(e: KeyboardEvent) => { const at = e.composedPath()[0]; if (e.key === 'Enter' && at instanceof HTMLInputElement && at.type !== 'checkbox') this.canvasEl?.focus(); }}>${this.renderProps()}</div>
       </div>` : nothing}
 
-      ${this.renderMenu()}${this.renderConnectMenu()}${this.renderCreateMenu()}
+      ${this.renderMenu()}${this.renderConnectMenu()}${this.renderCreateMenu()}${this.renderLevelMenu()}
       ${this.ctx ? html`
         <div class="ctxback" @pointerdown=${() => (this.ctx = null)} @contextmenu=${(e: Event) => e.preventDefault()}></div>
         <div class="menu" style="left:${this.ctx.x}px;top:${this.ctx.y}px">
-          <div class="mi" @click=${() => this.ctxRename()}>${t('archi.context.rename')} <span class="rev">F2</span></div>
+          ${this.bound && this.canEnter(this.ctx.id) ? html`<button class="mi" @click=${() => void this.enter(this.ctx!.id, this.ctx!)}>${t('archi.level.enter', { name: this.node(this.ctx.id)?.label ?? '' })} <span class="rev">↵</span></button>` : nothing}
+          <button class="mi" @click=${() => this.ctxRename()}>${t('archi.context.rename')} <span class="rev">F2</span></button>
           ${this.node(this.ctx.id)?.parentId ? html`<div class="mi" @click=${() => this.ctxUnnest()}>${t('archi.context.unnest')}</div>` : nothing}
           ${this.renderModelContextItems(this.ctx.id)}
-          <div class="mi" @click=${() => this.ctxDelete()}>${t('archi.context.delete')} <span class="rev">${t('archi.context.deleteKey')}</span></div>
+          <button class="mi" @click=${() => this.ctxDelete()}>${this.bound ? t('archi.context.removeFromView', { name: this.node(this.ctx.id)?.label ?? '' }) : t('archi.context.delete')} <span class="rev">${t('archi.context.deleteKey')}</span></button>
+          ${this.bound ? this.renderDeletion(this.ctx.id) : nothing}
         </div>` : nothing}
       ${this.toast ? html`<div class="toast" ?data-refused=${this.refused}>${this.toast}</div>` : nothing}
+      ${this.dropHint ? html`<div class="drop-hint ${this.dropHint.soft ? 'soft' : ''}" role="status" style="left:${this.dropHint.x}px;top:${this.dropHint.y + 26}px">${this.dropHint.text}</div>` : nothing}
       ${this._paletteDrag?.moved
         ? html`<div class="drag-ghost" style="left:${this._paletteDrag.x}px;top:${this._paletteDrag.y}px">${toolLabel(this._paletteDrag.el)}</div>`
         : nothing}

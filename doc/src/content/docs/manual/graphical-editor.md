@@ -441,6 +441,16 @@ shown as the server sends them. Keyboard shortcuts are the same in both language
   mapping that makes a use case's result out of its input is edited in the use case. Buttons in a
   page's bars generate nothing; the panel says so and moves them into the content.
 
+  **From the outside in.** An empty view offers what to start with: the system, a person or a
+  requirement. While a piece is dragged, the box that would receive it is highlighted and the hint
+  says what the drop means: *belongs to*, *is part of*, *is deployed in*, or only drawn there. A box
+  with a dashed border looks as if it were inside another, but does not belong to it. A double click
+  on a system, a service or a context (or Enter) goes into it, through a view that already draws it or a new
+  one; the row above the canvas says where you are and how to go back. **Del** takes an element off
+  the view only; *Delete from the model…*, in its context menu, asks first and is refused while
+  something uses it. The palette starts with what usually comes next, and works with the keyboard:
+  arrows to move, Enter to create inside what is selected, or to pick the tool when nothing is.
+
   **The palette tells building from documenting.** *Build* has what modux generates something from.
   *Document* has what is only drawn, to explain or to communicate: notes, groups and the usual
   ArchiMate concepts around a system (a business process, a node, a database as *System

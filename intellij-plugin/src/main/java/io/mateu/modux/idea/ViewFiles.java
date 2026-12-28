@@ -71,6 +71,12 @@ final class ViewFiles {
     /** Called within a single IDE write command. UUIDs stay with their document when it moves. */
     static VirtualFile create(VirtualFile base, String relative, String requestedId, List<String> members,
                               boolean openExisting) throws IOException {
+        return create(base, relative, requestedId, members, openExisting, null);
+    }
+
+    /** {@code written}: what the new view says, when it is already known; an existing view keeps what it has. */
+    static VirtualFile create(VirtualFile base, String relative, String requestedId, List<String> members,
+                              boolean openExisting, String written) throws IOException {
         var path = parts(relative);
         var title = path[path.length - 1];
         var filename = ModuxProject.viewFileName(ModuxActionSupport.slug(title));
@@ -92,7 +98,7 @@ final class ViewFiles {
             throw new IOException("View already exists: " + existing.getPath());
         }
         var id = requestedId == null ? UUID.randomUUID().toString() : requestedId;
-        var content = "viewId: " + JSON.toJson(id) + "\nname: " + JSON.toJson(title)
+        var content = written != null && !written.isBlank() ? written : "viewId: " + JSON.toJson(id) + "\nname: " + JSON.toJson(title)
                 + "\nmemberIds: " + JSON.toJson(members) + "\ngeometry:\n  nodes: {}\n  edges: {}\n";
         var file = dir.createChildData(ViewFiles.class, filename);
         file.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));

@@ -31,6 +31,16 @@ describe('matrix', () => {
     expect(marks('useCases', 'domainEvents')).toEqual(['pay-paid<pay']);
     expect(marks('subscriptions', 'domainEvents')).toEqual(['sub-paid<sub']);
   });
+  it('a drawn «realizes» counts for the requirement, in that direction only, and says it is a drawing', () => {
+    const drawn = ModelStore.from({
+      requirements: [{ id: 'name', name: 'Ask' }, { id: 'greet', name: 'Greet' }, { id: 'other', name: 'Other' }],
+      useCases: [{ id: 'uc', name: 'Hello', scenarios: [{ id: 's', name: 'Ana', requirementIds: ['greet'] }] }],
+      archimateRelations: [{ id: 'r1', sourceId: 'uc', targetId: 'name', type: 'realization' }, { id: 'r2', sourceId: 'uc', targetId: 'other', type: 'influence' }],
+    } as never);
+    const m = matrix(drawn, 'requirements', 'useCases');
+    const how = Object.fromEntries([...m.how].map(([row, on]) => [row, [...on.get('uc') ?? []]]));
+    expect(how).toEqual({ name: ['drawn'], greet: ['scenario'] });
+  });
   it('an element has nothing to do with itself', () => expect(marks('aggregates', 'aggregates')).toEqual([]));
   it('«where it is used» sees the names too', () => {
     expect(whereUsed(store(), 'paid').usedBy.map((u) => `${u.id}.${u.field}`).sort()).toEqual(['order.emits', 'sub.eventName']);
