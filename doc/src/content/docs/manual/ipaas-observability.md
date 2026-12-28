@@ -7,7 +7,7 @@ When a payment appears to be missing, first ask which evidence you have. A trace
 
 ## Connect the operational dashboard
 
-Use a Hub build containing the [metrics endpoint and dashboard](https://github.com/miguelperezcolom/modux/pull/327). No monitoring account is created automatically.
+Use a Hub build containing the [metrics endpoint and dashboard](https://github.com/miguelperezcolom/modux/tree/main/integration-hub/observability). No monitoring account is created automatically.
 
 1. In the model configure an integration policy with an opaque ID, owner, source, destination, version and latency objective. Export it into the Hub tenant. Use different IDs for observation-only traffic and managed delivery.
 2. Follow the [Spring gateway setup](https://github.com/miguelperezcolom/modux/blob/main/integration-hub/gateway.md) to enable the optional telemetry publisher on a generated REST adapter. Its machine token belongs to the integration. A gateway observation cannot execute a replay. Use a separate worker for managed actions.
