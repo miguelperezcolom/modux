@@ -1,0 +1,27 @@
+# Collector Contrib sidecar in the Hub network namespace, one tenant per config.
+receivers:
+  prometheus/hub:
+    config:
+      scrape_configs:
+        - job_name: modux-hub-lab
+          scrape_interval: 60s
+          scrape_timeout: 10s
+          metrics_path: /api/metrics
+          authorization:
+            type: Bearer
+            credentials_file: /run/secrets/hub-metrics
+          static_configs:
+            - targets: ["127.0.0.1:8193"]
+processors:
+  batch:
+    timeout: 5s
+exporters:
+  prometheus:
+    endpoint: 127.0.0.1:9464
+    metric_expiration: 2m
+service:
+  pipelines:
+    metrics:
+      receivers: [prometheus/hub]
+      processors: [batch]
+      exporters: [prometheus]

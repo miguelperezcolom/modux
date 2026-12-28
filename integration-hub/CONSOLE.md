@@ -2,7 +2,7 @@
 
 The Hub serves `public/` directly at its root. The console uses the same origin as the
 API, with no build step, external fonts or runtime packages. It requires the Hub core
-(`server.mjs`, `hub.mjs`) and a modern browser on localhost or HTTPS.
+(`server.mjs`, `hub.mjs`, `metrics.mjs`) and a modern browser on localhost or HTTPS.
 
 ## Try it locally
 

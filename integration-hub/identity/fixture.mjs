@@ -24,6 +24,7 @@ export async function fixture(t) {
     HUB_OIDC_COOKIE_KEY: random(),
     HUB_OIDC_CLIENT_SECRET: randomBytes(32).toString('hex'),
     HUB_TOKEN_WORKER: random(),
+    HUB_TOKEN_METRICS: random(),
   };
   const hub = openHub(':memory:');
   t.after(() => hub.close());
@@ -90,6 +91,7 @@ export async function fixture(t) {
             { role: firstRole, subject: 'person-1' },
             { role: 'approver', subject: 'person-2' },
             { role: 'viewer', subject: 'person-3' },
+            { role: 'metrics', actor: 'collector', tokenEnv: 'HUB_TOKEN_METRICS' },
             { role: 'worker', actor: 'erp-worker', tokenEnv: 'HUB_TOKEN_WORKER', integrationId: 'erp' },
           ],
         },

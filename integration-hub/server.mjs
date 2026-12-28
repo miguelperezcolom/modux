@@ -26,7 +26,8 @@ export function identities(tenants, env, normalize, issuer) {
         continue;
       }
       check(subject === undefined && !(issuer && String(actor).startsWith('oidc.')));
-      check(identifier(actor) && ['viewer', 'operator', 'approver', 'agent', 'worker'].includes(role));
+      check(identifier(actor) && ['viewer', 'operator', 'approver', 'agent', 'worker', 'metrics'].includes(role));
+      if (role === 'metrics') fields(principal, ['actor', 'role', 'tokenEnv']);
       if (['agent', 'worker'].includes(role)) check(ids.has(integrationId));
       check(typeof tokenEnv === 'string' && /^HUB_TOKEN_[A-Z0-9_]+$/.test(tokenEnv));
       const token = env[tokenEnv];
@@ -104,6 +105,11 @@ export function server(hub, users) {
         ? await users.oidc.authenticate(req)
         : users.get(/^Bearer ([A-Za-z0-9_-]+)$/.exec(req.headers.authorization)?.[1]);
       check(p, 401, 'Missing or invalid credential');
+      if (req.method === 'GET' && path === '/api/metrics') {
+        const metrics = await hub.metrics(p);
+        res.writeHead(200, { 'Content-Type': 'text/plain; version=0.0.4; charset=utf-8' });
+        return res.end(metrics);
+      }
       if (req.method === 'GET' && path === '/api/state') return send(await hub.state(p));
       check(req.method === 'POST', 404, 'Not found');
       const data = await body(req);
