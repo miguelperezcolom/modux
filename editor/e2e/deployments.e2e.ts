@@ -57,3 +57,54 @@ it('reads the latest deployment snapshot without adding services to the diagram'
   expect(await dialog.locator('table').count()).toBe(0);
   expect(editor.errors).toEqual([]);
 });
+
+it('follows changes through recorded reviews, expires evidence and isolates stale reports', async () => {
+  const editor = await browsing.open({ width: 1400, height: 850 });
+  const { page } = editor;
+  const observedAt = '2026-03-01T10:00:00Z';
+  const generatedAt = '2026-03-01T10:00:01Z';
+  await page.clock.install({ time: new Date(generatedAt) });
+  const target = { serviceId: 'sales', environment: 'PROD', versions: ['1.2'], source: 'delivery', observedAt };
+  const entry = {
+    ...target, version: '1.2', release: 'r1', revision: 'a'.repeat(40), status: 'OBSERVED',
+    changes: Array.from({ length: 42 }, (_, i) => ({ record: 'CHG-' + i + '.yaml', key: 'service Sales: removed ' + i,
+      approvedBy: ['alex'], rolloutComplete: i !== 41 })),
+    review: { repository: 'demo/shop', pullRequest: 12, reviews: [{ login: 'Alex', reviewId: 55, submittedAt: generatedAt }] },
+  };
+  const catalog = {
+    'services/sales.yaml': 'id: sales\nname: Sales\n',
+    'changes/deployments.json': JSON.stringify({ environments: ['PROD'], deployments: [target] }),
+    'changes/delivery-trace.json': JSON.stringify({ schema: 'modux.delivery/v1', generatedAt, maxAgeSeconds: 60, entries: [entry] }),
+  };
+  const store = () => page.evaluate(files => localStorage.setItem('archi-harness-catalog', JSON.stringify(files)), catalog);
+  await store();
+  await page.reload();
+  const open = () => page.locator('[data-deployments]').click();
+  const dialog = page.locator('modux-deployments dialog');
+  await open();
+  await dialog.getByRole('button', { name: 'Trace changes' }).click();
+  const rows = dialog.locator('[data-trace] tbody tr');
+  await expect.poll(() => rows.count()).toBe(20);
+  await dialog.getByRole('button', { name: 'Next' }).click();
+  expect(await rows.first().innerText()).toContain('CHG-20');
+  await dialog.getByRole('searchbox').fill('chg-41');
+  await expect.poll(() => rows.count()).toBe(1);
+  expect(await rows.innerText()).toContain('Rollout fields incomplete');
+  expect(await rows.innerText()).toContain('Observation predates a review');
+  expect(await rows.innerText()).toContain('OBSERVED');
+  await rows.getByText('demo/shop #12').click();
+  expect(await rows.innerText()).toContain('Alex · #55');
+  await page.clock.fastForward(61_000);
+  await rows.getByText('STALE').waitFor();
+  await dialog.getByRole('button', { name: 'Back to matrix' }).click();
+  await dialog.getByText('RUNNING').waitFor();
+  await page.keyboard.press('Escape');
+  await dialog.waitFor({ state: 'hidden' });
+  catalog['changes/deployments.json'] = JSON.stringify({ environments: ['PROD'], deployments: [{ ...target, versions: ['2'] }] });
+  await store();
+  await open();
+  await dialog.getByText(/Cannot reconcile/).waitFor();
+  await dialog.getByText('RUNNING').waitFor();
+  expect(await dialog.getByRole('button', { name: 'Trace changes' }).count()).toBe(0);
+  expect(editor.errors).toEqual([]);
+});
