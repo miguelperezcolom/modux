@@ -1,3 +1,4 @@
+import { sustained } from './sustained.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -79,6 +80,12 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     assert.ok(view.messages.every((m) => events.get(m.id) === 'lab0'));
     assert.equal(view.integrations[0].volume, [...events.values()].filter((t) => t === 'lab0').length);
   }
+  const expected = await sustained({
+    machine,
+    event,
+    events,
+    seconds: Number(process.env.HUB_LAB_MIX_SECONDS ?? 5),
+  });
   const input = { type: 'pause', resourceId: 'erp' },
     key = randomUUID();
   const proposal = await human(operator, 'actions', input, 202, key);
@@ -144,6 +151,6 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     assert.equal((await human(approver, 'state')).integrations[0].paused, true);
   }
   if (failure) throw failure;
-  await verify(events);
-  console.log(JSON.stringify({ verifiedEvents: events.size, missing: 0, duplicates: 0, actions: 1 }));
+  await verify(events, expected);
+  console.log(JSON.stringify({ verifiedMessages: events.size, missing: 0, duplicates: 0, actions: 1 }));
 }
