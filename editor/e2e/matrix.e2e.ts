@@ -39,3 +39,46 @@ it('requirements against use cases, then use cases against events, and each mark
   await expect.poll(() => page.locator('modux-matrix').count()).toBe(0);
   expect(editor.errors).toEqual([]);
 });
+
+it('bounds both axes and finds links and global gaps beyond the first window', async () => {
+  const { page, errors } = await browsing.open({ width: 1366, height: 768 });
+  await page.evaluate(() => {
+    const catalog: Record<string, string> = {};
+    for (let i = 0; i < 1000; i++) {
+      const n = String(i).padStart(4, '0');
+      catalog['requirements/r' + n + '.yaml'] = JSON.stringify({
+        id: 'r' + n, name: 'Réserve ' + n, resolvedByIds: i ? ['u' + n] : [],
+      });
+      catalog['useCases/u' + n + '.yaml'] = JSON.stringify({ id: 'u' + n, name: 'Book ' + n });
+    }
+    localStorage.setItem('archi-harness-catalog', JSON.stringify(catalog));
+  });
+  await page.reload();
+  await page.getByRole('button', { name: 'Matrix', exact: true }).click({ timeout: 30000 });
+  const box = page.locator('modux-matrix .box');
+  await box.locator('td').first().waitFor();
+  expect(await box.locator('td').count()).toBe(40 * 32);
+  await box.getByRole('button', { name: 'Next row page' }).click();
+  await box.getByRole('button', { name: 'Next column page' }).click();
+  await box.getByRole('button', { name: 'Réserve 0040 × Book 0040' }).waitFor();
+  const row = box.getByRole('searchbox', { name: 'Find row' });
+  const column = box.getByRole('searchbox', { name: 'Find column' });
+  await row.fill('reserve 0999');
+  const related = box.getByLabel('Linked matches only');
+  await related.check();
+  expect(await box.locator('td').count()).toBe(1);
+  expect(await box.locator('thead th').last().innerText()).toBe('Book 0999');
+  await related.uncheck();
+  await column.fill('u0999');
+  await box.getByRole('button', { name: 'Réserve 0999 × Book 0999' }).click();
+  await expect.poll(() => page.locator('archi-shell .row.child.sel').innerText()).toMatch(/0999/);
+  await column.fill('missing');
+  await box.getByText('No matches', { exact: true }).waitFor();
+  await row.fill('');
+  await box.getByRole('checkbox').first().check();
+  expect(await box.locator('tbody th').allInnerTexts()).toEqual(['Réserve 0000']);
+  await box.getByRole('button', { name: 'Clear filters' }).click();
+  expect(await box.locator('td').count()).toBe(1280);
+  expect(await row.inputValue()).toBe('');
+  expect(errors).toEqual([]);
+});
