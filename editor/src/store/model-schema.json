@@ -2837,6 +2837,9 @@
     "HlaEntity" : {
       "type" : "object",
       "properties" : {
+        "acceptance" : {
+          "type" : "string"
+        },
         "analysisIds" : {
           "description" : "References to existing 'analysis' ids (referential integrity is checked by the linter).",
           "type" : "array",
@@ -2844,6 +2847,12 @@
             "type" : "string",
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
+        },
+        "baseline" : {
+          "type" : "string"
+        },
+        "constraints" : {
+          "type" : "string"
         },
         "decisionIds" : {
           "description" : "References to existing 'decision' ids (referential integrity is checked by the linter).",
@@ -2853,10 +2862,19 @@
             "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
           }
         },
+        "gaps" : {
+          "type" : "string"
+        },
+        "governance" : {
+          "type" : "string"
+        },
         "id" : {
           "type" : "string",
           "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "maintenance" : {
+          "type" : "string"
         },
         "name" : {
           "type" : "string"
@@ -2866,7 +2884,34 @@
           "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "retirement" : {
+          "type" : "string"
+        },
+        "reviewProfiles" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/ReviewProfile"
+          }
+        },
+        "revision" : {
+          "type" : "string"
+        },
+        "risks" : {
+          "type" : "string"
+        },
+        "roadmap" : {
+          "type" : "string"
+        },
+        "runtimeNotes" : {
+          "type" : "string"
+        },
+        "stakeholders" : {
+          "type" : "string"
+        },
         "summary" : {
+          "type" : "string"
+        },
+        "target" : {
           "type" : "string"
         },
         "views" : {
@@ -5230,6 +5275,10 @@
     "RequirementKind" : {
       "type" : "string",
       "enum" : [ "FUNCTIONAL", "NON_FUNCTIONAL" ]
+    },
+    "ReviewProfile" : {
+      "type" : "string",
+      "enum" : [ "TOGAF", "ISO_42010", "ISO_21502", "ISO_29148", "ARC42", "LIFECYCLE" ]
     },
     "RoleEntity" : {
       "type" : "object",

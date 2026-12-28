@@ -151,3 +151,59 @@ says it. The rows and columns with nothing are highlighted: a requirement no use
 
 A use case counts as related to the event emitted by an operation it calls. The matrix is only to be read: change the
 relations in the elements or on the canvas.
+
+## Print a review from a design
+
+Select the HLA in the catalog. In **Main → Print profiles**, select one or more
+outlines, then record the owner, revision and decisions that need human judgement.
+Select a second profile before clearing the current one. Link the analyses, decisions
+and ordered views in the same HLA. Use each view comment to identify the reader
+and the question the diagram answers. Save each linked view to refresh its SVG.
+
+Run `mvn modux:hla`. Alongside the existing Markdown files, each named design
+produces one self-contained HTML file per selected outline under `docs/hla/`
+(or `-Dmodux.hlas.output=...`). Open it locally, print on A4 or choose **Save as PDF**.
+Disable browser headers and footers. If a design has no selection, it gets the
+TOGAF outline. A project with no named HLA keeps its existing project Markdown.
+These are scoped reviews of one design, not project-wide inventories. Use a clean
+output folder for each revision so removed profiles cannot be mistaken for current reports.
+
+| Model key | Purpose and review evidence |
+| --- | --- |
+| TOGAF | Compare baseline, target and gaps. Inspect business, data, applications, technology, transition and decisions. |
+| ISO_42010 | Review the system of interest, stakeholders, concerns, correspondences, rationale and selected views. |
+| ISO_21502 | Check the scope, milestones, risk ownership, governance and acceptance of this project slice. |
+| ISO_29148 | Trace the linked analyses to sources, exclusions, use cases, criteria, evidence and requirement states. |
+| ARC42 | Inspect solution strategy, building blocks, API operations, runtime, recovery, risk and diagrams. |
+| LIFECYCLE | Track quality criteria, evidence, transition, acceptance, maintenance and retirement. |
+
+For example, add these fields to an existing HLA:
+
+```yaml
+reviewProfiles: [TOGAF, ISO_29148, LIFECYCLE]
+revision: "2.1 / Reservations team"
+stakeholders: "Reception needs a receipt even during a CRM outage."
+baseline: "Checkout waits for CRM."
+target: "Record the receipt and an outbox message in one transaction."
+gaps: "Receipt lookup and a queue-age alarm."
+roadmap: "Pilot one property, reconcile and review before expansion."
+retirement: "Drain messages, reconcile receipts and revoke the old connector."
+```
+
+Missing review inputs remain visible. A criterion or evidence reference is not
+proof that a test passed. The report uses the same scenario results as the
+Markdown generator. Missing, stale or oversized (over 8 MiB) view images are
+omitted with a warning. The saved member names cannot detect a changed edge or
+layout. Always save after edits and inspect the diagram before sharing. A report
+can contain sensitive information from your model and saved images.
+
+These original, partial outlines take inspiration from
+[TOGAF](https://www.opengroup.org/togaf), [arc42](https://arc42.org/overview),
+[ISO 21502](https://www.iso.org/standard/74947.html),
+[ISO/IEC/IEEE 29148](https://www.iso.org/standard/72089.html),
+[42010](https://www.iso.org/standard/74393.html),
+[12207](https://www.iso.org/standard/90219.html),
+[15289](https://www.iso.org/standard/74909.html) and
+[ISO/IEC 25010](https://www.iso.org/standard/78176.html).
+They are review aids. They do not reproduce the standards, implement all clauses,
+evaluate conformance or approve a release.

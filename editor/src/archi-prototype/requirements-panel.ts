@@ -125,6 +125,21 @@ export function hlaPanel({ model: m, run, select, views, openView }: PropsHost, 
   const free = told((views ?? []).filter((v) => !h.views.some((x) => x.view === v.file)).map((v) => ({ id: v.file, label: v.name })));
   return html`<label>${t('archi.hla.summary')}</label>
     <textarea aria-label=${t('archi.hla.summary')} .value=${h.summary ?? ''} @keydown=${quiet} @change=${(e: Event) => set('summary', value(e).trim() || undefined)}></textarea>
+    <details style="grid-column:1/-1">
+      <summary style="cursor:pointer">${t('archi.hla.print')} · A4</summary>
+      <p>mvn modux:hla · docs/hla/*.html</p>
+      ${([['TOGAF', 'HLA · TOGAF'], ['ISO_42010', 'HLA · ISO/IEC/IEEE 42010'], ['ISO_21502', 'Project · ISO 21502'], ['ISO_29148', 'AF · ISO/IEC/IEEE 29148'], ['ARC42', 'DT · arc42'], ['LIFECYCLE', 'ISO 12207 · 15289 · 25010']] as const).map(([key, label]) => {
+        const active = h.reviewProfiles?.length ? h.reviewProfiles : ['TOGAF'];
+        return html`<label style="display:block"><input type="checkbox" style="width:auto" .checked=${active.includes(key)}
+          ?disabled=${active.length === 1 && active.includes(key)}
+          @change=${(e: Event) => set('reviewProfiles', (e.target as HTMLInputElement).checked
+            ? [...active, key] : active.filter(x => x !== key))}> ${label}</label>`;
+      })}
+      ${(['revision', 'stakeholders', 'constraints', 'baseline', 'target', 'gaps', 'roadmap', 'risks', 'governance', 'runtimeNotes', 'acceptance', 'maintenance', 'retirement'] as const).map(field =>
+        html`<label style="display:block">${t(`archi.hla.${field}`)}
+          <textarea style="width:100%" .value=${h[field] ?? ''} @keydown=${quiet}
+            @change=${(e: Event) => set(field, value(e).trim() || undefined)}></textarea></label>`)}
+    </details>
     ${list(t('archi.hla.answers'), t('archi.hla.addAnalysis'), 'analysisIds', m.functionalAnalyses ?? [])}
     <div class="sec"><span>${t('archi.hla.views')}</span></div>
     ${h.views.map((shown, i) => {

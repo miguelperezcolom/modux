@@ -22,6 +22,13 @@ it('a design gathers an analysis, a view with its comment and a decision', async
   const panel = page.locator('archi-shell .props');
   await page.locator('archi-shell select').filter({ hasText: 'New element of any type' }).selectOption('hlas');
   const fill = async (label: string, text: string) => { const input = panel.getByLabel(label); await input.fill(text); await input.press('Enter'); };
+  await panel.getByText('Print profiles', { exact: false }).click();
+  await panel.getByLabel('HLA · ISO/IEC/IEEE 42010').check();
+  await panel.getByLabel('Baseline architecture').fill('Single site');
+  await panel.getByLabel('Baseline architecture').blur();
+  await expect.poll(async () => (await editor.system()).hlas?.[0]).toMatchObject({
+    baseline: 'Single site', reviewProfiles: ['TOGAF', 'ISO_42010'],
+  });
   await fill('+ functional analysis…', 'Order payments');
   await fill('+ view of the project…', 'Paying');
   await fill('What to see in Paying', 'The happy path');

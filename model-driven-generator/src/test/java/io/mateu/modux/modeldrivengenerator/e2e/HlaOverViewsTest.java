@@ -65,7 +65,7 @@ class HlaOverViewsTest {
 
     private String document(Map<String, ScenarioOutcome> outcomes) throws Exception {
         var files = hla.writeEach(tmp.resolve("docs/hla"), outcomes);
-        assertThat(files).extracting(f -> f.getFileName().toString()).containsExactly("payment-with-a-gateway.md");
+        assertThat(files).extracting(f -> f.getFileName().toString()).containsExactly("payment-with-a-gateway.md", "payment-with-a-gateway.togaf.html");
         return Files.readString(files.getFirst());
     }
 
@@ -108,9 +108,12 @@ class HlaOverViewsTest {
         var image = tmp.resolve("views/pay.modux-view.svg");
         Files.writeString(image, "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='{\"uc-pay\":\"PayOrder\",\"order\":\"Order\"}'/>");
         assertThat(document(Map.of())).contains("![Paying](../../views/pay.modux-view.svg)").doesNotContain("No image", "has changed since");
+        var review = tmp.resolve("docs/hla/payment-with-a-gateway.togaf.html");
+        assertThat(Files.readString(review)).contains("data:image/svg+xml;base64,").doesNotContain("<svg");
         for (var old : java.util.List.of("{\"uc-pay\":\"PayOrder\",\"order\":\"Purchase\"}", "{\"uc-pay\":\"PayOrder\"}", "not json")) {
             Files.writeString(image, "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='" + old + "'/>");
             assertThat(document(Map.of())).contains("![Paying]", "The model has changed since this image");
+            assertThat(Files.readString(review)).contains("Missing or stale image").doesNotContain("data:image/svg");
         }
     }
 
@@ -137,5 +140,56 @@ class HlaOverViewsTest {
         repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), "projects:\n- {id: shop, name: Shop, packageName: com.acme.shop}\n").toString());
         assertThat(hla.writeEach(tmp.resolve("docs/hla"), Map.of())).isEmpty();
         assertThat(tmp.resolve("docs/hla")).doesNotExist();
+    }
+
+    @Test
+    void reviewProfilesAreScopedEscapedAndRepeatable() throws Exception {
+        load("");
+        var source = MODEL.formatted("").replace("Paying is synchronous.", """
+                "Pay <now> & go"
+                  reviewProfiles: [ISO_29148, TOGAF, ISO_21502, ISO_42010, ARC42, LIFECYCLE, TOGAF]
+                  baseline: Counter
+                  target: Web
+                  retirement: Archive receipts""");
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), source).toString());
+        var folder = tmp.resolve("docs/hla");
+        var files = hla.writeEach(folder, Map.of());
+        assertThat(files).hasSize(7);
+        var html = Files.readString(files.get(2));
+        assertThat(html).contains("Pay &lt;now&gt; &amp; go", "Baseline", "Counter", "Target", "Web",
+                        "To be documented", "Missing or stale image", "size:A4", "Answer first")
+                .doesNotContain("Pay <now>", "Unrelated", "ReserveStock", "Archive receipts");
+        assertThat(Files.readString(files.get(1))).contains("500 ms", "Quality", "RF-09", "Unresolved",
+                "Out of scope", "Principles and constraints");
+        assertThat(Files.readString(files.get(3))).contains("ISO 21502", "Delivery plan");
+        assertThat(Files.readString(files.get(4))).contains("42010", "Viewpoint and concern").doesNotContain("Delivery plan");
+        assertThat(Files.readString(files.get(5))).contains("arc42", "Runtime and recovery");
+        assertThat(Files.readString(files.get(6))).contains("12207", "Archive receipts", "500 ms");
+        var first = new java.util.ArrayList<String>();
+        for (var file : files) first.add(Files.readString(file));
+        var again = hla.writeEach(folder, Map.of());
+        assertThat(again).isEqualTo(files);
+        for (int i = 0; i < again.size(); i++) assertThat(Files.readString(again.get(i))).isEqualTo(first.get(i));
+    }
+
+    @Test
+    void thePrintableReviewOnlyEmbedsProjectImagesWithinTheSizeLimit() throws Exception {
+        load("");
+        var image = tmp.resolve("views/pay.modux-view.svg");
+        var review = tmp.resolve("docs/hla/payment-with-a-gateway.togaf.html");
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='{\"uc-pay\":\"PayOrder\",\"order\":\"Order\"}'/>";
+        Files.writeString(image, svg + " ".repeat(8_388_608));
+        document(Map.of());
+        assertThat(Files.readString(review)).contains("Missing or stale image").doesNotContain("data:image/svg");
+        Files.delete(image);
+        var outside = Files.createTempFile("other-project", ".svg");
+        try {
+            Files.writeString(outside, svg);
+            Files.createSymbolicLink(image, outside);
+            document(Map.of());
+            assertThat(Files.readString(review)).contains("Missing or stale image").doesNotContain("data:image/svg");
+        } finally {
+            Files.deleteIfExists(outside);
+        }
     }
 }
