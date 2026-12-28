@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.3"
+version = "0.8.4"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -62,6 +62,11 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.4</h4>
+            <ul>
+              <li>A use case can record who ran it by name (CURRENT_USER_NAME).</li>
+              <li>With permissions of your own, everybody can be asked for a second factor (secondFactor).</li>
+            </ul>
             <h4>0.8.3</h4>
             <ul>
               <li>With permissions of your own, a use case written by hand is allowed by scope when it says which aggregates it changes.</li>
