@@ -9,7 +9,17 @@ This page describes the architecture patterns Modux supports and how they map to
 
 ### Aggregate
 
-The aggregate is the central DDD building block. Modux enforces:
+An [aggregate](/manual/aggregates/) is a consistency boundary. Its **root** is the entity
+through which changes are made. The root must preserve the aggregate's **invariants**,
+the business rules that must hold after every successful operation. A change that would
+break a rule must be rejected before the new state is committed.
+
+For example, a booking must end after it starts. Moving the arrival date can break
+this rule just as easily as moving the departure date. The booking checks both dates
+together, regardless of which field changed. See [invariant checks](/manual/aggregates/#invariants)
+for the difference between generated comparisons and rules implemented in a custom hook.
+
+The main design conventions are:
 
 - A single **aggregate root** per aggregate (the only entry point for changes)
 - All entities and value objects accessed only through their root

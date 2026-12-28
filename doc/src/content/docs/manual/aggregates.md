@@ -6,7 +6,16 @@ description: A set of entities and the business rules they must always keep
 An **aggregate** is a set of entities and value objects bound together by business rules that must
 always hold: its **invariants**. Preserving those invariants is what an aggregate is for.
 
-Everything else follows from that:
+For example, a `Booking` with required dates must satisfy `departure > arrival`. If a guest
+moves arrival from 10 May to 12 May while departure is still 12 May, the root must reject
+the change and leave the original booking intact. A single rescheduling operation can instead
+move both dates to 12 and 14 May. It checks the proposed stay as a whole.
+
+The booking can enforce this rule using its own state. It cannot guarantee that another
+booking has not taken the last room. Assign that decision to the aggregate that owns the
+available inventory and coordinate the reservation with it.
+
+These design choices follow from protecting the invariants:
 
 - **What goes inside.** What a rule needs to be checked, and nothing more. If an order's total may not
   exceed its limit, the order and its lines belong together; the customer's address does not.
