@@ -5,7 +5,8 @@
   "sslRequired": "external",
   "registrationAllowed": false,
   "bruteForceProtected": true,
-  "smtpServer": { "host": "${r"${MODUX_SMTP_HOST:localhost}"}", "port": "${r"${MODUX_SMTP_PORT:1025}"}", "from": "${r"${MODUX_SMTP_FROM:access@example.com}"}" },
+  "smtpServer": { "host": "${r"${MODUX_SMTP_HOST:localhost}"}", "port": "${r"${MODUX_SMTP_PORT:1025}"}", "from": "${r"${MODUX_SMTP_FROM:access@example.com}"}",
+    "auth": "${r"${MODUX_SMTP_AUTH:false}"}", "user": "${r"${MODUX_SMTP_USER:}"}", "password": "${r"${MODUX_SMTP_PASSWORD:}"}", "starttls": "${r"${MODUX_SMTP_STARTTLS:false}"}" },
   "users": [
     {
       "username": "admin@example.com",
