@@ -1,3 +1,4 @@
+import { setTimeout as wait } from 'node:timers/promises';
 import assert from 'node:assert/strict';
 
 export async function sustained({ machine, event, events, seconds }) {
@@ -6,12 +7,26 @@ export async function sustained({ machine, event, events, seconds }) {
     'HUB_LAB_MIX_SECONDS must be an integer from 1 to 300',
   );
   const expected = new Map();
-  let requests = 0;
+  let requests = 0,
+    transportRetries = 0,
+    recoveredAcknowledgements = 0;
   async function send(e, duplicate = false) {
     const start = performance.now();
-    const response = await machine('agent', 0, 'events', e);
+    let response,
+      retries = 0;
+    for (;;) {
+      try {
+        response = await machine('agent', 0, 'events', e);
+        break;
+      } catch (error) {
+        if (error.message !== 'unavailable' || retries === 3) throw error;
+        transportRetries++;
+        await wait(100 * 2 ** retries++);
+      }
+    }
     const ms = performance.now() - start;
-    assert.equal(response.duplicate, duplicate);
+    if (!duplicate && retries > 0 && response.duplicate === true) recoveredAcknowledgements++;
+    else assert.equal(response.duplicate, duplicate);
     if (!duplicate) {
       events.set(e.id, 'lab0');
       expected.set(e.id + ':' + e.attempt, e.status);
@@ -68,6 +83,8 @@ export async function sustained({ machine, event, events, seconds }) {
   console.log(
     JSON.stringify({
       cycles,
+      transportRetries,
+      recoveredAcknowledgements,
       failed: cycles,
       retries: cycles,
       duplicates: cycles * 2,

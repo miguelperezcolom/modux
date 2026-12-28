@@ -84,6 +84,7 @@ async function edge(port) {
       );
       target.on('error', () => {
         if (res.headersSent) return res.destroy();
+        console.warn('Rehearsal proxy upstream connection failed');
         res.writeHead(503);
         res.end();
       });
