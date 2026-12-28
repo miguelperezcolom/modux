@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.1"
+version = "0.8.2"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -62,6 +62,11 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.2</h4>
+            <ul>
+              <li>With scopes, a unique key counts within each scope: two tenants can use the same value. Regenerate over your code to get the migration.</li>
+              <li>A REST gateway can keep its Integration Hub reports across restarts.</li>
+            </ul>
             <h4>0.8.1</h4>
             <ul>
               <li>Works in IntelliJ IDEA 2026.2, with its own download; the other one covers 2025.1 to 2026.1.</li>
