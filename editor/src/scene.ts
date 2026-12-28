@@ -21,6 +21,8 @@ export interface SceneNode {
   fill?: string;
   stroke?: string;
   dashed?: boolean;
+  /** Its name is crossed out: it is on its way out. */
+  struck?: boolean;
   /** Small tag rendered above the node (e.g. subdomain type). */
   badge?: string;
   /** ArchiMate-style glyph id drawn in the node's corner (see modux-canvas SYMBOLS). */

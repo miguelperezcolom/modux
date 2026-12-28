@@ -32,7 +32,7 @@ public record ApiEntity(
         String version,
         /** The day this version stops being served (ISO date): callers are told in every answer. */
         String sunsetDate,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

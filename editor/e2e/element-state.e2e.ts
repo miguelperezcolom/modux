@@ -1,4 +1,4 @@
-/** Planned: what is not there yet is ticked in the properties, and drawn apart from the rest. */
+/** The state of an element: what is planned is drawn apart, and what is on its way out is crossed out. */
 import { mkdirSync } from 'node:fs';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { Browsing } from './editor.js';
@@ -13,7 +13,7 @@ it('an element is planned, with what it holds, until somebody says it is there',
   await editor.grow(loyalty, 200, 120);
   const earn = await editor.drop('Use case', 'EarnPoints', -190, -60, loyalty);
   const pay = await editor.drop('Use case', 'PayOrder', -250, 200);
-  const props = editor.page.locator('archi-shell .props'), tick = props.locator('[data-future]');
+  const props = editor.page.locator('archi-shell .props'), state = props.locator('[data-state]');
   const look = async (id: string) => {
     await editor.page.locator(`archi-shell .tree .row[data-id="${id}"]`).click();
     await props.locator('.tabs button').first().click();
@@ -22,20 +22,22 @@ it('an element is planned, with what it holds, until somebody says it is there',
   const before = await dashed();
 
   await look(loyalty);
-  await tick.check();
+  await state.selectOption('FUTURE');
   await expect.poll(dashed).toBe(before + 2);
   await look(earn);
-  expect([await tick.isChecked(), await tick.isDisabled()]).toEqual([true, true]);
+  expect([await state.inputValue(), await state.isDisabled()]).toEqual(['FUTURE', true]);
   await look(pay);
-  expect(await tick.isChecked()).toBe(false);
+  expect(await state.inputValue()).toBe('');
+  await state.selectOption('DEPRECATED');
+  await expect.poll(() => editor.page.locator('modux-canvas text[text-decoration=line-through]').allTextContents().then((all) => all.map((x) => x.trim()))).toEqual(['PayOrder']);
   mkdirSync('e2e/.out', { recursive: true });
   await editor.page.screenshot({ path: 'e2e/.out/planned.png' });
   let model = await editor.system();
   expect(model.boundedContexts.find((c) => c.id === loyalty)!.state).toBe('FUTURE');
-  expect(model.useCases.every((u) => !('state' in u))).toBe(true);
+  expect(model.useCases.map((u) => u.state)).toEqual(expect.arrayContaining([undefined, 'DEPRECATED']));
 
   await look(loyalty);
-  await tick.uncheck();
+  await state.selectOption('');
   await expect.poll(dashed).toBe(before);
   model = await editor.system();
   expect('state' in model.boundedContexts.find((c) => c.id === loyalty)!).toBe(false);

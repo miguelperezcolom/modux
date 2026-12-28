@@ -7,6 +7,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeSet;
 import java.util.function.Function;
 
@@ -78,10 +79,16 @@ public final class EventCatalog {
      * What the generated contracts need beyond the inventory: each service's owner and addresses, the
      * description of each use case (by {@code service/useCase}), how a caller with a role authenticates
      * ({@link #BEARER} with an identity provider in the model, {@link #BASIC} for the local development
-     * login otherwise), and whether the system has a broker (for the AsyncAPI {@code servers}).
+     * login otherwise), whether the system has a broker (for the AsyncAPI {@code servers}), and what is
+     * on its way out: {@code service/useCase}, {@code api:name} and {@code event:name}.
      */
     public record Contracts(Map<String, ServiceContract> services, Map<String, String> descriptions,
-                            String authentication, boolean kafka) {
+                            String authentication, boolean kafka, Set<String> deprecated) {
+        /** Nothing in it is on its way out. */
+        public Contracts(Map<String, ServiceContract> services, Map<String, String> descriptions, String authentication, boolean kafka) {
+            this(services, descriptions, authentication, kafka, Set.of());
+        }
+
         public static final String BEARER = "bearer";
         public static final String BASIC = "basic";
         public static final Contracts NONE = new Contracts(Map.of(), Map.of(), BASIC, true);
@@ -129,7 +136,9 @@ public final class EventCatalog {
         for (var p : inventory.published()) {
             if (!service.equals(p.service())) continue;
             var channel = (Map<String, Object>) channels.computeIfAbsent(p.topic(), t -> new LinkedHashMap<String, Object>());
-            var description = service + " publishes " + p.event() + " on " + p.topic() + "."
+            // AsyncAPI 2.6 has no field for it
+            var description = (inventory.contracts().deprecated().contains("event:" + p.event()) ? "Deprecated: on its way out. " : "")
+                    + service + " publishes " + p.event() + " on " + p.topic() + "."
                     + (p.description() != null && !p.description().isBlank() ? " " + p.description().trim() : "");
             channel.put("subscribe", ordered("operationId", lowerFirst(p.event()), "description", description,
                     "tags", List.of(Map.of("name", service)),
@@ -199,7 +208,9 @@ public final class EventCatalog {
             operation.put("description", description != null && !description.isBlank() ? description.trim()
                     : served == null ? "Runs the " + api.useCase() + " use case of " + service + "."
                     : api.useCase() + ", of the " + served.api() + " API.");
-            if (served != null && served.sunset() != null && !served.sunset().isBlank()) operation.put("deprecated", true);
+            if (served != null && served.sunset() != null && !served.sunset().isBlank()
+                    || contracts.deprecated().contains(api.service() + "/" + api.useCase())
+                    || served != null && contracts.deprecated().contains("api:" + served.api())) operation.put("deprecated", true);
             operation.put("tags", List.of(service));
             var input = api.inputModelId() == null ? null : models.apply(api.inputModelId());
             var takesBody = served == null || !served.query() && !served.kind().equals("delete") && !List.of("GET", "DELETE").contains(api.method());

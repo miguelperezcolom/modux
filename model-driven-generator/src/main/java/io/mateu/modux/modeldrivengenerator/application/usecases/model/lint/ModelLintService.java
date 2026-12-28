@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.DeprecatedElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.check.CheckModelUseCase;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ServiceTarget;
@@ -139,6 +140,9 @@ public class ModelLintService {
         findings.addAll(AggregationRules.check(repository.allElements()));
         findings.addAll(ArrivalRules.check(repository.allElements()));
         findings.addAll(DeletionRules.check(repository.allElements()));
+
+        new DeprecatedElements(repository.allElements()).uses().forEach(n -> findings.add(new LintFinding("uses-deprecated", LintSeverity.WARNING,
+                n.elementType(), n.elementId(), n.elementName(), "It uses '" + n.futureName() + "' (" + n.field() + "), which is on its way out.")));
 
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);

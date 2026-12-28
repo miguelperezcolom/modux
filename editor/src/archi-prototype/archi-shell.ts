@@ -31,7 +31,7 @@ import { HOLDERS, besideOthers, growDown, heldBy, landing, makeRoom, onlyDrawnIn
 import { LEVELS, levelBoxes, levelViewId, nextPieces, outerViews, pathOf, subjectOf, viewsOf } from './levels.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
-import { canBePlanned, futureIds } from '../store/future.js';
+import { hasState, idsIn, type ElementState } from '../store/element-state.js';
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import './impact-panel.js';
@@ -457,24 +457,25 @@ export class ArchiShell extends LitElement {
     if (this._catalogIndex?.model !== m) this._catalogIndex = { model: m, byId: new Map(catalogEntries(m).map((e) => [e.id, e])) };
     return this._catalogIndex.byId;
   }
-  private _planned: { model: ModuxModel; ids: Set<string> } | null = null;
-  /** What is planned and not there yet: drawn, never generated. */
-  private planned(): Set<string> {
-    const m = this.model!;
-    if (this._planned?.model !== m) this._planned = { model: m, ids: this.store ? futureIds(this.store) : new Set() };
-    return this._planned.ids;
+  private _states: { model: ModuxModel; FUTURE: Set<string>; DEPRECATED: Set<string> } | null = null;
+  /** What is planned (drawn, never generated) and what is on its way out. */
+  private states() {
+    const m = this.model!, of = (state: ElementState) => (this.store ? idsIn(this.store, state) : new Set<string>());
+    if (this._states?.model !== m) this._states = { model: m, FUTURE: of('FUTURE'), DEPRECATED: of('DEPRECATED') };
+    return this._states;
   }
   /** Escena = miembros de la vista (resueltos contra el modelo) + relaciones entre ellos. */
   private buildViewScene(): Scene {
     const m = this.model!;
-    const nodes: SceneNode[] = [], where = this.where(), future = this.planned();
+    const nodes: SceneNode[] = [], where = this.where(), states = this.states();
     for (const mem of this.view.members) {
       const el = this.resolveElement(mem.id); if (!el) continue;
       nodes.push({
         id: mem.id, label: el.label, kind: el.kind, symbol: BOUND_NEST[el.kind]?.stacked ? undefined : ARCHIMATE_SYMBOL[el.kind] ?? el.kind,
         x: mem.x, y: mem.y, w: mem.w, h: mem.h,
         fill: mem.fill ?? (el.kind === 'note' ? '#FEF9C3' : el.kind === 'area' ? '#F8FAFC' : LAYER[kindLayer(el.kind)].fill), stroke: '#5C5C5C',
-        ...(future.has(mem.id) ? { dashed: true, fill: mem.fill ?? '#FFFFFF', tooltip: t('archi.future.tooltip') } : {}),
+        ...(states.DEPRECATED.has(mem.id) ? { struck: true, tooltip: t('archi.state.deprecatedTooltip') } : {}),
+        ...(states.FUTURE.has(mem.id) ? { dashed: true, fill: mem.fill ?? '#FFFFFF', tooltip: t('archi.state.futureTooltip') } : {}),
         ...(mem.open ? { details: detailRows(m, mem.id) } : {}),
         ...((only) => (only ? { dashed: true, tooltip: t('archi.level.onlyDrawn', { name: only.label }) } : {}))(onlyDrawnIn(where, { ...this.dropped(el.kind, mem.id), id: mem.id })),
       });
@@ -2372,16 +2373,19 @@ export class ArchiShell extends LitElement {
       kind: 'set-element-description', type, id, description: (e.target as HTMLTextAreaElement).value } });
     return html`<label>${t('archi.props.description')}</label>
       <textarea placeholder=${t('archi.props.descriptionPlaceholder')} .value=${this.model?.descriptions?.[id] ?? ''} @change=${set}></textarea>
-      ${this.futureField(id)}`;
+      ${this.stateField(id)}`;
   }
-  /** Planned, not there yet: a tick, or the word of whoever it is inside of. */
-  private futureField(id: string) {
+  /** There today, planned or on its way out; what is inside something follows it. */
+  private stateField(id: string) {
     const at = this.stored(id);
-    if (!at || at.path.length || !canBePlanned(at.type)) return nothing;
-    const own = this.store!.get(at.type, id)?.state === 'FUTURE', inherited = !own && this.planned().has(id);
-    const set = (e: Event) => this.cmd({ kind: 'set-element-field', type: at.type, id, path: ['state'], value: (e.target as HTMLInputElement).checked ? 'FUTURE' : undefined });
-    return html`<label>${t('archi.future.label')}</label>
-      <label class="ro" title=${t('archi.future.hint')}><input type="checkbox" data-future .checked=${own || inherited} ?disabled=${inherited} @change=${set} /> ${t(inherited ? 'archi.future.inherited' : 'archi.future.tick')}</label>`;
+    if (!at || at.path.length || !hasState(at.type)) return nothing;
+    const own = this.store!.get(at.type, id)?.state as ElementState | undefined, all = this.states();
+    const inherited = own ? undefined : (['FUTURE', 'DEPRECATED'] as const).find((s) => all[s].has(id)), now = own ?? inherited ?? '';
+    const set = (e: Event) => this.cmd({ kind: 'set-element-field', type: at.type, id, path: ['state'], value: (e.target as HTMLSelectElement).value || undefined });
+    return html`<label>${t('archi.state.label')}</label>
+      <select data-state ?disabled=${!!inherited} title=${t(inherited ? 'archi.state.inherited' : 'archi.state.hint')} @change=${set}>
+        ${(['', 'FUTURE', 'DEPRECATED'] as const).map((s) => html`<option value=${s} ?selected=${s === now}>${t(`archi.state.${s || 'today'}`)}</option>`)}</select>
+      ${inherited ? html`<label></label><div class="ro">${t('archi.state.inherited')}</div>` : nothing}`;
   }
   private cmd(command: unknown) { this.emit('modux-command', { command }); }
   private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id), kindLabel: catalogKindLabel,

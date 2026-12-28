@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.DeprecatedElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
 import io.mateu.modux.modeldrivengenerator.application.out.store.ModelStore;
@@ -46,8 +47,8 @@ public class GenerateHlaUseCase {
      */
     public String render() {
         var future = new FutureElements(repository.allElements());
-        if (!future.any()) return HlaDocumentRenderer.render(ModelSnapshot.from(repository));
-        var planned = planned(future, id -> true, spanish());
+        var planned = states(future, id -> true, spanish());
+        if (!future.any()) return HlaDocumentRenderer.render(ModelSnapshot.from(repository)) + planned;
         repository.beginDerived();
         try {
             repository.hideFuture();
@@ -62,13 +63,19 @@ public class GenerateHlaUseCase {
         return repository.findAllOfType(ProjectEntity.class).stream().findFirst().map(GenerateCodeUseCase::speaksSpanish).orElse(false);
     }
 
-    /** What is planned, apart: nobody should read it as something that is there. */
-    private String planned(FutureElements future, java.util.function.Predicate<String> shown, boolean es) {
-        var names = future.planned().stream().filter(e -> shown.test(e.id()))
+    /** What is planned, apart: nobody should read it as something that is there. And what is on its way out. */
+    private String states(FutureElements future, java.util.function.Predicate<String> shown, boolean es) {
+        return state(future.planned(), shown, es ? "Previsto\n\nTodavía no está: se dibuja y se comprueba, y no se genera."
+                        : "Planned\n\nNot there yet: it is drawn and checked, and nothing is generated for it.")
+                + state(new DeprecatedElements(repository.allElements()).told(), shown, es ? "Obsoleto\n\nSigue funcionando, y se va a retirar: nada nuevo debería usarlo."
+                        : "Deprecated\n\nIt still works and it is on its way out: nothing new should use it.");
+    }
+
+    private static String state(List<FutureElements.Planned> elements, java.util.function.Predicate<String> shown, String title) {
+        var names = elements.stream().filter(e -> shown.test(e.id()))
                 .map(e -> "- **" + e.name() + "** (" + e.type() + ")" + (e.description() == null ? "" : ": " + e.description().strip().replaceAll("\\s+", " ")))
                 .toList();
-        return names.isEmpty() ? "" : "\n## " + (es ? "Previsto\n\nTodavía no está: se dibuja y se comprueba, y no se genera.\n\n"
-                : "Planned\n\nNot there yet: it is drawn and checked, and nothing is generated for it.\n\n") + String.join("\n", names) + "\n";
+        return names.isEmpty() ? "" : "\n## " + title + "\n\n" + String.join("\n", names) + "\n";
     }
 
     /**
@@ -93,7 +100,7 @@ public class GenerateHlaUseCase {
             var file = folder.resolve(GenerateFunctionalAnalysesUseCase.fileName(hla.name(), hla.id(), names));
             var scope = new HlaScope(hla, elements, projectFolder);
             written.add(Files.writeString(file, document.markdown(hla, scope, projectFolder, folder)
-                    + planned(future, scope::shows, es)));
+                    + states(future, scope::shows, es)));
             var profiles = hla.reviewProfiles() == null || hla.reviewProfiles().isEmpty()
                     ? List.of(ReviewProfile.TOGAF) : hla.reviewProfiles();
             if (profiles.stream().anyMatch(java.util.Objects::isNull)) {

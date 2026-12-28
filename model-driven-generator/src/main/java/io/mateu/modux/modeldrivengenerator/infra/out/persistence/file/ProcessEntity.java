@@ -25,7 +25,7 @@ public record ProcessEntity(
 ,
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
-        /** FUTURE: planned, not there yet. It is drawn and checked, and nothing is generated for it. */
+        /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state
 ) implements Identifiable {
 

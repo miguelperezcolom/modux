@@ -28,6 +28,11 @@ public final class BackstageCatalog {
      * each document ({@code docs/openapi/<service>.openapi.yaml}, {@code docs/asyncapi/<service>.asyncapi.yaml}).
      */
     public static List<Map<String, Object>> entities(SystemCatalog catalog, Set<String> openApis, Set<String> asyncApis) {
+        return entities(catalog, openApis, asyncApis, Set.of());
+    }
+
+    /** The same, knowing the names of the services and external systems on their way out ({@code deprecated}). */
+    public static List<Map<String, Object>> entities(SystemCatalog catalog, Set<String> openApis, Set<String> asyncApis, Set<String> deprecated) {
         var system = name(catalog.project());
         var entities = new ArrayList<Map<String, Object>>();
         var owners = new LinkedHashSet<String>();
@@ -56,7 +61,7 @@ public final class BackstageCatalog {
                     }
                 }
             }
-            var spec = ordered("type", "service", "lifecycle", "production",
+            var spec = ordered("type", "service", "lifecycle", deprecated.contains(service.name()) ? "deprecated" : "production",
                     "owner", service.owner() == null ? UNKNOWN_OWNER : name(service.owner()), "system", system);
             if (!provides.isEmpty()) spec.put("providesApis", provides);
             if (!consumes.isEmpty()) spec.put("consumesApis", List.copyOf(consumes));
@@ -70,20 +75,20 @@ public final class BackstageCatalog {
             if (openApis.contains(service.name())) {
                 entities.add(entity("API", name(service.name()) + "-openapi", service.name() + " — REST API",
                         "The use cases " + service.name() + " exposes over REST.",
-                        ordered("type", "openapi", "lifecycle", "production", "owner", owner, "system", system,
+                        ordered("type", "openapi", "lifecycle", deprecated.contains(service.name()) ? "deprecated" : "production", "owner", owner, "system", system,
                                 "definition", Map.of("$text", "../openapi/" + service.name() + ".openapi.yaml"))));
             }
             if (asyncApis.contains(service.name())) {
                 entities.add(entity("API", name(service.name()) + "-asyncapi", service.name() + " — events",
                         "The events " + service.name() + " publishes and consumes.",
-                        ordered("type", "asyncapi", "lifecycle", "production", "owner", owner, "system", system,
+                        ordered("type", "asyncapi", "lifecycle", deprecated.contains(service.name()) ? "deprecated" : "production", "owner", owner, "system", system,
                                 "definition", Map.of("$text", "../asyncapi/" + service.name() + ".asyncapi.yaml"))));
             }
         }
 
         for (var x : catalog.externalSystems()) {
             entities.add(entity("Component", name(x.name()), x.name(), x.description(),
-                    ordered("type", "external-system", "lifecycle", "production",
+                    ordered("type", "external-system", "lifecycle", deprecated.contains(x.name()) ? "deprecated" : "production",
                             "owner", x.owner() == null ? UNKNOWN_OWNER : name(x.owner()), "system", system)));
         }
         return entities;

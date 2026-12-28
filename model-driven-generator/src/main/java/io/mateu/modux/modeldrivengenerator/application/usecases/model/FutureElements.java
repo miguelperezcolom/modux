@@ -69,11 +69,7 @@ public final class FutureElements {
             before = ids.size();
             for (var e : this.elements) {
                 if (!isFuture(e) && follows(e)) ids.add(idOf(e));
-                if (e instanceof BoundedContextEntity && isFuture(e)) {
-                    CatalogReflection.references(e).stream()
-                            .filter(r -> !r.path().contains(".") && r.path().endsWith("Ids") && !r.path().equals("decisionIds"))
-                            .forEach(r -> ids.add(r.id()));
-                }
+                if (isFuture(e)) ids.addAll(inside(e));
             }
             onlyTheirs();
         }
@@ -89,6 +85,22 @@ public final class FutureElements {
 
     public boolean isFutureId(String id) {
         return ids.contains(id);
+    }
+
+    /** What a context holds. */
+    static List<String> inside(Object element) {
+        return !(element instanceof BoundedContextEntity) ? List.of() : CatalogReflection.references(element).stream()
+                .filter(r -> !r.path().contains(".") && r.path().endsWith("Ids") && !r.path().equals("decisionIds"))
+                .map(CatalogReflection.Reference::id).toList();
+    }
+
+    static boolean ownedBy(Object element, Set<String> ids) {
+        return OWNER.stream().anyMatch(f -> read(element, f) instanceof String id && ids.contains(id));
+    }
+
+    /** They only tell about the others, or list them: that is not using them. */
+    static boolean onlyMentions(Object element, String field) {
+        return DOCUMENTS.contains(element.getClass()) || LISTS.contains(element.getClass()) && !field.contains(".") && field.endsWith("Ids");
     }
 
     private static boolean saysSo(Object element) {
@@ -162,7 +174,11 @@ public final class FutureElements {
 
     /** What a person planned, by type and name; the data and the links that follow are not told. */
     public List<Planned> planned() {
-        return elements.stream().filter(this::isFuture)
+        return told(elements.stream().filter(this::isFuture).toList());
+    }
+
+    static List<Planned> told(List<Object> elements) {
+        return elements.stream()
                 .filter(e -> java.util.Arrays.stream(e.getClass().getRecordComponents()).anyMatch(c -> c.getType() == ElementState.class))
                 .map(e -> new Planned(e.getClass().getSimpleName().replaceFirst("Entity$", "").replaceAll("(?<=[a-z])(?=[A-Z])", " ").toLowerCase(java.util.Locale.ROOT),
                         idOf(e), read(e, "name") instanceof String n && !n.isBlank() ? n : idOf(e), read(e, "description") instanceof String d && !d.isBlank() ? d : null))
@@ -246,11 +262,11 @@ public final class FutureElements {
         }
     }
 
-    private static String idOf(Object element) {
+    static String idOf(Object element) {
         return element instanceof Identifiable i && i.id() != null ? i.id() : "";
     }
 
-    private static Object read(Object node, String component) {
+    static Object read(Object node, String component) {
         try {
             return node.getClass().getMethod(component).invoke(node);
         } catch (NoSuchMethodException e) {

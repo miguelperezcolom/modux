@@ -1,6 +1,6 @@
 # Estado de un elemento: lo que todavía no está y lo que se va
 
-> **Estado: aprobada el 2026-12-28.** Pieza 9 de [domo-plan.md](domo-plan.md). Hecho el paso 1 (futuro); falta el 2 (se va).
+> **Estado: aprobada el 2026-12-28.** Pieza 9 de [domo-plan.md](domo-plan.md). Hechos los pasos 1 (futuro) y 2 (se va).
 > Las etiquetas esperan a que alguien las eche en falta.
 
 ## Qué debe poder hacerse
@@ -31,7 +31,7 @@ tags: [fase-2, web]
 | `modux:validate` | error si algo de hoy lo necesita | aviso si algo que no se va lo usa |
 | En el diagrama | borde discontinuo y claro | nombre tachado |
 | En el HLA | en su propio apartado, «Previsto» | con su marca |
-| En el catálogo del sistema | nada: se genera, y es el de hoy | con su marca |
+| En el catálogo del sistema | nada: se genera, y es el de hoy | `deprecated` en Backstage |
 
 **¿Un elemento futuro genera código? No.** Si generase, sería de hoy. Pasar a hoy es borrar una línea, y
 `modux:changes` lo cuenta como algo nuevo.
