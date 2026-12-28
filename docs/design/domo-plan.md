@@ -2,7 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** más integración con el IDE ([nota](ide-plugin.md), §7.1), si Miguel lo confirma, y la pieza 9.
+> **Siguiente paso:** pieza 9, que espera a que Miguel apruebe su nota ([element-state.md](element-state.md)). La integración
+> con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -108,6 +109,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 
 - [ ] 9. ◆ **Estado** (Future, Deprecated, Removed) **y etiquetas**. Hay que decidir si un elemento
   Future genera código.
+  Nota escrita, sin aprobar: [element-state.md](element-state.md).
 - [ ] 10. **Recorridos paso a paso** y documento arc42.
 - [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
