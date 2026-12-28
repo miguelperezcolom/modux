@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { orthogonalRoute, type RouteBox } from '../edge-routing.js';
+import { orthogonalRoute, segmentCrossesBox, type RouteBox } from '../edge-routing.js';
 import type { Point } from '../scene.js';
 
 /** Every segment of the polyline is horizontal or vertical. */
@@ -93,5 +93,25 @@ describe('orthogonalRoute', () => {
       { x: 0, y: 0 },
       { x: 0, y: 0 },
     ]);
+  });
+});
+
+describe('segmentCrossesBox', () => {
+  const obstacle = box(0, 0, 20, 20);
+  it.each([
+    [-20, 11, 20, 11, false],
+    [-20, 10, 20, 10, true],
+    [10, 40, 10, -20, true],
+    [11, -20, 11, 40, false],
+    [-20, 0, 0, 20, false],
+    [-30, -20, 30, 20, true],
+    [0, 0, 0, 0, true],
+    [11, 0, 11, 0, false],
+    [-990, 0, 90, 0, false],
+    [-500, 0, 90, 0, true],
+  ] as const)('clips (%i,%i) to (%i,%i) in both directions', (x, y, tx, ty, crosses) => {
+    const a = { x, y }, b = { x: tx, y: ty };
+    expect(segmentCrossesBox(a, b, obstacle)).toBe(crosses);
+    expect(segmentCrossesBox(b, a, obstacle)).toBe(crosses);
   });
 });

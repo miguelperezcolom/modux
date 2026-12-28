@@ -83,28 +83,23 @@ export function segmentCrossesBox(
   const maxX = box.x + box.w / 2;
   const minY = box.y - box.h / 2;
   const maxY = box.y + box.h / 2;
+  // Most boxes are on a different row or column. Reject their disjoint
+  // projections before clipping, without allocating four [p,q] pairs per test.
+  if ((a.x < minX && b.x < minX) || (a.x > maxX && b.x > maxX) ||
+      (a.y < minY && b.y < minY) || (a.y > maxY && b.y > maxY)) return false;
   let t0 = 0;
   let t1 = 1;
   const dx = b.x - a.x;
   const dy = b.y - a.y;
-  for (const [p, q] of [
-    [-dx, a.x - minX],
-    [dx, maxX - a.x],
-    [-dy, a.y - minY],
-    [dy, maxY - a.y],
-  ] as [number, number][]) {
-    if (p === 0) {
-      if (q < 0) return false;
-      continue;
-    }
-    const r = q / p;
-    if (p < 0) {
-      if (r > t1) return false;
-      if (r > t0) t0 = r;
-    } else {
-      if (r < t0) return false;
-      if (r < t1) t1 = r;
-    }
+  // Parallel axes have already passed the projection check. Preserve the
+  // original closed boundary and the minimum fraction inside the rectangle.
+  if (dx !== 0) {
+    t0 = Math.max(t0, ((dx > 0 ? minX : maxX) - a.x) / dx);
+    t1 = Math.min(t1, ((dx > 0 ? maxX : minX) - a.x) / dx);
+  }
+  if (dy !== 0) {
+    t0 = Math.max(t0, ((dy > 0 ? minY : maxY) - a.y) / dy);
+    t1 = Math.min(t1, ((dy > 0 ? maxY : minY) - a.y) / dy);
   }
   return t1 - t0 > 0.02; // a mere corner graze does not count
 }
@@ -149,10 +144,18 @@ export function routeEdgesAroundNodes(
   const crossings = (pts: Point[], skip: Set<string>, margin?: number): number => {
     let n = 0;
     for (let i = 0; i < pts.length - 1; i++) {
+      const a = pts[i], b = pts[i + 1];
+      const left = Math.min(a.x, b.x), right = Math.max(a.x, b.x);
+      const top = Math.min(a.y, b.y), bottom = Math.max(a.y, b.y);
       for (const o of obstacles) {
-        if (skip.has(o.id)) continue;
         const m = margin ?? marginOf(o);
-        if (segmentCrossesBox(pts[i], pts[i + 1], { x: o.x, y: o.y, w: o.w + 2 * m, h: o.h + 2 * m })) n++;
+        // Keep the full clearance in this inexpensive broad phase. Only nearby
+        // boxes need an ancestor lookup and an exact segment test.
+        const h = o.h + 2 * m;
+        if (o.y + h / 2 < top || o.y - h / 2 > bottom) continue;
+        const w = o.w + 2 * m;
+        if (o.x + w / 2 < left || o.x - w / 2 > right || skip.has(o.id)) continue;
+        if (segmentCrossesBox(a, b, { x: o.x, y: o.y, w, h })) n++;
       }
     }
     return n;
