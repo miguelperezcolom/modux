@@ -233,3 +233,4 @@ in CI, restrict access to reviewer identities and use a fresh checkout for each 
 ## See also
 
 - [System Evolution](/manual/system-evolution/): migrations, API versions and event versions
+- [ITIL change control](/manual/itil-change-control/) for environment decisions, activation, incidents and rollback.
