@@ -50,7 +50,8 @@ it('requirements against use cases, then use cases against events, and each mark
 });
 
 it('bounds both axes and finds links and global gaps beyond the first window', async () => {
-  const { page, errors } = await browsing.open({ width: 1366, height: 768 });
+  const editor = await browsing.open({ width: 1366, height: 768 });
+  const { page, errors } = editor;
   await page.evaluate(() => {
     const catalog: Record<string, string> = {};
     for (let i = 0; i < 1000; i++) {
@@ -81,6 +82,15 @@ it('bounds both axes and finds links and global gaps beyond the first window', a
   await column.fill('u0999');
   await box.getByRole('button', { name: 'Réserve 0999 × Book 0999' }).click();
   await expect.poll(() => page.locator('archi-shell .row.child.sel').innerText()).toMatch(/0999/);
+  // Editing search text must never delete the catalog selection behind the matrix.
+  const before = await editor.system();
+  await row.press('End');
+  await row.press('Backspace');
+  expect(await row.inputValue()).toBe('reserve 099');
+  await row.press('Home');
+  await row.press('Delete');
+  expect(await row.inputValue()).toBe('eserve 099');
+  expect(await editor.system()).toEqual(before);
   await column.fill('missing');
   await box.getByText('No matches', { exact: true }).waitFor();
   await row.fill('');
