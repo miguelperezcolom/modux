@@ -59,7 +59,7 @@ let view = localStorage.getItem(VK)
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'changes': {
         // as the IDE does: the answer comes later; what `changes/` accepts is accepted
-        const accepted = Object.keys(c).filter((p) => p.startsWith('changes/'));
+        const accepted = Object.keys(c).filter((p) => /^changes\/[^/]+\.yaml$/.test(p));
         const items = req.release ? [] : [
           { level: 'BREAKING', key: 'event Paid: payload: field amount removed', affects: ['Billing (Team B)'], acceptedIn: accepted.find((p) => c[p].includes('field amount removed'))?.slice(8) ?? null },
           { level: 'SAFE', key: 'api Shop: operation added', affects: [], acceptedIn: null }];
