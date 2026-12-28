@@ -69,6 +69,10 @@ it('analyzes a filtered requirement, invalidates a preview and stages a proposal
     expect(await dialog.getByRole('alert').innerText()).toContain('Catalog changed');
     expect(await criterion()).toBe('One receipt');
     await click('Analyze again');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await dialog.isVisible()).toBe(true);
+    await click('Keep editing');
     expect(await field('edit').inputValue()).toBe('Stale proposal');
     expect(await dialog.innerText()).toContain('Catalog value · One receipt');
     expect(await field('decision').inputValue()).toBe('Recover by key');
@@ -81,6 +85,11 @@ it('analyzes a filtered requirement, invalidates a preview and stages a proposal
     await page.keyboard.press('Escape');
     expect(await dialog.isVisible()).toBe(true);
     expect(await field('edit').inputValue()).toBe('Stale proposal');
+    await click('Keep editing');
+    expect(await field('edit').inputValue()).toBe('Stale proposal');
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    expect(await dialog.isVisible()).toBe(true);
     await click('Keep editing');
     expect(await field('edit').inputValue()).toBe('Stale proposal');
     await click('Close');
