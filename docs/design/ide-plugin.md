@@ -574,8 +574,10 @@ abre es el YAML. Por orden de lo que ahorra a quien lo usa:
    se puede comprobar y ejecutar, con su primera vista abierta.
 
 **VS Code** después de 1 y 2, para llevar los dos la misma lista. El editor habla con el IDE por 18 operaciones
-(`EditorBridge.handle`, y ahora `ready`): la extensión (`vscode-extension/`) atiende esas mismas, sin otro editor. **Escrita el 2026-12-28, sin probar todavía
-dentro de VS Code**: su lógica tiene pruebas y su página se ha probado en Chrome (`editor/e2e/vscode.e2e.ts`).
+(`EditorBridge.handle`, y ahora `ready`): la extensión (`vscode-extension/`) atiende esas mismas, sin otro editor. **Hecha el 2026-12-28**
+y probada en VS Code 1.151 (Linux): crear, dibujar, guardar, cerrar sin guardar, cambios de fuera, buscar, ir al código y
+volver, Check y Changes. Sin probar: un despliegue completo con Run, macOS y Windows. Su página se prueba también en Chrome
+(`editor/e2e/vscode.e2e.ts`). Publicarla en el Marketplace necesita una cuenta de editor.
 
 - `model.ts` y `session.ts` no conocen VS Code; siguen las reglas de `ModuxProject`, `ViewFiles`, `ModelElements` y
   `ElementCode`. Son dos copias de esas reglas: si cambia una, hay que cambiar la otra.

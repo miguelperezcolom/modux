@@ -64,6 +64,13 @@ it('draws over the files, saves them, and hears what others change', async () =>
   const row = page.locator('archi-shell .tree .row[data-id]', { hasText: 'Lending tools' }).first();
   await row.waitFor();
 
+  // VS Code keeps Ctrl+Z for the document: the page undoes what is typed in a field by itself
+  const find = page.locator('archi-shell input[placeholder^="Find by name"]').first();
+  await find.click(); await page.keyboard.type('abc');
+  await find.press('Control+z'); expect(await find.inputValue()).not.toBe('abc'); // how much it takes back is the browser's business
+  await find.press('Control+Shift+z'); expect(await find.inputValue()).toBe('abc');
+  await find.fill('');
+
   await page.getByRole('button', { name: 'Check', exact: true }).first().click();
   await expect.poll(() => told).toContain('check');
   await call('__moduxFindings', { findings: [{ severity: 'WARNING', ruleId: 'r', message: 'It lacks a sentence' }] });
