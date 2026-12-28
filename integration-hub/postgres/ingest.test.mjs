@@ -142,3 +142,51 @@ test('queue expiry never applies a rejected observation later', async (t) => {
   ]);
   assert.deepEqual(await hub.ingest(p, expired), { duplicate: false });
 });
+
+test('a fresh managed delivery leaves another message fault open until its retry', async (t) => {
+  const { hub, db } = await setup(t);
+  const p = agent();
+  const first = event({ status: 'failed', errorCode: 'TIMEOUT' });
+  const retry = { ...first, attempt: 2, status: 'delivered', errorCode: '' };
+  await hub.ingest(p, first);
+  await hub.ingest(p, event());
+  const status = async () =>
+    (await db.query('SELECT status FROM incidents WHERE tenant=$1', [p.tenant])).rows[0].status;
+  assert.equal(await status(), 'open');
+  await hub.ingest(p, retry);
+  assert.equal(await status(), 'resolved');
+  assert.deepEqual(await hub.ingest(p, first), { duplicate: true });
+  await assert.rejects(hub.ingest(p, { ...first, durationMs: 3 }), { status: 409 });
+  assert.equal(await status(), 'resolved');
+});
+
+test('lease clock is sampled after the tenant lock is granted', async (t) => {
+  const { hub, db } = await setup(t);
+  const p = agent(),
+    operator = { ...p, role: 'operator' };
+  await db.query('SELECT pg_advisory_lock(1836020857, hashtext($1))', [p.tenant]);
+  const request = hub.request(operator, { type: 'pause', resourceId: 'erp' }, randomUUID());
+  let before;
+  try {
+    for (let i = 0; i < 100; i++) {
+      const { rows } = await db.query(
+        `SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS ms FROM pg_locks
+        WHERE locktype='advisory' AND NOT granted AND classid=1836020857 AND objid=hashtext($1)::oid
+        AND pg_backend_pid()=ANY(pg_blocking_pids(pid))`,
+        [p.tenant],
+      );
+      if (rows.length) {
+        await db.query('SELECT pg_sleep(0.02)');
+        before = Number(
+          (await db.query('SELECT floor(extract(epoch from clock_timestamp()) * 1000) AS ms')).rows[0].ms,
+        );
+        break;
+      }
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  } finally {
+    await db.query('SELECT pg_advisory_unlock_all()');
+  }
+  const result = await request;
+  assert.ok(Date.parse(result.createdAt) >= before);
+});

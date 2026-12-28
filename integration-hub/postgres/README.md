@@ -67,3 +67,9 @@ For a separate physical replication drill, run `sh integration-hub/postgres/fail
 | Elevation of privilege | Separate migration, runtime and cleanup grants. Restrict PostgreSQL schema creation and access to deployment configuration. |
 
 After a writer route change the readiness pool can recover before all eight application connections have been reused. A stale connection can cause one 503 as it is discarded. Retry with the original identity and key. The Hub never retries an ambiguous transaction on a second writer automatically.
+
+## Sequential traffic
+
+A single successful first delivery on a managed integration takes four database exchanges on an existing connection. The Hub starts a transaction and checks writer mode, takes the tenant lock and samples the database clock, inserts the event and current state, then waits for commit. The clock comes after the lock. The data statement has its own snapshot so it observes the preceding writer's commit. The single-row path uses scalar parameters and the same conflict and retention checks as a batch.
+
+A fresh managed message cannot resolve a different message's fault. Successful retries still check for open incidents, and observation-only integrations still update their recovery watermark. Retry lookups read the attempt, retention fingerprint and previous state together. The HTTP API, queue bounds and durability requirements are unchanged.

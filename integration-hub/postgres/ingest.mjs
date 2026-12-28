@@ -3,11 +3,15 @@ import { Problem, identifier, prepareEvent, transactions } from '../hub.mjs';
 // The tenant advisory lock is already held. Only genuinely new, successful first
 // attempts can use this path. Preserve the canonical text in both JSON columns.
 // The final SELECT returns only IDs written by this statement.
-const insertNew = `
+const insertNew = (single) => `
   WITH added AS (
     INSERT INTO events(tenant,id,attempt,integrationId,occurredAt,data)
     SELECT $1,x.id,1,x.gateway,x.at,x.body::json
-    FROM unnest($2::text[], $3::text[], $4::text[], $5::text[]) x(id,gateway,at,body)
+    FROM ${
+      single
+        ? '(VALUES ($2::text,$3::text,$4::text,$5::text))'
+        : 'unnest($2::text[], $3::text[], $4::text[], $5::text[])'
+    } x(id,gateway,at,body)
     WHERE NOT EXISTS (SELECT 1 FROM event_fingerprints f WHERE f.tenant=$1 AND f.id=x.id AND f.attempt=1)
       AND NOT EXISTS (SELECT 1 FROM latest l WHERE l.tenant=$1 AND l.id=x.id)
     ON CONFLICT (tenant,id,attempt) DO NOTHING
@@ -16,6 +20,9 @@ const insertNew = `
   INSERT INTO latest(tenant,id,integrationId,status,errorCode,data)
   SELECT tenant,id,integrationId,'delivered','',data FROM added
   RETURNING id`;
+
+const insertOne = insertNew(true);
+const insertMany = insertNew(false);
 
 async function delivered(client, now, items, drive) {
   const valid = [];
@@ -30,13 +37,17 @@ async function delivered(client, now, items, drive) {
   });
   if (!valid.length) return results;
   const tenant = valid[0].t;
-  const { rows } = await client.query(insertNew, [
-    tenant,
-    valid.map((x) => x.e.id),
-    valid.map((x) => x.g),
-    valid.map((x) => x.at),
-    valid.map((x) => x.data),
-  ]);
+  const first = valid[0];
+  const { rows } =
+    valid.length === 1
+      ? await client.query(insertOne, [tenant, first.e.id, first.g, first.at, first.data])
+      : await client.query(insertMany, [
+          tenant,
+          valid.map((x) => x.e.id),
+          valid.map((x) => x.g),
+          valid.map((x) => x.at),
+          valid.map((x) => x.data),
+        ]);
   const fresh = new Set(rows.map((r) => r.id));
   const engine = transactions(now);
   const recovered = new Map(),
@@ -56,8 +67,10 @@ async function delivered(client, now, items, drive) {
       }
       continue;
     }
-    gateways.add(g);
+    // A brand new managed ID cannot clear an existing fault. Only
+    // observation watermarks can recover a different ID.
     if (!p.managed.includes(g)) {
+      gateways.add(g);
       const key = JSON.stringify([g, e.operation]);
       if (!recovered.has(key) || recovered.get(key).at < at)
         recovered.set(key, { g, operation: e.operation, at });

@@ -80,10 +80,9 @@ export async function openPostgres({
     };
     client.on('error', lost);
     try {
-      await client.query('BEGIN');
       // A stale writer endpoint can still serve successful reads. Discard its
       // socket so the next request can follow the updated writer route.
-      const mode = await client.query('SHOW transaction_read_only');
+      const [, mode] = await client.query('BEGIN ISOLATION LEVEL READ COMMITTED; SHOW transaction_read_only');
       if (mode.rows[0].transaction_read_only !== 'off') throw new Error('Writer required');
       const result = await fn(client);
       await client.query('COMMIT');
@@ -141,15 +140,21 @@ export async function openPostgres({
     if (!identifier(tenant)) throw new Problem(400, 'Invalid tenant');
     try {
       return await transaction(async (client) => {
-        if (read) await client.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY');
-        else {
-          await client.query('SET TRANSACTION ISOLATION LEVEL READ COMMITTED');
-          // Take the lock before reading any state. Waiters see the preceding commit.
-          await client.query('SELECT pg_advisory_xact_lock(1836020857, hashtext($1))', [tenant]);
-        }
-        const { rows } = await client.query(
-          'SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS ms',
-        );
+        // Materialize the lock before sampling the lease clock. Read tenant
+        // state only in subsequent statements with a fresh READ COMMITTED snapshot.
+        const { rows } = read
+          ? (
+              await client.query(
+                'SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY; SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS ms',
+              )
+            )[1]
+          : await client.query(
+              `WITH locked AS MATERIALIZED (
+                 SELECT pg_advisory_xact_lock(1836020857, hashtext($1))
+               )
+               SELECT floor(extract(epoch from clock_timestamp()) * 1000)::bigint AS ms FROM locked`,
+              [tenant],
+            );
         return fn(client, rows[0].ms);
       });
     } catch (error) {
