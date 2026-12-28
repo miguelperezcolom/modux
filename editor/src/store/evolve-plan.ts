@@ -14,7 +14,7 @@ export interface Ref { id: string; name: string }
 const contracts = new Set(['api', 'api-operation', 'proxy-api', 'gateway', 'gateway-operation',
   'integration-event', 'subscription', 'external-system', 'topic', 'broker']);
 const data = new Set(['database', 'model', 'model-field', 'external-table', 'read-model', 'projector',
-  'model-mapping', 'etl-flow', 'entity', 'value-object', 'code-table']);
+  'model-mapping', 'etl-flow', 'aggregate', 'entity', 'value-object', 'code-table']);
 const security = new Set(['identity-provider', 'mcp-gateway', 'ai-agent', 'rag']);
 const compare = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
 const byId = (a: { id: string }, b: { id: string }) => compare(a.id, b.id);
@@ -48,6 +48,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   const analyses = refs(model.functionalAnalyses?.filter(a =>
     a.useCaseIds.some(x => relevant.has(x)) || a.requirementIds.some(x => relevant.has(x))));
   const analysisIds = new Set(analyses.map(a => a.id));
+  for (const analysis of analysisIds) relevant.add(analysis);
   const designs = refs(model.hlas?.filter(h => h.analysisIds.some(x => analysisIds.has(x))));
   for (const h of designs) relevant.add(h.id);
   const cited = new Set<string>();
@@ -87,6 +88,19 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   for (const u of cases) for (const shape of [u.inputModelId, u.outputModelId]) {
     if (typeof shape === 'string') shapes.add(shape);
   }
+  for (const e of certain) {
+    if (e.kind === 'model-field' && catalog.get(e.id)?.ownerId) shapes.add(catalog.get(e.id)!.ownerId!);
+    if (e.kind === 'aggregate') {
+      const shape = store.get('aggregates', e.id)?.modelId;
+      if (typeof shape === 'string') shapes.add(shape);
+    }
+  }
+  // Iterating a Set visits new entries once, even with recursive references.
+  for (const shape of shapes) {
+    const item = store.get('models', shape);
+    for (const mixin of asList(item?.mixinModelIds)) shapes.add(mixin);
+    for (const field of nested(item?.fields)) if (typeof field.modelId === 'string') shapes.add(field.modelId);
+  }
   const sensitive = intent === 'sensitive' || includes(security)
     || cases.some(u => u.permissionId || u.approvalRoleId || u.publicAccess === true
       || asList(u.allowedRoles).length || asList(u.allowedScopes).length)
@@ -103,7 +117,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
 
   const reasons: Reason[] = ['intent'];
   const checks: Check[] = ['validate', 'generate'];
-  if (intent === 'presentation' || kinds.has('page') || kinds.has('ui')) checks.push('visual');
+  if (intent === 'presentation' || kinds.has('page') || kinds.has('ui-app')) checks.push('visual');
   if (intent !== 'presentation' || scenarios.length || level !== 'LOCAL') checks.push('scenarios');
   if (intent === 'rule' || kinds.has('aggregate') || kinds.has('invariant')) checks.push('invariants');
   if (external) { reasons.push('contract'); checks.push('contracts'); }
@@ -112,7 +126,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   if (scope) reasons.push('scope');
   if (uncertain) reasons.push('uncertain');
   if (scenarios.length) reasons.push('scenarios');
-  if (architecture || uncertain) checks.push('architecture');
+  if (architecture || speculative) checks.push('architecture');
   if (level !== 'LOCAL') checks.push('rollback', 'approval');
   if (decisions.length || designs.length || analyses.length) reasons.push('governance');
   if (level !== 'LOCAL' || reasons.includes('governance') || kinds.has('document')) checks.push('documentation');

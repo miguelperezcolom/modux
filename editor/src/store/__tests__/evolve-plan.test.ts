@@ -18,6 +18,20 @@ describe('evolution planning', () => {
     expect(s.changes()).toEqual({ written: [], deleted: [] });
   });
 
+  it('follows recursive model references and mixins for both requests and aggregate state', () => {
+    const s = ModelStore.from({
+      models: [{ id: 'root', fields: [{ id: 'contact', modelId: 'details' }] },
+        { id: 'details', mixinModelIds: ['shared'], fields: [{ id: 'parent', modelId: 'root' }] },
+        { id: 'shared', fields: [{ id: 'phone', piiClassification: 'PII' }] }],
+      useCases: [{ id: 'pay', inputModelId: 'root' }],
+      aggregates: [{ id: 'account', modelId: 'root' }],
+    });
+    for (const id of ['pay', 'account', 'contact']) {
+      expect(evolvePlan(s, id, 'rule').checks).toContain('permissions');
+    }
+    expect(evolvePlan(s, 'account', 'rule').checks).toContain('migration');
+  });
+
   it('escalates declared intent without claiming a deployed change', () => {
     const s = ModelStore.from({ useCases: [{ id: 'work' }] });
     expect(evolvePlan(s, 'work', 'data')).toMatchObject({ level: 'COORDINATED', reasons: ['intent', 'data'] });
