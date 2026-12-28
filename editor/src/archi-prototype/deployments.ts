@@ -14,7 +14,7 @@ export function status({ desired, versions }: Target) {
 }
 
 const text = (value: unknown): value is string => typeof value === 'string' && !!value && value.trim() === value;
-const instant = (s: string) => /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):\d\d(?::\d\d(?:\.\d{1,9})?)?(?:Z|[+-]\d\d:\d\d)$/.test(s)
+export const instant = (s: string) => /^\d{4}-\d\d-\d\dT(?:[01]\d|2[0-3]):\d\d(?::\d\d(?:\.\d{1,9})?)?(?:Z|[+-]\d\d:\d\d)$/.test(s)
   && Number.isFinite(Date.parse(s)) && new Date(s.slice(0, 10)).toISOString().startsWith(s.slice(0, 10));
 
 /** Keep exact environment labels. Never infer a stopped service from an absent observation. */
