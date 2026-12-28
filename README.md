@@ -71,7 +71,7 @@ The generated code follows **Hexagonal Architecture** (ports & adapters) with cl
 
 A **Project** contains one or more **Bounded Contexts** — each born with a main **Module**, the buildable unit — and one or more **Services** (microservices) that deploy those modules. Each bounded context contains:
 
-- **Aggregates** — DDD aggregate roots with fields, operations, invariants, and events
+- **Aggregates** — Sets of entities bound by business rules (invariants) that must always hold, with their operations and events
 - **Entities** — Domain entities belonging to an aggregate
 - **Value Objects** — Immutable typed wrappers (e.g. `BookingId`, `Email`)
 - **Domain Events** — Events emitted by aggregates

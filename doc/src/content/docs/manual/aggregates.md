@@ -1,9 +1,26 @@
 ---
 title: Aggregates
-description: Defining DDD aggregate roots in Modux
+description: A set of entities and the business rules they must always keep
 ---
 
-An **Aggregate** is the central DDD building block in Modux. It represents an aggregate root — a cluster of domain objects that are treated as a single unit for the purposes of data changes.
+An **aggregate** is a set of entities and value objects bound together by business rules that must
+always hold: its **invariants**. Preserving those invariants is what an aggregate is for.
+
+Everything else follows from that:
+
+- **What goes inside.** What a rule needs to be checked, and nothing more. If an order's total may not
+  exceed its limit, the order and its lines belong together; the customer's address does not.
+- **One way in.** Changes go through one entity, the **aggregate root**, so no change can skip the rules.
+- **All or nothing.** The aggregate is saved in one transaction. Either every invariant holds
+  afterwards, or nothing changes.
+- **Other aggregates, by id.** A rule that spans two aggregates is not guaranteed at every moment: it is
+  coordinated with events or a workflow. If it can never be broken, not even for an instant, the
+  boundary is in the wrong place.
+
+An aggregate can be a single entity. What it cannot do without is a rule to protect: **with no
+invariant, you probably want a plain [model](/getting-started/authoring-path/#2-models-first--then-escalate-only-when-needed)**,
+which can be stored and listed without one. Aggregates are for changing data; to read it, use
+[query services](/manual/projections/).
 
 ## Creating an aggregate
 
@@ -188,10 +205,8 @@ operations:
 
 ### Invariants
 
-Invariants are the business rules that must always hold for the aggregate — **its
-very reason to exist**: if there is no invariant to protect, the element probably
-wants to be a plain model, not an aggregate (that is what the `aggregate-invariants`
-lint finding asks). Each invariant has a name (the rule, stated for humans) and
+Invariants are the business rules that must always hold for the aggregate, and the reason it
+exists. An aggregate without any gets the `aggregate-invariants` lint finding. Each invariant has a name (the rule, stated for humans) and
 conditions — boolean expressions over the aggregate's fields that the generator
 turns into guard assertions.
 

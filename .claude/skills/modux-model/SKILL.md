@@ -115,7 +115,8 @@ The schema guards shape. These are the ones that break a model while still valid
    *context* lists it in `aggregateIds`. Adding `aggregates/agg-x.yaml` without adding `agg-x`
    to its context's `aggregateIds` produces an orphan the editor will not draw.
    The same holds for `useCaseIds`, `valueObjectIds` and `services.moduleIds`.
-3. **An aggregate needs its state model.** Aggregates carry `modelId` pointing at a `models/`
+3. **An aggregate exists to preserve its invariants.** It is a set of entities bound by business
+   rules that must always hold; with no rule to protect, use a plain model. Aggregates carry `modelId` pointing at a `models/`
    element. The convention is `model-{aggregate id without the `agg-` prefix}`.
 4. **Deletion has preconditions.** A bounded context with aggregates, or an aggregate with
    entities, cannot be deleted until those go first.
