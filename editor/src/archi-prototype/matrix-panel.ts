@@ -123,7 +123,7 @@ export class ModuxMatrix extends LitElement {
     const start = FIRST.find((pair) => pair.every((x) => types.includes(x))) ?? [types[0], types[1] ?? types[0]];
     const row = types.includes(this.row) ? this.row : start[0], column = types.includes(this.column) ? this.column : start[1];
     const close = html`<button @click=${() => this.tell('matrix-closed')}>${t('archi.changes.close')}</button>`;
-    if (!types.length) return html`<div class="box" @keydown=${(e: KeyboardEvent) => e.stopPropagation()} role="region" aria-label=${t('archi.matrix.title')}><header><h3>${t('archi.matrix.title')}</h3><span class="soft">${t('archi.matrix.empty')}</span>${close}</header></div>`;
+    if (!types.length) return html`<div class="box" role="region" aria-label=${t('archi.matrix.title')}><header><h3>${t('archi.matrix.title')}</h3><span class="soft">${t('archi.matrix.empty')}</span>${close}</header></div>`;
     const { rows, columns, marks, used } = this.current(row, column);
     let matchedRows = this.matching('rows', rows, marks);
     let matchedColumns = this.matching('columns', columns, used);
@@ -142,8 +142,9 @@ export class ModuxMatrix extends LitElement {
     }
     const vertical = this.windowFor('rows', matchedRows);
     const horizontal = this.windowFor('columns', matchedColumns);
+    const pageHasLink = !this.pairs || vertical.visible.some(r => horizontal.visible.some(c => marks.get(r.id)?.has(c.id)));
     const alone = { rows: rows.filter((r) => !marks.has(r.id)).length, columns: columns.filter((c) => !used.has(c.id)).length };
-    return html`<div class="box" @keydown=${(e: KeyboardEvent) => e.stopPropagation()} role="region" aria-label=${t('archi.matrix.title')}>
+    return html`<div class="box" role="region" aria-label=${t('archi.matrix.title')}>
       <header><h3>${t('archi.matrix.title')}</h3>
         ${this.pick(t('archi.matrix.rows'), row, types, (x) => { this.reset(); this.row = x; this.column = column; })} ×
         ${this.pick(t('archi.matrix.columns'), column, types, (x) => { this.reset(); this.column = x; this.row = row; })}
@@ -156,6 +157,8 @@ export class ModuxMatrix extends LitElement {
           this.filters = { rows: { ...initial(), query: rows.query }, columns: { ...initial(), query: columns.query } };
         }} />${t('archi.matrix.related')}</label>
       </div>
+      ${!pageHasLink && vertical.visible.length && horizontal.visible.length
+        ? html`<div role="status">${t('archi.matrix.otherPage')}</div>` : nothing}
       <div class="scroll"><table>
         <thead><tr><th></th>${horizontal.visible.map((c) => this.name(c, !used.has(c.id)))}</tr></thead>
         <tbody>${vertical.visible.map((r) => html`<tr>${this.name(r, !marks.has(r.id))}${horizontal.visible.map((c) => {

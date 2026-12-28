@@ -25,6 +25,15 @@ it('requirements against use cases, then use cases against events, and each mark
   await box.getByRole('button', { name: 'Paid once × PayOrder' }).click();
   await expect.poll(() => page.locator('archi-shell .row.child.sel').innerText()).toMatch(/Paid once/);
 
+  await page.evaluate(() => {
+    const shell = document.querySelector('modux-archi-ide')!.shadowRoot!.querySelector('archi-shell')!;
+    shell.dispatchEvent(new CustomEvent('modux-command', { detail: { command: {
+      kind: 'add-reference', type: 'requirements', id: 'receipt', field: 'resolvedByIds', value: 'list',
+    } } }));
+  });
+  await box.getByRole('button', { name: 'Receipt × ListOrders' }).waitFor();
+  expect(await box.locator('th.none').count()).toBe(0);
+  expect(await box.innerText()).toContain('Every row and every column has something');
   await box.getByLabel('Rows').selectOption('useCases');
   await box.getByLabel('Columns').selectOption('domainEvents');
   await box.getByRole('button', { name: 'PayOrder × OrderPaid' }).waitFor();
