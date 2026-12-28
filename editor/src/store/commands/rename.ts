@@ -32,6 +32,7 @@ const TOP_LEVEL: Record<string, TopLevel> = {
   'functional-analysis': { type: 'functionalAnalyses' },
   'hla': { type: 'hlas' },
   'workshop': { type: 'workshops' },
+  'story': { type: 'stories' },
   'system': { type: 'systems' },
   'cdc': { type: 'cdcs' },
   // a note IS its text: it has nothing else to be called

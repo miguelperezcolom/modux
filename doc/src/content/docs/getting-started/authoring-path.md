@@ -14,10 +14,10 @@ There is a natural order for defining an information system, and Modux is built 
 | Your situation | Start with |
 |---|---|
 | You know what you want to build | Step 1, directly |
-| One person knows how the work is done, and it is not you | Domain Storytelling: they tell a real case, you draw it sentence by sentence |
+| One person knows how the work is done, and it is not you | [Domain Storytelling](/manual/stories/): they tell a real case, you write it sentence by sentence |
 | Several people each know a part, or disagree | EventStorming: everybody puts what happens on a timeline |
 
-Modux has no canvas for either yet, so hold them wherever you like and bring the result to the model:
+A [story](/manual/stories/) is told in the editor and converted there. For EventStorming there is a [board of notes](/manual/workshops/), without a timeline yet; if you hold it elsewhere, paste its notes. This is what each thing becomes:
 
 | In the workshop | In Modux |
 |---|---|
@@ -26,7 +26,7 @@ Modux has no canvas for either yet, so hold them wherever you like and bring the
 | Policy ("whenever this happens…") | a reaction to an event: a [subscription](/manual/subscriptions/) or a flow |
 | Group of notes that belong together | a **bounded context** |
 | Hotspot, a doubt nobody could answer | a **decision** with status `PROPOSED`: `mvn modux:validate` keeps it in sight |
-| Sentence of a story | a step of a **use case**, with its actor |
+| Sentence of a story | a **use case**, allowed to its actor |
 
 Then let the workshop go. The model is what you keep up to date, and the editor's [EventStorming view](/manual/graphical-editor/#views) is drawn from it.
 

@@ -39,6 +39,7 @@ export default defineConfig({
 						{ label: 'Projects', slug: 'manual/projects' },
 						{ label: 'Event Modeling', slug: 'manual/event-modeling' },
 						{ label: 'Workshops', slug: 'manual/workshops' },
+						{ label: 'Domain stories', slug: 'manual/stories' },
 						{ label: 'Functional Analysis & Requirements', slug: 'manual/functional-analysis' },
 						{ label: 'Services', slug: 'manual/services' },
 						{ label: 'Portable Runtime Parity', slug: 'manual/portable-runtime-parity' },

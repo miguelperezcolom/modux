@@ -5815,7 +5815,7 @@
     },
     "SketchKind" : {
       "type" : "string",
-      "enum" : [ "EVENT", "COMMAND", "POLICY", "ACTOR", "AGGREGATE", "READ_MODEL", "EXTERNAL_SYSTEM", "HOTSPOT" ]
+      "enum" : [ "EVENT", "COMMAND", "POLICY", "ACTOR", "AGGREGATE", "READ_MODEL", "EXTERNAL_SYSTEM", "WORK_OBJECT", "HOTSPOT" ]
     },
     "SketchNoteEntity" : {
       "type" : "object",
@@ -5866,6 +5866,95 @@
         }
       },
       "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "StoryEntity" : {
+      "type" : "object",
+      "properties" : {
+        "boundedContextId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'boundedContext' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "description" : {
+          "type" : "string"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "name" : {
+          "type" : "string"
+        },
+        "notes" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/SketchNoteEntity"
+          }
+        },
+        "projectId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'project' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "sentences" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/StorySentenceEntity"
+          }
+        }
+      },
+      "required" : [ "id" ],
+      "additionalProperties" : false
+    },
+    "StorySentenceEntity" : {
+      "type" : "object",
+      "properties" : {
+        "activity" : {
+          "type" : "string"
+        },
+        "actorNoteId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'actorNote' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "elementId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'element' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "id" : {
+          "type" : "string",
+          "description" : "Unique id of this element in the model; other elements reference it via *Id fields. No spaces (kebab-case recommended).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "objectNoteId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'objectNote' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "then" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/StoryStepEntity"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "StoryStepEntity" : {
+      "type" : "object",
+      "properties" : {
+        "activity" : {
+          "type" : "string"
+        },
+        "noteId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'note' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
       "additionalProperties" : false
     },
     "SubdomainType" : {
@@ -7614,6 +7703,13 @@
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/SolutionEntity"
+      }
+    },
+    "stories" : {
+      "description" : "Domain stories: notes (who and what) and sentences in the order they are told, sketches until elementId says which element each became. Generates no code.",
+      "type" : "array",
+      "items" : {
+        "$ref" : "#/$defs/StoryEntity"
       }
     },
     "subscriptions" : {

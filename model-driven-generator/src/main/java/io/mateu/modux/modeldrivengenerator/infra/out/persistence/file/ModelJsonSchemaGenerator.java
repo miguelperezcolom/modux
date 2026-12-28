@@ -187,6 +187,7 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("requirements", "What the system has to do (FUNCTIONAL) or how well (NON_FUNCTIONAL), and what resolves it (resolvedByIds). Generates no code."),
             java.util.Map.entry("systems", "Our systems seen from outside, and their parts (parentSystemId): the outer levels of C4. Generates no code."),
             java.util.Map.entry("workshops", "EventStorming workshops: notes in the order things happen, sketches until elementId says which element each became. Generates no code."),
+            java.util.Map.entry("stories", "Domain stories: notes (who and what) and sentences in the order they are told, sketches until elementId says which element each became. Generates no code."),
             java.util.Map.entry("hlas", "High-level designs: how the analyses in analysisIds are answered, told over views (view: the file of each one, from the project folder) with the decisions behind it. Documentation only: mvn modux:hla writes docs/hla/."),
             java.util.Map.entry("functionalAnalyses", "Functional analyses: an objective, its requirements and its use cases. modux:af writes their documents, with what resolves each requirement."));
 

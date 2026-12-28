@@ -47,7 +47,7 @@ export function projectedTypes(): string[] {
   return [
     'projects', 'services', 'modules', 'boundedContexts', 'aggregates', 'entities',
     'valueObjects', 'useCases', 'domainEvents', 'applicationEvents', 'integrationEvents', 'domainServices',
-    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'hlas', 'workshops', 'decisions', 'roles', 'externalSystems', 'systems', 'cdcs',
+    'readModels', 'models', 'contextMapRelations', 'archimateRelations', 'archimateElements', 'requirements', 'functionalAnalyses', 'hlas', 'workshops', 'stories', 'decisions', 'roles', 'externalSystems', 'systems', 'cdcs',
     'notes', 'areas', 'urls', 'views', 'apis', 'proxyApis', 'queryServices', 'projections',
     'scheduledTriggers', 'flows', 'looseElements', 'contentTypes', 'contentStores', 'domains', 'uiShells', 'codeTables', 'featureSwitches',
     ...UI_PROJECTED_TYPES,
@@ -183,6 +183,7 @@ export function project(store: ModelStore): ModuxModel {
       requirementIds: asList(a.requirementIds), useCaseIds: asList(a.useCaseIds),
     })),
     decisions: store.all('decisions').map((d) => ({ id: d.id, name: name(d) })),
+    stories: store.all('stories').map((s) => ({ id: s.id, name: name(s) })),
     workshops: store.all('workshops').map((w) => ({ id: w.id, name: name(w) })),
     hlas: store.all('hlas').map((h) => ({
       id: h.id, name: name(h), summary: str(h.summary), reviewProfiles: asList(h.reviewProfiles),

@@ -1,6 +1,6 @@
 # Bocetos: de la nota al elemento
 
-> **Estado: aprobada el 2026-12-26**, con las tres propuestas del final. Hecha la PR 1 de 3. Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
+> **Estado: aprobada el 2026-12-26**, con las tres propuestas del final. Hechas las PR 1 y 2 de 3. Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
 > (Domain Storytelling) y la 8 (taller de EventStorming).
 
 ## Qué debe poder hacerse
@@ -84,7 +84,14 @@ que está escrito: la frase de una historia dice quién y qué; una línea dibuj
    convertirlas. Las historias llegan con su lienzo, en la pieza 7.
    **La prueba, medida en el navegador:** una nota, dos gestos, los mismos que dibujar; una lista de cinco, los
    mismos dos. Convertir también la dibuja en la vista abierta: sin eso habría que arrastrarla, y costaría más.
-2. **Pieza 7, Storytelling:** el lienzo de la historia, reproducirla paso a paso e importar de Egon.
+2. **Hecha: pieza 7, Storytelling:** la historia frase a frase, su dibujo, reproducirla paso a paso e importar de Egon.
+   Tres cosas cambian respecto a lo escrito arriba:
+   - **Una frase puede seguir** (`then`: «para el», socio). Las historias reales son cadenas, y con solo actor, actividad y
+     objeto se perdía a quién.
+   - **El dibujo se calcula**, no se coloca a mano, así que no hay posiciones que guardar ni fichero de vista. A cambio,
+     una historia todavía no se puede poner en un HLA.
+   - **Lo que hace otro sistema no se convierte**, y enlazar con un caso de uso que ya existía no cambia quién puede usarlo:
+     se avisa y se decide.
 3. **Pieza 8, EventStorming:** la línea de tiempo, los colores y los hotspots.
 
 Y después, **el ensayo**: de un documento al sistema desplegado, todo desde el editor.

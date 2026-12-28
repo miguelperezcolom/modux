@@ -48,7 +48,7 @@ From the repository root run `python3 sample/portable/inventory.py`. CI compares
 
 | Workstream | Model collections | Required test |
 | --- | --- | --- |
-| Requirements and design | requirements functionalAnalyses hlas workshops solutions systems notes areas decisions | Trace a requirement through the design to a passing and then deliberately failing scenario. Verify exports, search, stable links and revision history. |
+| Requirements and design | requirements functionalAnalyses hlas workshops stories solutions systems notes areas decisions | Trace a requirement through the design to a passing and then deliberately failing scenario. Verify exports, search, stable links and revision history. |
 | Architecture and editor | projects boundedContexts contextMapRelations externalSystems archimateElements archimateRelations views diagrams interactions | Round-trip YAML, split files and JDBC through all editing surfaces. Compare IDs, links, visual layout and semantics. Test imports, large views, undo and concurrent changes. |
 | Packaging | services modules | Reassign a module, regenerate one service and switch runtime twice. Keep omitted services untouched on partial runs. Reject incompatible assignments before file writes. |
 | Domain and persistence | aggregates entities valueObjects domainServices invariants businessRules enums | Test CRUD, references, lifecycle guards, unique keys, collections, optimistic locking, soft deletion and transactions. Treat relational, document, memory and event-sourced persistence as different contracts. |

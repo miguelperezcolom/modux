@@ -2,8 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 6 ◆, los bocetos en el modelo. Su nota, [sketches.md](sketches.md), está aprobada y
-> la PR 1 de 3 (talleres y **Convertir**), hecha. Sigue la pieza 7, Storytelling.
+> **Siguiente paso:** pieza 8, el taller de EventStorming con su línea de tiempo: la PR 3 de 3 de
+> [sketches.md](sketches.md). Después, el ensayo de punta a punta (8b).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -63,10 +63,11 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 5b. **Los pasos *Custom* dicen lo que hacen** (añadida por Miguel el 2026-12-26): qué publican, cambian y
   leen, y `modux:validate` lo compara con el código (`custom-code-differs`). Salió de la pieza 5: lo que solo
   estaba en el `intent` no existía para el modelo. Fuera: las llamadas a otros casos de uso y a otros sistemas.
-- [ ] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes. Prueba que
+- [x] 6. ◆ **Bocetos en el modelo**: la base común de las dos siguientes. Prueba que
   tiene que pasar su nota de diseño: convertir una nota en un elemento real no cuesta más que
   dibujarlo directamente. Si cuesta más, nadie usará los talleres.
-- [ ] 7. **Domain Storytelling**, con reproducción e importación de Egon (`.egn`).
+- [x] 7. **Domain Storytelling**, con reproducción e importación de Egon (`.egn`). El dibujo se calcula. Fuera: poner una
+  historia en un HLA y exportar a Egon.
 - [ ] 8. **Taller de EventStorming** editable, con hotspots.
 - [ ] 8b. **Ensayo de punta a punta, todo desde el editor** (lo pidió Miguel el 2026-12-26): de un documento
   o unas specs a un AF, una historia y un taller; de ahí al modelo con C4, hasta un sistema definido del
