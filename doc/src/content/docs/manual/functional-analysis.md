@@ -204,6 +204,6 @@ These original, partial outlines take inspiration from
 [42010](https://www.iso.org/standard/74393.html),
 [12207](https://www.iso.org/standard/90219.html),
 [15289](https://www.iso.org/standard/74909.html) and
-[ISO/IEC 25010](https://www.iso.org/standard/25010).
+[ISO/IEC 25010](https://www.iso.org/standard/78176.html).
 They are review aids. They do not reproduce the standards, implement all clauses,
 evaluate conformance or approve a release.

@@ -48,7 +48,7 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
         field(t("Revisión y responsable", "Revision and owner"), design.revision());
         field(t("Resumen", "Summary"), design.summary());
         field(t("Interesados e inquietudes", "Stakeholders and concerns"), design.stakeholders());
-        if (profile != ReviewProfile.ISO_29148) field(t("Principios y restricciones", "Principles and constraints"), design.constraints());
+        field(t("Principios y restricciones", "Principles and constraints"), design.constraints());
         analyses(profile);
         switch (profile) {
             case TOGAF -> {
@@ -105,7 +105,7 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
                 continue;
             }
             field(a.name(), a.objective());
-            if (a.outOfScope() != null) field(t("Fuera de alcance", "Out of scope"), a.outOfScope());
+            if (detailed || a.outOfScope() != null) field(t("Fuera de alcance", "Out of scope"), a.outOfScope());
             if (detailed) {
                 field(t("Origen", "Source"), a.source());
                 field(t("Casos de uso", "Use cases"), names(a.useCaseIds()));
@@ -116,7 +116,7 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
                 if (r == null) { field(rid, null); continue; }
                 out.append("<article>");
                 tag("h3", Objects.requireNonNullElse(r.code(), rid) + " · " + r.name());
-                var resolvers = names(trace.resolvers(rid).stream().filter(scope::shows).toList());
+                var resolvers = names(trace.resolvers(rid).stream().filter(scope::shows).sorted().toList());
                 tag("p", (r.nonFunctional() ? t("Calidad", "Quality") : t("Funcional", "Functional"))
                         + " · " + trace.label(trace.state(r)) + " · " + t("En el diseño", "In this design") + " → "
                         + (resolvers.isBlank() ? t("Sin referencia en estas vistas", "No reference in these views") : resolvers));
@@ -133,7 +133,7 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
     }
 
     private String names(java.util.Collection<String> ids) {
-        return ids.stream().map(id -> Objects.requireNonNullElse(trace.plainName(id), id))
+        return ids.stream().map(id -> Objects.requireNonNullElse(trace.plainName(id), id)).sorted()
                 .collect(Collectors.joining(", "));
     }
 

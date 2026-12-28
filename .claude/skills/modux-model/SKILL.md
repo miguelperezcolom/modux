@@ -79,6 +79,10 @@ own words, `criterion` with its figures. When reading a newer version, match by 
 - `hlas/{id}.yaml` tells the design over views (`summary`, `analysisIds`, `views: [{view, comment}]`, `decisionIds`):
   `view` is the file of a view that exists (`views/x.modux-view.yaml`), not its `viewId`. `mvn modux:hla` writes `docs/hla/`,
   with the image of each view the editor saved (`x.modux-view.svg`): never write or edit that file by hand.
+  Optional `reviewProfiles` selects printable HTML reviews per HLA (default `[TOGAF]`, also `ISO_42010`, `ISO_21502`,
+  `ISO_29148`, `ARC42`, `LIFECYCLE`). Capture known facts only in `revision`, `stakeholders`, `constraints`, `baseline`,
+  `target`, `gaps`, `roadmap`, `risks`, `governance`, `runtimeNotes`, `acceptance`, `maintenance` and `retirement`.
+  Leave unknowns blank. These are tailored review aids. Never infer approval or standards compliance from a rendered file.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 
 ### Describing what modux does not build

@@ -159,11 +159,37 @@ class HlaOverViewsTest {
         assertThat(html).contains("Pay &lt;now&gt; &amp; go", "Baseline", "Counter", "Target", "Web",
                         "To be documented", "Missing or stale image", "size:A4", "Answer first")
                 .doesNotContain("Pay <now>", "Unrelated", "ReserveStock", "Archive receipts");
-        assertThat(Files.readString(files.get(1))).contains("500 ms", "Quality", "RF-09", "Unresolved");
+        assertThat(Files.readString(files.get(1))).contains("500 ms", "Quality", "RF-09", "Unresolved",
+                "Out of scope", "Principles and constraints");
         assertThat(Files.readString(files.get(3))).contains("ISO 21502", "Delivery plan");
         assertThat(Files.readString(files.get(4))).contains("42010", "Viewpoint and concern").doesNotContain("Delivery plan");
         assertThat(Files.readString(files.get(5))).contains("arc42", "Runtime and recovery");
         assertThat(Files.readString(files.get(6))).contains("12207", "Archive receipts", "500 ms");
-        assertThat(Files.readString(hla.writeEach(folder, Map.of()).get(2))).isEqualTo(html);
+        var first = new java.util.ArrayList<String>();
+        for (var file : files) first.add(Files.readString(file));
+        var again = hla.writeEach(folder, Map.of());
+        assertThat(again).isEqualTo(files);
+        for (int i = 0; i < again.size(); i++) assertThat(Files.readString(again.get(i))).isEqualTo(first.get(i));
+    }
+
+    @Test
+    void thePrintableReviewOnlyEmbedsProjectImagesWithinTheSizeLimit() throws Exception {
+        load("");
+        var image = tmp.resolve("views/pay.modux-view.svg");
+        var review = tmp.resolve("docs/hla/payment-with-a-gateway.togaf.html");
+        var svg = "<svg xmlns=\"http://www.w3.org/2000/svg\" data-shows='{\"uc-pay\":\"PayOrder\",\"order\":\"Order\"}'/>";
+        Files.writeString(image, svg + " ".repeat(8_388_608));
+        document(Map.of());
+        assertThat(Files.readString(review)).contains("Missing or stale image").doesNotContain("data:image/svg");
+        Files.delete(image);
+        var outside = Files.createTempFile("other-project", ".svg");
+        try {
+            Files.writeString(outside, svg);
+            Files.createSymbolicLink(image, outside);
+            document(Map.of());
+            assertThat(Files.readString(review)).contains("Missing or stale image").doesNotContain("data:image/svg");
+        } finally {
+            Files.deleteIfExists(outside);
+        }
     }
 }
