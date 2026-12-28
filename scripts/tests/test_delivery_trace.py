@@ -117,6 +117,13 @@ class DeliveryTest(unittest.TestCase):
             report = root / "delivery-trace.json"
             original = report.read_bytes()
             self.assertEqual(json.loads(original)["entries"][0]["status"], "MIXED")
+            staged = archive / "release.json.tmp"
+            (archive / "release.json").rename(staged)
+            interrupted = subprocess.run(cmd[:-2], capture_output=True)
+            self.assertNotEqual(interrupted.returncode, 0)
+            self.assertIn(b"Interrupted release archive", interrupted.stderr)
+            self.assertEqual(report.read_bytes(), original)
+            staged.unlink()
             (archive / "release.json").write_text('{"release":"bad","release":"bad"}')
             self.assertNotEqual(subprocess.run(cmd, capture_output=True).returncode, 0)
             self.assertEqual(report.read_bytes(), original)

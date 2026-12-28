@@ -199,6 +199,7 @@ def main():
         for directory in sorted((root / "released").iterdir()):
             if not directory.is_dir():
                 continue
+            require(not (directory / "release.json.tmp").exists(), "Interrupted release archive")
             try:
                 doc = read(directory / "release.json")
             except FileNotFoundError:
