@@ -179,7 +179,6 @@ def age(seconds):
 
 
 def verify(root, release, revision, environment, targets, rows, now, max_age, allow_inactive):
-    check_unique(root, release, targets)
     report = read(root / "delivery-trace.json")
     snapshot = read(root / "deployments.json")
     fields(report, "schema generatedAt maxAgeSeconds entries")
@@ -242,6 +241,7 @@ def main():
         targets = {k: v for k, v in released.items() if k[1] == args.environment}
         require(targets, "No targets for this environment")
         rows = preflight(read(args.changes / "itil.json"), args.release, revision, targets, args.environment, now)
+        check_unique(args.changes, args.release, targets)
         if args.phase == "verify":
             verify(args.changes, args.release, revision, args.environment, targets, rows, now,
                    86400 if args.max_age_seconds is None else args.max_age_seconds, args.allow_inactive)

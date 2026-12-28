@@ -4,7 +4,7 @@ This ITIL-inspired profile implements one local policy. It makes no certificatio
 
 ## Keep the evidence with the model
 
-Use Python 3.10+ and the standard library. Pass the directory that holds the change records, for example `modux/changes`. Preflight reads two files.
+Use Python 3.10+ and the standard library. Pass the directory that holds the change records, for example `modux/changes`. Preflight reads the two files below and checks other archived bindings for version reuse. A collision stops the check before deployment.
 
 - `released/r1/release.json` contains the archived `modux.release/v1` bindings for the release.
 - `itil.json` contains the operational evidence. One entry covers one record for one release, revision, service and environment. Several keys accepted in that record share its decision. If the record applies to a second service, add a second entry for that service. The same ticket ID can appear on both.

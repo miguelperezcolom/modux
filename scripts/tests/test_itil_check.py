@@ -130,7 +130,20 @@ class PolicyTest(unittest.TestCase):
         self.check(error="Ambiguous trace")
         self.report["entries"].pop()
         self.write("released/r0/release.json", dict(self.release, release="r0"))
+        self.check("preflight", "Ambiguous archived")
         self.check(error="Ambiguous archived")
+
+    @unittest.skipUnless((SCRIPT.parent / "delivery-trace.py").is_file(), "needs the delivery collector")
+    def test_delivery_collector_contract(self):
+        from datetime import datetime, timezone
+        collector = runpy.run_path(str(SCRIPT.parent / "delivery-trace.py"))
+        generated = datetime(2026, 12, 1, 10, 0, 30, tzinfo=timezone.utc)
+        self.report = collector["trace"](self.snapshot, [self.release], generated, 60)
+        self.check()
+        self.obs["versions"] = ["2.0"]
+        self.report = collector["trace"](self.snapshot, [self.release], generated, 60)
+        self.assertEqual(self.report["entries"][0]["status"], "DRIFT")
+        self.check(error="ITIL check failed")
 
     def test_report_and_snapshot_disagreements(self):
         for field, value in (("versions", []), ("versions", ["1.4", "1.3"]), ("source", "elsewhere"),
