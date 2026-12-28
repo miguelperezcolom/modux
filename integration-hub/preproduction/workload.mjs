@@ -1,6 +1,9 @@
+import { measuredSender, mixSeconds, sustained } from './sustained.mjs';
 import { randomUUID } from 'node:crypto';
 import assert from 'node:assert/strict';
 import { setTimeout as wait } from 'node:timers/promises';
+const seconds = mixSeconds(process.env.HUB_LAB_MIX_SECONDS);
+
 export async function exercise({ operator, approver, machine, replace, promote, verify }) {
   const events = new Map();
   async function human(page, path, body, status = 200, key = randomUUID()) {
@@ -45,6 +48,7 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     [4, 12, 600 * scale],
     [4, 24, 1600 * scale],
   ]) {
+    const { submit, stats, check } = measuredSender(machine);
     const samples = [];
     let next = 0;
     const start = performance.now();
@@ -54,7 +58,8 @@ export async function exercise({ operator, approver, machine, replace, promote, 
           const i = next++ % tenants,
             e = event(),
             sent = performance.now();
-          assert.equal((await post(i, e)).duplicate, false);
+          await submit(i, e);
+          events.set(e.id, 'lab' + i);
           samples.push(performance.now() - sent);
         }
       }),
@@ -68,17 +73,25 @@ export async function exercise({ operator, approver, machine, replace, promote, 
         concurrency,
         count,
         perSecond,
+        ...stats,
         p50: pct(0.5),
         p95: pct(0.95),
         p99: pct(0.99),
       }),
     );
     assert.equal(samples.length, count);
+    check(count);
     const view = await human(operator, 'state');
     assert.ok(view.messages.length > 0);
     assert.ok(view.messages.every((m) => events.get(m.id) === 'lab0'));
     assert.equal(view.integrations[0].volume, [...events.values()].filter((t) => t === 'lab0').length);
   }
+  const expected = await sustained({
+    machine,
+    event,
+    events,
+    seconds,
+  });
   const input = { type: 'pause', resourceId: 'erp' },
     key = randomUUID();
   const proposal = await human(operator, 'actions', input, 202, key);
@@ -144,6 +157,6 @@ export async function exercise({ operator, approver, machine, replace, promote, 
     assert.equal((await human(approver, 'state')).integrations[0].paused, true);
   }
   if (failure) throw failure;
-  await verify(events);
-  console.log(JSON.stringify({ verifiedEvents: events.size, missing: 0, duplicates: 0, actions: 1 }));
+  await verify(events, expected);
+  console.log(JSON.stringify({ verifiedMessages: events.size, missing: 0, duplicates: 0, actions: 1 }));
 }

@@ -32,5 +32,7 @@ jobs:
           npm ci --prefix integration-hub/identity --ignore-scripts --no-audit --no-fund
           npm ci --prefix editor --ignore-scripts --no-audit --no-fund
           npm ci --prefix integration-hub/postgres --ignore-scripts --no-audit --no-fund
+      - name: Check retry accounting and limits
+        run: node --test integration-hub/sustained.test.mjs
       - name: Run Keycloak MFA, concurrent traffic and physical recovery
         run: sh integration-hub/preproduction/start.sh

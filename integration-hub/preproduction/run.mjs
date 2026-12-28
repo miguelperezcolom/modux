@@ -84,7 +84,7 @@ async function edge(port) {
       );
       target.on('error', () => {
         if (res.headersSent) return res.destroy();
-        res.writeHead(503);
+        res.writeHead(503, { 'x-lab-proxy-error': '1' });
         res.end();
       });
       req.pipe(target);
@@ -239,7 +239,7 @@ async function run() {
       });
       if (r.status === 503) {
         await r.text();
-        throw Error('unavailable');
+        throw Object.assign(Error('unavailable'), { proxy: r.headers.has('x-lab-proxy-error') });
       }
       assert.equal(r.status, 200);
       return r.json();
@@ -280,16 +280,54 @@ async function run() {
         ).every(Boolean),
       );
     },
-    async verify(events) {
+    async verify(events, expected) {
       const db = new Client({ port: writer });
       await db.connect();
       try {
-        const result = await db.query('SELECT id,tenant FROM events');
-        assert.equal(result.rows.length, events.size);
+        const result = await db.query("SELECT id,tenant,attempt,data->>'status' AS status FROM events");
+        const seen = new Set(),
+          pending = new Map(expected);
+        const mixedIds = new Set([...expected.keys()].map((k) => k.split(':')[0]));
         for (const row of result.rows) {
           assert.equal(events.get(row.id), row.tenant);
+          seen.add(row.id);
+          if (mixedIds.has(row.id)) {
+            const key = row.id + ':' + row.attempt;
+            assert.equal(row.status, pending.get(key));
+            assert.ok(pending.delete(key));
+          } else {
+            assert.equal(row.attempt, 1);
+            assert.equal(row.status, 'delivered');
+          }
         }
-        assert.equal(new Set(result.rows.map((row) => row.id)).size, events.size);
+        assert.equal(pending.size, 0);
+        assert.equal(seen.size, events.size);
+        assert.equal(result.rowCount, events.size - mixedIds.size + expected.size);
+        assert.equal(
+          (
+            await db.query(
+              "SELECT count(*)::int AS n FROM latest WHERE status IS DISTINCT FROM 'delivered' OR errorcode IS DISTINCT FROM ''",
+            )
+          ).rows[0].n,
+          0,
+        );
+        assert.equal(
+          (
+            await db.query(
+              "SELECT count(*)::int AS n FROM incidents WHERE status IS DISTINCT FROM 'resolved'",
+            )
+          ).rows[0].n,
+          0,
+        );
+        const resolvedTimeouts = (
+          await db.query(
+            "SELECT count(*)::int AS n FROM incidents WHERE tenant='lab0' AND integrationid='erp' AND errorcode='TIMEOUT' AND status='resolved'",
+          )
+        ).rows[0].n;
+        assert.ok(resolvedTimeouts > 0);
+        console.log(
+          JSON.stringify({ verifiedAttempts: result.rowCount, resolvedTimeouts, outstandingFaults: 0 }),
+        );
         assert.equal((await db.query('SELECT * FROM actions')).rowCount, 1);
         assert.deepEqual(
           (await db.query('SELECT status FROM audit ORDER BY seq')).rows.map((r) => r.status),
