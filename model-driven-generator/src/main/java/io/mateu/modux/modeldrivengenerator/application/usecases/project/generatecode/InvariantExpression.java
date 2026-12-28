@@ -197,7 +197,7 @@ public final class InvariantExpression {
             if (t.equals("(")) {
                 var inner = or();
                 if (!accept(")")) throw new IllegalArgumentException("missing )");
-                return new Term("(" + inner.code() + ")", inner.type(), false, null);
+                return new Term("(" + ("bool".equals(inner.type()) ? bool(inner) : inner).code() + ")", inner.type(), false, null);
             }
             if (t.startsWith("'")) return new Term(null, "text", true, t.substring(1));
             if (t.equalsIgnoreCase("null")) return new Term("null", "null", true, t);
@@ -237,7 +237,8 @@ public final class InvariantExpression {
         }
 
         Term bool(Term t) {
-            if ("bool".equals(t.type()) && t.code() != null && !t.code().startsWith("this.")) return t;
+            // a field, or what an operation receives, may be empty: that is not a yes
+            if ("bool".equals(t.type()) && t.code() != null && !t.code().matches("this\\.\\w+|\\w+(\\.\\w+\\(\\))+")) return t;
             if ("bool".equals(t.type())) return new Term("Boolean.TRUE.equals(" + t.code() + ")", "bool", false, null);
             throw new IllegalArgumentException("not a condition");
         }

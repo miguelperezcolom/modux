@@ -137,6 +137,10 @@ public class ModelLintService {
         // flows and the sugar into the store and takes them out again
         try {
             findings.addAll(FieldSourceRules.check(generator.getObject().fieldGaps()));
+            generator.getObject().unreadableGuards().forEach(g -> findings.add(new LintFinding("transition-guard", LintSeverity.ERROR,
+                    "AggregateEntity", g.aggregateId(), g.aggregateName(), "The guard '" + g.guard() + "' of transition '" + g.transitionId()
+                            + "' cannot be read: the transition would always be taken. It compares fields of the aggregate, or what the operation"
+                            + " receives (input.<field>).")));
         } catch (RuntimeException e) {
             log.debug("The origin of the fields is not checked: the model cannot be resolved ({})", e.toString());
         }

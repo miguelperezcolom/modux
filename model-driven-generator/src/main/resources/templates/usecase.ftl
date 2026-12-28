@@ -192,9 +192,9 @@ public class ${usecase.className}UseCase {
 </#if>
 <#elseif step.type == "ReadAggregate" && step.aggregate??>
         var ${step.at?uncap_first} = ${step.aggregate.name?uncap_first}Repository
-                .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(command.${step.idField}()))))
+                .findById(new ${step.aggregate.name}Id(Long.valueOf(String.valueOf(${step.idExpr!("command." + (step.idField!"") + "()")}))))
                 .orElseThrow(() -> ${project.packageName}.application.BusinessRuleException.notFound(
-                        "${jstr(step.aggregate.name)} " + command.${step.idField}() + "<#if uiEs> no existe<#else> does not exist</#if>"));
+                        "${jstr(step.aggregate.name)} " + ${step.idExpr!("command." + (step.idField!"") + "()")} + "<#if uiEs> no existe<#else> does not exist</#if>"));
 <#if step.notThe??>
         // two of a kind have to be two (each is saved whole: the second save would undo the first)
         if (java.util.Objects.equals(${step.notThe.at}.getId(), ${step.at?uncap_first}.getId())) {
