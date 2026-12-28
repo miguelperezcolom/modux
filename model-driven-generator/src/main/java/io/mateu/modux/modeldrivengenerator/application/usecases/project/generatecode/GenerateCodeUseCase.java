@@ -7801,6 +7801,13 @@ public class GenerateCodeUseCase {
                         .map(q -> asks(q.permissionId(), isScoped(aggregate))).orElse(asks(null, false));
     }
 
+    /** What seeing a field asks for, besides reading its row. */
+    private java.util.Optional<String> permissionToSee(AggregateEntity aggregate, ModelFieldEntity field) {
+        if (!localPermissions() || aggregate.permissions() == null || aggregate.permissions().fieldPermissions() == null) return java.util.Optional.empty();
+        return aggregate.permissions().fieldPermissions().stream().filter(p -> field.id() != null && field.id().equals(p.fieldId()))
+                .map(p -> p.permissionId() == null ? "" : p.permissionId()).findFirst();
+    }
+
     private List<String> permissionOfQuery(String queryServiceId) {
         var aggregate = queryServiceId != null && queryServiceId.startsWith("qs-crud-")
                 ? repository.findById(queryServiceId.substring("qs-crud-".length()), AggregateEntity.class) : java.util.Optional.<AggregateEntity>empty();
@@ -11131,6 +11138,10 @@ public class GenerateCodeUseCase {
                             // and the generic update keeps what is stored
                             fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut() || f.numbered());
                             fieldMap.put("label", f.label());
+                            permissionToSee(aggregate, f).ifPresent(id -> {
+                                fieldMap.put("seenWith", asks(id, isScoped(aggregate)));
+                                fieldMap.put("seenKey", scopeKeys(asks(id, isScoped(aggregate))).getFirst());
+                            });
                             fieldMap.put("priority", f.priority());
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
                             // how Mateu shows it (richText, html, markdown, textarea…)

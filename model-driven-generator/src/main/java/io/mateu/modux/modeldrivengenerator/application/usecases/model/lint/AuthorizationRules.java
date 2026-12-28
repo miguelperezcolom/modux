@@ -1,8 +1,11 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.aggregate.scaffold.CrudUseCases;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.permissions.PermissionLock;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.permissions.PermissionModel;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.aggregate.vo.AggregatePersistenceType;
+import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 
 import java.net.URI;
@@ -43,6 +46,10 @@ public final class AuthorizationRules {
             }
         }
         if (local.isEmpty()) {
+            for (var a : all(elements, AggregateEntity.class)) {
+                if (!guarded(a).isEmpty()) findings.add(finding("field-permission", LintSeverity.ERROR, a,
+                        "Fields that ask for a permission need locally managed permissions (LOCAL_PERMISSIONS): without them everybody would see them."));
+            }
             if (!permissions.byContext().isEmpty()) {
                 all(elements, ProjectEntity.class).stream().findFirst().ifPresent(p -> findings.add(finding("permissions-unused", LintSeverity.WARNING, p,
                         "The model declares permissions and the project goes by the identity provider's roles: nothing asks for them."
@@ -55,6 +62,7 @@ public final class AuthorizationRules {
             lock(project, permissions, modelDir, findings);
         }
         policies(elements, permissions, findings);
+        fields(elements, permissions, findings);
         unsupported(local.getFirst(), elements, findings);
         return findings;
     }
@@ -207,6 +215,43 @@ public final class AuthorizationRules {
                         "Its screens ask for no permission to " + String.join(", ", missing) + ": nobody can. Choose them (permissions), if somebody should."));
             }
         }
+    }
+
+    /**
+     * The fields only some may see. The value is taken away where the rows are read, so what shows them some
+     * other way (a history, a read model, a search) is refused, and so is what somebody types: saving a form
+     * that does not show it would leave it empty.
+     */
+    private static void fields(Collection<?> elements, PermissionModel permissions, List<LintFinding> findings) {
+        for (var a : all(elements, AggregateEntity.class)) {
+            if (guarded(a).isEmpty()) continue;
+            var model = all(elements, ModelEntity.class).stream().filter(m -> m.id().equals(a.modelId())).findFirst();
+            var seen = new HashSet<String>();
+            for (var p : guarded(a)) {
+                var field = model.stream().filter(m -> m.fields() != null).flatMap(m -> m.fields().stream()).filter(f -> f.id() != null && f.id().equals(p.fieldId())).findFirst();
+                var problem = field.isEmpty() ? "it has no field " + p.fieldId()
+                        : !seen.add(p.fieldId()) ? field.get().name() + " asks for two permissions"
+                        : permissions.key(p.permissionId()).isEmpty() ? field.get().name() + " asks for a permission no context declares (" + p.permissionId() + ")"
+                        : !Boolean.TRUE.equals(field.get().readOnly()) && !field.get().workedOut() && !field.get().numbered()
+                                ? field.get().name() + " is typed in the form, and saving it without seeing it would empty it: only a field nobody types (computed, readOnly)"
+                        : !field.get().basicType() || GenerateCodeUseCase.isText(field.get()) || field.get().type() == FieldDataType.file || field.get().type() == FieldDataType.array
+                                ? field.get().name() + " is found by searching and may name the row: only amounts, numbers, dates and yes/no"
+                        : null;
+                if (problem != null) findings.add(finding("field-permission", LintSeverity.ERROR, a, "Its field permissions: " + problem + "."));
+            }
+            if (a.audited() || a.eventSourcingEnabled() || a.persistenceType() == AggregatePersistenceType.EVENT_SOURCED) {
+                findings.add(finding("field-permission", LintSeverity.ERROR, a, "Its history keeps the whole row and would show the fields that ask for a permission."));
+            }
+            for (var rm : all(elements, ReadModelEntity.class)) {
+                if (a.id().equals(rm.aggregateId()) || a.modelId() != null && a.modelId().equals(rm.modelId())) {
+                    findings.add(finding("field-permission", LintSeverity.ERROR, rm, "It shows the rows of " + a.name() + " without the permissions its fields ask for."));
+                }
+            }
+        }
+    }
+
+    private static List<FieldPermissionEntity> guarded(AggregateEntity a) {
+        return a.permissions() == null || a.permissions().fieldPermissions() == null ? List.of() : a.permissions().fieldPermissions();
     }
 
     /** The ways in that do not cross the gateway that checks permissions: not generated yet. */

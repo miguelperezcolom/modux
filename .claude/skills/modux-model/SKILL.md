@@ -153,6 +153,8 @@ The schema guards shape. These are the ones that break a model while still valid
    context declares its `permissionCatalog` (concrete actions, `orders.cancel`, never a role); a use
    case names one with `permissionId`, an aggregate's screens with `permissions`, a query service
    with `permissionId`; the kind of scope is `scope.grantType`. `allowedRoles` does nothing there.
+   A field that only some of those who see the row may see (a margin) goes in the aggregate's
+   `permissions.fieldPermissions` (`{fieldId, permissionId}`); only for a value nobody types.
    What asks for no permission is refused to everybody, and validate says so. Never edit or delete
    `permissions.lock`: it says which bit is whose, forever. Renaming a permission is retiring it and
    adding another.

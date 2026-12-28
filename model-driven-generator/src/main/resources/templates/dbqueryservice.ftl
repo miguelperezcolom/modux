@@ -18,6 +18,11 @@ package ${project.packageName}.${module.name?lower_case?replace("[^a-z0-9]","",'
   </#list>
   <#return cols>
 </#function>
+<#-- fields that ask for a permission of their own: the value stays here for whoever does not have it where the row is -->
+<#assign guardedFields = columnFields?filter(f -> f.seenKey??)>
+<#assign scopeColumn = "">
+<#if guardedFields?has_content && aggregate.scope??><#assign scopeColumn = ", " + aggregate.scope.column + " AS modux_row_scope"></#if>
+<#assign namingFields = columnFields?filter(f -> !f.seenKey??)>
 <#assign filterFields = aggregate.fields?filter(f -> f.name != "id" && (f.isEnum!false) && f.type != "Entity" && !(f.children!false))>
 <#assign versionColumn = (aggregate.versioned!false)?then(", row_version", "")>
 
@@ -32,6 +37,14 @@ import org.springframework.stereotype.Service;
 <#assign guarded = aggregate.guarded!false>
 <#-- an access policy is a Java predicate over the row: those listings read the rows through JPA -->
 <#assign jpaReads = dataAccess == "JPA" || (aggregate.accessPolicies![])?has_content>
+<#macro seen field from><#if field.seenKey??>sees("${jstr(field.seenKey)}", <#if !aggregate.scope??>null<#elseif from == "rs">rs.getString("modux_row_scope")<#else>entity.scope()</#if>) ? <#nested> : null<#else><#nested></#if></#macro>
+<#macro seesMethod><#if guardedFields?has_content>
+
+    /** Whether the caller has the permission a field asks for in the scope of its row, not just somewhere. */
+    private static boolean sees(String permission, String scope) {
+        return ${project.packageName}.application.Forbidden.allowsIn(permission, scope == null ? null : "<#if (aggregate.scope.grantType)?has_content>${jstr(aggregate.scope.grantType)}:</#if>" + scope);
+    }
+</#if></#macro>
 <#macro searchConstant><#if search??><#assign s = search>
     private static final TextSearch SEARCH = new TextSearch("${s.language}",
             "${s.document}",
@@ -60,15 +73,15 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 entity.getId().toString()<#if visibleFields?has_content>,</#if>
 <#list visibleFields as field>
     <#if field.type == "Entity">
-                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+                <@seen field "entity">entity.get${field.name?cap_first}Id()</@seen><#sep>,</#sep>
     <#elseif field.isEnum!false>
-                enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())<#sep>,</#sep>
+                <@seen field "entity">enumOf(${enumPackage}${field.name?cap_first}.class, entity.get${field.name?cap_first}())</@seen><#sep>,</#sep>
     <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, entity.get${field.name?cap_first}()<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
+                <@seen field "entity">label(${field.name}Labels, entity.get${field.name?cap_first}()<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
-                decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})<#sep>,</#sep>
+                <@seen field "entity">decimal(entity.get${field.name?cap_first}(), ${(field.money!false)?c})</@seen><#sep>,</#sep>
     <#else>
-                <#if (field.primitiveType!"") == "string">entity.get${field.name?cap_first}()<#else>entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null</#if><#sep>,</#sep>
+                <@seen field "entity"><#if (field.primitiveType!"") == "string">entity.get${field.name?cap_first}()<#else>entity.get${field.name?cap_first}() != null ? entity.get${field.name?cap_first}().toString() : null</#if></@seen><#sep>,</#sep>
     </#if>
 </#list>
         );
@@ -86,8 +99,8 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         return repository.findById(Long.valueOf(id))<#if guarded>.filter(access::visible)</#if>
 <#if firstStringField?is_hash>
                 .map(e -> e.get${firstStringField.name?cap_first}())
-<#elseif columnFields?has_content>
-                .map(e -> String.valueOf(e.get${columnFields?first.name?cap_first}()))
+<#elseif namingFields?has_content>
+                .map(e -> String.valueOf(e.get${namingFields?first.name?cap_first}()))
 <#else>
                 .map(e -> e.getId().toString())
 </#if>
@@ -104,14 +117,14 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 entity.getId().toString()<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
     <#if field.type == "ValueObject">
-                entity.get${field.name?cap_first}()<#sep>,</#sep>
+                <@seen field "entity">entity.get${field.name?cap_first}()</@seen><#sep>,</#sep>
     <#elseif field.type == "Entity">
-                entity.get${field.name?cap_first}Id()<#sep>,</#sep>
+                <@seen field "entity">entity.get${field.name?cap_first}Id()</@seen><#sep>,</#sep>
     <#elseif field.children!false>
-                ${field.childClass}.toJson(entity.get${field.name?cap_first}())<#sep>,</#sep>
+                <@seen field "entity">${field.childClass}.toJson(entity.get${field.name?cap_first}())</@seen><#sep>,</#sep>
     <#else>
         <#-- Pass native type directly — Dto has the correct type already -->
-                entity.get${field.name?cap_first}()<#sep>,</#sep>
+                <@seen field "entity">entity.get${field.name?cap_first}()</@seen><#sep>,</#sep>
     </#if>
 </#list><#if aggregate.versioned!false>,
                 entity.getVersion()</#if>
@@ -149,7 +162,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 </#if>
 
-${rowMethod}
+${rowMethod}<@seesMethod/>
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
 <#if search??>
@@ -237,15 +250,15 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 String.valueOf(rs.getLong("id"))<#if visibleFields?has_content>,</#if>
 <#list visibleFields as field>
     <#if field.isEnum!false>
-                enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))<#sep>,</#sep>
+                <@seen field "rs">enumOf(${enumPackage}${field.name?cap_first}.class, rs.getObject("${field.columnName}"))</@seen><#sep>,</#sep>
     <#elseif (rowLookups!{})[field.name]??>
-                label(${field.name}Labels, rs.getObject("${field.columnName}")<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)<#sep>,</#sep>
+                <@seen field "rs">label(${field.name}Labels, rs.getObject("${field.columnName}")<#list (rowLookupRoles!{})[field.name]![] as role>, "${jstr(role)}"</#list>)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "string" || field.primitiveType == "email" || field.primitiveType == "password" || field.primitiveType == "url" || field.primitiveType == "color" || field.primitiveType == "image" || field.primitiveType == "file" || field.primitiveType == "json")>
-                rs.getString("${field.columnName}")<#sep>,</#sep>
+                <@seen field "rs">rs.getString("${field.columnName}")</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "decimal">
-                decimal(rs.getBigDecimal("${field.columnName}"), ${(field.money!false)?c})<#sep>,</#sep>
+                <@seen field "rs">decimal(rs.getBigDecimal("${field.columnName}"), ${(field.money!false)?c})</@seen><#sep>,</#sep>
     <#else>
-                Objects.toString(rs.getObject("${field.columnName}"), null)<#sep>,</#sep>
+                <@seen field "rs">Objects.toString(rs.getObject("${field.columnName}"), null)</@seen><#sep>,</#sep>
     </#if>
 </#list>
         );
@@ -266,7 +279,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (columnFields?has_content)?then(columnFields?first.columnName, "id")))} AS varchar) FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                "SELECT CAST(${jstr(firstStringField?is_hash?then(firstStringField.columnName, (namingFields?has_content)?then(namingFields?first.columnName, "id")))} AS varchar) FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
                 (rs, n) -> rs.getString(1), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst().orElse("Unknown");
     }
@@ -279,7 +292,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
         scopeCondition(where, params);
 </#if>
         var rows = jdbc.query(
-                "SELECT id${jstr(selectColumns(columnFields))}${jstr(versionColumn)} FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
+                "SELECT id${jstr(selectColumns(columnFields))}${jstr(versionColumn)}${jstr(scopeColumn)} FROM ${jstr(aggregate.tableName)}<#if guarded>" + where<#else> WHERE id = ?"</#if>,
                 (rs, n) -> toDto(rs), <#if guarded>params.toArray()<#else>Long.valueOf(id)</#if>);
         return rows.stream().findFirst();
     }
@@ -289,21 +302,21 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
                 String.valueOf(rs.getLong("id"))<#if safeFields?has_content>,</#if>
 <#list safeFields as field>
     <#if field.children!false>
-                ${field.childClass}.toJson(${field.name}Rows.findByParentIdOrderByLineNoAsc(rs.getLong("id")))<#sep>,</#sep>
+                <@seen field "rs">${field.childClass}.toJson(${field.name}Rows.findByParentIdOrderByLineNoAsc(rs.getLong("id")))</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "integer">
-                rs.getObject("${jstr(field.columnName)}", Integer.class)<#sep>,</#sep>
+                <@seen field "rs">rs.getObject("${jstr(field.columnName)}", Integer.class)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && (field.primitiveType == "decimal" || field.primitiveType == "number" || field.primitiveType == "money")>
-                rs.getBigDecimal("${jstr(field.columnName)}")<#sep>,</#sep>
+                <@seen field "rs">rs.getBigDecimal("${jstr(field.columnName)}")</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "bool">
-                rs.getObject("${jstr(field.columnName)}", Boolean.class)<#sep>,</#sep>
+                <@seen field "rs">rs.getObject("${jstr(field.columnName)}", Boolean.class)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "date">
-                rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)<#sep>,</#sep>
+                <@seen field "rs">rs.getObject("${jstr(field.columnName)}", java.time.LocalDate.class)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "time">
-                rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)<#sep>,</#sep>
+                <@seen field "rs">rs.getObject("${jstr(field.columnName)}", java.time.LocalTime.class)</@seen><#sep>,</#sep>
     <#elseif field.type == "Wrapper" && field.primitiveType == "datetime">
-                rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)<#sep>,</#sep>
+                <@seen field "rs">rs.getObject("${jstr(field.columnName)}", java.time.LocalDateTime.class)</@seen><#sep>,</#sep>
     <#else>
-                rs.getString("${jstr(field.columnName)}")<#sep>,</#sep>
+                <@seen field "rs">rs.getString("${jstr(field.columnName)}")</@seen><#sep>,</#sep>
     </#if>
 </#list><#if aggregate.versioned!false>,
                 rs.getObject("row_version", Long.class)</#if>
@@ -341,7 +354,7 @@ public class ${aggregate.name}DBQueryService implements ${aggregate.name}QuerySe
     }
 </#if>
 
-${rowMethod}
+${rowMethod}<@seesMethod/>
     @Override
     public ListingData<${aggregate.name}Row> findAll(String searchText, Object filters, Pageable pageable) {
         var where = new StringBuilder();
@@ -394,7 +407,7 @@ ${rowMethod}
         params.add(pageable.size());
         params.add((long) pageable.page() * pageable.size());
         var rows = jdbc.query(
-                "SELECT id${jstr(selectColumns(visibleFields))} FROM ${jstr(aggregate.tableName)}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
+                "SELECT id${jstr(selectColumns(visibleFields))}${jstr(scopeColumn)} FROM ${jstr(aggregate.tableName)}" + where + " ORDER BY <#if search??>" + orderBy + "<#else>id</#if> LIMIT ? OFFSET ?",
                 (rs, n) -> toRow(rs), params.toArray());
         return new ListingData<>(new Page<>(
                 searchText,

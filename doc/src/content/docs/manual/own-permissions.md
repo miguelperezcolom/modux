@@ -74,6 +74,26 @@ A permission is one concrete action, never a role. A query service has `permissi
 asks for no permission is refused to everybody, and `mvn modux:validate` says so before generating.
 A use case with `publicAccess: true` needs none.
 
+### A field only some may see
+
+Whoever sees a row sees all of it, unless a field asks for a permission of its own:
+
+```yaml
+# aggregates/order.yaml
+permissions:
+  viewPermissionId: perm-orders-view
+  fieldPermissions:
+    - {fieldId: order-margin, permissionId: perm-margins-view}
+```
+
+Without it, the listing has no such column and the form no such field, and the value never leaves the
+service: the REST API answers it empty. It is asked where the row is: a permission in one store does
+not show the margins of another.
+
+It is for amounts, numbers, dates and yes/no that nobody types (`computed` or `readOnly`), in an
+aggregate without a change history or read models. Validation refuses anything else. A use case, an
+event or a report that gives the value is a separate way out: ask for the permission there too.
+
 **The row decides the scope.** A grant to cancel in Palma does not cancel an order of Ibiza, even
 for somebody who may see it: it is *not found*. A grant in `*` reaches every scope.
 

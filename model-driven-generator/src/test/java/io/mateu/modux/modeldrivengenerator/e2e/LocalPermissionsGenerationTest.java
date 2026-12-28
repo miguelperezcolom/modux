@@ -54,6 +54,24 @@ class LocalPermissionsGenerationTest {
     }
 
     @Test
+    void a_field_with_a_permission_of_its_own_is_empty_for_anyone_else_where_the_row_is(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        var order = model.resolve("aggregates/order.yaml");
+        Files.writeString(order, Files.readString(order) + "  fieldPermissions: [{fieldId: order-margin, permissionId: perm-orders-cancel}]\n");
+        var fields = model.resolve("models/model-order.yaml");
+        Files.writeString(fields, Files.readString(fields) + "  - {id: order-margin, name: margin, basicType: true, type: money, readOnly: true}\n");
+        generate(model, "shop", out);
+
+        var rows = file(out, "OrderDBQueryService.java");
+        // the listing (and the REST API, which reads it) and the record: both ask, and with the scope of the row
+        assertThat(rows.split("sees\\(\"orders:orders.cancel\", rs.getString\\(\"modux_row_scope\"\\)\\) \\?", -1)).hasSize(3);
+        assertThat(rows.split("col_store AS modux_row_scope", -1)).hasSize(3);
+        assertThat(rows).contains("\"store:\" + scope");
+        assertThat(file(out, "OrderRow.java")).contains("EyesOnly(permissions = {\"orders:orders.cancel\"})");
+        assertThat(file(out, "OrderViewModel.java")).contains("EyesOnly(permissions = {\"orders:orders.cancel\"})");
+    }
+
+    @Test
     void deleting_has_the_name_of_the_domain_and_shows_first_what_changes(@TempDir Path out, @TempDir Path dir) throws Exception {
         var model = copy(dir);
         withPreview(model, "string");
