@@ -19,8 +19,8 @@ import java.util.regex.Pattern;
  */
 final class ModelElements {
 
-    /** An element: {@code type} is its folder in the catalog ({@code useCases}). */
-    record Element(String id, String name, String type, VirtualFile file) {}
+    /** An element: {@code code} is its name in the code, {@code type} its folder in the catalog ({@code useCases}). */
+    record Element(String id, String name, String code, String type, VirtualFile file) {}
 
     private record Read(long stamp, Element element) {}
 
@@ -61,7 +61,7 @@ final class ModelElements {
             LOG.warn("modux: could not read " + file.getPath(), e);
         }
         var called = title == null || title.isBlank() ? name : title;
-        return id == null || id.isBlank() || called == null || called.isBlank() ? null : new Element(id, called, type, file);
+        return id == null || id.isBlank() || called == null || called.isBlank() ? null : new Element(id, called, name == null || name.isBlank() ? called : name, type, file);
     }
 
     /** The text of a one-line YAML value. */

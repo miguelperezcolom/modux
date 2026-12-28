@@ -28,5 +28,16 @@ it('the IDE knows that a text field has the focus, also when it comes from somet
   await expect.poll(() => row.getAttribute('class')).not.toContain('sel');
   await page.evaluate((e) => (window as unknown as { __moduxShow(id: string): void }).__moduxShow(e), id);
   await expect.poll(() => row.getAttribute('class')).toContain('sel');
+  // what becomes classes can go to them; a document cannot
+  const code = page.locator('archi-shell .whereabouts .code');
+  expect(await code.count()).toBe(0);
+  await page.evaluate(() => {
+    const w = window as unknown as { moduxBridge(r: { op: string; type?: string }): unknown; asked?: string }, bridge = w.moduxBridge;
+    w.moduxBridge = (r) => { if (r.op === 'openCode') w.asked = r.type; return bridge(r); };
+  });
+  await page.locator('select.newany').selectOption('aggregates');
+  await panel.getByRole('button', { name: 'Main', exact: true }).click();
+  await code.click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { asked?: string }).asked)).toBe('aggregates');
   expect(editor.errors).toEqual([]);
 });

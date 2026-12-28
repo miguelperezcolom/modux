@@ -58,6 +58,18 @@ element selected and its properties below; the view you are in comes first. If n
 opens with its properties. It finds what has a file of its own in the model: aggregates, use cases, requirements,
 decisions… Fields, rules and operations are found in the editor, with the search of the catalog.
 
+## From the model to the code, and back
+
+With an aggregate, a use case or anything else that becomes classes selected, **Go to its code** (in the Main tab
+of its properties and in its context menu) lists them: its own class first, then what is written by hand for it, the rest of what is
+generated, and its tests. Type to narrow the list. The view is saved first.
+
+On a Java class, **Show in Modux Diagram** (context menu of the editor and of the project tree) selects the element it
+comes from. It is missing on the classes that come from none in particular.
+
+Both work by the names and the folders the generator gives, so a class you rename or write from scratch may not be
+found. When two elements have the same name, you are asked which one. Code generated in other languages is not listed.
+
 ## Views
 
 | View | Shows | Extra semantics |

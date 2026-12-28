@@ -395,6 +395,11 @@ type Tool =
 /** For searching: no case, no accents. */
 const plain = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+/** What becomes classes. The plugin has the same list (`ElementCode.CODED`): what is not in it, it refuses. */
+const CODED = ['useCases', 'aggregates', 'workflows', 'sagas', 'processes', 'domainServices', 'readModels', 'projections', 'queryServices', 'gateways',
+  'integrationEvents', 'domainEvents', 'applicationEvents', 'scheduledTriggers', 'subscriptions', 'entities', 'valueObjects', 'codeTables', 'enums', 'pages',
+  'models', 'uiAdapters', 'boundedContexts'] as const;
+
 const TREE_MIN_KEY = 'modux-archi-tree-min';
 const readTreeMin = () => { try { return localStorage.getItem(TREE_MIN_KEY) === '1'; } catch { return false; } };
 
@@ -725,7 +730,7 @@ export class ArchiShell extends LitElement {
     .glance button { font: inherit; font-size: 12px; text-align: left; border: 1px dashed #b6c2d2; border-radius: 6px; background: none; color: #526079; padding: 3px 8px; cursor: pointer; white-space: nowrap; flex: 1 0 auto; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
     .glance button.has { border-style: solid; background: #f5f9ff; color: #0f172a; } .glance small { display: block; font-size: 10.5px; color: #526079; } .glance button:hover { border-color: #2563eb; }
     .whereabouts { flex: none; display: flex; align-items: center; flex-wrap: wrap; gap: 3px; padding: 5px 12px 0; font-size: 12px; color: #526079; } .whereabouts > button:not(.addprop) { font: inherit; border: 0; background: none; color: #1d4ed8; cursor: pointer; padding: 1px 3px; border-radius: 3px; }
-    .whereabouts b { color: #0f172a; } .whereabouts .stray { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 1px 6px; margin-left: 8px; } .whereabouts .addprop { padding: 1px 8px; }
+    .whereabouts b { color: #0f172a; } .whereabouts .stray { color: #92400e; background: #fef3c7; border-radius: 4px; padding: 1px 6px; margin-left: 8px; } .whereabouts .addprop { padding: 1px 8px; } .whereabouts .code { margin-left: auto; }
     .props { grid-area: props; min-height: 0; border-top: 1px solid #cbd5e1; border-left: 1px solid #d5dbe3; }
     .tabs { display: flex; gap: 2px; background: #eef1f5; border-bottom: 1px solid #d5dbe3; padding: 4px 8px 0; }
     .tabs button { font: inherit; font-size: 12px; border: 1px solid transparent; border-bottom: none; background: none; color: #526079;
@@ -2492,15 +2497,19 @@ export class ArchiShell extends LitElement {
       ${part(t('archi.glance.access'), who.join(', ') || t('archi.glance.nobody'), who.length > 0, () => this.openTab('analysis'), t('archi.glance.accessHint'))}
       ${part(t('archi.glance.tests'), scenarios ? t('archi.glance.pending', { n: scenarios }) : t('archi.glance.noTests'), scenarios > 0, go('[data-part=scenarios]'), t('archi.glance.testsHint'))}</div>`;
   }
+  /** The type of an element that becomes code, where there is an IDE to open it. */
+  private coded(id: string) { return this.runnable ? CODED.find((type) => this.store?.get(type, id)) : undefined; }
+  private askCode(id: string) { this.emit('code-requested', { type: this.coded(id), id }); }
   /** What holds the selected element, from the outside in; and when it only looks as if something did. */
   private renderWhereabouts() {
     const id = this.selectedId, entry = id ? this.catalogById().get(id) : undefined;
     if (!id || !entry || this.tab !== 'main') return nothing;
     const path = pathOf(this.model!, id).slice(0, -1), drawn = this.view.members.some((m) => m.id === id) ? onlyDrawnIn(this.where(), { ...this.dropped(entry.kind, id), id }) : undefined;
-    if (!path.length && !drawn && !this.canEnter(id)) return nothing;
+    if (!path.length && !drawn && !this.canEnter(id) && !this.coded(id)) return nothing;
     return html`<div class="whereabouts">
       ${path.map((x) => html`<button title=${t('archi.level.select', { name: this.catalogById().get(x)?.label ?? x })} @click=${() => this.select(x)}>${this.catalogById().get(x)?.label ?? x}</button><span aria-hidden="true">›</span>`)}<b>${entry.label}</b>
-      ${drawn ? html`<span class="stray">${t('archi.level.onlyDrawn', { name: drawn.label })}</span><button class="addprop" @click=${() => this.settle(id)}>${t('archi.level.makeReal')}</button>` : nothing}</div>`;
+      ${drawn ? html`<span class="stray">${t('archi.level.onlyDrawn', { name: drawn.label })}</span><button class="addprop" @click=${() => this.settle(id)}>${t('archi.level.makeReal')}</button>` : nothing}
+      ${this.coded(id) ? html`<button class="addprop code" title=${t('archi.code.hint')} @click=${() => this.askCode(id)}>${t('archi.code.open')}</button>` : nothing}</div>`;
   }
   /** Bound mode, Appearance: the fill this view gives the element (presentation only). */
   private renderBoundAppearance(id: string | null) {
@@ -2956,6 +2965,7 @@ export class ArchiShell extends LitElement {
         <div class="ctxback" @pointerdown=${() => (this.ctx = null)} @contextmenu=${(e: Event) => e.preventDefault()}></div>
         <div class="menu" style="left:${this.ctx.x}px;top:${this.ctx.y}px">
           ${this.bound && this.canEnter(this.ctx.id) ? html`<button class="mi" @click=${() => void this.enter(this.ctx!.id, this.ctx!)}>${t('archi.level.enter', { name: this.node(this.ctx.id)?.label ?? '' })} <span class="rev">↵</span></button>` : nothing}
+          ${this.coded(this.ctx.id) ? html`<button class="mi" @click=${() => { const { id } = this.ctx!; this.ctx = null; this.askCode(id); }}>${t('archi.code.open')}</button>` : nothing}
           <button class="mi" @click=${() => this.ctxRename()}>${t('archi.context.rename')} <span class="rev">F2</span></button>
           ${this.node(this.ctx.id)?.parentId ? html`<div class="mi" @click=${() => this.ctxUnnest()}>${t('archi.context.unnest')}</div>` : nothing}
           ${this.renderModelContextItems(this.ctx.id)}

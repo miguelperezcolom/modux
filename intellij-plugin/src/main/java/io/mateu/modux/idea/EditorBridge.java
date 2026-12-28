@@ -429,6 +429,7 @@ public final class EditorBridge implements Disposable {
                 case "changes" -> changes(request);
                 case "check" -> check();
                 case "ready" -> ready();
+                case "openCode" -> openCode(request);
                 default -> throw new IllegalArgumentException("unknown op: " + op);
             };
             var envelope = new JsonObject();
@@ -560,6 +561,18 @@ public final class EditorBridge implements Disposable {
             throw new IllegalArgumentException("not a view of this project: " + request.get("path").getAsString());
         com.intellij.openapi.application.ApplicationManager.getApplication().invokeLater(() ->
                 com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project).openFile(file, true));
+        return JsonNull.INSTANCE;
+    }
+
+    /** The classes of an element of the open model, named by its folder and its id. */
+    private com.google.gson.JsonElement openCode(JsonObject request) {
+        var type = request.get("type").getAsString();
+        var id = request.get("id").getAsString();
+        var bucket = catalogRoot == null || !ElementCode.CODED.contains(type) ? null : catalogRoot.findChild(type);
+        var file = bucket == null ? null : java.util.Arrays.stream(bucket.getChildren())
+                .filter(child -> { var element = ModelElements.of(child); return element != null && id.equals(element.id()); }).findFirst().orElse(null);
+        if (file == null) throw new IllegalArgumentException("not an element with code: " + type + "/" + id);
+        ElementCodeActions.openCode(project, file);
         return JsonNull.INSTANCE;
     }
 
