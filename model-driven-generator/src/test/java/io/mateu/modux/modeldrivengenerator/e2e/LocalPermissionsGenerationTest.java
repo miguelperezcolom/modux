@@ -97,6 +97,29 @@ class LocalPermissionsGenerationTest {
     }
 
     @Test
+    void a_step_written_by_hand_is_allowed_by_scope_when_it_says_which_rows_it_changes(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        Files.writeString(model.resolve("useCases/uc-receive.yaml"), """
+                id: uc-receive
+                name: ReceiveOrder
+                permissionId: perm-orders-place
+                exposedAsRest: true
+                steps:
+                  - {id: s-receive, name: receive, type: Custom, changesAggregateIds: [%1$s], readsIds: [%1$s]}
+                """.formatted("order"));
+        Files.writeString(model.resolve("useCases/uc-recount.yaml"),
+                "id: uc-recount\nname: RecountOrders\npermissionId: perm-orders-place\nexposedAsRest: true\nsteps:\n  - {id: s-recount, name: recount, type: Custom}\n");
+        var context = model.resolve("boundedContexts/bc-orders.yaml");
+        Files.writeString(context, Files.readString(context).replace("uc-cancel-order]", "uc-cancel-order, uc-receive, uc-recount]"));
+
+        generate(model, "shop", out);
+
+        assertThat(file(out, "ReceiveOrderUseCase.java")).contains(".RequiresPermission( value = {\"orders:orders.place\"}, scoped = true)");
+        // nothing says which rows this one works with: only who may do it everywhere
+        assertThat(file(out, "RecountOrdersUseCase.java")).contains("orders:orders.place").doesNotContain("scoped = true");
+    }
+
+    @Test
     void every_deployment_says_where_the_gateways_keys_are(@TempDir Path out, @TempDir Path dir) throws Exception {
         generate(copy(dir), "shop", out);
 

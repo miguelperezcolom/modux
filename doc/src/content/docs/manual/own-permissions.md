@@ -73,6 +73,10 @@ A use case with `publicAccess: true` needs none.
 **The row decides the scope.** A grant to cancel in Palma does not cancel an order of Ibiza, even
 for somebody who may see it: it is *not found*. A grant in `*` reaches every scope.
 
+A step written by hand (`Custom`) says which aggregates it changes with `changesAggregateIds`, and what it
+reads with `readsIds`. When all of those aggregates have a scope, a grant in one scope is enough. A use case
+that says nothing about its rows asks for a grant in `*`. SQL of your own must filter by scope itself.
+
 ## Bits that never change owner
 
 Permissions travel as bits. The first generation gives each one its bit and writes it in
@@ -116,6 +120,9 @@ To go back, remove `authorization` and generate again. Keep `permissions.lock`.
 | `MODUX_PERMISSIONS_PUBLISHED_KEYS` | Gateway | The previous public keys, while keys rotate |
 | `MODUX_PERMISSIONS_CACHE` | Gateway | How long an answer may be reused, which is how late a revocation may arrive (`0s`) |
 | `MODUX_PERMISSIONS_JWKS` | Services | Where the gateway publishes its keys |
+| `MODUX_SMTP_HOST`, `MODUX_SMTP_PORT`, `MODUX_SMTP_FROM` | Keycloak, when it first imports the realm | Where invitations are sent from |
+| `MODUX_SMTP_AUTH`, `MODUX_SMTP_STARTTLS` | Keycloak, the same | `true` when the mail server asks for a login, or for encryption (`false`) |
+| `MODUX_SMTP_USER`, `MODUX_SMTP_PASSWORD` | Keycloak, the same | That login |
 | `MODUX_CATALOG_PUBLISHER_SECRET` | `publish-permissions.sh` | The identity that publishes the catalog |
 
 ## What it does not do yet

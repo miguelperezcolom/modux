@@ -7764,7 +7764,13 @@ public class GenerateCodeUseCase {
     private boolean onlyScopedRows(UseCaseEntity useCase) {
         var ids = new java.util.LinkedHashSet<String>();
         if (!blank(useCase.rowActionForAggregateId())) ids.add(useCase.rowActionForAggregateId());
-        if (useCase.steps() != null) useCase.steps().stream().map(UseCaseStepEntity::aggregateId).filter(id -> !blank(id)).forEach(ids::add);
+        if (useCase.steps() != null) {
+            useCase.steps().stream().map(UseCaseStepEntity::aggregateId).filter(id -> !blank(id)).forEach(ids::add);
+            // a step written by hand says which ones it changes, and what it looks at (not only aggregates)
+            useCase.steps().stream().map(UseCaseStepEntity::changesAggregateIds).filter(java.util.Objects::nonNull).forEach(ids::addAll);
+            useCase.steps().stream().map(UseCaseStepEntity::readsIds).filter(java.util.Objects::nonNull).flatMap(List::stream)
+                    .filter(id -> repository.findById(id, AggregateEntity.class).isPresent()).forEach(ids::add);
+        }
         return !ids.isEmpty() && ids.stream().allMatch(id -> repository.findById(id, AggregateEntity.class).map(this::isScoped).orElse(false));
     }
 
