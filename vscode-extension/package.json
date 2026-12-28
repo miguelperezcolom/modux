@@ -1,0 +1,54 @@
+{
+  "name": "modux",
+  "displayName": "Modux",
+  "description": "Model your system in a diagram and generate a Spring Boot application from it.",
+  "version": "0.8.6",
+  "publisher": "mateu",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/miguelperezcolom/modux.git", "directory": "vscode-extension" },
+  "homepage": "https://modux.mateu.io",
+  "categories": ["Visualization", "Programming Languages"],
+  "keywords": ["ddd", "model", "code generation", "spring boot", "diagram"],
+  "engines": { "vscode": "^1.90.0" },
+  "main": "dist/extension.js",
+  "activationEvents": ["workspaceContains:**/.modux/projects/*.yaml", "workspaceContains:**/modux/projects/*.yaml"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "%untrusted%" },
+    "virtualWorkspaces": { "supported": false, "description": "%virtual%" }
+  },
+  "contributes": {
+    "customEditors": [
+      { "viewType": "modux.view", "displayName": "Modux", "selector": [{ "filenamePattern": "*.modux-view.yaml" }], "priority": "default" }
+    ],
+    "commands": [
+      { "command": "modux.newModel", "title": "%newModel%", "category": "Modux" },
+      { "command": "modux.newView", "title": "%newView%", "category": "Modux" },
+      { "command": "modux.find", "title": "%find%", "category": "Modux" },
+      { "command": "modux.check", "title": "%check%", "category": "Modux" },
+      { "command": "modux.show", "title": "%show%", "category": "Modux" }
+    ],
+    "menus": {
+      "explorer/context": [
+        { "command": "modux.newModel", "when": "explorerResourceIsFolder", "group": "2_modux@1" },
+        { "command": "modux.newView", "when": "explorerResourceIsFolder && modux.hasModel", "group": "2_modux@2" },
+        { "command": "modux.show", "when": "modux.hasModel && resourceExtname =~ /^\\.(java|yaml)$/", "group": "2_modux@3" }
+      ],
+      "editor/context": [
+        { "command": "modux.show", "when": "modux.hasModel && resourceExtname =~ /^\\.(java|yaml)$/", "group": "navigation@9" }
+      ]
+    }
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "node --no-warnings --test --experimental-strip-types test/*.test.ts",
+    "build": "npm run check && node build.mjs",
+    "package": "npm run build && vsce package --no-dependencies --out dist/modux-vscode.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.1",
+    "@types/vscode": "1.90.0",
+    "@vscode/vsce": "^3.6.0",
+    "esbuild": "^0.25.0",
+    "typescript": "^5.7.0"
+  }
+}

@@ -145,9 +145,9 @@ jobs:
         working-directory: editor
         run: npm run e2e
 
-  # The IntelliJ plugin: tested, and packaged as it is released.
+  # The IntelliJ plugin and the VS Code extension: tested, and packaged as it is released.
   intellij:
-    name: IntelliJ plugin
+    name: IDE plugins
     needs: changes
     if: needs.changes.outputs.code == 'true'
     runs-on: ubuntu-latest
@@ -174,6 +174,13 @@ jobs:
           ./gradlew --no-daemon test buildPlugin
           ./gradlew --no-daemon -PmodularJcef=true buildPlugin
           python3 e2e/check-distributions.py "$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)"
+      # it packages the editor that the step above has built
+      - name: VS Code extension
+        working-directory: vscode-extension
+        run: |
+          npm ci
+          npm test
+          npm run package
 
   # The one check to require: green when the build passed, or when the pull request is docs-only
   # (the filter ran and found no code). A failed filter, or a skip for any other reason, fails it.

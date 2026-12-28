@@ -1,0 +1,9 @@
+{
+  "newModel": "New Model",
+  "newView": "New View",
+  "find": "Find an Element",
+  "check": "Check the Model",
+  "show": "Show in Modux Diagram",
+  "untrusted": "Checking and running a model runs Maven with the project's own pom.xml.",
+  "virtual": "The model is read and written on this machine's disk."
+}

@@ -1,0 +1,9 @@
+{
+  "newModel": "Nuevo modelo",
+  "newView": "Nueva vista",
+  "find": "Buscar un elemento",
+  "check": "Comprobar el modelo",
+  "show": "Mostrar en el diagrama de Modux",
+  "untrusted": "Comprobar y ejecutar un modelo lanza Maven con el pom.xml del proyecto.",
+  "virtual": "El modelo se lee y se escribe en el disco de esta máquina."
+}
