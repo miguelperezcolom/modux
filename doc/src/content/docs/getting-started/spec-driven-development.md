@@ -99,3 +99,7 @@ Modux treats the **model as the spec** and the generator as a deterministic comp
 - [Introduction](/getting-started/introduction/) — what Modux generates
 - [Generating Code](/manual/generating-code/) — the deterministic generator and the two-zone model
 - [AI-Assisted Completion](/manual/ai-completion/) — proposing implementations for the gaps you own
+
+## Changing a system already in use
+
+For a change to an existing model, start with [Organic-Driven Development and Evolve](/getting-started/organic-driven-development/). Follow the affected elements, compare the proposed change with earlier decisions and choose the checks that fit the risk.

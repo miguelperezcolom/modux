@@ -573,7 +573,7 @@ export class ArchiShell extends LitElement {
       height: 100vh; font-family: ui-sans-serif, system-ui, sans-serif; font-size: 13px; color: #1e293b; background: #eef1f5; }
     /* nothing selected: no properties, and the canvas takes their place */
     :host([noprops]) { grid-template-rows: 40px 1fr 0; }
-    .toolbar { grid-area: toolbar; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+    .toolbar { overflow-x:auto; grid-area: toolbar; display: flex; align-items: center; gap: 12px; padding: 0 14px;
       background: linear-gradient(#fbfcfe, #eef1f5); border-bottom: 1px solid #cbd5e1; }
     .toolbar .brand { font-weight: 700; color: #0f172a; }
     .toolbar .brand small { font-weight: 500; color: #526079; margin-left: 6px; }
@@ -2815,7 +2815,8 @@ export class ArchiShell extends LitElement {
       ${this.diagramPicker()}
       ${this.loadViews ? this.viewPicker() : nothing}
       <div class="toolbar">
-        ${this.runnable && this.store ? html`<button @click=${() => this.emit('design-requested', null)}>Design review</button>` : nothing}
+        ${this.runnable && this.store ? html`<button @click=${() => this.emit('design-requested', null)}>Design review</button>
+          <button @click=${() => this.emit('evolve-requested', this.selectedId)}>${language() === 'es' ? 'Evolucionar' : 'Evolve'}</button>` : nothing}
         <span class="brand">modux ${this.loadViews
           ? html`<button @click=${this.browseViews}>${t('archi.views.title')}</button>`
           : html`<small>${t('archi.toolbar.brandView')}</small>`}</span>

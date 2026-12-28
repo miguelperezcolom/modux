@@ -80,3 +80,5 @@ A consumer that receives an older-version message decodes it as a raw map, calls
 - [Generating Code → two zones](/manual/generating-code/#generated-code-vs-your-code-two-zones)
 - [Use Cases](/manual/use-cases/) — `apiVersion` and REST exposure
 - [Domain Events](/manual/domain-events/) and [Subscriptions](/manual/subscriptions/)
+
+Before editing a contract, [plan the change in Evolve](/getting-started/organic-driven-development/). After editing, [compare it with the released model](/manual/change-management/).
