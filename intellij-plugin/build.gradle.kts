@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.2"
+version = "0.8.3"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -62,6 +62,11 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.3</h4>
+            <ul>
+              <li>With permissions of your own, a use case written by hand is allowed by scope when it says which aggregates it changes.</li>
+              <li>Keycloak can log in to the mail server that sends the invitations.</li>
+            </ul>
             <h4>0.8.2</h4>
             <ul>
               <li>With scopes, a unique key counts within each scope: two tenants can use the same value. Regenerate over your code to get the migration.</li>

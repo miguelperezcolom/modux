@@ -29,7 +29,7 @@ To regenerate on every build, bind it to `generate-sources`:
 <plugin>
     <groupId>io.mateu.modux</groupId>
     <artifactId>modux-maven-plugin</artifactId>
-    <version>0.8.2</version>
+    <version>0.8.3</version>
     <executions>
         <execution>
             <goals><goal>generate</goal></goals>

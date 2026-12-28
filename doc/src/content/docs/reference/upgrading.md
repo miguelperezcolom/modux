@@ -6,6 +6,19 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.3
+
+Change the plugin version to `0.8.3` and regenerate over the code you already have. It writes no migration.
+Both changes are for projects with [permissions of their own](/manual/own-permissions/).
+
+- **A use case written by hand is allowed by scope.** With only `Custom` steps, it asked for its permission in
+  every scope (`*`). When its steps say which aggregates they change (`changesAggregateIds`) and read
+  (`readsIds`), and all of them have a scope, a grant in one scope is now enough. Before you deploy, check that
+  any SQL of your own in those steps filters by scope. A step that declares nothing asks for `*`, as before.
+- **Keycloak can log in to the mail server.** Set `MODUX_SMTP_AUTH`, `MODUX_SMTP_USER`, `MODUX_SMTP_PASSWORD` and
+  `MODUX_SMTP_STARTTLS` before the realm is first imported. In a realm that already exists, change it in the
+  Keycloak console.
+
 ## 0.8.2
 
 Back up your databases, change the plugin version to `0.8.2` and regenerate **over the code you already have**,
