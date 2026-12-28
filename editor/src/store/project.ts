@@ -272,7 +272,7 @@ interface OwnerIndex {
   /** Nested buckets in store order. Rebuilt on each projection, including undo and reload. */
   children: Map<string, ContextChildren>;
   /** First service deploying a module from each context. */
-  service: Map<string, string>;
+  service: Map<string | number, string>;
   /** element id → bounded context id */
   of: Map<string, string>;
   /** value object id → aggregate id (a VO lives in an aggregate's valueObjectIds, not a context's). */
@@ -316,11 +316,11 @@ function ownerIndex(store: ModelStore): OwnerIndex {
       (group[type] ??= []).push(element);
     }
   }
-  const service = new Map<string, string>();
+  const service = new Map<string | number, string>();
   for (const s of store.all('services')) {
     for (const moduleId of asList(s.moduleIds)) {
       const id = store.get('modules', moduleId)?.boundedContextId;
-      if (typeof id === 'string' && !service.has(id)) service.set(id, s.id);
+      if ((typeof id === 'string' || typeof id === 'number') && !service.has(id)) service.set(id, s.id);
     }
   }
   return { of, voAgg, children, service };

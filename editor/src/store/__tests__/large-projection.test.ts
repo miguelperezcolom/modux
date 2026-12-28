@@ -81,3 +81,14 @@ describe('projecting a large catalog', () => {
     expect(model.pages?.[0].viewmodelFields).toMatchObject([{ id: 'b', label: 'First' }, { id: 'c' }, { id: 'title' }]);
   });
 });
+
+it('retains exact service ownership while a numeric YAML id is being corrected', () => {
+  // Unsaved YAML can still contain a number even though the schema calls for strings.
+  const store = ModelStore.from({
+    boundedContexts: [{ id: 1 as unknown as string }, { id: '1' }],
+    modules: [{ id: 'm', boundedContextId: 1 }],
+    services: [{ id: 'service', moduleIds: ['m'] }],
+  });
+  const result = project(store);
+  expect(result.boundedContexts.map(c => c.serviceId)).toEqual(['service', undefined]);
+});
