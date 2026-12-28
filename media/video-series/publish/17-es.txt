@@ -1,0 +1,12 @@
+Cómo informar de una vulnerabilidad en modux, o en el código que genera. Dónde informar (el aviso privado de vulnerabilidades de GitHub, nunca una issue pública) y qué incluir; los plazos de respuesta de SECURITY.md (acuse en 72 horas, puntuación CVSS, release con el arreglo en 7, 30 o 90 días según la gravedad); y el camino de un informe privado a un aviso público: arreglo en privado con un test de regresión, una release cuyos commits no revelan cómo explotarlo, un aviso sin receta y la petición de un CVE. Y como modux genera código, un arreglo en una plantilla llega a tu aplicación cuando actualizas modux y regeneras.
+
+Todo lo que sale es real: el terminal muestra el propio SECURITY.md del repositorio.
+
+0:00 Dónde informar y qué incluir
+0:23 Plazos de respuesta
+0:35 Del informe al aviso
+
+Documentación (seguridad): https://modux.mateu.io/reference/security/
+Informar de una vulnerabilidad: https://github.com/miguelperezcolom/modux/security/advisories/new
+Código: https://github.com/miguelperezcolom/modux (MIT)
+Serie: modux en N minutos, un aspecto de modux por capítulo.

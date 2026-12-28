@@ -42,20 +42,20 @@
       "imports": true,
       "file": "templates/usecase.ftl · every use case",
       "code": "@file:../../../../model-driven-generator/src/main/resources/templates/usecase.ftl",
-      "from": 139,
+      "from": 138,
       "to": 139,
       "numbers": false,
       "box": {
         "x": 120,
-        "y": 380,
+        "y": 360,
         "w": 1680,
-        "h": 160
+        "h": 200
       },
       "size": 26,
-      "caption": "Roles checked in the backend, per use case.",
+      "caption": "Roles checked in the backend, when the use case declares them.",
       "narration": {
-        "en": "What you get: every use case declares its roles in the model, and the backend checks them, not just the screen.",
-        "es": "Lo que trae: cada caso de uso declara sus roles en el modelo, y el backend los comprueba, no solo la pantalla."
+        "en": "What you get, starting with roles: when a use case declares roles in the model, the backend checks them, not just the screen. A use case that declares none gets no role check, so declare them.",
+        "es": "Lo que obtienes, empezando por los roles: cuando un caso de uso declara roles en el modelo, el backend los comprueba, no solo la pantalla. Un caso de uso que no declara ninguno no tiene comprobación de roles, así que decláralos."
       }
     },
     {
@@ -80,10 +80,10 @@
         "h": 720
       },
       "size": 22,
-      "caption": "The caller's scopes, pushed into the query as bound parameters.",
+      "caption": "On main, next release: the caller's scopes as bound parameters.",
       "narration": {
-        "en": "Row-level access by scope goes into the query itself, as bound parameters. SQL is always parameterised, and identifiers come from the model, never from the request.",
-        "es": "El acceso por filas según el scope va dentro de la propia consulta, como parámetros. El SQL siempre va parametrizado, y los identificadores salen del modelo, nunca de la petición."
+        "en": "Row-level access by scope is on main, and arrives with the next release: it goes into the query itself, as bound parameters. SQL is always parameterised, and identifiers come from the model, never from the request.",
+        "es": "El acceso por filas según el ámbito está en main, y llega con la próxima release: va dentro de la propia consulta, como parámetros. El SQL siempre va parametrizado, y los identificadores salen del modelo, nunca de la petición."
       }
     },
     {

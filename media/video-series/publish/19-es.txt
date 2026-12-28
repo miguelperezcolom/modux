@@ -1,0 +1,14 @@
+Qué seguridad trae una aplicación generada con modux, con honestidad. El objetivo es OWASP ASVS nivel 1 por defecto y nivel 2 si lo activas, mapeado capítulo a capítulo y sin certificar. Desde las plantillas reales: roles comprobados en el backend en cada caso de uso que los declara; acceso por filas según el ámbito dentro de la consulta como parámetros (en main, en la próxima release); inicio de sesión OpenID Connect como cliente público con PKCE; y un CI generado que compila y prueba, con los escáneres aún planificados. Después, el estado de cada capítulo de ASVS y de cada riesgo del OWASP API Security Top 10 (cubierto, en revisión, planificado) y lo que sigue siendo tuyo: tu proveedor de identidad, el perímetro, los secretos, la zona propia, la operación y una revisión antes de producción.
+
+Todo lo que sale es real: el código son las propias plantillas del generador.
+
+0:00 El objetivo: ASVS nivel 1, nivel 2 opcional
+0:25 Roles, comprobados en el backend
+0:38 Acceso por filas como parámetros
+0:53 Inicio de sesión con PKCE, y el CI generado
+1:21 Estado: cubierto, en revisión, planificado
+1:47 Sigue siendo tu trabajo
+
+Documentación (seguridad de la aplicación generada): https://modux.mateu.io/reference/generated-app-security/
+Código: https://github.com/miguelperezcolom/modux (MIT)
+Serie: modux en N minutos, un aspecto de modux por capítulo.

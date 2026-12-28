@@ -26,7 +26,7 @@
       "kind": "terminal",
       "cwd": "~/modux",
       "title": "terminal — modux",
-      "command": "sed -n '/^## Reporting a vulnerability/,/^We acknowledge/p' SECURITY.md",
+      "command": "sed -n '/^## Reporting a vulnerability/,/^We acknowledge/p' SECURITY.md | grep -v '^We acknowledge'",
       "lines": "@lines:real/where.txt",
       "box": {
         "x": 120,

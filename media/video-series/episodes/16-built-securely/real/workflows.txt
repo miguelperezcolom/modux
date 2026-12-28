@@ -1,5 +1,7 @@
 .github/workflows/codeql.yml:name: CodeQL
 .github/workflows/dependency-review.yml:name: Dependency review
+.github/workflows/static-analysis.yml:name: Static analysis (report-only)
+.github/workflows/trivy.yml:name: Trivy (report-only)
 .github/workflows/scorecard.yml:name: OpenSSF Scorecard
 .github/workflows/zap-baseline.yml:name: ZAP baseline
 .github/workflows/release.yml:name: Release
