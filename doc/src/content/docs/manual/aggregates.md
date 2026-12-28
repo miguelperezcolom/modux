@@ -268,7 +268,7 @@ lifecycle:
 
 - A new aggregate starts in `initialState`.
 - Each operation runs only from the states its transitions leave — from any other it answers
-  `409 Conflict` («No se puede aprobar en estado BORRADOR») — and, once it has run, the aggregate is
+  `409 Conflict` (*Cannot approve: the order is draft*) — and, once it has run, the aggregate is
   in the transition's `toState`. The operation's own code never moves the state.
 - Mark the state field `readOnly`: nobody types it.
 - An operation that only moves the state (`type: CUSTOM` with no input, body, sets, preconditions,

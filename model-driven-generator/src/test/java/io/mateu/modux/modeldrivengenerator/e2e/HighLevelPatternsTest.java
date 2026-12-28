@@ -404,11 +404,11 @@ class HighLevelPatternsTest {
         assertTrue(compra.contains("p.estado = Estado.PENDIENTE;"), compra);
         // an operation only from the states its transitions leave, and to where they go
         assertTrue(compra.contains("if (!java.util.Set.of(\"PENDIENTE\").contains(stateBefore))"), compra);
-        assertTrue(compra.contains("\"No se puede confirmar en estado \" + stateBefore"), compra);
+        assertTrue(compra.contains("\"No se puede confirmar: compra en estado «\" + String.valueOf(stateBefore).toLowerCase("), compra);
         assertTrue(compra.contains("case \"PENDIENTE\" -> this.estado = Estado.CONFIRMADA;"), compra);
         // editable with operations, but only in its editable states
         assertTrue(compra.contains("public void update("), "editable: the generic edit stays: " + compra);
-        assertTrue(compra.contains("Compra no se puede modificar en estado "), compra);
+        assertTrue(compra.contains("No se puede modificar: compra en estado «"), compra);
         assertFalse(read("CompraCrudOrchestrator.java").contains("public boolean canEdit()"));
     }
 
