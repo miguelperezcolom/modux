@@ -35,6 +35,12 @@ public final class Forbidden {
         return java.util.Arrays.stream(permissions).anyMatch(key -> PERMISSIONS.grants(who, key));
     }
 
+    /** Whether the caller has this permission in this scope ({@code kind:value}), or everywhere; with no scope, only everywhere. */
+    public static boolean allowsIn(String permission, String scope) {
+        var where = PERMISSIONS.scopes(SecurityContextHolder.getContext().getAuthentication(), permission);
+        return where.contains(PermissionCheck.EVERYWHERE) || scope != null && where.contains(scope);
+    }
+
     public static BusinessRuleException denied() {
         return BusinessRuleException.forbidden("<#if uiEs>No tienes permiso para hacer esto.<#else>You are not allowed to do this.</#if>");
     }

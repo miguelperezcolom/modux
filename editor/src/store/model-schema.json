@@ -1380,6 +1380,12 @@
           "description" : "Reference to an existing 'deletePermission' id (referential integrity is checked by the linter).",
           "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
         },
+        "fieldPermissions" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/FieldPermissionEntity"
+          }
+        },
         "updatePermissionId" : {
           "type" : "string",
           "description" : "Reference to an existing 'updatePermission' id (referential integrity is checked by the linter).",
@@ -2455,6 +2461,22 @@
     "FieldDataType" : {
       "type" : "string",
       "enum" : [ "integer", "string", "number", "date", "time", "dateTime", "bool", "array", "file", "status", "money", "component", "menu", "range", "action", "actionGroup", "dateRange" ]
+    },
+    "FieldPermissionEntity" : {
+      "type" : "object",
+      "properties" : {
+        "fieldId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'field' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        },
+        "permissionId" : {
+          "type" : "string",
+          "description" : "Reference to an existing 'permission' id (referential integrity is checked by the linter).",
+          "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+        }
+      },
+      "additionalProperties" : false
     },
     "FieldStereotype" : {
       "type" : "string",

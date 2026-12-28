@@ -105,6 +105,9 @@ public class ${aggregate.name}ViewModel implements Identifiable<#if conditioned?
     <#list field.constraints![] as constraint>
     ${constraint}
     </#list>
+    <#if field.seenWith??>
+    ${eyesOnly(field.seenWith)}
+    </#if>
     <#if field.label?has_content>
     @io.mateu.uidl.annotations.Label("${jstr(field.label)}")
     </#if>

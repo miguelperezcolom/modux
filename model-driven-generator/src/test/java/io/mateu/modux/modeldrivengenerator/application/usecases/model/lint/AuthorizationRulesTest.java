@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.model.lint;
 
+import io.mateu.modux.modeldrivengenerator.domain.shared.FieldDataType;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.permissions.PermissionLock;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 import org.junit.jupiter.api.Test;
@@ -84,6 +85,26 @@ class AuthorizationRulesTest {
         assertThat(rules(project(LOCAL), idp().build(), sales, ui, order.build())).containsExactly("ERROR permission-missing");
         assertThat(rules(project(LOCAL), idp().build(), sales, ui, order.permissions(new CrudPermissionsEntity("Sales-orders.view", null, null, null)).build()))
                 .containsExactly("WARNING permission-not-offered");
+    }
+
+    @Test
+    void aFieldOnlySomeMaySeeIsOneNobodyTypesAndNothingElseShows() {
+        var sales = context("Sales", null, "orders.view", "margins.view");
+        java.util.function.Function<String, FieldPermissionEntity> margin = p -> new FieldPermissionEntity("m-margin", p);
+        java.util.function.Function<List<FieldPermissionEntity>, AggregateEntity> order = asked -> AggregateEntity.builder().id("order").name("Order").modelId("m")
+                .permissions(new CrudPermissionsEntity("Sales-orders.view", null, null, null, asked)).build();
+        var good = order.apply(List.of(margin.apply("Sales-margins.view")));
+        assertThat(rules(project(LOCAL), idp().build(), sales, row(FieldDataType.money, true), good)).isEmpty();
+        assertThat(rules(project(LOCAL), idp().build(), sales, row(FieldDataType.money, false), good)).containsExactly("ERROR field-permission"); // typed
+        assertThat(rules(project(LOCAL), idp().build(), sales, row(FieldDataType.string, true), good)).containsExactly("ERROR field-permission"); // searched
+        assertThat(rules(project(LOCAL), idp().build(), sales, row(FieldDataType.money, true), order.apply(List.of(margin.apply("nobody"))))).containsExactly("ERROR field-permission");
+        assertThat(rules(project(LOCAL), idp().build(), sales, row(FieldDataType.money, true), good.toBuilder().audited(true).build())).containsExactly("ERROR field-permission");
+        assertThat(rules(project(null), sales, row(FieldDataType.money, true), good)).contains("ERROR field-permission");
+    }
+
+    private static ModelEntity row(FieldDataType type, boolean readOnly) {
+        return new com.fasterxml.jackson.databind.ObjectMapper().convertValue(java.util.Map.of("id", "m", "name", "Order", "fields",
+                List.of(java.util.Map.of("id", "m-margin", "name", "margin", "basicType", true, "type", type.name(), "readOnly", readOnly))), ModelEntity.class);
     }
 
     @Test

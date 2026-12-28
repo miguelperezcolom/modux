@@ -54,6 +54,24 @@ class LocalPermissionsGenerationTest {
     }
 
     @Test
+    void a_field_with_a_permission_of_its_own_is_empty_for_anyone_else_where_the_row_is(@TempDir Path out, @TempDir Path dir) throws Exception {
+        var model = copy(dir);
+        var order = model.resolve("aggregates/order.yaml");
+        Files.writeString(order, Files.readString(order) + "  fieldPermissions: [{fieldId: order-margin, permissionId: perm-orders-cancel}]\n");
+        var fields = model.resolve("models/model-order.yaml");
+        Files.writeString(fields, Files.readString(fields) + "  - {id: order-margin, name: margin, basicType: true, type: money, readOnly: true}\n");
+        generate(model, "shop", out);
+
+        var rows = file(out, "OrderDBQueryService.java");
+        // the listing (and the REST API, which reads it) and the record: both ask, and with the scope of the row
+        assertThat(rows.split("sees\\(\"orders:orders.cancel\", rs.getString\\(\"modux_row_scope\"\\)\\) \\?", -1)).hasSize(3);
+        assertThat(rows.split("col_store AS modux_row_scope", -1)).hasSize(3);
+        assertThat(rows).contains("\"store:\" + scope");
+        assertThat(file(out, "OrderRow.java")).contains("EyesOnly(permissions = {\"orders:orders.cancel\"})");
+        assertThat(file(out, "OrderViewModel.java")).contains("EyesOnly(permissions = {\"orders:orders.cancel\"})");
+    }
+
+    @Test
     void deleting_has_the_name_of_the_domain_and_shows_first_what_changes(@TempDir Path out, @TempDir Path dir) throws Exception {
         var model = copy(dir);
         withPreview(model, "string");
@@ -124,6 +142,11 @@ class LocalPermissionsGenerationTest {
     @Test
     void every_deployment_says_where_the_gateways_keys_are(@TempDir Path out, @TempDir Path dir) throws Exception {
         generate(copy(dir), "shop", out);
+        // the gateway's variables stay together: a system with a catalogue got a file nobody could read
+        var gateway = new com.fasterxml.jackson.databind.ObjectMapper(new com.fasterxml.jackson.dataformat.yaml.YAMLFactory()).readTree(out.resolve("docker-compose.yml").toFile()).at("/services/gateway");
+        assertThat(gateway.at("/environment/IDP_CATALOG_URL").asText()).isEqualTo("http://idp-catalog:8099");
+        assertThat(gateway.at("/extra_hosts/0").asText()).contains("host-gateway");
+        assertThat(out.resolve("gateway/Dockerfile")).exists();
 
         var keys = "http://gateway:8088/.well-known/permissions/jwks.json";
         assertThat(Files.readString(out.resolve("orders/k8s/orders.yaml"))).contains("- name: MODUX_PERMISSIONS_JWKS\n              value: \"" + keys + "\"");

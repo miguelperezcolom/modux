@@ -159,14 +159,16 @@ services:
       MODUX_PERMISSION_READER_SECRET: ${r"${MODUX_PERMISSION_READER_SECRET:?MODUX_PERMISSION_READER_SECRET is not set (run mvn modux:generate, which writes it into .env)}"}
       MODUX_ACCESS_URL: <#if accessHost??>http://${accessHost}<#else>${r"${MODUX_ACCESS_URL:-"}${authorization.accessUrl?replace("localhost", "host.docker.internal")?replace("127.0.0.1", "host.docker.internal")}}</#if>
       MODUX_IDP_BACKCHANNEL: <#if localIdp??>http://keycloak:8080/realms/${localIdp.realm}<#else>${r"${MODUX_IDP_BACKCHANNEL:-"}${authorization.providerIssuer?replace("//localhost", "//host.docker.internal")?replace("//127.0.0.1", "//host.docker.internal")}}</#if>
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
 </#if>
 <#if catalogApp??>
       ${catalogApp.name?upper_case?replace("-","_")}_URL: http://${catalogApp.name}:${catalogApp.port?c}
 </#if>
 <#if procesos?? && procesos.formsImage??>
       FORMS_URL: http://formularios:8106
+</#if>
+<#if localPermissions>
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
 </#if>
 <#list composeShells as sh>
 

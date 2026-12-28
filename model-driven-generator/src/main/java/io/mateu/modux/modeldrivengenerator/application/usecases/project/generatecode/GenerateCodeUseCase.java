@@ -7801,6 +7801,13 @@ public class GenerateCodeUseCase {
                         .map(q -> asks(q.permissionId(), isScoped(aggregate))).orElse(asks(null, false));
     }
 
+    /** What seeing a field asks for, besides reading its row. */
+    private java.util.Optional<String> permissionToSee(AggregateEntity aggregate, ModelFieldEntity field) {
+        if (!localPermissions() || aggregate.permissions() == null || aggregate.permissions().fieldPermissions() == null) return java.util.Optional.empty();
+        return aggregate.permissions().fieldPermissions().stream().filter(p -> field.id() != null && field.id().equals(p.fieldId()))
+                .map(p -> p.permissionId() == null ? "" : p.permissionId()).findFirst();
+    }
+
     private List<String> permissionOfQuery(String queryServiceId) {
         var aggregate = queryServiceId != null && queryServiceId.startsWith("qs-crud-")
                 ? repository.findById(queryServiceId.substring("qs-crud-".length()), AggregateEntity.class) : java.util.Optional.<AggregateEntity>empty();
@@ -9402,10 +9409,12 @@ public class GenerateCodeUseCase {
                 m.put("title", sh.name());
                 createFile(project.outputPath() + "/" + slug, m, "runnable-dockerfile.ftl", "Dockerfile");
             }
-            Map<String, Object> m = new HashMap<>();
-            m.put("jar", "target/*.jar");
-            m.put("title", "API gateway");
-            createFile(project.outputPath() + "/gateway", m, "runnable-dockerfile.ftl", "Dockerfile");
+        } else if (localPermissions()) {
+            // the gateway that checks the permissions is the front door, with a shell or without one
+            runnables.add(new HashMap<>(Map.of("name", "gateway", "dir", "gateway", "port", 8088, "kind", "gateway")));
+        }
+        if (runnables.stream().anyMatch(r -> "gateway".equals(r.get("kind")))) {
+            createFile(project.outputPath() + "/gateway", Map.of("jar", "target/*.jar", "title", "API gateway"), "runnable-dockerfile.ftl", "Dockerfile");
         }
 
         var targets = new ArrayList<Map<String, Object>>();
@@ -9435,6 +9444,8 @@ public class GenerateCodeUseCase {
             var envRunnables = new ArrayList<Map<String, Object>>();
             var allHosts = new java.util.LinkedHashSet<String>();
             for (var r : runnables) {
+                // the manifests of a gateway without a shell are not generated yet (own-permissions.md says so)
+                if (shells.isEmpty() && "gateway".equals(r.get("kind"))) continue;
                 var er = new HashMap<String, Object>(r);
                 var image = (registry != null && !registry.isBlank() ? registry.replaceAll("/+$", "") + "/" : "")
                         + projectSlug + "-" + r.get("name");
@@ -11131,6 +11142,10 @@ public class GenerateCodeUseCase {
                             // and the generic update keeps what is stored
                             fieldMap.put("readonly", Boolean.TRUE.equals(f.readOnly()) || f.workedOut() || f.numbered());
                             fieldMap.put("label", f.label());
+                            permissionToSee(aggregate, f).ifPresent(id -> {
+                                fieldMap.put("seenWith", asks(id, isScoped(aggregate)));
+                                fieldMap.put("seenKey", scopeKeys(asks(id, isScoped(aggregate))).getFirst());
+                            });
                             fieldMap.put("priority", f.priority());
                             fieldMap.put("identifier", Boolean.TRUE.equals(f.identifier()));
                             // how Mateu shows it (richText, html, markdown, textarea…)
