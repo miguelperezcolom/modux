@@ -193,7 +193,12 @@ final class Changes {
         var target = records.resolve("released").resolve(valid(version));
         if (Files.exists(target)) throw new FileAlreadyExistsException(target.toString());
         if (!pending().isEmpty()) throw new IllegalStateException("there are changes nobody accepted");
-        Files.createDirectories(target);
+        Files.createDirectories(target.getParent());
+        Files.createDirectory(target);
+        // Reserve and write the receipt before moving any record or advancing the baseline.
+        // Publish only after all release steps succeed.
+        var staged = target.resolve("release.json.tmp");
+        if (evidence != null) JSON.writerWithDefaultPrettyPrinter().writeValue(staged.toFile(), evidence);
         Files.writeString(target.resolve("changes.md"), markdown(version));
         Files.writeString(target.resolve("changes.json"), json());
         for (var name : entries.keySet()) Files.move(records.resolve(name), target.resolve(name));
@@ -209,11 +214,7 @@ final class Changes {
                 }
             }
         }
-        if (evidence != null) {
-            var staged = target.resolve("release.json.tmp");
-            JSON.writerWithDefaultPrettyPrinter().writeValue(staged.toFile(), evidence);
-            Files.move(staged, target.resolve("release.json"));
-        }
+        if (evidence != null) Files.move(staged, target.resolve("release.json"));
         return target;
     }
 

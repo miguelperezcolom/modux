@@ -137,6 +137,16 @@ class ReleaseEvidenceTest {
     }
 
     @Test
+    void incompleteArchiveNeverPublishesAReceipt() throws Exception {
+        Files.writeString(root.resolve("schemas"), "not a directory");
+        Files.createDirectories(root.resolve("out/docs/avro"));
+        assertThrows(MojoExecutionException.class, goal::execute);
+        assertFalse(Files.exists(archive.resolve("release.json")));
+        assertTrue(Files.exists(archive.resolve("release.json.tmp")));
+        assertEquals(ENTRY, Files.readString(archive.resolve("CHG-1.yaml")));
+    }
+
+    @Test
     void bindingsAreOnlyForClosingARelease() throws Exception {
         goal.release = null;
         rejected();

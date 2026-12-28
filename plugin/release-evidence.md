@@ -23,3 +23,10 @@ The goal writes [release.json](src/test/resources/release/release.json) beside t
 ## What this proves
 
 The manifest records the build's intended targets and declarations from reviewed YAML. It does not authenticate reviewers, verify that a revision produced a given artifact, deploy anything or confirm a running version. Keep binding production and archive publication in trusted CI. Verify reviews against the same revision and compare against a fresh [runtime snapshot](../scripts/deployment-report.md) independently. A true `rolloutComplete` means all four rollout fields contain text. It makes no claim that the steps were executed.
+
+## Interrupted archive
+
+The goal stages the receipt before moving records. Only a completed archive publishes
+`release.json`. A remaining `release.json.tmp` means the archive may be incomplete.
+Stop the delivery job. Restore the change directory, baseline and schemas together from
+the pre-release workspace and rerun the goal. Do not promote the temporary file manually.
