@@ -153,6 +153,27 @@ etiquetas con expresiones e iconos propios por especialización (Archi); exporta
 revisiones, discusiones y chat dentro de la herramienta (EA), porque para eso está la PR; simulación
 estadística de procesos (EA), porque es otro producto.
 
+## Sistemas que ya existen, módulo a módulo
+
+**Aprobado el 2026-12-28 como prueba**, para después de los usuarios reales del primer sistema en
+producción. La idea es de Simon Martinelli
+([Specify the System, Module by Module](https://martinelli.ch/specify-the-system-module-by-module/)): en un
+sistema antiguo se especifica el módulo que se va a cambiar, ni el sistema entero ni solo el cambio.
+
+modux ya importa la estructura (tablas, OpenAPI, AsyncAPI, WSDL) y sabe
+[sustituir por partes](../../doc/src/content/docs/manual/taking-over.md). Falta el comportamiento: el código
+dice qué hace el sistema, pero no si está bien, y un fallo antiguo no debe acabar siendo una regla.
+
+1. **Probar con un módulo de un sistema antiguo real**, leyendo una copia de su código, sin cambiar nada en
+   él. El agente propone casos de uso, entidades y reglas, y de cada regla dice de qué fichero sale. El
+   negocio las revisa: confirmada, fallo o pregunta abierta.
+2. **Escribir lo que funcione** en la guía y en la skill del modelo.
+3. **Solo si se echa en falta**, añadir al modelo el origen y el estado de cada regla, y no generar a partir
+   de una sin confirmar.
+
+Termina bien si el negocio corrige o descubre al menos una regla que nadie había contado, y si revisar el
+módulo lleva horas y no semanas.
+
 ## Fuera de la pieza 4, por si alguien lo pide
 
 - Avisar si un escenario espera un evento que el caso de uso no publica (un paso a mano podría hacerlo).
