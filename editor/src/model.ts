@@ -1198,6 +1198,8 @@ export interface ModuxModel {
   hlas?: HlaRef[];
   /** Workshops: notes that become elements. */
   workshops?: { id: string; name: string }[];
+  /** Domain stories: how the work is done, sentence by sentence. */
+  stories?: { id: string; name: string }[];
   /**
    * ArchiMate elements modux has no concept for (a node, a database, a topic, a business
    * process…): documentation only, drawn as `am:<concept>`, generating no code.

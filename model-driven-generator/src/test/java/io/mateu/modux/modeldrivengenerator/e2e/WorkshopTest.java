@@ -4,6 +4,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintF
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.LintSeverity;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelLintService;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.StoryEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.WorkshopEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -47,5 +48,30 @@ class WorkshopTest {
         assertThat(about).extracting(LintFinding::ruleId).containsExactlyInAnyOrder("workshop-open-hotspots", "workshop-sketches");
         assertThat(about).allMatch(f -> f.severity() == LintSeverity.INFO);
         assertThat(about).anyMatch(f -> f.message().contains("And with three already?"));
+    }
+
+    @Test
+    void aStoryIsReadAndASentenceOfAnotherSystemIsNotPending() throws Exception {
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), """
+                projects:
+                - {id: lib, name: Library, packageName: com.acme.lib}
+                roles:
+                - {id: clerk, name: Librarian}
+                stories:
+                - id: st
+                  name: "A member takes a book"
+                  notes:
+                  - {id: a, kind: ACTOR, text: Librarian, elementId: clerk}
+                  - {id: m, kind: EXTERNAL_SYSTEM, text: Mail}
+                  - {id: o, kind: WORK_OBJECT, text: Loan}
+                  sentences:
+                  - {id: s1, actorNoteId: a, activity: writes down, objectNoteId: o, then: [{activity: for the, noteId: a}]}
+                  - {id: s2, actorNoteId: m, activity: sends, objectNoteId: o}
+                """).toString());
+
+        assertThat(repository.findAllOfType(StoryEntity.class).get(0).sentences().get(0).then()).hasSize(1);
+        var about = lint.lint().stream().filter(f -> "st".equals(f.elementId())).toList();
+        assertThat(about).extracting(LintFinding::ruleId).containsExactly("story-sketches");
+        assertThat(about.get(0).message()).contains("yet: 3.");
     }
 }

@@ -87,6 +87,8 @@ public record AllData(
         List<HlaEntity> hlas,
         /** Workshops: notes that become elements. */
         List<WorkshopEntity> workshops,
+        /** Domain stories: how the work is done, sentence by sentence. */
+        List<StoryEntity> stories,
         /** Our systems, seen from outside. */
         List<SystemEntity> systems
         ) {
@@ -173,6 +175,7 @@ public record AllData(
         functionalAnalyses = functionalAnalyses != null ? functionalAnalyses : List.of();
         hlas = hlas != null ? hlas : List.of();
         workshops = workshops != null ? workshops : List.of();
+        stories = stories != null ? stories : List.of();
         systems = systems != null ? systems : List.of();
     }
 }

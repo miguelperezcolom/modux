@@ -1097,7 +1097,7 @@ export class ArchiShell extends LitElement {
   private holding(id: string): string[] {
     if (!this.store) return [];
     const owner = this.catalogById().get(id)?.ownerId;
-    return whereUsed(this.store, id).usedBy.filter((u) => u.id !== owner && !['archimateRelations', 'roles', 'workshops'].includes(u.type)).map((u) => u.name);
+    return whereUsed(this.store, id).usedBy.filter((u) => u.id !== owner && !['archimateRelations', 'roles', 'workshops', 'stories'].includes(u.type)).map((u) => u.name);
   }
   private deleteFromModel(id: string) {
     const type = this.catalogById().get(id)?.renameType, at = this.stored(id);
@@ -1297,7 +1297,7 @@ export class ArchiShell extends LitElement {
   private viewsReadFor?: string;
   private workshopShown?: string;
   protected updated() {
-    const workshop = this.model?.workshops?.find((w) => w.id === this.selectedId)?.id;
+    const workshop = [...this.model?.workshops ?? [], ...this.model?.stories ?? []].find((w) => w.id === this.selectedId)?.id;
     if (workshop !== this.workshopShown) { this.workshopShown = workshop; if (workshop) this.emit('workshop-chosen', workshop); }
     const hla = this.model?.hlas?.find((h) => h.id === this.selectedId)?.id;
     if (hla !== this.viewsReadFor) { this.viewsReadFor = hla; if (hla) this.readViews(); }
@@ -1758,6 +1758,7 @@ export class ArchiShell extends LitElement {
     documents('analyses', t('archi.tree.analyses'), model.functionalAnalyses);
     documents('hlas', t('archi.tree.hlas'), model.hlas);
     documents('workshops', t('archi.tree.workshops'), model.workshops);
+    documents('stories', t('archi.tree.stories'), model.stories);
     for (const key of Object.keys(LAYER) as LayerKey[]) groups.set(key, { label: layerName(key), rows: [] });
     const codes = new Map(model.requirements?.map(r => [r.id, r.code]));
     const drawn = this.catalogById();
@@ -1772,7 +1773,7 @@ export class ArchiShell extends LitElement {
     if (store) {
       const rows: CatalogRow[] = [];
       for (const x of everything(store)) {
-        if (x.path.length || drawn.has(x.id) || ['archimateRelations', 'functionalAnalyses', 'hlas', 'workshops'].includes(x.type)) continue;
+        if (x.path.length || drawn.has(x.id) || ['archimateRelations', 'functionalAnalyses', 'hlas', 'workshops', 'stories'].includes(x.type)) continue;
         rows.push({ id: x.id, label: x.name, kind: typeLabel(x.def) });
       }
       rows.sort((a, b) => a.kind.localeCompare(b.kind) || a.label.localeCompare(b.label));
@@ -1920,7 +1921,7 @@ export class ArchiShell extends LitElement {
     const name = typeLabel(rootDef(type)!), id = `${rawType(rootDef(type)!).toLowerCase().replace(/ /g, '-')}-${Date.now()}`;
     this.cmd({ kind: 'add-element', type, id, name });
     this.treeQuery = '';
-    this.tab = ['functionalAnalyses', 'requirements', 'hlas', 'workshops'].includes(type) ? 'main' : 'all';
+    this.tab = ['functionalAnalyses', 'requirements', 'hlas', 'workshops', 'stories'].includes(type) ? 'main' : 'all';
     this.select(id);
   };
   @state() private arranging = false;

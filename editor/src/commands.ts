@@ -949,6 +949,9 @@ export type ModuxCommand =
   /** Each note becomes an element, or points at the one there was. `settles`: what a hotspot ends in. */
   | { kind: 'convert-sketches'; id: string; noteIds: string[]; settles?: 'requirements' | 'decisions' }
   | { kind: 'set-sketches-context'; id: string; boundedContextId?: string }
+  | { kind: 'add-to-story'; id: string; notes: { id: string; kind: string; text: string }[]; sentences: { id: string; actorNoteId: string; activity?: string; objectNoteId?: string; then?: { activity?: string; noteId: string }[] }[] }
+  /** All of it, or only those sentences with who and what they name. */
+  | { kind: 'convert-story'; id: string; sentenceIds?: string[] }
   | { kind: 'add-piece'; type: string; id: string; list: string; piece: { id: string; name: string } }
   | { kind: 'remove-piece'; type: string; id: string; list: string; pieceId: string }
   | { kind: 'add-reference' | 'remove-reference'; type: string; id: string; field: string; value: string }

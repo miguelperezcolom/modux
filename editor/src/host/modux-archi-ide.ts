@@ -35,6 +35,7 @@ import type { Acceptance, ChangesReport } from '../archi-prototype/changes-panel
 import '../archi-prototype/findings-panel.js';
 import '../archi-prototype/matrix-panel.js';
 import '../archi-prototype/timeline-panel.js';
+import '../archi-prototype/story-panel.js';
 import '../archi-prototype/workshop-panel.js';
 import type { Conversion } from '../store/sketches.js';
 import type { Declaration, FieldFix, FindingsReport } from '../archi-prototype/findings-panel.js';
@@ -61,7 +62,7 @@ interface ViewDoc {
 /** What the canvas draws each of these as; a use case is that or a policy. */
 const DRAWN_AS: Record<string, string> = {
   domainEvents: 'event', integrationEvents: 'integration-event', applicationEvents: 'event', roles: 'person',
-  aggregates: 'aggregate', readModels: 'read-model', externalSystems: 'external-system',
+  aggregates: 'aggregate', models: 'model', entities: 'entity', readModels: 'read-model', externalSystems: 'external-system',
 };
 
 /** Paths from here are relative to the model root: the host is already rooted there. */
@@ -94,7 +95,7 @@ export class ModuxArchiIde extends LitElement {
   @state() private changes: ChangesReport | null | undefined;
   @state() private matrix = false;
   @state() private timeline = false;
-  /** The workshop whose board is open. */
+  /** The workshop or the story whose board is open. */
   @state() private workshop?: string;
   /** What the check found, the same way. */
   @state() private findings: FindingsReport | null | undefined;
@@ -645,6 +646,12 @@ export class ModuxArchiIde extends LitElement {
         @sketches-drawn=${(e: CustomEvent<Conversion[]>) => this.shell?.hostDraw(e.detail.map((c) => ({ id: c.elementId, kind: DRAWN_AS[c.type] ?? (c.policy ? 'policy' : 'usecase') })))}
         @sketch-review=${(e: CustomEvent<string>) => this.shell?.hostReview(e.detail)}
         @sketch-element-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-workshop>` : nothing}
+      ${this.workshop && this.store.has('stories', this.workshop) ? html`<modux-story .store=${this.store} .version=${this.model} .storyId=${this.workshop}
+        @modux-command=${this.onCommand}
+        @workshop-closed=${() => (this.workshop = undefined)}
+        @sketches-drawn=${(e: CustomEvent<Conversion[]>) => this.shell?.hostDraw(e.detail.map((c) => ({ id: c.elementId, kind: DRAWN_AS[c.type] ?? (c.policy ? 'policy' : 'usecase') })))}
+        @sketch-review=${(e: CustomEvent<string>) => this.shell?.hostReview(e.detail)}
+        @sketch-element-chosen=${(e: CustomEvent<string>) => this.shell?.hostShow(e.detail)}></modux-story>` : nothing}
       ${this.findings === undefined || this.timeline ? nothing : html`<modux-findings .report=${this.findings} .canFix=${this.canFix}
         @findings-closed=${() => (this.findings = undefined)}
         @check-requested=${() => this.askCheck()}

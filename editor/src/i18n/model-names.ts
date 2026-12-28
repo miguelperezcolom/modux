@@ -16,7 +16,7 @@ const TYPES_ES: Record<string, string> = {
   Projection: 'Proyección', Project: 'Proyecto', 'Proxy api': 'Proxy API', 'Query service': 'Query service', Rag: 'RAG', 'Read model': 'Read model', Requirement: 'Requisito', Role: 'Actor',
   Saga: 'Saga', 'Scheduled trigger': 'Tarea programada', Service: 'Servicio', Solution: 'Solución', Subscription: 'Suscripción', System: 'Sistema', Transformation: 'Transformación',
   'Ui adapter': 'App UI', 'Ui shell': 'Shell de UI', Ui: 'Interfaz (UI)', Url: 'URL', 'Use case': 'Caso de uso', 'Value object': 'Value object', View: 'Vista',
-  'Workflow gateway': 'Bifurcación o unión', Workflow: 'Workflow', Workshop: 'Taller',
+  'Workflow gateway': 'Bifurcación o unión', Workflow: 'Workflow', Workshop: 'Taller', Story: 'Historia', 'Story sentence': 'Frase',
   // the pieces one adds inside
   'Model field': 'Campo', 'Model field validation': 'Validación', 'Model mapping rule': 'Regla de traducción', 'Use case step': 'Paso', 'Use case scenario': 'Escenario', 'Scenario fact': 'Hecho',
   Operation: 'Operación', 'Operation step': 'Paso', 'Api operation': 'Operación API', 'Query operation': 'Consulta', 'Gateway operation': 'Operación', 'Enum value': 'Valor', 'Workflow step': 'Paso',

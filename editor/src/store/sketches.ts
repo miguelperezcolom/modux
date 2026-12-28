@@ -5,7 +5,10 @@
 import type { ModelStore } from './store.js';
 
 export const SKETCH_KINDS = ['EVENT', 'COMMAND', 'POLICY', 'ACTOR', 'AGGREGATE', 'READ_MODEL', 'EXTERNAL_SYSTEM', 'HOTSPOT'] as const;
-export type SketchKind = (typeof SKETCH_KINDS)[number];
+/** What a story talks about: who, and with what. */
+export const STORY_KINDS = ['ACTOR', 'EXTERNAL_SYSTEM', 'WORK_OBJECT', 'AGGREGATE'] as const;
+type BoardKind = (typeof SKETCH_KINDS)[number];
+export type SketchKind = BoardKind | 'WORK_OBJECT';
 export interface SketchNote { id: string; kind: SketchKind; text: string; elementId?: string }
 /** What a question may end in. */
 export type Settles = 'requirements' | 'decisions';
@@ -18,6 +21,8 @@ interface Target {
   prefix: string;
   /** Where else the same thing may already be. */
   also?: string[];
+  /** Where it is looked for first. */
+  before?: string[];
   /** Its classes are named after it, so its name is an identifier. */
   code?: boolean;
   policy?: boolean;
@@ -30,6 +35,8 @@ const TARGETS: Record<Exclude<SketchKind, 'HOTSPOT'>, Target> = {
   AGGREGATE: { type: 'aggregates', prefix: 'agg', code: true },
   READ_MODEL: { type: 'readModels', prefix: 'rm', code: true },
   EXTERNAL_SYSTEM: { type: 'externalSystems', prefix: 'ext' },
+  // an aggregate has a model with its name: the thing is the aggregate
+  WORK_OBJECT: { type: 'models', prefix: 'model', before: ['aggregates', 'entities'], code: true },
 };
 const SETTLED: Record<Settles, Target> = { requirements: { type: 'requirements', prefix: 'req' }, decisions: { type: 'decisions', prefix: 'adr' } };
 
@@ -67,7 +74,7 @@ export function conversions(store: ModelStore, notes: SketchNote[], settles?: Se
     if (!target || !wanted || (target.code && !/^\p{L}/u.test(name))) { left.push(note); continue; }
     const policy = target.policy === true;
     const same = (e: Record<string, unknown>) => (key(e.name) === wanted || key(e.title) === wanted) && (target.policy === undefined || (e.policy === true) === policy);
-    const found = [target.type, ...(target.also ?? [])].map((type) => ({ type, e: store.all(type).find(same) })).find((x) => x.e);
+    const found = [...(target.before ?? []), target.type, ...(target.also ?? [])].map((type) => ({ type, e: store.all(type).find(same) })).find((x) => x.e);
     if (found) { done.push({ noteId: note.id, type: found.type, elementId: found.e!.id, name: String(found.e!.name ?? found.e!.id), text, policy, isNew: false }); continue; }
     const twin = done.find((d) => d.isNew && d.type === target.type && d.policy === policy && key(d.text) === wanted);
     if (twin) { done.push({ ...twin, noteId: note.id, isNew: false }); continue; }
@@ -82,7 +89,7 @@ export function conversions(store: ModelStore, notes: SketchNote[], settles?: Se
 }
 
 /** How a line says the kind of its note. In every language of the editor: a list may not be in the one it is in now. */
-const SAID: Record<SketchKind, string[]> = {
+const SAID: Record<BoardKind, string[]> = {
   EVENT: ['event', 'domain event', 'evento', 'evento de dominio'],
   COMMAND: ['command', 'use case', 'comando', 'caso de uso'],
   POLICY: ['policy', 'política'],

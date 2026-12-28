@@ -62,6 +62,12 @@ Keep an explicit target when editing a service, even when it is unavailable in t
 one into an element, write the element and its id in `elementId`; use the one that is already there if there is one.
 What the source does not settle is a `HOTSPOT`: never decide it yourself.
 
+`stories/{id}.yaml` tells how the work is done: `notes` (who and what, each once; `kind` one of `ACTOR | EXTERNAL_SYSTEM |
+WORK_OBJECT | AGGREGATE`) and `sentences: [{id, actorNoteId, activity, objectNoteId?, then?: [{activity?, noteId}], elementId?}]`
+in the order they are told; every `*NoteId` is a note of the same story. A sentence becomes a use case, except when an
+external system does it. Add it to `allowedUseCaseIds` of the role only if you create the use case: never widen who may
+use one that was already there because a story says so.
+
 ### Writing down a functional analysis
 
 From a document of the business (an «AF»), write one `functionalAnalyses/{id}.yaml` (`objective`,
