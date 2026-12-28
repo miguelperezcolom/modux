@@ -15,7 +15,7 @@ The booking can enforce this rule using its own state. It cannot guarantee that 
 booking has not taken the last room. Assign that decision to the aggregate that owns the
 available inventory and coordinate the reservation with it.
 
-Everything else follows from that:
+These design choices follow from protecting the invariants:
 
 - **What goes inside.** What a rule needs to be checked, and nothing more. If an order's total may not
   exceed its limit, the order and its lines belong together; the customer's address does not.
