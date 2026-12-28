@@ -6,6 +6,18 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.5
+
+Change the plugin version to `0.8.5` and regenerate over the code you already have. It writes no migration.
+The first two are for projects with [permissions of their own](/manual/own-permissions/).
+
+- **A field only some may see.** `permissions.fieldPermissions` on an aggregate: whoever reads the row without that
+  permission does not get the value, on the screens or the REST API. Nothing changes until you ask for it.
+- **The generated `docker-compose.yml` can be read again.** With the catalogue or the workflow forms, the gateway's
+  variables ended up in the wrong place and Compose refused the file.
+- **The editor** traces requirements, analyses and designs through their life cycle, says what is missing in large
+  matrices, and stays quick with large catalogues.
+
 ## 0.8.4
 
 Change the plugin version to `0.8.4` and regenerate over the code you already have. It writes no migration.

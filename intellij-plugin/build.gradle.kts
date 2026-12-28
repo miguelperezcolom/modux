@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.4"
+version = "0.8.5"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -62,6 +62,11 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.5</h4>
+            <ul>
+              <li>A field can ask for a permission of its own (fieldPermissions).</li>
+              <li>The editor traces requirements, analyses and designs, and finds coverage gaps in large matrices.</li>
+            </ul>
             <h4>0.8.4</h4>
             <ul>
               <li>A use case can record who ran it by name (CURRENT_USER_NAME).</li>

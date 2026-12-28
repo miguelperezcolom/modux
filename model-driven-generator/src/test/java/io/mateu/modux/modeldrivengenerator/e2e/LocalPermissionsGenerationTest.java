@@ -142,6 +142,10 @@ class LocalPermissionsGenerationTest {
     @Test
     void every_deployment_says_where_the_gateways_keys_are(@TempDir Path out, @TempDir Path dir) throws Exception {
         generate(copy(dir), "shop", out);
+        // the gateway's variables stay together: a system with a catalogue got a file nobody could read
+        var gateway = new com.fasterxml.jackson.databind.ObjectMapper(new com.fasterxml.jackson.dataformat.yaml.YAMLFactory()).readTree(out.resolve("docker-compose.yml").toFile()).at("/services/gateway");
+        assertThat(gateway.at("/environment/IDP_CATALOG_URL").asText()).isEqualTo("http://idp-catalog:8099");
+        assertThat(gateway.at("/extra_hosts/0").asText()).contains("host-gateway");
 
         var keys = "http://gateway:8088/.well-known/permissions/jwks.json";
         assertThat(Files.readString(out.resolve("orders/k8s/orders.yaml"))).contains("- name: MODUX_PERMISSIONS_JWKS\n              value: \"" + keys + "\"");
