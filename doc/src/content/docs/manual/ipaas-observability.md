@@ -20,7 +20,7 @@ The screenshot uses synthetic contracts, reservations, invoices and payments. At
 
 ## Instrument service calls
 
-Project observability fields describe intent. Inspect the built image and deployment. For a compatible JVM service, one option is the [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/getting-started/). Pin and verify the agent in the build. With the agent mounted and an OTLP HTTP receiver available in the same network namespace, add these settings to the deployment. Preserve any existing JVM options.
+Project observability fields describe intent. Inspect the built image and deployment. For a compatible JVM service, one option is the [OpenTelemetry Java agent](https://opentelemetry.io/docs/zero-code/java/agent/getting-started/). Pin and verify the agent in the build. With the agent mounted and an OTLP HTTP receiver available in the same network namespace, add these settings to the deployment. Preserve existing JVM options. Scope JAVA_TOOL_OPTIONS to the service container because every JVM inheriting it loads the agent.
 
 ```sh
 export JAVA_TOOL_OPTIONS="${JAVA_TOOL_OPTIONS:-} -javaagent:/opt/otel/opentelemetry-javaagent.jar"
