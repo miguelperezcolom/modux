@@ -12,7 +12,9 @@ public record SketchNoteEntity(
         /** As it was written. Once it is an element, that one's name is what is shown. */
         String text,
         /** The element it became, or that was already there. */
-        String elementId
+        String elementId,
+        /** It happens at the same moment as the note before it: they share a place in the timeline of a workshop. */
+        Boolean together
 ) {
     public boolean sketch() {
         return elementId == null || elementId.isBlank();

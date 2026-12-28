@@ -1,6 +1,6 @@
 # Bocetos: de la nota al elemento
 
-> **Estado: aprobada el 2026-12-26**, con las tres propuestas del final. Hechas las PR 1 y 2 de 3. Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
+> **Estado: aprobada el 2026-12-26**, con las tres propuestas del final. Hechas las tres PR. Pieza 6 de [domo-plan.md](domo-plan.md), base de la 7
 > (Domain Storytelling) y la 8 (taller de EventStorming).
 
 ## Qué debe poder hacerse
@@ -92,7 +92,9 @@ que está escrito: la frase de una historia dice quién y qué; una línea dibuj
      una historia todavía no se puede poner en un HLA.
    - **Lo que hace otro sistema no se convierte**, y enlazar con un caso de uso que ya existía no cambia quién puede usarlo:
      se avisa y se decide.
-3. **Pieza 8, EventStorming:** la línea de tiempo, los colores y los hotspots.
+3. **Hecha: pieza 8, EventStorming:** la línea de tiempo (momentos que se ordenan arrastrando o con el teclado, y notas a la
+   vez con `together`), los colores y los hotspots, que se preguntan sobre una nota y se quedan en su momento.
+   Fuera, hasta que el ensayo diga si hacen falta: eventos pivote y fases, y un contexto distinto por nota (hoy se convierte por partes).
 
 Y después, **el ensayo**: de un documento al sistema desplegado, todo desde el editor.
 

@@ -57,8 +57,9 @@ Keep an explicit target when editing a service, even when it is unavailable in t
 
 ### Notes of a workshop
 
-`workshops/{id}.yaml` holds notes in the order things happen: `notes: [{id, kind, text, elementId?}]`, `kind` one of
-`EVENT | COMMAND | POLICY | ACTOR | AGGREGATE | READ_MODEL | EXTERNAL_SYSTEM | HOTSPOT`. They generate nothing. When you turn
+`workshops/{id}.yaml` holds notes in the order things happen: `notes: [{id, kind, text, elementId?, together?}]`, `kind` one of
+`EVENT | COMMAND | POLICY | ACTOR | AGGREGATE | READ_MODEL | EXTERNAL_SYSTEM | HOTSPOT`. `together: true` puts a
+note at the same moment as the one before it. They generate nothing. When you turn
 one into an element, write the element and its id in `elementId`; use the one that is already there if there is one.
 What the source does not settle is a `HOTSPOT`: never decide it yourself.
 

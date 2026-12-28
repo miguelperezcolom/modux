@@ -2,8 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 8, el taller de EventStorming con su línea de tiempo: la PR 3 de 3 de
-> [sketches.md](sketches.md). Después, el ensayo de punta a punta (8b).
+> **Siguiente paso:** el ensayo de punta a punta (8b), todo desde el editor: de un documento inventado a un sistema
+> desplegado, primero sin grabar.
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
 
@@ -68,7 +68,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   dibujarlo directamente. Si cuesta más, nadie usará los talleres.
 - [x] 7. **Domain Storytelling**, con reproducción e importación de Egon (`.egn`). El dibujo se calcula. Fuera: poner una
   historia en un HLA y exportar a Egon.
-- [ ] 8. **Taller de EventStorming** editable, con hotspots.
+- [x] 8. **Taller de EventStorming** editable, con hotspots y línea de tiempo.
 - [ ] 8b. **Ensayo de punta a punta, todo desde el editor** (lo pidió Miguel el 2026-12-26): de un documento
   o unas specs a un AF, una historia y un taller; de ahí al modelo con C4, hasta un sistema definido del
   todo y desplegado. Sin tocar YAML a mano. Se apunta cada sitio donde haya que salirse de la interfaz.
