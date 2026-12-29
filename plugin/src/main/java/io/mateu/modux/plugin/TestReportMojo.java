@@ -1,6 +1,7 @@
 package io.mateu.modux.plugin;
 
 import org.apache.maven.plugin.AbstractMojo;
+import org.apache.maven.plugin.logging.Log;
 import org.apache.maven.plugin.MojoExecutionException;
 import org.apache.maven.plugins.annotations.Mojo;
 import org.apache.maven.plugins.annotations.Parameter;
@@ -31,7 +32,9 @@ public class TestReportMojo extends AbstractMojo {
     @Parameter(property = "modux.skipTests", defaultValue = "false")
     private boolean skipTests;
 
-    @Parameter(property = "modux.test.command", defaultValue = "mvn -q clean test -Dmaven.test.failure.ignore=true")
+    static final String DEFAULT_COMMAND = "mvn -q clean test -Dmaven.test.failure.ignore=true";
+
+    @Parameter(property = "modux.test.command", defaultValue = DEFAULT_COMMAND)
     private String testCommand;
 
     @Override
@@ -40,31 +43,7 @@ public class TestReportMojo extends AbstractMojo {
             var model = ModuxModel.read(ModuxModel.locate(modelPath));
             var output = Path.of(outputPath != null && !outputPath.isBlank()
                     ? outputPath : model.projectString("outputPath").orElse("generated")).toAbsolutePath().normalize();
-            if (Files.isDirectory(output)) {
-                try (var dirs = Files.list(output)) {
-                    if (dirs.anyMatch(dir -> Files.isRegularFile(dir.resolve(".modux/portable.json")))) {
-                        throw new IllegalStateException("test-report only supports Spring projects. Run the portable HTTP checks separately.");
-                    }
-                }
-            }
-            var services = TestReport.services(output);
-            if (services.isEmpty()) throw new IllegalStateException("No generated services at " + output + ": run modux:generate first");
-            for (var service : skipTests ? java.util.List.<Path>of() : services) {
-                getLog().info("Modux: testing " + service.getFileName() + "...");
-                var exit = new ProcessBuilder(Arrays.asList(testCommand.trim().split("\\s+"))).directory(service.toFile())
-                        .redirectInput(ProcessBuilder.Redirect.from(new java.io.File(
-                                System.getProperty("os.name").startsWith("Windows") ? "NUL" : "/dev/null")))
-                        .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.INHERIT).start().waitFor();
-                if (exit != 0) throw new IllegalStateException(service.getFileName() + " does not build; there is nothing to report");
-            }
-            var docs = Files.createDirectories(output.resolve("docs"));
-            var report = TestReport.of(model, output);
-            var markdown = report.markdown(docs);
-            Files.writeString(docs.resolve("tests.md"), markdown);
-            Files.writeString(docs.resolve("tests.html"), report.html());
-            Files.writeString(docs.resolve("tests-badge.svg"), report.badge());
-            markdown.lines().filter(l -> l.startsWith("- **")).forEach(l -> getLog().info("Modux: " + l.substring(2).replace("**", "")));
-            getLog().info("Modux: " + docs.resolve("tests.md"));
+            var report = run(model, output, skipTests, testCommand, getLog());
             if (strict) {
                 var issues = report.strictIssues(output);
                 if (!issues.isEmpty()) throw new IllegalStateException("Strict test report failed: " + String.join("; ", issues));
@@ -72,5 +51,34 @@ public class TestReportMojo extends AbstractMojo {
         } catch (Exception e) {
             throw new MojoExecutionException("Test report failed: " + e.getMessage(), e);
         }
+    }
+
+    static TestReport run(ModuxModel model, Path output, boolean skipTests, String testCommand, Log log) throws Exception {
+        if (Files.isDirectory(output)) {
+            try (var dirs = Files.list(output)) {
+                if (dirs.anyMatch(dir -> Files.isRegularFile(dir.resolve(".modux/portable.json")))) {
+                    throw new IllegalStateException("test-report only supports Spring projects. Run the portable HTTP checks separately.");
+                }
+            }
+        }
+        var services = TestReport.services(output);
+        if (services.isEmpty()) throw new IllegalStateException("No generated services at " + output + ": run modux:generate first");
+        for (var service : skipTests ? java.util.List.<Path>of() : services) {
+            log.info("Modux: testing " + service.getFileName() + "...");
+            var exit = new ProcessBuilder(Arrays.asList(testCommand.trim().split("\\s+"))).directory(service.toFile())
+                    .redirectInput(ProcessBuilder.Redirect.from(new java.io.File(
+                            System.getProperty("os.name").startsWith("Windows") ? "NUL" : "/dev/null")))
+                    .redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.INHERIT).start().waitFor();
+            if (exit != 0) throw new IllegalStateException(service.getFileName() + " does not build; there is nothing to report");
+        }
+        var docs = Files.createDirectories(output.resolve("docs"));
+        var report = TestReport.of(model, output);
+        var markdown = report.markdown(docs);
+        Files.writeString(docs.resolve("tests.md"), markdown);
+        Files.writeString(docs.resolve("tests.html"), report.html());
+        Files.writeString(docs.resolve("tests-badge.svg"), report.badge());
+        markdown.lines().filter(l -> l.startsWith("- **")).forEach(l -> log.info("Modux: " + l.substring(2).replace("**", "")));
+        log.info("Modux: " + docs.resolve("tests.md"));
+        return report;
     }
 }

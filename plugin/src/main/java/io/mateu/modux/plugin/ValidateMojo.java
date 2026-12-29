@@ -48,6 +48,18 @@ public class ValidateMojo extends AbstractMojo {
     @Parameter(property = "modux.outputPath")
     private String outputPath;
 
+    /** Run the same validation for an evolution, without inheriting report-only mode. */
+    static void validate(Path model, Path output, Path findings, List<String> ignores,
+                         org.apache.maven.plugin.logging.Log log) throws MojoFailureException {
+        var check = new ValidateMojo();
+        check.setLog(log);
+        check.modelPath = model.toString();
+        check.outputPath = output.toString();
+        check.reportFile = findings.toString();
+        check.ignoredReferences = ignores;
+        check.execute();
+    }
+
     @Override
     public void execute() throws MojoFailureException {
         try {

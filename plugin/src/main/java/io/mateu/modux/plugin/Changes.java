@@ -66,6 +66,7 @@ final class Changes {
     private final Path records;
     private final Path system;
     private final String baseline;
+    private boolean comparable;
     private final List<Item> items = new ArrayList<>();
     private final Map<String, Entry> entries = new TreeMap<>();
 
@@ -94,7 +95,11 @@ final class Changes {
             }
         }
         if (released.isPresent()) {
-            for (var change : CatalogDiff.diff(released.get().catalog(), current)) {
+            var prior = released.get().catalog();
+            changes.comparable = prior.path("project").isTextual() && prior.path("project").equals(current.path("project"))
+                    && prior.path("catalogVersion").isIntegralNumber() && prior.path("catalogVersion").equals(current.path("catalogVersion"))
+                    && prior.path("services").isArray() && prior.path("apis").isArray() && prior.path("topics").isObject();
+            for (var change : CatalogDiff.diff(prior, current)) {
                 var item = new Item(change, affects(change, released.get().catalog(), current), null);
                 var accepted = changes.entries.entrySet().stream()
                         .filter(e -> e.getValue().complete() && e.getValue().accepts() != null && e.getValue().accepts().contains(item.key()))
@@ -138,6 +143,11 @@ final class Changes {
             }
             return n;
         }).toList();
+    }
+
+    /** Evolve requires a known project and catalog shape before it can claim compatibility. */
+    boolean comparable() {
+        return comparable;
     }
 
     String baseline() {
