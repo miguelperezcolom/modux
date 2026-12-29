@@ -83,6 +83,7 @@ class Modux implements vscode.CustomEditorProvider<View> {
       modified: (modified, conflict) => this.modified(view, modified, conflict),
       openView: (file) => void this.openView(file),
       openCode: (element) => void this.openCode(element),
+      openPage: (file) => void this.openPage(file),
       run: (catalog, request) => { const dir = this.projectDir(catalog); void this.run(dir, request); },
       check: (catalog) => { const dir = this.projectDir(catalog); void this.check(catalog, dir).then((report) => view.call('__moduxFindings', report ?? null)); },
       changes: (catalog, request) => {
@@ -216,6 +217,12 @@ class Modux implements vscode.CustomEditorProvider<View> {
     const chosen = elements.length === 1 ? { element: elements[0] } : await vscode.window.showQuickPick(
       elements.map((element) => ({ label: element.name, description: `${kind(element.type)} · ${element.id}`, element })), { title: tr('Which element?', '¿Qué elemento?') });
     if (chosen) await this.show(chosen.element);
+  }
+
+  private async openPage(file: string): Promise<void> {
+    const opened = await vscode.env.openExternal(vscode.Uri.file(file));
+    // VS Code over SSH or in a container has no browser that sees this file
+    if (!opened) void vscode.window.showInformationMessage(tr(`The page of the view is in ${file}`, `La página de la vista está en ${file}`));
   }
 
   private async openCode(element: Element): Promise<void> {

@@ -419,6 +419,7 @@ public final class EditorBridge implements Disposable {
                 case "writeView" -> writeView(request);
                 case "viewFile" -> GSON.toJsonTree(viewFile());
                 case "writeViewImage" -> writeViewImage(request);
+                case "writeViewPage" -> writeViewPage(request);
                 case "createView" -> createView(request);
                 case "listViews" -> listViews();
                 case "openView" -> openView(request);
@@ -504,16 +505,27 @@ public final class EditorBridge implements Disposable {
 
     /** The image of this view, next to it. Not an undo step: it follows the view, nobody edits it. */
     private com.google.gson.JsonElement writeViewImage(JsonObject request) throws IOException {
-        var content = request.get("content").getAsString();
-        var name = viewFile.getName().replaceFirst("\\.yaml$", "") + ".svg";
-        com.intellij.openapi.application.WriteAction.<IOException>runAndWait(() -> {
-            var folder = viewFile.getParent();
-            var image = folder.findChild(name);
-            if (image == null) image = folder.createChildData(this, name);
-            else if (content.equals(VfsUtil.loadText(image))) return;
-            image.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
-        });
+        writeBeside(".svg", request.get("content").getAsString());
         return GSON.toJsonTree(true);
+    }
+
+    /** The view as a page of its own, next to it, and shown in the browser. */
+    private com.google.gson.JsonElement writeViewPage(JsonObject request) throws IOException {
+        var page = writeBeside(".html", request.get("content").getAsString());
+        com.intellij.ide.BrowserUtil.browse(page);
+        return GSON.toJsonTree(true);
+    }
+
+    private VirtualFile writeBeside(String extension, String content) throws IOException {
+        var name = viewFile.getName().replaceFirst("\\.yaml$", "") + extension;
+        return com.intellij.openapi.application.WriteAction.<VirtualFile, IOException>computeAndWait(() -> {
+            var folder = viewFile.getParent();
+            var file = folder.findChild(name);
+            if (file == null) file = folder.createChildData(this, name);
+            else if (content.equals(VfsUtil.loadText(file))) return file;
+            file.setBinaryContent(content.getBytes(StandardCharsets.UTF_8));
+            return file;
+        });
     }
 
     /** Selection-created views are relative to the views folder beside the catalog. */

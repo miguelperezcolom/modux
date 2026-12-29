@@ -104,6 +104,11 @@ export async function writeViewImage(bridge: Bridge, content: string): Promise<v
   await bridge({ op: 'writeViewImage', content });
 }
 
+/** The view as a page of its own, next to it (`x.modux-view.html`), and shown in the browser. */
+export async function writeViewPage(bridge: Bridge, content: string): Promise<void> {
+  await bridge({ op: 'writeViewPage', content });
+}
+
 /** The bridge the IDE injected, or null when running outside one. */
 export function hostBridge(): Bridge | null {
   const bridge = (globalThis as { moduxBridge?: Bridge }).moduxBridge;

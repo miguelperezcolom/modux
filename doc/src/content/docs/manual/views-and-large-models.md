@@ -32,6 +32,31 @@ where the catalog records ownership. Search ignores accents and case.
 - Press **Esc** in the search box to clear the query and return to your folders.
   Large folders initially show 120 rows plus the selection if needed.
 
+## Show a view to somebody without modux
+
+**↗ Export this view as a web page**, next to the zoom buttons, writes the view as one HTML file beside it
+(`payment.modux-view.html`) and opens it in your browser. Send that file to anybody: it works without modux,
+without an IDE and without a connection.
+
+Whoever opens it can move and zoom the drawing, find an element by name or type, and choose one to read its
+description. From there:
+
+- **What it touches**: the elements one line away.
+- **Everything that leads to it** and **Everything it leads to**: every element reached by following the arrows,
+  against them or along them, however far.
+- **The way to…**: the shortest way to another element. The page says when the arrows do not go that way, or when
+  nothing in the view joins the two.
+
+Three things to know:
+
+- It follows the lines **of this view**. An element or a relation that the view does not show is not in the page
+  either. For everything a change can reach in the model, use the **Analysis** tab of the element.
+- An element counts with what is drawn inside it, and a line without an arrow is followed both ways.
+- It is a picture of that day, which the page tells. It does not follow the model: export it again when the view
+  changes. It carries the names and the descriptions of what the view shows, so look at them before sending it out.
+
+Over SSH or in a container VS Code may have no browser to open; it tells you where the file is.
+
 ## Referential integrity
 
 Whatever the size, a dangling reference (an `…Id` pointing at an element that no longer exists) is easy

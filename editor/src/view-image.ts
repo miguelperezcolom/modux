@@ -6,13 +6,16 @@ const SVG = 'http://www.w3.org/2000/svg';
 const MARGIN = 24;
 /** What only says how to edit, or nothing: it would be noise in the diff of the file. */
 const EDITING = ['pointer-events', 'data-node-id', 'data-edge-ink'];
+/** Who each drawn thing is, when whoever takes the image has to find it there. */
+const NAMED = { 'data-node-id': 'data-node', 'data-edge-ink': 'data-edge' };
 
 /**
  * The SVG of that scene. Drawn by a canvas of its own, off the screen: the one on the screen has a
  * selection, a hovered element and perhaps a dark theme. {@code shows} is what the view shows, each id
- * with its name: whoever reads the image knows from it whether the model has changed since.
+ * with its name: whoever reads the image knows from it whether the model has changed since. {@code named}
+ * leaves in each box and line its id.
  */
-export async function viewImage(scene: Scene, edgePoints: Record<string, Point[]>, shows: Record<string, string>): Promise<string | null> {
+export async function viewImage(scene: Scene, edgePoints: Record<string, Point[]>, shows: Record<string, string>, named = false): Promise<string | null> {
   const nodes = scene.nodes;
   if (!nodes.length) return null;
   const canvas = document.createElement('modux-canvas');
@@ -49,6 +52,8 @@ export async function viewImage(scene: Scene, edgePoints: Record<string, Point[]
       .flatMap((l) => [l.getAttribute('marker-start'), l.getAttribute('marker-end')]).map((m) => /^url\(#(.+)\)$/.exec(m ?? '')?.[1]));
     defs.append(...[...drawn.querySelectorAll('marker')].filter((m) => used.has(m.id)).map((m) => m.cloneNode(true)));
     image.append(defs, paper, ...inks.map((g) => g.cloneNode(true)));
+    if (named) for (const [from, to] of Object.entries(NAMED))
+      for (const g of image.querySelectorAll(`:scope > [${from}]`)) g.setAttribute(to, g.getAttribute(from)!);
     clean(image);
     return `${new XMLSerializer().serializeToString(image)}\n`;
   } finally {
@@ -69,6 +74,7 @@ function clean(image: Element) {
   for (const element of image.querySelectorAll('*')) {
     for (const { name, value } of [...element.attributes]) {
       if (!value || EDITING.includes(name)) element.removeAttribute(name);
+      else if (Object.values(NAMED).includes(name)) continue;
       else element.setAttribute(name, plain(value).replace(/\s*cursor:[^;]*;?/, ''));
     }
     // one element to a line: a change in the view is read in its diff

@@ -16,7 +16,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 const model = () => createModel(dir, { name: 'Tool library', packageName: 'com.acme.tools', maven: true, format: false, version: '1.2.3' });
 function session(view: string) {
   const told: unknown[][] = [], tell = (name: string) => (...args: unknown[]) => { told.push([name, ...args]); };
-  const ide = Object.fromEntries(['modified', 'openView', 'openCode', 'run', 'check', 'changes'].map((name) => [name, tell(name)])) as unknown as Ide;
+  const ide = Object.fromEntries(['modified', 'openView', 'openCode', 'openPage', 'run', 'check', 'changes'].map((name) => [name, tell(name)])) as unknown as Ide;
   return { session: new Session(view, ide), told };
 }
 
@@ -145,4 +145,14 @@ test('what the model names does not become part of a command', () => {
   assert.deepEqual(maven.deploy(dir, { name: 'pre-1' }).args.slice(-1), ['-Dmodux.env=pre-1']);
   for (const bad of ['a b', '$(x)', "'", '-x', '']) assert.throws(() => maven.deploy(dir, { name: bad }), /not a valid name/);
   assert.throws(() => maven.changes(dir, '1;x'), /not a valid name/);
+});
+
+test('the page of a view goes next to it, and the browser is asked to show it', () => {
+  model();
+  const view = createView(dir, 'views/Payments'), { session: one, told } = session(view), page = view.replace(/\.yaml$/, '.html');
+  assert.equal(one.handle({ op: 'writeViewPage', content: '<p>1' }), true);
+  one.handle({ op: 'writeViewPage', content: '<p>2' });
+  assert.equal(fs.readFileSync(page, 'utf8'), '<p>2');
+  assert.deepEqual(told, [['openPage', page], ['openPage', page]]);
+  assert.deepEqual(viewsOf(dir), [view]);
 });
