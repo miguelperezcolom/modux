@@ -88,6 +88,42 @@ named YAML file before closing the version. The toolbar follows the project's Ma
 For a strict release, configure `strict` on the plugin or use the strict Maven command above. The project needs a `pom.xml` with the
 `modux-maven-plugin`, as for **Run**.
 
+### See it drawn in the pull request
+
+`docs/changes.md` starts with a diagram of the change: the services that change, in the color of the
+worst thing that happens to them, red arrows from whoever it breaks, and the calls and subscriptions
+between services that are new or gone. The rest of the system is left out. GitHub and GitLab draw it.
+
+To have it as a comment that is updated with every push, add this job to the repository of the model
+(change `generated` if your system is written somewhere else):
+
+```yaml
+# .github/workflows/changes.yml
+name: Changes
+on: pull_request
+jobs:
+  changes:
+    # a pull request from a fork cannot write comments
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: "21", cache: maven }
+      - run: mvn -B modux:generate modux:changes -Dmodux.changes.fail=false
+      - run: gh pr comment "$PR" --edit-last --create-if-none --body-file generated/docs/changes.md
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+      - run: mvn -B modux:changes
+```
+
+The last step fails while somebody has to accept something. With no release to compare with, the
+comment says so.
+
 Commit `changes/` with the model. The record is in the same pull request as the change, so whoever
 reviews one reviews the other. `approvedBy` says who agreed; the approval that git can prove is the
 pull request's.
@@ -104,7 +140,8 @@ Something withdrawn on [the day it was announced for](/manual/element-state/#the
 `SAFE`. Bringing that day forward is `BREAKING`.
 
 *Affects* lists the services and workflows of the model that use what changes, with the owner of each
-service. Consumers the model does not know are not there: a `—` is not a promise that nobody uses it.
+service: who calls an API, and who listens to an event with a subscription, a projection, an
+aggregation or an email. Consumers the model does not know are not there: a `—` is not a promise that nobody uses it.
 
 ### Command behavior
 

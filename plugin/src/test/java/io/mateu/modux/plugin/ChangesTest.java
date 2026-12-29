@@ -200,4 +200,46 @@ class ChangesTest {
         assertThrows(IllegalArgumentException.class, () -> changes().release("../x"));
         assertThrows(IllegalArgumentException.class, () -> changes().record("a/b"));
     }
+
+    @Test
+    void whatChangesIsDrawnWithWhoItBreaks() throws Exception {
+        var three = CATALOG.replace("{\"name\":\"Billing\"", "{\"name\":\"Stock\"},{\"name\":\"Quiet\"},{\"name\":\"Billing\"");
+        catalog(three);
+        changes().release("1.0");
+        assertFalse(changes().markdown(null).contains("mermaid"), "nothing changed");
+
+        // the path moved, there is an order with a <name>, and Sales asks Stock instead of being asked by Billing
+        catalog(three.replace("/v1/sell", "/v2/sell").replace("\"aggregates\":[]", "\"aggregates\":[{\"name\":\"A \\\"<b>\\\"\",\"service\":\"Stock\"}]")
+                .replace("{\"from\":\"Billing\",\"fromKind\":\"service\",\"to\":\"Sales\"", "{\"from\":\"Sales\",\"fromKind\":\"service\",\"to\":\"Stock\""));
+        var md = changes().markdown(null);
+        assertTrue(md.contains("""
+                flowchart LR
+                    n0["Billing"]:::same
+                    n1["Sales<br/>1 breaking"]:::breaking
+                    n2["Stock<br/>1 safe"]:::safe
+                    n0 -->|"Sell"| n1
+                    n1 ==>|"new: calls"| n2
+                    n0 -.->|"gone: calls"| n1
+                    linkStyle 0 stroke:#c62828"""), md);
+        assertFalse(md.contains("Quiet"), md);
+
+        // whoever copies the state of an aggregate reads its fields
+        var copied = three.replace("\"aggregates\":[]", "\"aggregates\":[{\"name\":\"Order\",\"service\":\"Sales\",\"fields\":[{\"name\":\"total\",\"type\":\"money\"}]}]")
+                .replace("\"dependencies\":[", "\"dependencies\":[{\"from\":\"Stock\",\"fromKind\":\"service\",\"to\":\"Sales\",\"toKind\":\"service\",\"kind\":\"consumes\",\"via\":\"Order\"},");
+        catalog(copied);
+        changes().release("1.1");
+        catalog(copied.replace("money", "string"));
+        assertEquals(List.of("Stock"), changes().pending().getFirst().affects());
+        assertTrue(changes().markdown(null).contains("|\"Order\"|"));
+        catalog(three);
+        changes().record("back");
+        Files.writeString(model.resolve("changes/back.yaml"), Files.readString(model.resolve("changes/back.yaml")).replace("why: \"\"", "why: \"x\"").replace("approvedBy: []", "approvedBy: [me]"));
+        changes().release("1.2");
+
+        // a service that goes, and names that look like something else
+        catalog(three.replace("{\"name\":\"Billing\",\"owner\":\"Team B\"}", "{\"name\":\"New \\\"<b>#1\"}"));
+        md = changes().markdown(null);
+        assertTrue(md.contains("[\"Billing<br/>1 breaking\"]:::gone"), md);
+        assertTrue(md.contains("[\"New #quot;#lt;b#gt;#35;1<br/>1 safe\"]:::safe"), md);
+    }
 }

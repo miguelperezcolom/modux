@@ -187,7 +187,10 @@ public final class EventCatalog {
             if (!service.equals(c.consumer())) continue;
             var channel = (Map<String, Object>) channels.computeIfAbsent(c.topic(), t -> new LinkedHashMap<String, Object>());
             var name = c.event() != null ? c.event() : c.name();
-            channel.put("publish", ordered("operationId", lowerFirst(c.name()),
+            // a projection listens to several events, and somebody else may listen to this one
+            var several = List.of("projection", "aggregation", "notification").contains(c.kind());
+            if (several && channel.containsKey("publish")) continue;
+            channel.put("publish", ordered("operationId", lowerFirst(several ? typeName(c.name()) + "On" + typeName(name) : c.name()),
                     "description", service + " consumes " + name + " from " + c.topic() + " (" + c.kind() + " " + c.name() + ").",
                     "tags", List.of(Map.of("name", service)),
                     "message", Map.of("$ref", "#/components/messages/" + name)));

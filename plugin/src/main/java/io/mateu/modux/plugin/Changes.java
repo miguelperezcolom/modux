@@ -17,6 +17,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.stream.Collectors;
@@ -67,6 +68,7 @@ final class Changes {
     private final Path system;
     private final String baseline;
     private boolean comparable;
+    private String diagram = "";
     private final List<Item> items = new ArrayList<>();
     private final Map<String, Entry> entries = new TreeMap<>();
 
@@ -108,12 +110,13 @@ final class Changes {
                         .map(Map.Entry::getKey).orElse(null);
                 changes.items.add(new Item(change, item.affects(), accepted));
             }
+            changes.diagram = ChangeDiagram.of(released.get().catalog(), current, changes.items);
         }
         return changes;
     }
 
     /** Who depended on it when it was released, and who does now: what is gone has consumers only in the first. */
-    private static List<String> affects(SystemCatalog.Change change, JsonNode released, JsonNode current) {
+    static Set<String> dependents(SystemCatalog.Change change, JsonNode released, JsonNode current) {
         var names = new TreeSet<String>();
         for (var catalog : List.of(released, current)) {
             if (change.area().equals("event")) {
@@ -129,12 +132,19 @@ final class Changes {
                     case "service" -> service.equals(change.element());
                     case "api" -> change.element().equals(service + " " + d.path("via").asText());
                     case "event" -> change.element().equals(d.path("via").asText());
+                    // whoever copies its state
+                    case "aggregate" -> d.path("kind").asText().equals("consumes") && change.element().equals(d.path("via").asText());
                     default -> false;
                 };
                 if (hit) names.add(d.path("from").asText());
             }
         }
-        return names.stream().map(n -> {
+        return names;
+    }
+
+    /** The same, each service with its owner. */
+    private static List<String> affects(SystemCatalog.Change change, JsonNode released, JsonNode current) {
+        return dependents(change, released, current).stream().map(n -> {
             for (var catalog : List.of(current, released)) {
                 for (var s : catalog.path("services")) {
                     var owner = s.path("owner").asText("");
@@ -256,6 +266,7 @@ final class Changes {
         if (baseline == null) return md.append("First release: there is nothing to compare with.\n").toString();
         md.append("Since ").append(baseline).append(".\n");
         if (items.isEmpty()) md.append("\nNothing its consumers or its data depend on has changed.\n");
+        if (!diagram.isEmpty()) md.append('\n').append(diagram);
         for (var level : List.of(CatalogDiff.BREAKING, CatalogDiff.NEEDS_DEFAULT, CatalogDiff.SAFE)) {
             var of = items.stream().filter(i -> level.equals(i.change().level())).toList();
             if (of.isEmpty()) continue;

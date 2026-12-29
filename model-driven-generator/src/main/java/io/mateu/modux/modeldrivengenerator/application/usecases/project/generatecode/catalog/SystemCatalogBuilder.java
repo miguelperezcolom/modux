@@ -150,6 +150,7 @@ public final class SystemCatalogBuilder {
                 integrations(bc, service.name(), mappingUse, mappingSystems, acls, usedBy);
             }
         }
+        reads(readModels, aggregates, dependencies);
         var externalSystems = externalSystems(services, acls, usedBy);
         var mappings = new ArrayList<SystemCatalog.Mapping>();
         var lookups = new ArrayList<SystemCatalog.Lookup>();
@@ -327,6 +328,24 @@ public final class SystemCatalogBuilder {
                     rm.aggregateId() == null ? null : model.byId(rm.aggregateId(), AggregateEntity.class)
                             .map(AggregateEntity::name).orElse(null),
                     feeding));
+        }
+    }
+
+    /** A read model copies what is of another service, or of an external system. */
+    private void reads(List<SystemCatalog.ReadModel> readModels, List<SystemCatalog.Aggregate> aggregates, Set<SystemCatalog.Dependency> into) {
+        for (var readModel : readModels) {
+            for (var projection : readModel.projections()) {
+                for (var from : projection.from()) {
+                    if ("aggregate".equals(projection.source())) {
+                        aggregates.stream().filter(a -> from.equals(a.name())).map(SystemCatalog.Aggregate::service).findFirst()
+                                .filter(s -> !s.equals(readModel.service()))
+                                .ifPresent(s -> into.add(new SystemCatalog.Dependency(readModel.service(), "service", s, "service", "consumes", from)));
+                    } else if (projection.source().startsWith("external-")) {
+                        model.all(ExternalSystemEntity.class).stream().map(ExternalSystemEntity::name).filter(n -> from.startsWith(n + ".")).findFirst()
+                                .ifPresent(n -> into.add(new SystemCatalog.Dependency(readModel.service(), "service", n, "external-system", "uses", from.substring(n.length() + 1))));
+                    }
+                }
+            }
         }
     }
 
@@ -704,10 +723,10 @@ public final class SystemCatalogBuilder {
         return model.all(ExternalSystemEntity.class).stream().filter(s -> gatewayId.equals(s.gatewayId())).findFirst();
     }
 
-    /** A service's subscription to a topic another service of the system publishes. */
+    /** What a service listens to, that another service of the system publishes. */
     private static void consumes(EventCatalog.Inventory inventory, Set<SystemCatalog.Dependency> into) {
         for (var consumed : inventory.consumed()) {
-            if (!"subscription".equals(consumed.kind())) continue;
+            if ("workflow".equals(consumed.kind())) continue;
             for (var published : inventory.published()) {
                 if (!Objects.equals(published.topic(), consumed.topic()) || published.service().equals(consumed.consumer())) continue;
                 into.add(new SystemCatalog.Dependency(consumed.consumer(), "service", published.service(), "service",

@@ -8418,6 +8418,14 @@ public class GenerateCodeUseCase {
                             service.name(), "subscription", subscription.name(), subscription.topicName(),
                             subscription.eventName(), subscription.inputModelId()));
                 }
+                consumed.addAll(listening(service, bc));
+            }
+        }
+        for (var service : services) {
+            for (var n : emailNotifications(project, service)) {
+                consumed.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
+                        service.name(), "notification", (String) n.get("name"), (String) n.get("topic"), (String) n.get("eventName"),
+                        eventNamed((String) n.get("eventName")).map(this::payloadModelOf).orElse(null)));
             }
         }
         for (var workflow : repository.findAllOfType(WorkflowEntity.class)) {
@@ -11643,6 +11651,34 @@ public class GenerateCodeUseCase {
     private java.util.Set<String> deprecatedIds() {
         if (deprecatedIds == null) deprecatedIds = new io.mateu.modux.modeldrivengenerator.application.usecases.model.DeprecatedElements(store.allElements()).ids();
         return deprecatedIds;
+    }
+
+    /** What else of a context listens to events: its projections, and what joins several into one. */
+    private List<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed> listening(
+            ServiceEntity service, BoundedContextEntity context) {
+        var out = new java.util.LinkedHashSet<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed>();
+        for (var id : context.projectionIds() == null ? List.<String>of() : context.projectionIds()) {
+            var projection = repository.findById(id, ProjectionEntity.class).filter(p -> inScope(p.id())).orElse(null);
+            // one that polls a table or an API has no use for its handlers
+            if (projection == null || projection.handlers() == null || pollSourceOf(projection) != null) continue;
+            for (var handler : projection.handlers()) {
+                if (handler.domainEventId() == null) continue;
+                repository.findById(handler.domainEventId(), DomainEventEntity.class).ifPresent(e -> out.add(
+                        new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Consumed(
+                                service.name(), "projection", projection.name(), topicWrittenFor(e), e.name(), payloadModelOf(e))));
+            }
+        }
+        for (var aggregation : aggregationsOf(context)) {
+            for (var source : aggregation.sources() == null ? List.<io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.EventAggregationSourceEntity>of() : aggregation.sources()) {
+                if (source.eventId() == null) continue;
+                repository.findById(source.eventId(), IntegrationEventEntity.class).map(e -> new io.mateu.modux.modeldrivengenerator.application.usecases.project
+                                .generatecode.catalog.EventCatalog.Consumed(service.name(), "aggregation", aggregation.name(), e.topicName(), e.name(), e.payloadModelId()))
+                        .or(() -> repository.findById(source.eventId(), DomainEventEntity.class).map(e -> new io.mateu.modux.modeldrivengenerator.application.usecases
+                                .project.generatecode.catalog.EventCatalog.Consumed(service.name(), "aggregation", aggregation.name(), e.topicName(), e.name(), payloadModelOf(e))))
+                        .filter(c -> !blank(c.topic())).ifPresent(out::add);
+            }
+        }
+        return List.copyOf(out);
     }
 
     private java.util.Set<String> deprecatedSystems() {
