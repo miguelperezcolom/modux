@@ -134,7 +134,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
   - [x] 12a. Contenedores (nivel 2 de C4) y despliegue de cada entorno de Kubernetes, en `docs/architecture.md` del sistema
     generado y en los capítulos 5 y 7 de `modux:arc42`. Salen de lo que se genera y despliega. El contexto y los componentes ya estaban.
-  - [ ] 12b. Impact Map derivado del análisis funcional.
+  - [x] 12b. Mapa de impacto derivado del análisis funcional, en el documento de `modux:af`.
   - [ ] 12c. Business Model Canvas, Mind Map y mockups sueltos: por decidir, no generan nada.
 
 ## Fase 4. Lo grande, cada una con su propio plan
