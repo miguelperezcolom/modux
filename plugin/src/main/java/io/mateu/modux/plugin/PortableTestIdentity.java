@@ -58,6 +58,10 @@ final class PortableTestIdentity {
             // The generated guards accept at most 8192 unpadded base64url characters per bitmap.
             if (bits.size() > 8192 * 6) throw new IllegalArgumentException("Portable permission catalog too large");
         }
+        // Keep a second real position even for a service with just one permission.
+        for (var bits : positions.values()) {
+            if (bits.size() == 1) bits.put(bits.containsKey("fixture.other") ? "fixture.extra" : "fixture.other", 1);
+        }
     }
 
     /** Only the public key and permission names cross the process boundary. The caller owns cleanup. */
@@ -102,8 +106,11 @@ final class PortableTestIdentity {
                 .put("sub", "synthetic-operator").put("iat", now).put("exp", now + 60);
         var area = claims.putObject("perm").putObject(grant.context()).put("v", 1);
         int bit = positions.get(grant.context()).get(grant.permission());
-        var bitmap = new byte[bit / 8 + 1];
-        if (enabled) bitmap[bit / 8] = (byte) (1 << (bit % 8));
+        // The negative example grants a different valid permission in the same scope.
+        // An implementation that checks just for any nonzero bitmap must fail this test.
+        int granted = enabled ? bit : (bit == 0 ? 1 : 0);
+        var bitmap = new byte[granted / 8 + 1];
+        bitmap[granted / 8] = (byte) (1 << (granted % 8));
         area.put(scope, URL.encodeToString(bitmap));
         var header = JSON.writeValueAsBytes(Map.of("alg", "RS256", "typ", "JWT"));
         var content = URL.encodeToString(header) + "." + URL.encodeToString(JSON.writeValueAsBytes(claims));

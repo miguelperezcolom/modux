@@ -68,6 +68,9 @@ class PortableVerificationTest {
                 {"profile":"rust-axum","slug":"demo"}""");
         blocked(model, output, "runtime");
         Files.writeString(manifest, Files.readString(manifest).replace("rust-axum", "java-quarkus"));
+        blocked(model, output, "OpenAPI");
+        Files.writeString(root.getParent().resolve("openapi.json"), "not-json");
+        blocked(model, output, "OpenAPI");
         var api = Files.writeString(root.getParent().resolve("openapi.json"), """
                 {"paths":{"/v1/format":{"post":{}}}}""");
         blocked(model, output, "route");

@@ -37,7 +37,7 @@ class PortableTestIdentityTest {
         }
         var catalog = JSON.readTree(Files.readString(Path.of(first.get("MODUX_PERMISSIONS"))));
         assertEquals(JSON.readTree("""
-                {"sales":{"v":1,"bits":["orders.view"]},"stock":{"v":1,"bits":["inventory.read"]}}
+                {"sales":{"v":1,"bits":["orders.view","fixture.other"]},"stock":{"v":1,"bits":["inventory.read","fixture.other"]}}
                 """), catalog);
         var second = PortableTestIdentity.create(grants).environment(temp);
         assertNotEquals(first.get("MODUX_AUDIENCE"), second.get("MODUX_AUDIENCE"));
@@ -60,7 +60,7 @@ class PortableTestIdentityTest {
         assertEquals("AQ", verified(identity.allowed(GLOBAL), env).path("*").asText());
         assertEquals("AQ", verified(identity.denied(GLOBAL), env).path("store:other").asText());
         for (var grant : List.of(SCOPED, GLOBAL)) {
-            assertEquals("AA", verified(identity.missingPermission(grant), env).path(grant.scope()).asText());
+            assertEquals("Ag", verified(identity.missingPermission(grant), env).path(grant.scope()).asText());
         }
     }
 
@@ -71,6 +71,7 @@ class PortableTestIdentityTest {
         var env = identity.environment(temp);
         var bitmap = verified(identity.allowed(grants.getLast()), env).path("*").asText();
         assertEquals("AAE", bitmap);
+        assertEquals("AQ", verified(identity.missingPermission(grants.getLast()), env).path("*").asText());
     }
 
     @Test void rejectsUndeclaredAndInvalidScopesWithoutEchoingTheInput() throws Exception {

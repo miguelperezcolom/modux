@@ -130,6 +130,6 @@ return the right answers.
 Run `python3 -B verify_access_evolve.py` for the protected FastAPI and Fastify
 fixtures. Each service runs with an ephemeral public key and synthetic permission
 catalog. For every example, Evolve checks HTTP 401 without a credential, 403 for
-a different scope or a missing grant, then the expected JSON for the allowed call.
+a different scope and 403 for a different permission in the right scope, then the expected JSON for the allowed call.
 The run checks both global and store-specific rules, including a change from
 Palma to Madrid. No deployed gateway or real identity is involved.

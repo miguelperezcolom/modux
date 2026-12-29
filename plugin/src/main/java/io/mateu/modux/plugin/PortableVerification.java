@@ -27,6 +27,9 @@ final class PortableVerification {
         List<Plan> plans;
         try {
             plans = plan(model, services, output, critical);
+        } catch (IOException unreadable) {
+            report.block("Cannot read the generated portable manifests or OpenAPI documents. Regenerate and retry.");
+            return Map.of();
         } catch (IllegalArgumentException incomplete) {
             report.block(incomplete.getMessage());
             return Map.of();
@@ -95,7 +98,9 @@ final class PortableVerification {
     private static List<Plan> plan(ModuxModel model, List<ServiceEntity> services, Path output,
                                    boolean critical) throws IOException {
         var plans = new ArrayList<Plan>();
-        var json = new ObjectMapper();
+        var json = new ObjectMapper()
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_READING_DUP_TREE_KEY)
+                .enable(com.fasterxml.jackson.databind.DeserializationFeature.FAIL_ON_TRAILING_TOKENS);
         var remaining = new HashSet<String>();
         try (var children = Files.list(output)) {
             children.filter(dir -> Files.isRegularFile(dir.resolve(".modux/portable.json"))
