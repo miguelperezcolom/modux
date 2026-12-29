@@ -10,6 +10,7 @@ import com.intellij.execution.process.ColoredProcessHandler;
 import com.intellij.execution.process.OSProcessHandler;
 import com.intellij.execution.process.ProcessEvent;
 import com.intellij.execution.process.ProcessListener;
+import com.intellij.execution.process.ProcessHandler;
 import com.intellij.execution.process.ProcessTerminatedListener;
 import com.intellij.ide.BrowserUtil;
 import com.intellij.ide.util.PropertiesComponent;
@@ -51,7 +52,7 @@ final class ModuxRunner {
 
     static final String LOCAL = "local";
     private static final String LAST_TARGET = "modux.run.target";
-    private static final Key<OSProcessHandler> RUNNING = Key.create("modux.run.process");
+    static final Key<ProcessHandler> RUNNING = Key.create("modux.run.process");
     /** The deploy ends listing where to enter: {@code [INFO] Modux:   http://localhost:8091/hola}. */
     private static final Pattern URL_LINE = Pattern.compile("Modux:\\s+(https?://\\S+)\\s*$");
 
@@ -124,6 +125,12 @@ final class ModuxRunner {
     private static void runEvolution(Project project, VirtualFile catalog, Path model, Evolution.Level level) {
         if (!Evolution.available(project, catalog) || !model.equals(catalog.toNioPath())) {
             tell(project, evolveUnavailable(), NotificationType.ERROR, Set.of());
+            return;
+        }
+        if (Evolution.unsaved(project, catalog)) {
+            tell(project, tr("Evolve did not start. Save or resolve unsaved changes in this module and try again.",
+                    "Evolve no se ha iniciado. Guarda o resuelve los cambios pendientes de este módulo y vuelve a intentarlo."),
+                    NotificationType.WARNING, Set.of());
             return;
         }
         runWithOutput(project, "Modux: Evolve (" + level + ")", evolveCommand(model, level),
@@ -340,7 +347,7 @@ final class ModuxRunner {
         }, onFailure);
     }
 
-    private static boolean busy(Project project) {
+    static boolean busy(Project project) {
         var running = project.getUserData(RUNNING);
         if (running == null || running.isProcessTerminated()) return false;
         tell(project, tr("Modux is still running. See the Run window.",

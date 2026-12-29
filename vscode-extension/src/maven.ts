@@ -39,6 +39,13 @@ export function canEvolve(catalog: string, trustedRoot?: string): boolean {
   } catch { return false; }
 }
 
+export function unsaved(dir: string, dirtyFiles: string[]): boolean {
+  return dirtyFiles.some(file => {
+    const relative = path.relative(dir, file);
+    return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
+  });
+}
+
 export function evolve(catalog: string, risk: Level): Command {
   const name = path.basename(catalog);
   if (name !== 'modux' && name !== '.modux') throw new Error('Expected a Modux model');

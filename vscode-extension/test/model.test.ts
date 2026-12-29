@@ -106,6 +106,13 @@ test('Evolve checks trust at launch even without the capability query', () => {
   assert.throws(() => s.handle(ask), /trusted/);
 });
 
+test('unsaved edits in the selected module block Evolve, even in another view', () => {
+  const root = at('shop');
+  assert.equal(maven.unsaved(root, [at('shop-old/api.yaml'), at('other/file.java')]), false);
+  for (const file of ['pom.xml', '.modux/requirements/r.yaml', 'views/cart.modux-view.yaml', 'src/main/java/Cart.java'])
+    assert.equal(maven.unsaved(root, [at('other/notes'), at('shop', file)]), true);
+});
+
 test('Evolve uses the selected module, risk and catalog without deploying', () => {
   for (const catalog of ['.modux', 'modux']) {
     for (const risk of ['LOCAL', 'COORDINATED', 'CRITICAL'] as const) {

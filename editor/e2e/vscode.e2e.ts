@@ -25,7 +25,8 @@ it('draws over the files, saves them, and hears what others change', async () =>
   createModel(dir, { name: 'Tool library', packageName: 'com.acme.tools', maven: true, format: false, version: '1.0.0' });
   const view = createView(dir, 'Overview'), told: string[] = [], modified: boolean[] = [];
   const tell = (name: string) => () => { told.push(name); };
-  const ide: Ide = { modified: (m) => { modified.push(m); }, openView: tell('openView'), openCode: tell('openCode'), openPage: tell('openPage'), run: tell('run'), check: tell('check'), changes: tell('changes') };
+  const ide: Ide = { modified: (m) => { modified.push(m); }, openView: tell('openView'), openCode: tell('openCode'), openPage: tell('openPage'), run: tell('run'), check: tell('check'), changes: tell('changes'),
+    trustedRoot: () => dir, evolve: (_catalog, risk) => told.push('evolve ' + risk) };
   const session = new Session(view, ide);
 
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } }), errors: string[] = [];
@@ -70,6 +71,12 @@ it('draws over the files, saves them, and hears what others change', async () =>
   await find.press('Control+z'); expect(await find.inputValue()).not.toBe('abc'); // how much it takes back is the browser's business
   await find.press('Control+Shift+z'); expect(await find.inputValue()).toBe('abc');
   await find.fill('');
+
+  const invoke = (request: { op: string; level?: string }) => page.evaluate((r) =>
+    (window as unknown as { moduxBridge(req: typeof r): Promise<unknown> }).moduxBridge(r), request);
+  expect(await invoke({ op: 'canEvolve' })).toBe(true);
+  expect(await invoke({ op: 'evolve', level: 'COORDINATED' })).toBeNull();
+  expect(told).toContain('evolve COORDINATED');
 
   await page.getByRole('button', { name: 'Check', exact: true }).first().click();
   await expect.poll(() => told).toContain('check');

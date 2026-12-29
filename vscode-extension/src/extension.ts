@@ -90,6 +90,11 @@ class Modux implements vscode.CustomEditorProvider<View> {
       trustedRoot,
       evolve: (catalog, risk) => {
         const dir = this.projectDir(catalog);
+        const dirty = vscode.workspace.textDocuments.filter(d => d.isDirty && d.uri.scheme === 'file').map(d => d.uri.fsPath);
+        for (const other of this.open.values()) if (other.modified) dirty.push(other.uri.fsPath);
+        if (maven.unsaved(dir, dirty)) throw new Error(tr(
+          'Evolve did not start. Save or resolve unsaved changes in this module and try again.',
+          'Evolve no se ha iniciado. Guarda o resuelve los cambios pendientes de este módulo y vuelve a intentarlo.'));
         void this.evolve(catalog, dir, risk).catch((e) => vscode.window.showErrorMessage(`Modux: ${said(e)}`));
       },
       check: (catalog) => { const dir = this.projectDir(catalog); void this.check(catalog, dir).then((report) => view.call('__moduxFindings', report ?? null)); },
@@ -258,19 +263,27 @@ class Modux implements vscode.CustomEditorProvider<View> {
     if (this.running.has(project)) return false; // another task may have started while choosing a target
     const strong = (value: string) => ({ value, quoting: vscode.ShellQuoting.Strong });
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir));
-    const invocation = randomBytes(12).toString('hex');
-    const task = new vscode.Task({ type: 'shell', modux: name, invocation }, folder ?? vscode.TaskScope.Workspace, name, 'Modux', new vscode.ShellExecution(strong(command), args.map(strong), { cwd: dir }), []);
+    const task = new vscode.Task({ type: 'shell', modux: name, module: dir }, folder ?? vscode.TaskScope.Workspace, name, 'Modux', new vscode.ShellExecution(strong(command), args.map(strong), { cwd: dir }), []);
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
     this.running.add(project);
     const done: vscode.Disposable[] = [];
     try {
       return await new Promise<boolean>((resolve, reject) => {
+        // A very short task can finish before executeTask resolves. Match its actual execution
+        // without changing the task definition on every run, so Dedicated can reuse its terminal.
         let mine: vscode.TaskExecution | undefined;
-        const ours = (e: vscode.TaskExecution) => e === mine || e.task === task || e.task.definition.invocation === invocation && !mine;
-        done.push(vscode.tasks.onDidEndTaskProcess((e) => { if (ours(e.execution)) resolve(e.exitCode === 0); }));
-        // one that is stopped, or never starts, has no exit code
-        done.push(vscode.tasks.onDidEndTask((e) => { if (ours(e.execution)) setTimeout(() => resolve(false), 500); }));
-        vscode.tasks.executeTask(task).then((execution) => { mine = execution; }, reject);
+        const early = new Map<vscode.TaskExecution, boolean>();
+        const finish = (execution: vscode.TaskExecution, passed: boolean) => {
+          if (mine === execution) resolve(passed);
+          else if (!mine && !early.has(execution)) early.set(execution, passed);
+        };
+        done.push(vscode.tasks.onDidEndTaskProcess(e => finish(e.execution, e.exitCode === 0)));
+        done.push(vscode.tasks.onDidEndTask(e => setTimeout(() => finish(e.execution, false), 500)));
+        vscode.tasks.executeTask(task).then(execution => {
+          mine = execution;
+          if (early.has(execution)) resolve(early.get(execution)!);
+          early.clear();
+        }, reject);
       });
     } catch (e) {
       void vscode.window.showErrorMessage(`Modux: ${said(e)}`);

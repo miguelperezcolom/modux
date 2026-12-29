@@ -1,7 +1,10 @@
 package io.mateu.modux.idea;
 
 import com.google.gson.JsonObject;
-import com.intellij.ide.trustedProjects.TrustedProjects;
+import com.intellij.ide.impl.TrustedProjects;
+import com.intellij.openapi.fileEditor.FileDocumentManager;
+import com.intellij.openapi.fileEditor.FileEditorManager;
+import com.intellij.openapi.vfs.VfsUtilCore;
 import com.intellij.openapi.project.Project;
 import com.intellij.openapi.util.SystemInfo;
 import com.intellij.openapi.vfs.VirtualFile;
@@ -39,11 +42,28 @@ final class Evolution {
         };
     }
 
+    // 251 has isTrusted(Project). Its replacement isProjectTrusted(Project) starts in 252.
+    @SuppressWarnings("deprecation")
     static boolean available(Project project, @Nullable VirtualFile catalog) {
         var base = project.getBasePath();
         return base != null && catalog != null && catalog.isValid() && catalog.isInLocalFileSystem()
-                && TrustedProjects.isProjectTrusted(project)
+                && TrustedProjects.isTrusted(project)
                 && insideProject(Path.of(base), catalog.toNioPath());
+    }
+
+    /** Check the module, including other canvases. Never save unrelated work on the user's behalf. */
+    static boolean unsaved(Project project, VirtualFile catalog) {
+        var documents = FileDocumentManager.getInstance();
+        var dir = catalog.getParent();
+        for (var document : documents.getUnsavedDocuments()) {
+            var file = documents.getFile(document);
+            if (file != null && VfsUtilCore.isAncestor(dir, file, false)) return true;
+        }
+        for (var editor : FileEditorManager.getInstance(project).getAllEditors()) {
+            if (editor instanceof ModuxFileEditor canvas && canvas.isModified()
+                    && (catalog.equals(canvas.modelRoot()) || VfsUtilCore.isAncestor(dir, canvas.getFile(), false))) return true;
+        }
+        return false;
     }
 
     /** A view can be opened outside a trusted project, including below an unrelated parent POM. */
