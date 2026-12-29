@@ -59,7 +59,7 @@ Use a trusted Maven module with version 0.8.7 or later of the plugin, which has 
 4. Watch the IntelliJ Run window or VS Code terminal. Inspect the new run ID, level, status and individual results in `target/modux-evolve.json`. Read validation warnings in `target/modux-evolve-findings.json`. A launch notification alone proves nothing about completion.
 5. If the result is BLOCKED, resolve the reported prerequisite. If it is FAILED, reproduce the failing step and correct the cause. Run again and check for a new run ID. Generated files may already have changed. Review them in version control before committing.
 
-For Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI or Fastify, [prepare executable HTTP scenarios](/manual/portable-runtime-parity/#run-portable-checks-from-evolve) before choosing an advanced level.
+For Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI or Fastify, [check build availability and prepare executable HTTP scenarios](/manual/portable-runtime-parity/#run-portable-checks-from-evolve) before choosing an advanced level.
 
 The Maven build regenerates the outputs for the whole module. The preview describes the source model changes. Undoing that batch in the editor does not undo the files produced by Maven. Save the corrected model and regenerate. No level approves a decision, creates a release or deploys a service.
 
