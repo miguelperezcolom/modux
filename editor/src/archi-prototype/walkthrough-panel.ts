@@ -1,12 +1,15 @@
 import { LitElement, css, html, nothing } from 'lit';
 import { customElement, property, state } from 'lit/decorators.js';
 import { LanguageController, t } from '../i18n/index.js';
-import type { walkthrough } from './walkthrough.js';
+import type { Walk } from './walkthrough.js';
 
 @customElement('modux-walkthrough')
 export class WalkthroughPanel extends LitElement {
-  @property({ attribute: false }) story!: ReturnType<typeof walkthrough>;
+  @property({ attribute: false }) story!: Walk;
   @property({ attribute: false }) openElement!: (id: string) => void;
+  /** Lights those on the drawing, or everything again. */
+  @property({ attribute: false }) light?: (ids: string[] | null) => void;
+  @state() private onDrawing = false;
   @state() private current?: { flow: string; index: number };
 
   constructor() {
@@ -22,15 +25,27 @@ export class WalkthroughPanel extends LitElement {
     select, button { font:inherit; border:1px solid #adc5e0; color:#194c92; background:white;
       border-radius:5px; padding:5px 8px; max-width:100%; cursor:pointer; }
     select { width:100%; margin-top:8px; }
+    button[aria-pressed=true] { background:#194c92; color:white; }
     button:disabled { opacity:.5; cursor:default; }
     nav { margin-top:10px; }
     .links { display:flex; gap:6px; flex-wrap:wrap; }
     .gap { color:#874300; background:#fff3dc; padding:6px; }
   `;
 
-  render() {
+  private get index(): number {
     const { flow, cards } = this.story;
-    const index = this.current?.flow === flow.id && this.current.index < cards.length ? this.current.index : 0;
+    return this.current?.flow === flow.id && this.current.index < cards.length ? this.current.index : 0;
+  }
+
+  protected updated() { this.light?.(this.onDrawing ? [this.story.flow.id, ...(this.story.cards[this.index]?.shows ?? [])] : null); }
+
+  disconnectedCallback() {
+    super.disconnectedCallback();
+    this.light?.(null);
+  }
+
+  render() {
+    const { flow, cards } = this.story, index = this.index;
     const go = (i: number) => { this.current = { flow: flow.id, index: i }; };
     const card = cards[index];
     const last = index === cards.length - 1;
@@ -51,6 +66,7 @@ export class WalkthroughPanel extends LitElement {
         <div class="links">${card.links.map(link => html`
           <button title=${link.id} @click=${() => this.openElement(link.id)}>${link.label} ↗</button>`)}</div>
         <nav>
+          ${this.light ? html`<button data-light aria-pressed=${String(this.onDrawing)} @click=${() => { this.onDrawing = !this.onDrawing; }}>${t('archi.walk.light')}</button>` : nothing}
           <button ?disabled=${!index} @click=${() => go(index - 1)}>${t('archi.walk.previous')}</button>
           <button ?disabled=${last} @click=${() => go(index + 1)}>${t('archi.walk.next')}</button>
         </nav>` : html`<p>${t('archi.walk.empty')}</p>`}

@@ -114,7 +114,8 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 10. **Recorridos paso a paso** y documento arc42. En tres partes:
   - [x] **Una vista en un HTML suelto** que se explora sin modux: enfocar un elemento, seguir las flechas
     hacia arriba o hacia abajo y el camino entre dos. Sigue lo que dibuja la vista, no el modelo entero.
-  - [ ] Recorrer un workflow o un caso de uso paso a paso sobre ese mismo dibujo.
+  - [x] Recorrer un workflow, un proceso o un caso de uso paso a paso sobre el dibujo, en el editor y en la
+    página exportada. No elige ramas ni ejecuta nada: es orden de lectura. El vídeo del recorrido espera a que alguien lo pida.
   - [ ] El documento de arquitectura arc42.
 - [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:

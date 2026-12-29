@@ -59,7 +59,7 @@ function start() {
   const { texts } = view, byId = new Map(view.nodes.map((n) => [n.id, n]));
   const svg = document.querySelector('main svg'), side = document.getElementById('side'), list = document.getElementById('list');
   const search = document.getElementById('search');
-  let chosen = null, way = 'near', target = '';
+  let chosen = null, way = 'near', target = '', walk = null; // walk: which one and at what stop
 
   const make = (tag, props = {}, ...children) => {
     const el = Object.assign(document.createElement(tag), props);
@@ -83,23 +83,56 @@ function start() {
   }
 
   function choose(id) {
+    walk = null;
     chosen = id;
     target = '';
     show();
   }
 
+  const walker = (tour, textContent) => make('button', { type: 'button', textContent, onclick: () => go(tour, 0) });
+
+  function go(tour, at) {
+    if (!tour.stops[at]) return;
+    const pressed = document.activeElement?.id; // the buttons are drawn again: the keyboard stays where it was
+    walk = { tour, at };
+    chosen = null;
+    show();
+    if (pressed) document.getElementById(pressed)?.focus();
+  }
+
+  function showStop({ tour, at }) {
+    const stop = tour.stops[at], ids = new Set(stop.shows), move = (id, to, textContent) => make('button', { type: 'button', id, textContent, disabled: !tour.stops[to], onclick: () => go(tour, to) });
+    light({ nodes: ids, edges: view.edges.filter((e) => ids.has(e.from) && ids.has(e.to)).map((e) => e.id) });
+    side.hidden = false;
+    list.hidden = !search.value;
+    side.replaceChildren(
+      make('button', { type: 'button', id: 'all', textContent: texts.all, onclick: () => choose(null) }),
+      make('h2', { textContent: tour.name }),
+      make('div', { className: 'steps' }, move('previous', at - 1, `← ${texts.previous}`), move('next', at + 1, `${texts.next} →`)),
+      make('p', { className: 'kind', textContent: texts.step.replace('##', tour.stops.length).replace('#', at + 1) }),
+      make('div', { id: 'stop', role: 'status' }, make('h3', { textContent: stop.name }), ...stop.text.map((s) => make('p', { textContent: s }))),
+      make('ul', {}, ...stop.shows.filter((id) => id !== tour.id).map((id) => make('li', {}, ...told(id)))),
+    );
+  }
+
   function show() {
+    if (walk) return showStop(walk);
     const node = byId.get(chosen), found = node && target ? route(view, chosen, target) : null;
     light(node ? (target ? found ?? { nodes: [chosen, target], edges: [] } : follow(view, chosen, way)) : null);
-    side.hidden = !node;
     list.hidden = !!node && !search.value;
-    if (!node) return side.replaceChildren();
+    if (!node) {
+      side.hidden = !view.tours.length;
+      return side.replaceChildren(make('h3', { textContent: texts.walks }), ...view.tours.map((tour) => walker(tour, `▶ ${tour.name}`)), make('h3', { textContent: texts.elements }));
+    }
+    side.hidden = false;
+    const mine = view.tours.find((tour) => tour.id === chosen);
     const lines = view.edges.filter((e) => e.from === chosen || e.to === chosen);
     const others = view.nodes.filter((n) => n.id !== chosen);
     side.replaceChildren(
       make('button', { type: 'button', id: 'all', textContent: texts.all, onclick: () => choose(null) }),
       make('h2', { textContent: node.name }), make('p', { className: 'kind', textContent: node.kind }),
       ...(node.text ? [make('p', { className: 'text', textContent: node.text })] : []),
+      ...(mine ? [walker(mine, `▶ ${texts.walks}`)] : []),
       make('div', { className: 'ways', role: 'group' }, ...['near', 'before', 'after'].map((w) => {
         const b = make('button', { type: 'button', textContent: texts[w], onclick: () => { way = w; target = ''; show(); } });
         b.dataset.way = w;
@@ -121,7 +154,7 @@ function start() {
     const plain = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase(), wanted = plain(search.value.trim());
     const shown = view.nodes.filter((n) => plain(`${n.name} ${n.kind}`).includes(wanted));
     list.replaceChildren(...shown.map((n) => make('li', {}, ...told(n.id))));
-    list.hidden = !!chosen && !search.value;
+    list.hidden = !!(chosen || walk) && !search.value;
   }
   search.oninput = fill;
 
@@ -157,6 +190,10 @@ function start() {
   addEventListener('pointercancel', () => { drag = null; });
   for (const [id, by] of [['in', 0.8], ['out', 1.25]]) document.getElementById(id).onclick = () => zoom(by, box.x + box.w / 2, box.y + box.h / 2);
   document.getElementById('fit').onclick = () => { Object.assign(box, all); look(); };
+  addEventListener('keydown', (e) => {
+    const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (walk && by && !e.target.matches?.('input, select')) go(walk.tour, walk.at + by);
+  });
   addEventListener('keydown', (e) => { if (e.key === 'Escape') { search.value = ''; fill(); choose(null); } });
 
   fill();

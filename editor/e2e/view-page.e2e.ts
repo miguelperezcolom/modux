@@ -48,7 +48,6 @@ it('exports the view as one page that is explored on its own', async () => {
   await button('Everything it leads to').click();
   expect(await lit()).toEqual(['bank', 'ledger', 'order', 'sales']);
   expect(await page.locator('main [data-edge]:not(.off)').count()).toBe(2);
-  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
 
   await page.locator('#side li', { hasText: 'Bank' }).getByRole('button').click();
   expect(await page.locator('#side ul').innerText()).toContain('every payment');
