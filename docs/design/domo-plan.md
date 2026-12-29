@@ -131,11 +131,11 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   - [x] 11b. **El cambio de una PR dibujado**: `docs/changes.md` empieza con un diagrama Mermaid de lo que cambia y a quién
     rompe, y se puede poner como comentario en la PR. De paso, las proyecciones, agregaciones y avisos cuentan como consumidores.
   - Más lenguajes y registries: cuando alguien los pida.
-- [ ] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
+- [x] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
   - [x] 12a. Contenedores (nivel 2 de C4) y despliegue de cada entorno de Kubernetes, en `docs/architecture.md` del sistema
     generado y en los capítulos 5 y 7 de `modux:arc42`. Salen de lo que se genera y despliega. El contexto y los componentes ya estaban.
   - [x] 12b. Mapa de impacto derivado del análisis funcional, en el documento de `modux:af`.
-  - [ ] 12c. Business Model Canvas, Mind Map y mockups sueltos: por decidir, no generan nada.
+  - Business Model Canvas, Mind Map, mockups sueltos y exportar a `.excalidraw` y `.pptx`: cuando alguien los pida (decidido el 2026-12-29).
 
 ## Fase 4. Lo grande, cada una con su propio plan
 
@@ -143,6 +143,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   sistemas externos. Ya estaba: `modux:import-database` (#215). Al probarlo con un PostgreSQL de verdad se añadieron
   los comentarios de las columnas y los nombres que son palabras de Java.
 - [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
+  Nota de diseño aprobada: [legacy-code.md](legacy-code.md).
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
 
