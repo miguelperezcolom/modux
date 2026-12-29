@@ -408,7 +408,7 @@ public final class EditorBridge implements Disposable {
         try {
             var request = GSON.fromJson(raw, JsonObject.class);
             var op = request.get("op").getAsString();
-            var files = filesFor(request);
+            var files = "canEvolve".equals(op) || "evolve".equals(op) ? null : filesFor(request);
             var result = switch (op) {
                 case "list" -> GSON.toJsonTree(files.list(path(request)));
                 case "listDirs" -> GSON.toJsonTree(files.listDirs(path(request)));
@@ -429,6 +429,11 @@ public final class EditorBridge implements Disposable {
                 case "run" -> run(request);
                 case "changes" -> changes(request);
                 case "check" -> check();
+                case "canEvolve" -> GSON.toJsonTree(Evolution.available(project, catalogRoot));
+                case "evolve" -> {
+                    ModuxRunner.evolve(project, catalogRoot, Evolution.level(request));
+                    yield JsonNull.INSTANCE;
+                }
                 case "ready" -> ready();
                 case "openCode" -> openCode(request);
                 default -> throw new IllegalArgumentException("unknown op: " + op);

@@ -1,5 +1,6 @@
 /** One view open in the editor: answers what the page asks, as `EditorBridge` does in IntelliJ. */
 import * as fs from 'node:fs';
+import { canEvolve, level, type Level } from './maven.ts';
 import * as path from 'node:path';
 import { catalogFor, createView, elementsIn, files, locate, viewsOf, CODED, VIEW_SUFFIX, type Element, type Write } from './model.ts';
 
@@ -14,6 +15,8 @@ export interface Ide {
   /** In the browser. */
   openPage(file: string): void;
   run(catalog: string, request: RunRequest): void;
+  trustedRoot(catalog: string): string | undefined;
+  evolve(catalog: string, risk: Level): void;
   /** They answer later, in the page. */
   check(catalog: string): void;
   changes(catalog: string, request: RunRequest): void;
@@ -115,6 +118,14 @@ export class Session {
       case 'setTextFocus': return null; // the keys of a text field reach it by themselves here
       case 'run': this.ide.run(this.model, request as RunRequest); return null;
       case 'changes': this.ide.changes(this.model, request as RunRequest); return null;
+      case 'canEvolve': return !!this.catalog && canEvolve(this.catalog, this.ide.trustedRoot(this.catalog));
+      case 'evolve': {
+        if (Object.keys(request).length !== 2) throw new Error('Expected only the Evolve risk level');
+        const risk = level(request.level);
+        if (!canEvolve(this.model, this.ide.trustedRoot(this.model))) throw new Error('Evolve needs a model and pom.xml in a trusted workspace');
+        this.ide.evolve(this.model, risk);
+        return null;
+      }
       case 'check': this.ide.check(this.model); return null;
       case 'ready': {
         const id = this.toShow;
