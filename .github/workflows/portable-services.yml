@@ -21,7 +21,7 @@ concurrency:
 jobs:
   portable:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,3 +58,5 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/access-test"
           "$RUNNER_TEMP/access-test/bin/python" -m pip install 'PyJWT[crypto]==2.15.1'
           "$RUNNER_TEMP/access-test/bin/python" sample/portable/verify_access.py
+      - name: Verify Evolve against six live services and reject regressions
+        run: python3 -B sample/portable/verify_evolve.py
