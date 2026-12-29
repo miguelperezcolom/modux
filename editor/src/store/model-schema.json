@@ -1486,6 +1486,12 @@
         "rationale" : {
           "type" : "string"
         },
+        "rules" : {
+          "type" : "array",
+          "items" : {
+            "$ref" : "#/$defs/DecisionRuleEntity"
+          }
+        },
         "source" : {
           "type" : "string"
         },
@@ -1503,6 +1509,43 @@
       },
       "required" : [ "id" ],
       "additionalProperties" : false
+    },
+    "DecisionRuleEntity" : {
+      "type" : "object",
+      "properties" : {
+        "exceptIds" : {
+          "description" : "References to existing 'except' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "fromIds" : {
+          "description" : "References to existing 'from' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        },
+        "kind" : {
+          "$ref" : "#/$defs/DecisionRuleKind"
+        },
+        "toIds" : {
+          "description" : "References to existing 'to' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
+        }
+      },
+      "additionalProperties" : false
+    },
+    "DecisionRuleKind" : {
+      "type" : "string",
+      "enum" : [ "NO_CALLS", "NO_DEPENDENCY", "ONLY_FROM" ]
     },
     "DecisionStatus" : {
       "type" : "string",
@@ -7487,7 +7530,7 @@
       }
     },
     "decisions" : {
-      "description" : "Architecture decision records (ADRs); elements trace to them via decisionIds. supersedesDecisionIds: the decisions this one takes the place of; once this one is accepted they are superseded, whatever their status says.",
+      "description" : "Architecture decision records (ADRs); elements trace to them via decisionIds. supersedesDecisionIds: the decisions this one takes the place of; once this one is accepted they are superseded, whatever their status says. rules: what the model keeps to while the decision is ACCEPTED (modux:validate fails otherwise): kind NO_CALLS, NO_DEPENDENCY or ONLY_FROM between fromIds and toIds (contexts, services or external systems).",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/DecisionEntity"

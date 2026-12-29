@@ -339,7 +339,36 @@ decisions:
 - **What rests on a decision that no longer stands is a warning** of `modux:validate` (`stale-decision`): the decision was
   superseded or is `DEPRECATED`, and an element still cites it. The warning says which one stands today. It goes away
   when the element cites that one, alone or beside the old one. It never stops the generation.
+- **A decision can be checked** with `rules`, below.
 - **`mvn modux:adr`** writes them in [`docs/adr/`](/reference/maven-plugin/#goal-adr), a file each, for whoever does not open the model.
+
+### Decisions that are checked
+
+"Billing does not call Booking" is soon forgotten if it is only written down. With a rule, `modux:validate` tells who breaks it, and why it was decided:
+
+```yaml
+- id: adr-billing-apart
+  name: Billing does not call Booking
+  rationale: If Booking stops, invoices still have to go out.
+  status: ACCEPTED
+  rules:
+  - {kind: NO_CALLS, fromIds: [bc-billing], toIds: [bc-booking]}
+```
+
+| `kind` | What it asks for |
+|---|---|
+| `NO_CALLS` | None of `fromIds` calls any of `toIds`: not its use cases, queries, aggregates or API. Hearing its events is fine |
+| `NO_DEPENDENCY` | None of `fromIds` knows of any of `toIds`: it does not hear its events, copy its data or refer to it either |
+| `ONLY_FROM` | Nobody but `fromIds` calls `toIds`: a legacy system behind its anti-corruption layer |
+
+The ends are contexts, services (every context they hold) or external systems. Anything asked of an external system counts as a call, reading its tables or notifying it included.
+
+- **`ACCEPTED`: breaking it is an error** (`decision-broken`), and nothing is generated until the model or the decision changes.
+- **`PROPOSED`, or without a status: a warning.** It tells what would have to change if it were accepted.
+- **Superseded or `DEPRECATED`: not checked.**
+- **What already breaks it** goes in `exceptIds`, by the id of the element, such as a use case. It is a warning, and anything new is still an error. When an exception is no longer needed, that is told too.
+
+What is checked is the model, and so the code generated from it. **Your own code in the `-custom` module is not read**: a call written there by hand is not seen. Relations drawn between contexts, and apps or roles that show or allow things of several contexts, do not count either.
 
 ---
 

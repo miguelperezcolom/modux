@@ -39,7 +39,8 @@ public class ModelLintService {
      */
     public List<LintFinding> lint() {
         var future = new FutureElements(repository.allElements());
-        if (!future.any()) return lintAll();
+        var written = DecisionRules.written(repository.allElements());
+        if (!future.any()) return sorted(new ArrayList<>(java.util.stream.Stream.concat(lintAll().stream(), written.stream()).toList()));
         var needs = future.needs();
         List<LintFinding> today;
         repository.beginDerived();
@@ -60,6 +61,7 @@ public class ModelLintService {
                 .map(f -> f.severity() != LintSeverity.ERROR ? f : new LintFinding(f.ruleId(), LintSeverity.WARNING, f.elementType(),
                         f.elementId(), f.elementName(), f.message(), f.fixes(), f.declares()))
                 .forEach(today::add);
+        today.addAll(written);
         return sorted(today);
     }
 

@@ -3,6 +3,7 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.model;
 import io.mateu.modux.modeldrivengenerator.domain.aggregates.decision.vo.DecisionStatus;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ArchimateRelationEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DecisionEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DecisionRuleEntity;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.RequirementEntity;
 
 import java.util.ArrayList;
@@ -92,6 +93,25 @@ public final class Decisions {
             }
         }
         return out;
+    }
+
+    /** A rule as a sentence; empty when one of its ends has no name to be told by. */
+    public static String words(DecisionRuleEntity rule, java.util.function.UnaryOperator<String> name, boolean es) {
+        var from = names(rule.fromIds(), name, es);
+        var to = names(rule.toIds(), name, es);
+        if (rule.kind() == null || from == null || to == null) return "";
+        var many = rule.fromIds().size() > 1;
+        return switch (rule.kind()) {
+            case NO_CALLS -> from + (es ? many ? " no llaman a " : " no llama a " : many ? " do not call " : " does not call ") + to;
+            case NO_DEPENDENCY -> from + (es ? many ? " no dependen en nada de " : " no depende en nada de " : many ? " do not depend on " : " does not depend on ") + to + (es ? "" : " in any way");
+            case ONLY_FROM -> es ? "A " + to + " solo le llama " + from : "Only " + from + (many ? " call " : " calls ") + to;
+        };
+    }
+
+    private static String names(List<String> ids, java.util.function.UnaryOperator<String> name, boolean es) {
+        var names = ids.stream().map(name).toList();
+        if (names.isEmpty() || names.stream().anyMatch(n -> n == null || n.isBlank())) return null;
+        return names.size() == 1 ? names.getFirst() : String.join(", ", names.subList(0, names.size() - 1)) + (es ? " y " : " and ") + names.getLast();
     }
 
     /** Decisions that end up taking their own place. */

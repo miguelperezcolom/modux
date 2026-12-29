@@ -176,7 +176,7 @@ public class ModelJsonSchemaGenerator {
             java.util.Map.entry("readModels", "Denormalized views kept by projections."),
             java.util.Map.entry("flows", "Intent layer: one line of intent (materializes/triggers/notifies/orchestrates) expanded into structure."),
             java.util.Map.entry("processes", "Intent layer: human/automated step lists expanded into sagas, worklists and deadlines."),
-            java.util.Map.entry("decisions", "Architecture decision records (ADRs); elements trace to them via decisionIds. supersedesDecisionIds: the decisions this one takes the place of; once this one is accepted they are superseded, whatever their status says."),
+            java.util.Map.entry("decisions", "Architecture decision records (ADRs); elements trace to them via decisionIds. supersedesDecisionIds: the decisions this one takes the place of; once this one is accepted they are superseded, whatever their status says. rules: what the model keeps to while the decision is ACCEPTED (modux:validate fails otherwise): kind NO_CALLS, NO_DEPENDENCY or ONLY_FROM between fromIds and toIds (contexts, services or external systems)."),
             java.util.Map.entry("views", "Named slices of the model for focused work and partial generation."),
             java.util.Map.entry("interactions", "Sequence scenarios: ordered message chains between catalog participants (actor/page/use case/aggregate/…). Intent + documentation + verification; no runtime component is generated."),
             java.util.Map.entry("codeTables", "Code tables: lists of codes the business configures (code, description, active, sequence, optional scope, extra fields); each one a table, its CRUD screen and GET /lov/{name}."),
