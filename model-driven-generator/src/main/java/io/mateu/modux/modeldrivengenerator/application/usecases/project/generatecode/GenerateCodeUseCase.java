@@ -2103,6 +2103,26 @@ public class GenerateCodeUseCase {
 
     // ─── Use Cases ────────────────────────────────────────────────────────────
 
+    /** Where a use case answers over REST, if anybody calls it there. */
+    private void generateRestController(ProjectEntity project, BoundedContextEntity boundedContext, String boundedContextDir,
+                                        String boundedContextPackageDir, UseCaseEntity useCase, Map<String, Object> model) {
+        if (useCase.exposedAsRest() || calledThroughInboundAcl(boundedContext, useCase) || calledRemotely(useCase)
+                || targetOfAWorkflow(useCase)) {
+            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+            model.put("sunset", sunsetOf("use case " + useCase.name(), useCase.sunsetDate()));
+            createFile(boundedContextDir, model, "usecase-rest-controller.ftl",
+                    "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
+                            + toTypeName(useCase.name()) + "Controller.java");
+            if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
+                model.put("reviewPath", restPathOf(useCase));
+                model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
+                model.put("approvalRole", approvalRoles(project, boundedContext).get(useCase.id()));
+                createFile(boundedContextDir, model, "baton-review-controller.ftl",
+                        "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + toTypeName(useCase.name()) + "ReviewController.java");
+            }
+        }
+    }
+
     private void generateUseCase(ProjectEntity project, ServiceEntity service, BoundedContextEntity boundedContext,
                                  String boundedContextDir, String boundedContextPackageDir, UseCaseEntity useCase) {
         var trio = crudTrioOf(boundedContext, useCase);
@@ -2208,21 +2228,7 @@ public class GenerateCodeUseCase {
                             + "/custom/Default" + ucClass + "Steps.java");
         }
 
-        if (useCase.exposedAsRest() || calledThroughInboundAcl(boundedContext, useCase) || calledRemotely(useCase)
-                || targetOfAWorkflow(useCase)) {
-            createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
-            model.put("sunset", sunsetOf("use case " + useCase.name(), useCase.sunsetDate()));
-            createFile(boundedContextDir, model, "usecase-rest-controller.ftl",
-                    "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
-                            + ucClass + "Controller.java");
-            if (useCase.aiOperationType() == UseCaseEntity.AiOperationType.COMMAND && !localPermissions()) {
-                model.put("reviewPath", restPathOf(useCase));
-                model.put("proposals", BatonCatalogue.Tool.proposals(useCase.restHttpMethod()));
-                model.put("approvalRole", approvalRoles(project, boundedContext).get(useCase.id()));
-                createFile(boundedContextDir, model, "baton-review-controller.ftl",
-                        "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/" + ucClass + "ReviewController.java");
-            }
-        }
+        generateRestController(project, boundedContext, boundedContextDir, boundedContextPackageDir, useCase, model);
 
         // exposedAsUi: a Mateu page whose fields are the command and whose primary action
         // executes the use case (view model only; menu wiring happens with the module menu).
@@ -2848,6 +2854,9 @@ public class GenerateCodeUseCase {
         }
         createFile(boundedContextDir, model, "crud-trio-command.ftl", dir + "/" + ucClass + "Command.java");
         createFile(boundedContextDir, model, "crud-trio-usecase.ftl", dir + "/" + ucClass + "UseCase.java");
+        // it is as callable as any other: the catalogue and the OpenAPI document tell of it
+        model.put("usecase", enrichUseCaseMap(useCase));
+        generateRestController(project, boundedContext, boundedContextDir, boundedContextPackageDir, useCase, model);
     }
 
     /** What reads, in a command, a list that comes as a list or as its text. */
