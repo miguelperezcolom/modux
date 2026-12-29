@@ -60,6 +60,7 @@ class ServiceTargetGenerationTest {
             var catalog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(output.resolve("docs/catalog.json").toFile());
             assertThat(catalog.path("apis").size()).isEqualTo(2);
             for (var entry : catalog.path("apis")) {
+                assertThat(entry.path("method").asText()).isEqualTo("POST");
                 var operation = api.path("paths").path(entry.path("path").asText()).path("post");
                 assertThat(operation.path("operationId").asText()).isEqualTo(entry.path("useCase").asText());
             }
