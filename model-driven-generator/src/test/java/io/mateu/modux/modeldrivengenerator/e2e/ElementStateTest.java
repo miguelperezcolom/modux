@@ -117,6 +117,41 @@ class ElementStateTest {
                 .noneMatch(f -> f.elementType().equals("BoundedContextEntity") || f.elementType().equals("ModuleEntity"));
     }
 
+    @Test
+    void theDayItIsWithdrawnIsToldToWhoUsesIt(@TempDir Path tmp) throws Exception {
+        open();
+        var useCase = repository.findAllOfType(UseCaseEntity.class).stream().filter(u -> u.name().equals("PrepararLinea")).findFirst().orElseThrow();
+        var context = repository.findAllOfType(BoundedContextEntity.class).stream().filter(c -> c.useCaseIds() != null && c.useCaseIds().contains(useCase.id())).findFirst().orElseThrow();
+        var event = new DomainEventEntity("linea-preparada", "LineaPreparada", useCase.inputModelId(), true, null, "pedidos.linea-preparada", null, null, null, null,
+                false, null, null, null, null, false, useCase.projectId(), null, null, "2099-01-31");
+        edit(tmp.resolve("model"), useCase.toBuilder().exposedAsRest(true).sunsetDate("2099-06-30").build(), event,
+                context.toBuilder().domainEventIds(List.of(event.id())).build());
+        assertThat(errors()).isEmpty();
+        assertThat(lint.lint()).extracting(LintFinding::ruleId).doesNotContain("contract-overdue");
+        var files = generated(tmp.resolve("out"));
+        assertThat(one(files, "/PrepararLineaController.java")).contains("@Deprecated", "response.setHeader(\"Sunset\", \"Tue, 30 Jun 2099 00:00:00 GMT\")");
+        assertThat(files.entrySet().stream().filter(e -> e.getKey().endsWith(".openapi.yaml")).map(Map.Entry::getValue)).anyMatch(y -> y.contains("deprecated: true") && y.contains("30 Jun 2099"));
+        assertThat(files.entrySet().stream().filter(e -> e.getKey().endsWith(".asyncapi.yaml")).map(Map.Entry::getValue)).anyMatch(y -> y.contains("published until 2099-01-31"));
+        assertThat(files.get("docs/catalog.md")).contains("| v1, until 2099-06-30 |", event.name() + " (until 2099-01-31)");
+        var contracts = new com.fasterxml.jackson.databind.ObjectMapper().readTree(files.get("docs/catalog.json")).path("contracts");
+        assertThat(contracts).filteredOn(c -> c.has("sunset")).extracting(c -> c.path("state").asText() + " " + c.path("sunset").asText())
+                .containsExactlyInAnyOrder("DEPRECATED 2099-06-30", "DEPRECATED 2099-01-31");
+
+        // a day that has come, and one that is not a day
+        repository.save(repository.findById(useCase.id(), UseCaseEntity.class).orElseThrow().toBuilder().sunsetDate("2020-01-01").build());
+        assertThat(lint.lint()).filteredOn(f -> f.ruleId().equals("contract-overdue")).singleElement()
+                .satisfies(f -> assertThat(f.message()).contains("2020-01-01").contains("still there"));
+        repository.save(repository.findById(useCase.id(), UseCaseEntity.class).orElseThrow().toBuilder().sunsetDate("next summer").build());
+        assertThat(errors()).singleElement().asString().contains("next summer");
+        // who saves it without knowing the day does not lose it
+        repository.save(repository.findById(useCase.id(), UseCaseEntity.class).orElseThrow().toBuilder().sunsetDate(null).build());
+        assertThat(repository.findById(useCase.id(), UseCaseEntity.class).orElseThrow().sunsetDate()).isEqualTo("next summer");
+    }
+
+    private static String one(Map<String, String> files, String end) {
+        return files.entrySet().stream().filter(e -> e.getKey().endsWith(end)).map(Map.Entry::getValue).findFirst().orElseThrow();
+    }
+
     /** A copy: opening a model writes its schema next to it. */
     private void open() throws Exception {
         repository.loadFrom(Files.copy(MODEL, Files.createTempDirectory("future").resolve("model-driven-store.yaml")).toString());

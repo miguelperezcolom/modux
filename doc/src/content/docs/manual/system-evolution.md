@@ -44,7 +44,7 @@ POST /v1/crear-reserva     # apiVersion unset → v1
 POST /v2/crear-estancia    # apiVersion: "v2"
 ```
 
-To ship a breaking change to an endpoint, add a new use case at the next version; the older one keeps serving `/v1` until you retire it. URI versioning keeps versions explicit and friendly to proxies, caches and observability.
+To ship a breaking change to an endpoint, add a new use case at the next version; the older one keeps serving `/v1` until you retire it. Give it a `sunsetDate` to [announce when](/manual/element-state/#the-day-it-is-withdrawn). URI versioning keeps versions explicit and friendly to proxies, caches and observability.
 
 ## Event schema versioning
 

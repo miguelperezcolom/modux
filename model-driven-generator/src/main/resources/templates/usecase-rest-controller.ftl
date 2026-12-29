@@ -18,6 +18,14 @@ import org.springframework.web.bind.annotation.*;
 public class ${usecase.className}Controller {
 
     final ${usecase.className}UseCase useCase;
+<#if sunset?has_content>
+
+    /** It is going away: every answer says when. */
+    @ModelAttribute
+    void announceSunset(jakarta.servlet.http.HttpServletResponse response) {
+        response.setHeader("Sunset", "${jstr(sunset)}");
+    }
+</#if>
 
     @${((usecase.restHttpMethod)!'POST')?lower_case?cap_first}Mapping
 <#if outputModel??>

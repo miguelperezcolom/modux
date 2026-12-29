@@ -103,6 +103,79 @@ class CatalogDiffTest {
         assertThat(lines).contains("removed (DELETE /v1/pedidos)").noneMatch(l -> l.startsWith("request:"));
     }
 
+    private static String version(String v, String fields) {
+        return """
+                {'apis':[{'service':'sales','useCase':'List','method':'GET','path':'/%1$s/orders','version':'%1$s'}],
+                 'contracts':[{'kind':'api','name':'sales Orders %1$s List','service':'sales','request':[],'response':[%2$s]}]}
+                """.formatted(v, fields);
+    }
+
+    /** Two versions of an API, whose operations are called the same. */
+    private static JsonNode versions(String fields) throws Exception {
+        var both = (com.fasterxml.jackson.databind.node.ObjectNode) catalog(version("v1", fields));
+        var second = catalog(version("v2", ""));
+        both.withArray("apis").addAll((com.fasterxml.jackson.databind.node.ArrayNode) second.path("apis"));
+        both.withArray("contracts").addAll((com.fasterxml.jackson.databind.node.ArrayNode) second.path("contracts"));
+        return both;
+    }
+
+    private static final String TOTAL = "{'name':'total','type':'number','required':false}";
+
+    @Test
+    void theVersionsOfAnApiAreComparedEachWithItself() throws Exception {
+        assertThat(CatalogDiff.diff(catalog(version("v1", TOTAL)), versions(TOTAL))).containsExactly(
+                new SystemCatalog.Change("SAFE", "api", "sales Orders v2 List", "added (GET /v2/orders)"));
+        assertThat(CatalogDiff.diff(versions(TOTAL), catalog(version("v2", "")))).containsExactly(
+                new SystemCatalog.Change("BREAKING", "api", "sales Orders v1 List", "removed (GET /v1/orders)"));
+    }
+
+    @Test
+    void whatAnOperationOfAnApiAnswersIsComparedToo() throws Exception {
+        assertThat(CatalogDiff.diff(catalog(version("v1", TOTAL)), catalog(version("v1", "")))).containsExactly(
+                new SystemCatalog.Change("BREAKING", "api", "sales List", "response: field total removed"));
+        assertThat(CatalogDiff.diff(versions(TOTAL), versions(""))).containsExactly(
+                new SystemCatalog.Change("BREAKING", "api", "sales Orders v1 List", "response: field total removed"));
+    }
+
+    private static JsonNode withdrawn(String life) throws Exception {
+        return catalog("""
+                {'apis':[{'service':'sales','useCase':'Pay','method':'POST','path':'/v1/pay'}],
+                 'topics':{'sales.paid':{'event':'Paid','producers':['sales']}},
+                 'aggregates':[{'name':'Order','commands':[{'name':'Pay','emits':['Paid']}]}],
+                 'contracts':[{'kind':'api','name':'sales Pay','request':[],'response':[]%1$s},
+                              {'kind':'event','name':'Paid','request':[],'response':[]%1$s}]}
+                """.formatted(life));
+    }
+
+    private static List<String> on(String day, JsonNode before, JsonNode after) {
+        return CatalogDiff.diff(before, after, java.time.LocalDate.parse(day)).stream()
+                .map(c -> c.level() + " " + c.element() + ": " + c.change()).toList();
+    }
+
+    @Test
+    void whatWasAnnouncedCanGoOnItsDayAndNotBefore() throws Exception {
+        var announced = withdrawn(",'state':'DEPRECATED','sunset':'2027-06-30'");
+        var gone = catalog("{'aggregates':[{'name':'Order','commands':[{'name':'Pay'}]}]}");
+        assertThat(on("2027-06-30", announced, gone)).containsExactlyInAnyOrder(
+                "SAFE sales Pay: removed (POST /v1/pay), as announced for 2027-06-30",
+                "SAFE Paid: no longer published (was on sales.paid), as announced for 2027-06-30",
+                "SAFE Paid: aggregate Order command Pay no longer emits it, as announced for 2027-06-30");
+        assertThat(on("2027-06-29", announced, gone)).hasSize(3).allMatch(l -> l.startsWith("BREAKING") && l.endsWith("before its date, 2027-06-30"));
+        // deprecated is not a promise of when
+        assertThat(on("2027-06-30", withdrawn(",'state':'DEPRECATED'"), gone)).hasSize(3).contains("BREAKING sales Pay: removed (POST /v1/pay)")
+                .allMatch(l -> l.startsWith("BREAKING"));
+    }
+
+    @Test
+    void theDayMayComeLaterButNotEarlier() throws Exception {
+        var june = withdrawn(",'state':'DEPRECATED','sunset':'2027-06-30'");
+        var may = withdrawn(",'state':'DEPRECATED','sunset':'2027-05-31'");
+        assertThat(on("2027-01-01", june, may)).hasSize(2).contains("BREAKING sales Pay: to be withdrawn on 2027-05-31, not on 2027-06-30");
+        assertThat(on("2027-01-01", may, june)).hasSize(2).contains("SAFE sales Pay: to be withdrawn on 2027-06-30, not on 2027-05-31");
+        assertThat(on("2027-01-01", withdrawn(""), june)).hasSize(2).contains("SAFE Paid: to be withdrawn on 2027-06-30");
+        assertThat(on("2027-01-01", withdrawn(""), withdrawn(",'state':'DEPRECATED'"))).hasSize(2).contains("SAFE Paid: deprecated");
+    }
+
     private static JsonNode order(String transitions) throws Exception {
         return catalog("""
                 {'aggregates':[{'name':'Order','commands':[{'name':'Pay'},{'name':'Cancel'}],

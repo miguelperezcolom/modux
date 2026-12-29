@@ -2,11 +2,14 @@ package io.mateu.modux.modeldrivengenerator.application.usecases.project.generat
 
 import com.fasterxml.jackson.databind.JsonNode;
 
+import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -17,10 +20,10 @@ import java.util.TreeSet;
  *   <li><b>BREAKING</b>: a consumer or existing data breaks — an API or event removed, a path,
  *       method or topic changed, a field a consumer reads removed or retyped, a required field a
  *       caller must now send, a role that no longer may call, an aggregate field removed or
- *       retyped, a command, state or event emission removed, a lifecycle route changed;</li>
+ *       retyped, a command, state or event emission removed, a lifecycle route changed, a withdrawal date brought forward;</li>
  *   <li><b>NEEDS_DEFAULT</b>: existing data needs a value — a required field added to an aggregate;</li>
  *   <li><b>SAFE</b>: nobody breaks — something added, an optional field added, a field callers no
- *       longer need to send.</li>
+ *       longer need to send, a contract withdrawn on the day it was announced for.</li>
  * </ul>
  * A baseline from before the contracts were in the catalogue compares APIs and events by their
  * operation and topic only.
@@ -35,11 +38,16 @@ public final class CatalogDiff {
     }
 
     public static List<SystemCatalog.Change> diff(JsonNode baseline, JsonNode current) {
+        return diff(baseline, current, LocalDate.now());
+    }
+
+    /** @param today what was announced for a day up to this one can be gone: who used it was told */
+    static List<SystemCatalog.Change> diff(JsonNode baseline, JsonNode current, LocalDate today) {
         var changes = new ArrayList<SystemCatalog.Change>();
         services(baseline, current, changes);
-        apis(baseline, current, changes);
-        events(baseline, current, changes);
-        aggregates(baseline, current, changes);
+        apis(baseline, current, today, changes);
+        events(baseline, current, today, changes);
+        aggregates(baseline, current, today, changes);
         // the worst first, then by area and element
         var order = List.of(BREAKING, NEEDS_DEFAULT, SAFE);
         changes.sort(java.util.Comparator.comparing((SystemCatalog.Change c) -> order.indexOf(c.level()))
@@ -60,17 +68,17 @@ public final class CatalogDiff {
 
     // ─── APIs ────────────────────────────────────────────────────────────────
 
-    private static void apis(JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
-        var old = apiIndex(before.path("apis"));
-        var now = apiIndex(after.path("apis"));
-        var oldContracts = contracts(before, "api");
-        var newContracts = contracts(after, "api");
+    private static void apis(JsonNode before, JsonNode after, LocalDate today, List<SystemCatalog.Change> out) {
+        // the versions of an API call their operations the same: then each goes by its whole name
+        var shared = shared(before, after);
+        var old = apiIndex(before, shared);
+        var now = apiIndex(after, shared);
         for (var e : old.entrySet()) {
             var name = e.getKey();
             var was = e.getValue();
             var is = now.get(name);
             if (is == null) {
-                out.add(change(BREAKING, "api", name, "removed (" + operation(was) + ")"));
+                out.add(gone("api", name, "removed (" + operation(was) + ")", contractOf(before, was), today));
                 continue;
             }
             if (!operation(was).equals(operation(is))) {
@@ -88,9 +96,10 @@ public final class CatalogDiff {
                             .forEach(r -> out.add(change(SAFE, "api", name, "role " + r + " may call it")));
                 } else out.add(change(SAFE, "api", name, "no longer restricted to roles"));
             }
-            var c0 = oldContracts.get(name);
-            var c1 = newContracts.get(name);
+            var c0 = contractOf(before, was);
+            var c1 = contractOf(after, is);
             if (c0 != null && c1 != null) {
+                life("api", name, c0, c1, out);
                 request(name, c0.path("request"), c1.path("request"), out);
                 readFields("api", name, "response", c0.path("response"), c1.path("response"), out);
             }
@@ -140,10 +149,69 @@ public final class CatalogDiff {
                 .forEach(k -> out.add(change(SAFE, area, element, part + ": field " + k + " added")));
     }
 
-    private static Map<String, JsonNode> apiIndex(JsonNode apis) {
+    private static Map<String, JsonNode> apiIndex(JsonNode catalog, Set<String> shared) {
         var index = new LinkedHashMap<String, JsonNode>();
-        apis.forEach(a -> index.put(a.path("service").asText() + " " + a.path("useCase").asText(), a));
+        catalog.path("apis").forEach(a -> {
+            var contract = shared.contains(shortName(a)) ? contractOf(catalog, a) : null;
+            index.put(contract == null ? shortName(a) : contract.path("name").asText(), a);
+        });
         return index;
+    }
+
+    private static String shortName(JsonNode api) {
+        return api.path("service").asText() + " " + api.path("useCase").asText();
+    }
+
+    /** The names more than one operation has, in either catalogue. */
+    private static Set<String> shared(JsonNode... catalogs) {
+        var shared = new HashSet<String>();
+        for (var catalog : catalogs) {
+            var seen = new HashSet<String>();
+            catalog.path("apis").forEach(a -> { if (!seen.add(shortName(a))) shared.add(shortName(a)); });
+        }
+        return shared;
+    }
+
+    /** The contract of an operation: it is called as its use case or, in an API, with the API and its version in between. */
+    private static JsonNode contractOf(JsonNode catalog, JsonNode api) {
+        var contracts = contracts(catalog, "api");
+        if (contracts.containsKey(shortName(api))) return contracts.get(shortName(api));
+        var start = api.path("service").asText() + " ";
+        var version = api.path("version").asText("");
+        var end = " " + (version.isBlank() ? "" : version + " ") + api.path("useCase").asText();
+        return contracts.entrySet().stream().filter(c -> c.getKey().startsWith(start) && c.getKey().endsWith(end))
+                .map(Map.Entry::getValue).findFirst().orElse(null);
+    }
+
+    // ─── Life cycle ──────────────────────────────────────────────────────────
+
+    /** What is no longer there: it breaks who uses it, unless the released contract had said it would be gone by now. */
+    private static SystemCatalog.Change gone(String area, String element, String how, JsonNode contract, LocalDate today) {
+        var date = sunset(contract);
+        if (date == null) return change(BREAKING, area, element, how);
+        return date.isAfter(today) ? change(BREAKING, area, element, how + " before its date, " + date)
+                : change(SAFE, area, element, how + ", as announced for " + date);
+    }
+
+    /** What is said about its end: a day that comes earlier than promised breaks who had planned for the other one. */
+    private static void life(String area, String element, JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+        var was = sunset(before);
+        var is = sunset(after);
+        if (!Objects.equals(was, is)) {
+            if (is == null) out.add(change(SAFE, area, element, "no longer withdrawn on " + was));
+            else if (was == null) out.add(change(SAFE, area, element, "to be withdrawn on " + is));
+            else out.add(change(is.isBefore(was) ? BREAKING : SAFE, area, element, "to be withdrawn on " + is + ", not on " + was));
+        } else if (!before.path("state").asText("").equals(after.path("state").asText(""))) {
+            out.add(change(SAFE, area, element, after.path("state").asText("").isEmpty() ? "no longer deprecated" : "deprecated"));
+        }
+    }
+
+    private static LocalDate sunset(JsonNode contract) {
+        try {
+            return contract == null || contract.path("sunset").asText("").isBlank() ? null : LocalDate.parse(contract.path("sunset").asText());
+        } catch (java.time.format.DateTimeParseException notADay) {
+            return null;
+        }
     }
 
     private static String operation(JsonNode api) {
@@ -152,7 +220,7 @@ public final class CatalogDiff {
 
     // ─── Events ──────────────────────────────────────────────────────────────
 
-    private static void events(JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+    private static void events(JsonNode before, JsonNode after, LocalDate today, List<SystemCatalog.Change> out) {
         var old = eventTopics(before.path("topics"));
         var now = eventTopics(after.path("topics"));
         var oldContracts = contracts(before, "event");
@@ -161,7 +229,7 @@ public final class CatalogDiff {
             var event = e.getKey();
             var topic = now.get(event);
             if (topic == null) {
-                out.add(change(BREAKING, "event", event, "no longer published (was on " + e.getValue() + ")"));
+                out.add(gone("event", event, "no longer published (was on " + e.getValue() + ")", oldContracts.get(event), today));
                 continue;
             }
             if (!topic.equals(e.getValue())) {
@@ -169,7 +237,10 @@ public final class CatalogDiff {
             }
             var c0 = oldContracts.get(event);
             var c1 = newContracts.get(event);
-            if (c0 != null && c1 != null) readFields("event", event, "payload", c0.path("response"), c1.path("response"), out);
+            if (c0 != null && c1 != null) {
+                life("event", event, c0, c1, out);
+                readFields("event", event, "payload", c0.path("response"), c1.path("response"), out);
+            }
         }
         now.keySet().stream().filter(k -> !old.containsKey(k))
                 .forEach(k -> out.add(change(SAFE, "event", k, "added (on " + now.get(k) + ")")));
@@ -187,7 +258,8 @@ public final class CatalogDiff {
 
     // ─── Aggregates ──────────────────────────────────────────────────────────
 
-    private static void aggregates(JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+    private static void aggregates(JsonNode before, JsonNode after, LocalDate today, List<SystemCatalog.Change> out) {
+        var contracts = contracts(before, "event");
         var old = byName(before.path("aggregates"), "name");
         var now = byName(after.path("aggregates"), "name");
         for (var e : old.entrySet()) {
@@ -220,7 +292,7 @@ public final class CatalogDiff {
                 out.add(change(required ? NEEDS_DEFAULT : SAFE, "aggregate", name,
                         (required ? "required" : "optional") + " field " + f.getKey() + " added"));
             }
-            commands(name, was.path("commands"), is.path("commands"), out);
+            commands(name, was.path("commands"), is.path("commands"), contracts, today, out);
             lifecycle(name, was, is, out);
             var oldStates = texts(was.path("lifecycle").path("states"));
             var newStates = texts(is.path("lifecycle").path("states"));
@@ -239,7 +311,7 @@ public final class CatalogDiff {
     }
 
     /** A topic can stay live while a command that used to feed it stops doing so. */
-    private static void commands(String aggregate, JsonNode before, JsonNode after, List<SystemCatalog.Change> out) {
+    private static void commands(String aggregate, JsonNode before, JsonNode after, Map<String, JsonNode> contracts, LocalDate today, List<SystemCatalog.Change> out) {
         var old = byName(before, "name");
         var now = byName(after, "name");
         for (var entry : old.entrySet()) {
@@ -248,8 +320,8 @@ public final class CatalogDiff {
             if (current == null) out.add(change(BREAKING, "aggregate", aggregate, "command " + command + " removed"));
             var emitted = current == null ? List.<String>of() : texts(current.path("emits"));
             for (var event : texts(entry.getValue().path("emits"))) {
-                if (!emitted.contains(event)) out.add(change(BREAKING, "event", event,
-                        "aggregate " + aggregate + " command " + command + " no longer emits it"));
+                if (!emitted.contains(event)) out.add(gone("event", event,
+                        "aggregate " + aggregate + " command " + command + " no longer emits it", contracts.get(event), today));
             }
         }
         now.keySet().stream().filter(c -> !old.containsKey(c))

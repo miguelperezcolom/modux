@@ -61,6 +61,29 @@ It is generated exactly as before, and it says so wherever somebody may meet it:
 - **In the diagrams**, with its name crossed out, and in the documents of `modux:hla`, in a section called **Deprecated**.
 - **In `modux:validate`**, a warning for every element that stays and still uses it (`uses-deprecated`). When there are none left, it can be deleted.
 
-Everything in a deprecated context is deprecated. No table or column is deleted. To announce the day an API version stops answering, use its `sunsetDate`.
+Everything in a deprecated context is deprecated. No table or column is deleted.
 
-Services generated for other targets than Spring do not carry the mark in their code.
+Services generated for other targets than Spring do not carry the mark in their code, nor the `Sunset` header below.
+
+### The day it is withdrawn
+
+A use case, an API or an event is a contract: somebody you may not know depends on it. Say until when they can:
+
+```yaml
+id: register-order
+name: RegisterOrder
+exposedAsRest: true
+sunsetDate: "2027-06-30"
+```
+
+In the editor it is **Until**, below the **State** of what is deprecated. An element with a date is deprecated without saying so.
+
+| Step | What happens |
+|---|---|
+| **Announce** | Every REST answer carries the date in the `Sunset` header (RFC 8594). The OpenAPI and AsyncAPI documents and `docs/catalog.md` say it, and `uses-deprecated` tells who in your model has to move. |
+| **Wait** | Moving the date later is safe. [`modux:changes`](/manual/change-management/) reports an earlier date as a breaking change: somebody planned for the first one. |
+| **Withdraw** | From that day, `modux:validate` warns that it is still there (`contract-overdue`). Delete it: `modux:changes` reports it as safe, because it was announced. |
+
+The date that counts is the one in your **last release**, which is what its users saw. Deleting it before that day, or with no date announced, is a breaking change that somebody has to accept.
+
+gRPC, SOAP and MCP callers are not told the date in the answers.

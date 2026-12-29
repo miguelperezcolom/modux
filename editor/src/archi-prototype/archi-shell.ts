@@ -32,7 +32,7 @@ import { HOLDERS, besideOthers, growDown, heldBy, landing, makeRoom, onlyDrawnIn
 import { LEVELS, levelBoxes, levelViewId, nextPieces, outerViews, pathOf, subjectOf, viewsOf } from './levels.js';
 import type { ViewDocument } from '../host/ide-fs.js';
 import { ROOT_TYPES, everything, locate, rootDef, type Located } from '../store/schema.js';
-import { hasState, idsIn, type ElementState } from '../store/element-state.js';
+import { hasState, hasSunset, idsIn, ownState, type ElementState } from '../store/element-state.js';
 import type { ModelStore } from '../store/store.js';
 import { generatesNothing } from './not-generated.js';
 import './impact-panel.js';
@@ -2403,13 +2403,22 @@ export class ArchiShell extends LitElement {
   private stateField(id: string) {
     const at = this.stored(id);
     if (!at || at.path.length || !hasState(at.type)) return nothing;
-    const own = this.store!.get(at.type, id)?.state as ElementState | undefined, all = this.states();
+    const element = this.store!.get(at.type, id) as Record<string, unknown> | undefined, own = ownState(element), all = this.states();
     const inherited = own ? undefined : (['FUTURE', 'DEPRECATED'] as const).find((s) => all[s].has(id)), now = own ?? inherited ?? '';
-    const set = (e: Event) => this.cmd({ kind: 'set-element-field', type: at.type, id, path: ['state'], value: (e.target as HTMLSelectElement).value || undefined });
+    const write = (field: string, value: string) => this.cmd({ kind: 'set-element-field', type: at.type, id, path: [field], value: value || undefined });
+    const set = (e: Event) => {
+      const value = (e.target as HTMLSelectElement).value;
+      // a day to be withdrawn says it is on its way out
+      if (value !== 'DEPRECATED' && element?.sunsetDate) write('sunsetDate', '');
+      write('state', value);
+    };
     return html`<label>${t('archi.state.label')}</label>
       <select data-state ?disabled=${!!inherited} title=${t(inherited ? 'archi.state.inherited' : 'archi.state.hint')} @change=${set}>
         ${(['', 'FUTURE', 'DEPRECATED'] as const).map((s) => html`<option value=${s} ?selected=${s === now}>${t(`archi.state.${s || 'today'}`)}</option>`)}</select>
-      ${inherited ? html`<label></label><div class="ro">${t('archi.state.inherited')}</div>` : nothing}`;
+      ${inherited ? html`<label></label><div class="ro">${t('archi.state.inherited')}</div>` : nothing}
+      ${now === 'DEPRECATED' && hasSunset(at.type) ? html`<label>${t('archi.state.sunset')}</label>
+        <input type="date" data-sunset title=${t('archi.state.sunsetHint')} .value=${String(element?.sunsetDate ?? '')}
+          @change=${(e: Event) => write('sunsetDate', (e.target as HTMLInputElement).value)}>` : nothing}`;
   }
   private cmd(command: unknown) { this.emit('modux-command', { command }); }
   private propsHost(): PropsHost { return { model: this.model!, run: (c) => this.cmdHere(c, this.selectedId ? [this.selectedId] : []), select: (id) => this.select(id), kindLabel: catalogKindLabel,

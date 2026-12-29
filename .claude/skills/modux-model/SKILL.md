@@ -130,6 +130,7 @@ present to «finish later»: mark it.
 
 `state: DEPRECATED` on the same elements: generated as always and marked (`@Deprecated`, OpenAPI). What stays and uses it
 is a warning (`uses-deprecated`). Mark it before deleting something other systems call.
+Use cases, APIs and events also take `sunsetDate: "2027-06-30"`, the day they are withdrawn: callers are told, and from that day deleting them is a safe change.
 
 ## The rules the schema cannot express
 

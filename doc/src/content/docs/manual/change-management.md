@@ -100,6 +100,9 @@ pull request's.
 | `NEEDS_DEFAULT` | a required field added to an aggregate that already has data | yes |
 | `SAFE` | something added, an optional field | no |
 
+Something withdrawn on [the day it was announced for](/manual/element-state/#the-day-it-is-withdrawn) is
+`SAFE`. Bringing that day forward is `BREAKING`.
+
 *Affects* lists the services and workflows of the model that use what changes, with the owner of each
 service. Consumers the model does not know are not there: a `—` is not a promise that nobody uses it.
 

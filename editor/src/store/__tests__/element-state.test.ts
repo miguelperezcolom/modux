@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { applyAll } from '../apply.js';
-import { hasState, idsIn } from '../element-state.js';
+import { hasState, hasSunset, idsIn } from '../element-state.js';
 import { ModelStore } from '../store.js';
 
 const set = (type: string, id: string, field: string, value: unknown) => ({ kind: 'set-element-field' as const, type, id, path: [field], value });
@@ -19,6 +19,15 @@ describe('the state of an element', () => {
     expect([...idsIn(store, 'FUTURE')]).toEqual(['pay']);
     applyAll(store, [set('boundedContexts', 'sales', 'state', 'DEPRECATED')] as never);
     expect([...idsIn(store, 'DEPRECATED')].sort()).toEqual(expect.arrayContaining(['pay', 'sales']));
+  });
+  it('is on its way out with the day it is withdrawn', () => {
+    const store = new ModelStore();
+    applyAll(store, [add('useCases', 'pay'), set('useCases', 'pay', 'sunsetDate', '2027-06-30')] as never);
+    expect([...idsIn(store, 'DEPRECATED')]).toEqual(['pay']);
+    applyAll(store, [set('useCases', 'pay', 'sunsetDate', undefined)] as never);
+    expect(idsIn(store, 'DEPRECATED').size).toBe(0);
+    expect(['useCases', 'apis', 'domainEvents', 'integrationEvents'].every(hasSunset)).toBe(true);
+    expect(['aggregates', 'services'].some(hasSunset)).toBe(false);
   });
   it('is only for the elements with a life of their own', () => {
     expect(['useCases', 'boundedContexts', 'aggregates', 'systems', 'pages', 'services'].every(hasState)).toBe(true);
