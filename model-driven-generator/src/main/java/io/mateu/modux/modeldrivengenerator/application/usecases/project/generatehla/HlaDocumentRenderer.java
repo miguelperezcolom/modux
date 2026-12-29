@@ -90,6 +90,34 @@ public final class HlaDocumentRenderer {
         return md.toString();
     }
 
+    /** One section for a document that has its own headings: without its title or numbers. Empty when the model has nothing for it. */
+    static String part(String name, ModelSnapshot m, boolean es) {
+        var project = m.projects().isEmpty() ? null : m.projects().get(0);
+        var w = new Words(es, false);
+        var n = new Sections();
+        var md = new StringBuilder();
+        n.unlessEmpty(md, part -> {
+            switch (name) {
+                case "building-blocks" -> {
+                    structuralView(part, m, project, w, n);
+                    responsibilities(part, m, project, w, n.next());
+                    contextDetails(part, m, project, w, 1);
+                }
+                case "processes" -> processes(part, m, w, n);
+                case "lifecycles" -> lifecycles(part, m, w, n);
+                case "crosscutting" -> transversals(part, m, project, w, n);
+                case "contracts" -> contracts(part, m, w, n);
+                case "deployment" -> deployment(part, m, project, w, n);
+                case "decisions" -> decisions(part, m, w, n);
+                case "open-points" -> openPoints(part, m, w, n);
+                default -> throw new IllegalArgumentException(name);
+            }
+        });
+        var body = md.toString().replaceAll("(?m)^## .*\\R", "").replaceAll("(?m)^### \\d+\\.\\d+ ", "### ");
+        // under a heading of the document
+        return "lifecycles".equals(name) || "contracts".equals(name) ? body.replaceAll("(?m)^### ", "#### ") : body;
+    }
+
     /** What the model says of a part of it ({@link HlaScope}), after what the document already has. */
     static void scoped(StringBuilder md, ModelSnapshot m, boolean es, Sections n) {
         var project = m.projects().isEmpty() ? null : m.projects().get(0);
@@ -564,9 +592,9 @@ public final class HlaDocumentRenderer {
             for (var uc : exposed) {
                 md.append("| ").append(uc.name())
                         .append(" | ").append(uc.exposedAsRest()
-                                ? nvl(uc.restHttpMethod()) + " " + nvl(uc.restPath()) : "—")
+                                ? (nvl(uc.restHttpMethod()).isBlank() ? "POST" : uc.restHttpMethod()) + " " + GenerateCodeUseCase.restPathOf(uc) : "—")
                         .append(" | ").append(uc.exposedAsGrpc()
-                                ? nvl(uc.grpcServiceName()) + "." + nvl(uc.grpcMethodName()) : "—")
+                                ? (nvl(uc.grpcServiceName()) + nvl(uc.grpcMethodName())).isBlank() ? "✓" : nvl(uc.grpcServiceName()) + "." + nvl(uc.grpcMethodName()) : "—")
                         .append(" | ").append(uc.exposedAsMcp() ? "✓" : "—")
                         .append(" |\n");
             }

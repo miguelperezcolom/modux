@@ -73,7 +73,7 @@ final class HlaDocument {
     }
 
     /** The view as the editor drew it, and whether the model says something else since. */
-    private void image(StringBuilder md, ViewDocument view, String file, Path projectFolder, Path folder) {
+    void image(StringBuilder md, ViewDocument view, String file, Path projectFolder, Path folder) {
         var image = ViewImage.of(projectFolder.resolve(file));
         if (image == null) {
             md.append('_').append(t("Sin imagen: abre la vista en el editor y guárdala.", "No image: open the view in the editor and save it.")).append("_\n\n");

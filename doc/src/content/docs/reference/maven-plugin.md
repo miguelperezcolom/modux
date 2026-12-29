@@ -327,6 +327,54 @@ also writes a document for each one. Whether their requirements are proven comes
 | `eachOutput` | `modux.hlas.output` | `${project.basedir}/docs/hla` | The folder for the documents of the designs |
 | `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one |
 
+## Goal: `arc42`
+
+**Default phase:** none (run explicitly)
+
+Writes the architecture document of the whole system in the twelve chapters of [arc42](https://arc42.org), in `docs/arc42/`:
+
+- **`template.md` is yours.** It is written the first time, with a mark such as `{{modux:context}}` where the model
+  speaks, and never again. Write around the marks what the model does not know, and move or remove the ones you like.
+- **`architecture.md`** is the template with each mark told by the model. It is written every time: do not edit it.
+
+```bash
+mvn modux:arc42
+```
+
+What the model has nothing for says so, and where it comes from. Commit both files: `git diff` tells what a change does to
+the architecture.
+
+| Mark | What it writes |
+|---|---|
+| `goals` | The project's `objective` |
+| `requirements` | Each functional analysis, how many requirements it has and how they stand |
+| `quality-goals`, `quality` | The non-functional requirements, in a line each, or with their criterion, what resolves them and their state |
+| `stakeholders` | The roles, and `stakeholders` of the designs (`hlas`) |
+| `constraints` | `constraints` of the designs, and what each service is built with |
+| `context` | A diagram with who uses the system and the external systems, and what those are |
+| `strategy` | `summary` and `target` of the designs |
+| `building-blocks`, `contracts` | The structural view and what each context has inside; the APIs, applications and use cases it offers |
+| `runtime` | Each workflow and each process with its diagram, and `runtimeNotes` of the designs |
+| `deployment` | The environments and providers |
+| `crosscutting`, `lifecycles` | Idempotency, events, outbox, personal data, access, audit; the states of each aggregate |
+| `decisions` | The ADR table |
+| `risks` | `risks` of the designs, and the decisions still to be taken |
+| `deprecated`, `planned` | What is [on its way out and what is not there yet](/manual/element-state/) |
+| `glossary` | The contexts, aggregates, entities, value objects, events and roles that have a `description` |
+
+`{{view:views/payment.modux-view.yaml}}` puts the image of a view, and says when the model has changed since. The editor
+writes that image when you save a view that some design (`hlas`) tells. A mark modux does not know is an error, and
+the document stays as it was.
+
+The first template and what modux writes follow the project's language, like `hla`. This is the document of the whole
+system; to review one design, use its [arc42 print profile](/manual/functional-analysis/#print-a-review-from-a-design).
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `output` | `modux.arc42.output` | `${project.basedir}/docs/arc42` | The folder of the template and the document |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one: its last `test-report` says which requirements are proven |
+
 ## Goal: `schema`
 
 **Default phase:** `generate-resources`

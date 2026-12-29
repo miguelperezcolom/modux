@@ -8009,7 +8009,7 @@ public class GenerateCodeUseCase {
     }
 
     /** Where a use case's REST controller answers, as usecase-rest-controller.ftl maps it. */
-    static String restPathOf(UseCaseEntity useCase) {
+    public static String restPathOf(UseCaseEntity useCase) {
         var base = useCase.restPath() != null
                 ? useCase.restPath()
                 : "/" + useCase.name().toLowerCase(java.util.Locale.ROOT).replaceAll("[^a-z0-9]", "-");
