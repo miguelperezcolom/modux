@@ -135,8 +135,9 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 
 ## Fase 4. Lo grande, cada una con su propio plan
 
-- [ ] 13a. **Importar el esquema de una base de datos** (de Enterprise Architect): tablas a modelos y
-  sistemas externos. Es la parte barata de la 13 y sirve sola.
+- [x] 13a. **Importar el esquema de una base de datos** (de Enterprise Architect): tablas a modelos y
+  sistemas externos. Ya estaba: `modux:import-database` (#215). Al probarlo con un PostgreSQL de verdad se añadieron
+  los comentarios de las columnas y los nombres que son palabras de Java.
 - [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
