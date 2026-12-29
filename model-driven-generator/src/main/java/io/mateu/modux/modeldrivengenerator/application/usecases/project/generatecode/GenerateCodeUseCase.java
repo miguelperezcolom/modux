@@ -490,6 +490,8 @@ public class GenerateCodeUseCase {
             var data = Map.<String, Object>of("services", descriptions);
             createFile(project.outputPath(), data, "portable/readme.ftl", "README.md");
             createFile(project.outputPath(), data, "portable/ignore.ftl", ".gitignore");
+            // Portable projects need the same release baseline, without the Spring catalogue app.
+            if (!command.sourceOnly()) generateCatalog(project, services, true);
             reportOrphanedGeneratedFiles();
             saveManifest();
             return;
@@ -514,7 +516,7 @@ public class GenerateCodeUseCase {
         // DevOps / infrastructure-as-code at project root (skipped when generating sources
         // only, and pointless while the project has nothing to deploy)
         if (!command.sourceOnly() && !services.isEmpty()) {
-            generateCatalog(project, services);
+            generateCatalog(project, services, false);
             generateGlossary(project);
             generateDockerCompose(project);
             generateBatonCatalogue(project, services);
@@ -8372,7 +8374,7 @@ public class GenerateCodeUseCase {
      * services' subscriptions and the workflows they start.
      */
     @lombok.SneakyThrows
-    private void generateCatalog(ProjectEntity project, List<ServiceEntity> services) {
+    private void generateCatalog(ProjectEntity project, List<ServiceEntity> services, boolean portable) {
         var apis = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api>();
         var avroMessages = new HashMap<WireEvent, Map<String, Object>>();
         var published = new java.util.ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Published>();
@@ -8402,8 +8404,8 @@ public class GenerateCodeUseCase {
                     apis.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
                             service.name(), useCase.name(), useCase.title(),
                             useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
-                            "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), effectiveAllowedRoles(useCase),
-                            (hasLogin(project) && !useCase.publicAccess()) || !effectiveAllowedRoles(useCase).isEmpty()));
+                            portable ? restPathOf(useCase) : "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), effectiveAllowedRoles(useCase),
+                            ((portable || hasLogin(project)) && !useCase.publicAccess()) || !effectiveAllowedRoles(useCase).isEmpty()));
                 }
                 apis.addAll(apisServed(project, service, bc));
                 for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
@@ -8480,6 +8482,7 @@ public class GenerateCodeUseCase {
                         .writerWithDefaultPrettyPrinter().writeValueAsString(
                                 io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogMarkdown.json(inventory, systemCatalog))),
                 "workflow-definition-json.ftl", "docs/catalog.json");
+        if (portable) return;
         generateCatalogApp(project, inventory, systemCatalog);
         var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
         var withEvents = new java.util.TreeSet<String>();
