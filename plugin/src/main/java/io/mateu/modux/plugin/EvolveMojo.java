@@ -18,10 +18,13 @@ import org.apache.maven.plugins.annotations.Parameter;
 import java.io.File;
 import java.io.IOException;
 import java.nio.channels.FileChannel;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -96,7 +99,7 @@ public class EvolveMojo extends AbstractMojo {
     private void refresh(Path root, Path target, EvolutionReport report) throws Exception {
         var risk = Level.valueOf(level);
         var path = ModuxModel.locate(inside(root, modelPath).toString());
-        rejectLinks(path);
+        rejectLinks(path, false);
         var schema = (Files.isDirectory(path) ? path : path.getParent()).resolve(SchemaMojo.SCHEMA_FILE);
         if (schema.equals(path) || Files.isSymbolicLink(schema)) throw new IOException("Invalid schema destination");
         var snapshot = ModuxModel.readAll(path).data();
@@ -108,8 +111,10 @@ public class EvolveMojo extends AbstractMojo {
         if (path.startsWith(output) || output.startsWith(path) || docs.startsWith(output)
                 || output.startsWith(docs) || target.equals(output) || path.startsWith(docs))
             throw new IllegalArgumentException("Use separate model, documentation and generation directories");
-        rejectLinks(output);
-        rejectLinks(docs);
+        rejectLinks(output, true);
+        for (String folder : List.of("af", "hla", "adr", "arc42")) {
+            rejectLinks(docs.resolve(folder), false);
+        }
         inside(root, "HLA.generated.md");
         report.pass("Single project and separate output directories");
 
@@ -262,8 +267,12 @@ public class EvolveMojo extends AbstractMojo {
         }
     }
 
-    private static Path inside(Path root, String configured) throws IOException {
-        var path = root.resolve(configured).normalize();
+    private Path inside(Path root, String configured) throws IOException {
+        // Maven can expand project.basedir through an alias (e.g. /tmp on macOS).
+        // Map that prefix alone. Resolving the whole path would hide links within the module.
+        var base = basedir.toPath().toAbsolutePath().normalize();
+        var input = Path.of(configured).normalize();
+        var path = root.resolve(input.startsWith(base) ? base.relativize(input) : input).normalize();
         if (!path.startsWith(root) || path.equals(root)) throw new IOException("Path must be inside the module");
         for (var p = path; !p.equals(root); p = p.getParent()) {
             if (Files.isSymbolicLink(p)) throw new IOException("Expected a module path without symbolic links");
@@ -271,10 +280,26 @@ public class EvolveMojo extends AbstractMojo {
         return path;
     }
 
-    private static void rejectLinks(Path dir) throws IOException {
+    private static void rejectLinks(Path dir, boolean generated) throws IOException {
         if (!Files.exists(dir, LinkOption.NOFOLLOW_LINKS)) return;
-        try (var paths = Files.walk(dir)) {
-            if (paths.anyMatch(Files::isSymbolicLink)) throw new IOException("Symbolic link in " + dir);
-        }
+        Files.walkFileTree(dir, new SimpleFileVisitor<>() {
+            @Override
+            public FileVisitResult preVisitDirectory(Path folder, BasicFileAttributes attrs) {
+                // Only prune installed dependencies of a nested npm package. Never skip
+                // the output root, a top-level service, model input or documentation.
+                if (generated && !dir.equals(folder) && !dir.equals(folder.getParent())
+                        && folder.getFileName().toString().equals("node_modules")
+                        && Files.isRegularFile(folder.resolveSibling("package.json"), LinkOption.NOFOLLOW_LINKS)) {
+                    return FileVisitResult.SKIP_SUBTREE;
+                }
+                return FileVisitResult.CONTINUE;
+            }
+
+            @Override
+            public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
+                if (attrs.isSymbolicLink()) throw new IOException("Symbolic link in " + dir);
+                return FileVisitResult.CONTINUE;
+            }
+        });
     }
 }

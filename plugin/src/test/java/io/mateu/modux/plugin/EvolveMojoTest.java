@@ -86,6 +86,37 @@ class EvolveMojoTest {
     }
 
     @Test
+    void acceptsAnAbsoluteModuleAliasAndNpmToolsButRejectsLinkedDestinations() throws Exception {
+        module = Files.createDirectory(module.resolve("real"));
+        var alias = Files.createSymbolicLink(module.resolveSibling("workspace"), module);
+        Files.writeString(module.resolve("model.yaml"), STORE);
+        var goal = mojo("LOCAL");
+        goal.basedir = alias.toFile();
+        goal.modelPath = alias.resolve("model.yaml").toString();
+        goal.outputPath = alias.resolve("out").toString();
+        var outside = Files.createDirectory(module.resolveSibling("external"));
+        for (String folder : new String[]{"docs", "out/sales/ui"}) {
+            var npm = Files.createDirectories(module.resolve(folder));
+            Files.writeString(npm.resolve("package.json"), "{}");
+            var bin = Files.createDirectories(npm.resolve("node_modules/.bin"));
+            Files.createSymbolicLink(bin.resolve("tool"), outside);
+        }
+        goal.execute();
+        assertEquals("PASSED", result().path("status").asText());
+        for (String destination : new String[]{"docs/af/link", "out/sales/ui/link", "out/sales/ui/node_modules-link"}) {
+            var link = Files.createSymbolicLink(module.resolve(destination), outside);
+            assertThrows(MojoFailureException.class, goal::execute);
+            assertEquals("FAILED", result().path("status").asText());
+            Files.delete(link);
+        }
+        goal.outputPath = alias.resolve("../external").toString();
+        assertThrows(MojoFailureException.class, goal::execute);
+        try (var files = Files.list(outside)) {
+            assertEquals(0, files.count());
+        }
+    }
+
+    @Test
     void rejectsUnknownRiskAndOutputOutsideTheModuleBeforeGeneration() throws Exception {
         Files.writeString(module.resolve("model.yaml"), STORE);
         assertThrows(MojoFailureException.class, mojo("UNKNOWN")::execute);
