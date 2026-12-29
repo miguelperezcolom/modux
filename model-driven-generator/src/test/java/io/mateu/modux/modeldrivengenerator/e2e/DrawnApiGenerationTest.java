@@ -134,6 +134,11 @@ class DrawnApiGenerationTest {
         assertThat(controller(out, "ventasread", "PedidosAPIV1")).contains("@GetMapping(\"/v1/pedidos\")", "class PedidosAPIV1Controller",
                 "response.setHeader(\"Sunset\", \"Wed, 30 Jun 2027 00:00:00 GMT\")");
         assertThat(controller(out, "ventasread", "PedidosAPIV2")).contains("@GetMapping(\"/v2/pedidos/{id}\")").doesNotContain("Sunset", "@Deprecated");
+        // the read side lives on the events of the write side: a change to one affects it
+        var catalog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("docs/catalog.json").toFile());
+        assertThat(catalog.path("dependencies")).anyMatch(d -> d.path("from").asText().equals("VentasRead") && d.path("to").asText().equals("VentasWrite")
+                && d.path("kind").asText().equals("consumes") && d.path("via").asText().equals("PedidoCreado"));
+        assertThat(out.resolve("docs/asyncapi/VentasRead.asyncapi.yaml")).content().contains("pedidosViewProjectionOnPedidoCreado", "pedidosViewProjectionOnPedidoConfirmado");
         // each version says its own, and what its queries answer is in the contract
         var contracts = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("docs/catalog.json").toFile()).path("contracts");
         assertThat(contracts).filteredOn(c -> c.path("name").asText().contains(" PedidosAPI v1 ")).isNotEmpty().allMatch(c -> c.path("sunset").asText().equals("2027-06-30"));

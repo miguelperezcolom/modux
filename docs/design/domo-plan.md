@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 11, el ciclo de vida de los contratos. La 10 y la 10b están hechas. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
+> **Siguiente paso:** pieza 12. La 10, la 10b y la 11 están hechas; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
@@ -128,7 +128,8 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.
   - [x] 11a. **Retirar un contrato por pasos**: `sunsetDate` en casos de uso, APIs y eventos; se anuncia, se avisa a quien
     lo usa y, llegado el día, quitarlo es un cambio seguro. De paso, `modux:changes` compara bien las versiones de una API.
-  - [ ] 11b. **El cambio de una PR pintado sobre el diagrama**.
+  - [x] 11b. **El cambio de una PR dibujado**: `docs/changes.md` empieza con un diagrama Mermaid de lo que cambia y a quién
+    rompe, y se puede poner como comentario en la PR. De paso, las proyecciones, agregaciones y avisos cuentan como consumidores.
   - Más lenguajes y registries: cuando alguien los pida.
 - [ ] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
 
