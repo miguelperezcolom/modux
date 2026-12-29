@@ -44,6 +44,25 @@ class PortableProposalTest {
     }
 
     @Test
+    void evolutionOnlyReviewsExistingProposals() throws Exception {
+        var goal = new EvolveMojo();
+        var report = new EvolutionReport(output.resolve("result.json"), "LOCAL");
+        report.pass("Configuration complete");
+        goal.proposals(report, output, true);
+        assertFalse(Files.exists(proposal));
+        ai.implementAll(output);
+        goal.proposals(report, output, true);
+        assertEquals(EvolutionReport.Status.PASSED, report.finish(true));
+        Files.writeString(hook, "Reviewed code");
+        report = new EvolutionReport(output.resolve("result.json"), "CRITICAL");
+        report.pass("Configuration complete");
+        goal.proposals(report, output, true);
+        assertEquals(EvolutionReport.Status.FAILED, report.finish(true));
+        assertEquals("Reviewed code", Files.readString(hook));
+        assertEquals("answer", Files.readString(proposal).strip());
+    }
+
+    @Test
     void provenanceIsPortableAndInsensitiveToJsonObjectOrder() throws Exception {
         assertEquals(List.of(proposal), ai.implementAll(output));
         var json = new ObjectMapper().readTree(provenance.toFile());
