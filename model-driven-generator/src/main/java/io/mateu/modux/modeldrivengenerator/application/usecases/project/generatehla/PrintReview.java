@@ -170,7 +170,7 @@ record PrintReview(Traceability trace, ModelSnapshot model, boolean es, HlaEntit
             var decision = model.decisions().stream().filter(d -> d.id().equals(id)).findFirst();
             if (decision.isEmpty()) { field(id, null); continue; }
             var d = decision.get();
-            field(d.name() + " · " + Objects.toString(d.status(), "—"), d.decision());
+            field(d.name() + " · " + Objects.toString(trace.decisions().status(d), "—"), d.decision());
             field(t("Justificación", "Rationale"), d.rationale());
         }
     }

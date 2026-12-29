@@ -154,16 +154,13 @@ public final class HlaDocumentRenderer {
             return;
         }
         md.append(w.t("| # | Decisión | Motivo | Estado |\n", "| # | Decision | Rationale | Status |\n")).append("|---|---|---|---|\n");
-        var ordered = m.decisions().stream()
-                .sorted(java.util.Comparator.comparingInt((io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.DecisionEntity d) ->
-                        d.id() != null ? d.id().length() : 0)
-                        .thenComparing(d -> nvl(d.id())))
-                .toList();
-        for (var d : ordered) {
+        var decisions = new io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions(m.decisions());
+        for (var d : decisions.all()) {
+            var by = decisions.successors(d.id()).stream().map(x -> "**" + nvl(x.name()) + "**").collect(java.util.stream.Collectors.joining(", "));
             md.append("| ").append(d.id())
                     .append(" | **").append(nvl(d.name())).append("** — ").append(nvl(d.decision()))
                     .append(" | ").append(nvl(d.rationale()))
-                    .append(" | ").append(d.status() != null ? d.status().name() : "—")
+                    .append(" | ").append(decisions.status(d) != null ? decisions.status(d).name() : "—").append(by.isEmpty() ? "" : w.t(" por ", " by ") + by)
                     .append(" |\n");
         }
         md.append("\n");

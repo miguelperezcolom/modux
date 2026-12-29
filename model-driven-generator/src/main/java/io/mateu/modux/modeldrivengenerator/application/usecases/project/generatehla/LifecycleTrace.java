@@ -61,7 +61,7 @@ final class LifecycleTrace {
         var decisions = new ArrayList<Decision>();
         for (var id : design.decisionIds().stream().distinct().sorted().toList()) {
             if (trace.element(id) instanceof DecisionEntity d) {
-                decisions.add(new Decision(id, d.status() == null ? null : d.status().name()));
+                decisions.add(new Decision(id, trace.decisions().status(d) == null ? null : trace.decisions().status(d).name()));
             } else gaps.add(new Gap("MISSING_DECISION", id));
         }
 

@@ -1,6 +1,7 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.CatalogReflection;
+import io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
 import io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.HlaEntity;
@@ -71,10 +72,12 @@ public final class HlaScope {
         var queries = only(m.queryServices(), shown);
         var externals = only(m.externalSystems(), shown);
         var events = only(m.domainEvents(), shown);
+        // what took the place of a decision may not be told here; that it no longer stands, always
+        var decisions = new Decisions(m.decisions());
         return new ModelSnapshot(m.projects(), services, contexts, aggregates, models(m, List.of(aggregates, useCases, queries, events)), useCases,
                 events, only(m.integrationEvents(), shown), m.subscriptions(), m.projections(), only(m.readModels(), shown), m.sagas(),
                 m.flows().stream().filter(f -> contextIds.contains(f.targetBoundedContextId())).toList(), only(m.processes(), shown),
-                only(m.decisions(), shown), m.pages(), queries, m.modelMappings(), m.entities(), m.workflows(), m.aiAgents(), m.rags(),
+                only(m.decisions().stream().map(decisions::told).toList(), shown), m.pages(), queries, m.modelMappings(), m.entities(), m.workflows(), m.aiAgents(), m.rags(),
                 only(m.apis(), shown), m.mcpGateways(), modules, m.roles(), only(m.uiAdapters(), shown), m.domainServices(), m.applicationEvents(),
                 m.interactions(), externals, m.contextMapRelations().stream()
                         .filter(r -> contextIds.contains(r.sourceBoundedContextId()) && contextIds.contains(r.targetBoundedContextId())).toList(),

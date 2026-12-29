@@ -120,10 +120,10 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
     escribe cada vez. Eso cubre también las plantillas propias. No hay informe HTML navegable de todo el modelo.
 - [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
-  - «Sustituye a» y exportación a `docs/adr/`.
-  - **Decisión caducada:** `modux:validate` avisa si un elemento se apoya en una decisión
-    sustituida o retirada (`SUPERSEDED`, `DEPRECATED`).
-  - ◆ **Decisión que se comprueba:** una ADR como «Facturación no llama directamente a Reservas»
+  - [x] «Sustituye a» (`supersedesDecisionIds`) y exportación a `docs/adr/` (`modux:adr`).
+  - [x] **Decisión caducada:** `modux:validate` avisa (`stale-decision`) si un elemento se apoya en una decisión
+    sustituida o retirada. Que esté sustituida se deduce de la que la sustituye; no se escribe dos veces.
+  - [ ] ◆ **Decisión que se comprueba:** una ADR como «Facturación no llama directamente a Reservas»
     lleva una regla que `modux:validate` hace cumplir. Pocas reglas, de un catálogo cerrado; no un
     lenguaje nuevo.
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.

@@ -32,7 +32,9 @@ public class DecisionFileRepository implements DecisionRepository {
                 entity.getDecision(),
                 entity.getRationale(),
                 entity.getStatus(),
-                entity.getSource(), null));
+                entity.getSource(), null,
+                // not modeled in the domain: carried over so a save does not wipe it
+                repository.findById(entity.getId().id(), DecisionEntity.class).map(DecisionEntity::supersedesDecisionIds).orElse(null)));
         return entity;
     }
 

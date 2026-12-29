@@ -20,7 +20,7 @@ How people use it — there is no admin UI, no MCP server and no «solutions» a
   `.claude/skills/modux-model/SKILL.md` (the authoritative description of the model), or
   in the graphical editor. The JSON schema written next to the model is the metamodel.
 - **`modux-maven-plugin`** (`plugin/`) reads the model and does everything else:
-  `validate`, `generate`, `hla`, `arc42`, `schema`, `ai-complete`, `deploy`, `import-api`,
+  `validate`, `generate`, `hla`, `arc42`, `adr`, `schema`, `ai-complete`, `deploy`, `import-api`,
   `import-openapi`, `import-asyncapi`, `import-database`.
 - **The graphical editor** (Lit web component, `editor/`) is hosted by the **IntelliJ
   plugin** (`intellij-plugin/`) over the repository's model files, and by the modux
@@ -51,7 +51,7 @@ There is **no root Maven aggregator POM**; each module is built separately.
 |---|---|
 | `model-driven-generator/` | The generator (domain, use cases, templates) and the optional Spring Boot server hosting the web editor (Java 21, Maven). |
 | `editor/` | `@modux/editor` — standalone Lit/TypeScript graphical model editor (Vite + Vitest). Bundled into the IntelliJ plugin and into the server's static `/modux-editor`. |
-| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `arc42`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`. |
+| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `arc42`, `adr`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`. |
 | `intellij-plugin/` | IntelliJ plugin (Gradle) hosting the editor over the repo's model files. See `docs/design/ide-plugin.md`. |
 | `vscode-extension/` | VS Code extension (TypeScript) hosting the same editor. Its file rules mirror those of `intellij-plugin/`: change both. |
 | `figma-maven-plugin/` | Maven plugin generating Mateu views (Java/C#/Python) from Figma files. |

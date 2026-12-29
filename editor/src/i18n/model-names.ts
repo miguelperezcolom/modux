@@ -26,7 +26,7 @@ const TYPES_ES: Record<string, string> = {
 const TYPES_EN: Record<string, string> = { Role: 'Actor', Area: 'Group', Hla: 'HLA', Api: 'API', 'Ui adapter': 'UI app', Ui: 'UI', Url: 'URL', Rag: 'RAG' };
 
 const FIELDS_ES: Record<string, string> = {
-  Name: 'Nombre', Description: 'Descripción', Project: 'Proyecto', Type: 'Tipo', Model: 'Modelo', 'Use case': 'Caso de uso', 'Bounded context': 'Contexto', Decisions: 'Decisiones', Label: 'Etiqueta',
+  Name: 'Nombre', Description: 'Descripción', Project: 'Proyecto', Type: 'Tipo', Model: 'Modelo', 'Use case': 'Caso de uso', 'Bounded context': 'Contexto', Decisions: 'Decisiones', 'Supersedes decisions': 'Sustituye a', Label: 'Etiqueta',
   Operation: 'Operación', Field: 'Campo', Title: 'Título', Path: 'Ruta', Steps: 'Pasos', Aggregate: 'Agregado', Expression: 'Expresión', 'Output model': 'Modelo de resultado', 'Input model': 'Modelo de entrada',
   Kind: 'Clase', 'Custom code': 'Código propio', Operations: 'Operaciones', 'Domain event': 'Evento', 'Query operation': 'Consulta', Invariants: 'Invariantes', 'Use cases': 'Casos de uso', Value: 'Valor',
   Values: 'Valores', Event: 'Evento', Intent: 'Intención', Condition: 'Condición', Text: 'Texto', Action: 'Acción', Source: 'Origen', Target: 'Destino', Fields: 'Campos', Mode: 'Modo', Status: 'Estado',

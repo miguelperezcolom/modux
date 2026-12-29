@@ -27,6 +27,7 @@ class ModuxContextTest {
             assertNotNull(ctx.getBean(ImportOpenApiUseCase.class));
             assertNotNull(ctx.getBean(ImportAsyncApiUseCase.class));
             assertNotNull(ctx.getBean(GenerateHlaUseCase.class));
+            assertNotNull(ctx.getBean(io.mateu.modux.modeldrivengenerator.application.usecases.project.generateadr.GenerateAdrsUseCase.class));
         } finally {
             Files.deleteIfExists(store);
         }

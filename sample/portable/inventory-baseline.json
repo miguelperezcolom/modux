@@ -390,6 +390,7 @@
   "definition/DecisionEntity/rationale": {"type":"string"},
   "definition/DecisionEntity/source": {"type":"string"},
   "definition/DecisionEntity/status": {"$ref":"#/$defs/DecisionStatus"},
+  "definition/DecisionEntity/supersedesDecisionIds": {"items":{"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},"type":"array"},
   "definition/DecisionStatus": {"owners":["Requirements and design"],"schema":{"enum":["ACCEPTED","DEPRECATED","PROPOSED","SUPERSEDED"],"type":"string"}},
   "definition/DeletionEntity": {"owners":["Domain and persistence"],"schema":{"additionalProperties":false,"type":"object"}},
   "definition/DeletionEntity/confirm": {"type":"string"},

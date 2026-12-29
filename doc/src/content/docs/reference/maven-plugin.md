@@ -286,6 +286,22 @@ mvn modux:deploy -Dmodux.env=prod
 
 See [Deploying](/manual/deploying/) for environments, URLs and DNS providers.
 
+## Goal: `adr`
+
+**Default phase:** none (run explicitly)
+
+Writes the [architecture decisions](/reference/patterns/#decisions-adrs-and-traceability) of the model as ADR files: one each,
+with its status, why, what it supersedes and what rests on it, and a `README.md` that lists them. The model is where they are
+written: do not edit these files.
+
+If a decision is deleted or renamed, its old file is removed. Files modux did not write stay as they are; if one has the name of
+a file to write, such as your own `README.md`, the goal fails and writes nothing.
+
+| Parameter | Property | Default | Description |
+|---|---|---|---|
+| `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
+| `output` | `modux.adr.output` | `${project.basedir}/docs/adr` | The folder the files go to |
+
 ## Goal: `af`
 
 **Default phase:** none (run explicitly)
