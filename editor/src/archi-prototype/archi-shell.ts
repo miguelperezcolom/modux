@@ -15,14 +15,14 @@ import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import './diagram-review.js';
 import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
-import { viewPage } from '../view-page/view-page.js';
+import { holders, viewPage } from '../view-page/view-page.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './deployment-panel.js';
 import './agent-review-panel.js';
 import './all-fields.js';
 import './walkthrough-panel.js';
 import './workflow-trace-panel.js';
-import { walkthrough } from './walkthrough.js';
+import { onDrawing, tours, useCaseWalk, walkthrough } from './walkthrough.js';
 import { fieldLabel, typeLabel } from './all-fields.js';
 import { analysisPanel, hlaPanel } from './requirements-panel.js';
 import { rawType } from './all-fields.js';
@@ -1357,6 +1357,7 @@ export class ArchiShell extends LitElement {
     const scene = this.displayScene, image = await viewImage(scene, this.displayedBends, {}, true);
     return image && viewPage(image, scene, {
       title, kindOf: (n) => catalogKindLabel(n.kind), lineOf: (e) => e.label || relLabel(e.kind), textOf: (id) => this.model?.descriptions?.[id],
+      tours: this.model && this.store ? tours(this.model, this.store, new Set(scene.nodes.map((n) => n.id))) : [],
     });
   }
   private get canvasEl() { return this.renderRoot.querySelector('modux-canvas') as ModuxCanvas | null; }
@@ -1460,6 +1461,21 @@ export class ArchiShell extends LitElement {
     };
     const edges = this.scene.edges.filter((e) => !nested(e));
     return edges.length === this.scene.edges.length ? this.scene : { ...this.scene, edges };
+  }
+
+  /** What the walk through a flow is at, while it is followed on the drawing. */
+  @state() private walked: string[] | null = null;
+  private readonly walkOn = (ids: string[] | null) => { if (JSON.stringify(ids) !== JSON.stringify(this.walked)) this.walked = ids; };
+  private get canvasScene(): Scene {
+    const scene = this.displayScene;
+    if (!this.walked) return scene;
+    const lit = new Set(onDrawing(this.walked, new Set(scene.nodes.map((n) => n.id)), new Map([...this.catalogById()].map(([id, e]) => [id, e.ownerId]))));
+    const holds = holders(scene.nodes), kept = new Set(lit);
+    for (const id of lit) for (let at = holds.get(id); at; at = holds.get(at)) kept.add(at);
+    return {
+      nodes: scene.nodes.map((n) => (kept.has(n.id) ? n : { ...n, dim: true })),
+      edges: scene.edges.map((e) => (lit.has(e.sourceId) && lit.has(e.targetId) ? e : { ...e, dim: true })),
+    };
   }
 
   private onCanvasSelected(e: Event) {
@@ -2442,6 +2458,13 @@ export class ArchiShell extends LitElement {
         <button @click=${add}>+</button></div>`;
   }
   /** A use case's contract and pipeline: what it takes, what it returns, what it does. */
+  /** One step alone needs no walk. */
+  private renderUseCaseWalk(id: string) {
+    const m = this.model!, uc = [...m.boundedContexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => u.id === id);
+    return (uc?.steps?.length ?? 0) > 1 ? html`<modux-walkthrough .story=${useCaseWalk(uc!, this.catalogById())} .light=${this.walkOn}
+      .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing;
+  }
+
   private renderUseCaseContract(id: string) {
     const m = this.model!;
     const uc = [...m.boundedContexts.flatMap((c) => c.useCases ?? []), ...(m.looseUseCases ?? [])].find((u) => u.id === id);
@@ -2675,13 +2698,13 @@ export class ArchiShell extends LitElement {
           <input type="number" min="1" max="65535" placeholder="8080" .value=${String(m.services?.find((x) => x.id === entry.id)?.port ?? '')}
             @change=${(e: Event) => this.cmd({ kind: 'set-service-port', id: entry.id, port: (e.target as HTMLInputElement).value })} />` : nothing}
         ${flow && this.store ? html`<modux-walkthrough .story=${walkthrough(flow, this.store)}
-          .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
+          .light=${this.walkOn} .openElement=${(target: string) => { this.hostShow(target); this.openTab('all'); }}></modux-walkthrough>` : nothing}
         ${entry.kind === 'workflow' && flow && this.store ? html`
           <modux-workflow-trace .flow=${flow} .store=${this.store}></modux-workflow-trace>` : nothing}
         ${specificProps(this.propsHost(), entry.kind, entry.id)}
         ${entry.kind === 'person' ? html`<label>${t('archi.actor.login')}</label>
           <label class="check"><input type="checkbox" data-anonymous .checked=${this.model?.actors?.find((a) => a.id === entry.id)?.anonymous === true} @change=${(e: Event) => this.cmd({ kind: 'set-element-field', type: 'roles', id: entry.id, path: ['anonymous'], value: (e.target as HTMLInputElement).checked ? true : undefined })} /> ${t('archi.actor.anonymous')}</label>` : nothing}
-        ${entry.kind === 'usecase' || entry.kind === 'policy' ? this.renderUseCaseContract(entry.id) : nothing}
+        ${entry.kind === 'usecase' || entry.kind === 'policy' ? html`${this.renderUseCaseContract(entry.id)}${this.renderUseCaseWalk(entry.id)}` : nothing}
       </div>`;
     }
     if (id?.startsWith('mapping:')) return html`<div class="form">${mappingPanel(this.propsHost(), id.slice(8))}</div>`;
@@ -2917,7 +2940,7 @@ export class ArchiShell extends LitElement {
           @dragging-ended=${() => (this.dropHint = null)}
           @placing=${this.onPlacing}
           @element-activated=${(e: Event) => { const d = (e as CustomEvent).detail; if (this.bound && this.canEnter(d.id)) void this.enter(d.id); }}
-          .scene=${this.displayScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
+          .scene=${this.canvasScene} .selectedId=${this.selectedId} .selectedIds=${this.selectedIds}
           .edgePoints=${this.displayedBends}
           .hideMinimap=${!floats}
           .fitInsets=${{ top: this.runnable ? 48 : 0, right: 48, bottom: 48 }}

@@ -4,6 +4,7 @@
  */
 import { language, t } from '../i18n/index.js';
 import type { Scene, SceneEdge, SceneNode } from '../scene.js';
+import type { Tour } from '../archi-prototype/walkthrough.js';
 import type { PageEdge, PageNode } from './viewer.js';
 import viewer from './viewer.js?raw';
 
@@ -13,6 +14,8 @@ export interface PageNames {
   lineOf: (edge: SceneEdge) => string;
   /** The description of an element, when it has one. */
   textOf: (id: string) => string | undefined;
+  /** The walks to follow on it. */
+  tours?: Tour[];
 }
 
 /** What holds each box: the smallest one around its centre, as the editor itself tells it. */
@@ -39,6 +42,7 @@ input{margin:12px 0}label{display:block;margin-top:12px}select{margin-top:4px}
 ul,ol{margin:0;padding:0;list-style:none}ol{padding-left:22px;list-style:decimal}li{padding:3px 0}
 button{font:inherit;color:inherit;cursor:pointer;padding:6px 10px;border:1px solid #c3ccd9;border-radius:6px;background:#fff}
 button[aria-pressed=true]{background:#1d4ed8;border-color:#1d4ed8;color:#fff}
+.steps{display:flex;gap:6px;margin:12px 0}button:disabled{opacity:.45;cursor:default}
 .link{border:0;background:none;padding:0;color:#1d4ed8;text-align:left}.link:hover{text-decoration:underline}
 .ways{display:flex;flex-direction:column;gap:6px;margin-top:12px}.ways button{text-align:left}
 main{position:relative;min-width:0;overflow:hidden}
@@ -62,9 +66,10 @@ export function viewPage(image: string, scene: Scene, names: PageNames, today = 
     all: t('archi.page.all'), near: t('archi.page.near'), before: t('archi.page.before'), after: t('archi.page.after'),
     to: t('archi.page.to'), lines: t('archi.page.lines'), 'route-after': t('archi.page.routeAfter'),
     'route-before': t('archi.page.routeBefore'), 'route-any': t('archi.page.routeAny'), 'route-none': t('archi.page.routeNone'),
+    walks: t('archi.page.walks'), elements: t('archi.page.elements'), step: t('archi.walk.progress', { n: '#', total: '##' }), previous: t('archi.walk.previous'), next: t('archi.walk.next'),
   };
   // a name can say anything, also what closes a script
-  const data = JSON.stringify({ texts, nodes, edges }).replace(/</g, '\\u003c');
+  const data = JSON.stringify({ texts, nodes, edges, tours: names.tours ?? [] }).replace(/</g, '\\u003c');
   const button = (id: string, sign: string, title: string) => `<button type="button" id="${id}" title="${escape(title)}" aria-label="${escape(title)}">${sign}</button>`;
   const search = escape(t('archi.page.search'));
   return `<!doctype html>

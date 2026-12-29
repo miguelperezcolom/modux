@@ -47,13 +47,17 @@ description. From there:
 - **The way to…**: the shortest way to another element. The page says when the arrows do not go that way, or when
   nothing in the view joins the two.
 
+- **Walk step by step**: the workflows, processes and use cases of the view, one step at a time, with what each step
+  touches lit on the drawing. **←** and **→** move too. A workflow that is not in the view is offered when it goes
+  through two or more of its elements; a use case, when it is in the view and has at least two steps.
+
 Three things to know:
 
 - It follows the lines **of this view**. An element or a relation that the view does not show is not in the page
   either. For everything a change can reach in the model, use the **Analysis** tab of the element.
 - An element counts with what is drawn inside it, and a line without an arrow is followed both ways.
 - It is a picture of that day, which the page tells. It does not follow the model: export it again when the view
-  changes. It carries the names and the descriptions of what the view shows, so look at them before sending it out.
+  changes. It carries the names and the descriptions of what the view shows, and the steps of its walks, so look at them before sending it out.
 
 Over SSH or in a container VS Code may have no browser to open; it tells you where the file is.
 

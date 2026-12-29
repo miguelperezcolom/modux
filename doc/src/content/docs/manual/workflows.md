@@ -41,8 +41,17 @@ without a linked handler appear beside the affected step. Choose **Edit steps in
 All fields** to open the owning process or workflow and complete its definition.
 Reviewing a walkthrough leaves the model and diagram unchanged.
 
+Press **On the drawing** to follow it on the canvas: what the current step touches stays
+lit and the rest fades. Something that is not in the view is shown by what holds it, such
+as the context of a use case. Press it again, or select another element, to light everything.
+
+A **use case** with two or more steps has the same walkthrough, and
+[a view exported as a web page](/manual/views-and-large-models/#show-a-view-to-somebody-without-modux)
+takes its walkthroughs with it.
+
 The walkthrough reads process steps in declaration order. It groups workflow steps
-by dependency depth and uses declaration order within each group. Independent tasks
+by dependency depth and uses declaration order within each group. A step that only a
+deadline leads to comes after the step that had it, and says so. Independent tasks
 can run in parallel. The walkthrough does not execute actions, choose branches,
 calculate timeouts or replace model validation.
 
