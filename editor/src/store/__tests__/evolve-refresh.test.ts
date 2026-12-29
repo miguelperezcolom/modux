@@ -74,6 +74,27 @@ describe('Evolve artifact refresh', () => {
     expect(evolveReview(store, { ...refresh, fillMissing: true }).commands).toEqual([]);
   });
 
+  it('does not silently fill empty text or extend the scope of an accepted design', () => {
+    const store = setup();
+    store.patch('requirements', 'once', { code: undefined, criterion: undefined });
+    store.patch('useCases', 'refund', { description: '' });
+    store.patch('hlas', 'h', { acceptance: 'Approved' });
+    const plan = evolveReview(store, { ...refresh, edit });
+    expect(plan.lines.join('\n')).toContain('Confirm scope of AF');
+    applyReview(store, plan);
+    expect(store.get('functionalAnalyses','af')?.useCaseIds).toEqual(['other']);
+    expect(store.get('useCases','refund')?.description).toBeUndefined();
+    applyReview(store, evolveReview(store, { ...refresh, fillMissing:true }));
+    expect(store.get('useCases','refund')?.description).toBe(edit.value);
+  });
+
+  it('keeps a compact criteria mirror in sync when a second requirement has no text', () => {
+    const store = setup();
+    store.put('requirements', { id: 'later', resolvedByIds: ['refund'] });
+    applyReview(store, evolveReview(store, { ...refresh, edit }));
+    expect(store.get('useCases','refund')?.description).toBe('RF1 ' + edit.value);
+  });
+
   it('preserves custom wording, linked external APIs and published design records', () => {
     const store = setup();
     store.patch('useCases','refund', { description: 'Custom', scenarios: [

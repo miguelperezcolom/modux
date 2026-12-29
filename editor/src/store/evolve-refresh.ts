@@ -59,12 +59,17 @@ export function refreshArtifacts(source: ModelStore, draft: Draft, target: strin
     const criteria = (store: ModelStore) => requirements.map(r => {
       const current = store.get('requirements', r.id)!;
       return [current.code, current.criterion].filter(Boolean).join(' ');
-    }).join('\n');
+    });
     if (requirements.some(r => [r.code, r.criterion].some(v => v !== undefined && typeof v !== 'string')))
       throw Error('Check criteria linked to ' + id);
-    const old = criteria(source), next = criteria(copy);
+    const before = criteria(source);
+    // A linked requirement with neither code nor criterion contributes no prose.
+    // Support both the legacy blank-line representation and its compact mirror.
+    const compact = (lines: string[]) => lines.filter(Boolean).join('\n');
+    const exact = !!uc.description && (uc.description === before.join('\n') || uc.description === compact(before));
+    const next = compact(criteria(copy));
     if (next === uc.description) continue;
-    if (next.trim() && (uc.description === old || (fillMissing && uc.description === undefined
+    if (next.trim() && (exact || (fillMissing && (uc.description === undefined || uc.description === '')
         && requirements.some(r => copy.get('requirements', r.id)?.criterion))))
       change('useCases', uc, ['description'], next);
     else if (requirements.length === 1 && uc.description && uc.description === requirement?.criterion)
@@ -81,6 +86,7 @@ export function refreshArtifacts(source: ModelStore, draft: Draft, target: strin
       if (scenario.id && refs(scenario, 'requirementIds').length === 1
           && typeof next === 'string' && scenario.text && scenario.text === requirement.criterion
           && !scenario.given && !scenario.when && !scenario.then && !scenario.result) {
+        if (next === scenario.text) continue;
         unique(scenario.id);
         change('useCases', uc, ['scenarios', scenario.id, 'text'], next);
       } else gap('Check scenario [' + uc.id + '/' + title(scenario) + '] against the criterion.');
@@ -94,6 +100,7 @@ export function refreshArtifacts(source: ModelStore, draft: Draft, target: strin
     const next = copy.get('useCases', id)!.description;
     if (operation.id && !api.publishedByExternalSystemId && !operation.targetQueryOperationId
         && previous && operation.description === previous && typeof next === 'string') {
+      if (next === operation.description) continue;
       unique(operation.id);
       change('apis', api, ['operations', operation.id, 'description'], next);
     } else if (operation.description !== next || !next)
@@ -106,7 +113,9 @@ export function refreshArtifacts(source: ModelStore, draft: Draft, target: strin
     const ids = refs(analysis, 'useCaseIds');
     const missing = [...cases].filter(id => !ids.includes(id));
     if (!missing.length) continue;
-    if (owners.length === 1 && !analysis.outOfScope)
+    const published = source.all('hlas').some(h => asList(h.analysisIds).includes(analysis.id)
+      && (h.acceptance || h.retirement || h.governance || h.baseline));
+    if (owners.length === 1 && !analysis.outOfScope && !published)
       change('functionalAnalyses', analysis, ['useCaseIds'], [...ids, ...missing]);
     else gap('Confirm scope of AF [' + analysis.id + '] for cases ' + missing.join(', '));
   }
