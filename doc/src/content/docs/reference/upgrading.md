@@ -6,6 +6,34 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.7
+
+Change the plugin version to `0.8.7` and regenerate over the code you already have. It writes no migration, and no column
+or stored value changes. **Look at the first two before you deploy:**
+
+- **Endpoints that did not exist answer now.** A use case that is the plain create, update or delete of an aggregate and
+  says `exposedAsRest` was in the catalogue and the OpenAPI document, and answered 404. It asks for the same roles as the
+  screens. With no `allowedRoles`, it is open to any signed-in caller, or to anyone in a system without login. If you do
+  not want it, take `exposedAsRest` off. The same goes for one that a workflow or another service calls.
+- **`modux:changes` finds more**, and may stop a build that passed: it compares the operations of the APIs you draw, each
+  API version with itself, and names more consumers (projections, aggregations, email notifications, copies of another
+  service's data). If your released catalogue was written by an earlier version, some fields show as added once.
+- **An element can be planned or deprecated** ([`state`](/manual/element-state/)): what is planned is drawn and not
+  generated; what is deprecated is generated, marked, and whoever uses it is told. A contract can say the day it goes
+  (`sunsetDate`): its answers carry the `Sunset` header, and removing it that day breaks nobody.
+- **A decision can be checked** ([`rules`](/reference/patterns/#decisions-that-are-checked)): who may not call or depend on whom. An accepted
+  decision the model does not keep is an error of `modux:validate`. No decision is checked until you write its rules.
+- **New documents**: `docs/architecture.md`, written when generating, draws the containers and each Kubernetes
+  environment; `modux:arc42` writes the architecture document of the system, `modux:adr` the decisions, and `modux:af`
+  adds an impact map. `docs/changes.md` starts with a picture of what changes and who it breaks.
+- **`modux:evolve`** regenerates, refreshes the documents and runs the checks a change needs, by its risk:
+  [the Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify).
+- **`modux:import-database`** keeps the comments of the columns, and a column called like a word of Java gets an
+  underscore (`class_`).
+- **The editor** walks a workflow or a use case step by step, exports a view as a web page that needs no modux, and runs
+  Evolve. It is in VS Code too: the extension is a file of the
+  [release on GitHub](https://github.com/miguelperezcolom/modux/releases), not yet in the Marketplace.
+
 ## 0.8.6
 
 Change the plugin version to `0.8.6` and regenerate over the code you already have. It writes no migration, and no

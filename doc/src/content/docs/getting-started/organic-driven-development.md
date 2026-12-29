@@ -51,7 +51,7 @@ Read **Refresh** lines for exact changes and **Review** lines for unresolved que
 
 ### Run the checks
 
-Use a trusted Maven module with a plugin build that includes [the evolve goal](/reference/maven-plugin/#evolve). Both IDE extensions and the Maven plugin need the new functionality. The published 0.8.6 Maven artifact predates this goal. If you have a source build, install the generator and plugin from the same revision and select that build in the module POM.
+Use a trusted Maven module with version 0.8.7 or later of the plugin, which has [the evolve goal](/reference/maven-plugin/#evolve). The IDE extension needs that version too. If you have a source build, install the generator and plugin from the same revision and select that build in the module POM.
 
 1. In **Preview**, inspect **Verification level**. The editor uses the higher risk of the original and proposed models. Linked scenarios raise the minimum to COORDINATED and a proposed decision raises it to CRITICAL. You can increase the level when external consumers, data handling or other edits require more checks.
 2. Choose **Apply, save and verify**. If the preview has no changes, choose **Save and verify**. This saves the current editor batch and starts Maven for the module. Save any other unsaved documents in the module first. With an older host, save your work and use the displayed command in a trusted checkout.

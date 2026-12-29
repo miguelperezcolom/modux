@@ -11703,6 +11703,8 @@ public class GenerateCodeUseCase {
             var projection = repository.findById(id, ProjectionEntity.class).filter(p -> inScope(p.id())).orElse(null);
             // one that polls a table or an API has no use for its handlers
             if (projection == null || projection.handlers() == null || pollSourceOf(projection) != null) continue;
+            // how the state of an aggregate gets to its copies is nobody's contract: the dependency on the aggregate says it
+            if (!blank(projection.sourceAggregateId())) continue;
             for (var handler : projection.handlers()) {
                 if (handler.domainEventId() == null) continue;
                 repository.findById(handler.domainEventId(), DomainEventEntity.class).ifPresent(e -> out.add(

@@ -14,7 +14,7 @@ IntelliJ plugin creates) — and carries the generator inside, so any template a
 ```xml
 <groupId>io.mateu.modux</groupId>
 <artifactId>modux-maven-plugin</artifactId>
-<version>0.8.6</version>
+<version>0.8.7</version>
 ```
 
 ## Goal: `init`
@@ -132,7 +132,7 @@ mvn modux:generate    # check it again, then generate
 
 ## Evolve
 
-`modux:evolve` runs the [Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify) on the saved model of one trusted Maven module. Use a plugin build containing this goal. The 0.8.6 release predates it. The CLI starts from the saved model and never silently edits a requirement to match the code.
+`modux:evolve` runs the [Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify) on the saved model of one trusted Maven module. It comes with 0.8.7. The CLI starts from the saved model and never silently edits a requirement to match the code.
 
 ```sh
 mvn -N modux:evolve -Dmodux.evolve.level=LOCAL
