@@ -33,6 +33,105 @@ response models. Keep services that need generated aggregates, database migratio
 outbox infrastructure, messaging, projections, workflows or UI shells on a backend
 that supports those capabilities. The examples below use YAML files and the Maven plugin.
 
+## Run portable checks from Evolve
+
+Use an editor and Maven plugin built with portable Evolve support. The 0.8.6 release
+predates these checks. A project may contain several portable services using different
+profiles. Keep Spring Boot in a separate project for this workflow. Mixed generation
+only supports source output and cannot supply a full Evolve run.
+
+### Specify an independent answer
+
+Give each POST operation a scenario. In the use case, set the input values
+in **when** and the expected response in **result**. Include every field by name.
+Use strings for the model values. The verifier sends typed JSON based on the input
+model and interprets the expected values using the output model.
+
+For example, add this list under the FormatItem use case in the portable sample.
+
+```yaml
+scenarios:
+  - id: empty-stock
+    name: Keep zero and false
+    when: {label: "Café", count: "0", active: "false"}
+    result: {title: "Item: Café!", total: "0", enabled: "false"}
+```
+
+Include a second scenario under Greet and implement its hook in the active custom
+directory. For input `{name: "Ada"}`, require `{message: "Hello Ada"}`. Leaving the
+scaffold untouched makes that scenario fail with HTTP 501. A hook returning HTTP
+200 with the wrong greeting also fails. Choose the expected results from the
+business rule independently of the mapping or implementation.
+
+Use synthetic data. Integers must be canonical signed 32-bit values and booleans
+must be `true` or `false`. A description can accompany a complete example.
+Text alone, given/then facts and context BDD block advanced verification.
+
+### Verify Modux Access locally
+
+For protected FastAPI and Fastify operations, keep the generated authorization
+guard enabled. An operation with `allowedScopes: ["modux-access:sales:orders.cancel:store"]`
+needs a concrete scenario value such as `store:palma` in the input field named
+`store`. A global rule names `*` in the rule itself. Never put a wildcard in the
+request field.
+
+Each temporary service gets a fresh test identity, public key and permission catalog.
+The signing key stays in the Maven process. For each protected example Evolve
+requires HTTP 401 without a token, 403 with a valid identity lacking the applicable
+grant, then 200 and the exact expected answer with the appropriate permission.
+For one denial the permission applies only in another scope. For the other,
+the scope matches but only a different permission is granted. A scoped permission alone
+must also fail when the operation requires a global grant.
+These checks exercise local enforcement. They do not test a live issuer, deployed
+gateway, production key rotation or the actual permission assignments of a user.
+
+### Run and interpret the checks
+
+From the editor, choose **Evolve**, preview the impact and select **Apply, save and
+verify**. From the trusted Maven module, use one of these commands.
+
+```sh
+mvn -N modux:evolve -Dmodux.evolve.level=LOCAL
+mvn -N modux:evolve -Dmodux.evolve.level=COORDINATED
+mvn -N modux:evolve -Dmodux.evolve.level=CRITICAL
+```
+
+1. **LOCAL** refreshes source, OpenAPI and the release catalog without starting a service.
+2. **COORDINATED** also compares the [released catalog](/manual/change-management/),
+   builds each service in a fresh directory, starts it on a temporary loopback
+   port and runs its scenarios. Every route needs a complete example because
+   these services have no separate generated Spring test suite. Each successful
+   response must be HTTP 200 with exactly the expected JSON fields, types and values.
+3. **CRITICAL** also sends an empty object to each route and requires HTTP 400.
+   Every use case needs coverage and accepted breaking changes need rollout records.
+
+Check the exit code and the **tests** and **changes** steps in the new
+`target/modux-evolve.json`. A passing test run can coexist with a blocked release
+comparison. For example, changing a route in the model also moves the scenario
+request to the new route. Existing clients still depend on the released path.
+Review the change with the consumer before accepting it. A run never publishes
+a baseline or deploys the service.
+
+### Prepare the build environment
+
+Use macOS or Linux with JDK 21 and Maven for the goal, plus the service's own toolchain on the IDE
+or terminal PATH. Quarkus and Micronaut use Maven, ASP.NET Core requires .NET 10,
+Axum uses Cargo, Fastify needs Node and npm, and FastAPI requires Python with
+venv and pip. Set `PORTABLE_PYTHON` to an absolute interpreter path if needed.
+Keep virtual environments with symbolic links outside the generated tree.
+Child processes start with a limited environment. They do not inherit Maven CLI
+arguments, proxy variables or credentials from the launching shell. Configure
+mirrors in the tool's own settings. For offline Maven runs, prepare dependencies in advance. For Python, point
+`PIP_FIND_LINKS` at an absolute local wheel directory.
+
+Evolve stages generated build files, the active custom tree and supported lock
+files. Keep helpers in that tree. It runs build tools and developer code under
+your account. A temporary directory is not a sandbox. Use a disposable environment
+without production access and avoid concurrent edits. The verifier does not
+reuse earlier binaries or execute pending AI proposals. Portable evidence belongs
+to this Evolve run. The standalone `modux:test-report` goal still reads Spring
+test results only.
+
 ## Check implementation readiness
 
 Run **Check** before generation. For each portable service, `portable-capabilities`

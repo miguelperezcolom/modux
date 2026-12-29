@@ -60,12 +60,12 @@ final class PortableScenarios {
             for (var id : context.useCaseIds()) {
                 if (!keep.contains(id)) continue;
                 var operation = find(operations, id);
-                require(validId(id) && operation.exposedAsRest() && operation.publicAccess()
-                                && empty(operation.allowedScopes()) && empty(operation.allowedRoles()) && !operation.policy()
+                require(validId(id) && operation.exposedAsRest()
+                                && empty(operation.allowedRoles()) && !operation.policy()
                                 && (operation.permissionId() == null || operation.permissionId().isBlank())
                                 && (operation.restHttpMethod() == null || operation.restHttpMethod().isBlank()
                                     || "POST".equalsIgnoreCase(operation.restHttpMethod())),
-                        "Portable scenarios require public POST operations");
+                        "Portable scenarios require supported POST operations");
                 var route = GenerateCodeUseCase.restPathOf(operation);
                 require(ROUTE.matcher(route).matches() && routes.add(route), "Invalid or duplicate portable route");
                 require(!empty(operation.scenarios()), "Each portable operation needs a scenario with when and result");
@@ -79,12 +79,32 @@ final class PortableScenarios {
                             "Cannot verify given or then facts over portable HTTP");
                     var input = payload(request, scenario.when(), true);
                     var output = payload(answer, scenario.result(), false);
-                    checks.add(new Check(key, route, input, output));
+                    var grant = grant(service.targetProfile(), operation.publicAccess(), operation.allowedScopes(), input);
+                    checks.add(new Check(key, route, input, output, grant));
                 }
             }
         }
         require(!checks.isEmpty(), "No portable scenarios to run");
         return List.copyOf(checks);
+    }
+
+    /** The model chooses the scope field. Its value must be a concrete scope, never a global grant. */
+    private static PortableTestIdentity.Grant grant(String profile, boolean publicAccess, List<String> scopes,
+                                                    Map<String, Object> input) {
+        if (publicAccess) {
+            require(empty(scopes), "Public operations cannot declare a scope");
+            return null;
+        }
+        require(("python-fastapi".equals(profile) || "typescript-fastify".equals(profile))
+                && !empty(scopes) && scopes.size() == 1 && scopes.getFirst() != null,
+                "Expected one supported Modux Access rule");
+        var parts = scopes.getFirst().split(":", -1);
+        require(parts.length == 4 && parts[0].equals("modux-access"), "Unsupported scope rule");
+        if (parts[3].equals("*")) return new PortableTestIdentity.Grant(parts[1], parts[2], "*");
+        var scope = input.get(parts[3]);
+        require(scope instanceof String value && value.matches("[a-z][a-z0-9_-]*:[a-z0-9_-]+"),
+                "Provide a concrete scope in the scenario input");
+        return new PortableTestIdentity.Grant(parts[1], parts[2], (String) scope);
     }
 
     private static boolean empty(List<?> list) {
@@ -151,11 +171,19 @@ final class PortableScenarios {
         private Failure(String message) { super(message); }
     }
 
-    record Check(String key, String route, Map<String, Object> input, Map<String, Object> expected) {
+    record Check(String key, String route, Map<String, Object> input, Map<String, Object> expected,
+                 PortableTestIdentity.Grant grant) {
         @Override public String toString() { return "Portable HTTP check"; }
 
-        void run(URI baseUri) throws Failure, InterruptedException {
-            var response = post(baseUri, input, 200);
+        void run(URI baseUri, PortableTestIdentity identity) throws Exception {
+            String token = null;
+            if (grant != null) {
+                post(baseUri, input, 401, null);
+                post(baseUri, input, 403, identity.denied(grant));
+                post(baseUri, input, 403, identity.missingPermission(grant));
+                token = identity.allowed(grant);
+            }
+            var response = post(baseUri, input, 200, token);
             try {
                 var text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(response));
                 if (JSON.valueToTree(expected).equals(JSON.readTree(text.toString()))) return;
@@ -166,11 +194,11 @@ final class PortableScenarios {
         }
 
         /** Every portable input has at least one required field. */
-        void rejectInvalid(URI baseUri) throws Failure, InterruptedException {
-            post(baseUri, Map.of(), 400);
+        void rejectInvalid(URI baseUri, PortableTestIdentity identity) throws Exception {
+            post(baseUri, Map.of(), 400, grant == null ? null : identity.allowed(grant));
         }
 
-        private byte[] post(URI baseUri, Map<String, Object> body, int status) throws Failure, InterruptedException {
+        private byte[] post(URI baseUri, Map<String, Object> body, int status, String token) throws Failure, InterruptedException {
             if (baseUri.getPort() <= 0 || baseUri.getPort() > 65535
                     || !baseUri.toString().matches("http://127\\.0\\.0\\.1:[0-9]+/?")
                     || !ROUTE.matcher(route).matches()) throw new Failure("Invalid local scenario destination");
@@ -178,7 +206,9 @@ final class PortableScenarios {
                     .followRedirects(HttpClient.Redirect.NEVER).version(HttpClient.Version.HTTP_1_1)
                     .connectTimeout(Duration.ofSeconds(3)).build();
             try {
-                var request = HttpRequest.newBuilder(baseUri.resolve(route)).header("Content-Type", "application/json")
+                var builder = HttpRequest.newBuilder(baseUri.resolve(route)).header("Content-Type", "application/json");
+                if (token != null) builder.header("Authorization", "Bearer " + token);
+                var request = builder
                         .POST(HttpRequest.BodyPublishers.ofByteArray(JSON.writeValueAsBytes(body))).build();
                 var bytes = new ByteArrayOutputStream();
                 var pending = client.sendAsync(request, HttpResponse.BodyHandlers.ofByteArrayConsumer(chunk ->
