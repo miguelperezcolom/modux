@@ -506,6 +506,23 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
+  /** Run only against the reviewed snapshot. A failed save must not start a build of old files. */
+  private async verifyEvolution({ level, revision, launched }: { level: string; revision: string; launched: () => void }) {
+    this.error = null;
+    try {
+      const bridge = hostBridge();
+      if (!bridge || !['LOCAL', 'COORDINATED', 'CRITICAL'].includes(level)) throw Error('Verification unavailable.');
+      await this.chain;
+      if (this.externalChange || revision !== JSON.stringify(this.store.toData()))
+        throw Error('Catalog changed. Review it again before verification.');
+      await this.save(true);
+      if (this.dirty || this.externalChange || this.fs?.pending() || revision !== JSON.stringify(this.store.toData()))
+        throw Error(this.error || 'Catalog not saved. Verification stopped.');
+      await bridge({ op: 'evolve', level });
+      launched();
+    } catch (e) { this.error = message(e); }
+  }
+
   /** What is wrong in the model: `modux:validate`'s work, in the Run window. It answers in `__moduxFindings`. */
   private async askCheck(): Promise<void> {
     const bridge = hostBridge();
@@ -643,7 +660,8 @@ export class ModuxArchiIde extends LitElement {
           }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
         </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
-      <modux-evolve @check-requested=${() => this.askCheck()} .store=${this.store} .commit=${this.commitReview}></modux-evolve>
+      <modux-evolve @verify-requested=${(e: CustomEvent) => this.verifyEvolution(e.detail)}
+        @check-requested=${() => this.askCheck()} .store=${this.store} .commit=${this.commitReview}></modux-evolve>
       <modux-design-review .store=${this.store} .commit=${this.commitReview}></modux-design-review>
       <archi-shell
         @evolve-requested=${(e: CustomEvent<string>) => this.renderRoot.querySelector<Evolve>('modux-evolve')?.open(e.detail)}

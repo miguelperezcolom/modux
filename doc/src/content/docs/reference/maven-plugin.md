@@ -130,6 +130,38 @@ mvn modux:validate    # check the model
 mvn modux:generate    # check it again, then generate
 ```
 
+## Evolve
+
+`modux:evolve` runs the [Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify) on the saved model of one trusted Maven module. Use a plugin build containing this goal. The 0.8.6 release predates it. The CLI starts from the saved model and never silently edits a requirement to match the code.
+
+```sh
+mvn -N modux:evolve -Dmodux.evolve.level=LOCAL
+mvn -N modux:evolve -Dmodux.evolve.level=COORDINATED
+mvn -N modux:evolve -Dmodux.evolve.level=CRITICAL
+```
+
+Keep the generated output directory separate from the catalog, docs and build directory, including on case-insensitive disks. Keep symlinked environments such as Python virtual environments outside generated output.
+
+Choose one command. With no level the goal uses **CRITICAL**. The CLI accepts an explicit tier, so a release pipeline should set the required tier itself. A local run is insufficient evidence for a critical change.
+
+| Level | Automated work |
+| --- | --- |
+| LOCAL | Validate the model and custom steps. Regenerate the project, schema and applicable technical artifacts, check portable proposal provenance, refresh available change information and render AF, system and individual HLA, ADR and arc42 documents. No fresh service test run. |
+| COORDINATED | Also compare with the released catalog, check gRPC compatibility where applicable and run clean Maven tests in generated Spring services. Enforce strict test results. |
+| CRITICAL | Also require complete rollout records for breaking changes and scenario coverage for every use case. |
+
+The goal accepts `modux.modelPath`, `modux.outputPath`, `modux.packageName` and `modux.grpc.baseline`. Use separate model and output directories inside the module. Do not run in parallel with another writer. Run only on trusted projects because generated service tests execute project code.
+
+For higher tiers retain the reviewed release baseline described in [Change Management](/manual/change-management/). If the baseline is missing, restore the released catalog. Never take a snapshot of a proposed change to make a review pass. For gRPC, supply a directory of released protobuf files, including when removing the final operation. Portable profiles need their own runtime checks. They block the higher tiers instead of receiving a Spring test result.
+
+Read the process exit code and the fresh `target/modux-evolve.json` together. A required failure or blocker exits nonzero. A missing, old or RUNNING report is incomplete. A SKIPPED step carries no proof. PASSED covers the automated gates of this run only. It cannot certify external systems, manual approvals, data recovery or a deployment.
+
+Generation uses the standard ownership rules for [custom extensions](/manual/generating-code/#generated-code-vs-your-code-two-zones). It does not invoke an AI agent. The report is replaced as the build advances. Output generation itself is not transactional. Inspect the diff after failures and rerun from a consistent checkout. The default destinations include the project output tree, `HLA.generated.md`, `docs/af/`, `docs/hla/`, `docs/adr/` and `docs/arc42/`.
+
+### Reproduce a positive and a negative result
+
+From the repository with JDK 21, Chrome and the matching Maven plugin installed locally, run `npm ci` and `node check-evolution.mjs` in `editor/`. Set `MODUX_TEST_VERSION` when testing a separate snapshot build. The exercise creates a temporary copy of the visual greetings sample. It uses the graphical editor in Chrome, substitutes the native launch boundary, and runs real Maven generation and service tests. The last two builds intentionally reject a moved endpoint without acceptance and a wrong service answer. The script checks the new evidence after each run and removes the temporary project.
+
 ## Goal: `ai-complete`
 
 **Default phase:** none (run explicitly, after `generate`)
