@@ -123,7 +123,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   - [x] «Sustituye a» (`supersedesDecisionIds`) y exportación a `docs/adr/` (`modux:adr`).
   - [x] **Decisión caducada:** `modux:validate` avisa (`stale-decision`) si un elemento se apoya en una decisión
     sustituida o retirada. Que esté sustituida se deduce de la que la sustituye; no se escribe dos veces.
-  - [ ] ◆ **Decisión que se comprueba:** una ADR como «Facturación no llama directamente a Reservas»
+  - [ ] ◆ **Decisión que se comprueba** ([nota](checked-decisions.md), por aprobar): una ADR como «Facturación no llama directamente a Reservas»
     lleva una regla que `modux:validate` hace cumplir. Pocas reglas, de un catálogo cerrado; no un
     lenguaje nuevo.
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.
