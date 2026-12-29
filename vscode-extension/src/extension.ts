@@ -13,6 +13,8 @@ import { Session, type Environment, type Ide, type RunRequest } from './session.
 
 const VIEW = 'modux.view';
 const tr = (english: string, spanish: string) => (vscode.env.language.startsWith('es') ? spanish : english);
+const trustedRoot = (catalog: string) => vscode.workspace.isTrusted
+  ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(catalog))?.uri.fsPath : undefined;
 const said = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
 /** A view open in the editor. The page has the unsaved work; this knows whether there is any. */
@@ -85,6 +87,11 @@ class Modux implements vscode.CustomEditorProvider<View> {
       openCode: (element) => void this.openCode(element),
       openPage: (file) => void this.openPage(file),
       run: (catalog, request) => { const dir = this.projectDir(catalog); void this.run(dir, request); },
+      trustedRoot,
+      evolve: (catalog, risk) => {
+        const dir = this.projectDir(catalog);
+        void this.evolve(catalog, dir, risk).catch((e) => vscode.window.showErrorMessage(`Modux: ${said(e)}`));
+      },
       check: (catalog) => { const dir = this.projectDir(catalog); void this.check(catalog, dir).then((report) => view.call('__moduxFindings', report ?? null)); },
       changes: (catalog, request) => {
         const dir = this.projectDir(catalog), command = maven.changes(dir, request.release);
@@ -248,16 +255,18 @@ class Modux implements vscode.CustomEditorProvider<View> {
 
   /** Runs it in a terminal; whether it ended well. */
   private async execute(name: string, project: string, { dir, command, args }: maven.Command): Promise<boolean> {
+    if (this.running.has(project)) return false; // another task may have started while choosing a target
     const strong = (value: string) => ({ value, quoting: vscode.ShellQuoting.Strong });
     const folder = vscode.workspace.getWorkspaceFolder(vscode.Uri.file(dir));
-    const task = new vscode.Task({ type: 'shell', modux: name }, folder ?? vscode.TaskScope.Workspace, name, 'Modux', new vscode.ShellExecution(strong(command), args.map(strong), { cwd: dir }), []);
+    const invocation = randomBytes(12).toString('hex');
+    const task = new vscode.Task({ type: 'shell', modux: name, invocation }, folder ?? vscode.TaskScope.Workspace, name, 'Modux', new vscode.ShellExecution(strong(command), args.map(strong), { cwd: dir }), []);
     task.presentationOptions = { reveal: vscode.TaskRevealKind.Always, panel: vscode.TaskPanelKind.Dedicated, clear: true };
     this.running.add(project);
     const done: vscode.Disposable[] = [];
     try {
       return await new Promise<boolean>((resolve, reject) => {
         let mine: vscode.TaskExecution | undefined;
-        const ours = (e: vscode.TaskExecution) => e === mine || e.task === task || e.task.definition.modux === name && e.task.name === name && !mine;
+        const ours = (e: vscode.TaskExecution) => e === mine || e.task === task || e.task.definition.invocation === invocation && !mine;
         done.push(vscode.tasks.onDidEndTaskProcess((e) => { if (ours(e.execution)) resolve(e.exitCode === 0); }));
         // one that is stopped, or never starts, has no exit code
         done.push(vscode.tasks.onDidEndTask((e) => { if (ours(e.execution)) setTimeout(() => resolve(false), 500); }));
@@ -276,8 +285,24 @@ class Modux implements vscode.CustomEditorProvider<View> {
     void vscode.window.showErrorMessage(tr('Modux: it failed. The reason is in the terminal.', 'Modux: ha fallado. El motivo está en la terminal.'));
   }
 
+  /** The editor already saved its batch. Only the automated checks are reported here. */
+  private async evolve(catalog: string, dir: string, risk: maven.Level): Promise<void> {
+    const passed = await this.execute(`Modux: Evolve (${risk})`, dir, maven.evolve(catalog, risk));
+    if (passed) {
+      void vscode.window.showInformationMessage(tr('Automated checks passed. See target/modux-evolve.json.',
+        'Comprobaciones automáticas superadas. Consulta target/modux-evolve.json.'));
+    } else {
+      void vscode.window.showErrorMessage(tr('Evolve stopped. See the terminal and check the Maven plugin supports modux:evolve.',
+        'Evolve se detuvo. Consulta la terminal y comprueba que el plugin de Maven admite modux:evolve.'));
+    }
+  }
+
   private async check(catalog: string, dir: string): Promise<Report | undefined> {
     await vscode.workspace.saveAll(false);
+    if (this.running.has(dir)) {
+      void vscode.window.showWarningMessage(tr('Modux is still running. See the terminal.', 'Modux sigue en marcha. Consulta la terminal.'));
+      return undefined;
+    }
     const file = path.join(dir, maven.FINDINGS);
     fs.rmSync(file, { force: true }); // the one of another time would pass for this one's
     const well = await this.execute(tr('Modux: check', 'Modux: comprobar'), dir, maven.check(dir));

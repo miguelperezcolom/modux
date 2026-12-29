@@ -107,12 +107,55 @@ final class ModuxRunner {
         }, project.getDisposed());
     }
 
+    /** The editor already saved its batch. Only the automated checks are reported here. */
+    static void evolve(Project project, @Nullable VirtualFile catalog, Evolution.Level level) {
+        if (catalog == null || !Evolution.available(project, catalog))
+            throw new IllegalStateException(evolveUnavailable());
+        var model = catalog.toNioPath();
+        ApplicationManager.getApplication().invokeLater(() -> runEvolution(project, catalog, model, level), project.getDisposed());
+    }
+
+    private static String evolveUnavailable() {
+        return tr("Evolve needs a model and pom.xml in a trusted project.",
+                "Evolve necesita un modelo y un pom.xml en un proyecto de confianza.");
+    }
+
+    /** Recheck the location and trust immediately before launch, including Run window reruns. */
+    private static void runEvolution(Project project, VirtualFile catalog, Path model, Evolution.Level level) {
+        if (!Evolution.available(project, catalog) || !model.equals(catalog.toNioPath())) {
+            tell(project, evolveUnavailable(), NotificationType.ERROR, Set.of());
+            return;
+        }
+        runWithOutput(project, "Modux: Evolve (" + level + ")", evolveCommand(model, level),
+                () -> runEvolution(project, catalog, model, level), (exit, output) -> {
+            if (exit == 0) {
+                tell(project, tr("Automated checks passed. See target/modux-evolve.json.",
+                        "Comprobaciones automáticas superadas. Consulta target/modux-evolve.json."),
+                        NotificationType.INFORMATION, Set.of());
+            } else {
+                tell(project, tr("Evolve stopped (exit " + exit + "). See Run and check the Maven plugin supports modux:evolve.",
+                        "Evolve se detuvo (código " + exit + "). Consulta Run y comprueba que el plugin de Maven admite modux:evolve."),
+                        NotificationType.ERROR, Set.of());
+            }
+        }, () -> {});
+    }
+
+    static GeneralCommandLine evolveCommand(Path catalog, Evolution.Level level) {
+        var dir = catalog.getParent();
+        return commandLine(dir, maven(dir), "-B", "-N", "modux:evolve", "-Dmodux.evolve.level=" + level.name(),
+                "-Dmodux.modelPath=" + Evolution.modelName(catalog));
+    }
+
     /** What {@code modux:validate} finds in the model; {@code done} gets its report, or null when it could not run. */
     static void check(Project project, @Nullable VirtualFile catalog, java.util.function.Consumer<String> done) {
         var dir = projectDir(catalog);
         var report = dir.resolve(FINDINGS);
         ApplicationManager.getApplication().invokeLater(() -> {
             FileDocumentManager.getInstance().saveAllDocuments();
+            if (busy(project)) {
+                done.accept(null);
+                return;
+            }
             try {
                 Files.deleteIfExists(report); // the one of another time would pass for this one's
             } catch (java.io.IOException e) {
@@ -297,8 +340,22 @@ final class ModuxRunner {
         }, onFailure);
     }
 
+    private static boolean busy(Project project) {
+        var running = project.getUserData(RUNNING);
+        if (running == null || running.isProcessTerminated()) return false;
+        tell(project, tr("Modux is still running. See the Run window.",
+                "Modux sigue en marcha. Consulta la ventana Run."), NotificationType.WARNING, Set.of());
+        return true;
+    }
+
     private static void runWithOutput(Project project, String title, GeneralCommandLine command, Runnable again,
                                       java.util.function.BiConsumer<Integer, String> completed, Runnable onFailure) {
+        // The generator and its reports share the project output tree. Check here as well
+        // as in the target picker, since an IDE rerun bypasses the picker.
+        if (busy(project)) {
+            onFailure.run();
+            return;
+        }
         OSProcessHandler process;
         try {
             process = new ColoredProcessHandler(command);

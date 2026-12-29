@@ -14,9 +14,10 @@ beforeEach(() => { dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), '
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const model = () => createModel(dir, { name: 'Tool library', packageName: 'com.acme.tools', maven: true, format: false, version: '1.2.3' });
-function session(view: string) {
+function session(view: string, trustedRoot: () => string | undefined = () => dir) {
   const told: unknown[][] = [], tell = (name: string) => (...args: unknown[]) => { told.push([name, ...args]); };
-  const ide = Object.fromEntries(['modified', 'openView', 'openCode', 'openPage', 'run', 'check', 'changes'].map((name) => [name, tell(name)])) as unknown as Ide;
+  const ide = Object.fromEntries(['modified', 'openView', 'openCode', 'openPage', 'run', 'evolve', 'check', 'changes'].map((name) => [name, tell(name)])) as unknown as Ide;
+  ide.trustedRoot = trustedRoot;
   return { session: new Session(view, ide), told };
 }
 
@@ -80,6 +81,54 @@ test('the page reads and writes the model, and nothing outside it', () => {
   assert.deepEqual(told.at(-1), ['openView', at('views/two.modux-view.yaml')]);
   assert.equal((s.handle({ op: 'listViews' }) as unknown[]).length, 2);
   assert.throws(() => s.handle({ op: 'nothing' }), /unknown op/);
+});
+
+test('Evolve checks trust at launch even without the capability query', () => {
+  model();
+  let workspace: string | undefined;
+  const { session: s, told } = session(createView(dir, 'One'), () => workspace);
+  const ask = { op: 'evolve', level: 'COORDINATED' };
+  assert.throws(() => s.handle(ask), /trusted/);
+  assert.equal(s.handle({ op: 'canEvolve' }), false);
+  workspace = dir;
+  assert.equal(s.handle({ op: 'canEvolve' }), true);
+  workspace = at('.modux');
+  assert.throws(() => s.handle(ask), /trusted/);
+  workspace = dir;
+  for (const level of [undefined, null, false, 1, [], ['LOCAL'], 'critical', 'LOCAL extra'])
+    assert.throws(() => s.handle({ ...ask, level }), /level/);
+  assert.throws(() => s.handle({ ...ask, root: 'other' }), /level/);
+  assert.deepEqual(told, []);
+  assert.equal(s.handle(ask), null);
+  assert.deepEqual(told, [['evolve', at('.modux'), 'COORDINATED']]);
+  fs.unlinkSync(at('pom.xml'));
+  assert.equal(s.handle({ op: 'canEvolve' }), false);
+  assert.throws(() => s.handle(ask), /trusted/);
+});
+
+test('Evolve uses the selected module, risk and catalog without deploying', () => {
+  for (const catalog of ['.modux', 'modux']) {
+    for (const risk of ['LOCAL', 'COORDINATED', 'CRITICAL'] as const) {
+      assert.deepEqual(maven.evolve(at(catalog), risk), {
+        command: 'mvn', dir, args: ['-B', '-N', 'modux:evolve', `-Dmodux.evolve.level=${risk}`, `-Dmodux.modelPath=${catalog}`],
+      });
+    }
+  }
+  assert.throws(() => maven.evolve(at('other'), 'LOCAL'), /model/);
+  const wrapper = write(process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw');
+  assert.equal(maven.evolve(at('modux'), 'CRITICAL').command, wrapper);
+});
+
+test('Evolve checks the resolved module and POM', { skip: process.platform === 'win32' }, () => {
+  const workspace = at('shop'), catalog = at('shop/.modux');
+  write('shop/.modux/projects/p.yaml');
+  fs.symlinkSync(write('other/pom.xml'), at('shop/pom.xml'));
+  assert.equal(maven.canEvolve(catalog, workspace), false);
+  fs.unlinkSync(at('shop/pom.xml'));
+  write('shop/pom.xml');
+  assert.equal(maven.canEvolve(catalog, workspace), true);
+  fs.symlinkSync(write('other/mvnw'), at('shop/mvnw'));
+  assert.equal(maven.canEvolve(catalog, workspace), false);
 });
 
 test('what to show waits for the page', () => {

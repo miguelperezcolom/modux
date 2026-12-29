@@ -39,6 +39,51 @@ public class ModuxRunnerTest extends BasePlatformTestCase {
                 command.getParametersList().getList());
     }
 
+    public void testEvolveUsesOnlyTheSelectedCatalogAndKnownRiskLevels() throws Exception {
+        var dir = Files.createTempDirectory("modux");
+        try {
+            for (var model : List.of("modux", ".modux")) {
+                for (var level : List.of("LOCAL", "COORDINATED", "CRITICAL")) {
+                    var risk = Evolution.level(request("{\"op\":\"evolve\",\"level\":\"" + level + "\"}"));
+                    var command = ModuxRunner.evolveCommand(dir.resolve(model), risk);
+                    assertEquals(dir.toFile(), command.getWorkDirectory());
+                    assertEquals(List.of("-B", "-N", "modux:evolve", "-Dmodux.evolve.level=" + level,
+                            "-Dmodux.modelPath=" + model), command.getParametersList().getList());
+                }
+            }
+            assertThrows(IllegalArgumentException.class, () -> ModuxRunner.evolveCommand(dir.resolve("other"), Evolution.Level.LOCAL));
+        } finally {
+            Files.delete(dir);
+        }
+    }
+
+    public void testEvolveRejectsIncompleteOrExtendedRequestsAndViewsWithoutACatalog() {
+        for (var value : List.of("null", "false", "0", "\"local\"", "[\"LOCAL\"]", "{}", "\"LOCAL extra\"")) {
+            assertThrows(IllegalArgumentException.class, () -> Evolution.level(request("{\"op\":\"evolve\",\"level\":" + value + "}")));
+        }
+        assertThrows(IllegalArgumentException.class, () -> Evolution.level(request("{\"op\":\"evolve\"}")));
+        assertThrows(IllegalArgumentException.class, () -> Evolution.level(request(
+                "{\"op\":\"evolve\",\"level\":\"LOCAL\",\"root\":\"other\"}")));
+        assertFalse(Evolution.available(getProject(), null));
+        assertThrows(IllegalStateException.class, () -> ModuxRunner.evolve(getProject(), null, Evolution.Level.LOCAL));
+    }
+
+    public void testEvolveRequiresAModuleUnderTheTrustedProject() throws Exception {
+        var root = Files.createTempDirectory("modux");
+        var model = Files.createDirectory(root.resolve(".modux"));
+        var pom = root.resolve("pom.xml");
+        try {
+            assertFalse(Evolution.insideProject(root, model));
+            Files.createFile(pom);
+            assertTrue(Evolution.insideProject(root, model));
+            assertFalse(Evolution.insideProject(model, model));
+        } finally {
+            Files.deleteIfExists(pom);
+            Files.delete(model);
+            Files.delete(root);
+        }
+    }
+
     public void testTheChangesAreToldEvenWhenNobodyAcceptedThem() throws Exception {
         var dir = Files.createTempDirectory("modux");
 

@@ -17,6 +17,34 @@ function maven(dir: string, ...args: string[]): Command {
   return { dir, command: fs.existsSync(wrapper) ? wrapper : 'mvn', args: ['-B', ...args] };
 }
 
+export type Level = 'LOCAL' | 'COORDINATED' | 'CRITICAL';
+
+export function level(value: unknown): Level {
+  if (value === 'LOCAL' || value === 'COORDINATED' || value === 'CRITICAL') return value;
+  throw new Error('Unknown Evolve risk level');
+}
+
+/** A file opened in a trusted window may belong to another project, even through a link. */
+export function canEvolve(catalog: string, trustedRoot?: string): boolean {
+  if (!trustedRoot) return false;
+  try {
+    const dir = path.dirname(catalog), root = fs.realpathSync(trustedRoot);
+    const inside = (file: string) => {
+      const relative = path.relative(root, fs.realpathSync(file));
+      return !path.isAbsolute(relative) && relative !== '..' && !relative.startsWith('..' + path.sep);
+    };
+    const pom = path.join(dir, 'pom.xml'), wrapper = path.join(dir, process.platform === 'win32' ? 'mvnw.cmd' : 'mvnw');
+    return inside(dir) && inside(catalog) && fs.statSync(catalog).isDirectory() && inside(pom) && fs.statSync(pom).isFile()
+      && (!fs.existsSync(wrapper) || inside(wrapper) && fs.statSync(wrapper).isFile());
+  } catch { return false; }
+}
+
+export function evolve(catalog: string, risk: Level): Command {
+  const name = path.basename(catalog);
+  if (name !== 'modux' && name !== '.modux') throw new Error('Expected a Modux model');
+  return maven(path.dirname(catalog), '-N', 'modux:evolve', `-Dmodux.evolve.level=${level(risk)}`, `-Dmodux.modelPath=${name}`);
+}
+
 export const check = (dir: string) => maven(dir, 'modux:validate', '-Dmodux.validateOnly=true', `-Dmodux.report=${path.join(dir, FINDINGS)}`);
 
 export const changes = (dir: string, release?: string) =>
