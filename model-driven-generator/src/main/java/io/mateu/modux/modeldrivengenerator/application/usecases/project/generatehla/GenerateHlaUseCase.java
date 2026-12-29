@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.DeprecatedElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.FutureElements;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
@@ -88,6 +89,14 @@ public class GenerateHlaUseCase {
      */
     @SneakyThrows
     public List<Path> writeArc42(Path folder, Map<String, ScenarioOutcome> outcomes) {
+        return writeArc42(folder, outcomes, null);
+    }
+
+    /** {@code system}: the generated system, whose containers and environments are drawn; it may not be there. */
+    @SneakyThrows
+    public List<Path> writeArc42(Path folder, Map<String, ScenarioOutcome> outcomes, Path system) {
+        var drawn = system == null ? null : system.resolve(ArchitectureDocument.FILE);
+        var architecture = drawn == null || !Files.isRegularFile(drawn) ? "" : Files.readString(drawn);
         var es = spanish();
         var written = new ArrayList<Path>();
         var template = folder.resolve("template.md");
@@ -103,7 +112,7 @@ public class GenerateHlaUseCase {
             repository.hideFuture();
             var elements = List.copyOf(repository.allElements());
             document = new Arc42Document(elements, ModelSnapshot.from(repository), new Traceability(elements, es, outcomes), es,
-                    ViewDocument.projectFolder(repository.storePath()), folder, planned, deprecated).render(words);
+                    ViewDocument.projectFolder(repository.storePath()), folder, planned, deprecated, architecture).render(words);
         } finally {
             repository.reload();
             repository.endDerived();

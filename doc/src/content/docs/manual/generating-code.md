@@ -176,6 +176,28 @@ because each may mean something different by it.
 
 To define a word, describe its element: in the editor, **Description** in its properties.
 
+### Architecture pictures and C4
+
+`docs/architecture.md` draws, in Mermaid (GitHub and GitLab show it):
+
+- **the containers**: the services with their database, the broker, the shells and the gateway, the workflows, the external
+  systems, and who calls, tells or copies from whom;
+- **each environment on Kubernetes**: what its manifest installs in the namespace, the hosts people enter through, and what
+  is kept outside, such as backups. It never writes credentials.
+
+They come from what is generated and deployed, so they are never out of date. `mvn modux:arc42` puts them in chapters 5 and
+7 of its document; generate first.
+
+If you think in [C4](https://c4model.com), its levels are here:
+
+| C4 | In modux |
+|---|---|
+| System context | The `context` diagram of `mvn modux:arc42`; the system in the [graphical editor](/manual/graphical-editor-guide/) |
+| Containers | `docs/architecture.md`; the services of the system in the editor |
+| Components | A context opened in the editor: its use cases, aggregates and events |
+| Code | The code modux generates |
+| Deployment | `docs/architecture.md`, one per environment |
+
 ### The IDP catalogue
 
 `docs/catalog.json` and `docs/catalog.md` also describe the system for an internal developer
