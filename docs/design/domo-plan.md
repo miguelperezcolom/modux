@@ -2,8 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 10b, las decisiones que cuentan. La 10 está hecha: vista en un HTML suelto, recorridos sobre el
-> dibujo y documento arc42. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
+> **Siguiente paso:** pieza 11, el ciclo de vida de los contratos. La 10 y la 10b están hechas. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
@@ -118,12 +117,12 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
     página exportada. No elige ramas ni ejecuta nada: es orden de lectura. El vídeo del recorrido espera a que alguien lo pida.
   - [x] El documento de arquitectura arc42 (`modux:arc42`): `template.md` es de quien lo escribe y `architecture.md` se
     escribe cada vez. Eso cubre también las plantillas propias. No hay informe HTML navegable de todo el modelo.
-- [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
+- [x] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
   - [x] «Sustituye a» (`supersedesDecisionIds`) y exportación a `docs/adr/` (`modux:adr`).
   - [x] **Decisión caducada:** `modux:validate` avisa (`stale-decision`) si un elemento se apoya en una decisión
     sustituida o retirada. Que esté sustituida se deduce de la que la sustituye; no se escribe dos veces.
-  - [ ] ◆ **Decisión que se comprueba** ([nota](checked-decisions.md), por aprobar): una ADR como «Facturación no llama directamente a Reservas»
+  - [x] ◆ **Decisión que se comprueba** ([nota](checked-decisions.md)): una ADR como «Facturación no llama directamente a Reservas»
     lleva una regla que `modux:validate` hace cumplir. Pocas reglas, de un catálogo cerrado; no un
     lenguaje nuevo.
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.

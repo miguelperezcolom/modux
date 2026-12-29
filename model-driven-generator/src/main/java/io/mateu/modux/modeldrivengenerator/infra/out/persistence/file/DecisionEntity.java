@@ -22,12 +22,19 @@ public record DecisionEntity(
         /** The project this element belongs to (selection scoping; null = legacy, claimed on open). */
         String projectId,
         /** The decisions this one takes the place of: they are superseded from when this one is accepted. */
-        List<String> supersedesDecisionIds
+        List<String> supersedesDecisionIds,
+        /** What it makes the model keep to. Checked while the decision stands. */
+        List<DecisionRuleEntity> rules
 ) implements Identifiable {
 
     /** What was decided before a decision could take the place of another. */
     public DecisionEntity(String id, String name, String decision, String rationale, DecisionStatus status, String source, String projectId) {
-        this(id, name, decision, rationale, status, source, projectId, null);
+        this(id, name, decision, rationale, status, source, projectId, null, null);
+    }
+
+    @Override
+    public List<DecisionRuleEntity> rules() {
+        return rules == null ? List.of() : rules;
     }
 
     @Override

@@ -97,6 +97,7 @@ describe('references', () => {
     ['actorIds', 'UiEntity', ['RoleEntity']], ['dependsOnStepIds', 'WorkflowStepEntity', ['WorkflowStepEntity']],
     ['sourceFieldId', 'ModelMappingRuleEntity', ['ModelFieldEntity']], ['queryOperationId', 'UseCaseStepEntity', ['QueryOperationEntity']],
     ['externalUseCaseId', 'UseCaseStepEntity', ['ExternalSystemUseCaseEntity']],
+    ['toIds', 'DecisionRuleEntity', ['BoundedContextEntity', 'ServiceEntity', 'ExternalSystemEntity']],
     ['supersedesDecisionIds', 'DecisionEntity', ['DecisionEntity']],
   ])('%s of %s points at %s', (field, from, to) => expect(targetsOf(field, from)).toEqual(to));
 
@@ -118,6 +119,7 @@ describe('references', () => {
         "AccessPolicyEntity.appliesToId",
         "ArchimateRelationEntity.sourceId",
         "ArchimateRelationEntity.targetId",
+        "DecisionRuleEntity.exceptIds",
         "ExternalApiOperationUseEntity.siteId",
         "ExternalSystemEntity.referencedRepositoryId",
         "GatewayBranchConditionEntity.targetId",

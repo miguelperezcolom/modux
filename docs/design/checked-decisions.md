@@ -1,6 +1,6 @@
 # Decisiones que se comprueban
 
-> **Estado: propuesta, pendiente de aprobar (2026-12-29).** Última parte de la pieza 10b de [domo-plan.md](domo-plan.md).
+> **Estado: aprobada el 2026-12-29 y hecha.** Última parte de la pieza 10b de [domo-plan.md](domo-plan.md).
 > «Sustituye a», la decisión caducada y `modux:adr` ya están hechos y no dependen de esta nota.
 
 ## Qué debe poder hacerse

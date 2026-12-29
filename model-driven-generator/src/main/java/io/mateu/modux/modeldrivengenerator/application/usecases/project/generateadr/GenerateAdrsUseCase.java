@@ -87,6 +87,8 @@ public class GenerateAdrsUseCase {
             section(md, es ? "Estado" : "Status", status(d, decisions, files, es));
             section(md, es ? "Decisión" : "Decision", prose(d.decision()));
             section(md, es ? "Por qué" : "Why", prose(d.rationale()));
+            section(md, es ? "Se comprueba" : "What is checked", d.rules().stream().map(r -> Decisions.words(r, id -> text(trace.plainName(id)), es))
+                    .filter(s -> !s.isEmpty()).map(s -> "- " + s + ".").collect(Collectors.joining("\n")));
             section(md, es ? "Sustituye a" : "Supersedes", d.supersedesDecisionIds().stream().distinct()
                     .map(id -> decisions.all().stream().filter(x -> x.id().equals(id)).findFirst().map(x -> "- " + link(x, files)).orElse("- " + text(id))).collect(Collectors.joining("\n")));
             section(md, es ? "Se apoyan en ella" : "What rests on it", decisions.citedBy(d.id()).stream().filter(Identifiable.class::isInstance)

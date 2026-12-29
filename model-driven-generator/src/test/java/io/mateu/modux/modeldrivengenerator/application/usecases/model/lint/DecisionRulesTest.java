@@ -20,7 +20,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 class DecisionRulesTest {
 
     private static DecisionEntity decision(String id, DecisionStatus status, String... supersedes) {
-        return new DecisionEntity(id, id.toUpperCase(), "What.", "Why.", status, null, null, List.of(supersedes));
+        return new DecisionEntity(id, id.toUpperCase(), "What.", "Why.", status, null, null, List.of(supersedes), null);
     }
 
     private static ExternalSystemEntity bank(String... decisions) {

@@ -94,6 +94,8 @@ own words, `criterion` with its figures. When reading a newer version, match by 
 - `decisions/{id}.yaml` is an ADR (`name`, `decision`, `rationale`, `status`); elements cite it in `decisionIds`. To change a decision
   already taken, never rewrite it: add another with `supersedesDecisionIds: [old]`, and cite the new one where the old one was
   (`stale-decision` says where). A decision is `ACCEPTED` only when somebody took it; yours are `PROPOSED`. `mvn modux:adr` writes `docs/adr/`.
+  `rules: [{kind, fromIds, toIds, exceptIds}]` makes it checked: `NO_CALLS`, `NO_DEPENDENCY` or `ONLY_FROM`, between contexts, services or external
+  systems. If `decision-broken` stops you, change the design; never add an exception, or change or withdraw the decision, unless the person says so.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 
 ### Describing what modux does not build

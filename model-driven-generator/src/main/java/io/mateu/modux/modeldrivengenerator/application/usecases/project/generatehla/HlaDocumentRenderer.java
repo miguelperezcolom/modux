@@ -156,14 +156,24 @@ public final class HlaDocumentRenderer {
         md.append(w.t("| # | Decisión | Motivo | Estado |\n", "| # | Decision | Rationale | Status |\n")).append("|---|---|---|---|\n");
         var decisions = new io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions(m.decisions());
         for (var d : decisions.all()) {
+            var checked = d.rules().stream().map(r -> io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions.words(r, id -> endOfRule(m, id), w.es()))
+                    .filter(x -> !x.isEmpty()).collect(java.util.stream.Collectors.joining("; "));
             var by = decisions.successors(d.id()).stream().map(x -> "**" + nvl(x.name()) + "**").collect(java.util.stream.Collectors.joining(", "));
             md.append("| ").append(d.id())
-                    .append(" | **").append(nvl(d.name())).append("** — ").append(nvl(d.decision()))
+                    .append(" | **").append(nvl(d.name())).append("** — ").append(nvl(d.decision())).append(checked.isEmpty() ? "" : " _" + w.t("Se comprueba: ", "Checked: ") + checked + "._")
                     .append(" | ").append(nvl(d.rationale()))
                     .append(" | ").append(decisions.status(d) != null ? decisions.status(d).name() : "—").append(by.isEmpty() ? "" : w.t(" por ", " by ") + by)
                     .append(" |\n");
         }
         md.append("\n");
+    }
+
+    /** Null when the document does not tell of it. */
+    private static String endOfRule(ModelSnapshot m, String id) {
+        var context = boundedContextById(m, id);
+        if (context != null) return context.name();
+        return java.util.stream.Stream.concat(m.externalSystems().stream().filter(x -> x.id().equals(id)).map(x -> x.name()),
+                m.services().stream().filter(x -> x.id().equals(id)).map(x -> x.name())).findFirst().orElse(null);
     }
 
     private static void structuralView(StringBuilder md, ModelSnapshot m, ProjectEntity project, Words w, Sections n) {
