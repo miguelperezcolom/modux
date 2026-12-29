@@ -490,6 +490,8 @@ public class GenerateCodeUseCase {
             var data = Map.<String, Object>of("services", descriptions);
             createFile(project.outputPath(), data, "portable/readme.ftl", "README.md");
             createFile(project.outputPath(), data, "portable/ignore.ftl", ".gitignore");
+            // Portable projects need the same release baseline, without the Spring catalogue app.
+            if (!command.sourceOnly()) generateCatalog(project, services);
             reportOrphanedGeneratedFiles();
             saveManifest();
             return;
@@ -8380,6 +8382,7 @@ public class GenerateCodeUseCase {
         var descriptions = new java.util.HashMap<String, String>();
         var serviceContracts = new java.util.HashMap<String, io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.ServiceContract>();
         for (var service : services) {
+            boolean portable = ServiceTarget.of(service).status() == ServiceTarget.Status.EXPERIMENTAL;
             serviceContracts.put(service.name(), new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.ServiceContract(
                     service.owner(), (service.urlIds() == null ? List.<String>of() : service.urlIds()).stream()
                             .map(id -> repository.findById(id, UrlEntity.class).orElse(null))
@@ -8402,8 +8405,8 @@ public class GenerateCodeUseCase {
                     apis.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Api(
                             service.name(), useCase.name(), useCase.title(),
                             useCase.restHttpMethod() == null || useCase.restHttpMethod().isBlank() ? "POST" : useCase.restHttpMethod().toUpperCase(),
-                            "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), effectiveAllowedRoles(useCase),
-                            (hasLogin(project) && !useCase.publicAccess()) || !effectiveAllowedRoles(useCase).isEmpty()));
+                            portable ? restPathOf(useCase) : "/" + pathVersion + path, version, useCase.inputModelId(), useCase.outputModelId(), effectiveAllowedRoles(useCase),
+                            ((portable || hasLogin(project)) && !useCase.publicAccess()) || !effectiveAllowedRoles(useCase).isEmpty()));
                 }
                 apis.addAll(apisServed(project, service, bc));
                 for (var eventId : bc.domainEventIds() == null ? List.<String>of() : bc.domainEventIds()) {
@@ -8479,6 +8482,7 @@ public class GenerateCodeUseCase {
                         .writerWithDefaultPrettyPrinter().writeValueAsString(
                                 io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalogMarkdown.json(inventory, systemCatalog))),
                 "workflow-definition-json.ftl", "docs/catalog.json");
+        if (!catalogApp) return;
         generateCatalogApp(project, inventory, systemCatalog);
         var yaml = io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.storage.ModelYaml.writer();
         var withEvents = new java.util.TreeSet<String>();

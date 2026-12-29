@@ -57,6 +57,13 @@ class ServiceTargetGenerationTest {
             assertThat(document).isEqualTo(contract);
             var api = new com.fasterxml.jackson.databind.ObjectMapper().readTree(document);
             assertThat(api.path("openapi").asText()).isEqualTo("3.1.0");
+            var catalog = new com.fasterxml.jackson.databind.ObjectMapper().readTree(output.resolve("docs/catalog.json").toFile());
+            assertThat(catalog.path("apis").size()).isEqualTo(2);
+            for (var entry : catalog.path("apis")) {
+                var operation = api.path("paths").path(entry.path("path").asText()).path("post");
+                assertThat(operation.path("operationId").asText()).isEqualTo(entry.path("useCase").asText());
+            }
+            assertThat(output.resolve("idp-catalog")).doesNotExist();
             var format = api.at("/paths/~1v1~1format/post");
             assertThat(format.path("operationId").asText()).isEqualTo("FormatItem");
             assertThat(format.path("responses").has("500")).isFalse();
