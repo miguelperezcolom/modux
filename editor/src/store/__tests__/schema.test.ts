@@ -97,6 +97,7 @@ describe('references', () => {
     ['actorIds', 'UiEntity', ['RoleEntity']], ['dependsOnStepIds', 'WorkflowStepEntity', ['WorkflowStepEntity']],
     ['sourceFieldId', 'ModelMappingRuleEntity', ['ModelFieldEntity']], ['queryOperationId', 'UseCaseStepEntity', ['QueryOperationEntity']],
     ['externalUseCaseId', 'UseCaseStepEntity', ['ExternalSystemUseCaseEntity']],
+    ['supersedesDecisionIds', 'DecisionEntity', ['DecisionEntity']],
   ])('%s of %s points at %s', (field, from, to) => expect(targetsOf(field, from)).toEqual(to));
 
   it('every reference has something to be chosen from', () => {

@@ -29,11 +29,13 @@ public final class Traceability {
     private final Map<String, String> pieces = new HashMap<>();
     /** The scenarios that prove each requirement, by id. */
     private final Map<String, List<Proof>> scenarios = new HashMap<>();
+    private final io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions decisions;
     private final boolean es;
 
     /** {@code outcomes}: what each scenario answered, by {@code useCaseId/scenarioId}. */
     public Traceability(Collection<?> elements, boolean es, Map<String, ScenarioOutcome> outcomes) {
         this.es = es;
+        decisions = new io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions(elements);
         resolvers = RequirementRules.resolvers(elements);
         var json = new com.fasterxml.jackson.databind.ObjectMapper().findAndRegisterModules();
         for (var element : elements) {
@@ -51,6 +53,11 @@ public final class Traceability {
     private void pieces(com.fasterxml.jackson.databind.JsonNode node) {
         if (node.isObject() && node.path("id").isTextual() && node.path("name").isTextual()) pieces.putIfAbsent(node.get("id").asText(), node.get("name").asText());
         node.forEach(this::pieces);
+    }
+
+    /** How each decision of the model stands. */
+    public io.mateu.modux.modeldrivengenerator.application.usecases.model.Decisions decisions() {
+        return decisions;
     }
 
     public Object element(String id) {

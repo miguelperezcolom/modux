@@ -324,6 +324,23 @@ Bounded contexts declare business metrics by intent: a `measure` (`COUNT`, `SUM`
 
 Architecture decisions are first-class: a `Decision` records what was decided, why (`rationale`), its status (`PROPOSED`, `ACCEPTED`, `DEPRECATED`, `SUPERSEDED`) and its source document. Model elements link to them through `decisionIds`, so design-doc → spec traceability lives *in* the model (referentially checked) instead of in comments. `PROPOSED` decisions are the open points of the design and surface in `mvn modux:validate`'s lint.
 
+```yaml
+decisions:
+- id: adr-async-charge
+  name: Charge after taking the order
+  decision: The order is taken at once and the bank is asked afterwards.
+  rationale: The bank takes seconds to answer.
+  status: ACCEPTED
+  supersedesDecisionIds: [adr-sync-charge]
+```
+
+- **A decision takes the place of others** with `supersedesDecisionIds`. From when it is accepted, those are superseded,
+  whatever their `status` says: there is nothing else to change. While it is `PROPOSED`, they still stand.
+- **What rests on a decision that no longer stands is a warning** of `modux:validate` (`stale-decision`): the decision was
+  superseded or is `DEPRECATED`, and an element still cites it. The warning says which one stands today. It goes away
+  when the element cites that one, alone or beside the old one. It never stops the generation.
+- **`mvn modux:adr`** writes them in [`docs/adr/`](/reference/maven-plugin/#goal-adr), a file each, for whoever does not open the model.
+
 ---
 
 ## The design document, generated

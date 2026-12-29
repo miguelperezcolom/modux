@@ -1491,6 +1491,14 @@
         },
         "status" : {
           "$ref" : "#/$defs/DecisionStatus"
+        },
+        "supersedesDecisionIds" : {
+          "description" : "References to existing 'supersedesDecision' ids (referential integrity is checked by the linter).",
+          "type" : "array",
+          "items" : {
+            "type" : "string",
+            "pattern" : "^[A-Za-z0-9][A-Za-z0-9._-]*$"
+          }
         }
       },
       "required" : [ "id" ],
@@ -7479,7 +7487,7 @@
       }
     },
     "decisions" : {
-      "description" : "Architecture decision records (ADRs); elements trace to them via decisionIds.",
+      "description" : "Architecture decision records (ADRs); elements trace to them via decisionIds. supersedesDecisionIds: the decisions this one takes the place of; once this one is accepted they are superseded, whatever their status says.",
       "type" : "array",
       "items" : {
         "$ref" : "#/$defs/DecisionEntity"

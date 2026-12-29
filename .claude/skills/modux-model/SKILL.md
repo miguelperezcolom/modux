@@ -91,6 +91,9 @@ own words, `criterion` with its figures. When reading a newer version, match by 
   `target`, `gaps`, `roadmap`, `risks`, `governance`, `runtimeNotes`, `acceptance`, `maintenance` and `retirement`.
   LIFECYCLE also writes a scoped `*.lifecycle.json` with stable IDs, scenario results and review gaps.
   Leave unknowns blank. These are tailored review aids. Never infer approval or standards compliance from a rendered file.
+- `decisions/{id}.yaml` is an ADR (`name`, `decision`, `rationale`, `status`); elements cite it in `decisionIds`. To change a decision
+  already taken, never rewrite it: add another with `supersedesDecisionIds: [old]`, and cite the new one where the old one was
+  (`stale-decision` says where). A decision is `ACCEPTED` only when somebody took it; yours are `PROPOSED`. `mvn modux:adr` writes `docs/adr/`.
 - `evidence` is for people to give. `mvn modux:af` writes the documents in `docs/af/`.
 
 ### Describing what modux does not build
