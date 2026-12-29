@@ -1913,6 +1913,9 @@
         "state" : {
           "$ref" : "#/$defs/ElementState"
         },
+        "sunsetDate" : {
+          "type" : "string"
+        },
         "topicName" : {
           "type" : "string"
         }
@@ -3145,6 +3148,9 @@
         },
         "state" : {
           "$ref" : "#/$defs/ElementState"
+        },
+        "sunsetDate" : {
+          "type" : "string"
         },
         "topicName" : {
           "type" : "string"
@@ -6861,6 +6867,9 @@
           "items" : {
             "$ref" : "#/$defs/UseCaseStepEntity"
           }
+        },
+        "sunsetDate" : {
+          "type" : "string"
         },
         "templateFields" : {
           "$ref" : "#/$defs/Map(String,String)"

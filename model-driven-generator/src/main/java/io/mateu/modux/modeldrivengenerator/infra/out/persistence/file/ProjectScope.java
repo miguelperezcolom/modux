@@ -40,7 +40,7 @@ public final class ProjectScope {
         });
     }
 
-    /** The element with the state the stored one had, when it brings none. */
+    /** The element with the state and the withdrawal date the stored one had, when it brings none. */
     @SuppressWarnings("unchecked")
     static <T> T keptState(T element, Object stored) {
         if (stored == null || stored.getClass() != element.getClass()) return element;
@@ -52,9 +52,9 @@ public final class ProjectScope {
             for (var i = 0; i < components.length; i++) {
                 types[i] = components[i].getType();
                 values[i] = components[i].getAccessor().invoke(element);
-                if (types[i] == ElementState.class && values[i] == null) {
+                if ((types[i] == ElementState.class || "sunsetDate".equals(components[i].getName())) && values[i] == null) {
                     values[i] = components[i].getAccessor().invoke(stored);
-                    kept = values[i] != null;
+                    kept |= values[i] != null;
                 }
             }
             return kept ? (T) element.getClass().getDeclaredConstructor(types).newInstance(values) : element;

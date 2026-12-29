@@ -204,7 +204,7 @@ public final class CatalogTables {
 
     private static Table apis(EventCatalog.Inventory inventory) {
         var rows = inventory.apis().stream().map(a -> row(a.service(), a.method(), a.path(),
-                a.title() != null && !a.title().isBlank() ? a.title() : a.useCase(), a.version(),
+                a.title() != null && !a.title().isBlank() ? a.title() : a.useCase(), EventCatalog.versionOf(inventory, a),
                 a.roles() == null ? null : String.join(", ", a.roles()))).toList();
         return table("apis", "APIs", rows, "service:Service", "method:Method", "path:Path", "useCase:Use case",
                 "version:Version", "roles:Roles");

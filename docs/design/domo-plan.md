@@ -126,6 +126,10 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
     lleva una regla que `modux:validate` hace cumplir. Pocas reglas, de un catálogo cerrado; no un
     lenguaje nuevo.
 - [ ] 11. **Ciclo de vida de contratos**, y más lenguajes y registries.
+  - [x] 11a. **Retirar un contrato por pasos**: `sunsetDate` en casos de uso, APIs y eventos; se anuncia, se avisa a quien
+    lo usa y, llegado el día, quitarlo es un cambio seguro. De paso, `modux:changes` compara bien las versiones de una API.
+  - [ ] 11b. **El cambio de una PR pintado sobre el diagrama**.
+  - Más lenguajes y registries: cuando alguien los pida.
 - [ ] 12. **Vistas C4 y de nube**; Business Model Canvas, Mind Map e Impact Map; mockups sueltos.
 
 ## Fase 4. Lo grande, cada una con su propio plan

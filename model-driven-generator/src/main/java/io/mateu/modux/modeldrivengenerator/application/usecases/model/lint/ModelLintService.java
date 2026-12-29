@@ -144,8 +144,13 @@ public class ModelLintService {
         findings.addAll(ArrivalRules.check(repository.allElements()));
         findings.addAll(DeletionRules.check(repository.allElements()));
 
+        findings.addAll(ContractLifeRules.check(repository.allElements()));
+
+        var withdrawn = new java.util.HashMap<String, String>();
+        repository.allElements().forEach(e -> { if (e instanceof io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable i) withdrawn.put(i.id(), DeprecatedElements.sunsetOf(e)); });
         new DeprecatedElements(repository.allElements()).uses().forEach(n -> findings.add(new LintFinding("uses-deprecated", LintSeverity.WARNING,
-                n.elementType(), n.elementId(), n.elementName(), "It uses '" + n.futureName() + "' (" + n.field() + "), which is on its way out.")));
+                n.elementType(), n.elementId(), n.elementName(), "It uses '" + n.futureName() + "' (" + n.field() + "), which is on its way out"
+                        + (withdrawn.getOrDefault(n.futureId(), "").isEmpty() ? "" : ", until " + withdrawn.get(n.futureId())) + ".")));
 
         // 2. the semantic rule catalog
         var snapshot = ModelSnapshot.from(repository);

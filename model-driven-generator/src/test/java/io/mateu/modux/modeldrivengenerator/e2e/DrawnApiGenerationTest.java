@@ -126,14 +126,19 @@ class DrawnApiGenerationTest {
         var model = Files.writeString(dir.resolve("model.yaml"), text.replace(api, v1 + v2));
         try {
             repository.loadFrom(model.toString());
-            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, true));
+            generateCodeUseCase.handle(new GenerateCodeCommand("cqrs", out.toString(), null, false));
         } finally {
             repository.loadFrom(MODEL.toString());
         }
 
         assertThat(controller(out, "ventasread", "PedidosAPIV1")).contains("@GetMapping(\"/v1/pedidos\")", "class PedidosAPIV1Controller",
                 "response.setHeader(\"Sunset\", \"Wed, 30 Jun 2027 00:00:00 GMT\")");
-        assertThat(controller(out, "ventasread", "PedidosAPIV2")).contains("@GetMapping(\"/v2/pedidos/{id}\")").doesNotContain("Sunset");
+        assertThat(controller(out, "ventasread", "PedidosAPIV2")).contains("@GetMapping(\"/v2/pedidos/{id}\")").doesNotContain("Sunset", "@Deprecated");
+        // each version says its own, and what its queries answer is in the contract
+        var contracts = new com.fasterxml.jackson.databind.ObjectMapper().readTree(out.resolve("docs/catalog.json").toFile()).path("contracts");
+        assertThat(contracts).filteredOn(c -> c.path("name").asText().contains(" PedidosAPI v1 ")).isNotEmpty().allMatch(c -> c.path("sunset").asText().equals("2027-06-30"));
+        assertThat(contracts).filteredOn(c -> c.path("name").asText().contains(" PedidosAPI v2 ")).isNotEmpty().noneMatch(c -> c.has("sunset") || c.has("state"));
+        assertThat(contracts).filteredOn(c -> c.path("name").asText().contains(" PedidosAPI v2 ")).anyMatch(c -> c.path("response").size() > 1);
     }
 
     @Test

@@ -95,7 +95,9 @@ public record UseCaseEntity(
         /** Optional second-person approval. References an authenticated role in the same project. */
         String approvalRoleId,
         /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
-        ElementState state
+        ElementState state,
+        /** The day it stops being served (ISO date). It is on its way out from the moment it has one. */
+        String sunsetDate
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-state callers). */
@@ -120,7 +122,7 @@ public record UseCaseEntity(
                 grpcServiceName, grpcMethodName, decisionIds, policy, title, rowActionForAggregateId,
                 projectId, description, pageTemplate, templateFields, itemUseCaseId, exposedAsSoap,
                 notFoundWhenEmpty, scenarios, publicAccess, permissionId, confirm, aiOperationType,
-                approvalRoleId, null);
+                approvalRoleId, null, null);
     }
     public enum AiOperationType { QUERY, COMMAND }
 

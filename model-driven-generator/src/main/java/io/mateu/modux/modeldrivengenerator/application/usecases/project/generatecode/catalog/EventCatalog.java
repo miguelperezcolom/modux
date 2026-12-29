@@ -80,10 +80,27 @@ public final class EventCatalog {
      * description of each use case (by {@code service/useCase}), how a caller with a role authenticates
      * ({@link #BEARER} with an identity provider in the model, {@link #BASIC} for the local development
      * login otherwise), whether the system has a broker (for the AsyncAPI {@code servers}), and what is
-     * on its way out: {@code service/useCase}, {@code api:name} and {@code event:name}.
+     * on its way out: {@code service/useCase}, {@code api:name version} and {@code event:name}, and by
+     * the same names the day it is withdrawn, when somebody said it.
      */
     public record Contracts(Map<String, ServiceContract> services, Map<String, String> descriptions,
-                            String authentication, boolean kafka, Set<String> deprecated) {
+                            String authentication, boolean kafka, Set<String> deprecated, Map<String, String> sunsets) {
+        public Contracts(Map<String, ServiceContract> services, Map<String, String> descriptions, String authentication, boolean kafka,
+                         Set<String> deprecated) {
+            this(services, descriptions, authentication, kafka, deprecated, Map.of());
+        }
+
+        /** The first day any of them is withdrawn; null when nobody said. */
+        public String sunsetOf(List<String> keys) {
+            return keys.stream().map(sunsets::get).filter(java.util.Objects::nonNull).sorted().findFirst().orElse(null);
+        }
+
+        /** Nothing, or what a reader has to know of something on its way out. */
+        String told(List<String> keys) {
+            var date = sunsetOf(keys);
+            return date != null ? "until " + date : keys.stream().anyMatch(deprecated::contains) ? "deprecated" : "";
+        }
+
         /** Nothing in it is on its way out. */
         public Contracts(Map<String, ServiceContract> services, Map<String, String> descriptions, String authentication, boolean kafka) {
             this(services, descriptions, authentication, kafka, Set.of());
@@ -103,6 +120,24 @@ public final class EventCatalog {
         public Contracts contracts() {
             return contracts == null ? Contracts.NONE : contracts;
         }
+    }
+
+    /** The names an operation goes by among what is on its way out: its use case's, or its API's. */
+    static List<String> keysOf(Api api) {
+        return api.served() == null ? List.of(api.service() + "/" + api.useCase())
+                : List.of(api.service() + "/" + api.useCase(), "api:" + api.served().api() + " " + api.version());
+    }
+
+    /** The version of an operation and, on its way out, until when. */
+    static String versionOf(Inventory inventory, Api api) {
+        var told = inventory.contracts().told(keysOf(api));
+        var version = api.version() == null ? "" : api.version();
+        return told.isEmpty() ? version : version.isEmpty() ? told : version + ", " + told;
+    }
+
+    /** A date as the Sunset header says it (RFC 8594). */
+    public static String httpDate(String date) {
+        return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(java.time.LocalDate.parse(date).atStartOfDay(java.time.ZoneOffset.UTC));
     }
 
     private EventCatalog() {
@@ -137,7 +172,9 @@ public final class EventCatalog {
             if (!service.equals(p.service())) continue;
             var channel = (Map<String, Object>) channels.computeIfAbsent(p.topic(), t -> new LinkedHashMap<String, Object>());
             // AsyncAPI 2.6 has no field for it
-            var description = (inventory.contracts().deprecated().contains("event:" + p.event()) ? "Deprecated: on its way out. " : "")
+            var description = (!inventory.contracts().deprecated().contains("event:" + p.event()) ? ""
+                    : inventory.contracts().sunsets().get("event:" + p.event()) instanceof String date ? "Deprecated: published until " + date + ". "
+                    : "Deprecated: on its way out. ")
                     + service + " publishes " + p.event() + " on " + p.topic() + "."
                     + (p.description() != null && !p.description().isBlank() ? " " + p.description().trim() : "");
             channel.put("subscribe", ordered("operationId", lowerFirst(p.event()), "description", description,
@@ -208,9 +245,9 @@ public final class EventCatalog {
             operation.put("description", description != null && !description.isBlank() ? description.trim()
                     : served == null ? "Runs the " + api.useCase() + " use case of " + service + "."
                     : api.useCase() + ", of the " + served.api() + " API.");
-            if (served != null && served.sunset() != null && !served.sunset().isBlank()
-                    || contracts.deprecated().contains(api.service() + "/" + api.useCase())
-                    || served != null && contracts.deprecated().contains("api:" + served.api())) operation.put("deprecated", true);
+            var sunset = served != null && served.sunset() != null && !served.sunset().isBlank() ? served.sunset()
+                    : contracts.sunsetOf(keysOf(api)) instanceof String date ? httpDate(date) : "";
+            if (!sunset.isEmpty() || keysOf(api).stream().anyMatch(contracts.deprecated()::contains)) operation.put("deprecated", true);
             operation.put("tags", List.of(service));
             var input = api.inputModelId() == null ? null : models.apply(api.inputModelId());
             var takesBody = served == null || !served.query() && !served.kind().equals("delete") && !List.of("GET", "DELETE").contains(api.method());
@@ -241,8 +278,8 @@ public final class EventCatalog {
                 ok.put("content", Map.of("application/json",
                         Map.of("schema", Map.of("$ref", "#/components/schemas/" + className + "Result"))));
             }
-            if (served != null && served.sunset() != null && !served.sunset().isBlank()) ok.put("headers", Map.of("Sunset",
-                    ordered("description", "When it stops being served: " + served.sunset() + ".", "schema", ordered("type", "string", "maxLength", 64))));
+            if (!sunset.isEmpty()) ok.put("headers", Map.of("Sunset",
+                    ordered("description", "When it stops being served: " + sunset + ".", "schema", ordered("type", "string", "maxLength", 64))));
             responses.put("200", ok);
             if (served != null && served.kind().equals("Single")) responses.put("404", error("There is none."));
             responses.put("400", error("The request is malformed, or breaks the model's validations or a business rule."));
@@ -496,7 +533,7 @@ public final class EventCatalog {
             md.append("| Service | Operation | Use case | Version | Roles |\n|---|---|---|---|---|\n");
             inventory.apis().forEach(a -> md.append("| ").append(a.service()).append(" | `").append(a.method()).append(' ')
                     .append(a.path()).append("` | ").append(a.title() != null && !a.title().isBlank() ? a.title() : a.useCase())
-                    .append(" | ").append(a.version() == null ? "" : a.version()).append(" | ")
+                    .append(" | ").append(versionOf(inventory, a)).append(" | ")
                     .append(a.roles() == null ? "" : String.join(", ", a.roles())).append(" |\n"));
             md.append('\n');
         }
@@ -506,7 +543,8 @@ public final class EventCatalog {
         else {
             md.append("| Topic | Event | Published by | Consumed by |\n|---|---|---|---|\n");
             topics.forEach((topic, t) -> md.append("| `").append(topic).append("` | ")
-                    .append(t.getOrDefault("event", "")).append(" | ")
+                    .append(t.getOrDefault("event", "")).append(t.get("event") == null || inventory.contracts().told(List.of("event:" + t.get("event"))).isEmpty() ? ""
+                            : " (" + inventory.contracts().told(List.of("event:" + t.get("event"))) + ")").append(" | ")
                     .append(join(t.get("producers"), "(outside the system)")).append(" | ")
                     .append(join(t.get("consumers"), "—")).append(" |\n"));
         }

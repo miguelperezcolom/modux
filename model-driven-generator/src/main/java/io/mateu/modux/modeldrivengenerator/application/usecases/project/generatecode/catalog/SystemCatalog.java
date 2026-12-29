@@ -209,10 +209,16 @@ public record SystemCatalog(String project, List<Service> services, List<Aggrega
     /**
      * What a consumer depends on: an API ({@code kind} api: its request and response fields) or an
      * event (kind event: its topic and payload, in {@code response}). Nested fields are dotted
-     * ({@code cliente.email}). The change log compares these between two catalogues.
+     * ({@code cliente.email}). The change log compares these between two catalogues. {@code state} is
+     * DEPRECATED when it is on its way out, and {@code sunset} the day it is withdrawn (ISO date).
      */
     public record Contract(String kind, String name, String service, String topic, List<PayloadField> request,
-                           List<PayloadField> response) {}
+                           List<PayloadField> response, String state, String sunset) {
+        /** In use. */
+        public Contract(String kind, String name, String service, String topic, List<PayloadField> request, List<PayloadField> response) {
+            this(kind, name, service, topic, request, response, null, null);
+        }
+    }
 
     public record PayloadField(String name, String type, boolean required) {}
 

@@ -25,7 +25,9 @@ public record DomainEventEntity(
         /** Free-text description — shown on hover in the editor, edited in the ficha. */
         String description,
         /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
-        ElementState state
+        ElementState state,
+        /** The day it stops being published (ISO date). It is on its way out from the moment it has one. */
+        String sunsetDate
 ) implements Identifiable {
 
     /** Backward-compatible constructor (pre-state callers). */
@@ -36,7 +38,7 @@ public record DomainEventEntity(
             String routingKeyField, boolean replayable, String projectId, String description) {
         this(id, name, modelId, publishAsIntegrationEvent, integrationModelId, topicName, partitions,
                 retentionMs, serializationFormat, compressionType, deadLetterQueueEnabled, deadLetterQueueName,
-                maxDeliveryAttempts, schemaVersion, routingKeyField, replayable, projectId, description, null);
+                maxDeliveryAttempts, schemaVersion, routingKeyField, replayable, projectId, description, null, null);
     }
 
     /** Backward-compatible constructor (pre-description callers). */

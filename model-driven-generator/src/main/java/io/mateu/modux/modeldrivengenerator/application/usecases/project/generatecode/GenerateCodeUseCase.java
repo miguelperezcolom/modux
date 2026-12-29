@@ -2211,6 +2211,7 @@ public class GenerateCodeUseCase {
         if (useCase.exposedAsRest() || calledThroughInboundAcl(boundedContext, useCase) || calledRemotely(useCase)
                 || targetOfAWorkflow(useCase)) {
             createDir(boundedContextDir, "src/main/java/" + boundedContextPackageDir + "/infra/in/rest");
+            model.put("sunset", sunsetOf("use case " + useCase.name(), useCase.sunsetDate()));
             createFile(boundedContextDir, model, "usecase-rest-controller.ftl",
                     "src/main/java/" + boundedContextPackageDir + "/infra/in/rest/"
                             + ucClass + "Controller.java");
@@ -5628,12 +5629,15 @@ public class GenerateCodeUseCase {
 
     /** When the API is withdrawn, as the Sunset header says it (RFC 8594); empty when nobody said. */
     private String sunsetOf(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity api) {
-        if (api.sunsetDate() == null || api.sunsetDate().isBlank()) return "";
+        return sunsetOf("API " + api.name(), api.sunsetDate());
+    }
+
+    private static String sunsetOf(String what, String date) {
+        if (date == null || date.isBlank()) return "";
         try {
-            return java.time.format.DateTimeFormatter.RFC_1123_DATE_TIME.format(
-                    java.time.LocalDate.parse(api.sunsetDate().trim()).atStartOfDay(java.time.ZoneOffset.UTC));
+            return io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.httpDate(date.trim());
         } catch (java.time.format.DateTimeParseException e) {
-            throw new IllegalArgumentException("API " + api.name() + ": sunsetDate '" + api.sunsetDate() + "' is not a date (2027-06-30)");
+            throw new IllegalArgumentException(what + ": sunsetDate '" + date + "' is not a date (2027-06-30)");
         }
     }
 
@@ -8433,7 +8437,7 @@ public class GenerateCodeUseCase {
                         serviceContracts, descriptions, idpFor(project).isPresent()
                                 ? io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts.BEARER
                                 : io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts.BASIC,
-                        true, deprecatedContracts(services)));
+                        true, deprecatedContracts(services), sunsets(services)));
         var systemCatalog = systemCatalog(project, services, inventory);
         // the change log: what changed since the last published catalogue, when there is one
         var baseline = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogBaseline
@@ -11648,7 +11652,25 @@ public class GenerateCodeUseCase {
                 .filter(java.util.Objects::nonNull).collect(java.util.stream.Collectors.toSet());
     }
 
-    /** What the contracts say is on its way out: {@code service/useCase}, {@code api:name} and {@code event:name}. */
+    /** The day each contract is withdrawn, by the same names. */
+    private java.util.Map<String, String> sunsets(List<ServiceEntity> services) {
+        var out = new java.util.HashMap<String, String>();
+        for (var e : store.allElements()) {
+            var date = io.mateu.modux.modeldrivengenerator.application.usecases.model.DeprecatedElements.sunsetOf(e);
+            if (date.isEmpty()) continue;
+            sunsetOf(e.getClass().getSimpleName(), date);
+            switch (e) {
+                case UseCaseEntity u -> services.forEach(s -> out.put(s.name() + "/" + u.name(), date));
+                case io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity a -> out.put("api:" + a.name() + " " + pathVersionOf(a), date);
+                case DomainEventEntity d -> out.put("event:" + d.name(), date);
+                case IntegrationEventEntity i -> out.put("event:" + i.name(), date);
+                default -> { }
+            }
+        }
+        return out;
+    }
+
+    /** What the contracts say is on its way out: {@code service/useCase}, {@code api:name version} and {@code event:name}. */
     private java.util.Set<String> deprecatedContracts(List<ServiceEntity> services) {
         var out = new java.util.HashSet<String>();
         if (deprecatedIds().isEmpty()) return out;
@@ -11656,7 +11678,7 @@ public class GenerateCodeUseCase {
             if (deprecatedIds().contains(u.id())) services.forEach(s -> out.add(s.name() + "/" + u.name()));
         }
         store.findAllOfType(io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ApiEntity.class).stream()
-                .filter(a -> deprecatedIds().contains(a.id())).forEach(a -> out.add("api:" + a.name()));
+                .filter(a -> deprecatedIds().contains(a.id())).forEach(a -> out.add("api:" + a.name() + " " + pathVersionOf(a)));
         store.findAllOfType(DomainEventEntity.class).stream().filter(e -> deprecatedIds().contains(e.id())).forEach(e -> out.add("event:" + e.name()));
         store.findAllOfType(IntegrationEventEntity.class).stream().filter(e -> deprecatedIds().contains(e.id())).forEach(e -> out.add("event:" + e.name()));
         return out;

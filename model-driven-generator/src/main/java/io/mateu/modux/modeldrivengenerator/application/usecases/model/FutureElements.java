@@ -266,7 +266,7 @@ public final class FutureElements {
         return element instanceof Identifiable i && i.id() != null ? i.id() : "";
     }
 
-    static Object read(Object node, String component) {
+    public static Object read(Object node, String component) {
         try {
             return node.getClass().getMethod(component).invoke(node);
         } catch (NoSuchMethodException e) {

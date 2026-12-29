@@ -171,17 +171,45 @@ public final class SystemCatalogBuilder {
     /** What consumers depend on: every API's request and response, every event's topic and payload. */
     private List<SystemCatalog.Contract> contracts(EventCatalog.Inventory inventory) {
         var out = new ArrayList<SystemCatalog.Contract>();
+        var leaving = inventory.contracts();
         for (var api : inventory.apis()) {
+            var keys = EventCatalog.keysOf(api);
             out.add(new SystemCatalog.Contract("api", api.service() + " " + (api.served() == null ? "" : api.served().api()
                     + (api.version().isBlank() ? "" : " " + api.version()) + " ") + api.useCase(), api.service(), null,
-                    payload(api.inputModelId()), payload(api.outputModelId())));
+                    payload(api.inputModelId()), answer(api), state(leaving, keys), sunset(leaving, keys)));
         }
         var seen = new java.util.HashSet<String>();
         for (var p : inventory.published()) {
             if (!seen.add(p.event())) continue;
-            out.add(new SystemCatalog.Contract("event", p.event(), p.service(), p.topic(), List.of(), payload(p.modelId())));
+            out.add(new SystemCatalog.Contract("event", p.event(), p.service(), p.topic(), List.of(), payload(p.modelId()),
+                    state(leaving, List.of("event:" + p.event())), sunset(leaving, List.of("event:" + p.event()))));
         }
         return out;
+    }
+
+    private static String state(EventCatalog.Contracts contracts, List<String> keys) {
+        return keys.stream().anyMatch(contracts.deprecated()::contains) ? "DEPRECATED" : null;
+    }
+
+    private static String sunset(EventCatalog.Contracts contracts, List<String> keys) {
+        return contracts.sunsetOf(keys);
+    }
+
+    /** What an operation answers: its model or, for a query without one, the fields of its rows. */
+    private List<SystemCatalog.PayloadField> answer(EventCatalog.Api api) {
+        var fields = payload(api.outputModelId());
+        if (!fields.isEmpty() || api.served() == null || api.served().row() == null
+                || !(api.served().row().get("properties") instanceof Map<?, ?> properties)) return fields;
+        var required = api.served().row().get("required") instanceof List<?> r ? r : List.of();
+        properties.forEach((name, schema) -> fields.add(new SystemCatalog.PayloadField(String.valueOf(name), wireType(schema), required.contains(name))));
+        return fields;
+    }
+
+    private static String wireType(Object schema) {
+        if (!(schema instanceof Map<?, ?> s)) return "object";
+        if (s.get("$ref") instanceof String ref) return ref.substring(ref.lastIndexOf('/') + 1);
+        if ("array".equals(s.get("type"))) return wireType(s.get("items")) + "[]";
+        return s.get("format") instanceof String format && (format.startsWith("date") || format.equals("time")) ? format : String.valueOf(s.get("type"));
     }
 
     private List<SystemCatalog.PayloadField> payload(String modelId) {

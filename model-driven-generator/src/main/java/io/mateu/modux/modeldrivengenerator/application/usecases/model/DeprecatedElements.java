@@ -19,7 +19,7 @@ public final class DeprecatedElements {
 
     public DeprecatedElements(Collection<?> elements) {
         this.elements = List.copyOf(elements);
-        this.elements.stream().filter(e -> FutureElements.read(e, "state") == ElementState.DEPRECATED).forEach(e -> ids.add(FutureElements.idOf(e)));
+        this.elements.stream().filter(e -> saysSo(e)).forEach(e -> ids.add(FutureElements.idOf(e)));
         for (var before = -1; !ids.isEmpty() && before != ids.size(); ) {
             before = ids.size();
             for (var e : this.elements) {
@@ -27,6 +27,17 @@ public final class DeprecatedElements {
                 if (ids.contains(FutureElements.idOf(e))) ids.addAll(FutureElements.inside(e));
             }
         }
+    }
+
+    /** Marked, or with the day it is withdrawn. */
+    private static boolean saysSo(Object e) {
+        var state = FutureElements.read(e, "state");
+        return state == ElementState.DEPRECATED || state == null && !sunsetOf(e).isEmpty();
+    }
+
+    /** The day an element is withdrawn, as it is written; empty when nobody said. */
+    public static String sunsetOf(Object e) {
+        return FutureElements.read(e, "sunsetDate") instanceof String date ? date.trim() : "";
     }
 
     public Set<String> ids() {
