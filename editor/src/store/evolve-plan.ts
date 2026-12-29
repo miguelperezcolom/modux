@@ -33,20 +33,48 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   }
   const impact = impactOf(model, id)!;
   // An acceptance change also needs review by each declared implementation.
-  const implementations = asList(store.get('requirements', id)?.resolvedByIds);
+  const implementations = new Set(asList(store.get('requirements', id)?.resolvedByIds));
   const affected = impact.affected.map(({ element: { id, label, kind }, possible, distance }) =>
-    ({ id, label, kind, possible: possible && !implementations.includes(id), distance }));
-  for (const ref of new Set(implementations)) {
+    ({ id, label, kind, possible, distance }));
+  const reached = new Map(affected.map(item => [item.id, item]));
+  function confirmed(ref: string, distance: number) {
     const entry = catalog.get(ref);
-    if (entry && ref !== id && !affected.some(a => a.id === ref)) {
-      affected.push({ id: ref, label: entry.label, kind: entry.kind, possible: false, distance: 1 });
+    if (!entry || ref === id) return;
+    const previous = reached.get(ref);
+    if (previous) {
+      previous.distance = previous.possible ? distance : Math.min(previous.distance, distance);
+      previous.possible = false;
+    } else {
+      const row = { id: ref, label: entry.label, kind: entry.kind, possible: false, distance };
+      affected.push(row);
+      reached.set(ref, row);
     }
+  }
+  for (const ref of implementations) confirmed(ref, 1);
+  // A published operation can target a case that has no REST endpoint of its own.
+  const exposed = new Set(implementations);
+  if (store.has('useCases', id)) exposed.add(id);
+  for (const check of impact.checks) if (check.scenario.requirementIds?.includes(id)) exposed.add(check.useCase.id);
+  if (exposed.size) for (const api of model.apis ?? []) for (const op of api.operations ?? []) {
+    if (!op.targetUseCaseId || !exposed.has(op.targetUseCaseId)) continue;
+    const distance = op.targetUseCaseId === id ? 1 : 2;
+    confirmed(op.id, distance);
+    confirmed(api.id, distance + 1);
   }
   affected.sort((a, b) =>
       Number(a.possible) - Number(b.possible) || a.distance - b.distance || byId(a, b));
   const scenarios = impact.checks.map(({ useCase, scenario }) =>
-    ({ id: scenario.id, name: scenario.name || scenario.id, ownerId: useCase.id }))
-    .sort((a, b) => compare(a.ownerId, b.ownerId) || byId(a, b));
+    ({ id: scenario.id, name: scenario.name || scenario.id, ownerId: useCase.id }));
+  // Regression coverage includes every example of a direct resolver. This
+  // does not change the set of requirements each scenario claims to prove.
+  const existing = new Set(impact.checks.map(check => check.scenario));
+  for (const uc of [...model.boundedContexts.flatMap(c => c.useCases ?? []), ...(model.looseUseCases ?? [])]) {
+    if (!implementations.has(uc.id)) continue;
+    for (const scenario of uc.scenarios ?? []) {
+      if (!existing.has(scenario)) scenarios.push({ id: scenario.id, name: scenario.name || scenario.id, ownerId: uc.id });
+    }
+  }
+  scenarios.sort((a, b) => compare(a.ownerId, b.ownerId) || byId(a, b));
 
   // The documentation review includes possible links. Only directed impacts raise specific risk flags.
   const relevant = new Set([id, ...affected.map(e => e.id)]);
@@ -126,7 +154,7 @@ export function evolvePlan(store: ModelStore, id: string, intent: Intent) {
   const architecture = intent === 'architecture' || scope || kinds.has('deployment') || kinds.has('component');
   const critical = external || sensitive || intent === 'architecture';
   // Mere context membership is a reminder, unlike an explicit but unconfirmed relation.
-  const speculative = impact.affected.some(e => e.possible && !implementations.includes(e.element.id) && !(e.element.kind === 'component' && e.via?.reason === 'owner'));
+  const speculative = impact.affected.some(e => reached.get(e.element.id)?.possible && !(e.element.kind === 'component' && e.via?.reason === 'owner'));
   const level: 'LOCAL' | 'COORDINATED' | 'CRITICAL' = critical ? 'CRITICAL'
     : stored || architecture || speculative ? 'COORDINATED' : 'LOCAL';
 

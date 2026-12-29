@@ -1,11 +1,14 @@
 import { catalogEntries } from '../archi-prototype/catalog.js';
 import { Draft, title, type Review } from './design-review.js';
+import { refreshArtifacts } from './evolve-refresh.js';
 import { project } from './project.js';
 import { everything, fieldsOf, type Located } from './schema.js';
 import type { ModelStore } from './store.js';
 
 export interface Evolution {
   targetId: string;
+  refresh?: boolean;
+  fillMissing?: boolean;
   edit?: { field: 'criterion' | 'description'; value: string };
   decision?: { name: string; decision: string; rationale: string; hlaId?: string };
 }
@@ -26,9 +29,9 @@ function attach(draft: Draft, type: string, id: string, decisionId: string) {
     + ' → ' + JSON.stringify([...previous, decisionId]));
 }
 
-/** Prepare an explicit text change or a proposed ADR. Applying it still goes through applyReview. */
-export function evolveReview(store: ModelStore, { targetId, edit, decision }: Evolution): Review {
-  if (!edit && !decision) throw Error('Choose a text change or propose a decision.');
+/** Preview explicit edits and, on request, their linked derivatives. Applying it still goes through applyReview. */
+export function evolveReview(store: ModelStore, { targetId, edit, decision, refresh, fillMissing }: Evolution): Review {
+  if (!edit && !decision && refresh !== true) throw Error('Choose a text change or propose a decision.');
   const draft = new Draft(store);
   const { copy, review } = draft;
   const target = catalogEntries(project(copy)).find(entry => entry.id === targetId);
@@ -56,6 +59,7 @@ export function evolveReview(store: ModelStore, { targetId, edit, decision }: Ev
     review.lines.push('Before · ' + field + ' · ' + (before ?? '(unset)'), 'After · ' + field + ' · ' + after);
   }
 
+  let proposed: string | undefined;
   if (decision) {
     const native = owner && fieldsOf(owner.def).some(f => f.name === 'decisionIds' && f.kind === 'refs');
     const name = required(decision.name, 'an ADR name');
@@ -63,11 +67,14 @@ export function evolveReview(store: ModelStore, { targetId, edit, decision }: Ev
     const rationale = (native ? '' : 'Target: ' + targetId + ' · ' + target.label + '\n') + required(decision.rationale, 'a rationale');
     const source = native ? undefined : 'modux:target:' + targetId;
     const id = draft.add('decisions', name, { status: 'PROPOSED', decision: text, rationale, ...(source ? { source } : {}) });
+    proposed = id;
     review.lines.push('New ADR · ' + name + ' [' + id + '] · PROPOSED · Project ' + copy.all('projects')[0].id,
       'Decision · ' + text, 'Rationale · ' + rationale);
     if (source) review.lines.push('Source · ' + source);
     if (native) attach(draft, owner.type, targetId, id);
     if (decision.hlaId !== undefined) attach(draft, 'hlas', required(decision.hlaId, 'an HLA ID'), id);
   }
+  if (refresh === true) refreshArtifacts(store, draft, targetId, fillMissing === true,
+    decision?.hlaId === undefined ? proposed : undefined);
   return review;
 }
