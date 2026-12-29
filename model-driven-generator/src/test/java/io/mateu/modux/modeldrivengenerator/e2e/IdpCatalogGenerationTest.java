@@ -101,6 +101,17 @@ class IdpCatalogGenerationTest {
     }
 
     @Test
+    void theCopyOfAnAggregateIsADependencyAndNotAnEventFromOutside(@TempDir Path tmp) throws Exception {
+        var output = output(tmp, "tickets");
+        var catalog = generate("../media/promo-video/app/modux", "tickets", output, tmp);
+
+        var edges = new ArrayList<String>();
+        catalog.path("dependencies").forEach(d -> edges.add(d.path("from").asText() + " " + d.path("kind").asText() + " " + d.path("to").asText() + " " + d.path("via").asText()));
+        assertThat(edges).contains("Analytics consumes Sales Purchase", "Sales consumes Catalog Concert", "Catalog uses Legacy venues");
+        assertThat(Files.readString(output.resolve("docs/catalog.md"))).doesNotContain("outside the system", "concertestado");
+    }
+
+    @Test
     void theIpaasCatalogueShowsTheWorkflowAndTheExternalSystems(@TempDir Path tmp) throws Exception {
         var output = output(tmp, "ipaas");
         var catalog = generate("../sample/patterns/ipaas/model-driven-store.yaml", "ipaas-reservas", output, tmp);
