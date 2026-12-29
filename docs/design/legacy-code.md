@@ -1,6 +1,7 @@
 # Leer el código de un sistema que ya existe
 
-> **Estado: propuesta.** Pieza 13b de [domo-plan.md](domo-plan.md). No hay nada programado.
+> **Estado: aprobada el 2026-12-29**, como documento y no como elementos del modelo. Pieza 13b de [domo-plan.md](domo-plan.md).
+> No hay nada programado.
 
 ## Qué debe poder hacerse
 
@@ -81,8 +82,7 @@ HTML para mirar, y lo que aquí importa es cruzar los módulos con las tablas ya
 2. **Entradas y el orden propuesto.**
 3. **Los XML** de Hibernate, MyBatis y Spring, si el sistema de la prueba los usa.
 
-## Lo que hay que decidir
+## Lo que falta por decidir
 
-1. ¿Vale que sea **un documento y no elementos del modelo**?
-2. **¿Con qué sistema Java antiguo se prueba?** Hace falta una copia de su `.war` o sus `.jar`, que se lee en local y no sale
-   de la máquina.
+**¿Con qué sistema Java antiguo se prueba?** Hace falta una copia de su `.war` o sus `.jar`, que se lee en local y no sale
+de la máquina.
