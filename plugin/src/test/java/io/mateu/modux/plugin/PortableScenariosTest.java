@@ -94,14 +94,30 @@ class PortableScenariosTest {
         assertEquals("/v1/format", check.route());
         assertFalse(check.toString().contains("synthetic result"));
         var base = serve(200, "application/json; charset=utf-8", RESPONSE);
-        check.run(base);
+        check.run(base, null);
         var json = new ObjectMapper();
         assertEquals(json.readTree("""
                 {"label":" Café ","count":-2147483648,"active":false}
                 """), json.readTree(request.get()));
-        assertThrows(PortableScenarios.Failure.class, () -> check.rejectInvalid(base));
-        check.rejectInvalid(serve(400, "application/json", "{}"));
+        assertThrows(PortableScenarios.Failure.class, () -> check.rejectInvalid(base, null));
+        check.rejectInvalid(serve(400, "application/json", "{}"), null);
         assertEquals("{}", request.get());
+    }
+
+    @Test void scopeComesFromTheRequestAndRequiresBothDenials() throws Exception {
+        var scoped = STORE.replace("publicAccess: true", "publicAccess: false\n  allowedScopes: ['modux-access:sales:sell:label']")
+                .replace(" Café ", "store:palma");
+        var check = plan(scoped).getFirst();
+        assertEquals("store:palma", check.grant().scope());
+        assertThrows(IllegalArgumentException.class, () -> plan(scoped.replace("store:palma", "*")));
+        assertThrows(IllegalArgumentException.class, () -> plan(scoped.replace("python-fastapi", "java-quarkus")));
+        var identity = PortableTestIdentity.create(List.of(check.grant()));
+        var unguarded = serve(200, "application/json", RESPONSE);
+        var wrong = assertThrows(PortableScenarios.Failure.class, () -> check.run(unguarded, identity));
+        assertEquals("Expected HTTP 401, received HTTP 200", wrong.getMessage());
+        var alwaysUnauthorized = serve(401, "application/json", "{}");
+        var denied = assertThrows(PortableScenarios.Failure.class, () -> check.run(alwaysUnauthorized, identity));
+        assertEquals("Expected HTTP 403, received HTTP 401", denied.getMessage());
     }
 
     @Test void checksEveryScenarioInAnExplicitlyAssignedModule() throws Exception {
@@ -157,7 +173,7 @@ class PortableScenariosTest {
                 "{}", RESPONSE + "{}", "{invalid", " ".repeat(1_048_576) + RESPONSE
         )) {
             var base = serve(200, "application/json", wrong);
-            var failure = assertThrows(PortableScenarios.Failure.class, () -> check.run(base));
+            var failure = assertThrows(PortableScenarios.Failure.class, () -> check.run(base, null));
             assertFalse(failure.getMessage().contains("synthetic result"));
             assertNull(failure.getCause());
         }
@@ -167,13 +183,13 @@ class PortableScenariosTest {
         var check = plan(STORE).getFirst();
         for (int status : List.of(201, 307, 400, 500, 501)) {
             var base = serve(status, "application/json", RESPONSE);
-            var failure = assertThrows(PortableScenarios.Failure.class, () -> check.run(base));
+            var failure = assertThrows(PortableScenarios.Failure.class, () -> check.run(base, null));
             assertEquals("Expected HTTP 200, received HTTP " + status, failure.getMessage());
         }
         var base = serve(200, "text/plain", RESPONSE);
-        assertThrows(PortableScenarios.Failure.class, () -> check.run(base));
+        assertThrows(PortableScenarios.Failure.class, () -> check.run(base, null));
         request.set(null);
-        assertThrows(PortableScenarios.Failure.class, () -> check.run(base.resolve("/unexpected")));
+        assertThrows(PortableScenarios.Failure.class, () -> check.run(base.resolve("/unexpected"), null));
         assertNull(request.get());
     }
 }

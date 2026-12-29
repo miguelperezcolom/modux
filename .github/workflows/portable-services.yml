@@ -37,6 +37,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+          settings-path: ${{ runner.temp }}
       - uses: ./.github/actions/maven
       - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
@@ -46,6 +47,11 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Install candidate artifacts
         run: |
+          # The isolated JVM builds do not inherit MAVEN_ARGS. Use the mirror in this disposable job too.
+          mkdir -p "$HOME/.m2"
+          if [ ! -e "$HOME/.m2/settings.xml" ]; then
+            cp .github/actions/maven/settings.xml "$HOME/.m2/settings.xml"
+          fi
           cargo --version
           mvn -B -f model-driven-generator install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
           mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
@@ -62,3 +68,5 @@ jobs:
         run: python3 -B sample/portable/verify_evolve.py
       - name: Reject stale evidence across FastAPI and Fastify in one project
         run: python3 -B sample/portable/verify_mixed_evolve.py
+      - name: Verify global and scoped permissions with disposable Evolve identities
+        run: python3 -B sample/portable/verify_access_evolve.py

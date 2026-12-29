@@ -32,21 +32,25 @@ final class PortableVerification {
             return Map.of();
         }
         var outcomes = new LinkedHashMap<String, ScenarioOutcome>();
-        int passed = 0, rejected = 0;
+        int passed = 0, rejected = 0, protectedScenarios = 0;
         var failures = new ArrayList<String>();
         var snapshots = new ArrayList<PortableRuntime>();
         for (var plan : plans) {
             var service = plan.slug() + " (" + plan.profile() + ")";
             log.info("Modux: verifying " + service);
             var probed = new HashSet<String>();
-            try (var runtime = PortableRuntime.start(plan.profile(), output.resolve(plan.slug()), offline)) {
+            var grants = plan.checks().stream().map(PortableScenarios.Check::grant)
+                    .filter(java.util.Objects::nonNull).distinct().toList();
+            var identity = grants.isEmpty() ? null : PortableTestIdentity.create(grants);
+            try (var runtime = PortableRuntime.start(plan.profile(), output.resolve(plan.slug()), offline, identity)) {
                 snapshots.add(runtime);
                 for (var check : plan.checks()) {
                     if (!runtime.alive()) throw new IOException("Service stopped");
                     try {
-                        check.run(runtime.baseUri());
+                        check.run(runtime.baseUri(), identity);
+                        if (check.grant() != null) protectedScenarios++;
                         if (critical && probed.add(check.route())) {
-                            check.rejectInvalid(runtime.baseUri());
+                            check.rejectInvalid(runtime.baseUri(), identity);
                             rejected++;
                         }
                         if (!runtime.alive()) throw new IOException("Service stopped");
@@ -82,7 +86,7 @@ final class PortableVerification {
             outcomes.values().removeIf(value -> value == ScenarioOutcome.PASSES);
         } else {
             report.pass("Passing HTTP scenarios: " + passed + ", invalid requests rejected: " + rejected
-                    + ", services: " + plans.stream().map(p -> p.slug() + " (" + p.profile() + ")").toList());
+                    + ", protected scenarios: " + protectedScenarios + ", services: " + plans.stream().map(p -> p.slug() + " (" + p.profile() + ")").toList());
         }
         return outcomes;
     }

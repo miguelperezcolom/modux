@@ -42,7 +42,7 @@ only supports source output and cannot supply a full Evolve run.
 
 ### Specify an independent answer
 
-Give each public POST operation a scenario. In the use case, set the input values
+Give each POST operation a scenario. In the use case, set the input values
 in **when** and the expected response in **result**. Include every field by name.
 Use strings for the model values. The verifier sends typed JSON based on the input
 model and interprets the expected values using the output model.
@@ -65,9 +65,23 @@ business rule independently of the mapping or implementation.
 
 Use synthetic data. Integers must be canonical signed 32-bit values and booleans
 must be `true` or `false`. A description can accompany a complete example.
-Text alone, given/then facts, context BDD, or operations that need a token block
-advanced verification. Use the separate scoped access tests for protected services.
-Evolve never disables the guard to obtain a passing response.
+Text alone, given/then facts and context BDD block advanced verification.
+
+### Verify Modux Access locally
+
+For protected FastAPI and Fastify operations, keep the generated authorization
+guard enabled. An operation with `allowedScopes: ["modux-access:sales:orders.cancel:store"]`
+needs a concrete scenario value such as `store:palma` in the input field named
+`store`. A global rule names `*` in the rule itself. Never put a wildcard in the
+request field.
+
+Each temporary service gets a fresh test identity, public key and permission catalog.
+The signing key stays in the Maven process. For each protected example Evolve
+requires HTTP 401 without a token, 403 with a valid identity lacking the applicable
+grant, then 200 and the exact expected answer with the appropriate permission.
+For a scoped example the denied identity has the permission in another scope.
+These checks exercise local enforcement. They do not test a live issuer, deployed
+gateway, production key rotation or the actual permission assignments of a user.
 
 ### Run and interpret the checks
 
@@ -98,11 +112,14 @@ a baseline or deploys the service.
 
 ### Prepare the build environment
 
-Use JDK 21 and Maven for the goal, plus the service's own toolchain on the IDE
+Use macOS or Linux with JDK 21 and Maven for the goal, plus the service's own toolchain on the IDE
 or terminal PATH. Quarkus and Micronaut use Maven, ASP.NET Core requires .NET 10,
 Axum uses Cargo, Fastify needs Node and npm, and FastAPI requires Python with
 venv and pip. Set `PORTABLE_PYTHON` to an absolute interpreter path if needed.
-For offline Maven runs, prepare dependencies in advance. For Python, point
+Keep virtual environments with symbolic links outside the generated tree.
+Child processes start with a limited environment. They do not inherit Maven CLI
+arguments, proxy variables or credentials from the launching shell. Configure
+mirrors in the tool's own settings. For offline Maven runs, prepare dependencies in advance. For Python, point
 `PIP_FIND_LINKS` at an absolute local wheel directory.
 
 Evolve stages generated build files, the active custom tree and supported lock

@@ -47,6 +47,7 @@ final class PortableRuntime implements AutoCloseable {
     private String profile;
     private Path source;
     private Map<Path, String> inputs;
+    private Map<String, String> access = Map.of();
     private Process child;
     private int port;
 
@@ -64,11 +65,12 @@ final class PortableRuntime implements AutoCloseable {
         Runtime.getRuntime().addShutdownHook(shutdown);
     }
 
-    static PortableRuntime start(String profile, Path serviceDir, boolean offline) throws Exception {
+    static PortableRuntime start(String profile, Path serviceDir, boolean offline, PortableTestIdentity identity) throws Exception {
         var runtime = new PortableRuntime();
         try {
             runtime.prepare(profile, serviceDir);
             var command = runtime.build(profile, serviceDir.getFileName().toString(), offline);
+            if (identity != null) runtime.access = identity.environment(runtime.work);
             runtime.serve(command, Duration.ofSeconds(60));
             return runtime;
         } catch (Exception failure) {
@@ -114,6 +116,10 @@ final class PortableRuntime implements AutoCloseable {
             default -> List.<String>of();
         }) {
             if (Files.exists(source.resolve(lock), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, Path.of(lock));
+        }
+        if ("python-fastapi".equals(profile) || "typescript-fastify".equals(profile)) {
+            var guard = Path.of("modux_access." + backend.extension());
+            if (Files.exists(source.resolve(guard), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, guard);
         }
         var active = profile.equals("rust-axum") ? "rust" : profile;
         var customRoot = source.resolve(slug + "-custom");
@@ -163,7 +169,7 @@ final class PortableRuntime implements AutoCloseable {
                 yield List.of("dotnet", "bin/Debug/net10.0/Service.dll");
             }
             case "rust-axum" -> {
-                var cargo = new ArrayList<>(List.of("cargo", "build"));
+                var cargo = new ArrayList<>(List.of("cargo", "build", "--target-dir", "target"));
                 if (offline) cargo.add("--offline");
                 if (Files.exists(work.resolve("Cargo.lock"))) cargo.add("--locked");
                 run(cargo);
@@ -223,7 +229,10 @@ final class PortableRuntime implements AutoCloseable {
         environment.keySet().removeIf(k -> !ENVIRONMENT.contains(k.toUpperCase(java.util.Locale.ROOT)));
         environment.put("DOTNET_CLI_TELEMETRY_OPTOUT", "1");
         environment.put("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE", "1");
-        if (port != 0) environment.put("PORT", Integer.toString(port));
+        if (port != 0) {
+            environment.put("PORT", Integer.toString(port));
+            environment.putAll(access);
+        }
         try {
             child = builder.start();
             child.getOutputStream().close();
