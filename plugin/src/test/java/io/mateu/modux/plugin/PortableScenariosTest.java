@@ -120,6 +120,31 @@ class PortableScenariosTest {
         assertEquals("Expected HTTP 403, received HTTP 401", denied.getMessage());
     }
 
+    @Test void rejectsAGuardThatIgnoresThePermissionBitInTheRightScope() throws Exception {
+        var scoped = STORE.replace("publicAccess: true", "publicAccess: false\n  allowedScopes: ['modux-access:sales:sell:label']")
+                .replace(" Café ", "store:palma");
+        var check = plan(scoped).getFirst();
+        var identity = PortableTestIdentity.create(List.of(check.grant()));
+        var calls = new java.util.concurrent.atomic.AtomicInteger();
+        server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/v1/format", exchange -> {
+            try (exchange) {
+                exchange.getRequestBody().readAllBytes();
+                int status = switch (calls.incrementAndGet()) {
+                    case 1 -> 401;
+                    case 2 -> 403;
+                    default -> 200;
+                };
+                exchange.sendResponseHeaders(status, -1);
+            }
+        });
+        server.start();
+        var base = URI.create("http://127.0.0.1:" + server.getAddress().getPort());
+        var wrong = assertThrows(PortableScenarios.Failure.class, () -> check.run(base, identity));
+        assertEquals("Expected HTTP 403, received HTTP 200", wrong.getMessage());
+        assertEquals(3, calls.get());
+    }
+
     @Test void checksEveryScenarioInAnExplicitlyAssignedModule() throws Exception {
         var split = STORE.replace("elementIds: [mail]", "elementIds: [format]")
                 .replace("moduleIds: [messages]", "moduleIds: [other]")

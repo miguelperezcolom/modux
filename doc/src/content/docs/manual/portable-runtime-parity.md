@@ -79,7 +79,9 @@ Each temporary service gets a fresh test identity, public key and permission cat
 The signing key stays in the Maven process. For each protected example Evolve
 requires HTTP 401 without a token, 403 with a valid identity lacking the applicable
 grant, then 200 and the exact expected answer with the appropriate permission.
-For a scoped example the denied identity has the permission in another scope.
+For one denial the permission applies only in another scope. For the other,
+the scope matches but the permission bit is unset. A scoped permission alone
+must also fail when the operation requires a global grant.
 These checks exercise local enforcement. They do not test a live issuer, deployed
 gateway, production key rotation or the actual permission assignments of a user.
 

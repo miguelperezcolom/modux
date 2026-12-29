@@ -86,7 +86,7 @@ final class PortableVerification {
             outcomes.values().removeIf(value -> value == ScenarioOutcome.PASSES);
         } else {
             report.pass("Passing HTTP scenarios: " + passed + ", invalid requests rejected: " + rejected
-                    + ", protected scenarios: " + protectedScenarios + ", services: " + plans.stream().map(p -> p.slug() + " (" + p.profile() + ")").toList());
+                    + ", synthetic protected scenarios: " + protectedScenarios + ", services: " + plans.stream().map(p -> p.slug() + " (" + p.profile() + ")").toList());
         }
         return outcomes;
     }

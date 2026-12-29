@@ -180,6 +180,7 @@ final class PortableScenarios {
             if (grant != null) {
                 post(baseUri, input, 401, null);
                 post(baseUri, input, 403, identity.denied(grant));
+                post(baseUri, input, 403, identity.missingPermission(grant));
                 token = identity.allowed(grant);
             }
             var response = post(baseUri, input, 200, token);

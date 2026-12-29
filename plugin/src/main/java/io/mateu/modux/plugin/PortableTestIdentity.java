@@ -79,29 +79,32 @@ final class PortableTestIdentity {
     }
 
     String allowed(Grant grant) throws GeneralSecurityException, JsonProcessingException {
-        return token(grant, grant.scope());
+        return token(grant, grant.scope(), true);
     }
 
-    /** A valid identity with the same permission elsewhere, or no grant for a global operation. */
+    /** The right permission in another scope, or only locally for a global operation. */
     String denied(Grant grant) throws GeneralSecurityException, JsonProcessingException {
         var scope = grant.scope();
-        if ("*".equals(scope)) return token(grant, null);
+        if ("*".equals(scope)) return token(grant, "store:other", true);
         var prefix = scope.substring(0, scope.indexOf(':') + 1);
-        return token(grant, prefix + (scope.endsWith(":other") ? "elsewhere" : "other"));
+        return token(grant, prefix + (scope.endsWith(":other") ? "elsewhere" : "other"), true);
     }
 
-    private String token(Grant grant, String scope) throws GeneralSecurityException, JsonProcessingException {
+    /** Right scope, valid bitmap, missing permission. */
+    String missingPermission(Grant grant) throws GeneralSecurityException, JsonProcessingException {
+        return token(grant, grant.scope(), false);
+    }
+
+    private String token(Grant grant, String scope, boolean enabled) throws GeneralSecurityException, JsonProcessingException {
         if (!grants.contains(grant)) throw new IllegalArgumentException("Undeclared portable test grant");
         var now = Instant.now().getEpochSecond();
         var claims = JSON.createObjectNode().put("iss", ISSUER).put("aud", audience)
                 .put("sub", "synthetic-operator").put("iat", now).put("exp", now + 60);
         var area = claims.putObject("perm").putObject(grant.context()).put("v", 1);
-        if (scope != null) {
-            int bit = positions.get(grant.context()).get(grant.permission());
-            var bitmap = new byte[bit / 8 + 1];
-            bitmap[bit / 8] = (byte) (1 << (bit % 8));
-            area.put(scope, URL.encodeToString(bitmap));
-        }
+        int bit = positions.get(grant.context()).get(grant.permission());
+        var bitmap = new byte[bit / 8 + 1];
+        if (enabled) bitmap[bit / 8] = (byte) (1 << (bit % 8));
+        area.put(scope, URL.encodeToString(bitmap));
         var header = JSON.writeValueAsBytes(Map.of("alg", "RS256", "typ", "JWT"));
         var content = URL.encodeToString(header) + "." + URL.encodeToString(JSON.writeValueAsBytes(claims));
         var signature = Signature.getInstance("SHA256withRSA");

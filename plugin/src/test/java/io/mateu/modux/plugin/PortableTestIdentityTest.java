@@ -58,7 +58,10 @@ class PortableTestIdentityTest {
             assertEquals(2, denied.size());
         }
         assertEquals("AQ", verified(identity.allowed(GLOBAL), env).path("*").asText());
-        assertEquals(1, verified(identity.denied(GLOBAL), env).size());
+        assertEquals("AQ", verified(identity.denied(GLOBAL), env).path("store:other").asText());
+        for (var grant : List.of(SCOPED, GLOBAL)) {
+            assertEquals("AA", verified(identity.missingPermission(grant), env).path(grant.scope()).asText());
+        }
     }
 
     @Test void encodesOnePermissionAcrossByteBoundaries() throws Exception {
