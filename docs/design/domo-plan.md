@@ -2,8 +2,8 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** pieza 10. La 9 está hecha ([element-state.md](element-state.md)); las etiquetas esperan a que alguien las
-> eche en falta. La integración
+> **Siguiente paso:** pieza 10b, las decisiones que cuentan. La 10 está hecha: vista en un HTML suelto, recorridos sobre el
+> dibujo y documento arc42. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
@@ -111,12 +111,13 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 9. ◆ **Estado** (Future, Deprecated, Removed) **y etiquetas**. Hay que decidir si un elemento
   Future genera código.
   Decidido: no genera. Nota: [element-state.md](element-state.md).
-- [ ] 10. **Recorridos paso a paso** y documento arc42. En tres partes:
+- [x] 10. **Recorridos paso a paso** y documento arc42. En tres partes:
   - [x] **Una vista en un HTML suelto** que se explora sin modux: enfocar un elemento, seguir las flechas
     hacia arriba o hacia abajo y el camino entre dos. Sigue lo que dibuja la vista, no el modelo entero.
   - [x] Recorrer un workflow, un proceso o un caso de uso paso a paso sobre el dibujo, en el editor y en la
     página exportada. No elige ramas ni ejecuta nada: es orden de lectura. El vídeo del recorrido espera a que alguien lo pida.
-  - [ ] El documento de arquitectura arc42.
+  - [x] El documento de arquitectura arc42 (`modux:arc42`): `template.md` es de quien lo escribe y `architecture.md` se
+    escribe cada vez. Eso cubre también las plantillas propias. No hay informe HTML navegable de todo el modelo.
 - [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
   - «Sustituye a» y exportación a `docs/adr/`.

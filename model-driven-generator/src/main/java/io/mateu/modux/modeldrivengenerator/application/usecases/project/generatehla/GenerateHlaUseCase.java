@@ -72,10 +72,48 @@ public class GenerateHlaUseCase {
     }
 
     private static String state(List<FutureElements.Planned> elements, java.util.function.Predicate<String> shown, String title) {
-        var names = elements.stream().filter(e -> shown.test(e.id()))
+        var names = list(elements, shown);
+        return names.isEmpty() ? "" : "\n## " + title + "\n\n" + names + "\n";
+    }
+
+    private static String list(List<FutureElements.Planned> elements, java.util.function.Predicate<String> shown) {
+        return elements.stream().filter(e -> shown.test(e.id()))
                 .map(e -> "- **" + e.name() + "** (" + e.type() + ")" + (e.description() == null ? "" : ": " + e.description().strip().replaceAll("\\s+", " ")))
-                .toList();
-        return names.isEmpty() ? "" : "\n## " + title + "\n\n" + String.join("\n", names) + "\n";
+                .collect(java.util.stream.Collectors.joining("\n"));
+    }
+
+    /**
+     * The architecture document of the whole system in the chapters of arc42, in {@code folder}:
+     * {@code template.md}, written only when it is not there, and {@code architecture.md}, every time.
+     */
+    @SneakyThrows
+    public List<Path> writeArc42(Path folder, Map<String, ScenarioOutcome> outcomes) {
+        var es = spanish();
+        var written = new ArrayList<Path>();
+        var template = folder.resolve("template.md");
+        var ours = Arc42Document.template(repository.findAllOfType(ProjectEntity.class).stream().map(ProjectEntity::name).filter(java.util.Objects::nonNull).findFirst()
+                .orElse(es ? "El sistema" : "The system"), es);
+        var words = Files.exists(template) ? Files.readString(template) : ours;
+        var everything = List.copyOf(repository.allElements());
+        var planned = list(new FutureElements(everything).planned(), id -> true);
+        var deprecated = list(new DeprecatedElements(everything).told(), id -> true);
+        String document;
+        repository.beginDerived();
+        try {
+            repository.hideFuture();
+            var elements = List.copyOf(repository.allElements());
+            document = new Arc42Document(elements, ModelSnapshot.from(repository), new Traceability(elements, es, outcomes), es,
+                    ViewDocument.projectFolder(repository.storePath()), folder, planned, deprecated).render(words);
+        } finally {
+            repository.reload();
+            repository.endDerived();
+        }
+        Files.createDirectories(folder);
+        if (!Files.exists(template)) written.add(Files.writeString(template, ours));
+        written.add(Files.writeString(folder.resolve("architecture.md"), (es
+                ? "<!-- Escrito por `mvn modux:arc42` con el modelo y template.md. No editar: tus palabras van en template.md. -->\n\n"
+                : "<!-- Written by `mvn modux:arc42` from the model and template.md. Do not edit: your words go in template.md. -->\n\n") + document));
+        return written;
     }
 
     /**

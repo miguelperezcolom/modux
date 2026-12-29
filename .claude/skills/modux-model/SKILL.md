@@ -458,6 +458,8 @@ record in `changes/` next to the model. Start one with `-Dmodux.changes.record=<
 
 `mvn modux:hla` writes `HLA.generated.md`, the design document derived from the model; declare
 the project's `objective` so its first section says what the system is for.
+`mvn modux:arc42` writes the architecture document of the whole system in `docs/arc42/`: `template.md` once, for people to
+write in around the `{{modux:…}}` marks, and `architecture.md` every time. Never edit `architecture.md`.
 
 ## Do not edit generated code
 
