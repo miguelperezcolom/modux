@@ -15,6 +15,7 @@ import type { Scene, SceneNode, SceneEdge, Point } from '../scene.js';
 import './diagram-review.js';
 import type { DiagramReview } from './diagram-review.js';
 import { viewImage } from '../view-image.js';
+import { viewPage } from '../view-page/view-page.js';
 import type { AggregateRef, ModuxModel } from '../model.js';
 import './deployment-panel.js';
 import './agent-review-panel.js';
@@ -1351,6 +1352,13 @@ export class ArchiShell extends LitElement {
 
   /** What is on the canvas, as an image. Null when it is empty. */
   image(shows: Record<string, string>): Promise<string | null> { return viewImage(this.displayScene, this.displayedBends, shows); }
+  /** The same as a page that is explored without modux. Null when it is empty. */
+  async page(title: string): Promise<string | null> {
+    const scene = this.displayScene, image = await viewImage(scene, this.displayedBends, {}, true);
+    return image && viewPage(image, scene, {
+      title, kindOf: (n) => catalogKindLabel(n.kind), lineOf: (e) => e.label || relLabel(e.kind), textOf: (id) => this.model?.descriptions?.[id],
+    });
+  }
   private get canvasEl() { return this.renderRoot.querySelector('modux-canvas') as ModuxCanvas | null; }
   private onContextMenu = (e: MouseEvent) => {
     const id = this.canvasEl?.nodeIdAtClient(e.clientX, e.clientY);
@@ -2953,6 +2961,8 @@ export class ArchiShell extends LitElement {
               await this.canvasEl?.updateComplete;
               this.canvasEl?.fit();
             }}>▧</button>
+          ${this.runnable ? html`<button data-page title=${t('archi.page.export')} aria-label=${t('archi.page.export')} ?disabled=${!this.scene.nodes.length}
+            @click=${() => this.emit('page-requested', null)}>↗</button>` : nothing}
         </div>
         ${this.renderStart()}
         ${floats && this.scene.nodes.length ? html`<div class="legend">${(() => {

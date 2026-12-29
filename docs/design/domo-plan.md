@@ -111,7 +111,11 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [x] 9. ◆ **Estado** (Future, Deprecated, Removed) **y etiquetas**. Hay que decidir si un elemento
   Future genera código.
   Decidido: no genera. Nota: [element-state.md](element-state.md).
-- [ ] 10. **Recorridos paso a paso** y documento arc42.
+- [ ] 10. **Recorridos paso a paso** y documento arc42. En tres partes:
+  - [x] **Una vista en un HTML suelto** que se explora sin modux: enfocar un elemento, seguir las flechas
+    hacia arriba o hacia abajo y el camino entre dos. Sigue lo que dibuja la vista, no el modelo entero.
+  - [ ] Recorrer un workflow o un caso de uso paso a paso sobre ese mismo dibujo.
+  - [ ] El documento de arquitectura arc42.
 - [ ] 10b. **Decisiones (ADR) que cuentan.** En Domo son solo un registro. Aquí ya se enlazan a
   elementos (`decisionIds`); no cambian el código, pero sí pueden validar el modelo:
   - «Sustituye a» y exportación a `docs/adr/`.

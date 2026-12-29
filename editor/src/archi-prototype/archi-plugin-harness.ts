@@ -78,6 +78,7 @@ let view = (open === MAIN ? localStorage.getItem(VK) : others()[open])
         return true;
       case 'viewFile': return open;
       case 'writeViewImage': localStorage.setItem('archi-harness-image', req.content as string); return true;
+      case 'writeViewPage': localStorage.setItem('archi-harness-page', req.content as string); return true;
       case 'run': console.info(`harness: run ${JSON.stringify(req)}`); return null;
       case 'changes': {
         // as the IDE does: the answer comes later; what `changes/` accepts is accepted

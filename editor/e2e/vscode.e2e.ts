@@ -25,7 +25,7 @@ it('draws over the files, saves them, and hears what others change', async () =>
   createModel(dir, { name: 'Tool library', packageName: 'com.acme.tools', maven: true, format: false, version: '1.0.0' });
   const view = createView(dir, 'Overview'), told: string[] = [], modified: boolean[] = [];
   const tell = (name: string) => () => { told.push(name); };
-  const ide: Ide = { modified: (m) => { modified.push(m); }, openView: tell('openView'), openCode: tell('openCode'), run: tell('run'), check: tell('check'), changes: tell('changes') };
+  const ide: Ide = { modified: (m) => { modified.push(m); }, openView: tell('openView'), openCode: tell('openCode'), openPage: tell('openPage'), run: tell('run'), check: tell('check'), changes: tell('changes') };
   const session = new Session(view, ide);
 
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 } }), errors: string[] = [];

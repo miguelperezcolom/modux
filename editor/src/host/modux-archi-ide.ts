@@ -26,7 +26,7 @@ import { project } from '../store/project.js';
 import { ModelStore } from '../store/store.js';
 import { flush, loadTree } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, listViews, readView, viewFile, writeView, writeViewImage, type Bridge, type IdeFileSystem,
+  hostBridge, ideFileSystem, listViews, readView, viewFile, writeView, writeViewImage, writeViewPage, type Bridge, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
@@ -436,6 +436,20 @@ export class ModuxArchiIde extends LitElement {
     }
   }
 
+  /** The view as a page anybody can open: what is on the canvas now, saved or not. */
+  private async exportPage(): Promise<void> {
+    const bridge = hostBridge();
+    if (!bridge) return;
+    try {
+      const file = (await viewFile(bridge)).split('/').pop()!.replace(/\.modux-view\.yaml$/, '');
+      const page = await this.shell?.page(this.doc.name || file);
+      if (page) await writeViewPage(bridge, page);
+      this.error = null;
+    } catch (e) {
+      this.error = t('hosts.ide.pageFailed', { message: message(e) });
+    }
+  }
+
   /** Another view opens from what is on disk: this one is saved first. */
   private async openView(path: string): Promise<void> {
     const bridge = hostBridge();
@@ -656,6 +670,7 @@ export class ModuxArchiIde extends LitElement {
         }}
         @view-chosen=${(e: CustomEvent<{ path: string }>) => void this.openView(e.detail.path)}
         @view-wanted=${(e: CustomEvent<{ viewId: string; name: string; members: ViewMember[] }>) => void this.createView(e.detail)}
+        @page-requested=${() => void this.exportPage()}
         @run-requested=${this.onRun}
         @code-requested=${(e: CustomEvent<{ type: string; id: string }>) => void this.openCode(e.detail)}
         @changes-requested=${() => this.askChanges()}

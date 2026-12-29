@@ -11,6 +11,8 @@ export interface Ide {
   modified(modified: boolean, conflict: boolean): void;
   openView(file: string): void;
   openCode(element: Element): void;
+  /** In the browser. */
+  openPage(file: string): void;
   run(catalog: string, request: RunRequest): void;
   /** They answer later, in the page. */
   check(catalog: string): void;
@@ -84,6 +86,12 @@ export class Session {
       case 'writeViewImage': {
         const image = this.view.replace(/\.yaml$/, '.svg'), content = text('content') ?? '';
         if (!fs.existsSync(image) || fs.readFileSync(image, 'utf8') !== content) fs.writeFileSync(image, content);
+        return true;
+      }
+      case 'writeViewPage': {
+        const page = this.view.replace(/\.yaml$/, '.html');
+        fs.writeFileSync(page, text('content') ?? '');
+        this.ide.openPage(page);
         return true;
       }
       case 'createView': {
