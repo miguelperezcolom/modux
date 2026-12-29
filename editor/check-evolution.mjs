@@ -91,7 +91,7 @@ async function exerciseEditor() {
 
 function maven(goal, ...args) {
   const result = spawnSync('mvn', ['-B', '-N', 'io.mateu.modux:modux-maven-plugin:'+version+':'+goal, ...args],
-    { cwd:root, stdio:'inherit' });
+    { cwd:root, stdio:'inherit', timeout:600_000 });
   if (result.error) throw result.error;
   assert.equal(result.signal, null);
   return result.status;

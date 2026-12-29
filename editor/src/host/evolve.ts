@@ -132,6 +132,7 @@ export class Evolve extends LitElement {
     } else this.dialog.close();
   }
   private reset() {
+    this.level = 'LOCAL';
     this.stale = this.closing = false;
     this.draft = {};
     this.refresh = true;
@@ -185,7 +186,8 @@ export class Evolve extends LitElement {
           const next = evolvePlan(proposed, this.target, this.intent);
           const floor = Math.max(levels.indexOf(this.pending?.level ?? 'LOCAL'), levels.indexOf(this.plan!.level), levels.indexOf(next.level),
             next.scenarios.length ? levels.indexOf('COORDINATED') : 0);
-          this.minimum = this.level = name ? 'CRITICAL' : levels[floor];
+          this.minimum = name ? 'CRITICAL' : levels[floor];
+          if (levels.indexOf(this.level) < levels.indexOf(this.minimum)) this.level = this.minimum;
           this.preview = review;
           await this.updateComplete;
           this.renderRoot.querySelector('article')?.focus();

@@ -53,12 +53,13 @@ it('previews derived changes and saves both files before requesting a fixed risk
   await analyze('rule');
   expect(await dialog.locator('article').innerText()).toContain('R7 Keep the original receipt');
   expect(await request()).toBeNull();
+  await field('level').selectOption('COORDINATED');
   await field('refresh').uncheck();
   await click('Preview');
   expect(await dialog.locator('article').innerText()).not.toContain('R7 Keep the original receipt');
   await field('refresh').check();
   await click('Preview');
-  await field('level').selectOption('COORDINATED');
+  expect(await field('level').inputValue()).toBe('COORDINATED');
   await click('Apply, save and verify · COORDINATED');
   await expect.poll(request).toBe(JSON.stringify({op:'evolve',level:'COORDINATED'}));
   const saved = await page.evaluate(() => JSON.parse(sessionStorage.getItem('snapshot')!));
