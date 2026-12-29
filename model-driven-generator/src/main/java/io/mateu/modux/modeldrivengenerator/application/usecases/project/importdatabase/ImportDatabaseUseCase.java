@@ -45,7 +45,7 @@ public class ImportDatabaseUseCase {
 
     final ModelStore repository;
 
-    private record Column(String name, FieldDataType type, boolean required) {
+    private record Column(String name, FieldDataType type, boolean required, String remarks) {
     }
 
     private record Table(String schema, String name, String remarks, List<Column> columns, List<String> key,
@@ -104,7 +104,9 @@ public class ImportDatabaseUseCase {
                 continue;
             }
             var old = before.stream().filter(f -> f.systemValue() == null && plain(f.name()).equals(plain(column.name()))).findFirst();
-            fields.add(old.orElseGet(() -> field(id, column)));
+            // what somebody called it by hand is theirs
+            fields.add(old.map(f -> isLabel(column) && (f.label() == null || f.label().isBlank()) ? labelled(f, column.remarks()) : f)
+                    .orElseGet(() -> field(id, column)));
         }
         for (var field : before) {
             if (field.systemValue() != null) {
@@ -122,8 +124,21 @@ public class ImportDatabaseUseCase {
 
     private static ModelFieldEntity field(String modelId, Column column) {
         var id = modelId + "-" + kebab(column.name());
-        return new ModelFieldEntity(id, camel(column.name()), true, column.type(), null, false, null,
+        var field = new ModelFieldEntity(id, fieldName(column.name()), true, column.type(), null, false, null,
                 column.required() ? List.of(new ModelFieldValidationEntity(id + "-required", ModelFieldValidationType.NotNull, null)) : List.of());
+        return isLabel(column) ? labelled(field, column.remarks()) : field;
+    }
+
+    /** Whether what the database says of a column is short enough to be what it is called; if not, the table tells it. */
+    private static boolean isLabel(Column column) {
+        return column.remarks() != null && column.remarks().length() <= 40;
+    }
+
+    private static ModelFieldEntity labelled(ModelFieldEntity f, String label) {
+        return new ModelFieldEntity(f.id(), f.name(), f.basicType(), f.type(), f.modelId(), f.isEnum(), f.enumId(), f.validations(),
+                f.piiClassification(), f.anonymizationStrategy(), label, f.priority(), f.identifier(), f.valueObjectId(), f.entityId(),
+                f.collection(), f.stereotype(), f.readOnly(), f.systemValue(), f.referenceAggregateId(), f.currencyField(), f.contentTypeId(),
+                f.visibleWhen(), f.requiredWhen(), f.computed(), f.numbering());
     }
 
     // ---- the database --------------------------------------------------------------------
@@ -161,7 +176,7 @@ public class ImportDatabaseUseCase {
                 try (var rows = meta.getColumns(catalog, literal(meta, in), literal(meta, table.name()), "%")) {
                     while (rows.next()) {
                         table.columns().add(new Column(rows.getString("COLUMN_NAME"), type(rows),
-                                rows.getInt("NULLABLE") == DatabaseMetaData.columnNoNulls));
+                                rows.getInt("NULLABLE") == DatabaseMetaData.columnNoNulls, words(rows.getString("REMARKS"), "")));
                     }
                 }
                 try (var rows = meta.getPrimaryKeys(catalog, in, table.name())) {
@@ -249,12 +264,31 @@ public class ImportDatabaseUseCase {
     /** What the structure says that a model of a row does not. */
     private static String describe(Table table) {
         var said = new ArrayList<String>();
-        Optional.ofNullable(table.remarks()).filter(r -> !r.isBlank()).ifPresent(said::add);
+        Optional.ofNullable(words(table.remarks(), ".")).ifPresent(said::add);
         if (!table.key().isEmpty()) {
             said.add("Key: " + String.join(", ", table.key()) + ".");
         }
         table.references().forEach((column, other) -> said.add(column + " points to " + other + "."));
+        table.columns().stream().filter(c -> c.remarks() != null && !isLabel(c)).forEach(c -> said.add(c.name() + ": " + words(c.remarks(), ".")));
         return said.isEmpty() ? null : String.join(" ", said);
+    }
+
+    /** What somebody wrote in the database, in one line and ending so; null when nobody did. */
+    private static String words(String remarks, String end) {
+        if (remarks == null || remarks.isBlank()) {
+            return null;
+        }
+        var line = remarks.strip().replaceAll("\\s+", " ");
+        return line.matches(".*[.!?:;]") ? line : line + end;
+    }
+
+    /** What a record cannot call a component of its own. */
+    private static final java.util.Set<String> TAKEN = java.util.Set.of("clone", "finalize", "getClass", "hashCode", "notify", "notifyAll", "toString", "wait");
+
+    /** A column called like a word of Java gets an underscore, which reading its rows does not look at. */
+    private static String fieldName(String column) {
+        var name = camel(column);
+        return javax.lang.model.SourceVersion.isKeyword(name) || TAKEN.contains(name) ? name + "_" : name;
     }
 
     private static List<String> words(String name) {

@@ -25,7 +25,8 @@ mvn modux:import-database -Dmodux.system="Old ERP" \
 An old system often has no contract, but it has tables. This reads **their structure, never a
 row**, and leaves in the model an external system with its tables and, for each one, a model
 of what a row is: its columns with their types, and which are required. Its key and the
-tables it points to are said in the description. From there a table is
+tables it points to are said in the description. What the database says of a column (its comment) is the
+label of the field when it is short, and goes in the description of the table when it is long. From there a table is
 [read or captured](/manual/projections/) and
 [translated](/manual/model-mappings/) to your own words like anything else.
 
@@ -34,6 +35,8 @@ tables it points to are said in the description. From there a table is
   A user that can only read is enough.
 - `-Dmodux.dbTables='orders|order_.*'` reads only those tables: the part being worked on, not
   the whole database. Views are not read.
+- A column called like a word of Java gets an underscore: `class` is the field `class_`. Its values are read
+  just the same.
 - **Reading it again** brings the columns that are new and takes out the ones that are gone,
   with a warning. What was added by hand stays: names, labels, how changes are captured, the
   fields that say what happened to a row.

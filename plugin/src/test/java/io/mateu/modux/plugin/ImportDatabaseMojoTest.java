@@ -63,6 +63,25 @@ class ImportDatabaseMojoTest {
     }
 
     @Test
+    void whatTheDatabaseSaysOfAColumnIsKeptAndAWordOfJavaIsNoName() throws Exception {
+        sql("create table ARTICULOS (\"CLASS\" varchar(3) primary key, \"NOTIFY\" boolean, PVP decimal(8,2), IND_B varchar(1))",
+                "comment on table ARTICULOS is 'Lo que se vende'",
+                "comment on column ARTICULOS.PVP is 'Precio de venta'",
+                "comment on column ARTICULOS.IND_B is 'S si se puede vender sin existencias, N si no, y vacío en los de antes de 1998'");
+        importing("ARTICULOS");
+        assertEquals("class_:string, notify_:bool, pvp:number, indB:string", fields("ARTICULOS"));
+        assertEquals("Lo que se vende. Key: CLASS. IND_B: S si se puede vender sin existencias, N si no, y vacío en los de antes de 1998.",
+                table("ARTICULOS").description());
+        assertEquals("Precio de venta", row("ARTICULOS").fields().get(2).label());
+
+        // read again: the same fields, and what was called by hand stays
+        sql("comment on column ARTICULOS.PVP is 'Otra cosa'");
+        importing("ARTICULOS");
+        assertEquals("class_:string, notify_:bool, pvp:number, indB:string", fields("ARTICULOS"));
+        assertEquals("Precio de venta", row("ARTICULOS").fields().get(2).label());
+    }
+
+    @Test
     void onlyTheTablesAskedFor() throws Exception {
         importing("pedidos");
         assertEquals(List.of("PEDIDOS"), system().tables().stream().map(ExternalSystemTableEntity::name).toList());
