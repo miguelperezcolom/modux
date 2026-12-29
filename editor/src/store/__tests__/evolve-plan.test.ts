@@ -55,6 +55,21 @@ describe('evolution planning', () => {
     expect(plan.reasons).toContain('scope');
   });
 
+  it('includes the API and every regression case of an implementation without changing proof links', () => {
+    const s = ModelStore.from({
+      requirements: [{ id: 'r', resolvedByIds: ['refund'] }],
+      useCases: [{ id: 'refund', scenarios: [{ id: 'a', requirementIds: ['r'] }, { id: 'b' }] },
+        { id: 'other', scenarios: [{ id: 'c' }] }],
+      apis: [{ id: 'api', operations: [{ id: 'op', targetUseCaseId: 'refund' }] }],
+    });
+    const plan = evolvePlan(s, 'r', 'presentation');
+    expect(plan.level).toBe('CRITICAL');
+    expect(plan.checks).toContain('contracts');
+    expect(plan.affected.map(a => a.id)).toEqual(['refund', 'op', 'api']);
+    expect(plan.scenarios.map(x => x.id)).toEqual(['a', 'b']);
+    expect(s.all('useCases')[0].scenarios).toEqual([{ id: 'a', requirementIds: ['r'] }, { id: 'b' }]);
+  });
+
   it('escalates declared intent without claiming a deployed change', () => {
     const s = ModelStore.from({ useCases: [{ id: 'work' }] });
     expect(evolvePlan(s, 'work', 'data')).toMatchObject({ level: 'COORDINATED', reasons: ['intent', 'data'] });
