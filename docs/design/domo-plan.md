@@ -142,6 +142,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 13a. **Importar el esquema de una base de datos** (de Enterprise Architect): tablas a modelos y
   sistemas externos. Es la parte barata de la 13 y sirve sola.
 - [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
+  Nota de diseño propuesta: [legacy-code.md](legacy-code.md).
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
 
