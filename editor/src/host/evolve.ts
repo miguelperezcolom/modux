@@ -3,11 +3,15 @@ import { customElement, property, state } from 'lit/decorators.js';
 import { language, LanguageController } from '../i18n/index.js';
 import { catalogEntries } from '../archi-prototype/catalog.js';
 import { project } from '../store/project.js';
-import type { ModelStore } from '../store/store.js';
+import { applyReview } from '../store/design-review.js';
+import { hostBridge } from './ide-fs.js';
+import { ModelStore } from '../store/store.js';
 import type { Review } from '../store/design-review.js';
 import { evolvePlan, type Intent, type Check, type Reason } from '../store/evolve-plan.js';
 import { evolveReview } from '../store/evolve-review.js';
 
+type Level = ReturnType<typeof evolvePlan>['level'];
+const levels: Level[] = ['LOCAL','COORDINATED','CRITICAL'];
 type Pair = [string, string];
 const tr = (en: string, es: string) => language() === 'es' ? es : en;
 const intents: Record<Intent, Pair> = {
@@ -39,6 +43,11 @@ export class Evolve extends LitElement {
   readonly _language = new LanguageController(this);
   @property({ attribute: false }) store!: ModelStore;
   @property({ attribute: false }) commit!: (review: Review) => Promise<void>;
+  @state() private supported = false;
+  @state() private refresh = true;
+  @state() private fillMissing = false;
+  @state() private minimum: Level = 'LOCAL';
+  @state() private level: Level = 'LOCAL';
   @state() private active = false;
   @state() private query = '';
   @state() private target = '';
@@ -51,6 +60,7 @@ export class Evolve extends LitElement {
   @state() private limit = 20;
   private entries: ReturnType<typeof catalogEntries> = [];
   private revision = '';
+  private pending?: { level: Level };
   @state() private stale = false;
   @state() private closing = false;
   private baseline = '';
@@ -71,6 +81,9 @@ export class Evolve extends LitElement {
     label { display:block; min-width:0; margin-bottom:6px } summary { cursor:pointer; font-weight:600 }
     input,textarea,select,button { padding:7px; color:inherit; font:inherit; background:white; border:1px solid #91a7b5; border-radius:5px }
     input,textarea,select { width:100%; box-sizing:border-box; margin-top:4px }
+    input[type=checkbox] { width:auto; margin-right:6px }
+    article { border-inline-start:3px solid #11665f; padding:4px 12px; background:white }
+    article select { width:auto; margin-left:8px }
     button { cursor:pointer } .primary { background:#11665f; color:white } button:disabled { opacity:.55; cursor:default }
     strong { color:#075d58 } strong.critical,[role=alert] { color:#972d19 } p { margin:6px 0 }
     ul { padding-left:20px; margin:6px 0 } li { white-space:pre-wrap } footer span { flex:1 }
@@ -87,6 +100,10 @@ export class Evolve extends LitElement {
     this.goal = this.query = '';
     this.plan = this.preview = undefined;
     this.active = true;
+    this.supported = false;
+    const bridge = hostBridge();
+    // Older hosts can still stage edits and run Check.
+    if (bridge) void bridge({ op:'canEvolve' }).then(ok => { this.supported = ok === true; }).catch(() => {});
     await this.updateComplete;
     this.dialog.showModal();
     window.addEventListener('keydown', this.guardKeys, true);
@@ -117,6 +134,8 @@ export class Evolve extends LitElement {
   private reset() {
     this.stale = this.closing = false;
     this.draft = {};
+    this.refresh = true;
+    this.fillMissing = false;
     this.plan = this.preview = undefined;
     this.error = '';
   }
@@ -127,7 +146,7 @@ export class Evolve extends LitElement {
       throw Error(tr('Catalog changed. Analyze again.', 'El catálogo ha cambiado. Vuelve a analizar.'));
     }
   }
-  private async run(action: 'analyze' | 'preview' | 'apply' | 'check') {
+  private async run(action: 'analyze' | 'preview' | 'apply' | 'check' | 'verify') {
     if (this.busy) return;
     this.error = '';
     try {
@@ -153,18 +172,40 @@ export class Evolve extends LitElement {
           const read = (key: string) => this.draft[key] ?? '';
           const field = this.field();
           const name = read('name'), decision = read('decision'), rationale = read('rationale'), hlaId = read('hla');
-          this.preview = evolveReview(this.store, {
+          const review = evolveReview(this.store, {
+            refresh: this.refresh, fillMissing: this.refresh && this.fillMissing,
             targetId: this.target,
             edit: field && this.draft.edit !== undefined && read('edit') !== this.baseline ? { field, value: read('edit') } : undefined,
             decision: name || decision || rationale || hlaId ? { name, decision, rationale, hlaId: hlaId || undefined } : undefined,
           });
+          // Never downgrade the original risk. Reassess the exact command batch, including
+          // automatic propagation. A proposed architecture decision always merits review.
+          const proposed = ModelStore.from(structuredClone(this.store.toData()));
+          applyReview(proposed, review);
+          const next = evolvePlan(proposed, this.target, this.intent);
+          const floor = Math.max(levels.indexOf(this.pending?.level ?? 'LOCAL'), levels.indexOf(this.plan!.level), levels.indexOf(next.level),
+            next.scenarios.length ? levels.indexOf('COORDINATED') : 0);
+          this.minimum = this.level = name ? 'CRITICAL' : levels[floor];
+          this.preview = review;
           await this.updateComplete;
           this.renderRoot.querySelector('article')?.focus();
           this.renderRoot.querySelector('article')?.scrollIntoView({ block:'center' });
         } else if (this.preview) {
           this.busy = true;
-          await this.commit(this.preview);
+          if (action === 'verify') {
+            const bridge = hostBridge();
+            if (!bridge || await bridge({ op:'canEvolve' }) !== true)
+              throw Error(tr('Verification unavailable in this project.', 'Verificación no disponible en este proyecto.'));
+            this.fresh();
+          }
+          if (this.preview.commands.length) await this.commit(this.preview);
+          const pending = { level: this.level };
+          if (this.preview.commands.length || action === 'verify') this.pending = pending;
           this.dialog.close();
+          if (action === 'verify') this.dispatchEvent(new CustomEvent('verify-requested', {
+            detail: { level: pending.level, revision: JSON.stringify(this.store.toData()),
+              launched: () => { if (this.pending === pending) this.pending = undefined; } },
+          }));
           if (action === 'check') this.dispatchEvent(new CustomEvent('check-requested'));
         }
       }
@@ -215,11 +256,17 @@ export class Evolve extends LitElement {
       </section>
       <section @input=${(e:Event) => {
         const key = (e.target as HTMLInputElement).name;
-        if (key === 'edit' && value(e) === this.baseline) delete this.draft.edit;
+        if (key === 'refresh') this.refresh = (e.target as HTMLInputElement).checked;
+        else if (key === 'fillMissing') this.fillMissing = (e.target as HTMLInputElement).checked;
+        else if (key === 'edit' && value(e) === this.baseline) delete this.draft.edit;
         else this.draft[key] = value(e);
         this.preview = undefined;
         if (!this.stale) this.error = '';
       }}>
+        <label><input type="checkbox" name="refresh" .checked=${this.refresh}>${tr(
+          'Refresh linked model artifacts in this preview', 'Actualizar los elementos vinculados en esta vista previa')}</label>
+        ${this.refresh && field ? html`<label><input type="checkbox" name="fillMissing" .checked=${this.fillMissing}>${tr(
+          'Initialize empty use case descriptions from linked criteria', 'Completar descripciones vacías a partir de los criterios vinculados')}</label>` : nothing}
         ${field && this.draft.edit !== undefined && this.draft.edit !== this.baseline
           ? html`<p>${tr('Catalog value','Valor del catálogo')} · ${this.baseline}</p>` : nothing}
         ${field ? html`<label>${field === 'criterion' ? tr('Acceptance criterion','Criterio de aceptación') : tr('Use case description','Descripción del caso de uso')}
@@ -235,7 +282,23 @@ export class Evolve extends LitElement {
           <label>${tr('Rationale','Justificación')}<textarea name="rationale"></textarea></label>
         </details>
       </section>
-      ${this.preview ? html`<article tabindex="-1"><ul>${this.preview.lines.map(l => html`<li>${l}</li>`)}</ul></article>` : nothing}
+      ${this.preview ? html`<article tabindex="-1">
+        <ul>${this.preview.lines.map(l => html`<li>${l}</li>`)}</ul>
+        ${this.pending ? html`<p>${tr('Pending edits keep the previous verification level as a minimum.',
+          'Los cambios pendientes conservan el nivel de verificación anterior como mínimo.')}</p>` : nothing}
+        <label>${tr('Verification level','Nivel de verificación')}
+          <select ?disabled=${this.busy} name="level" @change=${(e:Event) => {
+            const chosen = value(e) as Level;
+            if (levels.indexOf(chosen) >= levels.indexOf(this.minimum)) this.level = chosen;
+          }}>${levels.slice(levels.indexOf(this.minimum)).map(l => html`<option .selected=${this.level === l}>${l}</option>`)}</select>
+        </label>
+        <p>${tr('Maven regenerates project outputs. Coordinated and critical runs also execute generated tests. Review remaining items separately.',
+          'Maven regenera el proyecto. Los niveles coordinado y crítico también ejecutan pruebas generadas. Revisa los puntos pendientes.')}</p>
+        <code>mvn -N modux:evolve -Dmodux.evolve.level=${this.level}</code>
+        ${this.supported ? html`<p>${tr('Saves changes in this editor. Follow the build in your IDE.',
+          'Se guardarán los cambios de este editor. Sigue la ejecución en el IDE.')}</p>`
+          : html`<p>${tr('Run the command in a trusted project after saving.', 'Ejecuta el comando en un proyecto de confianza después de guardar.')}</p>`}
+      </article>` : nothing}
     `;
   }
   render() {
@@ -275,11 +338,15 @@ export class Evolve extends LitElement {
         ${this.stale ? html`<button @click=${() => this.reset()}>${tr('Discard draft','Descartar borrador')}</button>
           <button @click=${() => this.run('analyze')}>${tr('Analyze again','Volver a analizar')}</button>`
           : !this.plan ? html`<button class="primary" ?disabled=${!selected || !this.goal.trim()} @click=${() => this.run('analyze')}>${tr('Analyze','Analizar')}</button>`
-          : html`${this.preview ? html`<button ?disabled=${this.busy} @click=${() => this.run('check')}>
+          : html`${this.preview && this.supported ? html`<button class="primary" ?disabled=${this.busy}
+              @click=${(e:MouseEvent) => e.detail < 2 && this.run('verify')}>
+              ${this.preview.commands.length ? tr('Apply, save and verify','Aplicar, guardar y verificar') : tr('Save and verify','Guardar y verificar')}
+              · ${this.level}</button>` : nothing}
+            ${this.preview ? html`<button ?disabled=${this.busy} @click=${() => this.run('check')}>
               ${tr('Apply, save all edits and run Check','Aplicar, guardar todo y ejecutar Check')}</button>` : nothing}
             <button ?disabled=${this.busy} @click=${() => this.reset()}>${tr('Discard draft','Descartar borrador')}</button>
             ${this.preview
-              ? html`<button class="primary" ?disabled=${this.busy} @click=${(e:MouseEvent) => e.detail < 2 && this.run('apply')}>${tr('Apply','Aplicar')}</button>`
+              ? html`<button ?disabled=${this.busy || !this.preview.commands.length} @click=${(e:MouseEvent) => e.detail < 2 && this.run('apply')}>${tr('Apply','Aplicar')}</button>`
               : html`<button class="primary" @click=${() => this.run('preview')}>${tr('Preview','Vista previa')}</button>`}`}`}
       </footer>
     </dialog>`;

@@ -36,11 +36,34 @@ Suppose requirement RF-07 currently says “Issue a receipt”. The requirement 
 3. Click **Preview**. Compare the old and new text, new decision and changed links. Editing the proposal invalidates the preview. If the catalog changes, choose **Analyze again** and compare your draft with the current catalog value. A removed target cannot receive the draft. Copy your text before discarding it. Closing with unsaved edits asks for confirmation. The draft lives only in this dialog.
 4. **Apply** stages one undoable edit in the IDE. Save normally when ready. **Apply, save all edits and run Check** also saves other pending editor edits and invokes the existing validator. Check reports findings separately. A failure there does not roll back a saved edit.
 
-Only a requirement criterion, a use case description and a proposed ADR with its links can be changed here. Other catalog targets support a decision only. A preview needs a single project. Decisions start as **PROPOSED**. Evolve appends a native decision link where available and otherwise records the exact target ID in the ADR source as `modux:target:<id>`. Keep IDs stable. Reopening the target retrieves linked decisions, including proposals. The original rationale helps the next reviewer understand a correction.
+## Refresh linked artifacts and verify
+
+**Refresh linked model artifacts in this preview** is selected by default. It follows explicit IDs and compares the text before and after the edit. Clear it to limit this batch to your own edits. You can also preview an existing element without changing its text.
+
+| If the source changes | What Evolve can refresh | What stays for review |
+| --- | --- | --- |
+| Requirement criterion | A resolving use case description that mirrored the linked criteria, a text-only scenario that copied the old criterion, matching local API operation descriptions | Custom wording, structured test inputs and expected results, external contracts and existing evidence |
+| Use case description | A matching operation description on a bound local API | HTTP paths, payloads, permissions and implementation decisions |
+| Requirement with an unambiguous owner | Missing resolving cases in the owning functional analysis when its scope permits | Overlapping scope or links to a governed design |
+| Proposed ADR | An eligible single HLA through the directly linked analysis, or the HLA you select | Approval and selection between competing designs |
+
+Read **Refresh** lines for exact changes and **Review** lines for unresolved questions. Initializing missing use case descriptions requires a separate checkbox. The single-project catalog edit is undoable as one batch. Decisions start as **PROPOSED**. Evolve appends a native decision link where available and otherwise records the exact target ID in the ADR source as `modux:target:<id>`. Keep IDs stable. Reopening the target retrieves linked decisions and their rationale.
+
+### Run the checks
+
+Use a trusted Maven module with a plugin build that includes [the evolve goal](/reference/maven-plugin/#evolve). Both IDE extensions and the Maven plugin need the new functionality. The published 0.8.6 Maven artifact predates this goal. If you have a source build, install the generator and plugin from the same revision and select that build in the module POM.
+
+1. In **Preview**, inspect **Verification level**. The editor uses the higher risk of the original and proposed models. Linked scenarios raise the minimum to COORDINATED and a proposed decision raises it to CRITICAL. You can increase the level when external consumers, data handling or other edits require more checks.
+2. Choose **Apply, save and verify**. If the preview has no changes, choose **Save and verify**. This saves the current editor batch and starts Maven for the module. Save any other unsaved documents in the module first. With an older host, save your work and use the displayed command in a trusted checkout.
+3. If saving fails, the applied changes remain in the editor. Resolve the cause and reopen Evolve to review the current state. The same editor keeps the previous minimum until the IDE accepts a verification request. After a reload or a failed build, select at least the original level yourself.
+4. Watch the IntelliJ Run window or VS Code terminal. Inspect the new run ID, level, status and individual results in `target/modux-evolve.json`. Read validation warnings in `target/modux-evolve-findings.json`. A launch notification alone proves nothing about completion.
+4. If the result is BLOCKED, resolve the reported prerequisite. If it is FAILED, reproduce the failing step and correct the cause. Run again and check for a new run ID. Generated files may already have changed. Review them in version control before committing.
+
+The Maven build regenerates the outputs for the whole module. The preview describes the source model changes. Undoing that batch in the editor does not undo the files produced by Maven. Save the corrected model and regenerate. No level approves a decision, creates a release or deploys a service.
 
 ## Complete the change and prove it
 
-Use the plan to update only the affected artifacts. Review the [functional analysis](/manual/functional-analysis/) for acceptance and the HLA for ownership. In technical design (DT), specify the request key, persisted outcome, response and error behavior. Update the API and consumer tests in their own editors. A criterion alone never implements a refund rule.
+Use the plan to update only the affected artifacts. Review the [functional analysis](/manual/functional-analysis/) for acceptance and the HLA for ownership. In technical design (DT), specify the request key, persisted outcome, response and error behavior. Model any change in behavior explicitly and update the independent consumer tests. A criterion alone never implements a refund rule.
 
 | Synthetic trial | Required observation |
 | --- | --- |
