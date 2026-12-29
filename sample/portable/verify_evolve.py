@@ -35,16 +35,13 @@ def example(profile):
 """)
 
 
-def verify(profile, root):
+def prepare(profile, root, original, hooks, scenarios):
     shutil.copy(HERE / "pom.xml", root)
     model = root / "example/model-driven-store.yaml"
     model.parent.mkdir()
-    original = example(profile)
     model.write_text(original)
     version = os.getenv("MODUX_TEST_VERSION")
     plugin = f"io.mateu.modux:modux-maven-plugin:{version}" if version else "modux"
-    filename, pending, code = PROFILES[profile]
-    hook = root / "generated/demo/demo-custom" / ("rust" if profile == "rust-axum" else profile) / filename
     seen = set()
 
     def maven(goal, option):
@@ -52,8 +49,11 @@ def verify(profile, root):
             ["mvn", "-B", "-ntp", "-N", f"{plugin}:{goal}", f"-Dmodux.modelPath={model}", option],
             cwd=root, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, timeout=900)
 
-    def evolve(level, expected, reason=None):
-        owned = {path: path.read_bytes() for path in (model, hook) if path.exists()}
+    def evolve(level, expected, reason=None, *, expected_edit=None):
+        owned = {path: path.read_bytes() for path in (model, *hooks) if path.exists()}
+        if expected_edit:
+            path, text = expected_edit
+            owned[path] = text.encode()
         build = maven("evolve", f"-Dmodux.evolve.level={level}")
         try:
             for path, content in owned.items():
@@ -71,8 +71,8 @@ def verify(profile, root):
             if level == "LOCAL":
                 test_status = changes = "SKIPPED"
             if test_status == "PASSED":
-                rejected = 2 if level == "CRITICAL" else 0
-                reason = f"Passing HTTP scenarios: 2, invalid requests rejected: {rejected},"
+                rejected = scenarios if level == "CRITICAL" else 0
+                reason = f"Passing HTTP scenarios: {scenarios}, invalid requests rejected: {rejected},"
             if (report["status"] != expected or build.returncode != (0 if expected == "PASSED" else 1)
                     or tests["status"] != test_status
                     or steps["changes"]["status"] != changes
@@ -88,6 +88,14 @@ def verify(profile, root):
     release = maven("changes", "-Dmodux.changes.release=synthetic-v1")
     if release.returncode:
         raise AssertionError(release.stdout)
+    return model, evolve
+
+
+def verify(profile, root):
+    original = example(profile)
+    filename, pending, code = PROFILES[profile]
+    hook = root / "generated/demo/demo-custom" / ("rust" if profile == "rust-axum" else profile) / filename
+    model, evolve = prepare(profile, root, original, [hook], 2)
     implementation = replace_once(hook.read_text(), pending, code)
     evolve("CRITICAL", "FAILED", "greet/named: Expected HTTP 200, received HTTP 501")
     hook.write_text(implementation)

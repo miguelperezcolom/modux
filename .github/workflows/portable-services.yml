@@ -60,3 +60,5 @@ jobs:
           "$RUNNER_TEMP/access-test/bin/python" sample/portable/verify_access.py
       - name: Verify Evolve against six live services and reject regressions
         run: python3 -B sample/portable/verify_evolve.py
+      - name: Reject stale evidence across FastAPI and Fastify in one project
+        run: python3 -B sample/portable/verify_mixed_evolve.py

@@ -116,3 +116,13 @@ and compatibility outcomes in `target/modux-evolve.json` after every run.
 
 These exercises use synthetic public operations. They do not publish artifacts
 or use an external deployment.
+
+### Two services in one project
+
+Run `python3 -B verify_mixed_evolve.py` from the same directory to check a
+project containing a FastAPI service and a Fastify service. Three scenarios
+and three invalid requests must pass together. Breaking the Fastify mapping
+must identify the failed service and scenario. In the last run, a disposable
+Fastify hook appends a comment to the temporary FastAPI hook after its tests
+have passed. Evolve must reject that stale result even though both services
+return the right answers.
