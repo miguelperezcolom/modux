@@ -1,5 +1,6 @@
 package io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla;
 
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.lint.ModelSnapshot;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.RequirementState;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.Traceability;
@@ -61,7 +62,7 @@ final class Arc42Document {
      * {@code planned} and {@code deprecated}: those lists, already written.
      */
     Arc42Document(Collection<Object> elements, ModelSnapshot model, Traceability trace, boolean es, Path project, Path folder,
-                  String planned, String deprecated) {
+                  String planned, String deprecated, String architecture) {
         this.elements = elements;
         this.model = model;
         this.trace = trace;
@@ -76,10 +77,10 @@ final class Arc42Document {
         part("constraints", this::constraints, "servicios, o `constraints` en un HLA", "services, or `constraints` in an HLA");
         part("context", this::context, "roles, sistemas y sistemas externos", "roles, systems and external systems");
         part("strategy", () -> designs(HlaEntity::summary, HlaEntity::target), "`summary` y `target` en un HLA", "`summary` and `target` in an HLA");
-        part("building-blocks", () -> model.boundedContexts().isEmpty() ? "" : derived("building-blocks"), "contextos", "bounded contexts");
+        part("building-blocks", () -> model.boundedContexts().isEmpty() ? "" : drawn(architecture, ArchitectureDocument.CONTAINERS) + derived("building-blocks"), "contextos", "bounded contexts");
         part("contracts", () -> derived("contracts"), "APIs, aplicaciones o casos de uso publicados", "APIs, applications or published use cases");
         part("runtime", this::runtime, "workflows, o `runtimeNotes` en un HLA", "workflows, or `runtimeNotes` in an HLA");
-        part("deployment", () -> derived("deployment"), "entornos en `deployments`", "environments in `deployments`");
+        part("deployment", () -> drawn(architecture, ArchitectureDocument.ENVIRONMENTS) + derived("deployment"), "entornos en `deployments`", "environments in `deployments`");
         part("crosscutting", () -> derived("crosscutting"), "idempotencia, datos personales, auditoría, políticas de acceso…", "idempotency, personal data, audit, access policies…");
         part("lifecycles", () -> derived("lifecycles"), "`lifecycle` en un agregado", "`lifecycle` in an aggregate");
         part("decisions", () -> model.decisions().isEmpty() ? "" : derived("decisions"), "decisiones (`decisions`)", "decisions (`decisions`)");
@@ -118,6 +119,12 @@ final class Arc42Document {
         var md = new StringBuilder();
         views.image(md, view, file, project, folder);
         return md.toString();
+    }
+
+    /** What the generated system draws of itself, when it is there. */
+    private static String drawn(String architecture, String heading) {
+        var says = ArchitectureDocument.section(architecture, heading);
+        return says.isEmpty() ? "" : says + "\n\n";
     }
 
     private String derived(String name) {

@@ -153,6 +153,20 @@ class Arc42DocumentTest {
     }
 
     @Test
+    void theGeneratedSystemIsDrawnWhenItIsThere() throws Exception {
+        var system = Files.createDirectories(tmp.resolve("system/docs")).getParent();
+        Files.writeString(system.resolve("docs/architecture.md"), "# Shop\n\n## Containers\n\nTHE CONTAINERS\n\n## Environments\n\n### PROD\n\nTHE CLUSTER\n");
+        write(MODEL);
+        documents.writeArc42(tmp.resolve("docs/arc42"), Map.of(), system);
+        var document = document();
+        assertThat(document.substring(document.indexOf("## 5."), document.indexOf("## 6."))).contains("THE CONTAINERS\n\n", "### Payments").doesNotContain("THE CLUSTER");
+        assertThat(document.substring(document.indexOf("## 7."), document.indexOf("## 8."))).contains("### PROD\n\nTHE CLUSTER");
+        // and without it, the rest is as it was
+        documents.writeArc42(tmp.resolve("docs/arc42"), Map.of(), tmp.resolve("nowhere"));
+        assertThat(document()).contains("### Payments").doesNotContain("THE CONTAINERS");
+    }
+
+    @Test
     void anEmptyModelSaysWhatIsMissingInTheLanguageOfTheProject() throws Exception {
         write("projects:\n- {id: p, name: Tienda, packageName: com.acme, defaultLocale: es}\n");
         assertThat(document()).contains("# Tienda — Arquitectura", "_El modelo todavía no lo dice. Sale de: `objective` del proyecto._",

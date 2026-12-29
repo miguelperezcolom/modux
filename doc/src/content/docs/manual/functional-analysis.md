@@ -105,6 +105,10 @@ matrix**: each requirement, its state, what resolves it and the scenarios that p
 attention first. `modux:af` does not run the tests: it reads what the last run answered. It needs no design and generates
 no code, so it works from the first day.
 
+Above the matrix there is an **impact map**: what the analysis is for, who gets it (the roles that may run each use case), what they ask
+for, and the use case that gives it to them. A dotted line is something no use case gives yet. It is drawn from what you
+already wrote, so there is nothing to keep up to date.
+
 ## What is checked
 
 `mvn modux:validate`, and **Check** in the editor, warn about a requirement nothing resolves, a

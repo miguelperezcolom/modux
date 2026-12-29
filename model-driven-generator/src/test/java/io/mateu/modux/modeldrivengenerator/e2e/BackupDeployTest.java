@@ -79,6 +79,12 @@ class BackupDeployTest {
         assertThat(Files.readString(script)).contains("CONTEXT='mine'").doesNotContain("${services", "<#");
         assertThat(new ProcessBuilder("sh", "-n", script.toString()).inheritIO().start().waitFor()).isZero();
         assertThat(Files.readString(tmp.resolve("out/deploy/targets.json"))).contains("\"backupSecret\"");
+
+        // each environment is drawn as its manifest installs it
+        var pictures = Files.readString(tmp.resolve("out/docs/architecture.md"));
+        assertThat(pictures).contains("## Containers", "### DEV", "### PROD", "Kubernetes: mine");
+        assertThat(pictures.substring(pictures.indexOf("### DEV"), pictures.indexOf("### PROD"))).contains("PostgreSQL").doesNotContain("Backups");
+        assertThat(pictures.substring(pictures.indexOf("### PROD"))).contains("Backups: acme-copies").doesNotContain("fsn1.example.com");
     }
 
     @Test

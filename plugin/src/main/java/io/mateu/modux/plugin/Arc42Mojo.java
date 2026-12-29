@@ -22,17 +22,18 @@ public class Arc42Mojo extends AbstractMojo {
     @Parameter(property = "modux.arc42.output", defaultValue = "${project.basedir}/docs/arc42")
     private String output;
 
-    /** The generated system, whose last test run says which requirements are proven. It may not exist yet. */
+    /** The generated system, whose last test run says which requirements are proven, and whose containers and environments are drawn. It may not exist yet. */
     @Parameter(property = "modux.outputPath")
     private String outputPath;
 
     @Override
     public void execute() throws MojoExecutionException {
         try {
-            var outcomes = TestReport.outcomes(ModuxModel.read(ModuxModel.locate(modelPath)), outputPath);
+            var model = ModuxModel.read(ModuxModel.locate(modelPath));
+            var outcomes = TestReport.outcomes(model, outputPath);
             System.setProperty("modux.model-file", ModuxModel.locate(modelPath).toAbsolutePath().toString());
             try (var ctx = ModuxContext.create()) {
-                ctx.getBean(GenerateHlaUseCase.class).writeArc42(Path.of(output), outcomes)
+                ctx.getBean(GenerateHlaUseCase.class).writeArc42(Path.of(output), outcomes, TestReport.outputOf(model, outputPath))
                         .forEach(file -> getLog().info("Modux: architecture document written to " + file));
             }
         } catch (Exception e) {

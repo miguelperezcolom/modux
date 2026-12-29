@@ -78,6 +78,30 @@ class FunctionalAnalysisTest {
     }
 
     @Test
+    void theImpactMapSaysWhoGetsWhat() throws Exception {
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), MODEL.formatted("")
+                + "roles:\n- {id: buyer, name: 'Buyer \"B\"', allowedUseCaseIds: [uc-pay]}\n").toString());
+        assertThat(Files.readString(analyses.writeTo(tmp.resolve("af")).getFirst())).contains("""
+                ## Impact map
+
+                ```mermaid
+                flowchart LR
+                    n0(["Cobro de pedidos"]):::store
+                    n1["PayOrder"]:::container
+                    n2["RF-07 · An order is paid once"]:::external
+                    n3(["Buyer #quot;B#quot;"]):::person
+                    n4["rf-07 · There is a receipt"]:::external
+                    n0 --> n3
+                    n3 --> n2
+                    n2 --> n1
+                    n0 -.-> n4
+                """);
+        // nothing to draw until a use case gives something
+        repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), MODEL.formatted("").replace("[uc-pay, inv]", "[inv]")).toString());
+        assertThat(Files.readString(analyses.writeTo(tmp.resolve("af")).getFirst())).doesNotContain("Impact map", "```mermaid");
+    }
+
+    @Test
     void aRequirementIsProvenOnlyWhenAllItsScenariosPass() throws Exception {
         repository.loadFrom(Files.writeString(tmp.resolve("model.yaml"), MODEL.formatted("").replace("name: SendReceipt}",
                 "name: SendReceipt, scenarios: [{id: s1, name: Sent, text: a, requirementIds: [receipt, fast]}, {id: s2, name: Again, text: b, requirementIds: [receipt]}]}")).toString());

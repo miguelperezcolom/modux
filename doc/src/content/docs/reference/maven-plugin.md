@@ -401,9 +401,9 @@ the architecture.
 | `constraints` | `constraints` of the designs, and what each service is built with |
 | `context` | A diagram with who uses the system and the external systems, and what those are |
 | `strategy` | `summary` and `target` of the designs |
-| `building-blocks`, `contracts` | The structural view and what each context has inside; the APIs, applications and use cases it offers |
+| `building-blocks`, `contracts` | The containers, the structural view and what each context has inside; the APIs, applications and use cases it offers |
 | `runtime` | Each workflow and each process with its diagram, and `runtimeNotes` of the designs |
-| `deployment` | The environments and providers |
+| `deployment` | A picture of each Kubernetes environment, and the environments and providers |
 | `crosscutting`, `lifecycles` | Idempotency, events, outbox, personal data, access, audit; the states of each aggregate |
 | `decisions` | The ADR table |
 | `risks` | `risks` of the designs, and the decisions still to be taken |
@@ -421,7 +421,7 @@ system; to review one design, use its [arc42 print profile](/manual/functional-a
 |---|---|---|---|
 | `modelPath` | `modux.modelPath` | the repository's model directory | Where the model is |
 | `output` | `modux.arc42.output` | `${project.basedir}/docs/arc42` | The folder of the template and the document |
-| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one: its last `test-report` says which requirements are proven |
+| `outputPath` | `modux.outputPath` | the project's `outputPath` | The generated system, if there is one: its last `test-report` says which requirements are proven, and its `docs/architecture.md` has the pictures of containers and environments |
 
 ## Goal: `schema`
 

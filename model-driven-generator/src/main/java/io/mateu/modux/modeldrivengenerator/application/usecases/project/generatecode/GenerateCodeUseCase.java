@@ -8456,6 +8456,7 @@ public class GenerateCodeUseCase {
                                 : io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.EventCatalog.Contracts.BASIC,
                         true, deprecatedContracts(services), sunsets(services)));
         var systemCatalog = systemCatalog(project, services, inventory);
+        dependencies = systemCatalog.dependencies();
         // the change log: what changed since the last published catalogue, when there is one
         var baseline = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.CatalogBaseline
                 .find(Path.of(project.outputPath()));
@@ -9515,6 +9516,7 @@ public class GenerateCodeUseCase {
             r.put("dir", serviceName(sv));
             r.put("port", sv.port() != null ? sv.port() : 8080);
             r.put("kind", "service");
+            r.put("title", sv.name());
             r.put("db", sv.name().toLowerCase().replace(" ", "_"));
             r.put("serviceId", sv.id());
             r.put("outboxEncrypted", sv.outboxEncryptionEnabled());
@@ -9530,7 +9532,7 @@ public class GenerateCodeUseCase {
             runnables.add(new HashMap<>(Map.of("name", "gateway", "dir", "gateway", "port", 8088, "kind", "gateway")));
             for (var sh : shells) {
                 var slug = sh.name().toLowerCase().replaceAll("[^a-z0-9]", "-").replaceAll("-+", "-");
-                runnables.add(new HashMap<>(Map.of("name", slug, "dir", slug, "port", 8100, "kind", "shell", "shellId", sh.id())));
+                runnables.add(new HashMap<>(Map.of("name", slug, "dir", slug, "port", 8100, "kind", "shell", "shellId", sh.id(), "title", sh.name())));
                 Map<String, Object> m = new HashMap<>();
                 m.put("jar", "target/*.jar");
                 m.put("title", sh.name());
@@ -9545,6 +9547,7 @@ public class GenerateCodeUseCase {
         }
 
         var targets = new ArrayList<Map<String, Object>>();
+        var drawn = new ArrayList<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.Environment>();
         // the local Docker target is always there: the compose file next to up.sh
         // its own Compose project and what it exposes, so the deploy names the right stack and URLs
         var composeProject = composeProjectName(project.id());
@@ -9647,6 +9650,11 @@ public class GenerateCodeUseCase {
             model.put("userPasswords", userPasswords);
             model.put("usesBroker", usesBroker(project));
             createFile(project.outputPath(), model, "deploy-k8s.ftl", "deploy/k8s/" + envName + ".yaml");
+            drawn.add(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.Environment(env.environment(), env.kubernetesContext(), namespace,
+                    envRunnables.stream().map(GenerateCodeUseCase::containerOf).toList(), !asList(model.get("databases")).isEmpty(),
+                    (boolean) model.get("usesBroker"), (boolean) model.get("avro"), (String) model.get("schemaRegistryUrl"),
+                    contentStores.stream().map(c -> new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.Store((String) c.get("name"), (boolean) c.get("deployed"))).toList(),
+                    backup == null ? null : (String) backup.get("bucket")));
 
             Map<String, Object> t = new HashMap<>();
             t.put("name", envName);
@@ -9684,6 +9692,28 @@ public class GenerateCodeUseCase {
                         "builds", runnables.stream().map(r -> r.get("dir")).toList(),
                         "targets", targets)));
         createFile(project.outputPath(), model, "deploy-targets.ftl", "deploy/targets.json");
+
+        var people = new HashMap<String, java.util.Set<String>>();
+        for (var sv : services) {
+            var roles = deployedUnits(sv).stream().flatMap(bc -> (bc.useCaseIds() == null ? List.<String>of() : bc.useCaseIds()).stream())
+                    .flatMap(id -> repository.findById(id, UseCaseEntity.class).stream()).flatMap(u -> u.allowedRoles() == null ? java.util.stream.Stream.<String>empty() : u.allowedRoles().stream())
+                    // whoever is not a person
+                    .filter(r -> !"SYSTEM".equals(r))
+                    .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+            people.put(sv.name(), roles);
+        }
+        createFile(project.outputPath(), Map.of("definition", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.render(new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.System(
+                        project.name(), runnables.stream().map(GenerateCodeUseCase::containerOf).toList(), !services.isEmpty(), usesBroker(project),
+                        dependencies, people, drawn))), "workflow-definition-json.ftl", io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.FILE);
+    }
+
+    /** Who uses whom, as the catalogue of this generation tells it. */
+    private List<io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.SystemCatalog.Dependency> dependencies = List.of();
+
+    private static io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.Container containerOf(Map<String, Object> runnable) {
+        return new io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.catalog.ArchitectureDocument.Container((String) runnable.get("name"), (String) runnable.get("kind"),
+                (String) runnable.getOrDefault("title", "gateway".equals(runnable.get("kind")) ? "API gateway" : "Catalogue"),
+                runnable.get("hosts") instanceof List<?> hosts ? hosts.stream().map(String::valueOf).toList() : List.of());
     }
 
     /** Where the copies of an environment go and when; null when it does not say where, or has nothing to copy. */

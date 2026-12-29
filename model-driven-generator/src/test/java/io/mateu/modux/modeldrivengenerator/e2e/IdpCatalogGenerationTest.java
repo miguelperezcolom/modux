@@ -84,6 +84,10 @@ class IdpCatalogGenerationTest {
                 + "-> " + d.path("to").asText()));
         assertThat(edges).contains("Avisos -consumes-> Biblioteca");
 
+        // and the containers are drawn, the broker between the two; what is only for this machine has no environment
+        assertThat(Files.readString(output.resolve("docs/architecture.md"))).contains("Biblioteca<br/>service", "Avisos<br/>PostgreSQL", "[[\"Kafka\"]]:::store", " -.->|")
+                .doesNotContain("## Environments");
+
         var md = Files.readString(output.resolve("docs/catalog.md"));
         assertThat(md).contains("## Services", "## Aggregates", "**Invariants**", "## Dependencies", "flowchart LR");
 
