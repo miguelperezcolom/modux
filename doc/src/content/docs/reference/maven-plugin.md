@@ -147,12 +147,12 @@ Choose one command. With no level the goal uses **CRITICAL**. The CLI accepts an
 | Level | Automated work |
 | --- | --- |
 | LOCAL | Validate the model and custom steps. Regenerate the project, schema and applicable technical artifacts, check portable proposal provenance, refresh available change information and render AF, system and individual HLA, ADR and arc42 documents. No fresh service test run. |
-| COORDINATED | Also compare with the released catalog, check gRPC compatibility where applicable and run clean Maven tests in generated Spring services. Enforce strict test results. |
-| CRITICAL | Also require complete rollout records for breaking changes and scenario coverage for every use case. |
+| COORDINATED | Also compare with the released catalog, check gRPC compatibility where applicable and run clean Maven tests in Spring services or live HTTP scenarios in portable services. Enforce strict test results. |
+| CRITICAL | Also require complete rollout records for breaking changes and scenario coverage for every use case. Portable POST routes must reject an empty object with HTTP 400. |
 
 The goal accepts `modux.modelPath`, `modux.outputPath`, `modux.packageName` and `modux.grpc.baseline`. Use separate model and output directories inside the module. Do not run in parallel with another writer. Run only on trusted projects because generated service tests execute project code.
 
-For higher tiers retain the reviewed release baseline described in [Change Management](/manual/change-management/). If the baseline is missing, restore the released catalog. Never take a snapshot of a proposed change to make a review pass. For gRPC, supply a directory of released protobuf files, including when removing the final operation. Portable profiles need their own runtime checks. They block the higher tiers instead of receiving a Spring test result.
+For higher tiers retain the reviewed release baseline described in [Change Management](/manual/change-management/). If the baseline is missing, restore the released catalog. Never take a snapshot of a proposed change to make a review pass. For gRPC, supply a directory of released protobuf files, including when removing the final operation. For [portable checks](/manual/portable-runtime-parity/#run-portable-checks-from-evolve), provide a public POST contract and complete independent examples for every operation. Mixed Spring and portable projects, protected operations and unsupported scenario facts cannot pass these checks.
 
 Read the process exit code and the fresh `target/modux-evolve.json` together. A required failure or blocker exits nonzero. A missing, old or RUNNING report is incomplete. A SKIPPED step carries no proof. PASSED covers the automated gates of this run only. It cannot certify external systems, manual approvals, data recovery or a deployment.
 

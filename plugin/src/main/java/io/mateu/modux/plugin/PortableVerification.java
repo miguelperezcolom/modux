@@ -1,0 +1,135 @@
+package io.mateu.modux.plugin;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ServiceEntity;
+import org.apache.maven.plugin.logging.Log;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
+
+/** Evidence belongs to this invocation, never to a previous binary or to a different service. */
+final class PortableVerification {
+    private PortableVerification() {}
+
+    private record Plan(String slug, String profile, List<PortableScenarios.Check> checks) {}
+
+    static Map<String, ScenarioOutcome> verify(EvolutionReport report, ModuxModel model, List<ServiceEntity> services,
+                                               Path output, boolean critical, boolean offline, Log log) throws Exception {
+        List<Plan> plans;
+        try {
+            plans = plan(model, services, output, critical);
+        } catch (IllegalArgumentException incomplete) {
+            report.block(incomplete.getMessage());
+            return Map.of();
+        }
+        var outcomes = new LinkedHashMap<String, ScenarioOutcome>();
+        int passed = 0, rejected = 0;
+        var failures = new ArrayList<String>();
+        var snapshots = new ArrayList<PortableRuntime>();
+        for (var plan : plans) {
+            var service = plan.slug() + " (" + plan.profile() + ")";
+            log.info("Modux: verifying " + service);
+            var probed = new HashSet<String>();
+            try (var runtime = PortableRuntime.start(plan.profile(), output.resolve(plan.slug()), offline)) {
+                snapshots.add(runtime);
+                for (var check : plan.checks()) {
+                    if (!runtime.alive()) throw new IOException("Service stopped");
+                    try {
+                        check.run(runtime.baseUri());
+                        if (critical && probed.add(check.route())) {
+                            check.rejectInvalid(runtime.baseUri());
+                            rejected++;
+                        }
+                        if (!runtime.alive()) throw new IOException("Service stopped");
+                        outcomes.putIfAbsent(check.key(), ScenarioOutcome.PASSES);
+                        passed++;
+                    } catch (PortableScenarios.Failure wrong) {
+                        outcomes.put(check.key(), ScenarioOutcome.FAILS);
+                        failures.add(service + " " + check.key() + ": " + wrong.getMessage());
+                    }
+                }
+            } catch (InterruptedException interrupted) {
+                throw interrupted;
+            } catch (PortableRuntime.Failure failure) {
+                failures.add(service + ": " + failure.getMessage());
+            } catch (Exception failure) {
+                // Tool output can contain private payloads. Do not copy it to the report.
+                failures.add(service + ": could not build, start or finish the service. Check the runtime and dependencies.");
+            }
+        }
+        // The first service may have been edited while the last one was compiling.
+        for (var snapshot : snapshots) {
+            try {
+                snapshot.verifySources();
+            } catch (IOException changed) {
+                failures.add("Could not confirm unchanged portable sources. Run again.");
+                break;
+            }
+        }
+        if (!failures.isEmpty()) {
+            failures.forEach(log::error);
+            report.fail(String.join("; ", failures));
+            // A second deployment of the same operation may have failed before answering.
+            outcomes.values().removeIf(value -> value == ScenarioOutcome.PASSES);
+        } else {
+            report.pass("Passing HTTP scenarios: " + passed + ", invalid requests rejected: " + rejected
+                    + ", services: " + plans.stream().map(p -> p.slug() + " (" + p.profile() + ")").toList());
+        }
+        return outcomes;
+    }
+
+    /** Validate the entire plan before starting any project code. */
+    private static List<Plan> plan(ModuxModel model, List<ServiceEntity> services, Path output,
+                                   boolean critical) throws IOException {
+        var plans = new ArrayList<Plan>();
+        var json = new ObjectMapper();
+        var remaining = new HashSet<String>();
+        try (var children = Files.list(output)) {
+            children.filter(dir -> Files.isRegularFile(dir.resolve(".modux/portable.json"))
+                    || Files.isDirectory(dir.resolve(dir.getFileName() + "-custom")))
+                    .forEach(dir -> remaining.add(dir.getFileName().toString()));
+        }
+        var covered = new HashSet<String>();
+        for (var service : services) {
+            var slug = GenerateCodeUseCase.serviceName(service);
+            var root = output.resolve(slug);
+            if (!remaining.remove(slug) || service.targetProfile() == null)
+                throw new IllegalArgumentException("Expected a distinct generated directory per portable service");
+            var manifest = json.readTree(root.resolve(".modux/portable.json").toFile());
+            if (!slug.equals(manifest.path("slug").asText())
+                    || !service.targetProfile().equals(manifest.path("profile").asText()))
+                throw new IllegalArgumentException("Generated runtime does not match the model");
+            var checks = PortableScenarios.plan(model, service);
+            var paths = json.readTree(root.resolve("openapi.json").toFile()).path("paths");
+            var routes = checks.stream().map(PortableScenarios.Check::route).collect(Collectors.toSet());
+            if (paths.size() != routes.size() || routes.stream().anyMatch(r -> !paths.path(r).path("post").isObject()))
+                throw new IllegalArgumentException("Scenarios must cover every generated portable POST route");
+            checks.forEach(c -> covered.add(c.key()));
+            plans.add(new Plan(slug, service.targetProfile(), checks));
+        }
+        if (!remaining.isEmpty() || plans.isEmpty())
+            throw new IllegalArgumentException("Generated service directories do not match this model");
+        for (var operation : model.data().useCases()) {
+            var examples = operation.scenarios();
+            if (examples == null || examples.isEmpty()) {
+                if (critical) throw new IllegalArgumentException("CRITICAL requires scenarios for every use case");
+            } else if (examples.stream().anyMatch(s -> !covered.contains(operation.id() + "/" + s.id()))) {
+                throw new IllegalArgumentException("Some scenarios have no portable service");
+            }
+        }
+        for (var context : model.data().boundedContexts()) {
+            if (context.bddScenarios() != null && !context.bddScenarios().isEmpty())
+                throw new IllegalArgumentException("Cannot execute context BDD on a portable runtime");
+        }
+        return plans;
+    }
+}

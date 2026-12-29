@@ -10,6 +10,7 @@ import io.mateu.modux.modeldrivengenerator.application.usecases.project.generate
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatehla.GenerateHlaUseCase;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelJsonSchemaGenerator;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ProjectEntity;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ServiceEntity;
 import org.apache.maven.plugin.AbstractMojo;
 import org.apache.maven.plugin.MojoFailureException;
 import org.apache.maven.plugins.annotations.Mojo;
@@ -30,8 +31,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Refresh the derived artifacts in a trusted project. COORDINATED and CRITICAL run Maven tests
- * in the generated Spring services. A passing run covers automated gates only, never approval,
+ * Refresh the derived artifacts in a trusted project. COORDINATED and CRITICAL run fresh
+ * Spring tests or portable HTTP scenarios. A passing run covers automated gates only, never approval,
  * release or deployment. Run outside a parallel reactor, like the underlying generation goals.
  */
 @Mojo(name = "evolve")
@@ -144,8 +145,7 @@ public class EvolveMojo extends AbstractMojo {
             compatibility(report, risk, path, output);
             Map<String, ScenarioOutcome> outcomes;
             try {
-                outcomes = tests(report, risk, model, output, portable,
-                        services.stream().map(GenerateCodeUseCase::serviceName).sorted().toList());
+                outcomes = tests(report, risk, model, output, services);
             } catch (InterruptedException interrupted) {
                 Thread.currentThread().interrupt();
                 throw interrupted;
@@ -232,10 +232,12 @@ public class EvolveMojo extends AbstractMojo {
     }
 
     private Map<String, ScenarioOutcome> tests(EvolutionReport report, Level risk, ModuxModel model, Path output,
-                                               boolean portable, List<String> expected) throws Exception {
+                                               List<ServiceEntity> services) throws Exception {
         report.start("tests");
+        var expected = services.stream().map(GenerateCodeUseCase::serviceName).sorted().toList();
         if (risk == Level.LOCAL) report.skip("No service tests requested at LOCAL");
-        else if (portable) report.block("Portable services need their runtime checks");
+        else if (services.stream().anyMatch(s -> ServiceTarget.of(s).status() == ServiceTarget.Status.EXPERIMENTAL))
+            return PortableVerification.verify(report, model, services, output, risk == Level.CRITICAL, offline, getLog());
         else if (expected.isEmpty()) report.block("No generated service to test");
         else if (!TestReport.services(output).stream().map(p -> p.getFileName().toString()).sorted().toList().equals(expected))
             report.block("Generated service directories do not match this model");
