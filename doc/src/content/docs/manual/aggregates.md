@@ -159,7 +159,7 @@ stops two concurrent creates), a finder in the repository port (`findByRegionAnd
 and a check in the generated create and edit: repeating a key that another aggregate holds answers
 409 («Warehouse already exists with region north, code W1»). Those with no value in one of its fields
 do not count: two contacts without an e-mail are not a repeated one. A use case that repeats one answers
-409 too («It already exists»). A key whose fields are not all
+409 too («It already exists», in the language of the project). A key whose fields are not all
 plain values of the model is skipped with a warning. A single text field marked `identifier: true`
 is still a natural key of its own (`findBy{Field}`, and use cases load the aggregate by it).
 
