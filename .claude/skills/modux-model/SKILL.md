@@ -382,6 +382,9 @@ mvn modux:generate     # checks again, then generates into the project's declare
 mvn -q test            # the generated code has to build
 ```
 
+If Git stops with the model in conflict, run `mvn modux:merge` before touching the markers: it merges by id and
+leaves only what both sides changed. Validate after any merge.
+
 `modux:validate` reports every dangling reference with the element and field that carries it.
 It also stops on declarations that collide once generated — two elements of a context that become
 the same class (case aside), two contexts that become one package, two services with the same name

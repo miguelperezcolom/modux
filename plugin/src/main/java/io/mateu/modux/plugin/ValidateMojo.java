@@ -60,6 +60,20 @@ public class ValidateMojo extends AbstractMojo {
         check.execute();
     }
 
+    /** The references of the model that point to nothing, as `validate` says them. */
+    static List<String> dangling(Path path) throws Exception {
+        var check = new ValidateMojo();
+        var model = ModuxModel.readAll(path);
+        var future = new FutureElements(model.elements().stream().map(ModuxModel.Element::value).toList());
+        var known = check.collectIds(model);
+        var problems = new ArrayList<String>();
+        for (var element : model.elements()) {
+            if (future.isFuture(element.value())) continue;
+            check.walk(element.value(), element.type(), idOf(element.value()), known, problems, new IdentityHashMap<>());
+        }
+        return problems;
+    }
+
     @Override
     public void execute() throws MojoFailureException {
         try {

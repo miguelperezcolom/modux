@@ -85,6 +85,7 @@ export default defineConfig({
 						{ label: 'Generating Code', slug: 'manual/generating-code' },
 						{ label: 'Deploying', slug: 'manual/deploying' },
 						{ label: 'System Evolution', slug: 'manual/system-evolution' },
+						{ label: 'Working Together', slug: 'manual/working-together' },
 						{ label: 'Change Management', slug: 'manual/change-management' },
 						{ label: 'ITIL change control', slug: 'manual/itil-change-control' },
 						{ label: 'Views & Large Models', slug: 'manual/views-and-large-models' },

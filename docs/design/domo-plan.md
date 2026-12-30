@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** el paso 2 de la pieza 14 ([working-together.md](working-together.md)): `modux:merge`. El 1, que el editor junte los cambios, está hecho. Las piezas 10 a 13a están hechas, y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
+> **Siguiente paso:** ninguno en marcha. La 14 está hecha y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
@@ -145,9 +145,10 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
 - [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
   Nota de diseño aprobada: [legacy-code.md](legacy-code.md). **Hecho el paso 1** (`modux:read-code`: módulos, tablas y ciclos),
   probado con un sistema de código abierto; falta probarlo con uno propio antes del paso 2.
-- [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
+- [x] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
-  Decidido: sin edición simultánea; se edita en el IDE y se junta con PR. Nota de diseño aprobada: [working-together.md](working-together.md).
+  Decidido: sin edición simultánea; se edita en el IDE y se junta con PR. Nota: [working-together.md](working-together.md).
+  El editor junta lo que cambia en el disco, y `modux:merge` termina lo que Git no sabe juntar.
 
 ## Lo que aporta archify
 
