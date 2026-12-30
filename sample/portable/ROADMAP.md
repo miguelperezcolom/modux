@@ -69,7 +69,7 @@ From the repository root run `python3 sample/portable/inventory.py`. CI compares
 
 1. Review the diff with the affected workstreams. Add each new collection to exactly one row. Check the acceptance test for each new field or enum value, including any required runtime rejection. Update the test plan and add the relevant behavioral tests.
 2. Run `python3 sample/portable/inventory.py --write` to refresh the baseline deliberately. This command checks ownership and test-plan completeness before writing. It cannot verify the adequacy of the plan.
-3. Inspect `git diff -- sample/portable/inventory-baseline.json`, run `python3 -B sample/portable/test_inventory.py` and rerun the inventory without `--write`. Commit the reviewed baseline alongside the schema change and tests. CI never refreshes it.
+3. Inspect `git diff -- sample/portable/inventory-baseline.json`, install `defusedxml==0.7.1` in a virtual environment, run `python3 -B sample/portable/test_inventory.py` and rerun the inventory without `--write`. Commit the reviewed baseline alongside the schema change and tests. CI never refreshes it.
 
 | Workstream | Model collections | Required test |
 | --- | --- | --- |

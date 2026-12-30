@@ -33,6 +33,8 @@ The portable subset uses the existing comparison language.
 
 - Start with a required integer field. Compare it to another required integer
   field or a signed 32-bit decimal integer literal without leading zeros.
+  The compiler also accepts the integer protocol field `expectedVersion`.
+  Keep business conditions on domain fields and let optimistic locking check the version.
 - Use `=`, `==`, `!=`, `<>`, `<`, `<=`, `>` or `>=`. Join comparisons
   with `and` or `&&`, up to 64 comparisons per aggregate and 4096 characters
   per expression. The declarative subset excludes custom hooks, parentheses,

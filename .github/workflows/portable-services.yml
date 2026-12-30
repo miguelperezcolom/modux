@@ -31,6 +31,7 @@ jobs:
           python-version: '3.12'
       - name: Check schema drift and roadmap ownership
         run: |
+          python3 -m pip install defusedxml==0.7.1
           python3 -B sample/portable/test_inventory.py
           python3 sample/portable/inventory.py > "$RUNNER_TEMP/model-inventory.json"
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0

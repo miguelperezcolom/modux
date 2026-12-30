@@ -1,4 +1,5 @@
 """One fixed database per deployment. No request chooses a database connection."""
+import argparse
 import json
 from pathlib import Path
 import tempfile
@@ -14,7 +15,7 @@ from verify_live import HERE, PROFILES, command, database, expect, generate, one
 
 
 def issuer(root):
-    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    key = rsa.generate_private_key(public_exponent=65537, key_size=3072)
     public = root / "public.pem"
     public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,
                                                      serialization.PublicFormat.SubjectPublicKeyInfo))
@@ -46,12 +47,12 @@ def post(url, body, token, status):
         error.close()
 
 
-def run(root):
+def run(root, profiles):
     issue, auth = issuer(root)
     with database() as (_, admin, connection, pg):
         admin.execute("CREATE DATABASE palma")
         admin.execute("CREATE DATABASE madrid")
-        for i, profile in enumerate(PROFILES):
+        for i, profile in enumerate(profiles):
             app, (api, sql) = generate(root, profile, (HERE / "tenant-store.yaml").read_text())
             op = api["paths"]["/v1/orders"]["post"]
             expect(op["x-modux-durable"]["tenancy"], "DATABASE_PER_TENANT")
@@ -84,5 +85,10 @@ def run(root):
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("profiles", nargs="*", help=", ".join(PROFILES))
+    args = parser.parse_args()
+    if set(args.profiles) - PROFILES.keys() or len(set(args.profiles)) != len(args.profiles):
+        parser.error("Choose distinct supported portable profiles")
     with tempfile.TemporaryDirectory() as work:
-        run(Path(work).resolve())
+        run(Path(work).resolve(), args.profiles or list(PROFILES))

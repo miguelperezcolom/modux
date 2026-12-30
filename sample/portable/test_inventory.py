@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from xml.etree import ElementTree
+from defusedxml import ElementTree
 from unittest.mock import patch
 
 import inventory

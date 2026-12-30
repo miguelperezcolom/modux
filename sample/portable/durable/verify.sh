@@ -16,7 +16,8 @@ unset PORTABLE_PYTHON
 export MODUX_HOME="$work/home"
 if [ "${1:-}" = --tenants ]; then
   "$work/driver/bin/python" -m pip install --disable-pip-version-check 'PyJWT[crypto]==2.15.1'
-  "$work/driver/bin/python" -B "$here/verify_tenants.py"
+  shift
+  "$work/driver/bin/python" -B "$here/verify_tenants.py" "$@"
 else
   "$work/driver/bin/python" -B "$here/verify_live.py" "$@"
 fi
