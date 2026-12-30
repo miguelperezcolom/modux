@@ -67,6 +67,34 @@ class FieldValidationsGenerationTest {
                 "@jakarta.validation.constraints.Pattern(regexp = \"(?s)(?:.{2,})?\", message = \"at least 2 characters\")");
     }
 
+    /** A call without the id of what it reads is a bad request (400), not a failure of ours (500). */
+    @Test
+    void theIdOfWhatAUseCaseReadsIsRequiredWithoutADeclaredInput(@TempDir Path tmp) throws Exception {
+        var output = tmp.resolve("out");
+        repository.loadFrom(MODEL.toAbsolutePath().normalize().toString());
+        generateCode.handle(new GenerateCodeCommand("shop", output.toString(), null, false));
+
+        assertThat(flat(read(output, "WithdrawOfferCommand.java"))).contains("@jakarta.validation.constraints.NotNull Long id");
+        assertThat(flat(read(output, "TidyUpCommand.java"))).contains("TidyUpCommand(Long id").doesNotContain("NotNull");
+    }
+
+    /** What the service itself answers is in the language of the project, as the messages of its rules are. */
+    @Test
+    void theAnswersOfTheServiceSpeakTheLanguageOfTheProject(@TempDir Path tmp) throws Exception {
+        var english = tmp.resolve("en");
+        repository.loadFrom(MODEL.toAbsolutePath().normalize().toString());
+        generateCode.handle(new GenerateCodeCommand("shop", english.toString(), null, false));
+        assertThat(read(english, "BusinessRuleExceptionHandler.java")).contains("\"It already exists\"").doesNotContain("Ya existe");
+
+        var model = Files.writeString(tmp.resolve("store.yaml"), Files.readString(MODEL)
+                .replace("  outputPath: \"out\"\n", "  outputPath: \"out\"\n  defaultLocale: \"es-ES\"\n"));
+        repository.loadFrom(model.toString());
+        generateCode.handle(new GenerateCodeCommand("shop", tmp.resolve("es").toString(), null, false));
+        assertThat(read(tmp.resolve("es"), "BusinessRuleExceptionHandler.java"))
+                .contains("\"Ya existe\"", "\"No se ha podido guardar\"", "Alguien lo ha cambiado", "\"Petición no válida\"")
+                .doesNotContain("It already exists", "Invalid request");
+    }
+
     private static String flat(String code) {
         return code.replaceAll("\\s+", " ").replace("( ", "(").replace(" )", ")").replace(" .", ".").replace("< ", "<");
     }

@@ -1,3 +1,4 @@
+<#assign uiEs = ((project.defaultLocale!"")?has_content?then(project.defaultLocale!"", (project.locales![])?has_content?then((project.locales![""])[0], "")))?lower_case?starts_with("es")>
 package ${project.packageName}.infra.in.rest;
 
 import ${project.packageName}.application.BusinessRuleException;
@@ -28,7 +29,7 @@ public class BusinessRuleExceptionHandler {
                 .map(f -> f.getField() + ": " + f.getDefaultMessage())
                 .sorted()
                 .collect(java.util.stream.Collectors.joining("; "));
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "Invalid request" : detail);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "<#if uiEs>Petición no válida<#else>Invalid request</#if>" : detail);
     }
 
     /** A command that breaks the model's validations however it reached the use case (@Validated): 400. */
@@ -42,14 +43,14 @@ public class BusinessRuleExceptionHandler {
                 })
                 .sorted()
                 .collect(java.util.stream.Collectors.joining("; "));
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "Invalid request" : detail);
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, detail.isEmpty() ? "<#if uiEs>Petición no válida<#else>Invalid request</#if>" : detail);
     }
 
     /** Two saves raced on the same version (optimistic locking): the later one loses. */
     @ExceptionHandler(org.springframework.dao.OptimisticLockingFailureException.class)
     public ProblemDetail stale(org.springframework.dao.OptimisticLockingFailureException e) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-                "It was changed by someone else while you were editing it: reload it");
+                "<#if uiEs>Alguien lo ha cambiado mientras lo editabas: vuelve a cargarlo<#else>It was changed by someone else while you were editing it: reload it</#if>");
     }
 
     /** What the database refuses: a repeated unique key is a conflict; for the rest, its SQL stays in the log. */
@@ -59,10 +60,10 @@ public class BusinessRuleExceptionHandler {
             // JPA reports a repeated key without saying so: only the SQL state tells it
             if (cause instanceof org.springframework.dao.DuplicateKeyException
                     || cause instanceof java.sql.SQLException sql && "23505".equals(sql.getSQLState())) {
-                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "It already exists");
+                return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "<#if uiEs>Ya existe<#else>It already exists</#if>");
             }
         }
         org.slf4j.LoggerFactory.getLogger(BusinessRuleExceptionHandler.class).error("The database refused the change", e);
-        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "It could not be saved");
+        return ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR, "<#if uiEs>No se ha podido guardar<#else>It could not be saved</#if>");
     }
 }
