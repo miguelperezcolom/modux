@@ -25,6 +25,7 @@ class PortableRuntimeTest {
             var active = backend.hook("demo", profile, "Greet");
             for (var path : backend.files().values()) file(service, path);
             file(service, active);
+            file(service, backend.accessFile());
             file(service, "demo-custom/old/Greet.java");
             file(service, ".modux/proposals/" + profile + "/Greet.txt");
             file(service, "target/service.jar");
@@ -37,6 +38,7 @@ class PortableRuntimeTest {
                 runtime.prepare(profile, service);
                 var work = runtime.work;
                 assertEquals(active, Files.readString(work.resolve(active)));
+                assertEquals(backend.accessFile(), Files.readString(work.resolve(backend.accessFile())));
                 for (var path : backend.files().values()) assertEquals(path, Files.readString(work.resolve(path)));
                 assertEquals(profile.equals("rust-axum"), Files.exists(work.resolve("Cargo.lock")));
                 assertEquals(profile.equals("typescript-fastify"), Files.exists(work.resolve("package-lock.json")));

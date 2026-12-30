@@ -71,7 +71,7 @@ final class PortableRuntime implements AutoCloseable {
         var runtime = new PortableRuntime();
         try {
             runtime.prepare(profile, serviceDir, durable);
-            if (durable) runtime.startPostgres();
+            if (durable) runtime.startPostgres(identity == null ? "postgres" : identity.database());
             var command = runtime.build(profile, serviceDir.getFileName().toString(), offline);
             if (identity != null) runtime.serviceEnvironment.putAll(identity.environment(runtime.work));
             runtime.serve(command, Duration.ofSeconds(60));
@@ -98,11 +98,11 @@ final class PortableRuntime implements AutoCloseable {
         prepare(profile, source, false);
     }
 
-    private synchronized void startPostgres() throws IOException, InterruptedException {
+    private synchronized void startPostgres(String database) throws IOException, InterruptedException {
         if (closed) throw new Failure("Portable runtime unavailable");
         postgres = new PortablePostgres();
         try {
-            serviceEnvironment.putAll(postgres.start(work.resolve("durable.sql")));
+            serviceEnvironment.putAll(postgres.start(work.resolve("durable.sql"), database));
         } catch (IOException unavailable) {
             throw new Failure("Cannot prepare disposable PostgreSQL. Check local Docker at /var/run/docker.sock, cached postgres:17 and durable.sql.");
         }
@@ -136,10 +136,8 @@ final class PortableRuntime implements AutoCloseable {
         }) {
             if (Files.exists(source.resolve(lock), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, Path.of(lock));
         }
-        if ("python-fastapi".equals(profile) || "typescript-fastify".equals(profile)) {
-            var guard = Path.of("modux_access." + backend.extension());
-            if (Files.exists(source.resolve(guard), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, guard);
-        }
+        var guard = Path.of(backend.accessFile());
+        if (Files.exists(source.resolve(guard), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, guard);
         var active = profile.equals("rust-axum") ? "rust" : profile;
         var customRoot = source.resolve(slug + "-custom");
         var custom = customRoot.resolve(active);

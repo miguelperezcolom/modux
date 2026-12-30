@@ -46,10 +46,10 @@ them in separate services. An omitted profile selects `java-spring-boot`.
 
 | Profile | Generated HTTP application | Public POST | Scoped Modux Access | Handwritten retry sample |
 | --- | --- | --- | --- | --- |
-| `java-quarkus` | Java with Quarkus | Yes | Unsupported | Untested |
-| `java-micronaut` | Java with Micronaut | Yes | Unsupported | Untested |
-| `csharp-aspnetcore` | C# with ASP.NET Core | Yes | Unsupported | Untested |
-| `rust-axum` | Rust with Axum | Yes | Unsupported | Untested |
+| `java-quarkus` | Java with Quarkus | Yes | Yes | Untested |
+| `java-micronaut` | Java with Micronaut | Yes | Yes | Untested |
+| `csharp-aspnetcore` | C# with ASP.NET Core | Yes | Yes | Untested |
+| `rust-axum` | Rust with Axum | Yes | Yes | Untested |
 | `python-fastapi` | Python with FastAPI | Yes | Yes | Handwritten hook |
 | `typescript-fastify` | TypeScript with Fastify | Yes | Yes | Handwritten hook |
 
@@ -67,6 +67,28 @@ HTTP adapter, the same OpenAPI contract and the same PostgreSQL 17 functions. Th
 calls one function in a transaction. Changing the runtime leaves the data in place.
 This is a public, single-tenant exercise for synthetic data on loopback. Keep protected
 operations on a backend that supports their policies.
+
+### Enforce aggregate invariants
+
+An HTTP request can be valid JSON and still describe an impossible state.
+Define conditions on the aggregate, for example `quantity > 0 and quantity <= capacity`.
+The portable compiler checks the expression against the model and generates
+PostgreSQL comparisons before a new write. The subset accepts up to 64 comparisons
+of required integer fields to integer fields or int32 literals, joined by AND.
+The [invariant example](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/invariants)
+tests rejected commands, receipts, compensation and projection recovery. A
+rejection returns `invalid` without writing an event or consuming the command key.
+Changing a rule changes the protocol fingerprint. Review the migration first.
+
+### Isolate tenant writes
+
+The protected [database-per-tenant example](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/durable/TENANTS.md)
+deploys one instance per tenant. Each instance has a fixed PostgreSQL database.
+A signed `tenantId`, the `tenant` request scope and a local Modux Access
+permission must all match before a write. Test it with
+`sample/portable/durable/verify.sh --tenants`. The two example deployments reuse
+the same order ID and idempotency key and reach different saga outcomes.
+The default public example below keeps tenancy disabled.
 
 ### Model the consistency boundary
 
@@ -176,6 +198,26 @@ and after commit, retries across restarted runtimes, races commands, compensates
 changes and rebuilds the projection after interrupted and out-of-order delivery.
 To focus on two profiles, pass `python-fastapi typescript-fastify` as arguments.
 
+### Trace a failed reservation across runtimes
+
+The following exercises use the same order contract with different failure points.
+Run them independently with synthetic data. Each README lists the required tools.
+
+1. [Rehydrate an aggregate](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/history)
+   from versioned full-state events. Compare checkpoint recovery and full replay.
+2. [Deliver through Kafka](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/relay)
+   and interrupt delivery after the producer acknowledgement and after the
+   consumer transaction. Check the inbox and projection for duplicate effects.
+3. [Resume an EventConductor workflow](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/flows)
+   with a payment decision after a coordinator restart. A refusal reverses the
+   synthetic invoice before releasing inventory.
+4. [Restore a logical backup](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/restore)
+   with pending work in a second database. Retry an acknowledged command from
+   a different runtime and check that new writes can continue.
+
+These tests use shared infrastructure. They do not establish online failover,
+general orchestration support or equivalence with every Spring Boot module.
+
 ## Run portable checks from Evolve
 
 :::note[Availability]
@@ -219,7 +261,7 @@ Text alone, given/then facts and context BDD block advanced verification.
 
 ### Verify Modux Access locally
 
-For protected FastAPI and Fastify operations, keep the generated authorization
+For protected portable operations, keep the generated authorization
 guard enabled. An operation with `allowedScopes: ["modux-access:sales:orders.cancel:store"]`
 needs a concrete scenario value such as `store:palma` in the input field named
 `store`. A global rule names `*` in the rule itself. Never put a wildcard in the
@@ -409,7 +451,7 @@ and review files remain unchanged.
 
 ## Scoped permissions
 
-FastAPI and Fastify can verify a Modux Access grant locally.
+All six portable profiles can verify a Modux Access grant locally for stateless POST operations.
 For an operation whose required string input `store` identifies its target,
 use these fields on the use case.
 
@@ -513,7 +555,7 @@ sample/portable/orders/verify.sh
 | Public HTTP and OpenAPI | 206 checks per portable runtime across two builds, including 38 against Spring Boot with `local,modux-strict-json`. The same two sample operations run on six backends. |
 | Custom output contract | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
 | Order recovery | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
-| Modux Access | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
+| Modux Access | 27 decisions per server, 162 in total. All six services used the same fixtures, including signed tokens and a missing-token case. |
 
 These counts describe the tested examples. They do not measure feature coverage
 of the full Spring Boot generator or certify a deployment for production.

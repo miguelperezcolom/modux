@@ -111,6 +111,9 @@ BEGIN
         RAISE EXCEPTION 'Portable contract does not match the deployed service' USING ERRCODE = '22023';
     END IF;
     IF jsonb_typeof(body) IS DISTINCT FROM 'object'
+<#if durable.tenancy??>
+       OR body ->> 'tenant' IS DISTINCT FROM ('tenant:' || current_database())
+</#if>
        OR body - ARRAY[<#list ops[0].inputs as field>'${field.name}'<#sep>, </#list>]::text[] <> '{}'::jsonb
 <#list ops[0].inputs as field>
 <#if field.type == "integer">
@@ -145,6 +148,16 @@ BEGIN
 </#if>
     END IF;
 
+<#if durable.invariants??>
+    -- Check the new state only after resolving retries, before changing the aggregate or its cache.
+    IF NOT (
+<#list durable.invariants as rule>
+        (body ->> '${rule.left}')::integer ${rule.operator} <#if rule.rightField??>(body ->> '${rule.rightField}')::integer<#else>${rule.integerValue}</#if><#sep> AND</#sep>
+</#list>
+    ) THEN
+        RETURN jsonb_build_object('id', object_id, 'version', 0, 'status', 'invalid');
+    END IF;
+</#if>
 <#if history>
     PERFORM restore_aggregate(object_id);
 </#if>

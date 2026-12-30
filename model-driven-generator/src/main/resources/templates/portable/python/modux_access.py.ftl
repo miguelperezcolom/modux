@@ -65,6 +65,11 @@ def permit(http: Request, context: str, permission: str, scope: str | None):
     deny = HTTPException(403, "Permission denied")
     if scope is not None and not re.fullmatch(r"[a-z][a-z0-9_-]*:[a-z0-9_-]+", scope):
         raise deny
+<#if (ops[0].durable.tenancy)??>
+    tenant = setting("PGDATABASE")
+    if claims.get("tenantId") != tenant or scope != "tenant:" + tenant:
+        raise deny
+</#if>
     areas = claims.get("perm")
     grants = areas.get(context) if isinstance(areas, dict) else None
     if not isinstance(grants, dict) or type(grants.get("v")) is not int or grants["v"] < 1:

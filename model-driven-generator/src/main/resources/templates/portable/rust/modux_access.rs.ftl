@@ -80,6 +80,12 @@ impl Access {
             return Some((StatusCode::UNAUTHORIZED, [("WWW-Authenticate", "Bearer")],
                 Json(json!({"detail": "Authentication required"}))).into_response());
         };
+<#if (ops[0].durable.tenancy)??>
+        let tenant = setting("PGDATABASE");
+        if claims["tenantId"].as_str() != Some(tenant.as_str()) || scope != Some(format!("tenant:{tenant}").as_str()) {
+            return Some((StatusCode::FORBIDDEN, Json(json!({"detail": "Permission denied"}))).into_response());
+        }
+</#if>
         let grants = &claims["perm"][context];
         let bit = self.positions[&(context, permission)];
         if grants["v"].as_u64().unwrap_or(0) > 0 && scope.is_none_or(|s| self.scope.is_match(s))

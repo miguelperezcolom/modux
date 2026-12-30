@@ -66,6 +66,7 @@ class PortableDurabilityTest {
                 List.of("publicAccess: true", "publicAccess: true\n  allowedRoles: [operator]"),
                 List.of("compensatingStepId: revert", "compensatingStepId: revert, modelMappingId: map"),
                 List.of("tenancyStrategy: NONE", "tenancyStrategy: SHARED_SCHEMA"),
+                List.of("tenancyStrategy: NONE", "tenancyStrategy: DATABASE_PER_TENANT"),
                 List.of("optimisticLockingEnabled: true", "optimisticLockingEnabled: false"),
                 List.of("idempotencyKeyField: commandId", "idempotencyKeyField: id"),
                 List.of("name: label,", "name: label, piiClassification: SENSITIVE,"),

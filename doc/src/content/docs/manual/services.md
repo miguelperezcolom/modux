@@ -40,7 +40,7 @@ modules. Use separate services if you need different runtimes.
 
 The [generated PostgreSQL command](/manual/portable-runtime-parity/#generated-postgresql-commands) supports a versioned aggregate, outbox, projection and compensating saga on all six profiles.
 Each stateless portable POST operation has one mapping or custom step. All six profiles accept
-explicitly public operations. FastAPI and Fastify also support a single
+explicitly public operations. All six profiles also support a single
 [Modux Access permission](/manual/portable-runtime-parity/#scoped-permissions).
 Generation checks profile capabilities even with `-Dmodux.skipChecks=true`.
 Keep the operation on a compatible backend if its policy is unsupported.

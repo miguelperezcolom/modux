@@ -29,11 +29,12 @@ def expect(actual, expected):
         raise AssertionError(f"Expected {expected!r}, got {actual!r}")
 
 
-def generate(root, profile):
+def generate(root, profile, source=None):
     project = root / profile
     project.mkdir()
     shutil.copy(HERE.parent / "pom.xml", project)
-    source = (HERE / "model-driven-store.yaml").read_text()
+    if source is None:
+        source = (HERE / "model-driven-store.yaml").read_text()
     expect(source.count("targetProfile: java-quarkus"), 1)
     model = source.replace("targetProfile: java-quarkus", "targetProfile: " + profile)
     (project / "model-driven-store.yaml").write_text(model)

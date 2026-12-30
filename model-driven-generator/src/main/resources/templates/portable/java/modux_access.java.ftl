@@ -109,6 +109,10 @@ final class ModuxAccess {
             return 401;
         }
         if (scope != null && !scope.matches("[a-z][a-z0-9_-]*:[a-z0-9_-]+")) return 403;
+<#if (ops[0].durable.tenancy)??>
+        var tenant = setting("PGDATABASE");
+        if (!tenant.equals(claims.path("tenantId").textValue()) || !("tenant:" + tenant).equals(scope)) return 403;
+</#if>
         var grants = claims.path("perm").path(context);
         var version = grants.path("v");
         if (!version.isIntegralNumber() || !version.canConvertToLong() || version.longValue() < 1) return 403;

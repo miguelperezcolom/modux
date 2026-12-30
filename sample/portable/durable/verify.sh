@@ -14,4 +14,10 @@ trap 'exit 1' INT TERM HUP
 # The service must install its own generated dependencies independently of the test driver.
 unset PORTABLE_PYTHON
 export MODUX_HOME="$work/home"
-"$work/driver/bin/python" -B "$here/verify_live.py" "$@"
+if [ "${1:-}" = --tenants ]; then
+  "$work/driver/bin/python" -m pip install --disable-pip-version-check 'PyJWT[crypto]==2.15.1'
+  shift
+  "$work/driver/bin/python" -B "$here/verify_tenants.py" "$@"
+else
+  "$work/driver/bin/python" -B "$here/verify_live.py" "$@"
+fi

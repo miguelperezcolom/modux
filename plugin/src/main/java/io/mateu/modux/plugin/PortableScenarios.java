@@ -3,6 +3,7 @@ package io.mateu.modux.plugin;
 import com.fasterxml.jackson.databind.DeserializationFeature;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mateu.modux.modeldrivengenerator.application.usecases.model.topology.ModuleTopology;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.PortableBackend;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.domain.shared.Identifiable;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
@@ -95,8 +96,8 @@ final class PortableScenarios {
             require(empty(scopes), "Public operations cannot declare a scope");
             return null;
         }
-        require(("python-fastapi".equals(profile) || "typescript-fastify".equals(profile))
-                && !empty(scopes) && scopes.size() == 1 && scopes.getFirst() != null,
+        PortableBackend.of(profile).accessFile(); // The same closed set as runtime staging.
+        require(!empty(scopes) && scopes.size() == 1 && scopes.getFirst() != null,
                 "Expected one supported Modux Access rule");
         var parts = scopes.getFirst().split(":", -1);
         require(parts.length == 4 && parts[0].equals("modux-access"), "Unsupported scope rule");
