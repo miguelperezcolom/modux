@@ -68,6 +68,18 @@ calls one function in a transaction. Changing the runtime leaves the data in pla
 This is a public, single-tenant exercise for synthetic data on loopback. Keep protected
 operations on a backend that supports their policies.
 
+### Enforce aggregate invariants
+
+An HTTP request can be valid JSON and still describe an impossible state.
+Define conditions on the aggregate, for example `quantity > 0 and quantity <= capacity`.
+The portable compiler checks the expression against the model and generates
+PostgreSQL comparisons before a new write. The subset accepts up to 64 comparisons
+of required integer fields to integer fields or int32 literals, joined by AND.
+The [invariant example](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/invariants)
+tests rejected commands, receipts, compensation and projection recovery. A
+rejection returns `invalid` without writing an event or consuming the command key.
+Changing a rule changes the protocol fingerprint. Review the migration first.
+
 ### Isolate tenant writes
 
 The protected [database-per-tenant example](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/durable/TENANTS.md)

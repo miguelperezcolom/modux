@@ -5,9 +5,30 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from xml.etree import ElementTree
 from unittest.mock import patch
 
 import inventory
+
+
+class CandidateVersions(unittest.TestCase):
+    def test_examples_follow_the_candidate_artifacts(self):
+        here = Path(__file__).resolve().parent
+        root = here.parents[1]
+        ns = {"m": "http://maven.apache.org/POM/4.0.0"}
+
+        def version(pom, path="m:version"):
+            value = ElementTree.parse(pom).findtext(path, namespaces=ns)
+            self.assertTrue(value, f"Missing candidate version in {pom}")
+            return value
+
+        expected = version(root / "model-driven-generator/pom.xml")
+        self.assertEqual(expected, version(root / "plugin/pom.xml"))
+        self.assertEqual(expected, version(here / "pom.xml",
+                         "m:build/m:plugins/m:plugin[m:artifactId='modux-maven-plugin']/m:version"))
+        for example in here.glob("*/pom.xml"):
+            if ElementTree.parse(example).find("m:properties/m:modux.version", ns) is not None:
+                self.assertEqual(expected, version(example, "m:properties/m:modux.version"), str(example))
 
 
 ROADMAP = """
