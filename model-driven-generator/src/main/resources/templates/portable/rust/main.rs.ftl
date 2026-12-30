@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 <#list ops as operation>
-#[derive(Deserialize)]
+#[derive(Deserialize<#if operation.durable??>, Serialize</#if>)]
 #[serde(deny_unknown_fields)]
 #[allow(non_snake_case)]
 pub struct ${operation.name}Request {
@@ -17,7 +17,10 @@ pub struct ${operation.name}Request {
 </#list>
 }
 
-#[derive(Serialize)]
+#[derive(Serialize<#if operation.durable??>, Deserialize</#if>)]
+<#if operation.durable??>
+#[serde(deny_unknown_fields)]
+</#if>
 #[allow(non_snake_case)]
 pub struct ${operation.name}Response {
 <#list operation.outputs as field>
@@ -35,7 +38,7 @@ mod hook_${operation.name};
 #[allow(non_snake_case)]
 async fn post_${operation.name}(
     body: Result<Json<Map<String, Value>>, JsonRejection>,
-) -> Result<<#if operation.custom>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
+) -> Result<<#if operation.custom || operation.durable??>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
     let Json(fields) = body.map_err(|_| StatusCode::BAD_REQUEST)?;
     let request: ${operation.name}Request = serde_json::from_value(Value::Object(fields))
         .map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -46,7 +49,44 @@ async fn post_${operation.name}(
     }
 </#if>
 </#list>
-<#if operation.custom>
+<#if operation.durable??>
+    use axum::response::IntoResponse;
+    use std::{env, time::Duration};
+
+    async fn submit(request: ${operation.name}Request) -> Option<${operation.name}Response> {
+        fn setting(name: &str) -> Option<String> {
+            env::var(name).ok().filter(|value| !value.trim().is_empty())
+        }
+        let host = setting("PGHOST")?;
+        let port = setting("PGPORT")?.parse::<u16>().ok()?;
+        if host != "127.0.0.1" || port == 0 { return None; }
+        let (client, connection) = tokio_postgres::Config::new()
+            .host(&host).port(port)
+            .dbname(&setting("PGDATABASE")?)
+            .user(&setting("PGUSER")?)
+            .password(setting("PGPASSWORD")?)
+            .connect_timeout(Duration::from_secs(5))
+            .options("-c statement_timeout=10000")
+            .connect(tokio_postgres::NoTls).await.ok()?;
+        tokio::spawn(async move { let _ = connection.await; });
+        let payload = serde_json::to_string(&request).ok()?;
+        let row = client.query_one(
+            "SELECT ${durable.namespace}.submit(CAST($1::text AS jsonb), '${durable.contract}')::text",
+            &[&payload]).await.ok()?;
+        let receipt: ${operation.name}Response = serde_json::from_str(row.try_get(0).ok()?).ok()?;
+        if receipt.field_id != request.field_id ||
+            !matches!(receipt.field_status.as_str(), "accepted" | "pending" | "conflict" | "invalid") {
+            return None;
+        }
+        Some(receipt)
+    }
+
+    match tokio::time::timeout(Duration::from_secs(15), submit(request)).await {
+        Ok(Some(receipt)) => Ok(Json(receipt).into_response()),
+        _ => Ok((StatusCode::INTERNAL_SERVER_ERROR,
+            Json(serde_json::json!({"detail": "Persistence unavailable"}))).into_response()),
+    }
+<#elseif operation.custom>
     use axum::response::IntoResponse;
     // The response struct guarantees an exact shape and non-null scalar types.
     match std::panic::catch_unwind(|| hook_${operation.name}::handle(request)) {

@@ -1,5 +1,8 @@
 <#assign types = {"string":"string", "integer":"number", "bool":"boolean"}>
 import Fastify from "fastify";
+<#if durable??>
+import { Client } from "pg";
+</#if>
 <#if protectedApi>
 import { permit } from "./modux_access.js";
 </#if>
@@ -41,7 +44,7 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.custom> 500: { detail: string };</#if> 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
 <#if op.access?has_content>
@@ -67,7 +70,35 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { d
     },
   },
   async (request, reply) => {
-<#if op.custom>
+<#if op.durable??>
+    const unavailable = () => reply.code(500).send({ detail: "Persistence unavailable" });
+    const { PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD } = process.env;
+    const port = Number(PGPORT);
+    if (PGHOST !== "127.0.0.1" || !PGPORT?.match(/^[0-9]+$/) || port < 1 || port > 65535
+        || !PGDATABASE?.trim() || !PGUSER?.trim() || !PGPASSWORD?.trim()) return unavailable();
+    const client = new Client({ host: PGHOST, port, database: PGDATABASE, user: PGUSER,
+      password: PGPASSWORD, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+    // Async connection errors are also delivered to the active query.
+    client.on("error", () => {});
+    try {
+      await client.connect();
+      const { rows } = await client.query<{ receipt: unknown }>(
+        "SELECT ${durable.namespace}.submit(CAST($1 AS jsonb), '${durable.contract}') AS receipt",
+        [JSON.stringify(request.body)]);
+      const value = rows[0]?.receipt;
+      if (value === null || typeof value !== "object" || Object.keys(value).length !== 3
+          || !("id" in value) || value.id !== request.body.id
+          || !("version" in value) || typeof value.version !== "number" || !Number.isInteger(value.version)
+          || value.version < -2147483648 || value.version > 2147483647
+          || !("status" in value) || typeof value.status !== "string"
+          || !["accepted", "pending", "conflict", "invalid"].includes(value.status)) return unavailable();
+      return reply.code(200).send({ id: value.id, version: value.version, status: value.status });
+    } catch {
+      return unavailable();
+    } finally {
+      await client.end().catch(() => {});
+    }
+<#elseif op.custom>
     const invalid = () => reply.code(500).send({ detail: "Invalid custom response" });
     let response: ${op.name}Response;
     try {

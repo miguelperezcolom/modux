@@ -26,6 +26,13 @@
         </dependencies>
     </dependencyManagement>
     <dependencies>
+<#if durable??>
+        <dependency>
+            <groupId>org.postgresql</groupId>
+            <artifactId>postgresql</artifactId>
+            <version>42.7.15</version>
+        </dependency>
+</#if>
 <#if quarkus>
         <dependency>
             <groupId>io.quarkus</groupId>

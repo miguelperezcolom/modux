@@ -10,6 +10,10 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectReader;
 import com.fasterxml.jackson.databind.json.JsonMapper;
 import java.io.IOException;
+<#if durable??>
+import org.postgresql.ds.PGSimpleDataSource;
+import java.util.Set;
+</#if>
 <#if quarkus>
 import jakarta.ws.rs.Consumes;
 import jakarta.ws.rs.POST;
@@ -46,6 +50,42 @@ public class App {
     }
 </#if>
 
+<#if durable??>
+    private static String setting(String name) {
+        String value = System.getenv(name);
+        if (value == null || value.isBlank()) throw new IllegalStateException();
+        return value;
+    }
+
+    private static JsonNode submit(JsonNode command) throws Exception {
+        if (!"127.0.0.1".equals(setting("PGHOST"))) throw new IllegalStateException();
+        var source = new PGSimpleDataSource();
+        source.setServerNames(new String[]{"127.0.0.1"});
+        int port = Integer.parseInt(setting("PGPORT"));
+        if (port < 1 || port > 65535) throw new IllegalStateException();
+        source.setPortNumbers(new int[]{port});
+        source.setDatabaseName(setting("PGDATABASE"));
+        source.setUser(setting("PGUSER"));
+        source.setPassword(setting("PGPASSWORD"));
+        source.setConnectTimeout(5);
+        source.setSocketTimeout(15);
+        try (var connection = source.getConnection();
+             var statement = connection.prepareStatement("SELECT ${durable.namespace}.submit(CAST(? AS jsonb), '${durable.contract}')::text")) {
+            statement.setString(1, command.toString());
+            statement.setQueryTimeout(10);
+            try (var rows = statement.executeQuery()) {
+                if (!rows.next()) throw new IllegalStateException();
+                var result = JSON.readTree(rows.getString(1));
+                if (!result.isObject() || result.size() != 3 || !command.get("id").equals(result.get("id"))
+                        || !result.path("version").isInt()
+                        || !Set.of("accepted", "pending", "conflict", "invalid").contains(result.path("status").textValue()))
+                    throw new IllegalStateException();
+                return result;
+            }
+        }
+    }
+
+</#if>
     private static <#if quarkus>Response<#else>HttpResponse<?></#if> invalidCustomResponse() {
         var error = java.util.Map.of("detail", "Invalid custom response");
         return <#if quarkus>Response.status(500).entity(error).header("Cache-Control", "no-store").build()<#else>HttpResponse.serverError(error).header("Cache-Control", "no-store")</#if>;
@@ -76,6 +116,9 @@ public class App {
     @Path("${jstr(operation.route)}")
     public Response post${operation.name}(byte[] body) {
 <#else>
+<#if operation.durable??>
+    @io.micronaut.scheduling.annotation.ExecuteOn(io.micronaut.scheduling.TaskExecutors.BLOCKING)
+</#if>
     @Post("${jstr(operation.route)}")
     public HttpResponse<?> post${operation.name}(@Body byte[] body) {
 </#if>
@@ -94,6 +137,16 @@ public class App {
         ) {
             return <#if quarkus>Response.status(400).header("Cache-Control", "no-store").build()<#else>HttpResponse.badRequest().header("Cache-Control", "no-store")</#if>;
         }
+<#if operation.durable??>
+        ${operation.name}Response response;
+        try {
+            var receipt = submit(json);
+            response = new ${operation.name}Response(<#list operation.outputs as field>receipt.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
+        } catch (Exception failure) {
+            var error = java.util.Map.of("detail", "Persistence unavailable");
+            return <#if quarkus>Response.status(500).entity(error).header("Cache-Control", "no-store").build()<#else>HttpResponse.serverError(error).header("Cache-Control", "no-store")</#if>;
+        }
+<#else>
         var request = new ${operation.name}Request(<#list operation.inputs as field>json.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
 <#if operation.custom>
         ${operation.name}Response response;
@@ -110,6 +163,7 @@ public class App {
 </#list>
 <#else>
         var response = new ${operation.name}Response(<#list operation.outputs as field><#list operation.bindings as binding><#if binding.target == field.name><#if binding.template>"${jstr(binding.prefix)}" + request.${binding.source}() + "${jstr(binding.suffix)}"<#else>request.${binding.source}()</#if></#if></#list><#sep>, </#sep></#list>);
+</#if>
 </#if>
         return <#if quarkus>Response.ok(response).header("Cache-Control", "no-store").build()<#else>HttpResponse.ok(response).header("Cache-Control", "no-store")</#if>;
     }
