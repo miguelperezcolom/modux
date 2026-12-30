@@ -8,6 +8,19 @@ Spring Boot is the existing reference implementation. Assess its capabilities wi
 
 Production readiness is decided **per capability, runtime, provider and version**. Do not report a single platform completion percentage. An editor feature such as a workshop needs one round-trip suite. An order projection needs tests for every supported execution path, including any shared engine.
 
+## Current transactional evidence
+
+[The durable fixture](durable/model-driven-store.yaml) exercises one PostgreSQL 17 protocol shared by the six experimental HTTP profiles. Run `sample/portable/durable/verify.sh` for direct state checks and `sample/portable/durable/evolve.sh` for the six isolated CRITICAL runs. See the [walkthrough](../../doc/src/content/docs/manual/portable-runtime-parity.md#generated-postgresql-commands) for prerequisites.
+
+| Capability | Covered by this fixture | Remaining evidence |
+| --- | --- | --- |
+| Persistence | Versioned writes, rollback, lost receipts, contention, incompatible contract refusal | Backup restore, approved migrations, tenancy and authorization |
+| Events | Atomic append, versioned JSON, retries from a different runtime after restart | External delivery, consumer contracts, retention and schema evolution |
+| Projections | Snapshot upsert, late commits, duplicate delivery, interrupted transaction, replay and tombstones | Multiple consumers, lag budgets and large online rebuilds |
+| Sagas | One durable decision, replayed replies, compensation of creation and update | Remote effects, deadlines, human decisions and multi-step workflows |
+
+The shared PostgreSQL functions own the transactional semantics. The parity claim is limited to this fixture. Spring Boot needs its own comparison against the same assertions.
+
 ## Milestones and acceptance criteria
 
 These are proposed priorities and exit tests. Time boxes describe the first experiments, not delivery commitments.
