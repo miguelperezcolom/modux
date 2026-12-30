@@ -1,3 +1,4 @@
+<#assign history = (durable.persistence!"") == "EVENT_SOURCED">
 -- PostgreSQL 17. Apply as the schema owner using a transaction. Use READ COMMITTED.
 -- Keep the event vocabulary stable across retries, releases and projection rebuilds.
 CREATE SCHEMA IF NOT EXISTS ${durable.namespace};
@@ -36,13 +37,16 @@ CREATE TABLE IF NOT EXISTS ${durable.namespace}.aggregates (
 
 CREATE TABLE IF NOT EXISTS ${durable.namespace}.sagas (
     command_id text PRIMARY KEY,
-    aggregate_id text NOT NULL REFERENCES ${durable.namespace}.aggregates,
+    aggregate_id text NOT NULL<#if !history> REFERENCES ${durable.namespace}.aggregates</#if>,
     payload jsonb NOT NULL,
     previous_payload jsonb,
     version integer NOT NULL CHECK (version > 0),
     status text NOT NULL CHECK (status IN ('pending', 'completed', 'compensated')),
     started_at timestamptz NOT NULL DEFAULT clock_timestamp(),
     resolved_at timestamptz,
+<#if history>
+    UNIQUE (command_id, aggregate_id),
+</#if>
     UNIQUE (aggregate_id, version)
 );
 CREATE UNIQUE INDEX IF NOT EXISTS one_pending_per_aggregate
@@ -51,12 +55,15 @@ CREATE UNIQUE INDEX IF NOT EXISTS one_pending_per_aggregate
 CREATE TABLE IF NOT EXISTS ${durable.namespace}.outbox (
     event_id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     command_id text NOT NULL REFERENCES ${durable.namespace}.sagas,
-    aggregate_id text NOT NULL REFERENCES ${durable.namespace}.aggregates,
+    aggregate_id text NOT NULL<#if !history> REFERENCES ${durable.namespace}.aggregates</#if>,
     version integer NOT NULL CHECK (version > 0),
     event_name text NOT NULL,
     schema_version integer NOT NULL CHECK (schema_version > 0),
     payload jsonb,
     created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+<#if history>
+    FOREIGN KEY (command_id, aggregate_id) REFERENCES ${durable.namespace}.sagas (command_id, aggregate_id),
+</#if>
     UNIQUE (command_id, event_name)
 );
 
@@ -81,6 +88,10 @@ CREATE TABLE IF NOT EXISTS ${durable.namespace}.projection (
 CREATE OR REPLACE VIEW ${durable.namespace}.projection_live AS
     SELECT id, version, payload FROM ${durable.namespace}.projection WHERE payload IS NOT NULL;
 
+<#if history>
+<#include "aggregate-history.sql.ftl">
+
+</#if>
 -- An acknowledged command keeps its original receipt even after its saga terminates.
 -- A lock on the request key also serializes concurrent reuse across different aggregate IDs.
 CREATE OR REPLACE FUNCTION ${durable.namespace}.submit(body jsonb, fingerprint text) RETURNS jsonb
@@ -127,9 +138,16 @@ BEGIN
             RETURN jsonb_build_object('id', object_id, 'version', prior.version, 'status', 'accepted');
         END IF;
         RETURN jsonb_build_object('id', object_id, 'version',
+<#if history>
+            coalesce((SELECT version FROM rehydrate(object_id)), 0), 'status', 'conflict');
+<#else>
             coalesce((SELECT version FROM aggregates WHERE id = object_id), 0), 'status', 'conflict');
+</#if>
     END IF;
 
+<#if history>
+    PERFORM restore_aggregate(object_id);
+</#if>
     IF expected = 0 THEN
         INSERT INTO aggregates (id, version, payload, pending_command)
         VALUES (object_id, 1, body, request_id) ON CONFLICT DO NOTHING;
@@ -163,10 +181,17 @@ DECLARE
     instance sagas%ROWTYPE;
     terminal_version integer;
     terminal_payload jsonb;
+<#if history && durable.snapshotFrequency??>
+    terminal_event bigint;
+</#if>
 BEGIN
     SELECT * INTO instance FROM sagas s WHERE s.command_id = $1 FOR UPDATE;
     IF NOT FOUND THEN RETURN NULL; END IF;
     IF instance.status = 'pending' THEN
+<#if history>
+        -- Load the undo image from the same authoritative stream as the current state.
+        instance.previous_payload := restore_aggregate(instance.aggregate_id);
+</#if>
         instance.status := CASE WHEN success THEN 'completed' ELSE 'compensated' END;
         UPDATE aggregates
         SET pending_command = NULL, version = version + CASE WHEN success THEN 0 ELSE 1 END,
@@ -178,7 +203,15 @@ BEGIN
         INSERT INTO outbox (command_id, aggregate_id, version, event_name, schema_version, payload)
         VALUES ($1, instance.aggregate_id, terminal_version,
                 CASE WHEN success THEN '${durable.completed}' ELSE '${durable.compensated}' END,
-                ${durable.version}, terminal_payload);
+                ${durable.version}, terminal_payload)<#if history && durable.snapshotFrequency??>
+        RETURNING event_id INTO terminal_event;
+        -- A compensation can skip over the boundary. Check the distance instead of modulo.
+        IF terminal_version::bigint >= ${durable.snapshotFrequency}::bigint + coalesce(
+                (SELECT e.version FROM checkpoints c JOIN outbox e USING (event_id)
+                 WHERE c.aggregate_id = instance.aggregate_id), 0) THEN
+            INSERT INTO checkpoints (aggregate_id, event_id) VALUES (instance.aggregate_id, terminal_event)
+            ON CONFLICT (aggregate_id) DO UPDATE SET event_id = excluded.event_id;
+        END IF;<#else>;</#if>
     END IF;
     RETURN jsonb_build_object('id', instance.aggregate_id,
         'version', instance.version + CASE WHEN instance.status = 'completed' THEN 0 ELSE 1 END,
