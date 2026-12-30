@@ -7,6 +7,10 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Program.cs" />
+<#if protectedApi>
+    <Compile Include="modux_access.cs" />
+    <PackageReference Include="Microsoft.IdentityModel.JsonWebTokens" Version="8.16.0" />
+</#if>
 <#if durable??>
     <PackageReference Include="Npgsql" Version="10.0.4" />
 </#if>

@@ -22,6 +22,9 @@ import jakarta.ws.rs.Produces;
 import jakarta.ws.rs.core.MediaType;
 import jakarta.ws.rs.core.Response;
 
+<#if protectedApi>
+@io.quarkus.runtime.Startup
+</#if>
 @Path("/")
 @Consumes(MediaType.APPLICATION_JSON)
 @Produces(MediaType.APPLICATION_JSON)
@@ -36,6 +39,9 @@ import io.micronaut.runtime.Micronaut;
 @Controller
 </#if>
 public class App {
+<#if protectedApi>
+    private static final ModuxAccess ACCESS = new ModuxAccess();
+</#if>
     // String.isBlank() omits non-breaking spaces and NEXT LINE. Match Unicode White_Space.
     private static final java.util.regex.Pattern NON_BLANK = java.util.regex.Pattern.compile("\\P{IsWhite_Space}");
 
@@ -114,13 +120,13 @@ public class App {
 <#if quarkus>
     @POST
     @Path("${jstr(operation.route)}")
-    public Response post${operation.name}(byte[] body) {
+    public Response post${operation.name}(byte[] body<#if operation.access?has_content>, @jakarta.ws.rs.HeaderParam("Authorization") String authorization</#if>) {
 <#else>
 <#if operation.durable??>
     @io.micronaut.scheduling.annotation.ExecuteOn(io.micronaut.scheduling.TaskExecutors.BLOCKING)
 </#if>
     @Post("${jstr(operation.route)}")
-    public HttpResponse<?> post${operation.name}(@Body byte[] body) {
+    public HttpResponse<?> post${operation.name}(@Body byte[] body<#if operation.access?has_content>, @io.micronaut.core.annotation.Nullable @io.micronaut.http.annotation.Header("Authorization") String authorization</#if>) {
 </#if>
         var json = parse(body);
         if (json == null || !json.isObject() || json.size() != ${operation.inputs?size?c}
@@ -137,6 +143,22 @@ public class App {
         ) {
             return <#if quarkus>Response.status(400).header("Cache-Control", "no-store").build()<#else>HttpResponse.badRequest().header("Cache-Control", "no-store")</#if>;
         }
+<#if operation.access?has_content>
+        int status = ACCESS.check(authorization, "${operation.access.context}", "${operation.access.permission}",
+                <#if operation.access.scopeField == "*">null<#else>json.get("${operation.access.scopeField}").textValue()</#if>);
+        if (status != 200) {
+            var error = java.util.Map.of("detail", status == 401 ? "Authentication required" : "Permission denied");
+<#if quarkus>
+            var rejected = Response.status(status).header("Cache-Control", "no-store");
+            if (status == 401) rejected.header("WWW-Authenticate", "Bearer");
+            return rejected.entity(error).build();
+<#else>
+            var rejected = HttpResponse.status(HttpStatus.valueOf(status)).header("Cache-Control", "no-store");
+            if (status == 401) rejected.header("WWW-Authenticate", "Bearer");
+            return rejected.body(error);
+</#if>
+        }
+</#if>
 <#if operation.durable??>
         ${operation.name}Response response;
         try {

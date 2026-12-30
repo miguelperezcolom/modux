@@ -23,6 +23,16 @@ public record PortableBackend(String folder, String extension, String command, M
         };
     }
 
+    /** Only emitted when a declared operation requires Modux Access. */
+    public String accessFile() {
+        return switch (folder) {
+            case "java" -> "src/main/java/app/ModuxAccess.java";
+            case "rust" -> "src/modux_access.rs";
+            case "csharp", "ts", "python" -> "modux_access." + extension;
+            default -> throw new IllegalArgumentException("Unknown portable backend");
+        };
+    }
+
     public String hook(String slug, String profile, String operation) {
         if (!slug.matches("[a-z][a-z0-9-]*") || !operation.matches("[A-Z][a-zA-Z0-9]*") || !equals(of(profile))) {
             throw new IllegalArgumentException("Invalid portable hook identity");

@@ -124,7 +124,7 @@ class ServiceTargetGenerationTest {
     }
 
     @Test
-    void portableAccessIsExplicitAndRejectsUnsupportedProfilesBeforeWriting(@TempDir Path temp) throws Exception {
+    void portableAccessIsExplicitAndRejectsUnsupportedPoliciesBeforeWriting(@TempDir Path temp) throws Exception {
         var original = Files.readString(Path.of("../sample/portable/model-driven-store.yaml"));
         var scoped = original.replaceFirst("publicAccess: true",
                 "publicAccess: false\n  allowedScopes: [\"modux-access:sales:orders.view:label\"]");
@@ -132,7 +132,7 @@ class ServiceTargetGenerationTest {
         var out = temp.resolve("out");
         var command = new GenerateCodeCommand("showcase", out.toString(), null, false);
         var python = scoped.replace("java-quarkus", "python-fastapi");
-        for (var invalid : List.of(scoped, scoped.replace("java-quarkus", "java-spring-boot"),
+        for (var invalid : List.of(scoped.replace("java-quarkus", "java-spring-boot"),
                 python.replace("view:label", "view:count"), python.replace("view:label", "view:unknown"),
                 python.replace("publicAccess: false", "publicAccess: true"),
                 python.replace("publicAccess: false", "publicAccess: false\n  permissionId: perm-orders-view"),
@@ -141,6 +141,16 @@ class ServiceTargetGenerationTest {
             assertThatThrownBy(() -> generator.handle(command)).isInstanceOf(IllegalArgumentException.class)
                     .hasMessageContaining("Portable service");
             assertThat(out).doesNotExist();
+        }
+        for (var profile : List.of("java-quarkus", "java-micronaut", "rust-axum", "csharp-aspnetcore", "typescript-fastify")) {
+            store.loadFrom(Files.writeString(model, scoped.replace("java-quarkus", profile)).toString());
+            generator.handle(command);
+            var backend = io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.PortableBackend.of(profile);
+            var guard = out.resolve("demo").resolve(backend.accessFile());
+            assertThat(Files.readString(guard)).contains("MODUX_PUBLIC_KEY", "MODUX_PERMISSIONS", "orders.view");
+            store.loadFrom(Files.writeString(model, original.replace("java-quarkus", profile)).toString());
+            generator.handle(command);
+            assertThat(guard).doesNotExist();
         }
         store.loadFrom(Files.writeString(model, python).toString());
         assertThat(lint.lint()).noneMatch(f -> f.ruleId().equals("no-authorization-declared"));

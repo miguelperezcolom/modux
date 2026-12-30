@@ -1,10 +1,11 @@
-"""Generate and run the same gateway authorization contract on two HTTP services."""
+"""Generate and run the same gateway authorization contract on all six portable HTTP profiles."""
 import json
 import os
 from pathlib import Path
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import time
 from urllib.error import HTTPError, URLError
@@ -14,7 +15,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 import jwt
 
-from verify import HERE, build
+from verify import HERE, PROFILES, build
 
 ISSUER = "https://gateway.example.test"
 AUDIENCE = "sales"
@@ -31,7 +32,9 @@ def generate(root, profile):
     model = model.replace("name: count,", "name: count, piiClassification: SENSITIVE,")
     model = model.replace("name: total,", "name: total, piiClassification: SENSITIVE,")
     (root / "model-driven-store.yaml").write_text(model)
-    subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, check=True)
+    version = os.getenv("MODUX_TEST_VERSION")
+    plugin = f"io.mateu.modux:modux-maven-plugin:{version}" if version else "modux"
+    subprocess.run(["mvn", "-B", "-ntp", plugin + ":generate"], cwd=root, check=True)
     service = root / "generated/demo"
     spec = json.loads((service / "openapi.json").read_text())
     for path in spec["paths"].values():
@@ -69,14 +72,25 @@ def cases(key):
     yield token({}, exp=now - 1), "store:palma", 401
     yield token({}, aud="inventory"), "store:palma", 401
     yield token({}, iss="https://other.example.test"), "store:palma", 401
+    yield token({}, nbf=now + 600), "store:palma", 401
+    yield token({}, iat=now + 600), "store:palma", 401
+    yield token({"*": "BA"}, aud=AUDIENCE), "store:palma", 200
+    yield token({"*": "BA"}, aud=[AUDIENCE + "/"]), "store:palma", 401
+    yield token({"*": "BA"}, sub="   "), "store:palma", 401
+    yield token({"*": "BA", "v": True}), "store:palma", 403
+    yield token({"*": "BA=="}), "store:palma", 403
+    yield token({"*": "BB"}), "store:palma", 403
     yield token({}, sub=""), "store:palma", 401
     yield token({"store:palma": "BQ"}), None, 403  # global-only custom operation
     yield both, None, 501  # authorized, hook pending
 
 
-def check(profile, root, key, matrix):
+def check(profile, root, key, other):
     service = generate(root, profile)
     cmd = build(profile, service)
+    # Issue fixtures after each build so a cold dependency cache cannot expire the tokens.
+    matrix = list(cases(key))
+    matrix.append((next(case[0] for case in cases(other) if case[2] == 200), "store:palma", 401))
     public = root / "public.pem"
     public.write_bytes(key.public_key().public_bytes(serialization.Encoding.PEM,
                                                      serialization.PublicFormat.SubjectPublicKeyInfo))
@@ -104,7 +118,7 @@ def check(profile, root, key, matrix):
                         status, body = response.status, json.load(response)
                         assert response.headers.get("Cache-Control") == "no-store", profile
                 except HTTPError as error:
-                    status, body = error.code, json.load(error)
+                    status, body = error.code, json.loads(error.read() or b"null")
                     assert error.headers.get("Cache-Control") == "no-store", profile
                     if status == 401:
                         assert error.headers["WWW-Authenticate"] == "Bearer"
@@ -124,12 +138,19 @@ def check(profile, root, key, matrix):
     finally:
         server.terminate()
         server.wait(timeout=10)
-    print(f"PASS {profile}: {len(matrix)} access decisions", flush=True)
+    catalog.write_text(json.dumps({"sales": {"v": 2, "bits": ["orders.view", "orders.cancel", "orders.cancel"]}}))
+    failed = subprocess.run(cmd, cwd=service, env=env, timeout=30,
+                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if failed.returncode == 0:
+        raise AssertionError(profile + " accepted ambiguous permissions")
+    print(f"PASS {profile}: {len(matrix)} access decisions, ambiguous catalog rejected", flush=True)
 
 
 if __name__ == "__main__":
     signing_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
-    matrix = list(cases(signing_key))
-    for target in ["python-fastapi", "typescript-fastify"]:
+    other = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    if set(sys.argv[1:]) - PROFILES.keys():
+        raise SystemExit("Unknown profile")
+    for target in sys.argv[1:] or PROFILES:
         with tempfile.TemporaryDirectory() as work:
-            check(target, Path(work), signing_key, matrix)
+            check(target, Path(work), signing_key, other)

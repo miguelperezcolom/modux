@@ -5,6 +5,9 @@
 use axum::{extract::rejection::JsonRejection, http::StatusCode, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
+<#if protectedApi>
+mod modux_access;
+</#if>
 
 <#list ops as operation>
 #[derive(Deserialize<#if operation.durable??>, Serialize</#if>)]
@@ -37,8 +40,12 @@ mod hook_${operation.name};
 </#if>
 #[allow(non_snake_case)]
 async fn post_${operation.name}(
+<#if operation.access?has_content>
+    axum::extract::State(access): axum::extract::State<std::sync::Arc<modux_access::Access>>,
+    headers: axum::http::HeaderMap,
+</#if>
     body: Result<Json<Map<String, Value>>, JsonRejection>,
-) -> Result<<#if operation.custom || operation.durable??>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
+) -> Result<<#if operation.custom || operation.durable?? || operation.access?has_content>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
     let Json(fields) = body.map_err(|_| StatusCode::BAD_REQUEST)?;
     let request: ${operation.name}Request = serde_json::from_value(Value::Object(fields))
         .map_err(|_| StatusCode::BAD_REQUEST)?;
@@ -49,6 +56,12 @@ async fn post_${operation.name}(
     }
 </#if>
 </#list>
+<#if operation.access?has_content>
+    if let Some(response) = access.rejection(&headers, "${operation.access.context}", "${operation.access.permission}",
+        <#if operation.access.scopeField == "*">None<#else>Some(&request.field_${operation.access.scopeField})</#if>) {
+        return Ok(response);
+    }
+</#if>
 <#if operation.durable??>
     use axum::response::IntoResponse;
     use std::{env, time::Duration};
@@ -96,6 +109,9 @@ async fn post_${operation.name}(
             Json(serde_json::json!({"detail": "Invalid custom response"}))).into_response()),
     }
 <#else>
+<#if operation.access?has_content>
+    use axum::response::IntoResponse;
+</#if>
     Ok(Json(${operation.name}Response {
 <#list operation.bindings as binding>
 <#if binding.template>
@@ -104,7 +120,7 @@ async fn post_${operation.name}(
         field_${binding.target}: request.field_${binding.source}.clone(),
 </#if>
 </#list>
-    }))
+    })<#if operation.access?has_content>.into_response()</#if>)
 </#if>
 }
 
@@ -115,6 +131,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 <#list ops as operation>
         .route("${rustString(operation.route)}", post(post_${operation.name}))
 </#list>
+<#if protectedApi>
+        .with_state(std::sync::Arc::new(modux_access::Access::load()))
+</#if>
         .layer(axum::middleware::map_response(|mut response: axum::response::Response| async move {
             response.headers_mut().insert(axum::http::header::CACHE_CONTROL,
                 axum::http::HeaderValue::from_static("no-store"));

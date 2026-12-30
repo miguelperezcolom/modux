@@ -24,6 +24,20 @@ when you upgrade Modux and regenerate (see [Security](/reference/security/#suppo
 **Under review**: generated, and part of the open review, so do not rely on it alone yet. **Planned**: not
 generated yet. **Yours**: outside what a generator can decide.
 
+## Experimental portable services
+
+For stateless POST operations, the six experimental profiles support one
+[scoped permission](/manual/portable-runtime-parity/#scoped-permissions) or explicit public access.
+Protected endpoints check a signed gateway token locally before applying a mapping or calling a
+developer hook. Configure the issuer, audience, RSA public key and append-only catalog at startup.
+Grant positions must be unique and stable. The rollout must preserve retired positions and coordinate
+restarts for key or catalog changes. Existing tokens retain their grants until they expire.
+
+An operation-level grant alone cannot establish that an order belongs to a given store.
+Enforce the corresponding resource boundary in the business operation. The portable durable
+example remains a separate public exercise. The [live fixture](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/ACCESS.md)
+uses ephemeral keys and synthetic grants.
+
 ## OWASP ASVS 5.0
 
 | Chapter | What the generated application does | Status |

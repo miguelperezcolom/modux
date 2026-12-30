@@ -26,6 +26,13 @@
         </dependencies>
     </dependencyManagement>
     <dependencies>
+<#if protectedApi>
+        <dependency>
+            <groupId>com.nimbusds</groupId>
+            <artifactId>nimbus-jose-jwt</artifactId>
+            <version>10.6</version>
+        </dependency>
+</#if>
 <#if durable??>
         <dependency>
             <groupId>org.postgresql</groupId>
