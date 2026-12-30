@@ -4,7 +4,7 @@
 
 ## What the starting evidence means
 
-Spring Boot is the existing reference implementation. Assess its capabilities with the same tests as every other target. The six experimental profiles demonstrate a limited public POST contract with flat strings, signed integers, booleans, direct and template mappings, and one custom step. The local sample ran ten HTTP checks before and ten after regeneration on each runtime. These are checks on two operations, not 120 different business scenarios.
+Spring Boot is the existing reference implementation. Assess its capabilities with the same tests as every other target. The six experimental profiles demonstrate a limited public POST contract with flat strings, signed integers, booleans, direct and template mappings, and one custom step. The HTTP comparison exercises two operations and compares 38 cases per portable backend against Spring Boot with the local and strict JSON profiles.
 
 Production readiness is decided **per capability, runtime, provider and version**. Do not report a single platform completion percentage. An editor feature such as a workshop needs one round-trip suite. An order projection needs tests for every supported execution path, including any shared engine.
 
@@ -14,10 +14,22 @@ Production readiness is decided **per capability, runtime, provider and version*
 
 | Capability | Covered by this fixture | Remaining evidence |
 | --- | --- | --- |
-| Persistence | Versioned writes, rollback, lost receipts, contention, incompatible contract refusal | Backup restore, approved migrations, tenancy and authorization |
-| Events | Atomic append, versioned JSON, retries from a different runtime after restart | External delivery, consumer contracts, retention and schema evolution |
+| Persistence | Versioned writes, rollback, lost receipts, contention, incompatible contract refusal | Approved migrations, point-in-time recovery and shared-schema tenancy |
+| Events | Atomic append, versioned JSON, retries from a different runtime after restart | Multiple brokers, consumer contracts, retention and schema evolution |
 | Projections | Snapshot upsert, late commits, duplicate delivery, interrupted transaction, replay and tombstones | Multiple consumers, lag budgets and large online rebuilds |
 | Sagas | One durable decision, replayed replies, compensation of creation and update | Remote effects, deadlines, human decisions and multi-step workflows |
+
+Use these independent exercises to inspect the specific guarantees in each layer.
+
+| Exercise | Evidence | Important boundary |
+| --- | --- | --- |
+| [Permissions](ACCESS.md) | Local JWT decisions on each backend | One permission per operation |
+| [Tenant commands](durable/TENANTS.md) | Identical IDs and divergent outcomes in two databases | Dedicated deployment per tenant |
+| [Invariants](invariants/) | Rejected candidate state leaves no new receipt or events | Integer comparisons joined by AND |
+| [Event sourcing](history/) | Rehydrate state after cache loss | Versioned full-state events |
+| [Kafka delivery](relay/) | Retry after interruption on both sides of the broker | Single trusted broker and one source |
+| [EventConductor](flows/) | Two decisions after process restart and ordered compensation | Embedded coordinator, synthetic business effects |
+| [Restore](restore/) | Continue on a different runtime after logical backup and restore | Planned outage, one ring of six transitions |
 
 The shared PostgreSQL functions own the transactional semantics. The parity claim is limited to this fixture. Spring Boot needs its own comparison against the same assertions.
 

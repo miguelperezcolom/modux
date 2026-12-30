@@ -198,6 +198,26 @@ and after commit, retries across restarted runtimes, races commands, compensates
 changes and rebuilds the projection after interrupted and out-of-order delivery.
 To focus on two profiles, pass `python-fastapi typescript-fastify` as arguments.
 
+### Trace a failed reservation across runtimes
+
+The following exercises use the same order contract with different failure points.
+Run them independently with synthetic data. Each README lists the required tools.
+
+1. [Rehydrate an aggregate](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/history)
+   from versioned full-state events. Compare checkpoint recovery and full replay.
+2. [Deliver through Kafka](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/relay)
+   and interrupt delivery after the producer acknowledgement and after the
+   consumer transaction. Check the inbox and projection for duplicate effects.
+3. [Resume an EventConductor workflow](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/flows)
+   with a payment decision after a coordinator restart. A refusal reverses the
+   synthetic invoice before releasing inventory.
+4. [Restore a logical backup](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/restore)
+   with pending work in a second database. Retry an acknowledged command from
+   a different runtime and check that new writes can continue.
+
+These tests use shared infrastructure. They do not establish online failover,
+general orchestration support or equivalence with every Spring Boot module.
+
 ## Run portable checks from Evolve
 
 :::note[Availability]
