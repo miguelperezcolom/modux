@@ -18,7 +18,7 @@ boundedContexts:
 - id: "bc-shop"
   name: "Shop"
   aggregateIds: ["agg-offer"]
-  useCaseIds: ["uc-quote"]
+  useCaseIds: ["uc-quote", "uc-withdraw", "uc-tidy"]
 modules:
 - {id: "mod-shop", name: "Shop", boundedContextId: "bc-shop", main: true}
 aggregates:
@@ -64,6 +64,14 @@ useCases:
   name: "Quote"
   exposedAsUi: true
   inputModelId: "model-quote"
+# neither declares an input: the first reads an offer by its id, the second needs none
+- id: "uc-withdraw"
+  name: "Withdraw offer"
+  exposedAsRest: true
+  steps:
+  - {id: "s-w-read", name: "Read the offer", type: ReadAggregate, aggregateId: "agg-offer"}
+  - {id: "s-w-save", name: "Save the offer", type: SaveAggregate, aggregateId: "agg-offer"}
+- {id: "uc-tidy", name: "Tidy up", exposedAsRest: true}
 uiAdapters:
 - id: "app-shop"
   name: "Shop"

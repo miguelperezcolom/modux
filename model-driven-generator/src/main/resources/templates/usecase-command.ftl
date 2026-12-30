@@ -61,6 +61,8 @@ public record ${usecase.className}Command(
 </#if>
 </#list>
 <#else>
-    Long id
+<#-- no declared input: the id of what it reads, when it reads something by it -->
+<#assign readsById = (usecase.steps![])?filter(s -> s.type == "ReadAggregate" && !(s.idExpr??) && (s.idField!"") == "id")?has_content>
+    ${readsById?then("@jakarta.validation.constraints.NotNull ", "")}Long id
 </#if>
 ) {}
