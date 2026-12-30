@@ -15,7 +15,7 @@ from psycopg.types.json import Jsonb
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "durable"))
 from verify_live import (PROFILES, aggregate, build, command, database, events, expect, one,
-                         project, receipt, resolve, servers, submit)
+                         project, receipt, resolve, serve, servers, submit)
 
 # These replacements only touch disposable copies. The switch simulates a new policy
 # on restart without modifying the command, idempotency key or generated contract.
@@ -24,6 +24,8 @@ RULES = {
         if (!"line-total".equals(ruleId) || "pending".equals(label)) return null;
         if ("throw".equals(label)) throw new IllegalStateException("fixture failure");
         if ("1".equals(System.getenv("TEST_DENY_ALL"))) return false;
+        if ("assertion".equals(label)) throw new AssertionError("fixture failure");
+        if ("stack".equals(label)) throw new StackOverflowError("fixture failure");
         long total = 0;
         for (var line : candidate.path("lines")) {
             int quantity = line.path("quantity").asInt();
@@ -69,7 +71,14 @@ RULES = {
 }
 
 
-def generate(root, profile):
+def compile_orders(profile, orders):
+    executable = build(profile, orders)
+    if profile == "rust-axum":
+        executable = [str(Path(executable[0]).with_name("modux-orders"))]
+    return executable
+
+
+def generate(root, profile, db, pg):
     work = root / profile
     work.mkdir()
     shutil.copy(HERE.parent / "pom.xml", work)
@@ -91,6 +100,14 @@ def generate(root, profile):
     stub = hook.read_text()
     before, after = RULES[hook.suffix[1:]]
     expect(stub.count(before), 1)
+    # Exercise the untouched native scaffold before any test implementation exists.
+    with db.transaction():
+        for directory in (customers, orders):
+            db.execute((directory / "durable.sql").read_text())
+    with serve(orders, compile_orders(profile, orders), pg) as url:
+        rule_error(url, order(profile), 501)
+        expect(counts(db), (0, 0, 0, 0, 0))
+    print(f"PASS {profile} pristine scaffold returns 501 without effects", flush=True)
     implementation = stub.replace(before, after)
     hook.write_text(implementation)
     regenerate()
@@ -101,9 +118,7 @@ def generate(root, profile):
     post = contract[1][0]["paths"]["/v1/orders"]["post"]
     expect(post["x-modux-durable"]["ruleNames"], ["line-total"])
     expect({"200", "400", "422", "500", "501"}.issubset(post["responses"]), True)
-    executable = build(profile, orders)
-    if profile == "rust-axum":
-        executable = [str(Path(executable[0]).with_name("modux-orders"))]
+    executable = compile_orders(profile, orders)
     return (orders, executable), contract
 
 
@@ -160,6 +175,9 @@ def reject(url, body):
         expect(submit(url, dict(body, customerId=customer)), receipt(body["id"], 0, "invalid"))
     rule_error(url, dict(body, label="pending"), 501)
     rule_error(url, dict(body, label="throw"), 500)
+    if body["id"].startswith("java-"):
+        for label in ("assertion", "stack"):
+            rule_error(url, dict(body, label=label), 500)
     rule_error(url, dict(body, quantity=4), 422)
     # Totals match. Only a separate per-line positivity check can reject these.
     for units in (0, -1):
@@ -171,13 +189,14 @@ def reject(url, body):
 
 def exercise(root, profiles):
     apps, contract = [], None
-    for profile in profiles:
-        app, current = generate(root, profile)
-        if contract is not None and current != contract:
-            raise AssertionError(f"Different OpenAPI or PostgreSQL definitions for {profile}")
-        contract = current
-        apps.append(app)
-        print(f"PASS {profile} regenerated, preserved native rule and built Orders", flush=True)
+    with database() as (_, db, _, pg):
+        for profile in profiles:
+            app, current = generate(root, profile, db, pg)
+            if contract is not None and current != contract:
+                raise AssertionError(f"Different OpenAPI or PostgreSQL definitions for {profile}")
+            contract = current
+            apps.append(app)
+            print(f"PASS {profile} regenerated, preserved native rule and built Orders", flush=True)
 
     bodies = list(map(order, profiles))
     with database() as (_, db, connection, pg):

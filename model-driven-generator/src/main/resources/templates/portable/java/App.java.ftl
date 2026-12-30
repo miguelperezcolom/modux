@@ -208,7 +208,7 @@ public class App {
                         break;
                     }
                 }
-            } catch (RuntimeException failure) {
+            } catch (RuntimeException | AssertionError | StackOverflowError failure) {
                 ruleStatus = 500;
             }
             var receipt = submit(json, ruleStatus);

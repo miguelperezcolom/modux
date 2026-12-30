@@ -15,7 +15,7 @@ Deploy `${field.referenceNamespace}` in this same database first. New writes req
 </#if>
 </#list>
 <#if service.ops[0].rule!false>
-Implement <#list service.ops[0].ruleNames as rule>`${rule}`<#sep>, </#list> under `${service.slug}-custom` before accepting new commands. Keep checks pure. Limit `submit_checked` to trusted services.
+Implement <#list service.ops[0].ruleNames as rule>`${rule}`<#sep>, </#list> under `${service.slug}-custom` before accepting new commands. Keep checks pure. Limit `submit_checked` to trusted services. When migrating an existing service, retire the old `submit(jsonb,text)` function and its grants before reopening writes.
 </#if>
 Install `durable.sql` once with `psql -X -1 -v ON_ERROR_STOP=1 -f durable.sql`. Set `PGHOST=127.0.0.1`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`. Keep credentials outside the project. Drive the projection and pending saga from a trusted worker. The HTTP receipt only acknowledges the transaction.
 </#if>

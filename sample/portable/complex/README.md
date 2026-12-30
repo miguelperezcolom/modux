@@ -13,7 +13,7 @@ sample/portable/complex/verify.sh python-fastapi rust-axum
 The runner uses Docker, JDK 21, Maven, Python 3.12 and the native build tools
 for the selected profiles. Set MODUX_TEST_VERSION to test a different locally
 installed plugin version. Using a released plugin that predates this model will fail.
-The runner creates a separate project per runtime, generates twice, compares
+The runner creates a separate project per runtime, builds and runs the untouched scaffold (501 without writes), regenerates, compares
 the contracts and builds the Orders applications. It seeds Customers using
 the generated customer SQL functions. It does not start a Customers HTTP server.
 Only the runner inserts test-only failure switches in the handwritten code.

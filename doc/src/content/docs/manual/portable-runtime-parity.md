@@ -156,7 +156,8 @@ boundaries use a workflow with explicit outcomes and compensation.
 Only a trusted service may supply the decision to `submit_checked`. Restrict
 schema and function access to the intended service principals. Never expose
 this function as a client API. Shape and rule declaration changes affect
-the contract fingerprint. Plan an explicit migration of stored images,
+the contract fingerprint, even when reordering structured fields or editing
+a custom condition description. Plan an explicit migration of stored images,
 receipts and history before switching versions. Retire the obsolete
 `submit(jsonb,text)` path when moving to checked commands and verify grants
 before reopening writes. Native implementation edits alone do not change the
