@@ -36,9 +36,19 @@ async def invalid_request(request: Request, error: RequestValidationError):
 
 <#list ops as op>
 
+<#list op.inputs as field>
+<#if field.type == "children" || field.type == "object">
+${op.name}_${field.name} = TypedDict("${op.name}_${field.name}", {
+<#list field.fields as part>
+    "${part.name}": ${types[part.type]},
+</#list>
+})
+with_config(extra="forbid")(${op.name}_${field.name})
+</#if>
+</#list>
 ${op.name}Request = TypedDict("${op.name}Request", {
 <#list op.inputs as field>
-    "${field.name}": ${types[field.type]},
+    "${field.name}": <#if field.type == "children">Annotated[list[${op.name}_${field.name}], Field(min_length=1, max_length=100)]<#elseif field.type == "object">${op.name}_${field.name}<#else>${types[field.type]}</#if>,
 </#list>
 })
 with_config(extra="forbid")(${op.name}Request)
@@ -62,6 +72,18 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
     permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
 </#if>
 <#if op.durable??>
+<#list op.inputs as field>
+<#if field.type == "children">
+    items = request["${field.name}"]
+    if len({item["id"] for item in items}) != len(items) or any(
+        isinstance(value, str) and chr(0) in value for item in items for value in item.values()
+    ):
+        raise HTTPException(status_code=400, detail="Invalid request")
+<#elseif field.type == "object">
+    if any(isinstance(value, str) and chr(0) in value for value in request["${field.name}"].values()):
+        raise HTTPException(status_code=400, detail="Invalid request")
+</#if>
+</#list>
     if any(isinstance(value, str) and chr(0) in value for value in request.values()):
         raise HTTPException(status_code=400, detail="Invalid request")
     try:
