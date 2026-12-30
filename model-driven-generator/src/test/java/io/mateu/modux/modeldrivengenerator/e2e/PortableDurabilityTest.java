@@ -2,6 +2,7 @@ package io.mateu.modux.modeldrivengenerator.e2e;
 
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
+import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.PortableBackend;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ServiceEntity;
 import org.junit.jupiter.api.Test;
@@ -48,13 +49,37 @@ class PortableDurabilityTest {
                         "OrderCompleted", "OrderCompensated", "mx_orders.rebuild", "mx_orders.resolve");
                 assertThat(api).contains("x-modux-durable", "PlaceOrder");
             }
-            assertThat(ddl).isEqualTo(sql);
+            assertThat(ddl).isEqualTo(sql)
+                    .contains("mx_orders.submit(body jsonb, fingerprint text)")
+                    .doesNotContain("submit_checked", "rule_status");
+            var backend = PortableBackend.of(profile);
+            var serviceRoot = output.resolve("orders");
+            assertThat(serviceRoot.resolve(backend.ruleHook("orders", profile, "PlaceOrder"))).doesNotExist();
+            assertThat(serviceRoot.resolve(".modux/scaffolds/PlaceOrder.rules.txt")).doesNotExist();
+            for (var file : backend.files().values()) {
+                assertThat(Files.readString(serviceRoot.resolve(file)))
+                        .doesNotContain("submit_checked", "Rule not implemented", "Rule evaluation failed");
+            }
             assertThat(openapi).isEqualTo(api);
         }
         var changed = Files.writeString(temp.resolve("changed.yaml"), Files.readString(SPEC).replace("name: label,", "name: product,"));
         store.loadFrom(changed.toString());
         generator.handle(new GenerateCodeCommand("checkout", temp.resolve("changed").toString(), null, false));
         assertThat(Files.readString(temp.resolve("changed/orders/durable.sql"))).isNotEqualTo(sql);
+    }
+
+    @Test
+    void nativeRulesAreSeparateFromOperationHooks() {
+        var java = PortableBackend.of("java-quarkus");
+        assertThat(java.ruleHook("orders", "java-quarkus", "PlaceOrder"))
+                .isEqualTo("orders-custom/java-quarkus/app/rules/PlaceOrderRules.java");
+        var rust = PortableBackend.of("rust-axum");
+        assertThat(rust.ruleHook("orders", "rust-axum", "PlaceOrder"))
+                .isEqualTo("orders-custom/rust/rules/PlaceOrder.rs");
+        assertThatThrownBy(() -> rust.ruleHook("orders", "rust-axum", "../PlaceOrder"))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> java.ruleHook("orders", "rust-axum", "PlaceOrder"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test

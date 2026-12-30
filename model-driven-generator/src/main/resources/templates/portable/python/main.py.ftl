@@ -1,5 +1,8 @@
 <#assign types = {"string":"NonBlank", "integer":"Int32", "bool":"StrictBool"}>
 import os
+<#if ops[0].rule!false>
+from copy import deepcopy
+</#if>
 from importlib import import_module
 from typing import Annotated
 
@@ -61,6 +64,9 @@ ${op.name}Response = TypedDict("${op.name}Response", {
 with_config(extra="forbid")(${op.name}Response)
 validate_${op.name} = TypeAdapter(${op.name}Response).validate_python
 </#if>
+<#if op.rule!false>
+check_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.rules.${op.name}").check
+</#if>
 <#if op.custom>
 handle_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.${op.name}").handle
 </#if>
@@ -86,6 +92,17 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
 </#list>
     if any(isinstance(value, str) and chr(0) in value for value in request.values()):
         raise HTTPException(status_code=400, detail="Invalid request")
+<#if op.rule!false>
+    rule_status = 200
+    try:
+        for rule_id in [<#list op.ruleNames as id>"${id?j_string}"<#sep>, </#sep></#list>]:
+            decision = check_${op.name}(rule_id, deepcopy(request))
+            if decision is not True:
+                rule_status = 501 if decision is None else 422 if decision is False else 500
+                break
+    except Exception:
+        rule_status = 500
+</#if>
     try:
         if os.environ["PGHOST"] != "127.0.0.1" or not all(
             os.environ[name].strip() for name in ("PGDATABASE", "PGUSER", "PGPASSWORD")
@@ -98,9 +115,14 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
                              dbname=os.environ["PGDATABASE"], user=os.environ["PGUSER"],
                              password=os.environ["PGPASSWORD"], connect_timeout=5, autocommit=True,
                              options="-c statement_timeout=10000") as connection:
-            row = connection.execute("SELECT ${durable.namespace}.submit(CAST(%s AS jsonb), '${durable.contract}')", (Jsonb(request),)).fetchone()
+            row = connection.execute("SELECT ${durable.namespace}.submit<#if op.rule!false>_checked</#if>(CAST(%s AS jsonb), '${durable.contract}'<#if op.rule!false>, %s::integer</#if>)", (Jsonb(request),<#if op.rule!false> rule_status</#if>)).fetchone()
             if row is None:
                 raise ValueError()
+<#if op.rule!false>
+            if row[0] is None and rule_status != 200:
+                detail = {501: "Rule not implemented", 422: "Rule rejected", 500: "Rule evaluation failed"}
+                return JSONResponse(status_code=rule_status, content={"detail": detail[rule_status]})
+</#if>
             result = validate_${op.name}(row[0], strict=True)
             if result["id"] != request["id"] or result["status"] not in ("accepted", "pending", "conflict", "invalid"):
                 raise ValueError()

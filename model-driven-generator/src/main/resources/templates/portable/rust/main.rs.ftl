@@ -53,6 +53,12 @@ pub struct ${operation.name}Response {
 </#list>
 }
 
+<#if operation.rule!false>
+#[path = "../${slug}-custom/rust/rules/${operation.name}.rs"]
+#[allow(non_snake_case)]
+mod rule_${operation.name};
+
+</#if>
 <#if operation.custom>
 #[path = "../${slug}-custom/rust/${operation.name}.rs"]
 #[allow(non_snake_case)]
@@ -109,7 +115,20 @@ async fn post_${operation.name}(
     use axum::response::IntoResponse;
     use std::{env, time::Duration};
 
-    async fn submit(request: ${operation.name}Request) -> Option<${operation.name}Response> {
+    async fn submit(request: ${operation.name}Request) -> Option<<#if operation.rule!false>axum::response::Response<#else>${operation.name}Response</#if>> {
+<#if operation.rule!false>
+        let candidate = serde_json::to_value(&request).ok()?;
+        let mut rule_status: i32 = 200;
+        for rule_id in [<#list operation.ruleNames as id>"${rustString(id)}"<#sep>, </#sep></#list>] {
+            rule_status = match std::panic::catch_unwind(|| rule_${operation.name}::check(rule_id, &candidate)) {
+                Ok(Some(true)) => continue,
+                Ok(Some(false)) => 422,
+                Ok(None) => 501,
+                Err(_) => 500,
+            };
+            break;
+        }
+</#if>
         fn setting(name: &str) -> Option<String> {
             env::var(name).ok().filter(|value| !value.trim().is_empty())
         }
@@ -127,18 +146,32 @@ async fn post_${operation.name}(
         tokio::spawn(async move { let _ = connection.await; });
         let payload = serde_json::to_string(&request).ok()?;
         let row = client.query_one(
-            "SELECT ${durable.namespace}.submit(CAST($1::text AS jsonb), '${durable.contract}')::text",
-            &[&payload]).await.ok()?;
+            "SELECT ${durable.namespace}.submit<#if operation.rule!false>_checked</#if>(CAST($1::text AS jsonb), '${durable.contract}'<#if operation.rule!false>, $2</#if>)::text",
+            &[&payload<#if operation.rule!false>, &rule_status</#if>]).await.ok()?;
+<#if operation.rule!false>
+        let Some(json) = row.try_get::<_, Option<&str>>(0).ok()? else {
+            let detail = match rule_status {
+                501 => "Rule not implemented",
+                422 => "Rule rejected",
+                500 => "Rule evaluation failed",
+                _ => return None,
+            };
+            return Some((StatusCode::from_u16(rule_status as u16).ok()?,
+                Json(serde_json::json!({"detail": detail}))).into_response());
+        };
+        let receipt: ${operation.name}Response = serde_json::from_str(json).ok()?;
+<#else>
         let receipt: ${operation.name}Response = serde_json::from_str(row.try_get(0).ok()?).ok()?;
+</#if>
         if receipt.field_id != request.field_id ||
             !matches!(receipt.field_status.as_str(), "accepted" | "pending" | "conflict" | "invalid") {
             return None;
         }
-        Some(receipt)
+        Some(<#if operation.rule!false>Json(receipt).into_response()<#else>receipt</#if>)
     }
 
     match tokio::time::timeout(Duration::from_secs(15), submit(request)).await {
-        Ok(Some(receipt)) => Ok(Json(receipt).into_response()),
+        Ok(Some(receipt)) => Ok(<#if operation.rule!false>receipt<#else>Json(receipt).into_response()</#if>),
         _ => Ok((StatusCode::INTERNAL_SERVER_ERROR,
             Json(serde_json::json!({"detail": "Persistence unavailable"}))).into_response()),
     }

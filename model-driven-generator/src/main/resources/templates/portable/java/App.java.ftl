@@ -77,7 +77,7 @@ public class App {
         return value;
     }
 
-    private static JsonNode submit(JsonNode command) throws Exception {
+    private static JsonNode submit(JsonNode command<#if ops[0].rule!false>, int ruleStatus</#if>) throws Exception {
         if (!"127.0.0.1".equals(setting("PGHOST"))) throw new IllegalStateException();
         var source = new PGSimpleDataSource();
         source.setServerNames(new String[]{"127.0.0.1"});
@@ -90,11 +90,17 @@ public class App {
         source.setConnectTimeout(5);
         source.setSocketTimeout(15);
         try (var connection = source.getConnection();
-             var statement = connection.prepareStatement("SELECT ${durable.namespace}.submit(CAST(? AS jsonb), '${durable.contract}')::text")) {
+             var statement = connection.prepareStatement("SELECT ${durable.namespace}.submit<#if ops[0].rule!false>_checked</#if>(CAST(? AS jsonb), '${durable.contract}'<#if ops[0].rule!false>, ?</#if>)::text")) {
             statement.setString(1, command.toString());
+<#if ops[0].rule!false>
+            statement.setInt(2, ruleStatus);
+</#if>
             statement.setQueryTimeout(10);
             try (var rows = statement.executeQuery()) {
                 if (!rows.next()) throw new IllegalStateException();
+<#if ops[0].rule!false>
+                if (rows.getString(1) == null && ruleStatus != 200) return null;
+</#if>
                 var result = JSON.readTree(rows.getString(1));
                 if (!result.isObject() || result.size() != 3 || !command.get("id").equals(result.get("id"))
                         || !result.path("version").isInt()
@@ -192,7 +198,28 @@ public class App {
 <#if operation.durable??>
         ${operation.name}Response response;
         try {
+<#if operation.rule!false>
+            int ruleStatus = 200;
+            try {
+                for (String ruleId : new String[]{<#list operation.ruleNames as id>"${jstr(id)}"<#sep>, </#sep></#list>}) {
+                    Boolean decision = app.rules.${operation.name}Rules.check(ruleId, json.deepCopy());
+                    if (!Boolean.TRUE.equals(decision)) {
+                        ruleStatus = decision == null ? 501 : 422;
+                        break;
+                    }
+                }
+            } catch (RuntimeException failure) {
+                ruleStatus = 500;
+            }
+            var receipt = submit(json, ruleStatus);
+            if (receipt == null) {
+                var error = java.util.Map.of("detail", ruleStatus == 501 ? "Rule not implemented" :
+                        ruleStatus == 422 ? "Rule rejected" : "Rule evaluation failed");
+                return <#if quarkus>Response.status(ruleStatus).entity(error).header("Cache-Control", "no-store").build()<#else>HttpResponse.status(HttpStatus.valueOf(ruleStatus)).header("Cache-Control", "no-store").body(error)</#if>;
+            }
+<#else>
             var receipt = submit(json);
+</#if>
             response = new ${operation.name}Response(<#list operation.outputs as field>receipt.get("${jstr(field.name)}").${getters[field.type]}()<#sep>, </#sep></#list>);
         } catch (Exception failure) {
             var error = java.util.Map.of("detail", "Persistence unavailable");

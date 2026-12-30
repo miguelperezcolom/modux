@@ -7,6 +7,9 @@ import { Client } from "pg";
 import { permit } from "./modux_access.js";
 </#if>
 <#list ops as op>
+<#if op.rule!false>
+import { check as check${op.name} } from "./${slug?json_string}-custom/${profile?json_string}/rules/${op.name}.js";
+</#if>
 <#if op.custom>
 import { handle as handle${op.name} } from "./${slug?json_string}-custom/${profile?json_string}/${op.name}.js";
 </#if>
@@ -52,7 +55,7 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type == "children")?has_content>400: { detail: string }; </#if><#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type == "children")?has_content>400: { detail: string }; </#if><#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.rule!false> 422: { detail: string };</#if><#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
 <#if op.access?has_content>
@@ -104,6 +107,20 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type =
     const port = Number(PGPORT);
     if (PGHOST !== "127.0.0.1" || !PGPORT?.match(/^[0-9]+$/) || port < 1 || port > 65535
         || !PGDATABASE?.trim() || !PGUSER?.trim() || !PGPASSWORD?.trim()) return unavailable();
+<#if op.rule!false>
+    let ruleStatus: 200 | 422 | 500 | 501 = 200;
+    try {
+      for (const ruleId of [<#list op.ruleNames as id>"${id?json_string}"<#sep>, </#sep></#list>]) {
+        const decision = check${op.name}(ruleId, structuredClone(request.body));
+        if (decision !== true) {
+          ruleStatus = decision === null ? 501 : decision === false ? 422 : 500;
+          break;
+        }
+      }
+    } catch {
+      ruleStatus = 500;
+    }
+</#if>
     const client = new Client({ host: PGHOST, port, database: PGDATABASE, user: PGUSER,
       password: PGPASSWORD, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
     // Async connection errors are also delivered to the active query.
@@ -111,9 +128,16 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type =
     try {
       await client.connect();
       const { rows } = await client.query<{ receipt: unknown }>(
-        "SELECT ${durable.namespace}.submit(CAST($1 AS jsonb), '${durable.contract}') AS receipt",
-        [JSON.stringify(request.body)]);
+        "SELECT ${durable.namespace}.submit<#if op.rule!false>_checked</#if>(CAST($1 AS jsonb), '${durable.contract}'<#if op.rule!false>, $2</#if>) AS receipt",
+        [JSON.stringify(request.body)<#if op.rule!false>, ruleStatus</#if>]);
       const value = rows[0]?.receipt;
+<#if op.rule!false>
+      if (value === null && ruleStatus !== 200) {
+        const detail = ruleStatus === 501 ? "Rule not implemented" :
+          ruleStatus === 422 ? "Rule rejected" : "Rule evaluation failed";
+        return reply.code(ruleStatus).send({ detail });
+      }
+</#if>
       if (value === null || typeof value !== "object" || Object.keys(value).length !== 3
           || !("id" in value) || value.id !== request.body.id
           || !("version" in value) || typeof value.version !== "number" || !Number.isInteger(value.version)
