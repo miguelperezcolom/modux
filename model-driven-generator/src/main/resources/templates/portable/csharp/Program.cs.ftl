@@ -1,5 +1,5 @@
 <#assign types = {"string":"string", "integer":"int", "bool":"bool"}>
-<#macro recordFields fields><#list fields as field>[property: JsonRequired] ${types[field.type]} @${field.name}<#sep>, </#sep></#list></#macro>
+<#macro recordFields fields owner=""><#list fields as field>[property: JsonRequired] <#if field.type == "children">${owner}_${field.name}[]<#elseif field.type == "object">${owner}_${field.name}<#else>${types[field.type]}</#if> @${field.name}<#sep>, </#sep></#list></#macro>
 using System.Text.Json.Serialization;
 <#if durable??>
 using System.Text.Json;
@@ -28,6 +28,13 @@ app.MapPost("${operation.route}", <#if operation.durable?? || operation.access?h
 <#list operation.inputs as field>
 <#if field.type == "string">
     if (string.IsNullOrWhiteSpace(request.@${field.name})<#if operation.durable??> || request.@${field.name}.Contains((char)0)</#if>) return Results.BadRequest();
+<#elseif field.type == "object">
+    if (!${operation.name}_${field.name}.IsValid(request.@${field.name})) return Results.BadRequest();
+<#elseif field.type == "children">
+    if (request.@${field.name} is not { Length: >= 1 and <= 100 }
+        || !request.@${field.name}.All(${operation.name}_${field.name}.IsValid)
+        || request.@${field.name}.Select(item => item.@id).Distinct().Count() != request.@${field.name}.Length)
+        return Results.BadRequest();
 </#if>
 </#list>
 <#if operation.access?has_content>
@@ -100,7 +107,17 @@ var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "${port}");
 app.Run($"http://127.0.0.1:{port}");
 
 <#list ops as operation>
-public record ${operation.name}Request(<@recordFields fields=operation.inputs/>) {
+<#list operation.inputs as field>
+<#if field.type == "children" || field.type == "object">
+public sealed record ${operation.name}_${field.name}(<@recordFields fields=field.fields/>) {
+    public override string ToString() => GetType().Name + "[redacted]";
+    public static bool IsValid(${operation.name}_${field.name}? item) =>
+        item is not null<#list field.fields as part><#if part.type == "string">
+        && !string.IsNullOrWhiteSpace(item.@${part.name}) && !item.@${part.name}.Contains((char)0)</#if></#list>;
+}
+</#if>
+</#list>
+public record ${operation.name}Request(<@recordFields fields=operation.inputs owner=operation.name/>) {
     public override string ToString() => GetType().Name + "[redacted]";
 }
 public sealed record ${operation.name}Response(<@recordFields fields=operation.outputs/>) {
