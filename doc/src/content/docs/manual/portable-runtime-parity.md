@@ -46,10 +46,10 @@ them in separate services. An omitted profile selects `java-spring-boot`.
 
 | Profile | Generated HTTP application | Public POST | Scoped Modux Access | Handwritten retry sample |
 | --- | --- | --- | --- | --- |
-| `java-quarkus` | Java with Quarkus | Yes | Unsupported | Untested |
-| `java-micronaut` | Java with Micronaut | Yes | Unsupported | Untested |
-| `csharp-aspnetcore` | C# with ASP.NET Core | Yes | Unsupported | Untested |
-| `rust-axum` | Rust with Axum | Yes | Unsupported | Untested |
+| `java-quarkus` | Java with Quarkus | Yes | Yes | Untested |
+| `java-micronaut` | Java with Micronaut | Yes | Yes | Untested |
+| `csharp-aspnetcore` | C# with ASP.NET Core | Yes | Yes | Untested |
+| `rust-axum` | Rust with Axum | Yes | Yes | Untested |
 | `python-fastapi` | Python with FastAPI | Yes | Yes | Handwritten hook |
 | `typescript-fastify` | TypeScript with Fastify | Yes | Yes | Handwritten hook |
 
@@ -219,7 +219,7 @@ Text alone, given/then facts and context BDD block advanced verification.
 
 ### Verify Modux Access locally
 
-For protected FastAPI and Fastify operations, keep the generated authorization
+For protected portable operations, keep the generated authorization
 guard enabled. An operation with `allowedScopes: ["modux-access:sales:orders.cancel:store"]`
 needs a concrete scenario value such as `store:palma` in the input field named
 `store`. A global rule names `*` in the rule itself. Never put a wildcard in the
@@ -409,7 +409,7 @@ and review files remain unchanged.
 
 ## Scoped permissions
 
-FastAPI and Fastify can verify a Modux Access grant locally.
+All six portable profiles can verify a Modux Access grant locally for stateless POST operations.
 For an operation whose required string input `store` identifies its target,
 use these fields on the use case.
 
@@ -513,7 +513,7 @@ sample/portable/orders/verify.sh
 | Public HTTP and OpenAPI | 206 checks per portable runtime across two builds, including 38 against Spring Boot with `local,modux-strict-json`. The same two sample operations run on six backends. |
 | Custom output contract | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
 | Order recovery | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
-| Modux Access | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
+| Modux Access | 27 decisions per server, 162 in total. All six services used the same fixtures, including signed tokens and a missing-token case. |
 
 These counts describe the tested examples. They do not measure feature coverage
 of the full Spring Boot generator or certify a deployment for production.

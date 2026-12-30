@@ -110,7 +110,9 @@ class PortableScenariosTest {
         var check = plan(scoped).getFirst();
         assertEquals("store:palma", check.grant().scope());
         assertThrows(IllegalArgumentException.class, () -> plan(scoped.replace("store:palma", "*")));
-        assertThrows(IllegalArgumentException.class, () -> plan(scoped.replace("python-fastapi", "java-quarkus")));
+        for (var profile : List.of("java-quarkus", "java-micronaut", "csharp-aspnetcore", "rust-axum", "typescript-fastify"))
+            assertEquals(check.grant(), plan(scoped.replace("python-fastapi", profile)).getFirst().grant());
+        assertThrows(IllegalArgumentException.class, () -> plan(scoped.replace("python-fastapi", "unknown")));
         var identity = PortableTestIdentity.create(List.of(check.grant()));
         var unguarded = serve(200, "application/json", RESPONSE);
         var wrong = assertThrows(PortableScenarios.Failure.class, () -> check.run(unguarded, identity));

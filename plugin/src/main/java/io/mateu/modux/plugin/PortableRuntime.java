@@ -136,10 +136,8 @@ final class PortableRuntime implements AutoCloseable {
         }) {
             if (Files.exists(source.resolve(lock), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, Path.of(lock));
         }
-        if ("python-fastapi".equals(profile) || "typescript-fastify".equals(profile)) {
-            var guard = Path.of("modux_access." + backend.extension());
-            if (Files.exists(source.resolve(guard), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, guard);
-        }
+        var guard = Path.of(backend.accessFile());
+        if (Files.exists(source.resolve(guard), LinkOption.NOFOLLOW_LINKS)) capture(hashes, source, work, guard);
         var active = profile.equals("rust-axum") ? "rust" : profile;
         var customRoot = source.resolve(slug + "-custom");
         var custom = customRoot.resolve(active);

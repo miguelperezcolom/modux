@@ -12,7 +12,7 @@ def verify(profile, root):
     original = replace_once(original, 'publicAccess: true',
         'publicAccess: false\n  allowedScopes: ["modux-access:sales:orders.view:*"]')
     filename, pending, code = PROFILES[profile]
-    hook = root / "generated/demo/demo-custom" / profile / filename
+    hook = root / "generated/demo/demo-custom" / ("rust" if profile == "rust-axum" else profile) / filename
     model, evolve = prepare(profile, root, original, [hook], 2)
     hook.write_text(replace_once(hook.read_text(), pending, code))
     evolve("COORDINATED", "PASSED")
@@ -24,6 +24,6 @@ def verify(profile, root):
 
 
 if __name__ == "__main__":
-    for target in ("python-fastapi", "typescript-fastify"):
+    for target in PROFILES:
         with tempfile.TemporaryDirectory(prefix="portable access ") as work:
             verify(target, Path(work).resolve())

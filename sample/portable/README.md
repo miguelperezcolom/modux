@@ -24,7 +24,7 @@ The first call returns `{"title":"Item: Coffee!","total":2,"enabled":true}`. The
 
 See the [enterprise roadmap](ROADMAP.md) for the full capability inventory and proposed release criteria.
 
-For a protected example on FastAPI and Fastify, see [local gateway permission checks](ACCESS.md).
+For a protected example on every portable runtime, see [local gateway permission checks](ACCESS.md).
 ## Ownership
 
 | Source | Owner | Regeneration |
@@ -130,7 +130,7 @@ Fastify hook appends a comment to the temporary FastAPI hook after its tests
 have passed. Evolve must reject that stale result even though both services
 return the right answers.
 
-Run `python3 -B verify_access_evolve.py` for the protected FastAPI and Fastify
+Run `python3 -B verify_access_evolve.py` for the six protected portable
 fixtures. Each service runs with an ephemeral public key and synthetic permission
 catalog. For every example, Evolve checks HTTP 401 without a credential, 403 for
 a different scope and 403 for a different permission in the right scope, then the expected JSON for the allowed call.
