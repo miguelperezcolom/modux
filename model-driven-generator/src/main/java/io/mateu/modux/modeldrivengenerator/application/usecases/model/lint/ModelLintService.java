@@ -164,7 +164,7 @@ public class ModelLintService {
             } catch (IllegalArgumentException invalid) {
                 findings.add(new LintFinding("portable-unsupported", LintSeverity.ERROR, "ServiceEntity",
                         service.id(), service.name(), service.targetProfile() + ": " + invalid.getMessage()
-                        + ". Portable HTTP targets cannot generate database persistence or outbox delivery."));
+                        + ". This target cannot generate the selected combination."));
             } catch (RuntimeException unresolved) {
                 // Incomplete references in an edited service must not hide findings for other services.
                 log.debug("Cannot resolve portable plan for {}", service.id(), unresolved);

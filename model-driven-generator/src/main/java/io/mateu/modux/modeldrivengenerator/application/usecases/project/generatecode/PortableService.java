@@ -22,33 +22,37 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
     }
 
     static PortableService plan(ModelStore store, ServiceEntity service, String slug, List<BoundedContextEntity> units) {
+        var durable = PortableDurability.enabled(service);
         var owner = service.id() + " (" + service.targetProfile() + ")";
         require(slug.matches("[a-z][a-z0-9-]*"), owner, "use a portable service name");
         int port = service.port() == null ? 8080 : service.port();
         require(port > 0 && port <= 65535, owner, "invalid port");
-        require(!present(service.gatewayIds()) && !service.outboxEnabled() && !service.outboxEncryptionEnabled() && !service.kafkaEncryptionEnabled() && !text(service.contextPath())
-                && !service.circuitBreakerEnabled() && !text(service.database()) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
+        require(!present(service.gatewayIds()) && (durable || !service.outboxEnabled()) && !service.outboxEncryptionEnabled() && !service.kafkaEncryptionEnabled() && !text(service.contextPath())
+                && !service.circuitBreakerEnabled() && (durable || !text(service.database())) && !text(service.consumerPactsFrom()), owner, "only standalone HTTP services are supported");
         var ops = new ArrayList<Map<String, Object>>();
         var names = new HashSet<String>();
         var routes = new HashSet<String>();
         for (var unit : units) {
-            require(!present(unit.aggregateIds()) && !present(unit.entityIds()) && !present(unit.valueObjectIds())
-                    && !present(unit.domainEventIds()) && !present(unit.applicationEventIds()) && !present(unit.sagaIds())
+            require((durable || (!present(unit.aggregateIds()) && !present(unit.domainEventIds())
+                    && !present(unit.projectionIds()) && !present(unit.sagaIds()) && !present(unit.readModelIds())))
+                     && !present(unit.entityIds()) && !present(unit.valueObjectIds())
+                    && !present(unit.applicationEventIds())
                     && !present(unit.subscriptionIds()) && !present(unit.scheduledTriggerIds()) && !present(unit.uiAdapterIds())
-                    && !present(unit.domainServiceIds()) && !present(unit.decisionIds()) && !present(unit.projectionIds())
-                    && !present(unit.readModelIds()) && !present(unit.accessPolicies()) && !present(unit.domainPolicies())
+                    && !present(unit.domainServiceIds()) && !present(unit.decisionIds())
+                    && !present(unit.accessPolicies()) && !present(unit.domainPolicies())
                     && !present(unit.invariants()) && !present(unit.bffs()) && !present(unit.acls()) && !text(unit.identityProviderId()),
                     owner, "module " + unit.name() + " requires capabilities outside the portable HTTP subset");
             // elements that point at the module instead of being listed by it: refused too, never dropped in silence
             var outside = new ArrayList<String>();
             store.findAllOfType(QueryServiceEntity.class).stream().filter(q -> unit.id().equals(q.boundedContextId())).forEach(q -> outside.add("query service " + q.name()));
-            store.findAllOfType(ReadModelEntity.class).stream().filter(m -> unit.id().equals(m.boundedContextId())).forEach(m -> outside.add("read model " + m.name()));
+            store.findAllOfType(ReadModelEntity.class).stream().filter(m -> unit.id().equals(m.boundedContextId()) && !(durable && present(unit.readModelIds()) && unit.readModelIds().contains(m.id()))).forEach(m -> outside.add("read model " + m.name()));
             store.findAllOfType(IntegrationEventEntity.class).stream().filter(e -> unit.id().equals(e.boundedContextId())).forEach(e -> outside.add("integration event " + e.name()));
             store.findAllOfType(FeatureSwitchEntity.class).stream().filter(s -> unit.id().equals(s.boundedContextId())).forEach(s -> outside.add("feature switch " + s.name()));
             store.findAllOfType(ContentTypeEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("content type " + c.name()));
             store.findAllOfType(CodeTableEntity.class).stream().filter(c -> unit.id().equals(c.boundedContextId())).forEach(c -> outside.add("code table " + c.name()));
             store.findAllOfType(ApiEntity.class).stream().filter(a -> implementedBy(a, unit.id())).forEach(a -> outside.add("API " + a.name()));
             require(outside.isEmpty(), owner, "module " + unit.name() + " has elements outside the portable HTTP subset: " + String.join(", ", outside));
+            if (unit.useCaseIds() == null) continue;
             for (var id : unit.useCaseIds()) {
                 var uc = store.findById(id, UseCaseEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown use case " + id));
                 require(uc.aiOperationType() == null && uc.approvalRoleId() == null, id, "AI tools require the Spring Boot target");
@@ -59,10 +63,16 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                         && (uc.restPath() == null || uc.restPath().startsWith("/"))
                         && route.matches("/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+") && routes.add(route.toLowerCase(Locale.ROOT)),
                         id, "choose a unique literal REST path");
-                ops.add(operation(store, uc, route, service.targetProfile()));
+                ops.add(operation(store, uc, route, service.targetProfile(), durable));
             }
         }
         require(!ops.isEmpty(), owner, "at least one REST operation is required");
+        if (durable) {
+            var protocol = PortableDurability.compile(store, service, slug, units);
+            var operation = new java.util.HashMap<>(ops.getFirst());
+            operation.put("durable", protocol);
+            ops.set(0, Map.copyOf(operation));
+        }
         return new PortableService(slug, service.targetProfile(), port, List.copyOf(ops));
     }
 
@@ -104,29 +114,31 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         return Map.of("context", parts[1], "permission", parts[2], "scopeField", parts[3]);
     }
 
-    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile) {
+    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile, boolean durable) {
         var id = uc.id();
         require(uc.exposedAsRest() && !present(uc.allowedRoles())
                 && !uc.policy() && (!text(uc.restHttpMethod()) || "POST".equalsIgnoreCase(uc.restHttpMethod())),
                 id, "only REST POST operations without role rules are supported");
         require(!uc.exposedAsGrpc() && !uc.exposedAsAsync() && !uc.exposedAsMcp() && !uc.exposedAsUi() && !uc.exposedAsSoap()
-                && !uc.cacheable() && !uc.idempotencyEnabled() && !uc.rateLimitEnabled() && !uc.notFoundWhenEmpty()
+                && !uc.cacheable() && (durable || !uc.idempotencyEnabled()) && !uc.rateLimitEnabled() && !uc.notFoundWhenEmpty()
                 && !text(uc.transactionBoundary()) && !text(uc.rowActionForAggregateId()) && uc.timeoutMs() == null,
                 id, "unsupported transport, policy or runtime behavior");
-        require(uc.steps() != null && uc.steps().size() == 1, id, "one mapping or Custom step is required");
+        require(uc.steps() != null && uc.steps().size() == (durable ? 2 : 1), id, durable ? "a save and a publish step are required" : "one mapping or Custom step is required");
         var step = uc.steps().getFirst();
-        boolean custom = "Custom".equals(String.valueOf(step.type()));
-        require((custom || "ApplyModelMapping".equals(String.valueOf(step.type()))) && !text(step.customCodeId())
+        boolean custom = !durable && "Custom".equals(String.valueOf(step.type()));
+        require((durable || custom || "ApplyModelMapping".equals(String.valueOf(step.type()))) && !text(step.customCodeId())
                 && !present(step.publishesEventIds()) && !present(step.readsIds()) && !present(step.changesAggregateIds()),
                 id, "only a declarative mapping or a standalone Custom step is supported");
         var in = fields(store, uc.inputModelId(), true);
         var out = fields(store, uc.outputModelId(), false);
+        require(!durable || in.stream().allMatch(f -> classification(f) == PiiClassification.NONE),
+                id, "durable inputs must be unclassified");
         require(!uc.publicAccess() || out.stream().allMatch(f -> classification(f) == PiiClassification.NONE),
                 id, "classified response fields require a permission-protected operation");
         var operation = new java.util.HashMap<>(Map.<String, Object>of("name", uc.name(), "route", route, "custom", custom,
                 "inputs", describe(in), "outputs", describe(out),
                 "intent", step.intent() == null ? "" : step.intent(),
-                "bindings", custom ? List.of() : bindings(store, uc, step, in, out)));
+                "bindings", custom || durable ? List.of() : bindings(store, uc, step, in, out)));
         var policy = access(uc, profile, in);
         if (!policy.isEmpty()) operation.put("access", policy);
         return Map.copyOf(operation);

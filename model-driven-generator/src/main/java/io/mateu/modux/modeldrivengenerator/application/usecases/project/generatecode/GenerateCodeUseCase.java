@@ -285,8 +285,25 @@ public class GenerateCodeUseCase {
                         useCase.inputModelId(), gaps);
             }
         }
+        // The PostgreSQL command protocol supplies the receipt, unlike a field mapping.
+        if (useCase.idempotencyEnabled() && hasDurableReceipt(context, useCase)) return;
         addGap(gaps, "UseCaseEntity", useCase.id(), useCase.name(), "its answer", namesIn(resolved.get("resultMissing")).stream().toList(),
                 true, namesIn(resolved.get("atHand")), fieldsOf(useCase.outputModelId()), java.util.Collections.singleton(useCase.inputModelId()));
+    }
+
+    private boolean hasDurableReceipt(BoundedContextEntity context, UseCaseEntity command) {
+        for (var service : repository.findAllOfType(ServiceEntity.class)) {
+            if (!PortableDurability.enabled(service) || ServiceTarget.of(service).status() != ServiceTarget.Status.EXPERIMENTAL) continue;
+            try {
+                var units = deployedUnits(service);
+                if (units.stream().noneMatch(u -> context.id().equals(u.id()) && List.of(command.id()).equals(u.useCaseIds()))) continue;
+                PortableService.plan(store, service, serviceName(service), units);
+                return true;
+            } catch (IllegalArgumentException incomplete) {
+                // Check reports the unsupported plan separately.
+            }
+        }
+        return false;
     }
 
     /** The arguments nothing gives a value to; of a call, the required ones apart from the optional. */
@@ -675,6 +692,11 @@ public class GenerateCodeUseCase {
         var data = Map.<String, Object>of("slug", plan.slug(), "profile", plan.profile(),
                 "port", Integer.toString(plan.port()), "ops", plan.operations(), "command", backend.command());
         var templateData = new HashMap<>(data);
+        var durable = plan.operations().getFirst().get("durable");
+        if (durable != null) {
+            templateData.put("durable", durable);
+            createFile(base, templateData, "portable/durable.sql.ftl", "durable.sql");
+        }
         boolean protectedApi = plan.operations().stream().anyMatch(op -> op.containsKey("access"));
         templateData.put("protectedApi", protectedApi);
         if (protectedApi) {

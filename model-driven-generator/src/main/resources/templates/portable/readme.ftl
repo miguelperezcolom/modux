@@ -5,6 +5,9 @@ Run each command in its service directory. Shared Spring deployment artifacts ar
 
 <#list services as service>
 ## ${service.slug}
+<#if service.ops[0].durable??>
+Install `durable.sql` once with `psql -1 -v ON_ERROR_STOP=1 -f durable.sql`. Set `PGHOST=127.0.0.1`, `PGPORT`, `PGDATABASE`, `PGUSER` and `PGPASSWORD`. Keep credentials outside the project. Drive the projection and pending saga from a trusted worker. The HTTP receipt only acknowledges the transaction.
+</#if>
 
 ```sh
 ${service.command}

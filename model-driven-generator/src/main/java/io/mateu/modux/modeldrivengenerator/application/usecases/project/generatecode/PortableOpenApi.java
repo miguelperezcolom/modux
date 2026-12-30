@@ -37,6 +37,10 @@ final class PortableOpenApi {
             }
             body(responses.putObject("200").put("description", "Successful operation"), op.required("outputs"), false);
             responses.putObject("400").put("description", "Invalid request");
+            if (op.has("durable")) {
+                post.set("x-modux-durable", op.required("durable"));
+                responses.putObject("500").put("description", "Persistence unavailable");
+            }
             if (op.required("custom").asBoolean()) {
                 responses.putObject("500").put("description", "Invalid custom response");
                 responses.putObject("501").put("description", "Custom implementation pending");

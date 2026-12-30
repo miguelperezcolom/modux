@@ -20,6 +20,7 @@ final class PortableReadiness {
         var backend = PortableBackend.of(plan.profile());
         var ids = new HashMap<String, String>();
         for (var unit : units) {
+            if (unit.useCaseIds() == null) continue;
             for (var id : unit.useCaseIds()) {
                 // A successful plan guarantees unique operation names in this service.
                 ids.put(store.findById(id, UseCaseEntity.class).orElseThrow().name(), id);
@@ -28,18 +29,21 @@ final class PortableReadiness {
         var findings = new ArrayList<LintFinding>();
         findings.add(new LintFinding("portable-capabilities", LintSeverity.INFO, "ServiceEntity", service.id(),
                 service.name(), plan.profile() + " generates HTTP POST handlers, request validation and OpenAPI. "
-                        + "It does not generate database persistence, migrations or an outbox."));
+                        + (PortableDurability.enabled(service)
+                            ? "Install durable.sql on PostgreSQL. Run the projection consumer and resolve pending saga commands."
+                            : "It does not generate database persistence, migrations or an outbox.")));
         for (var operation : plan.operations()) {
             var name = (String) operation.get("name");
             var access = operation.containsKey("access")
                     ? "Generated authorization checks a JWT and a scoped Modux Access permission."
                     : "Public endpoint without a generated authorization check.";
             var custom = Boolean.TRUE.equals(operation.get("custom"));
-            var behavior = custom
+            var durable = operation.containsKey("durable");
+            var behavior = durable ? "Generated optimistic write, outbox, projection and persistent saga." : custom
                     ? "Implement or verify " + plan.slug() + "/" + backend.hook(plan.slug(), plan.profile(), name)
                             + ". The initial hook returns HTTP 501. Check does not inspect custom code."
                     : "The generator implements the model mapping.";
-            findings.add(new LintFinding(custom ? "portable-hook" : "portable-mapping", LintSeverity.INFO,
+            findings.add(new LintFinding(durable ? "portable-durable" : custom ? "portable-hook" : "portable-mapping", LintSeverity.INFO,
                     "UseCaseEntity", ids.get(name), name, service.name() + " (" + plan.profile() + ") POST "
                     + operation.get("route") + ". " + access + " " + behavior));
         }
