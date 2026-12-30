@@ -51,7 +51,7 @@ There is **no root Maven aggregator POM**; each module is built separately.
 |---|---|
 | `model-driven-generator/` | The generator (domain, use cases, templates) and the optional Spring Boot server hosting the web editor (Java 21, Maven). |
 | `editor/` | `@modux/editor` — standalone Lit/TypeScript graphical model editor (Vite + Vitest). Bundled into the IntelliJ plugin and into the server's static `/modux-editor`. |
-| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `arc42`, `adr`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`. |
+| `plugin/` | `modux-maven-plugin` — the main way to use modux: `validate`, `generate`, `hla`, `arc42`, `adr`, `schema`, `ai-complete`, `deploy` (local Docker or a Kubernetes environment of the model, with DNS), `import-api`, `import-openapi`, `import-asyncapi`, `import-database`, `merge` (finishes a Git merge of the model). |
 | `intellij-plugin/` | IntelliJ plugin (Gradle) hosting the editor over the repo's model files. See `docs/design/ide-plugin.md`. |
 | `vscode-extension/` | VS Code extension (TypeScript) hosting the same editor. Its file rules mirror those of `intellij-plugin/`: change both. |
 | `figma-maven-plugin/` | Maven plugin generating Mateu views (Java/C#/Python) from Figma files. |

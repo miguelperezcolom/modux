@@ -110,9 +110,9 @@ Cada uno es una PR y vale por sí solo.
 
 1. **Hecho. El editor junta** en vez de preguntar. Va primero porque es lo que ya pasa hoy: una persona dibujando y un agente en el
    mismo modelo. La tabla de arriba son sus tests, más borrar contra cambiar y reordenar.
-2. **`modux:merge`**, para cuando se junta por ramas. Es Java y el editor es TypeScript, así que la misma regla estará escrita
+2. **Hecho. `modux:merge`**, para cuando se junta por ramas. Es Java y el editor es TypeScript, así que la misma regla estará escrita
    dos veces. Para que no se separen, los dos pasan los mismos casos, que son ficheros.
-3. **Documentación:** «Working together», con ramas, juntar, validar después y quién revisa.
+3. **Hecha. Documentación:** «Working together», con ramas, juntar, validar después y quién revisa.
 
 ## Lo que ha dicho el paso 1
 
@@ -122,6 +122,13 @@ Cada uno es una PR y vale por sí solo.
 - **Dos pasos nuevos en el mismo sitio de una operación son conflicto**: el orden es lo que hace. Dos campos nuevos, no.
 - La vista se junta igual que el modelo. Si solo cambia la vista en el disco, se ve al guardar o al recargar el modelo, no en el acto.
 - Los casos de prueba son datos (`editor/src/store/__tests__/merge-cases.json`), para que `modux:merge` pase los mismos.
+
+## Lo que ha dicho el paso 2
+
+- **El fichero que escribe es igual que el del editor**: el diff de una fusión son las líneas nuevas y nada más.
+- **En un `rebase`, Git llama «ours» a lo de los demás.** `mine` es siempre lo de quien ejecuta el goal.
+- Lo que choca se deja como lo dejó Git, o se elige lado con `-Dmodux.keep`; solo afecta a lo que choca.
+- Al final mira las referencias rotas; lo demás de `modux:validate`, no.
 
 ## Lo que no se sabe
 

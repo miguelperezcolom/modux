@@ -542,6 +542,21 @@ Reads the compiled code of a Java system that already exists and writes `docs/le
 
 See [Which part first](/manual/taking-over/#which-part-first) for what it tells and what it does not see.
 
+## Goal: `merge`
+
+**Default phase:** none (run explicitly). *Since 0.8.8.*
+
+Finishes a `git merge`, `rebase` or `cherry-pick` that stopped: merges the files of the model and the views in conflict by what they say, and stages them. It does not commit. It fails if something needs a person, and if the merged model has references to nothing.
+
+### Parameters
+
+| Parameter | Property | Default | Required | Description |
+|---|---|---|---|---|
+| `keep` | `modux.keep` | — | No | `mine` or `theirs`: which stays where both sides changed the same thing. Without it those files are left in conflict |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | The model. The views are looked for in the whole repository |
+
+See [Working together](/manual/working-together/).
+
 ## Running from the command line
 
 ```bash
