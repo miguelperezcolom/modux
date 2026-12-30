@@ -62,7 +62,7 @@ that supports those capabilities. The examples below use YAML files and the Mave
 ## Generated PostgreSQL commands
 
 Use a checkout containing the [durable example](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/durable).
-The 0.8.7 release predates this feature. All six experimental profiles generate a native
+*Since 0.8.8.* All six experimental profiles generate a native
 HTTP adapter, the same OpenAPI contract and the same PostgreSQL 17 functions. The adapter
 calls one function in a transaction. Changing the runtime leaves the data in place.
 This is a public, single-tenant exercise for synthetic data on loopback. Keep protected
@@ -221,12 +221,9 @@ general orchestration support or equivalence with every Spring Boot module.
 ## Run portable checks from Evolve
 
 :::note[Availability]
-The [v0.8.7 tag](https://github.com/miguelperezcolom/modux/tree/v0.8.7) includes
-Evolve for Spring Boot. It still blocks portable service tests. For the six
-profiles in this guide, use a build containing [PR #391](https://github.com/miguelperezcolom/modux/pull/391)
-or a subsequent release that includes it. If building from source, install both
-the generator and the Maven plugin from the same revision. Check the revision
-because the development build can still show the same version as the tag.
+For the six profiles in this guide use version 0.8.8 or later. In 0.8.7 Evolve
+runs for Spring Boot and blocks portable service tests. If building from source,
+install both the generator and the Maven plugin from the same revision.
 :::
 
 A project may contain several portable services using different profiles. Keep Spring Boot in a separate project for this workflow. Mixed generation

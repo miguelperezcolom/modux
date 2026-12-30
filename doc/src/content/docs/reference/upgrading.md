@@ -6,6 +6,25 @@ description: "What changes for the applications you generate, and for a Modux se
 Regenerate (`mvn modux:generate`) after upgrading the plugin: the notes below describe what the
 regenerated code does differently and what you may need to do.
 
+## 0.8.8
+
+Change the plugin version to `0.8.8` and regenerate over the code you already have. It writes no migration, and no column
+or stored value changes. **Update the IDE plugin too: it fixes a loss of data.**
+
+- **The editor could erase what somebody else had just written.** It saves by itself a moment after each edit, whole files.
+  If a `git pull`, another view or an agent wrote in the same file and the notice came late, that change was lost. Now it looks at
+  the disk before saving and merges both, and it asks only about what both changed:
+  [When the model changes while you draw](/manual/graphical-editor/#when-the-model-changes-while-you-draw).
+- **`modux:merge`** finishes a Git merge or rebase that stopped in the model, by what the files say and not by their lines:
+  [Working Together](/manual/working-together/).
+- **`modux:read-code`** reads the compiled code of an old Java system and tells its modules, the tables each one writes and
+  what ties them, to choose [which part leaves first](/manual/taking-over/#which-part-first). It changes nothing.
+- **Spring Boot services** get a profile, `modux-strict-json`, off unless you turn it on: it refuses unknown properties and
+  numbers sent as text. Turning it on may refuse calls of clients that work today.
+- **The other languages** (Quarkus, Micronaut, ASP.NET Core, Axum, FastAPI, Fastify) are still experimental. Evolve runs
+  them and checks their answers, and they can write in PostgreSQL within strict limits:
+  [Portable Runtime Parity](/manual/portable-runtime-parity/).
+
 ## 0.8.7
 
 Change the plugin version to `0.8.7` and regenerate over the code you already have. It writes no migration, and no column

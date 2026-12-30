@@ -15,7 +15,7 @@ Submitting the form means approval. The comment is optional. This example has no
 
 ## Repeat the proof from the repository root
 
-Use Node 24, Chrome, JDK 21, Maven and the locally installed Modux Maven plugin 0.8.7 with the generator from #253. Install editor dependencies with `npm ci --prefix editor`. Run the following command.
+Use Node 24, Chrome, JDK 21, Maven and the locally installed Modux Maven plugin 0.8.8 with the generator from #253. Install editor dependencies with `npm ci --prefix editor`. Run the following command.
 
 ```sh
 node editor/e2e/verify-loan-review.mjs
