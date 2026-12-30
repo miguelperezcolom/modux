@@ -37,7 +37,15 @@ const types = {
 
 export interface ${op.name}Request {
 <#list op.inputs as field>
+<#if field.type == "children" || field.type == "object">
+  ${field.name}: {
+<#list field.fields as part>
+    ${part.name}: ${types[part.type]};
+</#list>
+  }<#if field.type == "children">[]</#if>;
+<#else>
   ${field.name}: ${types[field.type]};
+</#if>
 </#list>
 }
 
@@ -47,7 +55,7 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.rule!false> 422: { detail: string };</#if><#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type == "children")?has_content>400: { detail: string }; </#if><#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.rule!false> 422: { detail: string };</#if><#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
 <#if op.access?has_content>
@@ -66,7 +74,20 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { d
         required: [<#list op.inputs as field>"${field.name}"<#sep>, </#sep></#list>],
         properties: {
 <#list op.inputs as field>
+<#if field.type == "children" || field.type == "object">
+          ${field.name}: <#if field.type == "children">{ type: "array", minItems: 1, maxItems: 100, items: </#if>{
+            type: "object",
+            additionalProperties: false,
+            required: [<#list field.fields as part>"${part.name}"<#sep>, </#sep></#list>],
+            properties: {
+<#list field.fields as part>
+              ${part.name}: types.${part.type},
+</#list>
+            },
+          }<#if field.type == "children"> }</#if>,
+<#else>
           ${field.name}: types.${field.type},
+</#if>
 </#list>
         },
       },
@@ -74,6 +95,13 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.access?has_content>401: { d
   },
   async (request, reply) => {
 <#if op.durable??>
+<#list op.inputs as field>
+<#if field.type == "children">
+    if (new Set(request.body.${field.name}.map(item => item.id)).size !== request.body.${field.name}.length) {
+      return reply.code(400).send({ detail: "Invalid request" });
+    }
+</#if>
+</#list>
     const unavailable = () => reply.code(500).send({ detail: "Persistence unavailable" });
     const { PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD } = process.env;
     const port = Number(PGPORT);
