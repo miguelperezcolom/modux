@@ -32,7 +32,7 @@ final class PortableDurability {
     }
 
     static Map<String, Object> compile(ModelStore store, ServiceEntity service, String slug,
-                                       List<BoundedContextEntity> units) {
+                                       List<BoundedContextEntity> units, Object inputs) {
         check(slug.matches("[a-z][a-z0-9-]{0,59}"), "use a service slug of at most 60 characters");
         check(units.size() == 1 && service.outboxTableName() == null && service.dbMigrationTool() == null,
                 "one module with the standard outbox and a separately installed SQL script is required");
@@ -60,7 +60,7 @@ final class PortableDurability {
                 && aggregate.tableSchema() == null && aggregate.tableName() == null
                 && !aggregate.audited() && aggregate.lifecycle() == null
                 && empty(aggregate.operations()) && empty(aggregate.uniqueKeys())
-                && empty(aggregate.valueObjectIds()) && aggregate.permissions() == null && aggregate.deletion() == null,
+                && aggregate.permissions() == null && aggregate.deletion() == null,
                 "use a plain STRING aggregate with optimistic locking, STORED_PROCEDURE and the command model");
         check(isolated ? !command.publicAccess() && size(command.allowedScopes(), 1)
                         && command.allowedScopes().getFirst().endsWith(":tenant") : command.publicAccess(),
@@ -128,7 +128,7 @@ final class PortableDurability {
                 "use an eventual relational read model with REPLAY and Upsert handlers for save and compensation");
         var fields = new TreeMap<String, String>();
         for (var field : one(store, List.of(model), ModelEntity.class).fields()) {
-            fields.put(field.name(), String.valueOf(field.type()));
+            fields.put(field.name(), field.basicType() ? String.valueOf(field.type()) : "structure");
         }
         check("string".equals(fields.get("id")) && "string".equals(fields.get("commandId"))
                 && "integer".equals(fields.get("expectedVersion")), "expected id, commandId and expectedVersion");
@@ -146,7 +146,35 @@ final class PortableDurability {
             protocol.put("tenancy", "DATABASE_PER_TENANT");
             protocol.put("contract", fingerprint(List.of("database-per-tenant-v1", contract, command.allowedScopes())));
         }
-        var invariants = PortableInvariants.compile(aggregate.invariants(), fields);
+        if (fields.containsValue("structure") || one(store, List.of(model), ModelEntity.class).fields().stream()
+                .anyMatch(f -> PortableService.text(f.referenceAggregateId()))) {
+            protocol.put("contract", fingerprint(List.of("aggregate-structure-v1", protocol.get("contract"), inputs)));
+        }
+        var declarative = new java.util.ArrayList<InvariantEntity>();
+        var custom = new TreeMap<String,List<String>>();
+        if (!empty(aggregate.invariants())) for (var invariant : aggregate.invariants()) {
+            check(invariant != null && !empty(invariant.conditions()), "unsupported aggregate invariant: empty invariant");
+            var comparisons = new java.util.ArrayList<InvariantConditionEntity>();
+            for (var condition : invariant.conditions()) {
+                check(condition != null, "unsupported aggregate invariant: empty condition");
+                if (!condition.custom()) {
+                    comparisons.add(condition);
+                    continue;
+                }
+                check(condition.id() != null && condition.id().matches("[A-Za-z][A-Za-z0-9_-]{0,80}")
+                        && !custom.containsKey(condition.id()) && custom.size() < 64
+                        && (condition.expression() == null || condition.expression().isBlank())
+                        && condition.description() != null && !condition.description().isBlank(),
+                        "unsupported aggregate invariant: custom conditions require unique safe IDs, a description and no executable expression");
+                custom.put(condition.id(), List.of(String.valueOf(invariant.id()), condition.description()));
+            }
+            if (!comparisons.isEmpty()) declarative.add(new InvariantEntity(invariant.id(), invariant.name(), comparisons, invariant.projectId()));
+        }
+        if (!custom.isEmpty()) {
+            protocol.put("ruleNames", List.copyOf(custom.keySet()));
+            protocol.put("contract", fingerprint(List.of("aggregate-rules-v1", protocol.get("contract"), custom)));
+        }
+        var invariants = PortableInvariants.compile(declarative, fields);
         if (!invariants.isEmpty()) {
             protocol.put("invariants", invariants);
             protocol.put("contract", fingerprint(List.of("integer-invariants-v1", protocol.get("contract"), invariants)));

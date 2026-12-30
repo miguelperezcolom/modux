@@ -41,13 +41,14 @@ final class PortableOpenApi {
                 post.set("x-modux-durable", op.required("durable"));
                 ((ObjectNode) responses.get("200")).put("description",
                         "Command receipt. Only accepted acknowledges a committed write. Check status before continuing.");
-                post.at("/requestBody/content/application~1json/schema/properties").forEach(field -> {
-                    if ("string".equals(field.path("type").asText()))
-                        ((ObjectNode) field).putObject("not").put("pattern", "\\u0000");
-                });
+                durableStrings(post.at("/requestBody/content/application~1json/schema"));
                 var status = (ObjectNode) responses.at("/200/content/application~1json/schema/properties/status");
                 status.putArray("enum").add("accepted").add("pending").add("conflict").add("invalid");
                 responses.putObject("500").put("description", "Outcome unknown. Retry the identical command with the same commandId.");
+            }
+            if (op.has("rule")) {
+                responses.putObject("422").put("description", "Aggregate rule rejected the candidate");
+                responses.putObject("501").put("description", "Aggregate rule implementation pending");
             }
             if (op.required("custom").asBoolean()) {
                 responses.putObject("500").put("description", "Invalid custom response");
@@ -60,8 +61,19 @@ final class PortableOpenApi {
         return document.toPrettyString();
     }
 
+    private static void durableStrings(JsonNode schema) {
+        if ("string".equals(schema.path("type").asText()))
+            ((ObjectNode) schema).putObject("not").put("pattern", "\\u0000");
+        schema.path("properties").forEach(PortableOpenApi::durableStrings);
+        if (schema.has("items")) durableStrings(schema.get("items"));
+    }
+
     private static void body(ObjectNode parent, JsonNode fields, boolean input) {
         var schema = parent.putObject("content").putObject("application/json").putObject("schema");
+        properties(schema, fields, input);
+    }
+
+    private static void properties(ObjectNode schema, JsonNode fields, boolean input) {
         schema.put("type", "object").put("additionalProperties", false);
         var required = schema.putArray("required");
         var properties = schema.putObject("properties");
@@ -75,7 +87,15 @@ final class PortableOpenApi {
                 case "string" -> {
                     property.put("type", "string");
                     if (input) property.put("pattern", NON_BLANK);
+                    if (field.has("referenceAggregateId"))
+                        property.put("x-modux-reference", field.required("referenceAggregateId").asText());
                 }
+                case "children" -> {
+                    property.put("type", "array").put("minItems", 1).put("maxItems", 100).put("x-modux-key", "id");
+                    properties(property.putObject("items"), field.required("fields"), true);
+                    ((ObjectNode) property.at("/items/properties/id")).put("maxLength", 256);
+                }
+                case "object" -> properties(property, field.required("fields"), true);
                 case "bool" -> property.put("type", "boolean");
                 case "integer" -> property.put("type", "integer").put("format", "int32")
                         .put("minimum", Integer.MIN_VALUE).put("maximum", Integer.MAX_VALUE);

@@ -15,7 +15,7 @@ import java.util.Set;
 record PortableService(String slug, String profile, int port, List<Map<String, Object>> operations) {
 
     private static boolean present(List<?> list) { return list != null && !list.isEmpty(); }
-    private static boolean text(String s) { return s != null && !s.isBlank(); }
+    static boolean text(String s) { return s != null && !s.isBlank(); }
 
     private static void require(boolean valid, String owner, String reason) {
         if (!valid) throw new IllegalArgumentException("Portable service " + owner + ": " + reason);
@@ -35,7 +35,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         for (var unit : units) {
             require((durable || (!present(unit.aggregateIds()) && !present(unit.domainEventIds())
                     && !present(unit.projectionIds()) && !present(unit.sagaIds()) && !present(unit.readModelIds())))
-                     && !present(unit.entityIds()) && !present(unit.valueObjectIds())
+                     && (durable || (!present(unit.entityIds()) && !present(unit.valueObjectIds())))
                     && !present(unit.applicationEventIds())
                     && !present(unit.subscriptionIds()) && !present(unit.scheduledTriggerIds()) && !present(unit.uiAdapterIds())
                     && !present(unit.domainServiceIds()) && !present(unit.decisionIds())
@@ -63,14 +63,18 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                         && (uc.restPath() == null || uc.restPath().startsWith("/"))
                         && route.matches("/[a-zA-Z0-9_-]+(/[a-zA-Z0-9_-]+)+") && routes.add(route.toLowerCase(Locale.ROOT)),
                         id, "choose a unique literal REST path");
-                ops.add(operation(store, uc, route, service.targetProfile(), durable));
+                ops.add(operation(store, uc, route, service.targetProfile(), durable, unit));
             }
         }
         require(!ops.isEmpty(), owner, "at least one REST operation is required");
         if (durable) {
-            var protocol = PortableDurability.compile(store, service, slug, units);
+            var protocol = PortableDurability.compile(store, service, slug, units, ops.getFirst().get("inputs"));
             var operation = new java.util.HashMap<>(ops.getFirst());
             operation.put("durable", protocol);
+            if (protocol.containsKey("ruleNames")) {
+                operation.put("rule", true);
+                operation.put("ruleNames", protocol.get("ruleNames"));
+            }
             ops.set(0, Map.copyOf(operation));
         }
         return new PortableService(slug, service.targetProfile(), port, List.copyOf(ops));
@@ -110,12 +114,12 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         var parts = uc.allowedScopes().getFirst().split(":", -1);
         require(parts.length == 4 && parts[0].equals("modux-access") && parts[1].matches("[a-z][a-z0-9_-]*")
                 && parts[2].matches("[a-z][a-zA-Z0-9_.-]*") && (parts[3].equals("*") ||
-                inputs.stream().anyMatch(f -> f.name().equals(parts[3]) && f.type().name().equals("string"))),
+                inputs.stream().anyMatch(f -> f.name().equals(parts[3]) && "string".equals(String.valueOf(f.type())))),
                 uc.id(), "expected modux-access:context:permission:scopeField or * as the final component");
         return Map.of("context", parts[1], "permission", parts[2], "scopeField", parts[3]);
     }
 
-    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile, boolean durable) {
+    private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile, boolean durable, BoundedContextEntity unit) {
         var id = uc.id();
         require(uc.exposedAsRest() && !present(uc.allowedRoles())
                 && !uc.policy() && (!text(uc.restHttpMethod()) || "POST".equalsIgnoreCase(uc.restHttpMethod())),
@@ -130,14 +134,14 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         require((durable || custom || "ApplyModelMapping".equals(String.valueOf(step.type()))) && !text(step.customCodeId())
                 && !present(step.publishesEventIds()) && !present(step.readsIds()) && !present(step.changesAggregateIds()),
                 id, "only a declarative mapping or a standalone Custom step is supported");
-        var in = fields(store, uc.inputModelId(), true);
-        var out = fields(store, uc.outputModelId(), false);
+        var in = fields(store, uc.inputModelId(), true, durable);
+        var out = fields(store, uc.outputModelId(), false, false);
         require(!durable || in.stream().allMatch(f -> classification(f) == PiiClassification.NONE),
                 id, "durable inputs must be unclassified");
         require(!uc.publicAccess() || out.stream().allMatch(f -> classification(f) == PiiClassification.NONE),
                 id, "classified response fields require a permission-protected operation");
         var operation = new java.util.HashMap<>(Map.<String, Object>of("name", uc.name(), "route", route, "custom", custom,
-                "inputs", describe(in), "outputs", describe(out),
+                "inputs", durable ? PortableStructure.inputs(store, unit, in) : describe(in), "outputs", describe(out),
                 "intent", step.intent() == null ? "" : step.intent(),
                 "bindings", custom || durable ? List.of() : bindings(store, uc, step, in, out)));
         var policy = access(uc, profile, in);
@@ -149,16 +153,16 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
         return field.piiClassification() == null ? PiiClassification.NONE : field.piiClassification();
     }
 
-    private static List<Map<String, Object>> describe(List<ModelFieldEntity> fields) {
+    static List<Map<String, Object>> describe(List<ModelFieldEntity> fields) {
         return fields.stream().map(f -> Map.<String, Object>of("name", f.name(), "type", f.type().name(),
                 "required", true, "classification", classification(f).name())).toList();
     }
 
-    private static List<ModelFieldEntity> fields(ModelStore store, String id, boolean input) {
+    static List<ModelFieldEntity> fields(ModelStore store, String id, boolean input, boolean structured) {
         require(text(id), "operation", "input and output model IDs are required");
         var model = store.findById(id, ModelEntity.class).orElseThrow(() -> new IllegalArgumentException("Unknown model " + id));
         require(present(model.fields()) && !present(model.validations()) && !present(model.mixinModelIds()), id,
-                "use a non-empty flat model without cross-field rules");
+                "use a non-empty model without mixins or cross-field validations");
         var names = new HashSet<String>();
         for (var field : model.fields()) {
             var name = field.name();
@@ -166,9 +170,18 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     && !javax.lang.model.SourceVersion.isKeyword(name) && !Set.of("getClass", "hashCode", "toString", "clone",
                     "notify", "notifyAll", "wait", "finalize", "constructor", "prototype", "modelConfig").contains(name),
                     id, "invalid or colliding field name " + name);
+            if (structured && !field.basicType()) {
+                boolean child = text(field.entityId()) && !text(field.valueObjectId()) && Boolean.TRUE.equals(field.collection());
+                boolean record = text(field.valueObjectId()) && !text(field.entityId()) && !Boolean.TRUE.equals(field.collection());
+                require((child || record) && !field.isEnum() && !text(field.modelId()) && !text(field.enumId())
+                        && !text(field.systemValue()) && !text(field.referenceAggregateId()) && !text(field.requiredWhen())
+                        && !text(field.visibleWhen()) && !text(field.computed()) && field.numbering() == null
+                        && !Boolean.TRUE.equals(field.readOnly()) && !present(field.validations()), id, "unsupported structure " + name);
+                continue;
+            }
             require(field.basicType() && !field.isEnum() && !Boolean.TRUE.equals(field.collection())
                     && !text(field.valueObjectId()) && !text(field.entityId()) && !text(field.modelId()) && !text(field.enumId())
-                    && !text(field.systemValue()) && !text(field.referenceAggregateId()) && !text(field.requiredWhen())
+                    && !text(field.systemValue()) && (!text(field.referenceAggregateId()) || (structured && "string".equals(String.valueOf(field.type())))) && !text(field.requiredWhen())
                     && !text(field.visibleWhen()) && !text(field.computed()) && field.numbering() == null && !Boolean.TRUE.equals(field.readOnly())
                     && Set.of("string", "integer", "bool").contains(String.valueOf(field.type())), id, "unsupported field " + name);
             var expected = "string".equals(field.type().name()) ? "NotBlank" : "NotNull";
