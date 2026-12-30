@@ -38,7 +38,9 @@ final class PortableDurability {
         var projects = store.findAllOfType(ProjectEntity.class);
         check(projects.size() == 1, "use a single project");
         var project = projects.getFirst();
-        check("NONE".equals(String.valueOf(store.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class).map(DeploymentEntity::tenancyStrategy).orElse(project.tenancyStrategy()))) && project.scope() == null
+        var tenancy = store.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class)
+                .map(DeploymentEntity::tenancyStrategy).orElse(project.tenancyStrategy());
+        check("NONE".equals(String.valueOf(tenancy)) && project.scope() == null
                 && project.authorization() == null && (project.eventFormat() == null || "JSON".equals(project.eventFormat())),
                 "declare tenancyStrategy NONE, JSON events and no managed permissions");
         var unit = units.getFirst();
@@ -53,14 +55,18 @@ final class PortableDurability {
                 && empty(aggregate.valueObjectIds()) && aggregate.permissions() == null && aggregate.deletion() == null,
                 "use a plain STRING aggregate with optimistic locking, STORED_PROCEDURE and the command model");
         check(command.publicAccess() && command.idempotencyEnabled() && "commandId".equals(command.idempotencyKeyField())
-                && size(command.steps(), 2), "expected a public command idempotent on commandId with two steps");
+                && command.confirm() == null && empty(command.decisionIds()) && size(command.steps(), 2), "expected a public command idempotent on commandId with two steps");
         var save = command.steps().getFirst();
         var publish = command.steps().getLast();
         check("SaveAggregate".equals(String.valueOf(save.type())) && aggregate.id().equals(save.aggregateId())
-                && "PublishDomainEvent".equals(String.valueOf(publish.type())) && publish.domainEventId() != null,
+                && "PublishDomainEvent".equals(String.valueOf(publish.type())) && publish.domainEventId() != null
+                && save.domainEventId() == null && publish.aggregateId() == null,
                 "save the aggregate then publish its saved event");
         for (var step : command.steps()) {
             check(step.customCodeId() == null && step.modelMappingId() == null && step.operationId() == null
+                    && step.gatewayId() == null && step.gatewayOperationId() == null && step.useCaseId() == null
+                    && step.queryServiceId() == null && step.queryOperationId() == null && step.applicationEventId() == null
+                    && step.externalUseCaseId() == null && step.domainServiceId() == null && step.as() == null
                     && empty(step.changesAggregateIds()) && empty(step.readsIds()) && empty(step.publishesEventIds()),
                     "additional step behavior is unsupported");
         }
@@ -75,7 +81,9 @@ final class PortableDurability {
         check(undo.id() != null && undo.id().equals(request.compensatingStepId()) && complete.compensatingStepId() == null
                 && undo.compensatingStepId() == null && saga.steps().stream().map(SagaStepEntity::id).distinct().count() == 3
                 && saga.steps().stream().allMatch(s -> s.id() != null && s.domainEventId() != null
-                    && "PublishDomainEvent".equals(String.valueOf(s.type())) && s.maxSuccessfulExecutions() == null),
+                    && "PublishDomainEvent".equals(String.valueOf(s.type())) && s.maxSuccessfulExecutions() == null
+                    && s.aggregateId() == null && s.operationId() == null && s.gatewayId() == null
+                    && s.gatewayOperationId() == null && s.useCaseId() == null && s.modelMappingId() == null),
                 "publish three distinct events and link the first step to its compensation");
         var ids = List.of(publish.domainEventId(), request.domainEventId(), complete.domainEventId(), undo.domainEventId());
         check(size(unit.domainEventIds(), 4) && ids.stream().distinct().count() == 4 && unit.domainEventIds().containsAll(ids),
@@ -87,6 +95,7 @@ final class PortableDurability {
         for (var e : events) {
             check(e.name() != null && e.name().matches("[A-Z][A-Za-z0-9]*") && model.equals(e.modelId())
                     && version.equals(e.schemaVersion()) && e.replayable() && !e.publishAsIntegrationEvent()
+                    && e.integrationModelId() == null && e.deadLetterQueueName() == null
                     && e.topicName() == null && e.routingKeyField() == null && e.retentionMs() == null
                     && (e.serializationFormat() == null || "JSON".equals(e.serializationFormat()))
                     && !e.deadLetterQueueEnabled() && e.maxDeliveryAttempts() == null && e.partitions() == null
@@ -95,12 +104,12 @@ final class PortableDurability {
         }
         var read = one(store, unit.readModelIds(), ReadModelEntity.class);
         var projection = one(store, unit.projectionIds(), ProjectionEntity.class);
-        check(unit.id().equals(read.boundedContextId()) && model.equals(read.modelId())
+        check(unit.id().equals(read.boundedContextId()) && model.equals(read.modelId()) && read.aggregateId() == null
                 && "Relational".equals(String.valueOf(read.storageType())) && "Eventual".equals(String.valueOf(read.consistency()))
                 && read.id().equals(projection.readModelId()) && "REPLAY".equals(projection.rebuildStrategy())
                 && projection.sourceAggregateId() == null && projection.sourceExternalTableId() == null
                 && projection.sourceExternalUseCaseId() == null && projection.counter() == null && projection.modelMappingId() == null
-                && projection.errorHandlingStrategy() == null && projection.maxRetries() == null && !projection.snapshotEnabled()
+                && projection.errorHandlingStrategy() == null && projection.maxRetries() == null && !projection.snapshotEnabled() && projection.snapshotFrequency() == null
                 && size(projection.handlers(), 2) && projection.handlers().stream().allMatch(h ->
                     "Upsert".equals(String.valueOf(h.type())) && h.modelMappingId() == null)
                 && projection.handlers().stream().map(ProjectionEventHandlerEntity::domainEventId).toList()

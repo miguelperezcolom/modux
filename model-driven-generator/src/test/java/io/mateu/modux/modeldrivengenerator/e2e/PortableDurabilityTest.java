@@ -62,6 +62,9 @@ class PortableDurabilityTest {
         var original = Files.readString(SPEC);
         var out = temp.resolve("out");
         for (var pair : List.of(
+                List.of("name: Orders", "name: " + "X".repeat(65)),
+                List.of("publicAccess: true", "publicAccess: true\n  allowedRoles: [operator]"),
+                List.of("compensatingStepId: revert", "compensatingStepId: revert, modelMappingId: map"),
                 List.of("tenancyStrategy: NONE", "tenancyStrategy: SHARED_SCHEMA"),
                 List.of("optimisticLockingEnabled: true", "optimisticLockingEnabled: false"),
                 List.of("idempotencyKeyField: commandId", "idempotencyKeyField: id"),

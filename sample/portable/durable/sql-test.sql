@@ -24,6 +24,7 @@ BEGIN
     EXCEPTION WHEN invalid_parameter_value THEN NULL;
     END;
     ASSERT submit(NULL, signature)->>'status' = 'invalid';
+    ASSERT submit(first_command || '{"extra":1}', signature)->>'status' = 'invalid';
     ASSERT submit(first_command - 'commandId', signature)->>'status' = 'invalid';
     ASSERT submit(first_command || '{"expectedVersion":-1}', signature)->>'status' = 'invalid';
     ASSERT submit(first_command || '{"expectedVersion":2147483646}', signature)->>'status' = 'invalid';
@@ -86,6 +87,9 @@ BEGIN
     ASSERT project(latest);
     ASSERT NOT project(latest);
     ASSERT project((SELECT min(event_id) FROM outbox));
+    ASSERT project_batch(1) = 1;
+    ASSERT project_batch(1000) = 3;
+    ASSERT project_batch(1) = 0;
     ASSERT (SELECT payload = first_command AND version = 3 FROM projection_live WHERE id = 'one');
     ASSERT rebuild() = 6;
     ASSERT rebuild() = 6;

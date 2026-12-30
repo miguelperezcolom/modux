@@ -50,3 +50,7 @@ jobs:
           mvn -B -f plugin install -DskipTests -Dgpg.skip=true -Dmaven.javadoc.skip=true
       - name: Exercise all six generated services with retries, rollback, replay and compensation
         run: sample/portable/durable/verify.sh
+      - name: Prepare local PostgreSQL for Evolve
+        run: docker pull postgres:17
+      - name: Verify CRITICAL scenarios against a fresh database for every profile
+        run: sample/portable/durable/evolve.sh

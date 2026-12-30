@@ -39,7 +39,11 @@ final class PortableOpenApi {
             responses.putObject("400").put("description", "Invalid request");
             if (op.has("durable")) {
                 post.set("x-modux-durable", op.required("durable"));
-                responses.putObject("500").put("description", "Persistence unavailable");
+                ((ObjectNode) responses.get("200")).put("description",
+                        "Command receipt. Only accepted acknowledges a committed write. Check status before continuing.");
+                var status = (ObjectNode) responses.at("/200/content/application~1json/schema/properties/status");
+                status.putArray("enum").add("accepted").add("pending").add("conflict").add("invalid");
+                responses.putObject("500").put("description", "Outcome unknown. Retry the identical command with the same commandId.");
             }
             if (op.required("custom").asBoolean()) {
                 responses.putObject("500").put("description", "Invalid custom response");

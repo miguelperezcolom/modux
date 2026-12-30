@@ -72,7 +72,7 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
             raise ValueError()
         with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=port,
                              dbname=os.environ["PGDATABASE"], user=os.environ["PGUSER"],
-                             password=os.environ["PGPASSWORD"], connect_timeout=5,
+                             password=os.environ["PGPASSWORD"], connect_timeout=5, autocommit=True,
                              options="-c statement_timeout=10000") as connection:
             row = connection.execute("SELECT ${durable.namespace}.submit(CAST(%s AS jsonb), '${durable.contract}')", (Jsonb(request),)).fetchone()
             if row is None:

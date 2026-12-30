@@ -38,7 +38,8 @@ See [Portable Runtime Parity](/manual/portable-runtime-parity/) for a runnable e
 tested capabilities, dependencies and limits. A service selects one profile for all its
 modules. Use separate services if you need different runtimes.
 
-Each portable POST operation has one mapping or custom step. All six profiles accept
+The [generated PostgreSQL command](/manual/portable-runtime-parity/#generated-postgresql-commands) supports a versioned aggregate, outbox, projection and compensating saga on all six profiles.
+Each stateless portable POST operation has one mapping or custom step. All six profiles accept
 explicitly public operations. FastAPI and Fastify also support a single
 [Modux Access permission](/manual/portable-runtime-parity/#scoped-permissions).
 Generation checks profile capabilities even with `-Dmodux.skipChecks=true`.

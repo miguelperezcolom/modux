@@ -272,6 +272,20 @@ def project(db, connection):
     print("PASS interrupted consumer, reverse delivery, duplicates, tombstones and projection rebuild", flush=True)
 
 
+
+def late_commit(db, connection, fingerprint):
+    sql = "SELECT mx_orders.submit(%s::jsonb, %s)"
+    with psycopg.connect(**connection) as slow:
+        expect(one(slow, sql, json.dumps(command("slow", "slow")), fingerprint), receipt("slow"))
+        expect(one(db, sql, json.dumps(command("fast", "fast")), fingerprint), receipt("fast"))
+        expect(one(db, "SELECT mx_orders.project_batch(50)"), 2)
+        expect(one(db, "SELECT count(*) FROM mx_orders.projection_live WHERE id = 'slow'"), 0)
+    expect(one(db, "SELECT mx_orders.project_batch(50)"), 2)
+    expect(one(db, "SELECT mx_orders.project_batch(50)"), 0)
+    expect(one(db, "SELECT count(*) FROM mx_orders.projection_live WHERE id IN ('slow', 'fast')"), 2)
+    print("PASS projection finds late commits below previously seen event IDs", flush=True)
+
+
 def exercise(root, profiles):
     apps = []
     schema = None
@@ -346,6 +360,19 @@ def exercise(root, profiles):
             print("PASS cross-runtime retry after restart, stale writes and durable saga resolution", flush=True)
             compete(db, connection, urls)
         project(db, connection)
+        late_commit(db, connection, metadata["contract"])
+        before = one(db, "SELECT count(*) FROM mx_orders.outbox")
+        try:
+            with db.transaction():
+                db.execute(schema.replace("OrderSaved", "OrderReplaced"))
+        except psycopg.errors.RaiseException as error:
+            if "Portable event contract changed" not in str(error):
+                raise
+        else:
+            raise AssertionError("Incompatible event vocabulary accepted")
+        expect(one(db, "SELECT count(*) FROM mx_orders.outbox"), before)
+        expect(one(db, "SELECT events[1] FROM mx_orders.contract"), "OrderSaved")
+        print("PASS incompatible migration leaves history intact", flush=True)
 
 
 if __name__ == "__main__":
