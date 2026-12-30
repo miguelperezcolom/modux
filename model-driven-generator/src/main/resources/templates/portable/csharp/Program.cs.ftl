@@ -53,11 +53,43 @@ app.MapPost("${operation.route}", <#if operation.durable?? || operation.access?h
             Timeout = 5,
             CommandTimeout = 10
         };
+<#if operation.rule!false>
+        int ruleStatus = 200;
+        try
+        {
+            var candidate = JsonSerializer.SerializeToElement(request);
+            foreach (var ruleId in new[] { <#list operation.ruleNames as id>"${id?j_string}"<#sep>, </#sep></#list> })
+            {
+                var decision = ${operation.name}Rules.Check(ruleId, candidate);
+                if (decision != true)
+                {
+                    ruleStatus = decision is null ? 501 : 422;
+                    break;
+                }
+            }
+        }
+        catch (Exception)
+        {
+            ruleStatus = 500;
+        }
+</#if>
         await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
         await connection.OpenAsync();
-        await using var command = new NpgsqlCommand("SELECT ${durable.namespace}.submit(CAST($1 AS jsonb), '${durable.contract}')::text", connection);
+        await using var command = new NpgsqlCommand("SELECT ${durable.namespace}.submit<#if operation.rule!false>_checked</#if>(CAST($1 AS jsonb), '${durable.contract}'<#if operation.rule!false>, $2</#if>)::text", connection);
         command.Parameters.AddWithValue(JsonSerializer.Serialize(request));
+<#if operation.rule!false>
+        command.Parameters.AddWithValue(ruleStatus);
+        var value = await command.ExecuteScalarAsync();
+        if (value is DBNull && ruleStatus != 200)
+        {
+            var detail = ruleStatus == 501 ? "Rule not implemented" :
+                ruleStatus == 422 ? "Rule rejected" : "Rule evaluation failed";
+            return Results.Json(new { detail }, statusCode: ruleStatus);
+        }
+        var json = (string?)value ?? throw new InvalidOperationException();
+<#else>
         var json = (string?)await command.ExecuteScalarAsync() ?? throw new InvalidOperationException();
+</#if>
         response = JsonSerializer.Deserialize<${operation.name}Response>(json, new JsonSerializerOptions
         {
             UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow

@@ -94,7 +94,7 @@ CREATE OR REPLACE VIEW ${durable.namespace}.projection_live AS
 </#if>
 -- An acknowledged command keeps its original receipt even after its saga terminates.
 -- A lock on the request key also serializes concurrent reuse across different aggregate IDs.
-CREATE OR REPLACE FUNCTION ${durable.namespace}.submit(body jsonb, fingerprint text) RETURNS jsonb
+CREATE OR REPLACE FUNCTION ${durable.namespace}.submit<#if ops[0].rule!false>_checked</#if>(body jsonb, fingerprint text<#if ops[0].rule!false>, rule_status integer</#if>) RETURNS jsonb
 LANGUAGE plpgsql SET search_path = pg_catalog, ${durable.namespace}, pg_temp AS $body$
 DECLARE
     object_id text := body ->> 'id';
@@ -148,6 +148,10 @@ BEGIN
 </#if>
     END IF;
 
+<#if ops[0].rule!false>
+    -- The trusted application supplies the decision. A committed retry keeps its original receipt.
+    IF rule_status IS DISTINCT FROM 200 THEN RETURN NULL; END IF;
+</#if>
 <#if durable.invariants??>
     -- Check the new state only after resolving retries, before changing the aggregate or its cache.
     IF NOT (

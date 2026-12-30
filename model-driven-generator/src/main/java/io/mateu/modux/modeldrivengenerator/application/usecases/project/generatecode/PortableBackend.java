@@ -33,6 +33,12 @@ public record PortableBackend(String folder, String extension, String command, M
         };
     }
 
+    public String ruleHook(String slug, String profile, String operation) {
+        var path = hook(slug, profile, operation);
+        return path.substring(0, path.lastIndexOf('/') + 1) + "rules/" + operation
+                + (folder.equals("java") ? "Rules" : "") + "." + extension;
+    }
+
     public String hook(String slug, String profile, String operation) {
         if (!slug.matches("[a-z][a-z0-9-]*") || !operation.matches("[A-Z][a-zA-Z0-9]*") || !equals(of(profile))) {
             throw new IllegalArgumentException("Invalid portable hook identity");

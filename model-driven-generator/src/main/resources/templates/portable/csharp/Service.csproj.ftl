@@ -15,6 +15,9 @@
     <PackageReference Include="Npgsql" Version="10.0.4" />
 </#if>
 <#list ops as operation>
+<#if operation.rule!false>
+    <Compile Include="${slug}-custom/${profile}/rules/${operation.name}.cs" />
+</#if>
 <#if operation.custom>
     <Compile Include="${slug}-custom/${profile}/${operation.name}.cs" />
 </#if>
