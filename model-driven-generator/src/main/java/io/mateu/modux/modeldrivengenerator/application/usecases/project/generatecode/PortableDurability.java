@@ -5,6 +5,7 @@ import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.*;
 
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
@@ -47,10 +48,16 @@ final class PortableDurability {
         var command = one(store, unit.useCaseIds(), UseCaseEntity.class);
         var aggregate = one(store, unit.aggregateIds(), AggregateEntity.class);
         var model = aggregate.modelId();
+        var history = "EVENT_SOURCED".equals(String.valueOf(aggregate.persistenceType()));
+        check(aggregate.persistenceType() == null || history, "only EVENT_SOURCED is supported as an explicit persistence type");
+        history |= aggregate.eventSourcingEnabled();
+        var frequency = aggregate.snapshotFrequency();
+        check(frequency == null || (history && frequency > 0),
+                "snapshotFrequency requires event sourcing and a positive version interval");
         check(model != null && model.equals(command.inputModelId()) && aggregate.optimisticLockingEnabled()
                 && "STRING".equals(String.valueOf(aggregate.idType())) && "STORED_PROCEDURE".equals(aggregate.dataAccess())
-                && aggregate.persistenceType() == null && aggregate.tableSchema() == null && aggregate.tableName() == null
-                && !aggregate.audited() && !aggregate.eventSourcingEnabled() && aggregate.lifecycle() == null
+                && aggregate.tableSchema() == null && aggregate.tableName() == null
+                && !aggregate.audited() && aggregate.lifecycle() == null
                 && empty(aggregate.invariants()) && empty(aggregate.operations()) && empty(aggregate.uniqueKeys())
                 && empty(aggregate.valueObjectIds()) && aggregate.permissions() == null && aggregate.deletion() == null,
                 "use a plain STRING aggregate with optimistic locking, STORED_PROCEDURE and the command model");
@@ -126,11 +133,16 @@ final class PortableDurability {
         for (var field : receipt.fields()) output.put(field.name(), String.valueOf(field.type()));
         check(output.equals(Map.of("id", "string", "version", "integer", "status", "string")), "invalid receipt fields");
         var namespace = "mx_" + slug.replace('-', '_');
-        var contract = List.of("portable-v1", namespace, project.id(), unit.id(), aggregate.id(), command.id(), model,
+        var contract = List.of(history ? "portable-history-v1" : "portable-v1", namespace, project.id(), unit.id(), aggregate.id(), command.id(), model,
                 saga.id(), read.id(), projection.id(), ids, events.stream().map(DomainEventEntity::name).toList(), version, fields);
-        return Map.of("namespace", namespace, "saved", events.get(0).name(), "requested", events.get(1).name(),
+        var protocol = new HashMap<>(Map.of("namespace", namespace, "saved", events.get(0).name(), "requested", events.get(1).name(),
                 "completed", events.get(2).name(), "compensated", events.get(3).name(), "version", version,
-                "contract", fingerprint(contract));
+                "contract", fingerprint(contract)));
+        if (history) {
+            protocol.put("persistence", "EVENT_SOURCED");
+            if (frequency != null) protocol.put("snapshotFrequency", frequency.toString());
+        }
+        return Map.copyOf(protocol);
     }
 
     private static String fingerprint(List<?> contract) {
