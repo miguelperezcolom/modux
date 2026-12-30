@@ -147,7 +147,7 @@ final class PortableDurability {
             protocol.put("contract", fingerprint(List.of("database-per-tenant-v1", contract, command.allowedScopes())));
         }
         if (fields.containsValue("structure") || one(store, List.of(model), ModelEntity.class).fields().stream()
-                .anyMatch(f -> f.referenceAggregateId() != null)) {
+                .anyMatch(f -> PortableService.text(f.referenceAggregateId()))) {
             protocol.put("contract", fingerprint(List.of("aggregate-structure-v1", protocol.get("contract"), inputs)));
         }
         var declarative = new java.util.ArrayList<InvariantEntity>();
@@ -188,7 +188,7 @@ final class PortableDurability {
 
     private static String fingerprint(List<?> contract) {
         try {
-            var bytes = new com.fasterxml.jackson.databind.ObjectMapper().enable(com.fasterxml.jackson.databind.SerializationFeature.ORDER_MAP_ENTRIES_BY_KEYS).writeValueAsBytes(contract);
+            var bytes = new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsBytes(contract);
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
         } catch (NoSuchAlgorithmException | com.fasterxml.jackson.core.JsonProcessingException unexpected) {
             throw new IllegalStateException(unexpected);

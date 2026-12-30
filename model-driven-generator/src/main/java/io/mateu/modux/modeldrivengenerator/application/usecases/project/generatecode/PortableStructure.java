@@ -10,7 +10,7 @@ import java.util.*;
 final class PortableStructure {
     private PortableStructure() {}
 
-    static void check(boolean ok, String detail) {
+    private static void check(boolean ok, String detail) {
         if (!ok) throw new IllegalArgumentException("Portable service: " + detail);
     }
 
@@ -33,13 +33,13 @@ final class PortableStructure {
             var d = new TreeMap<String, Object>();
             if (field.basicType()) {
                 d.putAll(PortableService.describe(List.of(field)).getFirst());
-                if (field.referenceAggregateId() != null) {
+                if (PortableService.text(field.referenceAggregateId())) {
                     check(!Set.of("id", "commandId", "tenant", "expectedVersion").contains(field.name()), "reference needs a business field");
                     reference(store, root, field.referenceAggregateId(), d);
                 }
             } else {
                 String model;
-                if (field.entityId() != null) {
+                if (PortableService.text(field.entityId())) {
                     var child = get(store, field.entityId(), EntityEntity.class);
                     check(entities.add(child.id()) && root.id().equals(child.parentAggregateId()) && child.isCollection()
                             && child.invariants().isEmpty(), "expected a child collection owned by " + root.name());
@@ -56,9 +56,10 @@ final class PortableStructure {
                     model = value.modelId();
                 }
                 var members = PortableService.fields(store, model, true, false);
-                var shape = PortableService.describe(members);
+                // Canonical member order keeps the model fingerprint stable across JVM launches.
+                var shape = PortableService.describe(members).stream().map(TreeMap::new).toList();
                 check(shape.stream().allMatch(m -> "NONE".equals(m.get("classification"))), "classified nested fields are unsupported");
-                check(field.entityId() == null || shape.stream().anyMatch(m -> "id".equals(m.get("name")) && "string".equals(m.get("type"))),
+                check(!PortableService.text(field.entityId()) || shape.stream().anyMatch(m -> "id".equals(m.get("name")) && "string".equals(m.get("type"))),
                         "child collection requires a string id");
                 d.put("name", field.name());
                 d.put("classification", "NONE");
@@ -76,7 +77,7 @@ final class PortableStructure {
         var target = get(store, id, AggregateEntity.class);
         check(!root.id().equals(id) && "STRING".equals(String.valueOf(target.idType())), "expected another STRING aggregate");
         var model = get(store, target.modelId(), ModelEntity.class);
-        check(model.fields() != null && model.fields().stream().noneMatch(f -> f.referenceAggregateId() != null),
+        check(model.fields() != null && model.fields().stream().noneMatch(f -> PortableService.text(f.referenceAggregateId())),
                 "only direct references to independent aggregates are supported");
         var modules = store.findAllOfType(ModuleEntity.class);
         var owners = new HashSet<String>();

@@ -40,6 +40,28 @@ class PortableStructureTest {
     }
 
     @Test
+    void preserveReleasedContracts(@TempDir Path temp) throws Exception {
+        // Generated from the unmodified v0.8.8 compiler. A changed hash requires SQL migration.
+        var samples = SPECS.getParent();
+        var flat = Files.readString(samples.resolve("durable/model-driven-store.yaml"));
+        var invariant = flat.replace("optimisticLockingEnabled: true}", "optimisticLockingEnabled: true, invariants: "
+                + "[{id: positive, name: Positive, conditions: [{id: rule, expression: 'quantity > 0'}]}]}");
+        var tenant = Files.readString(samples.resolve("durable/tenant-store.yaml"));
+        var history = Files.readString(samples.resolve("history/model-driven-store.yaml"));
+        var empty = flat.replace("name: label,", "name: label, referenceAggregateId: '',");
+        assertThat(contract(generate(temp.resolve("flat"), flat)))
+                .isEqualTo("58de9e3abb0b98f8f02809963d3fd14d2ec1b4787514c95a8c3198669d32420d");
+        assertThat(contract(generate(temp.resolve("invariant"), invariant)))
+                .isEqualTo("015d787b6325781403add1c862c31dd56f52d9894d32f58f5cd856b41b2853d0");
+        assertThat(contract(generate(temp.resolve("tenant"), tenant)))
+                .isEqualTo("ed117254c26ce0f401810454874249e468af5178b40f3db3643af93fcf11a02b");
+        assertThat(contract(generate(temp.resolve("history"), history)))
+                .isEqualTo("433d315ccc04ad4dfe22f8d6b39c8f9aa68b9500d350848f3970104a513cdb0b");
+        assertThat(contract(generate(temp.resolve("empty"), empty)))
+                .isEqualTo("58de9e3abb0b98f8f02809963d3fd14d2ec1b4787514c95a8c3198669d32420d");
+    }
+
+    @Test
     void preserveShapeAndRulesAcrossBackends(@TempDir Path temp) throws Exception {
         var source = Files.readString(SPECS.resolve("model-driven-store.yaml"));
         var orders = generate(temp.resolve("baseline"), source);

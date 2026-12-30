@@ -15,7 +15,7 @@ import java.util.Set;
 record PortableService(String slug, String profile, int port, List<Map<String, Object>> operations) {
 
     private static boolean present(List<?> list) { return list != null && !list.isEmpty(); }
-    private static boolean text(String s) { return s != null && !s.isBlank(); }
+    static boolean text(String s) { return s != null && !s.isBlank(); }
 
     private static void require(boolean valid, String owner, String reason) {
         if (!valid) throw new IllegalArgumentException("Portable service " + owner + ": " + reason);
@@ -171,8 +171,8 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     "notify", "notifyAll", "wait", "finalize", "constructor", "prototype", "modelConfig").contains(name),
                     id, "invalid or colliding field name " + name);
             if (structured && !field.basicType()) {
-                boolean child = text(field.entityId()) && field.valueObjectId() == null && Boolean.TRUE.equals(field.collection());
-                boolean record = text(field.valueObjectId()) && field.entityId() == null && !Boolean.TRUE.equals(field.collection());
+                boolean child = text(field.entityId()) && !text(field.valueObjectId()) && Boolean.TRUE.equals(field.collection());
+                boolean record = text(field.valueObjectId()) && !text(field.entityId()) && !Boolean.TRUE.equals(field.collection());
                 require((child || record) && !field.isEnum() && !text(field.modelId()) && !text(field.enumId())
                         && !text(field.systemValue()) && !text(field.referenceAggregateId()) && !text(field.requiredWhen())
                         && !text(field.visibleWhen()) && !text(field.computed()) && field.numbering() == null
@@ -181,7 +181,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             }
             require(field.basicType() && !field.isEnum() && !Boolean.TRUE.equals(field.collection())
                     && !text(field.valueObjectId()) && !text(field.entityId()) && !text(field.modelId()) && !text(field.enumId())
-                    && !text(field.systemValue()) && (field.referenceAggregateId() == null || (structured && "string".equals(String.valueOf(field.type())))) && !text(field.requiredWhen())
+                    && !text(field.systemValue()) && (!text(field.referenceAggregateId()) || (structured && "string".equals(String.valueOf(field.type())))) && !text(field.requiredWhen())
                     && !text(field.visibleWhen()) && !text(field.computed()) && field.numbering() == null && !Boolean.TRUE.equals(field.readOnly())
                     && Set.of("string", "integer", "bool").contains(String.valueOf(field.type())), id, "unsupported field " + name);
             var expected = "string".equals(field.type().name()) ? "NotBlank" : "NotNull";
