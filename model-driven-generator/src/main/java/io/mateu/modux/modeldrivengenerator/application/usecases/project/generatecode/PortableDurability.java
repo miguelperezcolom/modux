@@ -31,7 +31,7 @@ final class PortableDurability {
                 new IllegalArgumentException("Portable service: missing " + type.getSimpleName()));
     }
 
-    static Map<String, String> compile(ModelStore store, ServiceEntity service, String slug,
+    static Map<String, Object> compile(ModelStore store, ServiceEntity service, String slug,
                                        List<BoundedContextEntity> units) {
         check(slug.matches("[a-z][a-z0-9-]{0,59}"), "use a service slug of at most 60 characters");
         check(units.size() == 1 && service.outboxTableName() == null && service.dbMigrationTool() == null,
@@ -59,7 +59,7 @@ final class PortableDurability {
                 && "STRING".equals(String.valueOf(aggregate.idType())) && "STORED_PROCEDURE".equals(aggregate.dataAccess())
                 && aggregate.tableSchema() == null && aggregate.tableName() == null
                 && !aggregate.audited() && aggregate.lifecycle() == null
-                && empty(aggregate.invariants()) && empty(aggregate.operations()) && empty(aggregate.uniqueKeys())
+                && empty(aggregate.operations()) && empty(aggregate.uniqueKeys())
                 && empty(aggregate.valueObjectIds()) && aggregate.permissions() == null && aggregate.deletion() == null,
                 "use a plain STRING aggregate with optimistic locking, STORED_PROCEDURE and the command model");
         check(isolated ? !command.publicAccess() && size(command.allowedScopes(), 1)
@@ -139,12 +139,17 @@ final class PortableDurability {
         var namespace = "mx_" + slug.replace('-', '_');
         var contract = List.of(history ? "portable-history-v1" : "portable-v1", namespace, project.id(), unit.id(), aggregate.id(), command.id(), model,
                 saga.id(), read.id(), projection.id(), ids, events.stream().map(DomainEventEntity::name).toList(), version, fields);
-        var protocol = new HashMap<>(Map.of("namespace", namespace, "saved", events.get(0).name(), "requested", events.get(1).name(),
+        var protocol = new HashMap<String, Object>(Map.of("namespace", namespace, "saved", events.get(0).name(), "requested", events.get(1).name(),
                 "completed", events.get(2).name(), "compensated", events.get(3).name(), "version", version,
                 "contract", fingerprint(contract)));
         if (isolated) {
             protocol.put("tenancy", "DATABASE_PER_TENANT");
             protocol.put("contract", fingerprint(List.of("database-per-tenant-v1", contract, command.allowedScopes())));
+        }
+        var invariants = PortableInvariants.compile(aggregate.invariants(), fields);
+        if (!invariants.isEmpty()) {
+            protocol.put("invariants", invariants);
+            protocol.put("contract", fingerprint(List.of("integer-invariants-v1", protocol.get("contract"), invariants)));
         }
         if (history) {
             protocol.put("persistence", "EVENT_SOURCED");

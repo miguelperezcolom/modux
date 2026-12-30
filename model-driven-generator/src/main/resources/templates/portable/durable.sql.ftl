@@ -148,6 +148,16 @@ BEGIN
 </#if>
     END IF;
 
+<#if durable.invariants??>
+    -- Check the new state only after resolving retries, before changing the aggregate or its cache.
+    IF NOT (
+<#list durable.invariants as rule>
+        (body ->> '${rule.left}')::integer ${rule.operator} <#if rule.rightField??>(body ->> '${rule.rightField}')::integer<#else>${rule.integerValue}</#if><#sep> AND</#sep>
+</#list>
+    ) THEN
+        RETURN jsonb_build_object('id', object_id, 'version', 0, 'status', 'invalid');
+    END IF;
+</#if>
 <#if history>
     PERFORM restore_aggregate(object_id);
 </#if>
