@@ -115,18 +115,7 @@ BEGIN
        OR body ->> 'tenant' IS DISTINCT FROM ('tenant:' || current_database())
 </#if>
        OR body - ARRAY[<#list ops[0].inputs as field>'${field.name}'<#sep>, </#list>]::text[] <> '{}'::jsonb
-<#list ops[0].inputs as field>
-<#if field.type == "integer">
-       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'number'
-       OR (body ->> '${field.name}') !~ '^-?(0|[1-9][0-9]{0,9})$'
-       OR (body -> '${field.name}') NOT BETWEEN '-2147483648'::jsonb AND '2147483647'::jsonb
-<#elseif field.type == "bool">
-       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'boolean'
-<#else>
-       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'string'
-       OR (body ->> '${field.name}') !~ '[^[:space:]]'
-</#if>
-</#list>
+<#include "aggregate-input.sql.ftl">
        OR length(object_id) > 256 OR length(request_id) > 256
        OR (body ->> 'expectedVersion') !~ '^(0|[1-9][0-9]{0,9})$'
        -- Leave room for both the accepted version and a possible compensation.
@@ -158,6 +147,30 @@ BEGIN
         RETURN jsonb_build_object('id', object_id, 'version', 0, 'status', 'invalid');
     END IF;
 </#if>
+<#list ops[0].inputs as field>
+<#if field.referenceNamespace??>
+<#if !field.referenceNamespace?matches("mx_[a-z][a-z0-9_]{0,59}")>
+<#stop "Invalid portable reference namespace">
+</#if>
+    -- Check a new command against committed state under the target writer's lock.
+<#if field.referenceHistory>
+    PERFORM pg_advisory_xact_lock_shared(hashtext('${field.referenceNamespace}.history'), hashtext(body ->> '${field.name}'));
+    PERFORM 1 FROM ${field.referenceNamespace}.rehydrate(body ->> '${field.name}') AS target
+    WHERE target.pending_command IS NULL AND target.payload IS NOT NULL<#if durable.tenancy??>
+      AND target.payload ->> 'tenant' = body ->> 'tenant'</#if>;
+<#else>
+    PERFORM 1 FROM ${field.referenceNamespace}.aggregates AS target
+    WHERE target.id = body ->> '${field.name}' AND target.pending_command IS NULL AND target.payload IS NOT NULL
+<#if durable.tenancy??>
+      AND target.payload ->> 'tenant' = body ->> 'tenant'
+</#if>
+    FOR SHARE;
+</#if>
+    IF NOT FOUND THEN
+        RETURN jsonb_build_object('id', object_id, 'version', 0, 'status', 'invalid');
+    END IF;
+</#if>
+</#list>
 <#if history>
     PERFORM restore_aggregate(object_id);
 </#if>
