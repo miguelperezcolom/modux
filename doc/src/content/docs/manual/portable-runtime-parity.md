@@ -80,6 +80,88 @@ tests rejected commands, receipts, compensation and projection recovery. A
 rejection returns `invalid` without writing an event or consuming the command key.
 Changing a rule changes the protocol fingerprint. Review the migration first.
 
+### Model owned lines and customer references
+
+*Development branch.* Use the [complex order sample](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/complex)
+to distinguish three kinds of relationship. A delivery address has value
+semantics. A line has an identity within its order. A customer exists independently
+and can be referenced by many orders. These choices determine which changes
+must commit together.
+
+| Field | Model declaration | Behavior on a new order |
+| --- | --- | --- |
+| shipping | Required model-backed RECORD via valueObjectId | Replace the whole address |
+| lines | collection and entityId, with isCollection and parentAggregateId on OrderLine | Replace 1–100 ordered lines with unique string IDs of up to 256 characters |
+| customerId | Required string with referenceAggregateId | Check that the independent customer has committed and has no pending edit |
+
+List the children and value objects in the bounded context. Give each child a
+required string field named `id`. Set basicType to false on the two structured
+fields. Their members are required unclassified scalars. The compiler rejects
+deeper nesting, child-level invariants, indirect references and cycles.
+The HTTP schema exposes the collection key and target aggregate as
+`x-modux-key` and `x-modux-reference`. The ID uniqueness check also runs in code.
+
+A write replaces the complete aggregate under one expectedVersion. Reordering
+lines changes the command. Compensation restores the previous document,
+including the original order of its lines. There is no child table, cascade,
+separate endpoint for line edits or automatic join to the customer.
+The aggregate, its events and its projection all carry the complete image.
+Keep personal data out of this example. The synthetic address has no recipient.
+
+### Implement a rule that spans lines
+
+A positive total alone permits a negative line to offset another line. In the
+order invariant, retain the declarative `quantity > 0` and add a condition
+with `id: line-total`, `custom: true`, a description and no executable expression.
+On generation, open the operation's file under `orders-custom` in the generated
+Orders service. Edit the native rules file for each target you ship. The
+generator preserves existing files. For Python the implementation can be:
+
+```python
+def check(rule_id: str, candidate: dict) -> bool | None:
+    if rule_id != "line-total":
+        return None
+    units = [line["quantity"] for line in candidate["lines"]]
+    return all(q > 0 for q in units) and sum(units) == candidate["quantity"]
+```
+
+Use a wide accumulator in fixed-width languages. A rule only validates a
+candidate. Keep it deterministic, bounded and free of side effects, including
+network and database calls. It may run again on retry. For a new command,
+a negative decision returns 422, a missing implementation 501 and an ordinary
+rule exception 500. Invalid structure returns 400. A failed declarative check
+or unresolved reference yields an HTTP 200 receipt with status `invalid`.
+This status does not distinguish an absent customer from a pending edit.
+Resolve the cause before trying again. An accepted command retried unchanged
+retains its receipt even when the current rule would reject it. Replaying a
+projection does not execute today's rules.
+
+Run `sample/portable/complex/verify.sh` after installing the generator and plugin.
+This checks the six portable runtimes against each other on temporary PostgreSQL
+17, including a restart with stricter policy. It tests Orders over HTTP and
+Customers through generated SQL. It does not certify Spring Boot parity,
+arbitrary object graphs, or automatic Evolve scenarios for this two-service model.
+
+### Deploy related aggregates safely
+
+Deploy Customers first. Both services must belong to one project, use the same
+tenancy strategy and share one trusted PostgreSQL database per deployment
+(or per tenant). Use READ COMMITTED and the generated mutation functions.
+A current-state reference locks the customer row FOR SHARE. This requires
+read access and UPDATE privilege on at least one column. An event-sourced
+reference takes the stream lock and rehydrates from history. These checks
+establish validity at write time. For separate databases or different trust
+boundaries use a workflow with explicit outcomes and compensation.
+
+Only a trusted service may supply the decision to `submit_checked`. Restrict
+schema and function access to the intended service principals. Never expose
+this function as a client API. Shape and rule declaration changes affect
+the contract fingerprint. Plan an explicit migration of stored images,
+receipts and history before switching versions. Retire the obsolete
+`submit(jsonb,text)` path when moving to checked commands and verify grants
+before reopening writes. Native implementation edits alone do not change the
+fingerprint. Review and test them like any business policy release.
+
 ### Isolate tenant writes
 
 The protected [database-per-tenant example](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/durable/TENANTS.md)
@@ -100,7 +182,7 @@ The durable saga records the decision still needed from a participant.
 1. In a single project choose tenancy `NONE` and JSON events. Choose a portable
    service profile, PostgreSQL and outbox enabled. Use one module with one public
    REST POST. Keep the operation free of classified data, UI and authorization rules.
-2. Use a string aggregate ID, optimistic locking and `STORED_PROCEDURE`. Share a flat
+2. Use a string aggregate ID, optimistic locking and `STORED_PROCEDURE`. For this first example share a flat
    model between the aggregate, command input, events and read model. Require
    `id` and `commandId` as nonblank strings of at most 256 characters and
    `expectedVersion` as an integer from 0 to 2147483645. The upper bound leaves
@@ -394,7 +476,7 @@ unique PascalCase name. For stateless operations use one step. Choose `ApplyMode
 output to a matching input type, optionally wrapping a single string placeholder
 in a template such as `Item: {label}!`. Choose `Custom` for handwritten logic.
 
-- Input and output models are flat JSON objects. Every declared field is required.
+- Stateless inputs and outputs are flat JSON objects. Every declared field is required.
   Extra fields, missing values, nulls and wrong input types return 400.
 - String inputs require `NotBlank`. The empty string and strings made
   entirely of the 25 Unicode `White_Space` characters fail. For example,

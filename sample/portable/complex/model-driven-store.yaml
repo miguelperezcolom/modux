@@ -1,0 +1,170 @@
+projects:
+- {id: checkout, name: Checkout, outputPath: generated, packageName: com.example.checkout, serviceIds: [orders, customers], tenancyStrategy: NONE}
+services:
+- id: orders
+  name: Orders
+  port: 18102
+  targetProfile: java-quarkus
+  moduleIds: [ordering]
+  database: postgresql
+  outboxEnabled: true
+- id: customers
+  name: Customers
+  port: 18103
+  targetProfile: java-quarkus
+  moduleIds: [cust-ordering]
+  database: postgresql
+  outboxEnabled: true
+modules:
+- {id: ordering, name: Ordering, boundedContextId: sales, main: true}
+- {id: cust-ordering, name: Customering, boundedContextId: cust-sales, main: true}
+boundedContexts:
+- id: sales
+  name: Sales
+  useCaseIds: [place]
+  aggregateIds: [order]
+  domainEventIds: [saved, requested, completed, compensated]
+  readModelIds: [summary]
+  projectionIds: [by-id]
+  sagaIds: [reservation]
+  entityIds: [line]
+  valueObjectIds: [address]
+- id: cust-sales
+  name: Accounts
+  useCaseIds: [cust-place]
+  aggregateIds: [customer]
+  domainEventIds: [cust-saved, cust-requested, cust-completed, cust-compensated]
+  readModelIds: [cust-summary]
+  projectionIds: [cust-by-id]
+  sagaIds: [cust-reservation]
+models:
+- id: command
+  name: OrderCommand
+  fields:
+  - {id: order-id, name: id, basicType: true, type: string, validations: [{id: required-id, type: NotBlank}]}
+  - {id: key, name: commandId, basicType: true, type: string, validations: [{id: required-key, type: NotBlank}]}
+  - {id: expected, name: expectedVersion, basicType: true, type: integer, validations: [{id: required-version, type: NotNull}]}
+  - {id: quantity, name: quantity, basicType: true, type: integer, validations: [{id: required-quantity, type: NotNull}]}
+  - {id: label, name: label, basicType: true, type: string, validations: [{id: required-label, type: NotBlank}]}
+  - {id: customer-ref, name: customerId, basicType: true, type: string, referenceAggregateId: customer, validations: [{id: required-customer, type: NotBlank}]}
+  - {id: order-lines, name: lines, basicType: false, entityId: line, collection: true}
+  - {id: shipping, name: shipping, basicType: false, valueObjectId: address}
+- id: line-model
+  name: LineDetails
+  fields:
+  - {id: line-id, name: id, basicType: true, type: string, validations: [{id: required-line, type: NotBlank}]}
+  - {id: sku, name: sku, basicType: true, type: string, validations: [{id: required-sku, type: NotBlank}]}
+  - {id: units, name: quantity, basicType: true, type: integer, validations: [{id: required-units, type: NotNull}]}
+- id: address-model
+  name: AddressDetails
+  fields:
+  - {id: city, name: city, basicType: true, type: string, validations: [{id: required-city, type: NotBlank}]}
+  - {id: postal, name: postalCode, basicType: true, type: string, validations: [{id: required-postal, type: NotBlank}]}
+- id: receipt
+  name: Receipt
+  fields:
+  - {id: receipt-id, name: id, basicType: true, type: string}
+  - {id: version, name: version, basicType: true, type: integer}
+  - {id: status, name: status, basicType: true, type: string}
+- id: cust-command
+  name: CustomerCommand
+  fields:
+  - {id: cust-order-id, name: id, basicType: true, type: string, validations: [{id: cust-required-id, type: NotBlank}]}
+  - {id: cust-key, name: commandId, basicType: true, type: string, validations: [{id: cust-required-key, type: NotBlank}]}
+  - {id: cust-expected, name: expectedVersion, basicType: true, type: integer, validations: [{id: cust-required-version, type: NotNull}]}
+  - {id: cust-creditLimit, name: creditLimit, basicType: true, type: integer, validations: [{id: cust-required-creditLimit, type: NotNull}]}
+  - {id: cust-label, name: label, basicType: true, type: string, validations: [{id: cust-required-label, type: NotBlank}]}
+- id: cust-receipt
+  name: RegistrationReceipt
+  fields:
+  - {id: cust-receipt-id, name: id, basicType: true, type: string}
+  - {id: cust-version, name: version, basicType: true, type: integer}
+  - {id: cust-status, name: status, basicType: true, type: string}
+aggregates:
+- id: order
+  name: Order
+  modelId: command
+  dataAccess: STORED_PROCEDURE
+  idType: STRING
+  optimisticLockingEnabled: true
+  valueObjectIds: [address]
+  invariants:
+  - id: order-checks
+    name: OrderChecks
+    conditions:
+    - {id: positive, expression: "quantity > 0"}
+    - {id: line-total, custom: true, description: Require positive line quantities whose sum equals quantity}
+- {id: customer, name: Customer, modelId: cust-command, dataAccess: STORED_PROCEDURE, idType: STRING, optimisticLockingEnabled: true}
+domainEvents:
+- {id: saved, name: OrderSaved, modelId: command, schemaVersion: "1", replayable: true}
+- {id: requested, name: ReservationRequested, modelId: command, schemaVersion: "1", replayable: true}
+- {id: completed, name: OrderCompleted, modelId: command, schemaVersion: "1", replayable: true}
+- {id: compensated, name: OrderCompensated, modelId: command, schemaVersion: "1", replayable: true}
+- {id: cust-saved, name: CustomerSaved, modelId: cust-command, schemaVersion: "1", replayable: true}
+- {id: cust-requested, name: RegistrationRequested, modelId: cust-command, schemaVersion: "1", replayable: true}
+- {id: cust-completed, name: CustomerCompleted, modelId: cust-command, schemaVersion: "1", replayable: true}
+- {id: cust-compensated, name: CustomerCompensated, modelId: cust-command, schemaVersion: "1", replayable: true}
+readModels:
+- {id: summary, name: OrderSummary, boundedContextId: sales, modelId: command, storageType: Relational, consistency: Eventual}
+- {id: cust-summary, name: CustomerSummary, boundedContextId: cust-sales, modelId: cust-command, storageType: Relational, consistency: Eventual}
+projections:
+- id: by-id
+  name: OrdersById
+  readModelId: summary
+  rebuildStrategy: REPLAY
+  handlers:
+  - {id: show, name: Show, domainEventId: saved, type: Upsert}
+  - {id: restore, name: Restore, domainEventId: compensated, type: Upsert}
+- id: cust-by-id
+  name: CustomersById
+  readModelId: cust-summary
+  rebuildStrategy: REPLAY
+  handlers:
+  - {id: cust-show, name: Show, domainEventId: cust-saved, type: Upsert}
+  - {id: cust-restore, name: Restore, domainEventId: cust-compensated, type: Upsert}
+sagas:
+- id: reservation
+  name: Reservation
+  persistenceEnabled: true
+  triggeringEventIds: [saved]
+  steps:
+  - {id: reserve, name: Reserve, type: PublishDomainEvent, domainEventId: requested, compensatingStepId: revert}
+  - {id: confirm, name: Confirm, type: PublishDomainEvent, domainEventId: completed}
+  - {id: revert, name: Revert, type: PublishDomainEvent, domainEventId: compensated}
+- id: cust-reservation
+  name: Registration
+  persistenceEnabled: true
+  triggeringEventIds: [cust-saved]
+  steps:
+  - {id: cust-reserve, name: Reserve, type: PublishDomainEvent, domainEventId: cust-requested, compensatingStepId: cust-revert}
+  - {id: cust-confirm, name: Confirm, type: PublishDomainEvent, domainEventId: cust-completed}
+  - {id: cust-revert, name: Revert, type: PublishDomainEvent, domainEventId: cust-compensated}
+useCases:
+- id: place
+  name: PlaceOrder
+  exposedAsRest: true
+  idempotencyEnabled: true
+  idempotencyKeyField: commandId
+  publicAccess: true
+  restPath: /orders
+  inputModelId: command
+  outputModelId: receipt
+  steps:
+  - {id: write, name: Save, type: SaveAggregate, aggregateId: order}
+  - {id: announce, name: Announce, type: PublishDomainEvent, domainEventId: saved}
+- id: cust-place
+  name: RegisterCustomer
+  exposedAsRest: true
+  idempotencyEnabled: true
+  idempotencyKeyField: commandId
+  publicAccess: true
+  restPath: /customers
+  inputModelId: cust-command
+  outputModelId: cust-receipt
+  steps:
+  - {id: cust-write, name: Save, type: SaveAggregate, aggregateId: customer}
+  - {id: cust-announce, name: Announce, type: PublishDomainEvent, domainEventId: cust-saved}
+entities:
+- {id: line, name: OrderLine, modelId: line-model, parentAggregateId: order, isCollection: true}
+valueObjects:
+- {id: address, name: ShippingAddress, modelId: address-model, type: RECORD}
