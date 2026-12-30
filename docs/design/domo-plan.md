@@ -143,7 +143,8 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   sistemas externos. Ya estaba: `modux:import-database` (#215). Al probarlo con un PostgreSQL de verdad se añadieron
   los comentarios de las columnas y los nombres que son palabras de Java.
 - [ ] 13b. ◆ **Análisis de código heredado**: Java primero, determinista, proyectado al modelo.
-  Nota de diseño aprobada: [legacy-code.md](legacy-code.md).
+  Nota de diseño aprobada: [legacy-code.md](legacy-code.md). **Hecho el paso 1** (`modux:read-code`: módulos, tablas y ciclos),
+  probado con un sistema de código abierto; falta probarlo con uno propio antes del paso 2.
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
 

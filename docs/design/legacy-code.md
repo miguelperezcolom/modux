@@ -1,7 +1,7 @@
 # Leer el código de un sistema que ya existe
 
 > **Estado: aprobada el 2026-12-29**, como documento y no como elementos del modelo. Pieza 13b de [domo-plan.md](domo-plan.md).
-> No hay nada programado.
+> **El paso 1 está hecho** (`modux:read-code`); ver «Lo que ha dicho la prueba».
 
 ## Qué debe poder hacerse
 
@@ -82,7 +82,29 @@ HTML para mirar, y lo que aquí importa es cruzar los módulos con las tablas ya
 2. **Entradas y el orden propuesto.**
 3. **Los XML** de Hibernate, MyBatis y Spring, si el sistema de la prueba los usa.
 
+## Lo que ha dicho la prueba
+
+Con **Apache Fineract 1.0.0** (2017), un sistema bancario de código abierto en un `.war` de 2.406 clases propias:
+
+| Qué | Resultado |
+|---|---|
+| Tiempo | 2 segundos |
+| Tablas | 185. Las 173 que tienen clase coinciden con el código fuente |
+| Escritas por varios módulos | 6, entre ellas `m_loan`, que leen 17 módulos |
+| Quién usa a quién, contrastado con el fuente (dos niveles de paquetes) | Todas las diferencias explicadas: `import` sin usar (12), constantes que copia el compilador (10) y una clase que no va en el `.war` |
+| Ciclos | Uno solo con 8 de los 11 módulos. Hay 105 cruces que cortar; 8 son de una sola línea |
+
+Lo que enseñó, y ya está recogido:
+
+- **Un `.war` puede llevar el servidor dentro de sus propias clases** (Tomcat, en este). No se adivina: se dice qué paquete se
+  ha usado y qué otros había.
+- **Los `.sql` que lleva el sistema dicen qué tablas existen**, sin conectarse a ninguna base de datos. No estaba en la
+  propuesta y se ha añadido.
+- **Las clases mal colocadas** son lo que más une: por eso se listan las clases que más aparecen en los cortes.
+
+**Sigue sin saberse si ayuda a elegir**: nadie que conozca Fineract lo ha mirado. Eso solo lo dice un sistema propio.
+
 ## Lo que falta por decidir
 
-**¿Con qué sistema Java antiguo se prueba?** Hace falta una copia de su `.war` o sus `.jar`, que se lee en local y no sale
+**¿Con qué sistema Java antiguo propio se prueba?** Hace falta una copia de su `.war` o sus `.jar`, que se lee en local y no sale
 de la máquina.

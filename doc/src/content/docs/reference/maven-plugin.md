@@ -523,6 +523,25 @@ Reads the tables of a database that already exists, only their structure, and up
 
 See [Importing Existing Specs](/manual/importers/#import-database-a-system-that-already-exists-from-its-tables) for the full guide.
 
+## Goal: `read-code`
+
+**Default phase:** none (run explicitly). *Since 0.8.8.*
+
+Reads the compiled code of a Java system that already exists and writes `docs/legacy/{system}.md`, and the same in `.json`: its modules and who uses whom, which module writes and reads each table, the cycles and what to cut. The code is read, never run, and it changes neither it nor the model.
+
+### Parameters
+
+| Parameter | Property | Default | Required | Description |
+|---|---|---|---|---|
+| `system` | `modux.system` | — | **Yes** | The name of the system: the one its tables were imported with |
+| `code` | `modux.code` | — | **Yes** | A `.jar`, a `.war`, an `.ear`, or a folder with them or with classes |
+| `basePackage` | `modux.package` | the one its classes share | No | The package of the system. Without it, the libraries in its `lib` are left out |
+| `depth` | `modux.depth` | `1` | No | How many packages below that one make a module |
+| `output` | `modux.legacy.output` | `docs/legacy` | No | The folder of the document |
+| `modelPath` | `modux.modelPath` | the repository's model directory | No | Where the imported tables are. There may be no model |
+
+See [Which part first](/manual/taking-over/#which-part-first) for what it tells and what it does not see.
+
 ## Running from the command line
 
 ```bash

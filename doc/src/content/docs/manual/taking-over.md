@@ -10,6 +10,36 @@ pace, in three moments:
 2. **It is turned.** From that moment it is kept here, and what still changes there is ignored.
 3. **The old part is switched off**, when nobody uses it any more. Until then there is a way back.
 
+## Which part first
+
+Before the first part, two questions: which one, and what breaks when it leaves. The compiled code answers a good deal
+of them, even when nobody can build it any more:
+
+```bash
+mvn modux:read-code -Dmodux.system="Old ERP" -Dmodux.code=/copy/erp.war -Dmodux.package=com.acme.erp
+```
+
+It writes `docs/legacy/old-erp.md`, for people, and `old-erp.json`, for tools:
+
+| Section | What it tells |
+|---|---|
+| **Modules** | The packages, with their size, who uses whom and in how many places. `-Dmodux.depth=2` makes the modules smaller |
+| **Tables** | Which module writes and which reads each table, and **those that several write**: whoever takes one has to give the others another way to change it |
+| **Cycles** | The modules that need each other, the lines of code to cut so that they do not, and the classes that hold them together: often one that is only in the wrong place |
+| **What is not seen** | Where there is reflection, Spring files, SQL with the table put in while running, or stored procedures: somebody has to look there |
+
+Look for a module that few use, whose tables nobody else writes, and that is in no cycle or needs few cuts to leave it.
+
+- **The names of the tables are checked** against the ones imported with
+  [`modux:import-database`](/manual/importers/#import-database-a-system-that-already-exists-from-its-tables) under the same
+  system, and those the `.sql` files of the system create. With neither, a word of a query may pass for a table, and it says so.
+- **It says what the code does, not whether it is right**, nor whether anybody still uses it. An old mistake is not a
+  business rule: what the new part has to do is asked to the business.
+- **A table that a class maps** (JPA) is also touched by whoever uses that class: that is in *Modules*. The tables that
+  only an XML file maps are not read yet.
+- A constant of another module does not appear: the compiler copies its value.
+- It is the same document for the same code: keep it in Git and see what changes.
+
 ## In the model
 
 The tables of the old system come from its database, with
