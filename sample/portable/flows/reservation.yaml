@@ -1,0 +1,20 @@
+id: reserve-order
+name: ReserveOrder
+triggerEvent: ReservationRequested
+steps:
+  - {id: begin, name: Start, type: START}
+  - id: hold
+    name: Hold inventory
+    type: ACTION
+    dependsOnStepIds: [begin]
+    compensationUseCaseId: release
+  - id: invoice
+    name: Issue invoice
+    type: ACTION
+    dependsOnStepIds: [hold]
+    compensationUseCaseId: void
+  - id: approval
+    name: Await payment decision
+    type: ACTION
+    dependsOnStepIds: [invoice]
+  - {id: done, name: Complete, type: END, dependsOnStepIds: [approval]}
