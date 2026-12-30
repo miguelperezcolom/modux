@@ -99,10 +99,20 @@ BEGIN
     ) THEN
         RAISE EXCEPTION 'Portable contract does not match the deployed service' USING ERRCODE = '22023';
     END IF;
-    IF jsonb_typeof(body -> 'id') IS DISTINCT FROM 'string'
-       OR jsonb_typeof(body -> 'commandId') IS DISTINCT FROM 'string'
-       OR jsonb_typeof(body -> 'expectedVersion') IS DISTINCT FROM 'number'
-       OR object_id !~ '[^[:space:]]' OR request_id !~ '[^[:space:]]'
+    IF jsonb_typeof(body) IS DISTINCT FROM 'object'
+       OR body - ARRAY[<#list ops[0].inputs as field>'${field.name}'<#sep>, </#list>]::text[] <> '{}'::jsonb
+<#list ops[0].inputs as field>
+<#if field.type == "integer">
+       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'number'
+       OR (body ->> '${field.name}') !~ '^-?(0|[1-9][0-9]{0,9})$'
+       OR (body -> '${field.name}') NOT BETWEEN '-2147483648'::jsonb AND '2147483647'::jsonb
+<#elseif field.type == "bool">
+       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'boolean'
+<#else>
+       OR jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'string'
+       OR (body ->> '${field.name}') !~ '[^[:space:]]'
+</#if>
+</#list>
        OR length(object_id) > 256 OR length(request_id) > 256
        OR (body ->> 'expectedVersion') !~ '^(0|[1-9][0-9]{0,9})$'
        -- Leave room for both the accepted version and a possible compensation.
@@ -210,6 +220,28 @@ BEGIN
     FOR message_id IN SELECT event_id FROM outbox ORDER BY event_id LOOP
         PERFORM project(message_id);
         receipts := receipts + 1;
+    END LOOP;
+    RETURN receipts;
+END
+$body$;
+
+-- An identity is not a commit offset. Always pick unseen rows, including late commits.
+CREATE OR REPLACE FUNCTION ${durable.namespace}.project_batch(batch_size integer) RETURNS integer
+LANGUAGE plpgsql SET search_path = pg_catalog, ${durable.namespace}, pg_temp AS $body$
+DECLARE
+    message_id bigint;
+    receipts integer := 0;
+BEGIN
+    IF batch_size IS NULL OR batch_size NOT BETWEEN 1 AND 1000 THEN
+        RAISE EXCEPTION 'Choose a batch size between 1 and 1000' USING ERRCODE = '22023';
+    END IF;
+    PERFORM pg_advisory_xact_lock_shared(hashtext('${durable.namespace}.projection'), 0);
+    FOR message_id IN
+        SELECT e.event_id FROM outbox e
+        WHERE NOT EXISTS (SELECT FROM inbox i WHERE i.event_id = e.event_id)
+        ORDER BY e.event_id LIMIT batch_size FOR UPDATE OF e SKIP LOCKED
+    LOOP
+        IF project(message_id) THEN receipts := receipts + 1; END IF;
     END LOOP;
     RETURN receipts;
 END

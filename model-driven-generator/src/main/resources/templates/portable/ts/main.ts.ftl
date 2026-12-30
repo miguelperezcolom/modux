@@ -26,7 +26,7 @@ app.setErrorHandler((error, _request, reply) => {
 });
 const types = {
   // Ajv uses Unicode mode. ECMAScript whitespace omits NEXT LINE and includes the byte order mark.
-  string: { type: "string", pattern: /\P{White_Space}/u.source },
+  string: { type: "string", pattern: /\P{White_Space}/u.source<#if durable??>, not: { pattern: "\\u0000" }</#if> },
   integer: { type: "integer", minimum: -2147483648, maximum: 2147483647 },
   bool: { type: "boolean" },
 } as const;

@@ -1,5 +1,8 @@
 # One HTTP contract on six runtimes
 
+For a generated aggregate, transactional events, projection and compensating saga, see [the durable model](durable/model-driven-store.yaml) and [the PostgreSQL walkthrough](../../doc/src/content/docs/manual/portable-runtime-parity.md#generated-postgresql-commands). Run `sample/portable/durable/verify.sh` from the repository root after installing both Maven artifacts.
+
+
 Install the generator and plugin from this checkout with JDK 21 and Maven. Use the same Maven repository for all commands. From the repository root run
 
 ```sh

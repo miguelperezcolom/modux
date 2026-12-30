@@ -1,0 +1,80 @@
+projects:
+- {id: checkout, name: Checkout, outputPath: generated, packageName: com.example.checkout, serviceIds: [orders], tenancyStrategy: NONE}
+services:
+- id: orders
+  name: Orders
+  port: 18102
+  targetProfile: java-quarkus
+  moduleIds: [ordering]
+  database: postgresql
+  outboxEnabled: true
+modules:
+- {id: ordering, name: Ordering, boundedContextId: sales, main: true}
+boundedContexts:
+- id: sales
+  name: Sales
+  useCaseIds: [place]
+  aggregateIds: [order]
+  domainEventIds: [saved, requested, completed, compensated]
+  readModelIds: [summary]
+  projectionIds: [by-id]
+  sagaIds: [reservation]
+models:
+- id: command
+  name: OrderCommand
+  fields:
+  - {id: order-id, name: id, basicType: true, type: string, validations: [{id: required-id, type: NotBlank}]}
+  - {id: key, name: commandId, basicType: true, type: string, validations: [{id: required-key, type: NotBlank}]}
+  - {id: expected, name: expectedVersion, basicType: true, type: integer, validations: [{id: required-version, type: NotNull}]}
+  - {id: quantity, name: quantity, basicType: true, type: integer, validations: [{id: required-quantity, type: NotNull}]}
+  - {id: label, name: label, basicType: true, type: string, validations: [{id: required-label, type: NotBlank}]}
+- id: receipt
+  name: Receipt
+  fields:
+  - {id: receipt-id, name: id, basicType: true, type: string}
+  - {id: version, name: version, basicType: true, type: integer}
+  - {id: status, name: status, basicType: true, type: string}
+aggregates:
+- {id: order, name: Order, modelId: command, dataAccess: STORED_PROCEDURE, idType: STRING, optimisticLockingEnabled: true}
+domainEvents:
+- {id: saved, name: OrderSaved, modelId: command, schemaVersion: "1", replayable: true}
+- {id: requested, name: ReservationRequested, modelId: command, schemaVersion: "1", replayable: true}
+- {id: completed, name: OrderCompleted, modelId: command, schemaVersion: "1", replayable: true}
+- {id: compensated, name: OrderCompensated, modelId: command, schemaVersion: "1", replayable: true}
+readModels:
+- {id: summary, name: OrderSummary, boundedContextId: sales, modelId: command, storageType: Relational, consistency: Eventual}
+projections:
+- id: by-id
+  name: OrdersById
+  readModelId: summary
+  rebuildStrategy: REPLAY
+  handlers:
+  - {id: show, name: Show, domainEventId: saved, type: Upsert}
+  - {id: restore, name: Restore, domainEventId: compensated, type: Upsert}
+sagas:
+- id: reservation
+  name: Reservation
+  persistenceEnabled: true
+  triggeringEventIds: [saved]
+  steps:
+  - {id: reserve, name: Reserve, type: PublishDomainEvent, domainEventId: requested, compensatingStepId: revert}
+  - {id: confirm, name: Confirm, type: PublishDomainEvent, domainEventId: completed}
+  - {id: revert, name: Revert, type: PublishDomainEvent, domainEventId: compensated}
+useCases:
+- id: place
+  name: PlaceOrder
+  exposedAsRest: true
+  idempotencyEnabled: true
+  idempotencyKeyField: commandId
+  publicAccess: true
+  restPath: /orders
+  inputModelId: command
+  outputModelId: receipt
+  steps:
+  - {id: write, name: Save, type: SaveAggregate, aggregateId: order}
+  - {id: announce, name: Announce, type: PublishDomainEvent, domainEventId: saved}
+  scenarios:
+  - id: first
+    name: Open a reservation
+    when: {id: one, commandId: attempt1, expectedVersion: "0", quantity: "2", label: Coffee}
+    result: {id: one, version: "1", status: accepted}

@@ -127,7 +127,7 @@ public class App {
 <#list operation.inputs as field>
 <#assign value = 'json.path("' + jstr(field.name) + '")'>
 <#if field.type == "string">
-                || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()
+                || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()<#if operation.durable??> || ${value}.textValue().indexOf(0) >= 0</#if>
 <#elseif field.type == "integer">
                 || !${value}.isIntegralNumber() || !${value}.canConvertToInt()
 <#else>

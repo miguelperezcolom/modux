@@ -44,7 +44,7 @@ async fn post_${operation.name}(
         .map_err(|_| StatusCode::BAD_REQUEST)?;
 <#list operation.inputs as field>
 <#if field.type == "string" && field.required>
-    if request.field_${field.name}.trim().is_empty() {
+    if request.field_${field.name}.trim().is_empty()<#if operation.durable??> || request.field_${field.name}.as_bytes().contains(&0)</#if> {
         return Err(StatusCode::BAD_REQUEST);
     }
 </#if>

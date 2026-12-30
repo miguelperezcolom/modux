@@ -62,6 +62,8 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
     permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
 </#if>
 <#if op.durable??>
+    if any(isinstance(value, str) and chr(0) in value for value in request.values()):
+        raise HTTPException(status_code=400, detail="Invalid request")
     try:
         if os.environ["PGHOST"] != "127.0.0.1" or not all(
             os.environ[name].strip() for name in ("PGDATABASE", "PGUSER", "PGPASSWORD")
@@ -72,7 +74,7 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
             raise ValueError()
         with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=port,
                              dbname=os.environ["PGDATABASE"], user=os.environ["PGUSER"],
-                             password=os.environ["PGPASSWORD"], connect_timeout=5,
+                             password=os.environ["PGPASSWORD"], connect_timeout=5, autocommit=True,
                              options="-c statement_timeout=10000") as connection:
             row = connection.execute("SELECT ${durable.namespace}.submit(CAST(%s AS jsonb), '${durable.contract}')", (Jsonb(request),)).fetchone()
             if row is None:

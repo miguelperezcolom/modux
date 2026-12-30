@@ -19,7 +19,7 @@ Set `targetProfile` on a [service](/manual/services/#generation-target). Its
 `moduleIds` share that choice. To put two modules on different runtimes, deploy
 them in separate services. An omitted profile selects `java-spring-boot`.
 
-| Profile | Generated HTTP application | Public POST | Scoped Modux Access | Order retry sample |
+| Profile | Generated HTTP application | Public POST | Scoped Modux Access | Handwritten retry sample |
 | --- | --- | --- | --- | --- |
 | `java-quarkus` | Java with Quarkus | Yes | Unsupported | Untested |
 | `java-micronaut` | Java with Micronaut | Yes | Unsupported | Untested |
@@ -29,9 +29,127 @@ them in separate services. An omitted profile selects `java-spring-boot`.
 | `typescript-fastify` | TypeScript with Fastify | Yes | Yes | Handwritten hook |
 
 Choose a portable profile for a standalone HTTP service with simple request and
-response models. Keep services that need generated aggregates, database migrations,
+response models or the [generated PostgreSQL command](#generated-postgresql-commands) below.
+For other designs keep services that need generated aggregates, database migrations,
 outbox infrastructure, messaging, projections, workflows or UI shells on a backend
 that supports those capabilities. The examples below use YAML files and the Maven plugin.
+
+## Generated PostgreSQL commands
+
+Use a checkout containing the [durable example](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/durable).
+The 0.8.7 release predates this feature. All six experimental profiles generate a native
+HTTP adapter, the same OpenAPI contract and the same PostgreSQL 17 functions. The adapter
+calls one function in a transaction. Changing the runtime leaves the data in place.
+This is a public, single-tenant exercise for synthetic data on loopback. Keep protected
+operations on a backend that supports their policies.
+
+### Model the consistency boundary
+
+Start with the invariant that an order may have **one pending reservation**. Its
+aggregate owns the current version and pending command. A command ID identifies a
+single attempt even if its HTTP response is lost. A separate read model can lag.
+The durable saga records the decision still needed from a participant.
+
+1. In a single project choose tenancy `NONE` and JSON events. Choose a portable
+   service profile, PostgreSQL and outbox enabled. Use one module with one public
+   REST POST. Keep the operation free of classified data, UI and authorization rules.
+2. Use a string aggregate ID, optimistic locking and `STORED_PROCEDURE`. Share a flat
+   model between the aggregate, command input, events and read model. Require
+   `id` and `commandId` as nonblank strings of at most 256 characters and
+   `expectedVersion` as an integer from 0 to 2147483645. The upper bound leaves
+   room for the write and a compensation. Add required business fields such as
+   quantity and label. Set idempotency on `commandId`. Return exactly
+   `id` (string), `version` (integer) and `status` (string).
+3. Add `SaveAggregate` then `PublishDomainEvent`. Name four replayable events
+   with distinct PascalCase names and a common positive schema version. In this
+   example they mean saved, reservation requested, completed and compensated.
+4. Trigger a persistent Saga on saved. Give it three publish steps in request,
+   completion and compensation order. Link the request to its compensating step.
+   Use an eventual relational read model with a REPLAY projection and two Upsert
+   handlers for saved and compensated. Check reports `portable-durable` for this plan.
+   The public access and legacy Saga warnings are intentional. The portable protocol
+   implements one decision with a local undo. Use Workflow and EventConductor on a
+   compatible backend for multi-participant orchestration, timers and retries.
+
+### Run and inspect the transaction
+
+After installing both Maven artifacts from the same revision, copy
+`sample/portable/pom.xml` and `sample/portable/durable/model-driven-store.yaml`
+to an empty directory. From that directory run `mvn modux:validate modux:generate`.
+Use a fresh local PostgreSQL 17 database with READ COMMITTED. Set `PGHOST=127.0.0.1`,
+`PGPORT`, `PGUSER`, `PGDATABASE` and `PGPASSWORD` in your environment. Keep
+credentials out of the model. Install as the schema owner using one transaction.
+
+```sh
+psql -X -1 -v ON_ERROR_STOP=1 -f generated/orders/durable.sql
+```
+
+Start the service from `generated/orders` using the command in `generated/README.md`.
+In a second terminal send a command.
+
+```sh
+curl -sS http://127.0.0.1:18102/v1/orders -H 'Content-Type: application/json' \
+  -d '{"id":"one","commandId":"attempt1","expectedVersion":0,"quantity":2,"label":"Coffee"}'
+```
+
+| HTTP | Receipt or error | What to do |
+| --- | --- | --- |
+| 200 | `accepted`, version 1 | The aggregate, pending saga and first two events committed. Wait for the participant. |
+| 200 | `pending` | Another command is in flight for this order. Check its outcome first. |
+| 200 | `conflict` | Check the version and whether a command ID was reused for a different payload. |
+| 200 | `invalid` | Correct a rejected value such as a negative expected version. |
+| 400 | Invalid HTTP input | Correct the request shape or field types. PostgreSQL text cannot contain U+0000. |
+| 500 or lost response | Unknown outcome | Retry the identical body with the **same command ID**. |
+
+An accepted retry returns the original receipt even after resolution. Query
+`sagas` for the business outcome. A new command requires a new key and the current
+version. Keep the outbox history and command records for deduplication and recovery.
+
+### Drive the projection and participant
+
+Run the following in psql with the same database. Use one trusted projection worker to avoid
+lock-order conflicts between overlapping batches. Have it call
+`project_batch` repeatedly in separate short transactions. Each call handles
+a batch of up to 1000 unseen events. The search for unseen rows grows with
+history. Measure it on representative data before planning higher volumes. Poll again even after an empty batch because event IDs
+can commit out of order. An inbox deduplicates deliveries, and aggregate versions
+prevent old snapshots from overwriting newer ones.
+
+```sql
+SELECT mx_orders.project_batch(100);
+SELECT * FROM mx_orders.projection_live;
+SELECT command_id, status FROM mx_orders.sagas WHERE status = 'pending';
+-- Simulate an explicit reservation refusal.
+SELECT mx_orders.resolve('attempt1', false);
+SELECT mx_orders.project_batch(100);
+SELECT * FROM mx_orders.projection_live;
+SELECT version, payload FROM mx_orders.aggregates WHERE id = 'one';
+SELECT mx_orders.rebuild();
+```
+
+The first query of the live view shows the pending order. Compensation restores
+the previous snapshot at a new version. A refused creation leaves a tombstone at
+version 2 so that a stale create cannot resurrect it. Repeat with a fresh command
+ID, expected version 2 and a successful decision (`true`). The first terminal
+decision wins. A timeout alone cannot establish that the participant rejected a
+request. Reconcile any unknown outcome with that participant using the command ID.
+External delivery and remote side effects remain the participant's responsibility.
+
+`rebuild()` temporarily serializes projection delivery and replays the outbox.
+Drain new events after it returns. Reapplying the same script preserves history.
+The fingerprint in `x-modux-durable` binds the generated adapter to the stored
+protocol. Plan a reviewed data migration if the payload or event vocabulary
+changes. A different service slug selects another schema. No automatic history
+migration, broker, background dispatcher, failover or production credentials are provisioned.
+
+### Verify runtime changes
+
+From the repository root run `sample/portable/durable/verify.sh` with Docker,
+JDK 21, Maven, Python 3.12 with venv, Node 22+ with npm, .NET 10 and Rust stable.
+The test builds every service, compares SQL and OpenAPI, forces failures before
+and after commit, retries across restarted runtimes, races commands, compensates
+changes and rebuilds the projection after interrupted and out-of-order delivery.
+To focus on two profiles, pass `python-fastapi typescript-fastify` as arguments.
 
 ## Run portable checks from Evolve
 
@@ -131,6 +249,18 @@ arguments, proxy variables or credentials from the launching shell. Configure
 mirrors in the tool's own settings. For offline Maven runs, prepare dependencies in advance. For Python, point
 `PIP_FIND_LINKS` at an absolute local wheel directory.
 
+For the generated PostgreSQL command, COORDINATED and CRITICAL require Docker
+on `unix:///var/run/docker.sock` and a locally cached `postgres:17` image. Prepare
+it with `docker pull postgres:17` before going offline. Evolve checks that the
+manifest and OpenAPI agree, stages `durable.sql` and installs it in one transaction
+on a disposable database per service. Scenarios in the same service share state
+in model order. Use distinct command IDs for distinct writes. The verifier
+uses new credentials and a temporary loopback port. Remote Docker contexts and
+the application's database settings are ignored. Run
+`sample/portable/durable/evolve.sh` to exercise CRITICAL on all six runtimes
+with synthetic baselines in temporary directories. The independent `verify.sh`
+suite checks the actual events, recovery and replay.
+
 Evolve stages generated build files, the active custom tree and supported lock
 files. Keep helpers in that tree. It runs build tools and developer code under
 your account. A temporary directory is not a sandbox. Use a disposable environment
@@ -146,6 +276,7 @@ describes the generated HTTP layer and the limits on persistence, migrations and
 outbox delivery. Each operation reports its route and whether it is public or
 uses generated scoped authorization.
 
+- `portable-durable` identifies the generated PostgreSQL protocol.
 - `portable-mapping` identifies generated model mappings.
 - `portable-hook` points to the developer-owned file. A fresh hook produces HTTP
   501. Check reads the model only, so the notice remains after you implement the
@@ -195,7 +326,7 @@ implement the greeting. Implement and test the hook before deploying that operat
 ## Operation contract
 
 A portable operation exposes a versioned REST POST on a literal path. Give it a
-unique PascalCase name and one step. Choose `ApplyModelMapping` to bind each
+unique PascalCase name. For stateless operations use one step. Choose `ApplyModelMapping` to bind each
 output to a matching input type, optionally wrapping a single string placeholder
 in a template such as `Item: {label}!`. Choose `Custom` for handwritten logic.
 
