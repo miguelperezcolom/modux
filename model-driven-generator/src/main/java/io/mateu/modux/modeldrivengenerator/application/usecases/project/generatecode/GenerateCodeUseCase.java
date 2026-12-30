@@ -708,14 +708,17 @@ public class GenerateCodeUseCase {
         }
         backend.files().forEach((template, file) -> createFile(base, templateData, templates + template + ".ftl", file));
         for (var operation : plan.operations()) {
-            if (!Boolean.TRUE.equals(operation.get("custom"))) continue;
+            boolean rule = Boolean.TRUE.equals(operation.get("rule"));
+            if (!rule && !Boolean.TRUE.equals(operation.get("custom"))) continue;
             var name = (String) operation.get("name");
-            var hook = contained(new File(base, backend.hook(plan.slug(), plan.profile(), name))).toPath();
-            var stub = ".modux/scaffolds/" + name + ".txt";
+            var path = rule ? backend.ruleHook(plan.slug(), plan.profile(), name)
+                    : backend.hook(plan.slug(), plan.profile(), name);
+            var hook = contained(new File(base, path)).toPath();
+            var stub = ".modux/scaffolds/" + name + (rule ? ".rules.txt" : ".txt");
             var context = new HashMap<>(data);
             context.put("op", operation);
-            createFile(base, context, templates + "hook." + backend.extension() + ".ftl", stub);
-            // The identical, tracked scaffold is also the eligibility check for AI proposals.
+            createFile(base, context, templates + (rule ? "rule." : "hook.") + backend.extension() + ".ftl", stub);
+            // Only ordinary Custom hooks use the tracked scaffold for AI proposal eligibility.
             if (!Files.exists(hook)) {
                 Files.createDirectories(hook.getParent());
                 Files.copy(Path.of(base, stub), hook);
