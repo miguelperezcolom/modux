@@ -62,12 +62,16 @@ def run(root):
                         db.execute(sql)
                     scope = "tenant:" + name
                     body = dict(command("order" + str(i), "attempt" + str(i)), tenant=scope, label=name)
+                    wrong = dict(body, tenant="tenant:" + other)
+                    rejected = one(db, "SELECT mx_orders.submit(%s::jsonb, %s)", json.dumps(wrong),
+                                   op["x-modux-durable"]["contract"])
+                    expect(rejected["status"], "invalid")
                     with serve(*app, dict(pg, **auth, PGDATABASE=name)) as url:
                         post(url, body, None, 401)
                         post(url, body, issue(None, "*"), 403)
                         post(url, body, issue(other, "*"), 403)
                         post(url, body, issue(name, "tenant:" + other), 403)
-                        post(url, dict(body, tenant="tenant:" + other), issue(name, "*"), 403)
+                        post(url, wrong, issue(name, "*"), 403)
                         expect(one(db, "SELECT count(*) FROM mx_orders.outbox WHERE command_id=%s", body["commandId"]), 0)
                         post(url, body, issue(name, scope), 200)
                         post(url, body, issue(name, "*"), 200)
