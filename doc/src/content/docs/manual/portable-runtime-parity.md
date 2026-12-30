@@ -18,7 +18,10 @@ The evidence below comes from a combined local run.
 Run `python3 sample/portable/verify.py` from the repository root after installing
 both candidate Maven artifacts. The suite generates the same sample on
 `java-spring-boot`, builds its app, messages module and custom module, then
-starts it on loopback with an ephemeral port. The `local` profile uses H2 and
+starts it on loopback with an ephemeral port. **Both comparisons activate
+`local,modux-strict-json`.** The default Spring configuration can accept extra
+properties or convert a numeric string like `"1"` to an integer.
+The `local` profile uses H2 and
 disables external consumers. The optional `modux-strict-json` profile rejects
 unknown JSON properties and scalar conversions such as a numeric string for
 an integer. Enable it with `--spring.profiles.active=modux-strict-json` on a
@@ -507,7 +510,7 @@ sample/portable/orders/verify.sh
 
 | Local verification | Observed result and scope |
 | --- | --- |
-| Public HTTP and OpenAPI | 206 checks per portable runtime across two builds, including 38 against generated Spring Boot. The same two sample operations run on six backends. |
+| Public HTTP and OpenAPI | 206 checks per portable runtime across two builds, including 38 against Spring Boot with `local,modux-strict-json`. The same two sample operations run on six backends. |
 | Custom output contract | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
 | Order recovery | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
 | Modux Access | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |

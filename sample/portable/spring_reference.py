@@ -1,4 +1,4 @@
-"""Compare the default generated Spring Boot service with the portable profiles over HTTP."""
+"""Compare generated Spring Boot with local,modux-strict-json with the portable profiles over HTTP."""
 from contextlib import contextmanager
 import json
 from pathlib import Path
