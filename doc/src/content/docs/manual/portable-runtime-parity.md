@@ -13,6 +13,28 @@ These profiles are experimental and can change between releases. They need modux
 The evidence below comes from a combined local run.
 :::
 
+## Compare against generated Spring Boot
+
+Run `python3 sample/portable/verify.py` from the repository root after installing
+both candidate Maven artifacts. The suite generates the same sample on
+`java-spring-boot`, builds its app, messages module and custom module, then
+starts it on loopback with an ephemeral port. The `local` profile uses H2 and
+disables external consumers. The optional `modux-strict-json` profile rejects
+unknown JSON properties and scalar conversions such as a numeric string for
+an integer. Enable it with `--spring.profiles.active=modux-strict-json` on a
+generated service that already has compatible clients. Combine it with
+`local` only for local testing. This is a service-wide Jackson configuration.
+Check every API and any other consumers of that mapper before switching it on.
+
+The runner checks the Spring responses against independent expectations and
+then replays the same requests against the portable backends. It changes the
+model mapping and supplies a developer-owned greeting implementation before
+regenerating. The 38 reference cases compare HTTP status and successful JSON
+bodies across both builds, including required fields, integer bounds, false,
+zero, Unicode and malformed values. Error documents, pending hooks, all Unicode
+blank classifications and deployment infrastructure are outside this comparison.
+The separate PostgreSQL tests compare the six experimental runtimes with each other.
+
 ## Choose a service profile
 
 Set `targetProfile` on a [service](/manual/services/#generation-target). Its
@@ -485,7 +507,7 @@ sample/portable/orders/verify.sh
 
 | Local verification | Observed result and scope |
 | --- | --- |
-| Public HTTP and OpenAPI | 168 checks per runtime across two builds, 1,008 in total. The same two sample operations run on six backends. |
+| Public HTTP and OpenAPI | 206 checks per portable runtime across two builds, including 38 against generated Spring Boot. The same two sample operations run on six backends. |
 | Custom output contract | 47 cases across six runtimes, including pending, valid and defective hooks. The case counts vary because static types exclude some malformed results. |
 | Order recovery | FastAPI and Fastify passed the rollback, retry, restart and consumer replay checks on PostgreSQL 17. |
 | Modux Access | 18 decisions per server, 36 in total. Both services used the same fixtures, including signed tokens and a missing-token case. |
