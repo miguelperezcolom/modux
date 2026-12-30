@@ -81,6 +81,17 @@ public final class ModelFiles {
     }
 
     /**
+     * Forget what the VFS remembers of a file, or of the whole model with an empty path, so the next
+     * read says what is on disk now. The IDE hears of an outside change a moment late, and a save in
+     * that moment would write over it.
+     */
+    public void refresh(String path) {
+        var file = resolve(path);
+        if (file == null) file = resolve(path.substring(0, Math.max(0, path.lastIndexOf('/'))));
+        if (file != null) VfsUtil.markDirtyAndRefresh(false, true, true, file);
+    }
+
+    /**
      * Write a batch as one undoable step. Directories are created on demand, which is how a
      * brand-new element type gets its bucket.
      */

@@ -46,7 +46,7 @@ La última columna es un prototipo que junta por id y no por línea.
 - **La última fila no la ve ningún merge.** `modux:validate` sí la detecta (8 referencias rotas en la prueba). Por eso
   hay que validar después de juntar, aunque Git no haya protestado.
 
-**En el editor pasa algo peor.** Si el modelo cambia en el disco (un `git pull`, un agente, otra ventana) con cambios sin
+**En el editor pasaba algo peor** (arreglado en el paso 1)**.** Si el modelo cambia en el disco (un `git pull`, un agente, otra ventana) con cambios sin
 guardar, pregunta si se conserva lo tuyo o se descarta. Y conservar lo tuyo, avisa él mismo, puede pisar lo de fuera si es el mismo
 fichero. No hace falta otra persona: basta con dibujar mientras un agente trabaja en el modelo.
 
@@ -108,11 +108,20 @@ cada fichero y podría escribirlo. **Queda para cuando lo pida alguien con vario
 
 Cada uno es una PR y vale por sí solo.
 
-1. **El editor junta** en vez de preguntar. Va primero porque es lo que ya pasa hoy: una persona dibujando y un agente en el
+1. **Hecho. El editor junta** en vez de preguntar. Va primero porque es lo que ya pasa hoy: una persona dibujando y un agente en el
    mismo modelo. La tabla de arriba son sus tests, más borrar contra cambiar y reordenar.
 2. **`modux:merge`**, para cuando se junta por ramas. Es Java y el editor es TypeScript, así que la misma regla estará escrita
    dos veces. Para que no se separen, los dos pasan los mismos casos, que son ficheros.
 3. **Documentación:** «Working together», con ramas, juntar, validar después y quién revisa.
+
+## Lo que ha dicho el paso 1
+
+- **Se perdían datos sin preguntar.** El editor guarda solo, ficheros enteros, segundo y medio después de cada cambio, y el aviso del disco puede
+  llegar tarde. Lo que otro escribía en ese rato se borraba. Ahora mira el disco justo antes de guardar.
+- **IntelliJ lee de una copia suya**, así que antes de mirar hay que pedirle que la actualice.
+- **Dos pasos nuevos en el mismo sitio de una operación son conflicto**: el orden es lo que hace. Dos campos nuevos, no.
+- La vista se junta igual que el modelo. Si solo cambia la vista en el disco, se ve al guardar o al recargar el modelo, no en el acto.
+- Los casos de prueba son datos (`editor/src/store/__tests__/merge-cases.json`), para que `modux:merge` pase los mismos.
 
 ## Lo que no se sabe
 

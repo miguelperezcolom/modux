@@ -409,6 +409,7 @@ public final class EditorBridge implements Disposable {
             var request = GSON.fromJson(raw, JsonObject.class);
             var op = request.get("op").getAsString();
             var files = "canEvolve".equals(op) || "evolve".equals(op) ? null : filesFor(request);
+            if (request.has("fresh") && files != null) files.refresh(path(request));
             var result = switch (op) {
                 case "list" -> GSON.toJsonTree(files.list(path(request)));
                 case "listDirs" -> GSON.toJsonTree(files.listDirs(path(request)));
@@ -486,6 +487,7 @@ public final class EditorBridge implements Disposable {
 
     /** The view document's text — the perspective the editor is opened on. */
     private String readView() throws IOException {
+        viewFile.refresh(false, false); // what the VFS remembers may be older than the disk
         return VfsUtil.loadText(viewFile);
     }
 
