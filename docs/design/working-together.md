@@ -1,6 +1,6 @@
 # Trabajar varios en el mismo modelo
 
-> **Estado: propuesta, pendiente de aprobar.** Pieza 14 de [domo-plan.md](domo-plan.md).
+> **Estado: aprobada el 2026-12-30**, sin edición simultánea: modux está pensado para editar desde el IDE y hacer PR. Pieza 14 de [domo-plan.md](domo-plan.md).
 
 ## Propuesta en tres líneas
 
@@ -121,7 +121,3 @@ Cada uno es una PR y vale por sí solo.
 - **Los comentarios escritos a mano en un YAML** se pierden si ese fichero se junta, igual que hoy cuando lo guarda el
   editor. Solo afecta a los ficheros en conflicto. El goal debe decirlo cuando pase.
 - **Un sistema grande** no se ha probado: la prueba tiene un cambio por rama.
-
-## Lo que hay que decidir
-
-**¿Vale no tener edición simultánea?** Es la única parte de Domo que se deja fuera a propósito. Si vale, se empieza por el paso 1.

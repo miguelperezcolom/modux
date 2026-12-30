@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** aprobar la nota de la pieza 14 ([working-together.md](working-together.md)). Las piezas 10 a 13a están hechas, y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
+> **Siguiente paso:** el paso 1 de la pieza 14 ([working-together.md](working-together.md)): el editor junta los cambios. Las piezas 10 a 13a están hechas, y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.
@@ -147,7 +147,7 @@ elemento: se dibuja lo que existe y las vistas lo enseñan; aquí, además, gene
   probado con un sistema de código abierto; falta probarlo con uno propio antes del paso 2.
 - [ ] 14. ◆ **Colaboración en tiempo real, sin conexión y permisos.** Choca con «el modelo son
   ficheros en Git»: antes hay que decidir cómo conviven.
-  Nota de diseño, pendiente de aprobar: [working-together.md](working-together.md).
+  Decidido: sin edición simultánea; se edita en el IDE y se junta con PR. Nota de diseño aprobada: [working-together.md](working-together.md).
 
 ## Lo que aporta archify
 
