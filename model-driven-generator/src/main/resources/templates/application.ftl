@@ -20,6 +20,22 @@ public class ${className} {
         SpringApplication.run(${className}.class, args);
     }
 
+    // Opt in only for services whose JSON clients already use the portable scalar contract.
+    @Bean
+    @Profile("modux-strict-json")
+    org.springframework.boot.jackson.autoconfigure.JsonMapperBuilderCustomizer strictJson() {
+        return builder -> builder
+                .enable(tools.jackson.databind.DeserializationFeature.FAIL_ON_UNKNOWN_PROPERTIES)
+                .disable(tools.jackson.databind.DeserializationFeature.ACCEPT_FLOAT_AS_INT)
+                .disable(tools.jackson.databind.MapperFeature.ALLOW_COERCION_OF_SCALARS)
+                .withCoercionConfig(tools.jackson.databind.type.LogicalType.Textual, config -> {
+                    var fail = tools.jackson.databind.cfg.CoercionAction.Fail;
+                    config.setCoercion(tools.jackson.databind.cfg.CoercionInputShape.Integer, fail);
+                    config.setCoercion(tools.jackson.databind.cfg.CoercionInputShape.Float, fail);
+                    config.setCoercion(tools.jackson.databind.cfg.CoercionInputShape.Boolean, fail);
+                });
+    }
+
     // Used by generated gateway adapters for synchronous outbound HTTP calls. On the JDK's HttpClient:
     // the default (HttpURLConnection) rejects PATCH, which upserts by external id need (a CRM contact, say).
     // HTTP/1.1: on plain http the client would otherwise try an h2c upgrade, which servers that do not

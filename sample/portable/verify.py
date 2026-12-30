@@ -68,7 +68,7 @@ def matches(body, definition):
     return True
 
 
-def exercise(profile, service, implemented):
+def exercise(profile, service, implemented, reference):
     paths = json.loads((service / "openapi.json").read_text())["paths"]
     command = build(profile, service)
     with socket.socket() as sock:
@@ -133,6 +133,8 @@ def exercise(profile, service, implemented):
                   {"title": ("New: " if implemented else "Item: ") + value + "!", "total": 0, "enabled": False})
             check("greet", {"name": value}, 200 if implemented else 501,
                   {"message": "Hello " + value} if implemented else None)
+        for case in reference:
+            check(*case)
         return checks
     finally:
         server.terminate()
@@ -154,7 +156,7 @@ def generated_files(output):
     }
 
 
-def verify(profile, root):
+def verify(profile, root, reference, generate_goal):
     filename, pending, code = PROFILES[profile]
     shutil.copy(HERE / "pom.xml", root)
     model = root / "model-driven-store.yaml"
@@ -165,10 +167,10 @@ def verify(profile, root):
     for package in ("api", "code", "file", "main", "parser", "tree", "util"):
         env["MAVEN_OPTS"] = env.get("MAVEN_OPTS", "") + f" --add-exports=jdk.compiler/com.sun.tools.javac.{package}=ALL-UNNAMED"
     def generate():
-        subprocess.run(["mvn", "-B", "modux:generate"], cwd=root, env=env, check=True)
+        subprocess.run(["mvn", "-B", generate_goal], cwd=root, env=env, check=True)
 
     generate()
-    checks = exercise(profile, service, False)
+    checks = exercise(profile, service, False, reference[0])
     if pending not in hook.read_text():
         raise AssertionError(f"Unexpected scaffold: {hook}")
     proposal = service / ".modux/proposals" / profile
@@ -195,11 +197,15 @@ def verify(profile, root):
             changed = sorted(k for k in current.keys() | previous.keys() if current.get(k) != previous.get(k))
             raise AssertionError(f"Unstable regeneration for {profile}: {changed}")
         previous = current
-    checks += exercise(profile, service, True)
+    checks += exercise(profile, service, True, reference[1])
     print(f"PASS {profile}: {checks} HTTP and OpenAPI checks, stable regeneration and owned files", flush=True)
 
 
 if __name__ == "__main__":
+    from spring_reference import reference
+    version = os.getenv("MODUX_TEST_VERSION")
+    goal = f"io.mateu.modux:modux-maven-plugin:{version}:generate" if version else "modux:generate"
+    baseline = reference(HERE, goal)
     for target in sys.argv[1:] or PROFILES:
         with tempfile.TemporaryDirectory() as work:
-            verify(target, Path(work))
+            verify(target, Path(work), baseline, goal)
