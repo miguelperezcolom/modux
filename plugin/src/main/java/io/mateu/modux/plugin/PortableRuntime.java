@@ -47,7 +47,9 @@ final class PortableRuntime implements AutoCloseable {
     private String profile;
     private Path source;
     private Map<Path, String> inputs;
-    private Map<String, String> access = Map.of();
+    private final Map<String, String> serviceEnvironment = new HashMap<>();
+    private boolean durable;
+    private PortablePostgres postgres;
     private Process child;
     private int port;
 
@@ -65,12 +67,13 @@ final class PortableRuntime implements AutoCloseable {
         Runtime.getRuntime().addShutdownHook(shutdown);
     }
 
-    static PortableRuntime start(String profile, Path serviceDir, boolean offline, PortableTestIdentity identity) throws Exception {
+    static PortableRuntime start(String profile, Path serviceDir, boolean offline, PortableTestIdentity identity, boolean durable) throws Exception {
         var runtime = new PortableRuntime();
         try {
-            runtime.prepare(profile, serviceDir);
+            runtime.prepare(profile, serviceDir, durable);
+            if (durable) runtime.startPostgres();
             var command = runtime.build(profile, serviceDir.getFileName().toString(), offline);
-            if (identity != null) runtime.access = identity.environment(runtime.work);
+            if (identity != null) runtime.serviceEnvironment.putAll(identity.environment(runtime.work));
             runtime.serve(command, Duration.ofSeconds(60));
             return runtime;
         } catch (Exception failure) {
@@ -92,6 +95,21 @@ final class PortableRuntime implements AutoCloseable {
     }
 
     void prepare(String profile, Path source) throws IOException {
+        prepare(profile, source, false);
+    }
+
+    private synchronized void startPostgres() throws IOException, InterruptedException {
+        if (closed) throw new Failure("Portable runtime unavailable");
+        postgres = new PortablePostgres();
+        try {
+            serviceEnvironment.putAll(postgres.start(work.resolve("durable.sql")));
+        } catch (IOException unavailable) {
+            throw new Failure("Cannot prepare disposable PostgreSQL. Check local Docker at /var/run/docker.sock, cached postgres:17 and durable.sql.");
+        }
+    }
+
+    void prepare(String profile, Path source, boolean durable) throws IOException {
+        this.durable = durable;
         this.profile = profile;
         this.source = source;
         inputs = snapshot(profile, source, work);
@@ -103,13 +121,14 @@ final class PortableRuntime implements AutoCloseable {
             throw new Failure("Portable sources changed during verification. Run again.");
     }
 
-    private static Map<Path, String> snapshot(String profile, Path source, Path work) throws IOException {
+    private Map<Path, String> snapshot(String profile, Path source, Path work) throws IOException {
         var hashes = new HashMap<Path, String>();
         var backend = PortableBackend.of(profile);
         var slug = source.getFileName().toString();
         if (!slug.matches("[a-z][a-z0-9-]*") || Files.isSymbolicLink(source))
             throw new Failure("Invalid portable service directory");
         for (var file : backend.files().values()) capture(hashes, source, work, Path.of(file));
+        if (durable) capture(hashes, source, work, Path.of("durable.sql"));
         for (var lock : switch (profile) {
             case "rust-axum" -> List.of("Cargo.lock");
             case "typescript-fastify" -> List.of("package-lock.json");
@@ -162,7 +181,7 @@ final class PortableRuntime implements AutoCloseable {
                         ? "target/quarkus-app/quarkus-run.jar" : "target/service.jar");
             }
             case "csharp-aspnetcore" -> {
-                // The generated project uses only SDK framework references.
+                // In offline mode any required packages must already be cached.
                 if (offline) Files.writeString(work.resolve("NuGet.Config"),
                         "<configuration><packageSources><clear /></packageSources></configuration>");
                 run(List.of("dotnet", "build", "Service.csproj", "--disable-build-servers"));
@@ -231,7 +250,7 @@ final class PortableRuntime implements AutoCloseable {
         environment.put("DOTNET_CLI_WORKLOAD_UPDATE_NOTIFY_DISABLE", "1");
         if (port != 0) {
             environment.put("PORT", Integer.toString(port));
-            environment.putAll(access);
+            environment.putAll(serviceEnvironment);
         }
         try {
             child = builder.start();
@@ -289,7 +308,7 @@ final class PortableRuntime implements AutoCloseable {
             } catch (IllegalStateException shuttingDown) {
                 // Shutdown hooks are running.
             }
-            try (var paths = Files.walk(work)) {
+            try (var database = postgres; var paths = Files.walk(work)) {
                 for (var file : paths.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(file);
             }
         }
