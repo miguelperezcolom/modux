@@ -1,6 +1,10 @@
 <#assign types = {"string":"string", "integer":"int", "bool":"bool"}>
 <#macro recordFields fields><#list fields as field>[property: JsonRequired] ${types[field.type]} @${field.name}<#sep>, </#sep></#list></#macro>
 using System.Text.Json.Serialization;
+<#if durable??>
+using System.Text.Json;
+using Npgsql;
+</#if>
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.ConfigureHttpJsonOptions(options => {
@@ -16,14 +20,48 @@ app.Use(async (context, next) =>
 });
 <#list ops as operation>
 
-app.MapPost("${operation.route}", IResult (${operation.name}Request request) =>
+app.MapPost("${operation.route}", <#if operation.durable??>async Task<IResult><#else>IResult</#if> (${operation.name}Request request) =>
 {
 <#list operation.inputs as field>
 <#if field.type == "string">
     if (string.IsNullOrWhiteSpace(request.@${field.name})) return Results.BadRequest();
 </#if>
 </#list>
-<#if operation.custom>
+<#if operation.durable??>
+    static string Setting(string name) =>
+        Environment.GetEnvironmentVariable(name) is string s && !string.IsNullOrWhiteSpace(s)
+            ? s : throw new InvalidOperationException();
+    ${operation.name}Response response;
+    try
+    {
+        if (Setting("PGHOST") != "127.0.0.1") throw new InvalidOperationException();
+        var connectionString = new NpgsqlConnectionStringBuilder
+        {
+            Host = "127.0.0.1",
+            Port = int.Parse(Setting("PGPORT")),
+            Database = Setting("PGDATABASE"),
+            Username = Setting("PGUSER"),
+            Password = Setting("PGPASSWORD"),
+            Timeout = 5,
+            CommandTimeout = 10
+        };
+        await using var connection = new NpgsqlConnection(connectionString.ConnectionString);
+        await connection.OpenAsync();
+        await using var command = new NpgsqlCommand("SELECT ${durable.namespace}.submit(CAST($1 AS jsonb), '${durable.contract}')::text", connection);
+        command.Parameters.AddWithValue(JsonSerializer.Serialize(request));
+        var json = (string?)await command.ExecuteScalarAsync() ?? throw new InvalidOperationException();
+        response = JsonSerializer.Deserialize<${operation.name}Response>(json, new JsonSerializerOptions
+        {
+            UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
+        }) ?? throw new InvalidOperationException();
+        if (response.id != request.id || response.status is not ("accepted" or "pending" or "conflict" or "invalid"))
+            throw new InvalidOperationException();
+    }
+    catch (Exception)
+    {
+        return Results.Json(new { detail = "Persistence unavailable" }, statusCode: 500);
+    }
+<#elseif operation.custom>
     static IResult InvalidResponse() => Results.Json(new { detail = "Invalid custom response" }, statusCode: 500);
     ${operation.name}Response? response;
     try

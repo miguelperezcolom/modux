@@ -3,6 +3,10 @@ import os
 from importlib import import_module
 from typing import Annotated
 
+<#if durable??>
+import psycopg
+from psycopg.types.json import Jsonb
+</#if>
 import uvicorn
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
@@ -43,9 +47,11 @@ ${op.name}Response = TypedDict("${op.name}Response", {
     "${field.name}": <#if field.type == "string">StrictStr<#else>${types[field.type]}</#if>,
 </#list>
 })
-<#if op.custom>
+<#if op.custom || op.durable??>
 with_config(extra="forbid")(${op.name}Response)
 validate_${op.name} = TypeAdapter(${op.name}Response).validate_python
+</#if>
+<#if op.custom>
 handle_${op.name} = import_module("${slug?j_string}-custom.${profile?j_string}.${op.name}").handle
 </#if>
 
@@ -55,7 +61,29 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
 <#if op.access?has_content>
     permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
 </#if>
-<#if op.custom>
+<#if op.durable??>
+    try:
+        if os.environ["PGHOST"] != "127.0.0.1" or not all(
+            os.environ[name].strip() for name in ("PGDATABASE", "PGUSER", "PGPASSWORD")
+        ):
+            raise ValueError()
+        port = int(os.environ["PGPORT"])
+        if not 1 <= port <= 65535:
+            raise ValueError()
+        with psycopg.connect(host="127.0.0.1", hostaddr="127.0.0.1", port=port,
+                             dbname=os.environ["PGDATABASE"], user=os.environ["PGUSER"],
+                             password=os.environ["PGPASSWORD"], connect_timeout=5,
+                             options="-c statement_timeout=10000") as connection:
+            row = connection.execute("SELECT ${durable.namespace}.submit(CAST(%s AS jsonb), '${durable.contract}')", (Jsonb(request),)).fetchone()
+            if row is None:
+                raise ValueError()
+            result = validate_${op.name}(row[0], strict=True)
+            if result["id"] != request["id"] or result["status"] not in ("accepted", "pending", "conflict", "invalid"):
+                raise ValueError()
+            return result
+    except Exception:
+        raise HTTPException(status_code=500, detail="Persistence unavailable") from None
+<#elseif op.custom>
     try:
         result = handle_${op.name}(request)
         if result is not None:
