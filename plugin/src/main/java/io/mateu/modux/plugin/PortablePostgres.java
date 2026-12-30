@@ -39,6 +39,13 @@ final class PortablePostgres implements AutoCloseable {
 
     /** Caller owns cleanup from before the first Docker command until the service stops. */
     Map<String, String> start(Path sql) throws IOException, InterruptedException {
+        return start(sql, USER);
+    }
+
+    Map<String, String> start(Path sql, String database) throws IOException, InterruptedException {
+        if (database == null || !database.matches("[a-z][a-z0-9_-]{0,62}") ||
+                database.equals("template0") || database.equals("template1"))
+            throw new IllegalArgumentException("Expected a portable database slug");
         var bytes = new byte[32];
         new SecureRandom().nextBytes(bytes);
         var password = HexFormat.of().formatHex(bytes);
@@ -59,9 +66,11 @@ final class PortablePostgres implements AutoCloseable {
                 throw new IOException("Local PostgreSQL startup timed out");
             Thread.sleep(250);
         }
+        if (!USER.equals(database))
+            docker.run(List.of("exec", name, "createdb", "-U", USER, "--", database), Map.of(), null).checked();
         docker.run(List.of("exec", "-i", name, "psql", "-1", "-X", "-v", "ON_ERROR_STOP=1",
-                "-U", USER, "-d", USER, "-f", "-"), Map.of(), sql).checked();
-        return Map.of("PGHOST", LOCAL, "PGPORT", port, "PGUSER", USER, "PGDATABASE", USER, "PGPASSWORD", password);
+                "-U", USER, "-d", database, "-f", "-"), Map.of(), sql).checked();
+        return Map.of("PGHOST", LOCAL, "PGPORT", port, "PGUSER", USER, "PGDATABASE", database, "PGPASSWORD", password);
     }
 
     private static Result execute(List<String> arguments, Map<String, String> env, Path input)

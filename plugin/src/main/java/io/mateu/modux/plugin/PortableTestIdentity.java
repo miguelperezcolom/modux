@@ -82,6 +82,13 @@ final class PortableTestIdentity {
                 "MODUX_PUBLIC_KEY", pem.toString(), "MODUX_PERMISSIONS", catalog.toString());
     }
 
+    String database() {
+        var scopes = grants.stream().map(Grant::scope).distinct().toList();
+        if (scopes.size() != 1 || !scopes.getFirst().startsWith("tenant:"))
+            throw new IllegalArgumentException("Use one tenant per durable verification service");
+        return scopes.getFirst().substring("tenant:".length());
+    }
+
     String allowed(Grant grant) throws GeneralSecurityException, JsonProcessingException {
         return token(grant, grant.scope(), true);
     }
@@ -104,6 +111,7 @@ final class PortableTestIdentity {
         var now = Instant.now().getEpochSecond();
         var claims = JSON.createObjectNode().put("iss", ISSUER).put("aud", audience)
                 .put("sub", "synthetic-operator").put("iat", now).put("exp", now + 60);
+        if (grant.scope().startsWith("tenant:")) claims.put("tenantId", grant.scope().substring("tenant:".length()));
         var area = claims.putObject("perm").putObject(grant.context()).put("v", 1);
         int bit = positions.get(grant.context()).get(grant.permission());
         // The negative example grants a different valid permission in the same scope.

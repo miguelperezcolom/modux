@@ -48,6 +48,10 @@ export async function permit(header: string | undefined, context: string, permis
   }
 
   if (scope !== null && !/^[a-z][a-z0-9_-]*:[a-z0-9_-]+$/.test(scope)) return 403;
+<#if (ops[0].durable.tenancy)??>
+  const tenant = setting("PGDATABASE");
+  if (claims.tenantId !== tenant || scope !== "tenant:" + tenant) return 403;
+</#if>
   const areas = claims.perm as Record<string, Record<string, unknown>> | undefined;
   const grants = areas?.[context];
   if (!grants || typeof grants.v !== "number" || !Number.isSafeInteger(grants.v) || grants.v < 1) return 403;

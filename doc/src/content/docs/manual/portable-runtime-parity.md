@@ -68,6 +68,16 @@ calls one function in a transaction. Changing the runtime leaves the data in pla
 This is a public, single-tenant exercise for synthetic data on loopback. Keep protected
 operations on a backend that supports their policies.
 
+### Isolate tenant writes
+
+The protected [database-per-tenant example](https://github.com/miguelperezcolom/modux/blob/main/sample/portable/durable/TENANTS.md)
+deploys one instance per tenant. Each instance has a fixed PostgreSQL database.
+A signed `tenantId`, the `tenant` request scope and a local Modux Access
+permission must all match before a write. Test it with
+`sample/portable/durable/verify.sh --tenants`. The two example deployments reuse
+the same order ID and idempotency key and reach different saga outcomes.
+The default public example below keeps tenancy disabled.
+
 ### Model the consistency boundary
 
 Start with the invariant that an order may have **one pending reservation**. Its

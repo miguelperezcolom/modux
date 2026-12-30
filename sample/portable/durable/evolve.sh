@@ -10,6 +10,11 @@ plugin=modux
 if [ -n "${MODUX_TEST_VERSION:-}" ]; then
   plugin="io.mateu.modux:modux-maven-plugin:$MODUX_TEST_VERSION"
 fi
+source_model="$here/model-driven-store.yaml"
+if [ "${1:-}" = --tenants ]; then
+  source_model="$here/tenant-store.yaml"
+  shift
+fi
 if [ "$#" -eq 0 ]; then
   set -- java-quarkus java-micronaut csharp-aspnetcore python-fastapi typescript-fastify rust-axum
 fi
@@ -22,7 +27,8 @@ for profile do
   cd "$work/$profile"
   cp "$here/../pom.xml" .
   model=$(pwd -P)/example/model-driven-store.yaml
-  sed "s/targetProfile: java-quarkus/targetProfile: $profile/" "$here/model-driven-store.yaml" > "$model"
+  sed "s/targetProfile: java-quarkus/targetProfile: $profile/" "$source_model" > "$model"
+  grep -Fxq "  targetProfile: $profile" "$model"
   mvn -B -ntp -N "$plugin:evolve" "-Dmodux.modelPath=$model" -Dmodux.evolve.level=LOCAL
   mvn -B -ntp -N "$plugin:changes" "-Dmodux.modelPath=$model" -Dmodux.changes.release=synthetic-v1
   mvn -B -ntp -N "$plugin:evolve" "-Dmodux.modelPath=$model" -Dmodux.evolve.level=CRITICAL

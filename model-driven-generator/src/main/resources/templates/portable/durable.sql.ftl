@@ -111,6 +111,9 @@ BEGIN
         RAISE EXCEPTION 'Portable contract does not match the deployed service' USING ERRCODE = '22023';
     END IF;
     IF jsonb_typeof(body) IS DISTINCT FROM 'object'
+<#if durable.tenancy??>
+       OR body ->> 'tenant' IS DISTINCT FROM ('tenant:' || current_database())
+</#if>
        OR body - ARRAY[<#list ops[0].inputs as field>'${field.name}'<#sep>, </#list>]::text[] <> '{}'::jsonb
 <#list ops[0].inputs as field>
 <#if field.type == "integer">

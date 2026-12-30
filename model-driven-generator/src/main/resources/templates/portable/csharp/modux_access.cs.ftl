@@ -88,6 +88,11 @@ sealed class ModuxAccess
         catch (Exception) { return 401; }
 
         if (scope != null && !Regex.IsMatch(scope, @"\A[a-z][a-z0-9_-]*:[a-z0-9_-]+\z")) return 403;
+<#if (ops[0].durable.tenancy)??>
+        var tenant = Setting("PGDATABASE");
+        if (!claims.TryGetProperty("tenantId", out var id) || id.ValueKind != JsonValueKind.String ||
+            id.GetString() != tenant || scope != "tenant:" + tenant) return 403;
+</#if>
         if (!claims.TryGetProperty("perm", out var areas) || areas.ValueKind != JsonValueKind.Object ||
             !areas.TryGetProperty(context, out var grants) || grants.ValueKind != JsonValueKind.Object ||
             !grants.TryGetProperty("v", out var version) || version.ValueKind != JsonValueKind.Number ||

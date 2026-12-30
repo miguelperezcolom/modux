@@ -18,6 +18,21 @@ import static org.junit.jupiter.api.Assertions.*;
 class PortablePostgresTest {
     @TempDir Path temp;
 
+    @Test void acceptsOneConcreteTenantAndRejectsAmbiguousDeployments() throws Exception {
+        var palma = new PortableTestIdentity.Grant("sales", "place", "tenant:palma");
+        var madrid = new PortableTestIdentity.Grant("sales", "place", "tenant:madrid");
+        assertEquals("palma", PortableTestIdentity.create(List.of(palma)).database());
+        var mixed = PortableTestIdentity.create(List.of(palma, madrid));
+        assertThrows(IllegalArgumentException.class, mixed::database);
+        try (var db = new PortablePostgres((args, env, input) -> {
+            throw new AssertionError("Invalid database name reached Docker");
+        })) {
+            for (var name : List.of("template0", "template1", "", "a".repeat(64), "a b", "-test")) {
+                assertThrows(IllegalArgumentException.class, () -> db.start(temp.resolve("durable.sql"), name));
+            }
+        }
+    }
+
     @Test void onlyDurableServicesStageAndTrackTheSchema() throws Exception {
         var service = Files.createDirectory(temp.resolve("orders"));
         var profile = "python-fastapi";

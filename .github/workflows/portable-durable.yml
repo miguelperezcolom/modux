@@ -54,3 +54,7 @@ jobs:
         run: docker pull postgres:17
       - name: Verify CRITICAL scenarios against a fresh database for every profile
         run: sample/portable/durable/evolve.sh
+      - name: Verify isolation between two synthetic tenants and exercise tenant-aware Evolve
+        run: |
+          sample/portable/durable/verify.sh --tenants
+          sample/portable/durable/evolve.sh --tenants

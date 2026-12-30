@@ -41,9 +41,10 @@ final class PortableDurability {
         var project = projects.getFirst();
         var tenancy = store.findById(DeploymentEntity.idFor(project.id()), DeploymentEntity.class)
                 .map(DeploymentEntity::tenancyStrategy).orElse(project.tenancyStrategy());
-        check("NONE".equals(String.valueOf(tenancy)) && project.scope() == null
+        boolean isolated = "DATABASE_PER_TENANT".equals(String.valueOf(tenancy));
+        check((isolated || "NONE".equals(String.valueOf(tenancy))) && project.scope() == null
                 && project.authorization() == null && (project.eventFormat() == null || "JSON".equals(project.eventFormat())),
-                "declare tenancyStrategy NONE, JSON events and no managed permissions");
+                "declare tenancyStrategy NONE or DATABASE_PER_TENANT, JSON events and no managed permissions");
         var unit = units.getFirst();
         var command = one(store, unit.useCaseIds(), UseCaseEntity.class);
         var aggregate = one(store, unit.aggregateIds(), AggregateEntity.class);
@@ -61,8 +62,11 @@ final class PortableDurability {
                 && empty(aggregate.invariants()) && empty(aggregate.operations()) && empty(aggregate.uniqueKeys())
                 && empty(aggregate.valueObjectIds()) && aggregate.permissions() == null && aggregate.deletion() == null,
                 "use a plain STRING aggregate with optimistic locking, STORED_PROCEDURE and the command model");
-        check(command.publicAccess() && command.idempotencyEnabled() && "commandId".equals(command.idempotencyKeyField())
-                && command.confirm() == null && empty(command.decisionIds()) && size(command.steps(), 2), "expected a public command idempotent on commandId with two steps");
+        check(isolated ? !command.publicAccess() && size(command.allowedScopes(), 1)
+                        && command.allowedScopes().getFirst().endsWith(":tenant") : command.publicAccess(),
+                "DATABASE_PER_TENANT requires a Modux Access rule scoped to tenant. NONE requires a public command");
+        check(command.idempotencyEnabled() && "commandId".equals(command.idempotencyKeyField())
+                && command.confirm() == null && empty(command.decisionIds()) && size(command.steps(), 2), "expected a command idempotent on commandId with two steps");
         var save = command.steps().getFirst();
         var publish = command.steps().getLast();
         check("SaveAggregate".equals(String.valueOf(save.type())) && aggregate.id().equals(save.aggregateId())
@@ -138,6 +142,10 @@ final class PortableDurability {
         var protocol = new HashMap<>(Map.of("namespace", namespace, "saved", events.get(0).name(), "requested", events.get(1).name(),
                 "completed", events.get(2).name(), "compensated", events.get(3).name(), "version", version,
                 "contract", fingerprint(contract)));
+        if (isolated) {
+            protocol.put("tenancy", "DATABASE_PER_TENANT");
+            protocol.put("contract", fingerprint(List.of("database-per-tenant-v1", contract, command.allowedScopes())));
+        }
         if (history) {
             protocol.put("persistence", "EVENT_SOURCED");
             if (frequency != null) protocol.put("snapshotFrequency", frequency.toString());
