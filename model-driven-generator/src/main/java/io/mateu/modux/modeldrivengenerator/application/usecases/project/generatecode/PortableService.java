@@ -102,8 +102,9 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             require(!present(uc.allowedScopes()), uc.id(), "public operations cannot declare scopes");
             return Map.of();
         }
-        require(Set.of("python-fastapi", "typescript-fastify").contains(profile), uc.id(),
-                "this profile cannot generate scoped Modux Access authorization. Choose a supported profile for protected operations");
+        require(Set.of("python-fastapi", "typescript-fastify", "java-quarkus", "java-micronaut",
+                        "csharp-aspnetcore", "rust-axum").contains(profile),
+                uc.id(), "this profile cannot generate scoped Modux Access authorization");
         require(present(uc.allowedScopes()) && uc.allowedScopes().size() == 1 && text(uc.allowedScopes().getFirst()), uc.id(),
                 "declare publicAccess: true or one supported modux-access permission");
         var parts = uc.allowedScopes().getFirst().split(":", -1);

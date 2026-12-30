@@ -12,6 +12,9 @@ builder.Services.ConfigureHttpJsonOptions(options => {
     options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict;
     options.SerializerOptions.UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow;
 });
+<#if protectedApi>
+var access = new ModuxAccess();
+</#if>
 var app = builder.Build();
 app.Use(async (context, next) =>
 {
@@ -20,13 +23,18 @@ app.Use(async (context, next) =>
 });
 <#list ops as operation>
 
-app.MapPost("${operation.route}", <#if operation.durable??>async Task<IResult><#else>IResult</#if> (${operation.name}Request request) =>
+app.MapPost("${operation.route}", <#if operation.durable?? || operation.access?has_content>async Task<IResult><#else>IResult</#if> (${operation.name}Request request<#if operation.access?has_content>, HttpContext http</#if>) =>
 {
 <#list operation.inputs as field>
 <#if field.type == "string">
     if (string.IsNullOrWhiteSpace(request.@${field.name})<#if operation.durable??> || request.@${field.name}.Contains((char)0)</#if>) return Results.BadRequest();
 </#if>
 </#list>
+<#if operation.access?has_content>
+    var rejection = await access.Rejection(http, "${operation.access.context}", "${operation.access.permission}",
+        <#if operation.access.scopeField == "*">null<#else>request.@${operation.access.scopeField}</#if>);
+    if (rejection != null) return rejection;
+</#if>
 <#if operation.durable??>
     static string Setting(string name) =>
         Environment.GetEnvironmentVariable(name) is string s && !string.IsNullOrWhiteSpace(s)

@@ -72,14 +72,15 @@ class PortableReadinessTest {
         var original = Files.readString(SAMPLE);
         var scoped = original.replaceFirst("publicAccess: true",
                 "publicAccess: false\n  allowedScopes: [\"modux-access:sales:orders.view:label\"]");
-        for (var profile : List.of("python-fastapi", "typescript-fastify")) {
+        for (var profile : List.of("python-fastapi", "typescript-fastify", "java-quarkus", "java-micronaut",
+                "csharp-aspnetcore", "rust-axum")) {
             var findings = check(scoped.replace("java-quarkus", profile));
             assertThat(findings).filteredOn("elementId", "format").singleElement().satisfies(f ->
                     assertThat(f.message()).contains("JWT").doesNotContain("Public endpoint"));
             assertThat(findings).filteredOn("elementId", "greet").singleElement().satisfies(f ->
                     assertThat(f.message()).contains("Public endpoint").doesNotContain("JWT"));
         }
-        for (var invalid : List.of(scoped.replace("java-quarkus", "rust-axum"),
+        for (var invalid : List.of(scoped.replace("view:label", "view:count"),
                 original.replace("port: 18101", "port: 18101, outboxEnabled: true"),
                 original.replace("port: 18101", "port: 18101, database: postgres"))) {
             assertThat(check(invalid)).singleElement().satisfies(f -> {

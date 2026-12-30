@@ -1,6 +1,6 @@
 # Local gateway permission checks
 
-The experimental `python-fastapi` and `typescript-fastify` targets understand one explicit Modux Access rule per protected operation. The default sample remains public. To protect a POST operation that creates a resource in the store specified by its required string input `store`, use the following fields on that use case.
+All six experimental portable profiles support one explicit Modux Access rule per protected stateless operation. Build the generator and Maven plugin from the same revision containing the native guards. The 0.8.7 release predates this extension. The durable PostgreSQL example remains public and requires unclassified data. The default sample remains public. To protect a POST operation that creates a resource in the store specified by its required string input `store`, use the following fields on that use case.
 
 ```yaml
 exposedAsRest: true
@@ -14,7 +14,7 @@ The field must identify the actual target of the operation. For existing orders,
 
 ## Set a rule in the IntelliJ editor
 
-1. In the service's **All fields** tab, set **Target profile** to `python-fastapi` or `typescript-fastify`.
+1. In the service's **All fields** tab, choose `java-quarkus`, `java-micronaut`, `csharp-aspnetcore`, `rust-axum`, `python-fastapi` or `typescript-fastify` as the **Target profile**.
 2. Select a use case and open **Main**. Enable **REST**. The **Modux Access** section appears under the endpoint.
 3. Enter a **Permission context** such as `sales` and a **Permission** such as `orders.create`. Suggestions come from rules in this model. Use names from your deployed gateway catalog. The editor does not connect to it.
 4. Choose **Global grant only** or a **Scope** input field. To offer `store` in the list, open the input model and give that string field the **NotBlank** validation. Leave the separate **Required** checkbox alone because it adds `NotNull`, which this profile rejects on strings.
@@ -34,7 +34,7 @@ The test starts with an empty IDE harness. It creates a project, context, servic
 
 ## Runtime configuration
 
-Set the following environment variables before starting the generated service. Both implementations load the public key and permission catalog locally at startup.
+Set the following environment variables before starting the generated service. All six implementations load the public key and permission catalog locally at startup.
 
 | Variable | Value |
 | --- | --- |
@@ -61,9 +61,9 @@ Each guard verifies the bearer JWT locally using RS256, issuer, audience, expiry
 
 On a valid request body, missing or invalid authentication returns 401 with a Bearer challenge. Missing grants return 403. Body validation can return 400 before the guard runs. The generated `openapi.json` declares bearer security and `x-modux-access` per operation.
 
-## Run the same decisions on both servers
+## Run the same decisions on all six services
 
-With the candidate Maven artifacts installed and Node 24 available, run from the repository root
+With the candidate Maven artifacts installed and JDK 21, Maven, .NET 10, Rust stable with Cargo, Python 3.12 and Node 24 available, run from the repository root
 
 ```sh
 python3.12 -m venv .venv-access
@@ -71,4 +71,6 @@ python3.12 -m venv .venv-access
 .venv-access/bin/python sample/portable/verify_access.py
 ```
 
-Leave `PORTABLE_PYTHON` unset to let the runner install the generated service requirements. The script creates an ephemeral signer, uses the same signed fixtures on both servers and checks a scoped mapping plus a global-only custom hook. The pending hook returns 501 after authorization. The fixture uses the existing sales catalog where bit 2 means `orders.cancel`. It performs no actual cancellation and contacts no identity provider.
+Leave `PORTABLE_PYTHON` unset to let the runner install the generated service requirements. The script creates an ephemeral signer, uses the same signed fixtures on all six services and checks a scoped mapping plus a global-only custom hook. The pending hook returns 501 after authorization. The fixture uses the existing sales catalog where bit 2 means `orders.cancel`. It performs no actual cancellation and contacts no identity provider.
+
+To check just one runtime, append its profile name to the command. Each service runs on a temporary loopback port. The shared matrix covers scalar and list audiences, validity times, key selection, global and exact scope grants, retired permission positions and malformed bitmaps. Keep the system clock synchronized.

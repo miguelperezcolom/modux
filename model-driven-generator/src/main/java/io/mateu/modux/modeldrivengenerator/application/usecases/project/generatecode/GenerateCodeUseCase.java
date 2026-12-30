@@ -704,7 +704,7 @@ public class GenerateCodeUseCase {
         templateData.put("protectedApi", protectedApi);
         if (protectedApi) {
             var file = "modux_access." + backend.extension();
-            createFile(base, data, templates + file + ".ftl", file);
+            createFile(base, data, templates + file + ".ftl", backend.accessFile());
         }
         backend.files().forEach((template, file) -> createFile(base, templateData, templates + template + ".ftl", file));
         for (var operation : plan.operations()) {
