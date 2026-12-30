@@ -23,10 +23,11 @@ import { viewEdges } from '../archi-prototype/view-edges.js';
 import { normalizeViewLayout, type ViewLayout } from '../scene.js';
 import { applyAll, CommandError } from '../store/apply.js';
 import { project } from '../store/project.js';
-import { ModelStore } from '../store/store.js';
-import { flush, loadTree } from '../store/tree.js';
+import { changedSince, describeClash, mergeInto, mergeView, same, type Clash, type Side, type Snapshot } from '../store/merge.js';
+import { ModelStore, normalize } from '../store/store.js';
+import { flush, loadTree, pathOf } from '../store/tree.js';
 import {
-  hostBridge, ideFileSystem, listViews, readView, viewFile, writeView, writeViewImage, writeViewPage, type Bridge, type IdeFileSystem,
+  hostBridge, ideFileSystem, readFresh, refreshed, listViews, readView, viewFile, writeView, writeViewImage, writeViewPage, type Bridge, type IdeFileSystem,
 } from './ide-fs.js';
 import { EditHistory, UndoConflict, type Step } from './edit-history.js';
 import { runRequest } from './run-request.js';
@@ -90,6 +91,7 @@ export class ModuxArchiIde extends LitElement {
       color: #8a1f1f;
       border-bottom: 1px solid #f0c9c9;
     }
+    .banner ul { margin: 0.25rem 0; padding-left: 1.25rem; max-height: 9rem; overflow: auto; }
     archi-shell { height: 100%; }
   `;
 
@@ -132,7 +134,9 @@ export class ModuxArchiIde extends LitElement {
     this.fs = ideFileSystem(bridge);
     try {
       this.doc = (parse(await readView(bridge)) as ViewDoc) ?? {};
+      this.viewBase = structuredClone(this.doc);
       this.store = await loadTree(this.fs, ROOT);
+      this.base = this.store.toData();
       this.initialBends = normalizeViewLayout(this.doc.geometry).edges;
       this.members = await this.membersFromDoc();
       // The IDE host calls these: Ctrl+S (native save), Cmd/Ctrl+Z / Shift+Z (undo/redo) and
@@ -205,55 +209,93 @@ export class ModuxArchiIde extends LitElement {
     this.model = project(this.store);
   }
 
-  @state() private externalChange = false;
+  /** The model and the view as they were last on disk: what an edit here and one from outside both started from. */
+  private base: Snapshot = {};
+  private viewBase: ViewDoc = {};
+  /** What this session and the disk both changed: nothing is saved until somebody says which stays. */
+  @state() private clashes: Clash[] = [];
   @state() private reloadFailure = '';
   private notification = 0;
-  @state() private confirmDiscard = false;
 
-  private reportConflict() {
-    this.confirmDiscard = false;
-    const bridge = hostBridge();
-    if (bridge) void bridge({ op: 'setModified', modified: true, conflict: true });
-    this.requestUpdate();
-  }
-
-  /** Queue disk reads behind edits. Replacing the catalog never replaces this view's layout. */
-  private reloadFromDisk(discard = false): Promise<void> {
+  /**
+   * The model changed outside this view: another view, a git pull, an agent. Queued behind the edits
+   * already made; what is unsaved here is merged with it.
+   */
+  private reloadFromDisk(): Promise<void> {
     const revision = ++this.notification;
-    this.externalChange = true;
     this.chain = this.chain.then(async () => {
-      if (!this.fs || revision !== this.notification) return;
-      if (this.fs.pending() && !discard) return this.reportConflict();
-      try {
-        // Keep the original queue intact until the replacement catalog has loaded.
-        const target = discard ? ideFileSystem(hostBridge()!) : this.fs;
-        const updated = await loadTree(target, ROOT);
-        if (revision !== this.notification) return;
-        if (discard) {
-          this.fs = target;
-          this.history.clear();
-          this.confirmDiscard = false;
-          void hostBridge()!({ op: 'setModified', modified: this.dirty, conflict: false });
-          this.markDirty(); // persist the view layout independently of the abandoned catalog edits
-        }
-        this.store = updated;
-        this.refresh();
-        this.externalChange = false;
-        this.reloadFailure = '';
-      } catch (e) {
-        this.reloadFailure = message(e);
-      }
+      if (revision === this.notification) await this.takeDisk();
     });
     return this.chain;
   }
 
-  private async keepAndReload() {
-    this.chain = this.chain.then(async () => {
-      if (this.dirty && this.fs) await this.saveFiles(this.fs,hostBridge()!);
-    });
-    await this.chain;
-    // A layout gesture during the save keeps the view dirty, but the catalog can reload.
-    if (this.fs && !this.fs.pending()) await this.reloadFromDisk();
+  /** Read the disk and bring the unsaved edits to it. Runs on the chain. False when it has to wait for an answer. */
+  private async takeDisk(chosen?: Side): Promise<boolean> {
+    const bridge = hostBridge();
+    if (!bridge) return false;
+    try {
+      const target = ideFileSystem(bridge);
+      await refreshed(bridge);
+      const [disk, viewText] = [await loadTree(target, ROOT), await readView(bridge)];
+      const base = disk.toData(), viewBase = (parse(viewText) as ViewDoc) ?? {};
+      const clashes = mergeInto(disk, this.base, this.store, chosen);
+      // from here on nothing waits: a drag cannot slip in between reading the view and replacing it
+      const drawn = this.dirty ? this.currentDoc() : this.viewBase;
+      const merged = mergeView(this.viewBase, drawn, viewBase, chosen);
+      this.reloadFailure = '';
+      if (!chosen && clashes.length + merged.clashes.length) {
+        this.clashes = [...clashes, ...merged.clashes.map((c) => this.inView(c))];
+        void bridge({ op: 'setModified', modified: true, conflict: true });
+        return false;
+      }
+      const unsaved = changedSince(base, disk).length > 0;
+      await flush(target, ROOT, disk); // only queues; what the migration of an old model moved goes too
+      this.store = disk;
+      this.fs = target;
+      this.base = base;
+      if (!same(merged.view, normalize(drawn))) await this.showView(merged.view);
+      this.viewBase = viewBase;
+      this.refresh();
+      const answered = this.clashes.length > 0;
+      this.clashes = [];
+      if (answered) void bridge({ op: 'setModified', modified: true, conflict: false });
+      if (unsaved || this.dirty) this.markDirty();
+      return true;
+    } catch (e) {
+      this.reloadFailure = message(e);
+      return false;
+    }
+  }
+
+  private async showView(doc: ViewDoc): Promise<void> {
+    this.doc = doc;
+    this.initialBends = normalizeViewLayout(doc.geometry).edges;
+    this.members = await this.membersFromDoc();
+    if (this.shell) this.shell.bends = this.initialBends;
+  }
+
+  /** A clash in the drawing, told with the name of the box and not with the keys of the file. */
+  private inView(clash: Clash): Clash {
+    const [, , id] = clash.path;
+    const element = id && this.store.types().map((type) => this.store.get(type, id)).find(Boolean);
+    const name = element && typeof element.name === 'string' ? element.name : id;
+    return { ...clash, path: [t('hosts.ide.thisView'), ...(name ? [name, ...clash.path.slice(3)] : clash.path)] };
+  }
+
+  private choose(side: Side): void {
+    this.chain = this.chain.then(async () => { await this.takeDisk(side); });
+  }
+
+  /**
+   * Whether the disk still says what this session started from, in the files about to be written.
+   * The notice of a change may be late, and a save writes whole files: without looking, it would
+   * erase what somebody else wrote a moment ago.
+   */
+  private async diskMoved(bridge: Bridge): Promise<boolean> {
+    const moved = await Promise.all(changedSince(this.base, this.store).map(async ({ type, id, was }) =>
+      !same(was, await readFresh(bridge, pathOf(type, id)))));
+    return moved.some(Boolean)
+      || !same(normalize(this.viewBase), normalize((parse(await readView(bridge)) as ViewDoc) ?? {}));
   }
 
   /** A command from the shell (add/rename/relate/…): apply to the store on the edit chain. */
@@ -376,37 +418,56 @@ export class ModuxArchiIde extends LitElement {
     if (!bridge) return;
     this.chain = this.chain.then(async () => {
       if (!this.fs || (!this.dirty && !asked)) return;
-      if (this.externalChange && this.fs.pending()) return this.reportConflict();
-      if (this.dirty) await this.saveFiles(this.fs, bridge);
+      if (this.clashes.length) {
+        void bridge({ op: 'setModified', modified: true, conflict: true });
+        return;
+      }
+      if (this.dirty) {
+        try {
+          if (await this.diskMoved(bridge) && !await this.takeDisk()) return;
+        } catch (e) {
+          this.error = t('hosts.ide.saveFailed', { message: message(e) });
+          return;
+        }
+        await this.saveFiles(this.fs, bridge);
+      }
       if (!this.dirty) await this.saveImage(bridge);
     });
     await this.chain;
   }
 
+  /** The view as its file has to say it. */
+  private currentDoc(): ViewDoc {
+    const nodes: ViewLayout['nodes'] = {};
+    const sizes: NonNullable<ViewLayout['sizes']> = {};
+    const fills: Record<string, string> = {};
+    const expanded = this.members.filter((m) => m.open).map((m) => m.id);
+    for (const m of this.members) {
+      nodes[m.id] = { x: m.x, y: m.y };
+      sizes[m.id] = { w: m.w, h: m.h };
+      if (m.fill) fills[m.id] = m.fill;
+    }
+    return {
+      viewId: this.doc.viewId,
+      ...(this.doc.name ? { name: this.doc.name } : {}),
+      memberIds: this.members.map((m) => m.id),
+      geometry: {
+        nodes, edges: this.shell?.bends ?? this.initialBends, sizes,
+        ...(Object.keys(fills).length ? { fills } : {}),
+        ...(expanded.length ? { expanded } : {}),
+      },
+    };
+  }
+
   private async saveFiles(fs: IdeFileSystem, bridge: Bridge): Promise<void> {
     try {
       const version = this.editVersion;
-      const nodes: ViewLayout['nodes'] = {};
-      const sizes: NonNullable<ViewLayout['sizes']> = {};
-      const fills: Record<string, string> = {};
-      const expanded = this.members.filter((m) => m.open).map((m) => m.id);
-      for (const m of this.members) {
-        nodes[m.id] = { x: m.x, y: m.y };
-        sizes[m.id] = { w: m.w, h: m.h };
-        if (m.fill) fills[m.id] = m.fill;
-      }
-      this.doc = {
-        viewId: this.doc.viewId,
-        ...(this.doc.name ? { name: this.doc.name } : {}),
-        memberIds: this.members.map((m) => m.id),
-        geometry: {
-          nodes, edges: this.shell?.bends ?? this.initialBends, sizes,
-          ...(Object.keys(fills).length ? { fills } : {}),
-          ...(expanded.length ? { expanded } : {}),
-        },
-      };
+      this.doc = this.currentDoc();
+      const saved = this.store.toData();
       await writeView(bridge, stringify(this.doc));
+      this.viewBase = structuredClone(this.doc);
       await fs.commit();
+      this.base = saved;
       if (version !== this.editVersion) return; // more layout edits arrived during the write
       this.dirty = false;
       void bridge({ op: 'setModified', modified: false, conflict: false });
@@ -513,10 +574,10 @@ export class ModuxArchiIde extends LitElement {
       const bridge = hostBridge();
       if (!bridge || !['LOCAL', 'COORDINATED', 'CRITICAL'].includes(level)) throw Error('Verification unavailable.');
       await this.chain;
-      if (this.externalChange || revision !== JSON.stringify(this.store.toData()))
+      if (this.clashes.length || this.reloadFailure || revision !== JSON.stringify(this.store.toData()))
         throw Error('Catalog changed. Review it again before verification.');
       await this.save(true);
-      if (this.dirty || this.externalChange || this.fs?.pending() || revision !== JSON.stringify(this.store.toData()))
+      if (this.dirty || this.clashes.length || this.reloadFailure || this.fs?.pending() || revision !== JSON.stringify(this.store.toData()))
         throw Error(this.error || 'Catalog not saved. Verification stopped.');
       await bridge({ op: 'evolve', level });
       launched();
@@ -649,16 +710,17 @@ export class ModuxArchiIde extends LitElement {
       return html`<div class="banner">${this.error ?? t('hosts.loadingModel')}</div>`;
     }
     return html`
-      ${this.externalChange && (this.fs?.pending() || this.reloadFailure) ? html`
-        <div class="banner" role="status">Catalog changed on disk.
-          ${this.fs?.pending() ? 'Save paused. Resolve before closing. Keeping local edits can replace external changes to the same files.' : ''}
-          ${this.reloadFailure}
-          <button @click=${() => this.keepAndReload()}>${this.fs?.pending() ? 'Keep local edits and reload' : 'Retry reload'}</button>
-          ${this.fs?.pending() ? html`<button @click=${() => {
-            if (this.confirmDiscard) void this.reloadFromDisk(true);
-            else this.confirmDiscard = true;
-          }}>${this.confirmDiscard ? 'Confirm discard of unsaved catalog edits' : 'Discard local catalog edits…'}</button>` : nothing}
-        </div>` : nothing}
+      ${this.reloadFailure ? html`<div class="banner" role="alert">${t('hosts.ide.reloadFailed', { message: this.reloadFailure })}
+        <button @click=${() => this.reloadFromDisk()}>${t('hosts.ide.retry')}</button></div>` : nothing}
+      ${this.clashes.length ? html`<div class="banner" role="alert">
+        ${t('hosts.ide.clash')}
+        <ul>${this.clashes.map((c) => {
+          const { where, mine, theirs } = describeClash(c, { removed: t('hosts.ide.clashRemoved'), changed: t('hosts.ide.clashChanged') });
+          return html`<li><b>${where}</b>${c.order ? ` (${t('hosts.ide.clashOrder')})` : ''}: ${t('hosts.ide.clashSides', { mine, theirs })}</li>`;
+        })}</ul>
+        <button @click=${() => this.choose('mine')}>${t('hosts.ide.keepMine')}</button>
+        <button @click=${() => this.choose('theirs')}>${t('hosts.ide.keepTheirs')}</button>
+      </div>` : nothing}
       ${this.error ? html`<div class="banner" role="alert">${this.error}</div>` : nothing}
       <modux-evolve @verify-requested=${(e: CustomEvent) => this.verifyEvolution(e.detail)}
         @check-requested=${() => this.askCheck()} .store=${this.store} .commit=${this.commitReview}></modux-evolve>

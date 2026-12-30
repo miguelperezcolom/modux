@@ -416,12 +416,27 @@ element from the project:
 ## Live updates
 
 IntelliJ reloads clean views when its virtual file system detects external catalog
-YAML changes or a text editor saves them. The view keeps its geometry. Save or
-reconcile pending edits before reloading a modified canvas. When a reference
+YAML changes or a text editor saves them. The view keeps its geometry. When a reference
 points at a new local checkout, resolving it refreshes the checkout and catalog
 markers without an IDE-wide sync. A relative path starts at the model directory.
 
 In the web host, reload the browser to see external changes.
+
+### When the model changes while you draw
+
+*Since 0.8.8, in IntelliJ and VS Code.* A `git pull`, another view or an agent may write in the model while you have unsaved
+edits. The editor puts both together: it compares what you changed and what they changed with what was there before, element by
+element and field by field. You add a field and an agent adds another one to the same model: both stay. It looks at the disk
+before each save too, so what somebody wrote a moment ago is not lost.
+
+It asks only when both changed **the same thing**: one field with two values, something one side removed and the other changed,
+or two new steps in the same place of an operation. It says what each side has, and saves nothing until you choose **Keep mine**
+or **Keep what is on disk**. The choice is for the whole list on the screen; everything else is kept from both.
+
+- It works on the files of the model and on the open view. A box moved by both to different places is asked about too.
+- The two edits can be right one by one and wrong together: one side removes an aggregate, the other adds a use case that uses
+  it. **Check** (or `mvn modux:validate`) finds that.
+- Comments written by hand in a file are lost when the editor saves that file, merged or not.
 
 ## Language
 

@@ -45,6 +45,29 @@ public class ModelFilesTest extends BasePlatformTestCase {
         assertEquals("id: booking\nname: Booking\n", files.read("aggregates/booking.yaml"));
     }
 
+    /** Another program writes in the model: the VFS does not know yet, and a save must not write over it. */
+    public void testAFreshReadSeesWhatAnotherProgramWrote() throws IOException {
+        var folder = com.intellij.openapi.util.io.FileUtil.createTempDirectory("modux", "outside").toPath();
+        var booking = folder.resolve("aggregates/booking.yaml");
+        java.nio.file.Files.createDirectories(booking.getParent());
+        java.nio.file.Files.writeString(booking, "id: booking");
+        var onDisk = new ModelFiles(getProject(),
+                com.intellij.openapi.vfs.LocalFileSystem.getInstance().refreshAndFindFileByNioFile(folder));
+        assertEquals("id: booking", onDisk.read("aggregates/booking.yaml"));
+
+        java.nio.file.Files.writeString(booking, "id: booking\nname: Changed outside");
+        java.nio.file.Files.writeString(folder.resolve("aggregates/room.yaml"), "id: room");
+        assertEquals("id: booking", onDisk.read("aggregates/booking.yaml"));
+
+        onDisk.refresh("aggregates/booking.yaml");
+        assertEquals("id: booking\nname: Changed outside", onDisk.read("aggregates/booking.yaml"));
+        onDisk.refresh("aggregates/room.yaml");
+        assertTrue(onDisk.exists("aggregates/room.yaml"));
+        java.nio.file.Files.delete(booking);
+        onDisk.refresh("");
+        assertFalse(onDisk.exists("aggregates/booking.yaml"));
+    }
+
     public void testReadingAnAbsentFileFails() {
         assertThrows(IOException.class, () -> files.read("aggregates/ghost.yaml"));
     }

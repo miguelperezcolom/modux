@@ -2,7 +2,7 @@
 
 > Aprobado el 2026-12-26. Comparación: [domo-modeler-comparison.md](domo-modeler-comparison.md).
 >
-> **Siguiente paso:** el paso 1 de la pieza 14 ([working-together.md](working-together.md)): el editor junta los cambios. Las piezas 10 a 13a están hechas, y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
+> **Siguiente paso:** el paso 2 de la pieza 14 ([working-together.md](working-together.md)): `modux:merge`. El 1, que el editor junte los cambios, está hecho. Las piezas 10 a 13a están hechas, y la 13b espera un sistema propio con el que probarla; de la 11, más lenguajes y registries esperan a que alguien los pida. De la 9, las etiquetas esperan a que alguien las eche en falta. La integración
 > con IntelliJ y VS Code está hecha ([nota](ide-plugin.md), §7.1).
 >
 > Al cerrar una pieza: marcar su casilla, poner al lado su PR y cambiar esta línea.

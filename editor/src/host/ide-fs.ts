@@ -7,6 +7,7 @@
  */
 
 import { parse } from 'yaml';
+import { normalize } from '../store/store.js';
 import type { FileSystem } from '../store/tree.js';
 import { t } from '../i18n/index.js';
 
@@ -65,6 +66,18 @@ export function readOnlyFileSystem(bridge: Bridge, root: string): FileSystem {
  */
 export async function readView(bridge: Bridge): Promise<string> {
   return (await bridge({ op: 'readView' })) as string;
+}
+
+/** An element as its file says it right now. IntelliJ answers `read` from a cache unless it is told not to. */
+export async function readFresh(bridge: Bridge, path: string): Promise<unknown> {
+  if (!await bridge({ op: 'exists', path, fresh: true })) return undefined;
+  const said = normalize(parse((await bridge({ op: 'read', path })) as string)) as { id?: string } | null;
+  return said?.id ? said : undefined;
+}
+
+/** What is read next is what the disk has, also in the IDE that keeps a copy. */
+export async function refreshed(bridge: Bridge): Promise<void> {
+  await bridge({ op: 'listDirs', path: '', fresh: true });
 }
 
 /** A view of the project, as the analysis needs it. */
