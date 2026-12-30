@@ -2,7 +2,7 @@
   "name": "modux",
   "displayName": "Modux",
   "description": "Model your system in a diagram and generate a Spring Boot application from it.",
-  "version": "0.8.7",
+  "version": "0.8.8",
   "publisher": "mateu",
   "license": "MIT",
   "repository": { "type": "git", "url": "https://github.com/miguelperezcolom/modux.git", "directory": "vscode-extension" },

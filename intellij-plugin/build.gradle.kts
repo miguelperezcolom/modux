@@ -7,7 +7,7 @@ plugins {
 }
 
 group = "io.mateu.modux"
-version = "0.8.7"
+version = "0.8.8"
 // IDEA 262 splits JCEF into separate modules. Keep one editor and two disjoint IDE ranges.
 // The fourth component distinguishes the Marketplace uploads, not the Maven release.
 val modularJcef = providers.gradleProperty("modularJcef").orNull == "true"
@@ -63,6 +63,12 @@ intellijPlatform {
         // Shown in the Marketplace listing and in the IDE's plugin updates dialog. HTML, and it
         // must be about THIS version — the full history belongs in the repository.
         changeNotes = """
+            <h4>0.8.8</h4>
+            <ul>
+                <li>Fixed: what a git pull, another view or an agent had just written in the model could be lost when the diagram saved by itself.</li>
+                <li>Those changes and yours are now merged, and it asks only about what both changed.</li>
+                <li>After a Git conflict in the model, <code>mvn modux:merge</code> resolves what is not really one (needs version 0.8.8 of the Maven plugin).</li>
+            </ul>
             <h4>0.8.7</h4>
             <ul>
                 <li>Walk a workflow, a process or a use case step by step on the drawing.</li>

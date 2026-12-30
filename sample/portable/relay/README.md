@@ -17,7 +17,7 @@ There is no remote broker authentication, encryption or production deployment in
 From the repository root, install the candidate generator and plugin as in
 [portable-relay.yml](../../../.github/workflows/portable-relay.yml). Use JDK 21,
 Maven, .NET 10, Python 3.12 with venv, Node 22+ with npm, Rust stable and local
-Docker at `/var/run/docker.sock`. The 0.8.7 release predates durable generation.
+Docker at `/var/run/docker.sock`. Durable generation needs version 0.8.8 or later.
 Set `MODUX_TEST_VERSION` to an installed snapshot version when needed.
 
 ```sh

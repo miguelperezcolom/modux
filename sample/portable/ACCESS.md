@@ -1,6 +1,6 @@
 # Local gateway permission checks
 
-All six experimental portable profiles support one explicit Modux Access rule per protected stateless operation. Build the generator and Maven plugin from the same revision containing the native guards. The 0.8.7 release predates this extension. For durable PostgreSQL commands use the [database-per-tenant variant](durable/TENANTS.md). Both durable examples require unclassified data. The default sample remains public. To protect a POST operation that creates a resource in the store specified by its required string input `store`, use the following fields on that use case.
+All six experimental portable profiles support one explicit Modux Access rule per protected stateless operation. Build the generator and Maven plugin from the same revision containing the native guards. Version 0.8.8 is the first with them. For durable PostgreSQL commands use the [database-per-tenant variant](durable/TENANTS.md). Both durable examples require unclassified data. The default sample remains public. To protect a POST operation that creates a resource in the store specified by its required string input `store`, use the following fields on that use case.
 
 ```yaml
 exposedAsRest: true

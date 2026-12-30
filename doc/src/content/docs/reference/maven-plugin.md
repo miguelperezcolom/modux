@@ -14,7 +14,7 @@ IntelliJ plugin creates) — and carries the generator inside, so any template a
 ```xml
 <groupId>io.mateu.modux</groupId>
 <artifactId>modux-maven-plugin</artifactId>
-<version>0.8.7</version>
+<version>0.8.8</version>
 ```
 
 ## Goal: `init`
@@ -132,7 +132,7 @@ mvn modux:generate    # check it again, then generate
 
 ## Evolve
 
-`modux:evolve` runs the [Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify) on the saved model of one trusted Maven module. The 0.8.7 tag includes the goal for Spring Boot. Advanced checks on portable profiles require a [build containing PR #391](/manual/portable-runtime-parity/#run-portable-checks-from-evolve). The CLI starts from the saved model and never silently edits a requirement to match the code.
+`modux:evolve` runs the [Evolve workflow](/getting-started/organic-driven-development/#refresh-linked-artifacts-and-verify) on the saved model of one trusted Maven module. The goal is there since 0.8.7 for Spring Boot. Advanced checks on portable profiles require [version 0.8.8 or later](/manual/portable-runtime-parity/#run-portable-checks-from-evolve). The CLI starts from the saved model and never silently edits a requirement to match the code.
 
 ```sh
 mvn -N modux:evolve -Dmodux.evolve.level=LOCAL
