@@ -1,5 +1,6 @@
 package io.mateu.modux.plugin;
 
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generateaf.ScenarioOutcome;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
@@ -14,13 +15,14 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 /** Evidence belongs to this invocation, never to a previous binary or to a different service. */
 final class PortableVerification {
     private PortableVerification() {}
 
-    private record Plan(String slug, String profile, List<PortableScenarios.Check> checks) {}
+    private record Plan(String slug, String profile, boolean durable, List<PortableScenarios.Check> checks) {}
 
     static Map<String, ScenarioOutcome> verify(EvolutionReport report, ModuxModel model, List<ServiceEntity> services,
                                                Path output, boolean critical, boolean offline, Log log) throws Exception {
@@ -45,7 +47,7 @@ final class PortableVerification {
             var grants = plan.checks().stream().map(PortableScenarios.Check::grant)
                     .filter(java.util.Objects::nonNull).distinct().toList();
             var identity = grants.isEmpty() ? null : PortableTestIdentity.create(grants);
-            try (var runtime = PortableRuntime.start(plan.profile(), output.resolve(plan.slug()), offline, identity)) {
+            try (var runtime = PortableRuntime.start(plan.profile(), output.resolve(plan.slug()), offline, identity, plan.durable())) {
                 snapshots.add(runtime);
                 for (var check : plan.checks()) {
                     if (!runtime.alive()) throw new IOException("Service stopped");
@@ -123,7 +125,9 @@ final class PortableVerification {
             if (paths.size() != routes.size() || routes.stream().anyMatch(r -> !paths.path(r).path("post").isObject()))
                 throw new IllegalArgumentException("Scenarios must cover every generated portable POST route");
             checks.forEach(c -> covered.add(c.key()));
-            plans.add(new Plan(slug, service.targetProfile(), checks));
+            boolean durable = "postgresql".equalsIgnoreCase(service.database()) && service.outboxEnabled();
+            verifyDurability(slug, durable, manifest.path("ops"), paths, routes);
+            plans.add(new Plan(slug, service.targetProfile(), durable, checks));
         }
         if (!remaining.isEmpty() || plans.isEmpty())
             throw new IllegalArgumentException("Generated service directories do not match this model");
@@ -140,5 +144,35 @@ final class PortableVerification {
                 throw new IllegalArgumentException("Cannot execute context BDD on a portable runtime");
         }
         return plans;
+    }
+
+    static void verifyDurability(String slug, boolean durable, JsonNode operations, JsonNode paths,
+                                 Set<String> routes) {
+        if (!durable) {
+            for (var op : operations) {
+                if (op.has("durable")) throw new IllegalArgumentException("Unexpected durable manifest");
+            }
+            if (routes.stream().anyMatch(route -> paths.path(route).path("post").has("x-modux-durable")))
+                throw new IllegalArgumentException("Unexpected durable OpenAPI operation");
+            return;
+        }
+        if (routes.size() != 1 || !operations.isArray() || operations.size() != 1)
+            throw new IllegalArgumentException("Expected one durable operation");
+        var op = operations.get(0);
+        var route = routes.iterator().next();
+        var protocol = op.path("durable");
+        if (!route.equals(op.path("route").textValue()) || !protocol.isObject()
+                || !("mx_" + slug.replace('-', '_')).equals(protocol.path("namespace").textValue())
+                || !protocol.path("contract").isTextual() || !protocol.path("contract").asText().matches("[0-9a-f]{64}")
+                || !protocol.path("version").isTextual() || !protocol.path("version").asText().matches("[1-9][0-9]{0,9}")
+                || Long.parseLong(protocol.path("version").asText()) > Integer.MAX_VALUE
+                || !protocol.equals(paths.path(route).path("post").path("x-modux-durable")))
+            throw new IllegalArgumentException("Durable manifest and OpenAPI must agree with the service");
+        var events = new HashSet<String>();
+        for (var event : List.of("saved", "requested", "completed", "compensated")) {
+            var name = protocol.path(event).textValue();
+            if (name == null || !name.matches("[A-Z][A-Za-z0-9]*") || !events.add(name))
+                throw new IllegalArgumentException("Expected four distinct durable events");
+        }
     }
 }
