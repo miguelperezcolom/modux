@@ -316,6 +316,7 @@ def exercise(root, profiles):
             """)
             for url, body in zip(urls, commands, strict=True):
                 expect(submit(url, dict(body, expectedVersion=-1)), receipt(body["id"], 0, "invalid"))
+                submit(url, dict(body, label="invalid" + chr(0)), 400)
                 submit(url, body, 500)
             expect(db.execute("""
                 SELECT (SELECT count(*) FROM mx_orders.aggregates),

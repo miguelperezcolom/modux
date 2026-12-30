@@ -292,18 +292,21 @@ public class GenerateCodeUseCase {
     }
 
     private boolean hasDurableReceipt(BoundedContextEntity context, UseCaseEntity command) {
+        boolean supplied = false;
         for (var service : repository.findAllOfType(ServiceEntity.class)) {
-            if (!PortableDurability.enabled(service) || ServiceTarget.of(service).status() != ServiceTarget.Status.EXPERIMENTAL) continue;
             try {
                 var units = deployedUnits(service);
-                if (units.stream().noneMatch(u -> context.id().equals(u.id()) && List.of(command.id()).equals(u.useCaseIds()))) continue;
+                if (units.stream().noneMatch(u -> context.id().equals(u.id()) && u.useCaseIds() != null
+                        && u.useCaseIds().contains(command.id()))) continue;
+                if (!PortableDurability.enabled(service)
+                        || ServiceTarget.of(service).status() != ServiceTarget.Status.EXPERIMENTAL) return false;
                 PortableService.plan(store, service, serviceName(service), units);
-                return true;
+                supplied = true;
             } catch (IllegalArgumentException incomplete) {
-                // Check reports the unsupported plan separately.
+                return false;
             }
         }
-        return false;
+        return supplied;
     }
 
     /** The arguments nothing gives a value to; of a call, the required ones apart from the optional. */

@@ -41,6 +41,10 @@ final class PortableOpenApi {
                 post.set("x-modux-durable", op.required("durable"));
                 ((ObjectNode) responses.get("200")).put("description",
                         "Command receipt. Only accepted acknowledges a committed write. Check status before continuing.");
+                post.at("/requestBody/content/application~1json/schema/properties").forEach(field -> {
+                    if ("string".equals(field.path("type").asText()))
+                        ((ObjectNode) field).putObject("not").put("pattern", "\\u0000");
+                });
                 var status = (ObjectNode) responses.at("/200/content/application~1json/schema/properties/status");
                 status.putArray("enum").add("accepted").add("pending").add("conflict").add("invalid");
                 responses.putObject("500").put("description", "Outcome unknown. Retry the identical command with the same commandId.");

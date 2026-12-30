@@ -62,6 +62,8 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
     permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
 </#if>
 <#if op.durable??>
+    if any(isinstance(value, str) and chr(0) in value for value in request.values()):
+        raise HTTPException(status_code=400, detail="Invalid request")
     try:
         if os.environ["PGHOST"] != "127.0.0.1" or not all(
             os.environ[name].strip() for name in ("PGDATABASE", "PGUSER", "PGPASSWORD")

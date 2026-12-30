@@ -24,7 +24,7 @@ app.MapPost("${operation.route}", <#if operation.durable??>async Task<IResult><#
 {
 <#list operation.inputs as field>
 <#if field.type == "string">
-    if (string.IsNullOrWhiteSpace(request.@${field.name})) return Results.BadRequest();
+    if (string.IsNullOrWhiteSpace(request.@${field.name})<#if operation.durable??> || request.@${field.name}.Contains((char)0)</#if>) return Results.BadRequest();
 </#if>
 </#list>
 <#if operation.durable??>

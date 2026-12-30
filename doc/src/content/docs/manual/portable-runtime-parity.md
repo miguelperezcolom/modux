@@ -98,7 +98,7 @@ curl -sS http://127.0.0.1:18102/v1/orders -H 'Content-Type: application/json' \
 | 200 | `pending` | Another command is in flight for this order. Check its outcome first. |
 | 200 | `conflict` | Check the version and whether a command ID was reused for a different payload. |
 | 200 | `invalid` | Correct a rejected value such as a negative expected version. |
-| 400 | Invalid HTTP input | Correct the request shape or field types. |
+| 400 | Invalid HTTP input | Correct the request shape or field types. PostgreSQL text cannot contain U+0000. |
 | 500 or lost response | Unknown outcome | Retry the identical body with the **same command ID**. |
 
 An accepted retry returns the original receipt even after resolution. Query
@@ -107,9 +107,11 @@ version. Keep the outbox history and command records for deduplication and recov
 
 ### Drive the projection and participant
 
-Run the following in psql with the same database. A trusted worker must call
+Run the following in psql with the same database. Use one trusted projection worker to avoid
+lock-order conflicts between overlapping batches. Have it call
 `project_batch` repeatedly in separate short transactions. Each call handles
-up to 1–1000 unseen events. Poll again even after an empty batch because event IDs
+a batch of up to 1000 unseen events. The search for unseen rows grows with
+history. Measure it on representative data before planning higher volumes. Poll again even after an empty batch because event IDs
 can commit out of order. An inbox deduplicates deliveries, and aggregate versions
 prevent old snapshots from overwriting newer ones.
 
