@@ -10,13 +10,34 @@ mod modux_access;
 </#if>
 
 <#list ops as operation>
+<#list operation.inputs as field>
+<#if field.type == "children" || field.type == "object">
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+#[allow(non_snake_case, non_camel_case_types)]
+pub struct ${operation.name}_${field.name} {
+<#list field.fields as part>
+    #[serde(rename = "${rustString(part.name)}")]
+    pub field_${part.name}: ${types[part.type]},
+</#list>
+}
+
+impl ${operation.name}_${field.name} {
+    fn valid(&self) -> bool {
+        true<#list field.fields as part><#if part.type == "string">
+            && !self.field_${part.name}.trim().is_empty() && !self.field_${part.name}.as_bytes().contains(&0)</#if></#list>
+    }
+}
+
+</#if>
+</#list>
 #[derive(Deserialize<#if operation.durable??>, Serialize</#if>)]
 #[serde(deny_unknown_fields)]
 #[allow(non_snake_case)]
 pub struct ${operation.name}Request {
 <#list operation.inputs as field>
     #[serde(rename = "${rustString(field.name)}")]
-    pub field_${field.name}: ${types[field.type]},
+    pub field_${field.name}: <#if field.type == "object">${operation.name}_${field.name}<#elseif field.type == "children">Vec<${operation.name}_${field.name}><#else>${types[field.type]}</#if>,
 </#list>
 }
 
@@ -47,11 +68,33 @@ async fn post_${operation.name}(
     body: Result<Json<Map<String, Value>>, JsonRejection>,
 ) -> Result<<#if operation.custom || operation.durable?? || operation.access?has_content>axum::response::Response<#else>Json<${operation.name}Response></#if>, StatusCode> {
     let Json(fields) = body.map_err(|_| StatusCode::BAD_REQUEST)?;
+<#list operation.inputs as field>
+<#if field.type == "object">
+    if !fields.get("${rustString(field.name)}").is_some_and(Value::is_object) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+<#elseif field.type == "children">
+    // Serde also accepts positional arrays for structs. Only named JSON objects are valid.
+    if !fields.get("${rustString(field.name)}").and_then(Value::as_array)
+        .is_some_and(|items| (1..=100).contains(&items.len()) && items.iter().all(Value::is_object)) {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+</#if>
+</#list>
     let request: ${operation.name}Request = serde_json::from_value(Value::Object(fields))
         .map_err(|_| StatusCode::BAD_REQUEST)?;
 <#list operation.inputs as field>
 <#if field.type == "string" && field.required>
     if request.field_${field.name}.trim().is_empty()<#if operation.durable??> || request.field_${field.name}.as_bytes().contains(&0)</#if> {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+<#elseif field.type == "object">
+    if !request.field_${field.name}.valid() {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+<#elseif field.type == "children">
+    let mut ids = std::collections::HashSet::new();
+    if request.field_${field.name}.iter().any(|item| !item.valid() || !ids.insert(&item.field_id)) {
         return Err(StatusCode::BAD_REQUEST);
     }
 </#if>
