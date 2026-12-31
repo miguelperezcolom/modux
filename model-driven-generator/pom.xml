@@ -43,7 +43,7 @@
         <argLine/>
         <java.version>21</java.version>
         <!-- the Mateu release whose design contract (mateu-uidl) the Figma importer reads -->
-        <mateu.version>3.3.3</mateu.version>
+        <mateu.version>3.9.0</mateu.version>
     </properties>
     <dependencyManagement>
         <dependencies>
@@ -182,7 +182,7 @@
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
-            <version>2.2.220</version>
+            <version>2.6.260</version>
             <scope>runtime</scope>
         </dependency>
         <dependency>
@@ -295,7 +295,7 @@
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-javadoc-plugin</artifactId>
-                <version>3.6.3</version>
+                <version>3.12.0</version>
                 <configuration>
                     <sourcepath>src/main/java</sourcepath>
                     <source>21</source>
