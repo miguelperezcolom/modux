@@ -1,0 +1,45 @@
+# Publishes io.mateu.modux:modux-permissions, whose code is in miguelperezcolom/modux-access, to Maven Central.
+# It lives here because this repository holds the credentials of the io.mateu.modux namespace. Started by hand.
+name: Publish permissions library
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version to publish; modux-access needs the tag permissions-v<version>
+        required: true
+permissions:
+  contents: read
+concurrency:
+  group: publish-permissions
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          repository: miguelperezcolom/modux-access
+          ref: refs/tags/permissions-v${{ inputs.version }}
+          persist-credentials: false
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5.7.0
+        with:
+          distribution: temurin
+          java-version: "21"
+          server-id: central
+          server-username: CENTRAL_USERNAME
+          server-password: CENTRAL_TOKEN
+          gpg-private-key: ${{ secrets.GPG_PRIVATE_KEY }}
+          gpg-passphrase: MAVEN_GPG_PASSPHRASE
+      - name: The tag names the version of the library
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          actual=$(mvn -q -f permissions help:evaluate -Dexpression=project.version -DforceStdout)
+          [ "$actual" = "$VERSION" ] || { echo "::error::the library is $actual, not $VERSION"; exit 1; }
+      - name: Test and publish
+        env:
+          CENTRAL_USERNAME: ${{ secrets.CENTRAL_USERNAME }}
+          CENTRAL_TOKEN: ${{ secrets.CENTRAL_TOKEN }}
+          MAVEN_GPG_PASSPHRASE: ${{ secrets.GPG_PASSPHRASE }}
+        run: mvn -B -ntp -f permissions -P release deploy
