@@ -169,8 +169,6 @@ To go back, remove `authorization` and generate again. Keep `permissions.lock`.
   refused with a 403. Grant in `*`, or in fewer scopes.
 - **The Kubernetes manifests cover the services, not the gateway.** They expect it at
   `http://gateway:8088`.
-- The library the generated code uses, `io.mateu.modux:modux-permissions`, is **not on Maven Central
-  yet**: install it from the repository of the Access service.
 
 ## A project to start from
 
