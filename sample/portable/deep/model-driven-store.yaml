@@ -1,0 +1,115 @@
+projects:
+- {id: checkout, name: Checkout, outputPath: generated, packageName: com.example.checkout, serviceIds: [orders], tenancyStrategy: NONE}
+services:
+- id: orders
+  name: Orders
+  port: 18102
+  targetProfile: java-quarkus
+  moduleIds: [ordering]
+  database: postgresql
+  outboxEnabled: true
+modules:
+- {id: ordering, name: Ordering, boundedContextId: sales, main: true}
+boundedContexts:
+- id: sales
+  name: Sales
+  useCaseIds: [place]
+  aggregateIds: [order]
+  domainEventIds: [saved, requested, completed, compensated]
+  readModelIds: [summary]
+  projectionIds: [by-id]
+  sagaIds: [reservation]
+  entityIds: [line, allocation, lot]
+  valueObjectIds: [parcel, origin, region]
+entities:
+- {id: line, name: OrderLine, modelId: line-model, parentAggregateId: order, isCollection: true}
+- {id: allocation, name: Allocation, modelId: allocation-model, parentAggregateId: order, isCollection: true}
+- {id: lot, name: Lot, modelId: lot-model, parentAggregateId: order, isCollection: true}
+valueObjects:
+- {id: parcel, name: Parcel, type: RECORD, modelId: parcel-model}
+- {id: origin, name: Origin, type: RECORD, modelId: origin-model}
+- {id: region, name: Region, type: RECORD, modelId: region-model}
+models:
+- id: command
+  name: OrderCommand
+  fields:
+  - {id: order-id, name: id, basicType: true, type: string, validations: [{id: required-id, type: NotBlank}]}
+  - {id: key, name: commandId, basicType: true, type: string, validations: [{id: required-key, type: NotBlank}]}
+  - {id: expected, name: expectedVersion, basicType: true, type: integer, validations: [{id: required-version, type: NotNull}]}
+  - {id: quantity, name: quantity, basicType: true, type: integer, validations: [{id: required-quantity, type: NotNull}]}
+  - {id: label, name: label, basicType: true, type: string, validations: [{id: required-label, type: NotBlank}]}
+  - {id: lines-field, name: lines, basicType: false, entityId: line, collection: true}
+- id: line-model
+  name: LineDetails
+  fields:
+  - {id: line-id, name: id, basicType: true, type: string, validations: [{id: required-line, type: NotBlank}]}
+  - {id: allocations-field, name: allocations, basicType: false, entityId: allocation, collection: true}
+- id: allocation-model
+  name: AllocationDetails
+  fields:
+  - {id: allocation-id, name: id, basicType: true, type: string, validations: [{id: required-allocation, type: NotBlank}]}
+  - {id: parcel-field, name: parcel, basicType: false, valueObjectId: parcel}
+- id: parcel-model
+  name: ParcelDetails
+  fields:
+  - {id: lots-field, name: lots, basicType: false, entityId: lot, collection: true}
+- id: lot-model
+  name: LotDetails
+  fields:
+  - {id: lot-id, name: id, basicType: true, type: string, validations: [{id: required-lot, type: NotBlank}]}
+  - {id: units-field, name: units, basicType: true, type: integer, validations: [{id: required-units, type: NotNull}]}
+  - {id: origin-field, name: origin, basicType: false, valueObjectId: origin}
+- id: origin-model
+  name: OriginDetails
+  fields:
+  - {id: region-field, name: region, basicType: false, valueObjectId: region}
+- id: region-model
+  name: RegionDetails
+  fields:
+  - {id: region-code, name: code, basicType: true, type: string, validations: [{id: required-region, type: NotBlank}]}
+  - {id: region-insular, name: insular, basicType: true, type: bool, validations: [{id: required-insular, type: NotNull}]}
+- id: receipt
+  name: Receipt
+  fields:
+  - {id: receipt-id, name: id, basicType: true, type: string}
+  - {id: version, name: version, basicType: true, type: integer}
+  - {id: status, name: status, basicType: true, type: string}
+aggregates:
+- {id: order, name: Order, modelId: command, dataAccess: STORED_PROCEDURE, idType: STRING, optimisticLockingEnabled: true, valueObjectIds: [parcel, origin, region]}
+domainEvents:
+- {id: saved, name: OrderSaved, modelId: command, schemaVersion: "1", replayable: true}
+- {id: requested, name: ReservationRequested, modelId: command, schemaVersion: "1", replayable: true}
+- {id: completed, name: OrderCompleted, modelId: command, schemaVersion: "1", replayable: true}
+- {id: compensated, name: OrderCompensated, modelId: command, schemaVersion: "1", replayable: true}
+readModels:
+- {id: summary, name: OrderSummary, boundedContextId: sales, modelId: command, storageType: Relational, consistency: Eventual}
+projections:
+- id: by-id
+  name: OrdersById
+  readModelId: summary
+  rebuildStrategy: REPLAY
+  handlers:
+  - {id: show, name: Show, domainEventId: saved, type: Upsert}
+  - {id: restore, name: Restore, domainEventId: compensated, type: Upsert}
+sagas:
+- id: reservation
+  name: Reservation
+  persistenceEnabled: true
+  triggeringEventIds: [saved]
+  steps:
+  - {id: reserve, name: Reserve, type: PublishDomainEvent, domainEventId: requested, compensatingStepId: revert}
+  - {id: confirm, name: Confirm, type: PublishDomainEvent, domainEventId: completed}
+  - {id: revert, name: Revert, type: PublishDomainEvent, domainEventId: compensated}
+useCases:
+- id: place
+  name: PlaceOrder
+  exposedAsRest: true
+  idempotencyEnabled: true
+  idempotencyKeyField: commandId
+  publicAccess: true
+  restPath: /orders
+  inputModelId: command
+  outputModelId: receipt
+  steps:
+  - {id: write, name: Save, type: SaveAggregate, aggregateId: order}
+  - {id: announce, name: Announce, type: PublishDomainEvent, domainEventId: saved}

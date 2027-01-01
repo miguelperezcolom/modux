@@ -8,6 +8,15 @@ import java.util.*;
 
 /** Compile explicit ownership and one-hop references. Never infer a relationship from a field name. */
 final class PortableStructure {
+    // Bound paths and expanded shape independently. A small DAG of reused records
+    // can otherwise expand exponentially in the generated SQL, DTOs and schemas.
+    private static final int MAX_DEPTH = 6;
+    private static final int MAX_NESTED_MEMBERS = 256;
+    private int remaining = MAX_NESTED_MEMBERS;
+    private final Set<String> entities = new HashSet<>();
+    private final Set<String> objects = new HashSet<>();
+    private final Set<String> path = new HashSet<>();
+
     private PortableStructure() {}
 
     private static void check(boolean ok, String detail) {
@@ -26,18 +35,29 @@ final class PortableStructure {
     static List<Map<String, Object>> inputs(ModelStore store, BoundedContextEntity unit, List<ModelFieldEntity> fields) {
         check(ids(unit.aggregateIds()).size() == 1, "expected one aggregate");
         var root = get(store, unit.aggregateIds().getFirst(), AggregateEntity.class);
-        var entities = new HashSet<String>();
-        var objects = new HashSet<String>();
+        var shape = new PortableStructure();
+        shape.path.add(root.modelId());
+        var result = shape.expand(store, root, fields, 0);
+        check(ids(unit.entityIds()).equals(shape.entities) && ids(unit.valueObjectIds()).equals(shape.objects)
+                && shape.objects.containsAll(ids(root.valueObjectIds())), "all child entities and record values must belong to this module and be used");
+        return result;
+    }
+
+    private List<Map<String, Object>> expand(ModelStore store, AggregateEntity root, List<ModelFieldEntity> fields, int depth) {
         var result = new ArrayList<Map<String, Object>>();
         for (var field : fields) {
+            // Canonical member order keeps the model fingerprint stable across JVM launches.
             var d = new TreeMap<String, Object>();
             if (field.basicType()) {
                 d.putAll(PortableService.describe(List.of(field)).getFirst());
                 if (PortableService.text(field.referenceAggregateId())) {
+                    check(depth == 0, "references are supported only on root fields");
                     check(!Set.of("id", "commandId", "tenant", "expectedVersion").contains(field.name()), "reference needs a business field");
                     reference(store, root, field.referenceAggregateId(), d);
                 }
             } else {
+                check(field.piiClassification() == null || "NONE".equals(field.piiClassification().name()),
+                        "classified nested fields are unsupported");
                 String model;
                 if (PortableService.text(field.entityId())) {
                     var child = get(store, field.entityId(), EntityEntity.class);
@@ -55,9 +75,13 @@ final class PortableStructure {
                     d.put("valueObjectId", value.id());
                     model = value.modelId();
                 }
-                var members = PortableService.fields(store, model, true, false);
-                // Canonical member order keeps the model fingerprint stable across JVM launches.
-                var shape = PortableService.describe(members).stream().map(TreeMap::new).toList();
+                check(path.add(model), "recursive aggregate model " + model);
+                check(depth < MAX_DEPTH, "aggregate nesting exceeds " + MAX_DEPTH + " levels");
+                var members = PortableService.fields(store, model, true, true);
+                remaining -= members.size();
+                check(remaining >= 0, "aggregate exceeds " + MAX_NESTED_MEMBERS + " expanded nested fields");
+                var shape = expand(store, root, members, depth + 1);
+                path.remove(model);
                 check(shape.stream().allMatch(m -> "NONE".equals(m.get("classification"))), "classified nested fields are unsupported");
                 check(!PortableService.text(field.entityId()) || shape.stream().anyMatch(m -> "id".equals(m.get("name")) && "string".equals(m.get("type"))),
                         "child collection requires a string id");
@@ -68,8 +92,6 @@ final class PortableStructure {
             }
             result.add(d);
         }
-        check(ids(unit.entityIds()).equals(entities) && ids(unit.valueObjectIds()).equals(objects)
-                && objects.containsAll(ids(root.valueObjectIds())), "all child entities and record values must belong to this module and be used");
         return List.copyOf(result);
     }
 
