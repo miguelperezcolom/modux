@@ -127,6 +127,9 @@ def exercise(root, profiles):
         schema = operations[method]["requestBody"]["content"]["application/json"]["schema"]
         Draft202012Validator.check_schema(schema)
         validators[method] = Draft202012Validator(schema)
+    age = "x-modux-reference-max-age-seconds"
+    expect(validators["post"].schema["properties"]["customerId"][age], 60)
+    expect(validators["patch"].schema["properties"]["changes"]["properties"]["customerId"][age], 60)
     with database() as (_, source, a, _), database() as (_, receiver, b, pg):
         worker = install(output, source, receiver)
         seed_customers(source, json.loads(contract[2]))
