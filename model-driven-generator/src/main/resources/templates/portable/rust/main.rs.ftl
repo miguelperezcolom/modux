@@ -217,12 +217,15 @@ async fn post_${operation.name}(
 </#if>
 }
 
+<#if (durable.childEdits)!false>
+<#include "edit.rs.ftl">
+</#if>
 </#list>
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let app = Router::new()
 <#list ops as operation>
-        .route("${rustString(operation.route)}", post(post_${operation.name}))
+        .route("${rustString(operation.route)}", post(post_${operation.name})<#if (durable.childEdits)!false>.patch(patch_${operation.name})</#if>)
 </#list>
 <#if protectedApi>
         .with_state(std::sync::Arc::new(modux_access::Access::load()))

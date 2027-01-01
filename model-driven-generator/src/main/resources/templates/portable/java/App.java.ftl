@@ -106,7 +106,7 @@ public class App {
         return value;
     }
 
-    private static JsonNode submit(JsonNode command<#if ops[0].rule!false>, int ruleStatus</#if>) throws Exception {
+    private static java.sql.Connection database() throws Exception {
         if (!"127.0.0.1".equals(setting("PGHOST"))) throw new IllegalStateException();
         var source = new PGSimpleDataSource();
         source.setServerNames(new String[]{"127.0.0.1"});
@@ -118,7 +118,11 @@ public class App {
         source.setPassword(setting("PGPASSWORD"));
         source.setConnectTimeout(5);
         source.setSocketTimeout(15);
-        try (var connection = source.getConnection();
+        return source.getConnection();
+    }
+
+    private static JsonNode submit(JsonNode command<#if ops[0].rule!false>, int ruleStatus</#if>) throws Exception {
+        try (var connection = database();
              var statement = connection.prepareStatement("SELECT ${durable.namespace}.submit<#if ops[0].rule!false>_checked</#if>(CAST(? AS jsonb), '${durable.contract}'<#if ops[0].rule!false>, ?</#if>)::text")) {
             statement.setString(1, command.toString());
 <#if ops[0].rule!false>
@@ -251,5 +255,8 @@ public class App {
 </#if>
         return <#if quarkus>Response.ok(response).header("Cache-Control", "no-store").build()<#else>HttpResponse.ok(response).header("Cache-Control", "no-store")</#if>;
     }
+<#if (durable.childEdits)!false>
+<#include "edit.java.ftl">
+</#if>
 </#list>
 }
