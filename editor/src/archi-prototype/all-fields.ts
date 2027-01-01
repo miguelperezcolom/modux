@@ -13,6 +13,8 @@ import {
 } from '../store/schema.js';
 import { isPresent, type ModelStore } from '../store/store.js';
 
+import { aggregateShape } from './aggregate-shape.js';
+
 type Piece = Record<string, unknown>;
 
 /** `readModelId` → `Read model`: the name the model itself uses, for what is stored. */
@@ -71,6 +73,32 @@ export class AllFields extends LitElement {
     this.dispatchEvent(new CustomEvent('element-chosen', { detail: { id: to.rootId }, bubbles: true, composed: true }));
   }
 
+  private relationships(def: DefName, value: Piece) {
+    if (!this.store || !['AggregateEntity', 'UseCaseEntity'].includes(def)) return nothing;
+    const model = def === 'AggregateEntity' ? value.modelId : value.inputModelId;
+    if (typeof model !== 'string') return nothing;
+    const { rows, truncated } = aggregateShape(this.store, model);
+    if (!rows.length && !truncated) return nothing;
+    const link = (row: typeof rows[number]) => {
+      const match = locate(this.store!, row.target);
+      return match && match.type === row.bucket && !match.path.length
+        ? html`<button @click=${() => this.go(match)}>${row.label}</button>`
+        : row.label;
+    };
+    return html`<details class="shape">
+      <summary>${t('archi.shape.title')} (${rows.length}${truncated ? '+' : ''})</summary>
+      ${rows.map(row => html`<div>
+        <code>${row.path}</code>
+        <span>${t(`archi.shape.${row.kind}`)} ·
+          ${link(row)}
+          ${row.age != null ? t('archi.shape.age', { seconds: String(row.age) }) : nothing}
+        </span>
+        ${row.warning ? html`<strong>${t(`archi.shape.${row.warning}`)}</strong>` : nothing}
+      </div>`)}
+      ${truncated ? html`<strong>${t('archi.shape.truncated')}</strong>` : nothing}
+    </details>`;
+  }
+
   override render() {
     const at = this.store && locate(this.store, this.elementId);
     if (!at) return nothing;
@@ -83,6 +111,7 @@ export class AllFields extends LitElement {
         ${at.path.length ? nothing : html`<button class="delete" @click=${() => this.run({ kind: 'remove-element', type: at.type, id: at.id })}>${t('archi.all.delete')}</button>`}
       </div>
       ${!at.path.length && typeDoc(at.type) ? html`<p>${typeDoc(at.type)}</p>` : nothing}
+      ${this.relationships(at.def, value)}
       <div class="find">
         <input type="search" placeholder=${t('archi.all.search')} .value=${this.query} @keydown=${this.keys} @input=${(e: Event) => (this.query = target(e).value)} />
         <label><input type="checkbox" .checked=${this.onlyFilled} @change=${(e: Event) => (this.onlyFilled = target(e).checked)} /> ${t('archi.all.onlyFilled')}</label>
@@ -244,6 +273,12 @@ export class AllFields extends LitElement {
 
   static override styles = css`
     :host { display: block; padding: 10px 14px; font-size: 13px; color: #1e293b; max-width: 720px; }
+    .shape { margin: 10px 0; border-block: 1px solid #e2e8f0; padding: 8px 0; }
+    .shape summary { cursor: pointer; font-weight: 600; }
+    .shape div { margin: 8px 0 0 4px; padding-left: 9px; border-left: 2px solid #93c5fd; overflow-wrap: anywhere; }
+    .shape span, .shape strong { display: block; font-size: 12px; }
+    .shape strong { color: #92400e; }
+    .shape button { border: none; background: none; text-decoration: underline; padding: 1px; color: #1d4ed8; overflow-wrap: anywhere; max-width: 100%; }
     .head { display: flex; gap: 8px; align-items: baseline; } .head code, .head span, p { color: #64748b; font-size: 12px; }
     .head .delete { margin-left: auto; color: #b91c1c; }
     p { margin: 4px 0 0; }
