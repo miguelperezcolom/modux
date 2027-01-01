@@ -38,3 +38,18 @@ it('bounds expansion across reusable model branches', () => {
   expect(result.truncated).toBe(true);
   expect(result.rows.length).toBeLessThanOrEqual(512);
 });
+
+it('separates missing targets and models, preserves code tables and limits depth', () => {
+  const models = Array.from({ length: 20 }, (_, i) => ({
+    id: 'm' + i, fields: [{ name: 'child', entityId: 'item' + i }],
+  }));
+  const entities = models.map((_, i) => ({ id: 'item' + i, modelId: 'm' + (i + 1) }));
+  const store = ModelStore.from({ models, entities, codeTables: [{ id: 'codes', name: 'Kinds' }] });
+  store.put('models', { id: 'root', fields: [
+    { referenceAggregateId: 'codes' }, { entityId: 'lost' }, { entityId: 'item19' },
+  ] });
+  expect(aggregateShape(store, 'root').rows).toMatchObject([
+    { path: '?', label: 'Kinds', bucket: 'codeTables' }, { warning: 'missing' }, { warning: 'model' },
+  ]);
+  expect(aggregateShape(store, 'm0').rows.at(-1)?.warning).toBe('depth');
+});

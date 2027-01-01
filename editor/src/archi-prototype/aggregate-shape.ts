@@ -3,9 +3,10 @@ import { nested, type ModelStore } from '../store/store.js';
 type ShapeRow = {
   path: string;
   target: string;
+  bucket: string;
   label: string;
   kind: 'collection' | 'record' | 'reference' | 'entity';
-  warning?: 'cycle' | 'missing' | 'depth';
+  warning?: 'cycle' | 'missing' | 'model' | 'depth';
   age?: number;
 };
 
@@ -24,20 +25,21 @@ export function aggregateShape(store: ModelStore, modelId: string) {
       const entity = text(field.entityId);
       const id = reference || entity || text(field.valueObjectId);
       if (!id) continue;
-      const target = reference ? store.get('aggregates', id) ?? store.get('codeTables', id)
-        : store.get(entity ? 'entities' : 'valueObjects', id);
+      const bucket = reference ? store.has('aggregates', id) ? 'aggregates' : 'codeTables'
+        : entity ? 'entities' : 'valueObjects';
+      const target = store.get(bucket, id);
       const next = text(target?.modelId);
       const collection = field.collection === true;
-      const path = prefix + (text(field.name) || field.id) + (collection ? '[]' : '');
+      const path = prefix + (text(field.name) || text(field.id) || '?') + (collection ? '[]' : '');
       const row: ShapeRow = {
-        path, target: id, label: text(target?.name) || id,
+        path, bucket, target: id, label: text(target?.name) || id,
         kind: reference ? 'reference' : collection ? 'collection' : entity ? 'entity' : 'record',
       };
       if (reference && typeof field.referenceMaxAgeSeconds === 'number') row.age = field.referenceMaxAgeSeconds;
       rows.push(row);
       if (!target) row.warning = 'missing';
       else if (!reference && (next || entity || target.type === 'RECORD')) {
-        if (!store.has('models', next)) row.warning = 'missing';
+        if (!store.has('models', next)) row.warning = 'model';
         else if (stack.has(next)) row.warning = 'cycle';
         else if (stack.size >= 16) row.warning = 'depth';
         else walk(next, path + '.', stack);

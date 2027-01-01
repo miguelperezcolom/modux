@@ -79,14 +79,18 @@ export class AllFields extends LitElement {
     if (typeof model !== 'string') return nothing;
     const { rows, truncated } = aggregateShape(this.store, model);
     if (!rows.length && !truncated) return nothing;
+    const link = (row: typeof rows[number]) => {
+      const match = locate(this.store!, row.target);
+      return match && match.type === row.bucket && !match.path.length
+        ? html`<button @click=${() => this.go(match)}>${row.label}</button>`
+        : row.label;
+    };
     return html`<details class="shape">
       <summary>${t('archi.shape.title')} (${rows.length}${truncated ? '+' : ''})</summary>
       ${rows.map(row => html`<div>
         <code>${row.path}</code>
         <span>${t(`archi.shape.${row.kind}`)} ·
-          ${row.warning === 'missing' && !this.all.some(x => x.rootId === row.target) ? row.label :
-            html`<button @click=${() => this.dispatchEvent(new CustomEvent('element-chosen',
-              { detail: { id: row.target }, bubbles: true, composed: true }))}>${row.label}</button>`}
+          ${link(row)}
           ${row.age != null ? t('archi.shape.age', { seconds: String(row.age) }) : nothing}
         </span>
         ${row.warning ? html`<strong>${t(`archi.shape.${row.warning}`)}</strong>` : nothing}
