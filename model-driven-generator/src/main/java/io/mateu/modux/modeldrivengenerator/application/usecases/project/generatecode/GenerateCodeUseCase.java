@@ -502,9 +502,10 @@ public class GenerateCodeUseCase {
         if (!portable.isEmpty()) {
             catalogApp = false;
             var descriptions = new ArrayList<Map<String, Object>>();
+            var references = PortableReferences.compile(portable.values());
             for (var service : services) {
                 var plan = portable.get(serviceName(service));
-                if (plan != null) descriptions.add(generatePortable(plan));
+                if (plan != null) descriptions.add(generatePortable(plan, references));
                 else generateService(project, service, true);
             }
             var data = Map.<String, Object>of("services", descriptions);
@@ -688,7 +689,7 @@ public class GenerateCodeUseCase {
     // ─── Service level ────────────────────────────────────────────────────────
 
     @SneakyThrows
-    private Map<String, Object> generatePortable(PortableService plan) {
+    private Map<String, Object> generatePortable(PortableService plan, PortableReferences references) {
         var backend = PortableBackend.of(plan.profile());
         var base = generationRoot.resolve(plan.slug()).toString();
         var templates = "portable/" + backend.folder() + "/";
@@ -698,6 +699,13 @@ public class GenerateCodeUseCase {
         var durable = plan.operations().getFirst().get("durable");
         if (durable != null) {
             templateData.put("durable", durable);
+            if (references.publishers().contains(((Map<?, ?>) durable).get("namespace")))
+                templateData.put("publishReferences", true);
+            var subscriptions = references.subscriptions().get(plan.slug());
+            if (subscriptions != null) {
+                templateData.put("referenceSources", subscriptions);
+                createFile(base, templateData, "portable/sync_references.py.ftl", "sync_references.py");
+            }
             createFile(base, templateData, "portable/durable.sql.ftl", "durable.sql");
         }
         boolean protectedApi = plan.operations().stream().anyMatch(op -> op.containsKey("access"));

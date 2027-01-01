@@ -57,6 +57,7 @@ public class ModelFileRepository implements ModelRepository {
                                     .withReadOnly(previous != null ? previous.readOnly() : null)
                                     .withSystemValue(previous != null ? previous.systemValue() : null)
                                     .withReferenceAggregateId(previous != null ? previous.referenceAggregateId() : null)
+                                    .withReferenceMaxAgeSeconds(previous != null ? previous.referenceMaxAgeSeconds() : null)
                                     .withCurrencyField(previous != null ? previous.currencyField() : null)
                                     .withContentTypeId(previous != null ? previous.contentTypeId() : null)
                                     .withConditions(previous != null ? previous.visibleWhen() : null,

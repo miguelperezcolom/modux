@@ -138,7 +138,7 @@ public class ImportDatabaseUseCase {
         return new ModelFieldEntity(f.id(), f.name(), f.basicType(), f.type(), f.modelId(), f.isEnum(), f.enumId(), f.validations(),
                 f.piiClassification(), f.anonymizationStrategy(), label, f.priority(), f.identifier(), f.valueObjectId(), f.entityId(),
                 f.collection(), f.stereotype(), f.readOnly(), f.systemValue(), f.referenceAggregateId(), f.currencyField(), f.contentTypeId(),
-                f.visibleWhen(), f.requiredWhen(), f.computed(), f.numbering());
+                f.visibleWhen(), f.requiredWhen(), f.computed(), f.numbering(), f.referenceMaxAgeSeconds());
     }
 
     // ---- the database --------------------------------------------------------------------

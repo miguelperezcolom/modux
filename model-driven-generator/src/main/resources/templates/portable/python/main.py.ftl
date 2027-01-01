@@ -150,6 +150,9 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
     }
 </#if>
 
+<#if (durable.childEdits)!false>
+<#include "edit.py.ftl">
+</#if>
 </#list>
 
 if __name__ == "__main__":

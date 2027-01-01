@@ -891,6 +891,7 @@
   "definition/ModelFieldEntity/priority": {"type":"integer"},
   "definition/ModelFieldEntity/readOnly": {"type":"boolean"},
   "definition/ModelFieldEntity/referenceAggregateId": {"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},
+  "definition/ModelFieldEntity/referenceMaxAgeSeconds": {"type":"integer"},
   "definition/ModelFieldEntity/requiredWhen": {"type":"string"},
   "definition/ModelFieldEntity/stereotype": {"$ref":"#/$defs/FieldStereotype"},
   "definition/ModelFieldEntity/systemValue": {"type":"string"},

@@ -88,8 +88,15 @@ CREATE TABLE IF NOT EXISTS ${durable.namespace}.projection (
 CREATE OR REPLACE VIEW ${durable.namespace}.projection_live AS
     SELECT id, version, payload FROM ${durable.namespace}.projection WHERE payload IS NOT NULL;
 
+<#if publishReferences?? || referenceSources??>
+<#include "remote-references.sql.ftl">
+</#if>
 <#if history>
 <#include "aggregate-history.sql.ftl">
+
+</#if>
+<#if durable.childEdits!false>
+<#include "aggregate-edit.sql.ftl">
 
 </#if>
 -- An acknowledged command keeps its original receipt even after its saga terminates.
@@ -126,7 +133,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtext('${durable.namespace}.submit'), hashtext(request_id));
     SELECT * INTO prior FROM sagas WHERE command_id = request_id;
     IF FOUND THEN
-        IF prior.payload = body THEN
+        IF prior.payload = body<#if durable.childEdits!false> AND NOT EXISTS (SELECT FROM child_edits WHERE command_id = request_id)</#if> THEN
             RETURN jsonb_build_object('id', object_id, 'version', prior.version, 'status', 'accepted');
         END IF;
         RETURN jsonb_build_object('id', object_id, 'version',
@@ -156,6 +163,13 @@ BEGIN
 <#if !field.referenceNamespace?matches("mx_[a-z][a-z0-9_]{0,59}")>
 <#stop "Invalid portable reference namespace">
 </#if>
+<#if field.referenceMaxAgeSeconds??>
+    -- One MVCC snapshot of the local state and its last fully published observation.
+    PERFORM 1 FROM reference_state r JOIN reference_refresh f USING (origin)
+    WHERE r.origin = '${field.referenceNamespace}' AND r.aggregate_id = body ->> '${field.name}'
+      AND r.live AND r.terminal AND f.receiver = current_database()
+      AND clock_timestamp() BETWEEN f.observed_at AND f.observed_at + interval '${field.referenceMaxAgeSeconds?c} seconds';
+<#else>
     -- Check a new command against committed state under the target writer's lock.
 <#if field.referenceHistory>
     PERFORM pg_advisory_xact_lock_shared(hashtext('${field.referenceNamespace}.history'), hashtext(body ->> '${field.name}'));
@@ -169,6 +183,7 @@ BEGIN
       AND target.payload ->> 'tenant' = body ->> 'tenant'
 </#if>
     FOR SHARE;
+</#if>
 </#if>
     IF NOT FOUND THEN
         RETURN jsonb_build_object('id', object_id, 'version', 0, 'status', 'invalid');
