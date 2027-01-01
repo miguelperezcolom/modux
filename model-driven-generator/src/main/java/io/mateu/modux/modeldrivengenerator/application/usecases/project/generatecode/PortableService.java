@@ -88,6 +88,13 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
 
     static void rejectPortableAccess(ModelStore store, List<BoundedContextEntity> units) {
         for (var unit : units) {
+            if (unit.aggregateIds() != null) for (var id : unit.aggregateIds()) {
+                store.findById(id, AggregateEntity.class).map(AggregateEntity::modelId)
+                        .flatMap(modelId -> store.findById(modelId, ModelEntity.class))
+                        .map(ModelEntity::fields).ifPresent(fields -> require(
+                                fields.stream().noneMatch(f -> f.referenceMaxAgeSeconds() != null),
+                                id, "referenceMaxAgeSeconds requires a portable durable service"));
+            }
             if (unit.useCaseIds() == null) continue;
             for (var id : unit.useCaseIds()) {
                 store.findById(id, UseCaseEntity.class).ifPresent(uc -> {
@@ -170,6 +177,9 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                     && !javax.lang.model.SourceVersion.isKeyword(name) && !Set.of("getClass", "hashCode", "toString", "clone",
                     "notify", "notifyAll", "wait", "finalize", "constructor", "prototype", "modelConfig").contains(name),
                     id, "invalid or colliding field name " + name);
+            var age = field.referenceMaxAgeSeconds();
+            require(age == null || (structured && input && field.basicType() && text(field.referenceAggregateId())
+                    && age >= 1 && age <= 3600), id, "referenceMaxAgeSeconds requires a durable aggregate reference and a value in 1..3600");
             if (structured && !field.basicType()) {
                 boolean child = text(field.entityId()) && !text(field.valueObjectId()) && Boolean.TRUE.equals(field.collection());
                 boolean record = text(field.valueObjectId()) && !text(field.entityId()) && !Boolean.TRUE.equals(field.collection());

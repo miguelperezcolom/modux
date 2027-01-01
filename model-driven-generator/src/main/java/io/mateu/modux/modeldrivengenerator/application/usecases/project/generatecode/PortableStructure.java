@@ -36,6 +36,8 @@ final class PortableStructure {
                 if (PortableService.text(field.referenceAggregateId())) {
                     check(!Set.of("id", "commandId", "tenant", "expectedVersion").contains(field.name()), "reference needs a business field");
                     reference(store, root, field.referenceAggregateId(), d);
+                    if (field.referenceMaxAgeSeconds() != null)
+                        d.put("referenceMaxAgeSeconds", field.referenceMaxAgeSeconds());
                 }
             } else {
                 String model;
