@@ -1,5 +1,23 @@
 <#assign types = {"string":"string", "integer":"int", "bool":"bool"}>
 <#macro recordFields fields owner=""><#list fields as field>[property: JsonRequired] <#if field.type == "children">${owner}_${field.name}[]<#elseif field.type == "object">${owner}_${field.name}<#else>${types[field.type]}</#if> @${field.name}<#sep>, </#sep></#list></#macro>
+<#macro nestedRecords fields owner>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+<#local path = owner + "_" + field.name>
+<@nestedRecords fields=field.fields owner=path/>
+public sealed record ${path}(<@recordFields fields=field.fields owner=path/>) {
+    public override string ToString() => GetType().Name + "[redacted]";
+    public static bool IsValid(${path}? item) =>
+        item is not null<#list field.fields as part><#if part.type == "object">
+        && ${path}_${part.name}.IsValid(item.@${part.name})<#elseif part.type == "children">
+        && item.@${part.name} is { Length: >= 1 and <= 100 }
+        && item.@${part.name}.All(${path}_${part.name}.IsValid)
+        && item.@${part.name}.Select(row => row.@id).Distinct().Count() == item.@${part.name}.Length<#elseif part.type == "string">
+        && !string.IsNullOrWhiteSpace(item.@${part.name}) && !item.@${part.name}.Contains((char)0)</#if></#list>;
+}
+</#if>
+</#list>
+</#macro>
 using System.Text.Json.Serialization;
 <#if durable??>
 using System.Text.Json;
@@ -139,16 +157,7 @@ var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "${port}");
 app.Run($"http://127.0.0.1:{port}");
 
 <#list ops as operation>
-<#list operation.inputs as field>
-<#if field.type == "children" || field.type == "object">
-public sealed record ${operation.name}_${field.name}(<@recordFields fields=field.fields/>) {
-    public override string ToString() => GetType().Name + "[redacted]";
-    public static bool IsValid(${operation.name}_${field.name}? item) =>
-        item is not null<#list field.fields as part><#if part.type == "string">
-        && !string.IsNullOrWhiteSpace(item.@${part.name}) && !item.@${part.name}.Contains((char)0)</#if></#list>;
-}
-</#if>
-</#list>
+<@nestedRecords fields=operation.inputs owner=operation.name/>
 public record ${operation.name}Request(<@recordFields fields=operation.inputs owner=operation.name/>) {
     public override string ToString() => GetType().Name + "[redacted]";
 }

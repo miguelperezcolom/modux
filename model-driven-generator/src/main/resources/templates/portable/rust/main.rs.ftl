@@ -2,6 +2,44 @@
     <#return text?replace("\\", "\\\\")?replace('"', '\\"')?replace("\r", "\\r")?replace("\n", "\\n")?replace("\t", "\\t")>
 </#function>
 <#assign types = {"string":"String", "integer":"i32", "bool":"bool"}>
+<#macro nestedRecords fields owner>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+<#local path = owner + "_" + field.name>
+<@nestedRecords fields=field.fields owner=path/>
+#[derive(Deserialize, Serialize)]
+#[serde(deny_unknown_fields)]
+#[allow(non_snake_case, non_camel_case_types)]
+pub struct ${path} {
+<#list field.fields as part>
+    #[serde(rename = "${rustString(part.name)}")]
+    pub field_${part.name}: <#if part.type == "object">${path}_${part.name}<#elseif part.type == "children">Vec<${path}_${part.name}><#else>${types[part.type]}</#if>,
+</#list>
+}
+
+impl ${path} {
+    // Serde also accepts positional arrays for structs. Check object shape before conversion.
+    fn named(value: &Value) -> bool {
+        value.is_object()<#list field.fields as part><#if part.type == "object">
+            && value.get("${part.name}").is_some_and(${path}_${part.name}::named)<#elseif part.type == "children">
+            && value.get("${part.name}").and_then(Value::as_array)
+                .is_some_and(|items| (1..=100).contains(&items.len()) && items.iter().all(${path}_${part.name}::named))</#if></#list>
+    }
+
+    fn valid(&self) -> bool {
+        true<#list field.fields as part><#if part.type == "object">
+            && self.field_${part.name}.valid()<#elseif part.type == "children">
+            && {
+                let mut ids = std::collections::HashSet::new();
+                self.field_${part.name}.iter().all(|item| item.valid() && ids.insert(&item.field_id))
+            }<#elseif part.type == "string">
+            && !self.field_${part.name}.trim().is_empty() && !self.field_${part.name}.as_bytes().contains(&0)</#if></#list>
+    }
+}
+
+</#if>
+</#list>
+</#macro>
 use axum::{extract::rejection::JsonRejection, http::StatusCode, routing::post, Json, Router};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
@@ -10,27 +48,7 @@ mod modux_access;
 </#if>
 
 <#list ops as operation>
-<#list operation.inputs as field>
-<#if field.type == "children" || field.type == "object">
-#[derive(Deserialize, Serialize)]
-#[serde(deny_unknown_fields)]
-#[allow(non_snake_case, non_camel_case_types)]
-pub struct ${operation.name}_${field.name} {
-<#list field.fields as part>
-    #[serde(rename = "${rustString(part.name)}")]
-    pub field_${part.name}: ${types[part.type]},
-</#list>
-}
-
-impl ${operation.name}_${field.name} {
-    fn valid(&self) -> bool {
-        true<#list field.fields as part><#if part.type == "string">
-            && !self.field_${part.name}.trim().is_empty() && !self.field_${part.name}.as_bytes().contains(&0)</#if></#list>
-    }
-}
-
-</#if>
-</#list>
+<@nestedRecords fields=operation.inputs owner=operation.name/>
 #[derive(Deserialize<#if operation.durable??>, Serialize</#if>)]
 #[serde(deny_unknown_fields)]
 #[allow(non_snake_case)]
@@ -76,13 +94,12 @@ async fn post_${operation.name}(
     let Json(fields) = body.map_err(|_| StatusCode::BAD_REQUEST)?;
 <#list operation.inputs as field>
 <#if field.type == "object">
-    if !fields.get("${rustString(field.name)}").is_some_and(Value::is_object) {
+    if !fields.get("${rustString(field.name)}").is_some_and(${operation.name}_${field.name}::named) {
         return Err(StatusCode::BAD_REQUEST);
     }
 <#elseif field.type == "children">
-    // Serde also accepts positional arrays for structs. Only named JSON objects are valid.
     if !fields.get("${rustString(field.name)}").and_then(Value::as_array)
-        .is_some_and(|items| (1..=100).contains(&items.len()) && items.iter().all(Value::is_object)) {
+        .is_some_and(|items| (1..=100).contains(&items.len()) && items.iter().all(${operation.name}_${field.name}::named)) {
         return Err(StatusCode::BAD_REQUEST);
     }
 </#if>

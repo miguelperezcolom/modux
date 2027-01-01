@@ -1,4 +1,18 @@
 <#assign types = {"string":"NonBlank", "integer":"Int32", "bool":"StrictBool"}>
+<#macro nestedRecords fields owner>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+<#local path = owner + "_" + field.name>
+<@nestedRecords fields=field.fields owner=path/>
+${path} = TypedDict("${path}", {
+<#list field.fields as part>
+    "${part.name}": <#if part.type == "children">Annotated[list[${path}_${part.name}], Field(min_length=1, max_length=100)]<#elseif part.type == "object">${path}_${part.name}<#else>${types[part.type]}</#if>,
+</#list>
+})
+with_config(extra="forbid")(${path})
+</#if>
+</#list>
+</#macro>
 import os
 <#if ops[0].rule!false>
 from copy import deepcopy
@@ -21,6 +35,18 @@ from typing_extensions import TypedDict
 from modux_access import permit
 
 </#if>
+<#if durable??>
+# Called after Pydantic has checked all types and bounded the depth and list lengths.
+# All lists in a durable command are owned collections, keyed independently per parent.
+def valid_tree(value) -> bool:
+    if isinstance(value, dict):
+        return all(valid_tree(member) for member in value.values())
+    if isinstance(value, list):
+        return len({item["id"] for item in value}) == len(value) and all(valid_tree(item) for item in value)
+    return not isinstance(value, str) or chr(0) not in value
+
+
+</#if>
 app = FastAPI()
 NonBlank = Annotated[str, Field(strict=True, pattern=r"\S")]
 Int32 = Annotated[int, Field(strict=True, ge=-2147483648, le=2147483647)]
@@ -39,16 +65,7 @@ async def invalid_request(request: Request, error: RequestValidationError):
 
 <#list ops as op>
 
-<#list op.inputs as field>
-<#if field.type == "children" || field.type == "object">
-${op.name}_${field.name} = TypedDict("${op.name}_${field.name}", {
-<#list field.fields as part>
-    "${part.name}": ${types[part.type]},
-</#list>
-})
-with_config(extra="forbid")(${op.name}_${field.name})
-</#if>
-</#list>
+<@nestedRecords fields=op.inputs owner=op.name/>
 ${op.name}Request = TypedDict("${op.name}Request", {
 <#list op.inputs as field>
     "${field.name}": <#if field.type == "children">Annotated[list[${op.name}_${field.name}], Field(min_length=1, max_length=100)]<#elseif field.type == "object">${op.name}_${field.name}<#else>${types[field.type]}</#if>,
@@ -78,19 +95,7 @@ def post_${op.name}(request: ${op.name}Request<#if op.access?has_content>, http:
     permit(http, "${op.access.context}", "${op.access.permission}", <#if op.access.scopeField == "*">None<#else>request["${op.access.scopeField}"]</#if>)
 </#if>
 <#if op.durable??>
-<#list op.inputs as field>
-<#if field.type == "children">
-    items = request["${field.name}"]
-    if len({item["id"] for item in items}) != len(items) or any(
-        isinstance(value, str) and chr(0) in value for item in items for value in item.values()
-    ):
-        raise HTTPException(status_code=400, detail="Invalid request")
-<#elseif field.type == "object">
-    if any(isinstance(value, str) and chr(0) in value for value in request["${field.name}"].values()):
-        raise HTTPException(status_code=400, detail="Invalid request")
-</#if>
-</#list>
-    if any(isinstance(value, str) and chr(0) in value for value in request.values()):
+    if not valid_tree(request):
         raise HTTPException(status_code=400, detail="Invalid request")
 <#if op.rule!false>
     rule_status = 200

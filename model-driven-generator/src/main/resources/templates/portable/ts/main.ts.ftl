@@ -1,4 +1,56 @@
 <#assign types = {"string":"string", "integer":"number", "bool":"boolean"}>
+<#macro requestFields fields pad>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+${pad}${field.name}: {
+<@requestFields fields=field.fields pad=pad+"  "/>
+${pad}}<#if field.type == "children">[]</#if>;
+<#else>
+${pad}${field.name}: ${types[field.type]};
+</#if>
+</#list>
+</#macro>
+<#macro schemaFields fields pad>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+${pad}${field.name}: <#if field.type == "children">{ type: "array", minItems: 1, maxItems: 100, items: </#if>{
+${pad}  type: "object",
+${pad}  additionalProperties: false,
+${pad}  required: [<#list field.fields as part>"${part.name}"<#sep>, </#sep></#list>],
+${pad}  properties: {
+<@schemaFields fields=field.fields pad=pad+"    "/>
+${pad}  },
+${pad}}<#if field.type == "children"> }</#if>,
+<#else>
+${pad}${field.name}: types.${field.type},
+</#if>
+</#list>
+</#macro>
+<#function hasChildren fields>
+<#list fields as field>
+<#if field.type == "children" || (field.type == "object" && hasChildren(field.fields))>
+<#return true>
+</#if>
+</#list>
+<#return false>
+</#function>
+<#macro checkIds fields expr pad depth>
+<#list fields as field>
+<#local value = expr+"."+field.name>
+<#if field.type == "children">
+${pad}if (new Set(${value}.map(item => item.id)).size !== ${value}.length) {
+${pad}  return reply.code(400).send({ detail: "Invalid request" });
+${pad}}
+<#if hasChildren(field.fields)>
+${pad}for (const row${depth?c} of ${value}) {
+<@checkIds fields=field.fields expr="row"+depth?c pad=pad+"  " depth=depth+1/>
+${pad}}
+</#if>
+<#elseif field.type == "object">
+<@checkIds fields=field.fields expr=value pad=pad depth=depth/>
+</#if>
+</#list>
+</#macro>
 import Fastify from "fastify";
 <#if durable??>
 import { Client } from "pg";
@@ -36,17 +88,7 @@ const types = {
 <#list ops as op>
 
 export interface ${op.name}Request {
-<#list op.inputs as field>
-<#if field.type == "children" || field.type == "object">
-  ${field.name}: {
-<#list field.fields as part>
-    ${part.name}: ${types[part.type]};
-</#list>
-  }<#if field.type == "children">[]</#if>;
-<#else>
-  ${field.name}: ${types[field.type]};
-</#if>
-</#list>
+<@requestFields fields=op.inputs pad="  "/>
 }
 
 export interface ${op.name}Response {
@@ -55,7 +97,7 @@ export interface ${op.name}Response {
 </#list>
 }
 
-app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type == "children")?has_content>400: { detail: string }; </#if><#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.rule!false> 422: { detail: string };</#if><#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
+app.post<{ Body: ${op.name}Request; Reply: { <#if hasChildren(op.inputs)>400: { detail: string }; </#if><#if op.access?has_content>401: { detail: string }; 403: { detail: string }; </#if>200: ${op.name}Response;<#if op.rule!false> 422: { detail: string };</#if><#if op.custom || op.durable??> 500: { detail: string };</#if> 501: { detail: string } } }>(
   "${op.route?json_string}",
   {
 <#if op.access?has_content>
@@ -73,35 +115,14 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type =
         additionalProperties: false,
         required: [<#list op.inputs as field>"${field.name}"<#sep>, </#sep></#list>],
         properties: {
-<#list op.inputs as field>
-<#if field.type == "children" || field.type == "object">
-          ${field.name}: <#if field.type == "children">{ type: "array", minItems: 1, maxItems: 100, items: </#if>{
-            type: "object",
-            additionalProperties: false,
-            required: [<#list field.fields as part>"${part.name}"<#sep>, </#sep></#list>],
-            properties: {
-<#list field.fields as part>
-              ${part.name}: types.${part.type},
-</#list>
-            },
-          }<#if field.type == "children"> }</#if>,
-<#else>
-          ${field.name}: types.${field.type},
-</#if>
-</#list>
+<@schemaFields fields=op.inputs pad="          "/>
         },
       },
     },
   },
   async (request, reply) => {
 <#if op.durable??>
-<#list op.inputs as field>
-<#if field.type == "children">
-    if (new Set(request.body.${field.name}.map(item => item.id)).size !== request.body.${field.name}.length) {
-      return reply.code(400).send({ detail: "Invalid request" });
-    }
-</#if>
-</#list>
+<@checkIds fields=op.inputs expr="request.body" pad="    " depth=0/>
     const unavailable = () => reply.code(500).send({ detail: "Persistence unavailable" });
     const { PGHOST, PGPORT, PGDATABASE, PGUSER, PGPASSWORD } = process.env;
     const port = Number(PGPORT);
