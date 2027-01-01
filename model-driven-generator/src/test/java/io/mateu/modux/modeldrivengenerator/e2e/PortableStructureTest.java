@@ -81,7 +81,7 @@ class PortableStructureTest {
             assertThat(Files.readString(service.resolve("openapi.json"))).isEqualTo(api);
         }
         var original = contract(orders);
-        assertThat(original).hasSize(64);
+        assertThat(original).isEqualTo("e3057fcf596554909bd6b9433a3d6296f16fa8e5405aef7978e4fe88fd8b327f");
         int i = 0;
         for (var changed : List.of(source.replace("name: sku,", "name: product,"),
                 source.replace("Require positive", "Check positive"),
@@ -108,6 +108,63 @@ class PortableStructureTest {
             var root = temp.resolve("reject-" + i++);
             assertThat(changed).isNotEqualTo(source);
             assertThatThrownBy(() -> generate(root, changed)).isInstanceOf(IllegalArgumentException.class);
+            assertThat(root.resolve("out/orders")).doesNotExist();
+        }
+    }
+
+    @Test
+    void deepPathsAndFingerprint(@TempDir Path temp) throws Exception {
+        var source = Files.readString(SPECS.resolveSibling("deep/model-driven-store.yaml"));
+        var orders = generate(temp.resolve("deep"), source);
+        var schema = new com.fasterxml.jackson.databind.ObjectMapper().readTree(Files.readString(orders.resolve("openapi.json")))
+                .at("/paths/~1v1~1orders/post/requestBody/content/application~1json/schema");
+        var lots = schema.at("/properties/lines/items/properties/allocations/items/properties/parcel/properties/lots");
+        assertThat(lots.at("/x-modux-key").asText()).isEqualTo("id");
+        assertThat(lots.at("/items/properties/id/maxLength").asInt()).isEqualTo(256);
+        var region = lots.at("/items/properties/origin/properties/region");
+        assertThat(region.at("/properties/code/not/pattern").asText()).isEqualTo("\\u0000");
+        assertThat(region.at("/properties/insular/type").asText()).isEqualTo("boolean");
+        var original = contract(orders);
+        assertThat(original).hasSize(64);
+        assertThat(contract(generate(temp.resolve("changed"), source.replace("name: insular,", "name: coastal,"))))
+                .isNotEqualTo(original);
+
+        // A record type may reappear on a sibling path, without creating a cycle.
+        var repeated = source.replace("  - {id: region-field,",
+                "  - {id: delivery, name: delivery, basicType: false, valueObjectId: region}\n  - {id: region-field,");
+        assertThat(contract(generate(temp.resolve("reused"), repeated))).isNotEqualTo(original);
+    }
+
+    @Test
+    void rejectCyclesUnboundedExpansionAndInvalidNestedFields(@TempDir Path temp) throws Exception {
+        var source = Files.readString(SPECS.resolveSibling("deep/model-driven-store.yaml"));
+        var tooDeep = source
+                .replace("valueObjects:\n", """
+                        valueObjects:
+                        - {id: zone, name: Zone, type: RECORD, modelId: zone-model}
+                        """)
+                .replace("  - {id: region-code,", """
+                          - {id: zone-field, name: zone, basicType: false, valueObjectId: zone}
+                        - id: zone-model
+                          name: ZoneDetails
+                          fields:
+                          - {id: region-code,""");
+        var repeated = new StringBuilder();
+        for (int i = 0; i < 90; i++) repeated.append(
+                "  - {id: copy-" + i + ", name: copy" + i + ", basicType: false, valueObjectId: region}\n");
+        var tooWide = source.replace("  - {id: region-field,", repeated + "  - {id: region-field,");
+        int i = 0;
+        for (var entry : java.util.Map.of(
+                source.replace("valueObjectId: region}", "valueObjectId: origin}"), "recursive aggregate model",
+                tooDeep, "exceeds 6 levels",
+                tooWide, "expanded nested fields",
+                source.replace("lot-id, name: id,", "lot-id, name: sequence,"), "child collection requires a string id",
+                source.replace("name: region,", "name: region, piiClassification: PII,"), "classified nested fields",
+                source.replace("name: code,", "name: code, referenceAggregateId: order,"), "references are supported only on root fields"
+        ).entrySet()) {
+            var root = temp.resolve("reject-" + i++);
+            assertThatThrownBy(() -> generate(root, entry.getKey())).isInstanceOf(IllegalArgumentException.class)
+                    .hasMessageContaining(entry.getValue());
             assertThat(root.resolve("out/orders")).doesNotExist();
         }
     }

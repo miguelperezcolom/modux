@@ -11,41 +11,41 @@
 </#if>
 </#macro>
 
-<#macro invalidObject value fields child=false>
+<#macro invalidObject value fields depth child=false>
            (CASE WHEN jsonb_typeof(${value}) IS DISTINCT FROM 'object' THEN true
            ELSE ${value} - ARRAY[<#list fields as member>'${member.name}'<#sep>, </#list>]::text[] <> '{}'::jsonb
-<#list fields as member>
-<@scalar value=value field=member />
-</#list>
+<@invalidMembers value=value fields=fields depth=depth />
 <#if child>
        OR length(${value} ->> 'id') > 256
 </#if>
            END)
 </#macro>
 
-<#list ops[0].inputs as field>
-<#if field.type == "object" || field.type == "children">
-<#list field.fields as member>
-<#if !member.name?matches("[a-zA-Z_][a-zA-Z0-9_]*") || !["integer","bool","string"]?seq_contains(member.type)>
+<#macro invalidMembers value fields depth>
+<#list fields as field>
+<#if !field.name?matches("[a-zA-Z_][a-zA-Z0-9_]*") || !["integer","bool","string","object","children"]?seq_contains(field.type)>
 <#stop "Invalid portable aggregate member">
 </#if>
-</#list>
+<#local member = "(" + value + " -> '" + field.name + "')">
 <#if field.type == "object">
        OR
-<@invalidObject value="(body -> '${field.name}')" fields=field.fields />
-<#else>
-       OR (CASE WHEN jsonb_typeof(body -> '${field.name}') IS DISTINCT FROM 'array' THEN true
-               WHEN jsonb_array_length(body -> '${field.name}') NOT BETWEEN 1 AND 100 THEN true
+<@invalidObject value=member fields=field.fields depth=depth+1 />
+<#elseif field.type == "children">
+<#local alias = "part" + depth?c>
+       OR (CASE WHEN jsonb_typeof(${member}) IS DISTINCT FROM 'array' THEN true
+               WHEN jsonb_array_length(${member}) NOT BETWEEN 1 AND 100 THEN true
                ELSE EXISTS (
-                   SELECT FROM jsonb_array_elements(body -> '${field.name}') AS part(item)
+                   SELECT FROM jsonb_array_elements(${member}) AS ${alias}(item)
                    WHERE
-<@invalidObject value="part.item" fields=field.fields child=true />
+<@invalidObject value=alias+".item" fields=field.fields depth=depth+1 child=true />
                ) OR EXISTS (
-                   SELECT FROM jsonb_array_elements(body -> '${field.name}') AS part(item)
-                   GROUP BY (part.item ->> 'id') COLLATE "C" HAVING count(*) > 1
+                   SELECT FROM jsonb_array_elements(${member}) AS ${alias}(item)
+                   GROUP BY (${alias}.item ->> 'id') COLLATE "C" HAVING count(*) > 1
                ) END)
-</#if>
 <#else>
-<@scalar value="body" field=field />
+<@scalar value=value field=field />
 </#if>
 </#list>
+</#macro>
+
+<@invalidMembers value="body" fields=ops[0].inputs depth=0 />

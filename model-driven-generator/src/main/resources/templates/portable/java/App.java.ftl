@@ -2,17 +2,46 @@
 <#assign types = {"string":"String", "integer":"int", "bool":"boolean"}>
 <#assign getters = {"string":"textValue", "integer":"intValue", "bool":"booleanValue"}>
 <#macro recordFields fields owner=""><#list fields as field><#if field.type == "children">java.util.List<${owner}_${field.name}><#elseif field.type == "object">${owner}_${field.name}<#else>${types[field.type]}</#if> ${field.name}<#sep>, </#sep></#list></#macro>
-<#macro rejectInvalid fields operation>
+<#macro rejectInvalid fields operation owner>
 <#list fields as field>
 <#local value = 'json.path("' + jstr(field.name) + '")'>
 <#if field.type == "string">
                 || !${value}.isTextual() || !NON_BLANK.matcher(${value}.textValue()).find()<#if operation.durable??> || ${value}.textValue().indexOf(0) >= 0</#if>
 <#elseif field.type == "children" || field.type == "object">
-                || !valid${operation.name}_${field.name}(${value})
+                || !valid${owner}_${field.name}(${value})
 <#elseif field.type == "integer">
                 || !${value}.isIntegralNumber() || !${value}.canConvertToInt()
 <#else>
                 || !${value}.isBoolean()
+</#if>
+</#list>
+</#macro>
+<#macro nestedRecords fields owner operation>
+<#list fields as field>
+<#if field.type == "children" || field.type == "object">
+<#local path = owner + "_" + field.name>
+<@nestedRecords fields=field.fields owner=path operation=operation/>
+    public record ${path}(<@recordFields fields=field.fields owner=path/>) {
+        @Override public String toString() { return getClass().getSimpleName() + "[redacted]"; }
+    }
+
+<#if field.type == "children">
+    private static boolean valid${path}(JsonNode items) {
+        if (!items.isArray() || items.size() < 1 || items.size() > 100) return false;
+        var ids = new java.util.HashSet<String>();
+        for (var item : items) {
+            if (!valid${path}__item(item) || !ids.add(item.get("id").textValue())) return false;
+        }
+        return true;
+    }
+
+</#if>
+    private static boolean valid${path}<#if field.type == "children">__item</#if>(JsonNode json) {
+        return !(!json.isObject() || json.size() != ${field.fields?size?c}
+<@rejectInvalid fields=field.fields operation=operation owner=path/>
+        );
+    }
+
 </#if>
 </#list>
 </#macro>
@@ -128,31 +157,7 @@ public class App {
     }
 <#list ops as operation>
 
-<#list operation.inputs as field>
-<#if field.type == "children" || field.type == "object">
-    public record ${operation.name}_${field.name}(<@recordFields fields=field.fields/>) {
-        @Override public String toString() { return getClass().getSimpleName() + "[redacted]"; }
-    }
-
-<#if field.type == "children">
-    private static boolean valid${operation.name}_${field.name}(JsonNode items) {
-        if (!items.isArray() || items.size() < 1 || items.size() > 100) return false;
-        var ids = new java.util.HashSet<String>();
-        for (var item : items) {
-            if (!valid${operation.name}_${field.name}_item(item) || !ids.add(item.get("id").textValue())) return false;
-        }
-        return true;
-    }
-
-</#if>
-    private static boolean valid${operation.name}_${field.name}<#if field.type == "children">_item</#if>(JsonNode json) {
-        return !(!json.isObject() || json.size() != ${field.fields?size?c}
-<@rejectInvalid fields=field.fields operation=operation/>
-        );
-    }
-
-</#if>
-</#list>
+<@nestedRecords fields=operation.inputs owner=operation.name operation=operation/>
     public record ${operation.name}Request(<@recordFields fields=operation.inputs owner=operation.name/>) {
         @Override public String toString() { return getClass().getSimpleName() + "[redacted]"; }
     }
@@ -175,7 +180,7 @@ public class App {
 </#if>
         var json = parse(body);
         if (json == null || !json.isObject() || json.size() != ${operation.inputs?size?c}
-<@rejectInvalid fields=operation.inputs operation=operation/>
+<@rejectInvalid fields=operation.inputs operation=operation owner=operation.name/>
         ) {
             return <#if quarkus>Response.status(400).header("Cache-Control", "no-store").build()<#else>HttpResponse.badRequest().header("Cache-Control", "no-store")</#if>;
         }
