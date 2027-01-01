@@ -41,7 +41,10 @@ final class PortableOpenApi {
                 post.set("x-modux-durable", op.required("durable"));
                 ((ObjectNode) responses.get("200")).put("description",
                         "Command receipt. Only accepted acknowledges a committed write. Check status before continuing.");
-                durableStrings(post.at("/requestBody/content/application~1json/schema"));
+                var input = post.at("/requestBody/content/application~1json/schema");
+                durableStrings(input);
+                for (String key : java.util.List.of("id", "commandId"))
+                    ((ObjectNode) input.required("properties").required(key)).put("maxLength", 256);
                 var status = (ObjectNode) responses.at("/200/content/application~1json/schema/properties/status");
                 status.putArray("enum").add("accepted").add("pending").add("conflict").add("invalid");
                 responses.putObject("500").put("description", "Outcome unknown. Retry the identical command with the same commandId.");
@@ -57,6 +60,7 @@ final class PortableOpenApi {
             responses.forEach(response -> ((ObjectNode) response).putObject("headers")
                     .putObject("Cache-Control").put("required", true)
                     .putObject("schema").put("type", "string").put("const", "no-store"));
+            PortableEditApi.describe((ObjectNode) paths.required(op.required("route").asText()));
         }
         return document.toPrettyString();
     }

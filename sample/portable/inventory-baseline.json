@@ -1616,6 +1616,7 @@
   "definition/UseCaseEntity/asyncTopicName": {"type":"string"},
   "definition/UseCaseEntity/cacheTtlSeconds": {"type":"integer"},
   "definition/UseCaseEntity/cacheable": {"type":"boolean"},
+  "definition/UseCaseEntity/childEdits": {"type":"boolean"},
   "definition/UseCaseEntity/confirm": {"type":"string"},
   "definition/UseCaseEntity/decisionIds": {"items":{"pattern":"^[A-Za-z0-9][A-Za-z0-9._-]*$","type":"string"},"type":"array"},
   "definition/UseCaseEntity/description": {"type":"string"},
