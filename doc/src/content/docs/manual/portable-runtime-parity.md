@@ -96,17 +96,110 @@ must commit together.
 
 List the children and value objects in the bounded context. Give each child a
 required string field named `id`. Set basicType to false on the two structured
-fields. Their members are required unclassified scalars. The compiler rejects
-deeper nesting, child-level invariants, indirect references and cycles.
+fields. Use required unclassified scalar leaves. Portable services accept up to six
+structured levels per path and 256 expanded nested fields. The compiler rejects
+deeper nesting, child-level invariant declarations, indirect references and cycles.
 The HTTP schema exposes the collection key and target aggregate as
 `x-modux-key` and `x-modux-reference`. The ID uniqueness check also runs in code.
 
-A write replaces the complete aggregate under one expectedVersion. Reordering
+A POST replaces the complete aggregate under one expectedVersion. Reordering
 lines changes the command. Compensation restores the previous document,
 including the original order of its lines. There is no child table, cascade,
 separate endpoint for line edits or automatic join to the customer.
 The aggregate, its events and its projection all carry the complete image.
 Keep personal data out of this example. The synthetic address has no recipient.
+
+### Navigate a six-level order
+
+Open an aggregate or its use case in the visual editor. Under **All fields**
+expand **Relationships**. Follow a target to its definition. A path such as
+`lines[].allocations[].parcel.lots[].origin.region` combines collections with
+records. A reference ends the path because the referenced aggregate owns its
+own state. Missing definitions and cycles are marked. The preview has its
+own display budget. Generation enforces the portable limits.
+
+1. In the bounded context add Line, Allocation and Lot as collection entities
+   with the order as parent. Give each a model with a required string ID.
+2. On the command model add a collection field for Line. In Line's model
+   select Allocation as a collection. In Allocation select a Parcel record.
+3. Give Parcel a collection of Lot. Add the Origin record to Lot and Region
+   to Origin. Register each value object with the bounded context. Each
+   collection accepts 1–100 elements with distinct IDs **within that parent**.
+4. Generate and inspect the nested request in `orders/openapi.json`. Set an
+   HTTP body limit appropriate to your workload. Per-list limits multiply.
+   A depth bound alone cannot limit the size of the submitted document.
+
+The [connected orders model](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/connected-orders)
+includes a native invariant that rejects zero units in **any** lot. Run
+`sample/portable/connected-orders/verify.sh` after installing the generator
+and plugin from the same revision. The test uses two independent PostgreSQL
+17 servers, generated SQL for Customers and six live HTTP implementations of Orders.
+
+### Correct one child by ID
+
+On the durable REST use case, enable **Child edits** in **All fields**
+(`childEdits: true`). Regenerate, review the storage migration and use the
+new PATCH operation on the POST path. The permission and tenant scope are
+the same as for POST. Keep the option off for creation-only endpoints.
+
+Suppose two lines have a lot called l1. To correct only the one under line z,
+send the following body to `PATCH /v1/orders`:
+
+```json
+{
+  "id": "order1", "commandId": "correct-lot", "expectedVersion": 1,
+  "edits": [{
+    "op": "update",
+    "path": ["lines", "z", "allocations", "s1", "parcel", "lots"],
+    "id": "l1", "values": {"units": 2}
+  }]
+}
+```
+
+Each path ends at a collection. At each array boundary use the existing
+parent's ID. This remains stable if another command changes the order of the
+array. The aggregate version still protects against conflicting writes.
+Use **add** with all fields except the ID, **update** with changed fields
+only, or **remove** without values. An update can replace a child record in full if it contains no arrays.
+Use POST to replace a root record such as shipping or a record containing
+collections. Address the nested collections themselves by path. Use the optional root `changes` object for coupled
+scalars such as the order total. Include the tenant for isolated deployments.
+
+One batch accepts 1–100 edits. Duplicate or overlapping targets invalidate
+the entire batch. The service validates the complete candidate and applies
+all rules before accepting a new version. Read the receipt even for HTTP 200.
+Retry an uncertain result with the identical command ID and payload. After a
+version conflict, refresh the state and submit the revised intent with a new
+key. POST and PATCH share the command key space. A successful edit still
+writes complete event images and participates in the compensating saga.
+Keep `child_edits` alongside the original receipts for replay and recovery.
+See the [edit protocol](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/patch).
+
+### Reference a customer on a separate database
+
+Choose the consistency requirement before picking a deployment. If the
+customer must be locked until the order commits, keep the same-database
+reference or design a reservation workflow with compensation. If the
+warehouse can accept a bounded delay, set **Reference max age seconds**
+on the customer ID field alongside **Reference aggregate**. The allowed
+range is 1–3600 seconds. Leaving it empty retains the local check.
+
+For example, set `referenceMaxAgeSeconds: 60`. Generate both services together
+and install each SQL script on its own PostgreSQL primary. Schedule the
+generated `orders/sync_references.py mx_customers` with dedicated database
+roles and the connection settings in the
+[operations guide](https://github.com/miguelperezcolom/modux/tree/main/sample/portable/remote).
+Run an initial refresh before accepting orders. Start with a ten-second
+schedule and monitor refresh duration and observation age. Retain the source
+outbox entries needed to reconstruct the latest state of every key.
+
+The worker publishes a complete observation and its timestamp atomically.
+A stopped worker leaves the prior observation in place. A customer change
+can therefore remain invisible until the next successful refresh. Once the
+observation expires, new orders and edits requiring that reference return
+`invalid` without consuming the key. An already committed retry retains its
+receipt. The worker does not provide distributed transactions or permission
+to access the customer.
 
 ### Implement a rule that spans lines
 
@@ -144,20 +237,24 @@ arbitrary object graphs, or automatic Evolve scenarios for this two-service mode
 
 ### Deploy related aggregates safely
 
-Deploy Customers first. Both services must belong to one project, use the same
-tenancy strategy and share one trusted PostgreSQL database per deployment
+Deploy Customers first. Use one project and tenancy strategy. For local
+references share one trusted PostgreSQL database per deployment
 (or per tenant). Use READ COMMITTED and the generated mutation functions.
 A current-state reference locks the customer row FOR SHARE. This requires
 read access and UPDATE privilege on at least one column. An event-sourced
 reference takes the stream lock and rehydrates from history. These checks
-establish validity at write time. For separate databases or different trust
-boundaries use a workflow with explicit outcomes and compensation.
+establish validity at write time. For independent databases choose the bounded observation above or a workflow
+with explicit outcomes and compensation.
 
-Only a trusted service may supply the decision to `submit_checked`. Restrict
-schema and function access to the intended service principals. Never expose
-this function as a client API. Shape and rule declaration changes affect
+Only a trusted service may supply the decision to `submit_checked` or
+`submit_edit`. The `prepare_edit` function returns the full candidate.
+Restrict schema and function access to the intended service principals. Never expose
+these functions as client APIs. Shape and rule declaration changes affect
 the contract fingerprint, even when reordering structured fields or editing
-a custom condition description. Plan an explicit migration of stored images,
+a custom condition description. Enabling or disabling child edits also changes
+the fingerprint. The generated installation script refuses an incompatible
+contract. Stop old writers before migration. Never run old and new writers
+against the same changed schema. Plan an explicit migration of stored images,
 receipts and history before switching versions. Retire the obsolete
 `submit(jsonb,text)` path when moving to checked commands and verify grants
 before reopening writes. Native implementation edits alone do not change the

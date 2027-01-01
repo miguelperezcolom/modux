@@ -6743,6 +6743,9 @@
         "cacheable" : {
           "type" : "boolean"
         },
+        "childEdits" : {
+          "type" : "boolean"
+        },
         "confirm" : {
           "type" : "string"
         },

@@ -183,7 +183,13 @@ final class PortableDurability {
             protocol.put("persistence", "EVENT_SOURCED");
             if (frequency != null) protocol.put("snapshotFrequency", frequency.toString());
         }
-        return Map.copyOf(protocol);
+        if (Boolean.TRUE.equals(command.childEdits())) {
+            var shape = new com.fasterxml.jackson.databind.ObjectMapper().valueToTree(inputs);
+            check(shape.findValuesAsText("type").contains("children"), "childEdits requires an owned collection");
+            protocol.put("childEdits", true);
+            protocol.put("contract", fingerprint(List.of("child-edits-v1", protocol.get("contract"))));
+        }
+        return java.util.Collections.unmodifiableMap(new TreeMap<>(protocol));
     }
 
     private static String fingerprint(List<?> contract) {

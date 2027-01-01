@@ -91,6 +91,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
             if (unit.useCaseIds() == null) continue;
             for (var id : unit.useCaseIds()) {
                 store.findById(id, UseCaseEntity.class).ifPresent(uc -> {
+                    require(!Boolean.TRUE.equals(uc.childEdits()), id, "childEdits requires a durable portable service");
                     if (present(uc.allowedScopes()) && uc.allowedScopes().stream().anyMatch(s -> s.startsWith("modux-access:")))
                         throw new IllegalArgumentException("Portable service " + id + ": target cannot enforce modux-access");
                 });
@@ -121,6 +122,7 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
 
     private static Map<String, Object> operation(ModelStore store, UseCaseEntity uc, String route, String profile, boolean durable, BoundedContextEntity unit) {
         var id = uc.id();
+        require(durable || !Boolean.TRUE.equals(uc.childEdits()), id, "childEdits requires a durable portable service");
         require(uc.exposedAsRest() && !present(uc.allowedRoles())
                 && !uc.policy() && (!text(uc.restHttpMethod()) || "POST".equalsIgnoreCase(uc.restHttpMethod())),
                 id, "only REST POST operations without role rules are supported");

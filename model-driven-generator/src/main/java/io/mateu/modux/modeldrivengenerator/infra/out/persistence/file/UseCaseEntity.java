@@ -97,8 +97,36 @@ public record UseCaseEntity(
         /** FUTURE: planned, not there yet, nothing is generated for it. DEPRECATED: on its way out, generated and marked. */
         ElementState state,
         /** The day it stops being served (ISO date). It is on its way out from the moment it has one. */
-        String sunsetDate
+        String sunsetDate,
+        /** Opt in to ID-addressed PATCH operations on owned collections in durable portable services. */
+        Boolean childEdits
 ) implements Identifiable {
+
+    /** Backward-compatible constructor (pre-childEdits callers). */
+    public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc, boolean exposedAsMcp,
+            boolean exposedAsAsync, boolean exposedAsUi, String inputModelId, String outputModelId,
+            List<UseCaseStepEntity> steps, List<String> allowedRoles, List<String> allowedScopes,
+            String apiVersion, String mcpDescription, String restHttpMethod, String restPath,
+            Integer asyncRetryCount, String asyncDeadLetterQueue, String asyncOrderingKey,
+            String asyncTopicName, String asyncConsumerGroup, boolean cacheable, Integer cacheTtlSeconds,
+            Long timeoutMs, String transactionBoundary, boolean idempotencyEnabled, String idempotencyKeyField,
+            boolean rateLimitEnabled, Integer rateLimitRequestsPerSecond, String grpcServiceName,
+            String grpcMethodName, List<String> decisionIds, boolean policy, String title,
+            String rowActionForAggregateId, String projectId, String description, String pageTemplate,
+            java.util.Map<String, String> templateFields, String itemUseCaseId, boolean exposedAsSoap,
+            boolean notFoundWhenEmpty, List<UseCaseScenarioEntity> scenarios, boolean publicAccess,
+            String permissionId, String confirm, AiOperationType aiOperationType, String approvalRoleId,
+            ElementState state, String sunsetDate) {
+        this(id, name, exposedAsRest, exposedAsGrpc, exposedAsMcp, exposedAsAsync, exposedAsUi,
+                inputModelId, outputModelId, steps, allowedRoles, allowedScopes, apiVersion, mcpDescription,
+                restHttpMethod, restPath, asyncRetryCount, asyncDeadLetterQueue, asyncOrderingKey,
+                asyncTopicName, asyncConsumerGroup, cacheable, cacheTtlSeconds, timeoutMs, transactionBoundary,
+                idempotencyEnabled, idempotencyKeyField, rateLimitEnabled, rateLimitRequestsPerSecond,
+                grpcServiceName, grpcMethodName, decisionIds, policy, title, rowActionForAggregateId,
+                projectId, description, pageTemplate, templateFields, itemUseCaseId, exposedAsSoap,
+                notFoundWhenEmpty, scenarios, publicAccess, permissionId, confirm, aiOperationType,
+                approvalRoleId, state, sunsetDate, null);
+    }
 
     /** Backward-compatible constructor (pre-state callers). */
     public UseCaseEntity(String id, String name, boolean exposedAsRest, boolean exposedAsGrpc, boolean exposedAsMcp,
