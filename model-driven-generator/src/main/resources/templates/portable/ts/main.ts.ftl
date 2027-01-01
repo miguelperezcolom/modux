@@ -183,6 +183,9 @@ app.post<{ Body: ${op.name}Request; Reply: { <#if op.inputs?filter(f -> f.type =
 </#if>
   },
 );
+<#if (durable.childEdits)!false>
+<#include "edit.ts.ftl">
+</#if>
 </#list>
 
 await app.listen({ host: "127.0.0.1", port: Number(process.env.PORT ?? "${port?json_string}") });

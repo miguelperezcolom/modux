@@ -134,6 +134,9 @@ app.MapPost("${operation.route}", <#if operation.durable?? || operation.access?h
 </#if>
     return Results.Ok(response);
 });
+<#if (durable.childEdits)!false>
+<#include "edit.cs.ftl">
+</#if>
 </#list>
 var port = int.Parse(Environment.GetEnvironmentVariable("PORT") ?? "${port}");
 app.Run($"http://127.0.0.1:{port}");

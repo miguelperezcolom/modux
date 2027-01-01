@@ -92,6 +92,10 @@ CREATE OR REPLACE VIEW ${durable.namespace}.projection_live AS
 <#include "aggregate-history.sql.ftl">
 
 </#if>
+<#if durable.childEdits!false>
+<#include "aggregate-edit.sql.ftl">
+
+</#if>
 -- An acknowledged command keeps its original receipt even after its saga terminates.
 -- A lock on the request key also serializes concurrent reuse across different aggregate IDs.
 CREATE OR REPLACE FUNCTION ${durable.namespace}.submit<#if ops[0].rule!false>_checked</#if>(body jsonb, fingerprint text<#if ops[0].rule!false>, rule_status integer</#if>) RETURNS jsonb
@@ -126,7 +130,7 @@ BEGIN
     PERFORM pg_advisory_xact_lock(hashtext('${durable.namespace}.submit'), hashtext(request_id));
     SELECT * INTO prior FROM sagas WHERE command_id = request_id;
     IF FOUND THEN
-        IF prior.payload = body THEN
+        IF prior.payload = body<#if durable.childEdits!false> AND NOT EXISTS (SELECT FROM child_edits WHERE command_id = request_id)</#if> THEN
             RETURN jsonb_build_object('id', object_id, 'version', prior.version, 'status', 'accepted');
         END IF;
         RETURN jsonb_build_object('id', object_id, 'version',
