@@ -54,6 +54,8 @@ final class PortableStructure {
                     check(depth == 0, "references are supported only on root fields");
                     check(!Set.of("id", "commandId", "tenant", "expectedVersion").contains(field.name()), "reference needs a business field");
                     reference(store, root, field.referenceAggregateId(), d);
+                    if (field.referenceMaxAgeSeconds() != null)
+                        d.put("referenceMaxAgeSeconds", field.referenceMaxAgeSeconds());
                 }
             } else {
                 check(field.piiClassification() == null || "NONE".equals(field.piiClassification().name()),

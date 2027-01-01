@@ -89,6 +89,8 @@ final class PortableOpenApi {
                     if (input) property.put("pattern", NON_BLANK);
                     if (field.has("referenceAggregateId"))
                         property.put("x-modux-reference", field.required("referenceAggregateId").asText());
+                    if (field.has("referenceMaxAgeSeconds"))
+                        property.put("x-modux-reference-max-age-seconds", field.required("referenceMaxAgeSeconds").asInt());
                 }
                 case "children" -> {
                     property.put("type", "array").put("minItems", 1).put("maxItems", 100).put("x-modux-key", "id");
