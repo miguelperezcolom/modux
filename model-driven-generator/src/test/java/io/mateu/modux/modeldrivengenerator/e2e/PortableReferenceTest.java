@@ -3,6 +3,9 @@ package io.mateu.modux.modeldrivengenerator.e2e;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeCommand;
 import io.mateu.modux.modeldrivengenerator.application.usecases.project.generatecode.GenerateCodeUseCase;
 import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.CommonFileRepository;
+import io.mateu.modux.modeldrivengenerator.domain.aggregates.model.vo.ModelId;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.ModelFileRepository;
+import io.mateu.modux.modeldrivengenerator.infra.out.persistence.file.ModelEntity;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +43,30 @@ class PortableReferenceTest {
     }
 
     @Test
+    void preserveReferenceAgeThroughDomainSaveAndYamlReload(@TempDir Path temp) throws Exception {
+        var spec = Files.writeString(temp.resolve("spec.yaml"), Files.readString(SPECS.resolve("model-driven-store.yaml"))
+                .replace("referenceAggregateId: customer,", "referenceAggregateId: customer, referenceMaxAgeSeconds: 30,"));
+        store.loadFrom(spec.toString());
+        var repository = new ModelFileRepository(store);
+        repository.save(repository.findById(new ModelId("command")).orElseThrow());
+        store.loadFrom(spec.toString());
+        var field = store.findById("command", ModelEntity.class).orElseThrow().fields().stream()
+                .filter(f -> "customer-ref".equals(f.id())).findFirst().orElseThrow();
+        assertThat(field.referenceAggregateId()).isEqualTo("customer");
+        assertThat(field.referenceMaxAgeSeconds()).isEqualTo(30);
+    }
+
+    @Test
+    void rejectRemotePolicyOnStandaloneSpringCommandInput(@TempDir Path temp) throws Exception {
+        var source = Files.readString(SPECS.resolve("model-driven-store.yaml"))
+                .replace("targetProfile: java-quarkus", "targetProfile: java-spring-boot")
+                .replace("  modelId: command\n", "  modelId: receipt\n")
+                .replace("referenceAggregateId: customer,", "referenceAggregateId: customer, referenceMaxAgeSeconds: 30,");
+        assertThatThrownBy(() -> generate(temp, source)).isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("place: referenceMaxAgeSeconds");
+    }
+
+    @Test
     void generateBoundedReplicasOnlyOnRequest(@TempDir Path temp) throws Exception {
         var local = Files.readString(SPECS.resolve("model-driven-store.yaml"));
         var orders = generate(temp.resolve("same"), local);
@@ -53,6 +80,7 @@ class PortableReferenceTest {
                 "python-fastapi", "typescript-fastify")) {
             var service = generate(temp.resolve(profile), remote.replace("java-quarkus", profile));
             assertThat(contract(service)).isNotEqualTo(contract(orders));
+            assertThat(Files.readString(service.getParent().resolve("README.md"))).contains("Retain the source outbox");
             assertThat(Files.readString(service.resolve("durable.sql")))
                     .contains("reference_state", "interval '30 seconds'").doesNotContain("mx_customers.aggregates");
             assertThat(Files.readString(service.resolve("openapi.json"))).contains("x-modux-reference-max-age-seconds");

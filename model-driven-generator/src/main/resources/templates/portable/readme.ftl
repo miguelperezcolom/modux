@@ -11,7 +11,7 @@ Run one instance per tenant. The signed string claim `tenantId` must equal the f
 </#if>
 <#list service.ops[0].inputs as field>
 <#if field.referenceMaxAgeSeconds??>
-For `${field.name}`, schedule `python3 sync_references.py ${field.referenceNamespace}` with psycopg 3 on a trusted worker. Set SOURCE_DSN and RECEIVER_DSN through its environment. Use the same tenant name in both databases when isolated. Refresh more frequently than ${field.referenceMaxAgeSeconds?c} seconds. Missing, stale, pending and tombstoned references return an invalid receipt. Changes at the source can remain invisible within this window.
+For `${field.name}`, schedule `python3 sync_references.py ${field.referenceNamespace}` with psycopg 3 on a trusted worker. Set SOURCE_DSN and RECEIVER_DSN through its environment. Use the same tenant name in both databases when isolated. Refresh more frequently than ${field.referenceMaxAgeSeconds?c} seconds. Missing, stale, pending and tombstoned references return an invalid receipt. Changes at the source can remain invisible within this window. Retain the source outbox and tombstones. Purging history can block refreshes or omit keys.
 <#elseif field.referenceNamespace??>
 Deploy `${field.referenceNamespace}` in this same database first. New writes require a committed reference in `${field.name}`. Only share schemas inside a single trust boundary.
 </#if>

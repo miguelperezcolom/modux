@@ -86,18 +86,22 @@ record PortableService(String slug, String profile, int port, List<Map<String, O
                 || api.operationImplementations() != null && api.operationImplementations().stream().anyMatch(i -> contextId.equals(i.boundedContextId()));
     }
 
+    private static void rejectRemoteReference(ModelStore store, String owner, String modelId) {
+        if (text(modelId)) store.findById(modelId, ModelEntity.class).map(ModelEntity::fields)
+                .ifPresent(fields -> require(fields.stream().noneMatch(f -> f.referenceMaxAgeSeconds() != null),
+                        owner, "referenceMaxAgeSeconds requires a portable durable service"));
+    }
+
     static void rejectPortableAccess(ModelStore store, List<BoundedContextEntity> units) {
         for (var unit : units) {
             if (unit.aggregateIds() != null) for (var id : unit.aggregateIds()) {
-                store.findById(id, AggregateEntity.class).map(AggregateEntity::modelId)
-                        .flatMap(modelId -> store.findById(modelId, ModelEntity.class))
-                        .map(ModelEntity::fields).ifPresent(fields -> require(
-                                fields.stream().noneMatch(f -> f.referenceMaxAgeSeconds() != null),
-                                id, "referenceMaxAgeSeconds requires a portable durable service"));
+                store.findById(id, AggregateEntity.class)
+                        .ifPresent(aggregate -> rejectRemoteReference(store, id, aggregate.modelId()));
             }
             if (unit.useCaseIds() == null) continue;
             for (var id : unit.useCaseIds()) {
                 store.findById(id, UseCaseEntity.class).ifPresent(uc -> {
+                    rejectRemoteReference(store, id, uc.inputModelId());
                     if (present(uc.allowedScopes()) && uc.allowedScopes().stream().anyMatch(s -> s.startsWith("modux-access:")))
                         throw new IllegalArgumentException("Portable service " + id + ": target cannot enforce modux-access");
                 });
