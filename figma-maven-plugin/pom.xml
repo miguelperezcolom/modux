@@ -21,7 +21,7 @@
     <maven.compiler.release>17</maven.compiler.release>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <!-- the Mateu release whose design contract (mateu-uidl) the reader uses -->
-    <mateu.version>3.3.3</mateu.version>
+    <mateu.version>3.9.0</mateu.version>
   </properties>
 
   <dependencies>
